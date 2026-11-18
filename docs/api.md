@@ -138,6 +138,7 @@ src/host/      The host adapters that the command-line tool and the language ser
   generation.ts  A tagged generation result over the revision's four lazy queries; the narrow source port of file writing.
   io.ts          The ports: file system, deno check runner, and watch source.
   deno_io.ts     The real ports: Deno file system, log file system, subprocess, and Deno.watchFs with the debouncing of its events.
+  memory_io.ts   The in-memory ports: a file system in a map, a recorded deno check runner, and a scripted watch source; the shared fake of the HostIo contract.
   workspace.ts   Source/configuration walks and separate local target-check inputs.
   disk_program.ts DiskProgram: the program of the files on disk; one read, one diff, one update for the CLI session and the language server.
   outputs.ts     writeGenerated: the write of the .ts and .ts.map files, shared by build and the language server.
