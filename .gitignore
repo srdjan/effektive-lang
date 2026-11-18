@@ -1,4 +1,10 @@
 demos/
+hubs/
+run/
+sessions/
+worktrees/
+logs/
+cache/
 .DS_Store
 fixtures/**/*.ts
 fixtures/**/*.ts.map
