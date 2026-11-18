@@ -90,7 +90,7 @@ export function memoryFs(
         if (!key.startsWith(prefix)) continue;
         const rest = key.slice(prefix.length);
         const slash = rest.indexOf("/");
-        if (slash < 0) found.set(rest, false);
+        if (slash === -1) found.set(rest, false);
         else found.set(rest.slice(0, slash), true);
       }
       return {
