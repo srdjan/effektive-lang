@@ -24,23 +24,18 @@ export type Comp =
   /** Effects cannot be recomputed; the recorded sets stand. */
   | { readonly kind: "poisoned" };
 
-export function derivedResult(
+function derived(
   type: Type,
   active: Active,
+  match: "exact" | "fit",
 ): Comp {
-  return {
-    kind: "derived",
-    type: type,
-    active: active,
-    match: "exact",
-  };
+  return { kind: "derived", type: type, active: active, match: match };
+}
+
+export function derivedResult(type: Type, active: Active): Comp {
+  return derived(type, active, "exact");
 }
 
 export function fittedResult(type: Type, active: Active): Comp {
-  return {
-    kind: "derived",
-    type: type,
-    active: active,
-    match: "fit",
-  };
+  return derived(type, active, "fit");
 }
