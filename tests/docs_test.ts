@@ -4,7 +4,8 @@
 import { assert, assertEquals } from "@std/assert";
 
 const ROOT = new URL("../", import.meta.url);
-// `demos` and `.playwright-mcp` hold local, gitignored artifacts.
+// `demos`, `.playwright-mcp`, `hubs`, and `worktrees` hold local, gitignored
+// artifacts. The agent harness writes `hubs` and `worktrees`.
 const SKIP_DIRS = new Set([
   ".git",
   "node_modules",
@@ -12,6 +13,8 @@ const SKIP_DIRS = new Set([
   ".claude",
   ".playwright-mcp",
   "demos",
+  "hubs",
+  "worktrees",
 ]);
 
 /** Repository-relative paths of the files under `dir` that pass `keep`. */
