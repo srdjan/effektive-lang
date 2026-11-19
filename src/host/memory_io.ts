@@ -57,6 +57,10 @@ export function memoryFs(
     }
     return "missing";
   };
+  const denied = (): Result<undefined, FileFailure> => ({
+    ok: false,
+    error: { message: "permission denied" },
+  });
   return {
     readText(path): Result<string, ReadError> {
       const text = files.get(path);
@@ -65,16 +69,12 @@ export function memoryFs(
         : { ok: true, value: text };
     },
     writeText(path, text): Result<undefined, FileFailure> {
-      if (unwritable.has(path)) {
-        return { ok: false, error: { message: "permission denied" } };
-      }
+      if (unwritable.has(path)) return denied();
       files.set(path, text);
       return { ok: true, value: undefined };
     },
     remove(path): Result<undefined, FileFailure> {
-      if (unwritable.has(path)) {
-        return { ok: false, error: { message: "permission denied" } };
-      }
+      if (unwritable.has(path)) return denied();
       files.delete(path);
       return { ok: true, value: undefined };
     },
