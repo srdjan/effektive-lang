@@ -6,6 +6,13 @@ worktrees/
 logs/
 cache/
 drafts/
+/library/
+/auth.json*
+/checks.json*
+/config.toml*
+/host-id
+/prefs.json
+/projects.json*
 .DS_Store
 fixtures/**/*.ts
 fixtures/**/*.ts.map
