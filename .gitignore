@@ -5,6 +5,7 @@ sessions/
 worktrees/
 logs/
 cache/
+drafts/
 .DS_Store
 fixtures/**/*.ts
 fixtures/**/*.ts.map
