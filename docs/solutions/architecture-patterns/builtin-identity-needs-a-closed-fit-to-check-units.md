@@ -49,12 +49,12 @@ foreign-sealed arithmetic errors.
 Make the identity closed in both the checker and the validator, and give it its
 own operator table that runs before NI25 adoption.
 
-- Exclude the id from the implicit fit. The code keeps the closed ids in one
-  set, `CLOSED_UNIT_IDS` in `src/core/ir.ts`, and tests
-  `!CLOSED_UNIT_IDS.has(tn.id)` in `src/core/types.ts` (near 981) and
-  `!CLOSED_UNIT_IDS.has(t.id)` in `src/core/validate/typing.ts` (near 290).
+- Exclude the id from the implicit fit. The code checks closed unit ids through
+  `isClosedUnitId` in `src/core/ir.ts`, testing
+  `!isClosedUnitId(tn.id)` in `src/core/types.ts` and
+  `!isClosedUnitId(t.id)` in `src/core/validate/typing.ts`.
   Widening from the identity to its base stays, because the id is not sealed.
-  A new closed unit type joins the set instead of adding its own branches.
+  A new closed unit type joins `isClosedUnitId` instead of adding its own branches.
 - Skip the id in both `adoptedNumericIdentity` functions, and add an explicit
   rule (`durationArithmetic` in `src/core/check_binary.ts` and in `src/core/validate/expr.ts`):
   `D+D`, `D-D` give `D`; `D+n` and `D-n` are a mismatch for any numeric `n`,
@@ -69,7 +69,8 @@ own operator table that runs before NI25 adoption.
   `nominal` expression erases to its value (`src/core/emit/expr.ts` near 726). Without
   these, emission falls through to `Duration.make(...)`.
 - `int / int` gives `number` in Effektive, so an integral division result needs
-  its own emission: `Math.trunc` inside the int guard.
+  its own emission: `$div(a, b)` (which truncates toward zero via `BigInt` and
+  throws `RangeError("division by zero")` on `0`).
 
 ### A second closed unit type
 

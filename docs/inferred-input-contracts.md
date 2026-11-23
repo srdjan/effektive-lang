@@ -51,7 +51,7 @@ Parentheses, local aliases, and record fields retain partial callable evidence.
 Invocation arguments cannot invent a callback signature.
 
 Local functions use inferred contracts statically and generate no entry checks.
-Exported results remain explicit. An export closes its service set, and the compiler infers its failure set.
+Exported results remain explicit. An export closes its service set unless the module has service headers (which bound inferred requirements), and the compiler infers its failure set.
 An exported function with an inferred input and no `fails` clause infers `SchemaError`.
 A written `fails` clause on such a function must list `SchemaError`.
 Opaque types, deferred types, and foreign sealed types need concrete annotations or a source-owned decoder.

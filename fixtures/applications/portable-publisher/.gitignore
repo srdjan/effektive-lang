@@ -11,7 +11,3 @@
 !/sqlite.ts
 !/kv_contract.ts
 !/sqlite_runtime_test.ts
-!/kv_contract.ts
-!/lifecycle_test.ts
-!/sqlite.ts
-!/sqlite_runtime_test.ts

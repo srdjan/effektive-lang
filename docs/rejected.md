@@ -1,6 +1,6 @@
 # Rejected ideas and evidence gaps
 
-This file lists each idea that the project measured and did not adopt. It also lists what the project did not measure. The protocol comes from the goose skill `measurement.md`. Read this file before you implement a new optimization. A rejected idea saves the next agent from a repeat of a measured non-win.
+This file lists each idea that the project measured and did not adopt. It also lists what the project did not measure. Read this file before you implement a new optimization. A rejected idea saves the next agent from a repeat of a measured non-win.
 
 ## Protocol for an entry
 
@@ -19,7 +19,7 @@ Keep the entries sorted by date, newest last. Write "Not measured" when no numbe
 
 ## Rejected ideas
 
-None yet. Part A8 added the harness. No candidate change has been measured.
+Measured rejections to date are recorded in [status.md](status.md) (the editor-action refactor) and [light-fp-subset.md](light-fp-subset.md) (the owner-buffer parser). Add future measured non-wins below using the protocol above.
 
 ## Evidence gaps
 

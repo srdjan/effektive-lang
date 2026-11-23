@@ -15,7 +15,7 @@ CQU (phase 3 units), CQV (phase 3 validation findings).
 
 ## Origin and target change
 
-The [completeness review](../../plans/2026-11-10-completeness-review.md) found that source has no
+The [completeness review](2026-11-10-completeness-review.md) found that source has no
 integer remainder, no exact integer division, no rounding, no number-to-text conversion,
 no text or array length, no array index or append, no sort, no tuple read, no
 consumption of a nullable primitive union, and no unary operators (FF1 to FF5, FF7, FC5,

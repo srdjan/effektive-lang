@@ -4,10 +4,11 @@
 // and the real port are pinned to one behavior.
 
 import { assert, assertEquals } from "@std/assert";
+import { fromFileUrl } from "@std/path";
 import { memoryHost, type SourceHost } from "../../src/core/frontend.ts";
 import { denoFs } from "../../src/host/deno_io.ts";
 
-const root = new URL("../..", import.meta.url).pathname;
+const root = fromFileUrl(new URL("../..", import.meta.url));
 
 function readTextSuite(
   name: string,

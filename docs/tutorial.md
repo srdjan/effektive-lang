@@ -345,7 +345,7 @@ This run demonstrates cleanup after a successful write. `Ledger` declares no typ
 deno task effektive watch "$tutorial_dir" --tsc
 ```
 
-The VS Code extension shows diagnostics, hover, references, rename, completion, and quick fixes for contracts. It writes the generated files when you save. [editor.md](editor.md) describes the extension, and [installation.md](installation.md) tells how to install it.
+The VS Code extension shows diagnostics, hover, references, rename, completion, and quick fixes for contracts. It writes the generated files when you save. [editor.md](editor.md) describes the language server and editor features, [api.md](api.md#vs-code-client) describes the VS Code client, and [installation.md](installation.md) tells how to install it.
 
 ## Next steps
 

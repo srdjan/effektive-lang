@@ -1,5 +1,5 @@
 // Regenerates fixtures/golden/<module>.ts from fixtures/examples and from
-// fixtures/emit/traverse, the sixth golden module. The companion module of the
+// fixtures/emit/traverse. The companion module of the
 // host interface goes to fixtures/golden/host/providers.effi.ts.
 // It also writes fixtures/ir/examples-baseline.json, the IR, emitted text, source map,
 // and interface hash of the examples, of one case of resource and schema forms,

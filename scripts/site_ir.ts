@@ -4,6 +4,8 @@
 // text of `ir.ts` without its import. Run `deno task site:ir` after a change of
 // `ir.ts`. `tests/ir_site_slow_test.ts` compares the output with the website file.
 
+import { fromFileUrl } from "@std/path";
+
 /** The names that `ir.ts` imports from `predicates.ts`. */
 const ROOTS: readonly string[] = ["Predicate", "ProofCertificate"];
 
@@ -113,5 +115,5 @@ if (import.meta.main) {
     Deno.exit(1);
   }
   await Deno.writeTextFile(target, result.text);
-  console.log(`wrote ${target.pathname}`);
+  console.log(`wrote ${fromFileUrl(target)}`);
 }

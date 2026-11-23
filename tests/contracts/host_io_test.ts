@@ -5,11 +5,12 @@
 // needs real file access.
 
 import { assert, assertEquals } from "@std/assert";
+import { fromFileUrl } from "@std/path";
 import type { HostFs } from "../../src/host/io.ts";
 import { memoryFs } from "../../src/host/memory_io.ts";
 import { denoFs } from "../../src/host/deno_io.ts";
 
-const root = new URL("../..", import.meta.url).pathname;
+const root = fromFileUrl(new URL("../..", import.meta.url));
 
 function readSideSuite(
   name: string,

@@ -51,7 +51,7 @@ fromFileUrl(new URL("../fixtures/examples", import.meta.url)),
 ## Prevention
 
 - To get a file system path from a module URL, use `fromFileUrl(new URL(relative, import.meta.url))`. Use `.pathname` only for a URL path, such as the request path of a server.
-- The repository still has both forms. On 2026-11-16, 10 places pass `.pathname` of a file URL to the file system: `bench/m5_target.ts:93` and 9 path values in test files, for example `tests/cli_slow_test.ts:17` and `tests/behavior_compare_slow_test.ts:7`. A copy of one of these lines brings the defect back. A change of these 10 places to `fromFileUrl` removes the second form. That change is work for the owner of the tests and the bench.
+- All former `.pathname` filesystem sites in `bench/` and `tests/` have been migrated to `fromFileUrl`; watch for regressions whenever adding a new test or script that resolves paths from `import.meta.url`.
 - In a review, look for `.pathname` on a URL that comes from `import.meta.url`.
 
 ## Related Issues

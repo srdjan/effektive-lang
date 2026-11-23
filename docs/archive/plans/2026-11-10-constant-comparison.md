@@ -8,7 +8,7 @@ Prefixes: CC (shapes), CCD (decisions), CCU (units).
 
 ## Defect
 
-Row N3 of the [completeness review](../../plans/2026-11-10-completeness-review.md) records the
+Row N3 of the [completeness review](2026-11-10-completeness-review.md) records the
 defect. `check` accepts some comparisons, but `build --tsc` rejects the emitted text with
 TS2367: "This comparison appears to be unintentional because the types 'true' and 'false'
 have no overlap". So `check` and the TypeScript output disagree. The defect existed

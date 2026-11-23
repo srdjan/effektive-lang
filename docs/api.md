@@ -121,7 +121,7 @@ src/core/      The core library. It is synchronous and does no I/O. Program memo
     calls.ts       The simple calls: tables of the structural and leaf kinds that print as callee(operands).
     fields.ts      Own-field construction, optional reads and declared schema input adapters.
     shape.ts       The shape table of every IR expression kind: children, deferred children, and leaf effects.
-    helper_declarations.ts The declarations of the generated helpers: `$int`, `$rem`, `$unmatched`, `$Int`, `$hostCheck`, and `$outcome`.
+    helper_declarations.ts The declarations of the generated helpers: `$int`, `$rem`, `$div`, `$round`, `$at`, `$sort`, `$unmatched`, `$Int`, `$hostCheck`, and `$outcome`.
     type_query.ts  EffectModule and resolvedAs: questions about an IR type that need no emitter state.
     types.ts       The type printer and the schema printer.
     expr.ts        The expression scheme: pure, inGen, asEffect.
@@ -481,13 +481,13 @@ binary expression and an arrow chain with a broken head as `deno fmt` does.
 
 The module `long-names.eff` in a deep directory of `fixtures/emit/forms/` has
 long names and long strings. It covers seven forms that `deno fmt` rewrote: a
-selector test of a `match` arm, a `Schema.Literal`, a brand, a type alias, and a
-service header. Two more forms are a `Service.use` arrow and a `catchTags` key.
-All seven reach the fixed point. The extreme-identifier regression also checks
-the six formerly excluded forms: error type arguments, struct fields, function
-names, member accesses, service bindings, and parameter annotations. It covers
-274 generated modules at wrapping boundaries, including optional fields and
-brand and Schema constructors. The checks verify formatting, strict TypeScript,
+selector test of a `match` arm, a `Schema.Literal`, a tagged struct, a type
+alias, and a service header. Two more forms are a `Service.use` arrow and a
+`catchTags` key. All seven reach the fixed point. The extreme-identifier
+regression also checks the six formerly excluded forms: error type arguments,
+struct fields, function names, member accesses, service bindings, and parameter
+annotations. It covers 274 generated modules at wrapping boundaries, including
+optional fields and Schema constructors. The checks verify formatting, strict TypeScript,
 execution, evaluation once, and source mappings. The ledger in
 `docs/language-rules.md` records the layout rules.
 

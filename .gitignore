@@ -3,7 +3,7 @@ hubs/
 run/
 sessions/
 worktrees/
-logs/
+/logs/
 cache/
 drafts/
 /library/

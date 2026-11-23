@@ -9,7 +9,7 @@ Prefixes: SC (shapes), SCD (decisions), SCU (units).
 
 ## Defect
 
-Row N4 of the [completeness review](../../plans/2026-11-10-completeness-review.md) records the
+Row N4 of the [completeness review](2026-11-10-completeness-review.md) records the
 defect. The rule "Sealed type authority" of `docs/language-rules.md` gives the declaring
 module construction authority, and it rejects foreign construction and unnamed flow-in.
 A literal in another module breaks this rule: `check`, the validator, and `build --tsc`

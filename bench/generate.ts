@@ -8,7 +8,7 @@
 // the number of declarations in the feature modules. The same options always
 // give the same text, because a seeded generator makes every random choice.
 //
-// The feature modules use the features of the five examples: types, brands,
+// The feature modules use the features of the six examples: types, brands,
 // errors, services, providers through the host module, explicit and inferred
 // contracts, `match`, `try` and `catch`, `retry`, `provide`, pipelines with
 // `map`, `filter`, and `fold`, records with spread, and options.
@@ -517,7 +517,7 @@ export function applyAliasEdit(text: string): string {
 }
 
 /**
- * The body edit for the five examples: changes the string literal of the
+ * The body edit for the six examples: changes the string literal of the
  * `UserMissing` handler in the body of `displayName` in `users.eff`. Revision
  * `k` writes `"Guest<k>"`. The interface of the module does not change.
  */
