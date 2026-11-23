@@ -6,6 +6,9 @@
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
+marker="$(git rev-parse --git-dir)/version-hook-staged"
+rm -f "$marker"
+
 deno lint --quiet || exit $?
 
 version_of() {

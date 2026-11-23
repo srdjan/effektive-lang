@@ -66,7 +66,7 @@ async function complete(): Promise<Result<string | undefined, string>> {
   if (!gitDir.ok) return gitDir;
   await Deno.writeTextFile(
     `${gitDir.value.trim()}/version-hook-staged`,
-    "",
+    `${version}\n`,
   );
   return { ok: true, value: `## ${version} - ${date}` };
 }

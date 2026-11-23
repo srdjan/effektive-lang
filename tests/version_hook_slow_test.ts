@@ -150,3 +150,21 @@ Deno.test("a commit without a version change fails when Light FP lint fails", ()
     assertEquals((await git(dir, ["rev-parse", "HEAD"])).stdout, before);
     assertEquals(await committed(dir, "CHANGELOG.md"), CHANGELOG);
   }));
+
+Deno.test("an aborted version commit does not reset CHANGELOG.md on the next commit", () =>
+  withTempDir("version-hook-", async (dir) => {
+    await repository(dir, CHANGELOG);
+    Deno.writeTextFileSync(`${dir}/deno.json`, BUMPED_CONFIG);
+    // Abort the commit after pre-commit via an empty commit message.
+    const aborted = await git(dir, ["commit", "-q", "-am", ""]);
+    assertEquals(aborted.code, 1);
+    // Restore deno.json and stage a normal changelog edit for an unrelated commit.
+    await git(dir, ["checkout", "--", "deno.json"]);
+    const edited = CHANGELOG.replace("- A change.", "- Another change.");
+    Deno.writeTextFileSync(`${dir}/CHANGELOG.md`, edited);
+    await git(dir, ["add", "CHANGELOG.md"]);
+    const next = await git(dir, ["commit", "-q", "-m", "update changelog"]);
+    assertEquals(next.code, 0, next.stderr);
+    assertEquals(await committed(dir, "CHANGELOG.md"), edited);
+    assertEquals((await git(dir, ["status", "--porcelain"])).stdout, "");
+  }));

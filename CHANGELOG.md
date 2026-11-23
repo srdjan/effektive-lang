@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.16.1 - 2026-11-19
+
+- Added contract test suites across the core frontend, TypeScript backend, IR, diagnostic, source-host, ownership, and host-I/O seams, and closed the `memoryFs.list` mutation survivor.
+- Deduplicated derived/fitted result builders and `memoryFs` permission-denied handling, and skipped local agent harness directories during documentation link checks.
+
 ## 0.16.0 - 2026-11-17
 
 - An inferred input piped into an error constructor gives the record-literal rule, as a literal argument does. `(input): Issue => ({ value: input }) |> Issue` gives `type-mismatch/010` "the error `Issue` needs a record literal such as Issue({ field: value })", and `input` infers `Int`, as in the call `Issue({ value: input })`.
