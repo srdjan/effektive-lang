@@ -1714,15 +1714,18 @@ function $sort<T, K extends number | string>(
   xs: ReadonlyArray<T>,
   key?: (x: T) => K,
 ): T[] {
-  const of = key ?? ((x: T) => x as unknown as K);
-  return [...xs].sort((a, b) => {
-    const x = of(a);
-    const y = of(b);
+  const compare = (x: K, y: K): number => {
     if (x < y) return -1;
     if (x > y) return 1;
     if (x === y || (x !== x && y !== y)) return 0;
     return x !== x ? 1 : -1;
-  });
+  };
+  if (key === undefined) {
+    return [...xs].sort(compare as unknown as (a: T, b: T) => number);
+  }
+  const pairs = xs.map((value) => [value, key(value)] as const);
+  pairs.sort((a, b) => compare(a[1], b[1]));
+  return pairs.map((pair) => pair[0]);
 }
 
 export const Int = $Int;

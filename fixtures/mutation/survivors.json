@@ -281,7 +281,7 @@
   {
     "file": "src/core/db.ts",
     "declaration": "Program.check",
-    "offset": 2924,
+    "offset": 3191,
     "text": "info !== undefined && analysis.resolutions.has(name)",
     "operator": "logical",
     "class": "equivalent",

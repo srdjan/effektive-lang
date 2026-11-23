@@ -21,7 +21,7 @@
 
 import type { ValidationFlag, ValidationText } from "./report.ts";
 import { flagAt, isTrue } from "./guards.ts";
-import { emptySet, indices, setFrom } from "../runtime.ts";
+import { emptyMap, emptySet, indices, setFrom } from "../runtime.ts";
 import {
   DURATION_ID,
   type Execution,
@@ -240,10 +240,103 @@ function executionFits(source: Execution, target: Execution): boolean {
   return source === target || (source === "pure" && target === "effect");
 }
 
-/** Each type fits the other: the position is invariant. */
-function invariant(env: TypeEnv, a: Type, b: Type, depth: number): boolean {
-  return assignable(env, a, b, false, depth + 1, true) &&
-    assignable(env, b, a, false, depth + 1, true);
+type MemoFrame = {
+  readonly maxDepth: number;
+  readonly depthHit: boolean;
+};
+
+type DepthMemo = {
+  readonly idOf: (type: Type) => number;
+  readonly markDepth: (depth: number) => boolean;
+  readonly lookup: (key: string, depth: number) => boolean | undefined;
+  readonly enter: (depth: number) => MemoFrame;
+  readonly leave: (
+    key: string,
+    depth: number,
+    frame: MemoFrame,
+    result: boolean,
+  ) => boolean;
+};
+
+/** Per-invocation memoization for depth-bounded recursive type checks. */
+function createDepthMemo(): DepthMemo {
+  let ids = emptyMap<Type, number>();
+  let nextId = 0;
+  let memo = emptyMap<string, number>();
+  let maxDepth = 0;
+  let depthHit = false;
+
+  function idOf(type: Type): number {
+    const existing = ids.get(type);
+    if (existing !== undefined) return existing;
+    const id = nextId;
+    nextId = nextId + 1;
+    ids = ids.set(type, id);
+    return id;
+  }
+
+  function markDepth(depth: number): boolean {
+    if (depth > MAX_DEPTH) {
+      depthHit = true;
+      return false;
+    }
+    maxDepth = Math.max(maxDepth, depth);
+    return true;
+  }
+
+  function lookup(key: string, depth: number): boolean | undefined {
+    if (depth > MAX_DEPTH) {
+      depthHit = true;
+      return false;
+    }
+    const cached = memo.get(key);
+    if (cached === undefined) return undefined;
+    if (cached < 0) {
+      if (depth >= -cached - 1) {
+        depthHit = true;
+        return false;
+      }
+      return undefined;
+    }
+    if (depth + cached <= MAX_DEPTH) {
+      maxDepth = Math.max(maxDepth, depth + cached);
+      return true;
+    }
+    return undefined;
+  }
+
+  function enter(depth: number): MemoFrame {
+    const frame: MemoFrame = { maxDepth: maxDepth, depthHit: depthHit };
+    maxDepth = depth;
+    depthHit = false;
+    return frame;
+  }
+
+  function leave(
+    key: string,
+    depth: number,
+    frame: MemoFrame,
+    result: boolean,
+  ): boolean {
+    if (result) {
+      memo = memo.set(key, maxDepth - depth);
+      maxDepth = Math.max(frame.maxDepth, maxDepth);
+      depthHit = frame.depthHit;
+    } else {
+      memo = memo.set(key, depthHit ? -depth - 1 : -1);
+      maxDepth = frame.maxDepth;
+      depthHit = frame.depthHit || depthHit;
+    }
+    return result;
+  }
+
+  return {
+    idOf: idOf,
+    markDepth: markDepth,
+    lookup: lookup,
+    enter: enter,
+    leave: leave,
+  };
 }
 
 function assignable(
@@ -253,41 +346,61 @@ function assignable(
   lift: boolean,
   depth: number,
   adopt: boolean,
+  memo: DepthMemo,
 ): boolean {
-  if (depth > MAX_DEPTH) return false;
-  /** Compares two parts below this type: no lift, one level deeper, adoption allowed. */
-  function part(source: Type, target: Type): boolean {
-    return assignable(env, source, target, false, depth + 1, true);
+  const key = `${memo.idOf(s)}:${memo.idOf(t)}:${lift ? 1 : 0}:${
+    adopt ? 1 : 0
+  }`;
+  const cached = memo.lookup(key, depth);
+  if (cached !== undefined) return cached;
+  const frame = memo.enter(depth);
+  const next = depth + 1;
+  if (s.kind === "named" && t.kind === "named" && s.id === t.id) {
+    return memo.leave(key, depth, frame, true);
   }
-  if (s.kind === "named" && t.kind === "named" && s.id === t.id) return true;
   // Preserve a recursive alias's identity before unfolding it into a union arm.
   if (
     s.kind === "named" && t.kind === "union" &&
     t.members.some((member) => member.kind === "named" && member.id === s.id)
-  ) return true;
+  ) return memo.leave(key, depth, frame, true);
   if (
     s.kind === "named" && t.kind === "named" && s.id !== t.id &&
     guardedAlias(env, s.id) && guardedAlias(env, t.id)
-  ) return false;
-  if (s.kind === "primitive" && s.name === "never") return true;
+  ) return memo.leave(key, depth, frame, false);
+  if (s.kind === "primitive" && s.name === "never") {
+    return memo.leave(key, depth, frame, true);
+  }
   // A transparent alias unfolds. An alias with identity stays a name.
   if (s.kind === "named" && !env.identities.has(s.id)) {
     const alias = env.aliases.get(s.id);
     if (alias !== undefined) {
-      return assignable(env, alias, t, lift, depth + 1, adopt);
+      return memo.leave(
+        key,
+        depth,
+        frame,
+        assignable(env, alias, t, lift, next, adopt, memo),
+      );
     }
   }
   if (t.kind === "named" && !env.identities.has(t.id)) {
     const alias = env.aliases.get(t.id);
     if (alias !== undefined) {
-      return assignable(env, s, alias, lift, depth + 1, adopt);
+      return memo.leave(
+        key,
+        depth,
+        frame,
+        assignable(env, s, alias, lift, next, adopt, memo),
+      );
     }
   }
   // A union is not one value: each member keeps its name.
   if (s.kind === "union") {
-    return s.members.every((member) =>
-      assignable(env, member, t, false, depth + 1, adopt)
-    );
+    for (const member of s.members) {
+      if (!assignable(env, member, t, false, next, adopt, memo)) {
+        return memo.leave(key, depth, frame, false);
+      }
+    }
+    return memo.leave(key, depth, frame, true);
   }
   // An identity widens to its body, and a tagged record to its record. It takes
   // no other name there. A sealed one needs its own module.
@@ -296,136 +409,220 @@ function assignable(
       ? env.aliases.get(s.id)
       : env.taggedRecords.get(s.id);
     if (
-      body !== undefined && assignable(env, body, t, lift, depth + 1, false)
-    ) return true;
+      body !== undefined &&
+      assignable(env, body, t, lift, next, false, memo)
+    ) return memo.leave(key, depth, frame, true);
   }
   // A named target takes only its own name, or an unnamed value through the
   // body of an untagged identity.
   if (t.kind === "named") {
     const body = env.identities.has(t.id) ? env.aliases.get(t.id) : undefined;
     // `Duration` and `Instant` are closed: an unnamed value never fits them.
-    return adopt && !isTrue(env.refined?.has(t.id)) && s.kind !== "named" &&
-      !isClosedUnitId(t.id) && body !== undefined &&
-      ownsSealed(env, t.id) && assignable(env, s, body, lift, depth + 1, true);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      adopt && !isTrue(env.refined?.has(t.id)) && s.kind !== "named" &&
+        !isClosedUnitId(t.id) && body !== undefined &&
+        ownsSealed(env, t.id) &&
+        assignable(env, s, body, lift, next, true, memo),
+    );
   }
   if (t.kind === "union") {
     for (const member of t.members) {
-      if (assignable(env, s, member, false, depth + 1, adopt)) return true;
+      if (assignable(env, s, member, false, next, adopt, memo)) {
+        return memo.leave(key, depth, frame, true);
+      }
     }
-    return false;
+    return memo.leave(key, depth, frame, false);
   }
   if (t.kind === "primitive") {
-    if (s.kind === "primitive") {
-      return s.name === t.name || (s.name === "int" && t.name === "number");
-    }
-    if (s.kind === "literal") return literalFits(s.value, t.name);
-    return false;
+    const fitsPrimitive = s.kind === "primitive"
+      ? s.name === t.name || (s.name === "int" && t.name === "number")
+      : s.kind === "literal" && literalFits(s.value, t.name);
+    return memo.leave(key, depth, frame, fitsPrimitive);
   }
-  if (t.kind === "literal") return s.kind === "literal" && s.value === t.value;
+  if (t.kind === "literal") {
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "literal" && s.value === t.value,
+    );
+  }
   if (t.kind === "record") {
-    if (s.kind !== "record") return false;
-    if (s.fields.length !== t.fields.length) return false;
+    if (s.kind !== "record" || s.fields.length !== t.fields.length) {
+      return memo.leave(key, depth, frame, false);
+    }
     for (const tf of t.fields) {
       const sf = s.fields.find((f) => f.name === tf.name);
       if (
         sf === undefined || sf.optional !== tf.optional ||
-        !part(sf.type, tf.type)
-      ) return false;
+        !assignable(env, sf.type, tf.type, false, next, true, memo)
+      ) return memo.leave(key, depth, frame, false);
     }
-    return true;
+    return memo.leave(key, depth, frame, true);
   }
   if (t.kind === "array") {
-    return s.kind === "array" &&
-      part(s.element, t.element);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "array" &&
+        assignable(env, s.element, t.element, false, next, true, memo),
+    );
   }
   if (t.kind === "option") {
-    return s.kind === "option" &&
-      part(s.element, t.element);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "option" &&
+        assignable(env, s.element, t.element, false, next, true, memo),
+    );
   }
   if (t.kind === "ref") {
-    return s.kind === "ref" && invariant(env, s.element, t.element, depth);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "ref" &&
+        assignable(env, s.element, t.element, false, next, true, memo) &&
+        assignable(env, t.element, s.element, false, next, true, memo),
+    );
   }
   if (t.kind === "retry-schedule") {
-    return s.kind === "retry-schedule" &&
-      invariant(env, s.error, t.error, depth);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "retry-schedule" &&
+        assignable(env, s.error, t.error, false, next, true, memo) &&
+        assignable(env, t.error, s.error, false, next, true, memo),
+    );
   }
   if (t.kind === "schema") {
-    return s.kind === "schema" && s.optionalKey === t.optionalKey &&
-      s.encodedOptionalKey === t.encodedOptionalKey &&
-      s.decodedOptionalKey === t.decodedOptionalKey &&
-      s.constructorDefault === t.constructorDefault &&
-      invariant(
-        env,
-        s.makeInput ?? s.decoded,
-        t.makeInput ?? t.decoded,
-        depth,
-      ) &&
-      invariant(env, s.decoded, t.decoded, depth) &&
-      invariant(env, s.encoded, t.encoded, depth) &&
-      isSubset(s.decodeRequirements, t.decodeRequirements) &&
-      isSubset(s.encodeRequirements, t.encodeRequirements);
+    const sm = s.kind === "schema" ? s.makeInput ?? s.decoded : NEVER;
+    const tm = t.makeInput ?? t.decoded;
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "schema" && s.optionalKey === t.optionalKey &&
+        s.encodedOptionalKey === t.encodedOptionalKey &&
+        s.decodedOptionalKey === t.decodedOptionalKey &&
+        s.constructorDefault === t.constructorDefault &&
+        assignable(env, sm, tm, false, next, true, memo) &&
+        assignable(env, tm, sm, false, next, true, memo) &&
+        assignable(env, s.decoded, t.decoded, false, next, true, memo) &&
+        assignable(env, t.decoded, s.decoded, false, next, true, memo) &&
+        assignable(env, s.encoded, t.encoded, false, next, true, memo) &&
+        assignable(env, t.encoded, s.encoded, false, next, true, memo) &&
+        isSubset(s.decodeRequirements, t.decodeRequirements) &&
+        isSubset(s.encodeRequirements, t.encodeRequirements),
+    );
   }
   if (t.kind === "effect") {
-    return s.kind === "effect" &&
-      part(s.result, t.result) &&
-      effectsFit(s.effects, t.effects);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "effect" &&
+        assignable(env, s.result, t.result, false, next, true, memo) &&
+        effectsFit(s.effects, t.effects),
+    );
   }
   if (t.kind === "stream") {
-    return s.kind === "stream" &&
-      part(s.element, t.element) &&
-      effectsFit(s.effects, t.effects);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "stream" &&
+        assignable(env, s.element, t.element, false, next, true, memo) &&
+        effectsFit(s.effects, t.effects),
+    );
   }
   if (t.kind === "sink") {
-    return s.kind === "sink" &&
-      part(t.input, s.input) &&
-      part(s.result, t.result) &&
-      part(s.leftover ?? NEVER, t.leftover ?? NEVER) &&
-      effectsFit(s.effects, t.effects);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      s.kind === "sink" &&
+        assignable(env, t.input, s.input, false, next, true, memo) &&
+        assignable(env, s.result, t.result, false, next, true, memo) &&
+        assignable(
+          env,
+          s.leftover ?? NEVER,
+          t.leftover ?? NEVER,
+          false,
+          next,
+          true,
+          memo,
+        ) &&
+        effectsFit(s.effects, t.effects),
+    );
   }
   if (t.kind === "tuple") {
     if (s.kind !== "tuple" || s.elements.length !== t.elements.length) {
-      return false;
+      return memo.leave(key, depth, frame, false);
     }
     for (const i of indices(s.elements.length)) {
       if (
-        !part(s.elements[i], t.elements[i])
+        !assignable(env, s.elements[i], t.elements[i], false, next, true, memo)
       ) {
-        return false;
+        return memo.leave(key, depth, frame, false);
       }
     }
-    return true;
+    return memo.leave(key, depth, frame, true);
   }
   if (t.kind === "function") {
-    if (s.kind !== "function") return false;
-    if (s.parameters.length !== t.parameters.length) return false;
+    if (s.kind !== "function") return memo.leave(key, depth, frame, false);
+    if (s.parameters.length !== t.parameters.length) {
+      return memo.leave(key, depth, frame, false);
+    }
     const sourceBorrows = s.borrows;
     if (
       t.borrows?.some((borrow, i) => borrow && !flagAt(sourceBorrows, i))
-    ) return false;
+    ) return memo.leave(key, depth, frame, false);
     const sourceChecked = s.checked;
     if (
       t.checked?.some((checked, i) => checked && !flagAt(sourceChecked, i))
-    ) return false;
+    ) return memo.leave(key, depth, frame, false);
     if (
       s.execution !== t.execution &&
       !(lift && executionFits(s.execution, t.execution))
-    ) return false;
-    if (!effectsFit(s.effects, t.effects)) return false;
-    if (!part(s.result, t.result)) {
-      return false;
+    ) return memo.leave(key, depth, frame, false);
+    if (!effectsFit(s.effects, t.effects)) {
+      return memo.leave(key, depth, frame, false);
+    }
+    if (!assignable(env, s.result, t.result, false, next, true, memo)) {
+      return memo.leave(key, depth, frame, false);
     }
     for (const i of indices(t.parameters.length)) {
       if (
-        !part(t.parameters[i], s.parameters[i])
+        !assignable(
+          env,
+          t.parameters[i],
+          s.parameters[i],
+          false,
+          next,
+          true,
+          memo,
+        )
       ) {
-        return false;
+        return memo.leave(key, depth, frame, false);
       }
     }
-    return true;
+    return memo.leave(key, depth, frame, true);
   }
-  return s.kind === "provider" && sameSet(s.provides, t.provides) &&
-    executionFits(s.acquisition.execution, t.acquisition.execution) &&
-    effectsFit(s.acquisition.effects, t.acquisition.effects);
+  return memo.leave(
+    key,
+    depth,
+    frame,
+    s.kind === "provider" && sameSet(s.provides, t.provides) &&
+      executionFits(s.acquisition.execution, t.acquisition.execution) &&
+      effectsFit(s.acquisition.effects, t.acquisition.effects),
+  );
 }
 
 function guardedAlias(env: TypeEnv, id: string): boolean {
@@ -449,7 +646,7 @@ function guardedAlias(env: TypeEnv, id: string): boolean {
 
 /** A value of type `source` fits a value position of type `target`. The lift applies at the top. */
 export function fits(env: TypeEnv, source: Type, target: Type): ValidationFlag {
-  return assignable(env, source, target, true, 0, true);
+  return assignable(env, source, target, true, 0, true, createDepthMemo());
 }
 
 /**
@@ -661,8 +858,9 @@ function sameUnionMembers(
   type: Type,
   depth: number,
   seen: ReadonlySet<string>,
+  memo: DepthMemo,
 ): readonly Type[] | undefined {
-  if (depth > MAX_DEPTH) return undefined;
+  if (!memo.markDepth(depth)) return undefined;
   if (type.kind === "named" && !env.identities.has(type.id)) {
     const alias = env.aliases.get(type.id);
     if (alias !== undefined) {
@@ -672,13 +870,14 @@ function sameUnionMembers(
         alias,
         depth + 1,
         setFrom(seen).add(type.id),
+        memo,
       );
     }
   }
   if (type.kind === "union") {
     const out: Type[] = [];
     for (const member of type.members) {
-      const part = sameUnionMembers(env, member, depth + 1, seen);
+      const part = sameUnionMembers(env, member, depth + 1, seen, memo);
       if (part === undefined) return undefined;
       for (const item of part) out[out.length] = item;
     }
@@ -693,138 +892,276 @@ function sameAt(
   b: Type,
   depth: number,
   seen: ReadonlySet<string>,
+  seenKey: string,
+  memo: DepthMemo,
 ): boolean {
-  if (depth > MAX_DEPTH) return false;
+  const key = `${memo.idOf(a)}:${memo.idOf(b)}:${seenKey}`;
+  const cached = memo.lookup(key, depth);
+  if (cached !== undefined) return cached;
+  const frame = memo.enter(depth);
+  const next = depth + 1;
   if (a.kind === "named" && b.kind === "named" && a.id === b.id) {
-    if (env.identities.has(a.id) || !env.aliases.has(a.id)) return true;
-    if (seen.has(a.id)) return true;
+    if (env.identities.has(a.id) || !env.aliases.has(a.id)) {
+      return memo.leave(key, depth, frame, true);
+    }
+    if (seen.has(a.id)) return memo.leave(key, depth, frame, true);
     const alias = env.aliases.get(a.id);
-    return alias !== undefined &&
-      sameAt(env, alias, alias, depth + 1, setFrom(seen).add(a.id));
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      alias !== undefined &&
+        sameAt(
+          env,
+          alias,
+          alias,
+          next,
+          setFrom(seen).add(a.id),
+          `${seenKey}\0${a.id}`,
+          memo,
+        ),
+    );
   }
   if (
     a.kind === "named" && b.kind === "named" && a.id !== b.id &&
     guardedAlias(env, a.id) && guardedAlias(env, b.id)
-  ) return false;
+  ) return memo.leave(key, depth, frame, false);
   if (a.kind === "named" && !env.identities.has(a.id)) {
     const alias = env.aliases.get(a.id);
     if (alias !== undefined) {
-      return sameAt(env, alias, b, depth + 1, seen);
+      return memo.leave(
+        key,
+        depth,
+        frame,
+        sameAt(env, alias, b, next, seen, seenKey, memo),
+      );
     }
   }
   if (b.kind === "named" && !env.identities.has(b.id)) {
     const alias = env.aliases.get(b.id);
     if (alias !== undefined) {
-      return sameAt(env, a, alias, depth + 1, seen);
+      return memo.leave(
+        key,
+        depth,
+        frame,
+        sameAt(env, a, alias, next, seen, seenKey, memo),
+      );
     }
   }
   if (a.kind === "union" || b.kind === "union") {
-    const left = sameUnionMembers(env, a, depth, seen);
-    const right = sameUnionMembers(env, b, depth, seen);
-    if (left === undefined || right === undefined) return false;
-    return left.every((m) =>
-      right.some((n) => sameAt(env, m, n, depth + 1, seen))
-    ) && right.every((n) =>
-      left.some((m) => sameAt(env, n, m, depth + 1, seen))
+    const left = sameUnionMembers(env, a, depth, seen, memo);
+    const right = sameUnionMembers(env, b, depth, seen, memo);
+    if (left === undefined || right === undefined) {
+      return memo.leave(key, depth, frame, false);
+    }
+    for (const m of left) {
+      let matched = false;
+      for (const n of right) {
+        if (sameAt(env, m, n, next, seen, seenKey, memo)) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) return memo.leave(key, depth, frame, false);
+    }
+    for (const n of right) {
+      let matched = false;
+      for (const m of left) {
+        if (sameAt(env, n, m, next, seen, seenKey, memo)) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) return memo.leave(key, depth, frame, false);
+    }
+    return memo.leave(key, depth, frame, true);
+  }
+  if (a.kind !== b.kind) return memo.leave(key, depth, frame, false);
+  if (a.kind === "primitive") {
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "primitive" && a.name === b.name,
     );
   }
-  if (a.kind !== b.kind) return false;
-  if (a.kind === "primitive") {
-    return b.kind === "primitive" && a.name === b.name;
+  if (a.kind === "literal") {
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "literal" && a.value === b.value,
+    );
   }
-  if (a.kind === "literal") return b.kind === "literal" && a.value === b.value;
-  if (a.kind === "named") return b.kind === "named" && a.id === b.id;
+  if (a.kind === "named") {
+    return memo.leave(key, depth, frame, b.kind === "named" && a.id === b.id);
+  }
   if (a.kind === "record") {
     if (b.kind !== "record" || a.fields.length !== b.fields.length) {
-      return false;
+      return memo.leave(key, depth, frame, false);
     }
-    return a.fields.every((af) => {
+    for (const af of a.fields) {
       const bf = b.fields.find((f) => f.name === af.name);
-      return bf !== undefined && af.optional === bf.optional &&
-        sameAt(env, af.type, bf.type, depth + 1, seen);
-    }) && b.fields.every((bf) => a.fields.some((af) => af.name === bf.name));
+      if (
+        bf === undefined || af.optional !== bf.optional ||
+        !sameAt(env, af.type, bf.type, next, seen, seenKey, memo)
+      ) return memo.leave(key, depth, frame, false);
+    }
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.fields.every((bf) => a.fields.some((af) => af.name === bf.name)),
+    );
   }
   if (a.kind === "array") {
-    return b.kind === "array" &&
-      sameAt(env, a.element, b.element, depth + 1, seen);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "array" &&
+        sameAt(env, a.element, b.element, next, seen, seenKey, memo),
+    );
   }
   if (a.kind === "option") {
-    return b.kind === "option" &&
-      sameAt(env, a.element, b.element, depth + 1, seen);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "option" &&
+        sameAt(env, a.element, b.element, next, seen, seenKey, memo),
+    );
   }
   if (a.kind === "ref") {
-    return b.kind === "ref" &&
-      sameAt(env, a.element, b.element, depth + 1, seen);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "ref" &&
+        sameAt(env, a.element, b.element, next, seen, seenKey, memo),
+    );
   }
   if (a.kind === "retry-schedule") {
-    return b.kind === "retry-schedule" &&
-      sameAt(env, a.error, b.error, depth + 1, seen);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "retry-schedule" &&
+        sameAt(env, a.error, b.error, next, seen, seenKey, memo),
+    );
   }
   if (a.kind === "tuple") {
     if (b.kind !== "tuple" || a.elements.length !== b.elements.length) {
-      return false;
+      return memo.leave(key, depth, frame, false);
     }
-    return a.elements.every((el, i) =>
-      sameAt(env, el, b.elements[i], depth + 1, seen)
-    );
+    for (const i of indices(a.elements.length)) {
+      if (
+        !sameAt(env, a.elements[i], b.elements[i], next, seen, seenKey, memo)
+      ) {
+        return memo.leave(key, depth, frame, false);
+      }
+    }
+    return memo.leave(key, depth, frame, true);
   }
   if (a.kind === "schema") {
-    return b.kind === "schema" &&
-      a.optionalKey === b.optionalKey &&
-      a.encodedOptionalKey === b.encodedOptionalKey &&
-      a.decodedOptionalKey === b.decodedOptionalKey &&
-      a.constructorDefault === b.constructorDefault &&
-      sameAt(env, a.decoded, b.decoded, depth + 1, seen) &&
-      sameAt(env, a.encoded, b.encoded, depth + 1, seen) &&
-      sameAt(
-        env,
-        a.makeInput ?? a.decoded,
-        b.makeInput ?? b.decoded,
-        depth + 1,
-        seen,
-      ) &&
-      sameSet(a.decodeRequirements, b.decodeRequirements) &&
-      sameSet(a.encodeRequirements, b.encodeRequirements);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "schema" &&
+        a.optionalKey === b.optionalKey &&
+        a.encodedOptionalKey === b.encodedOptionalKey &&
+        a.decodedOptionalKey === b.decodedOptionalKey &&
+        a.constructorDefault === b.constructorDefault &&
+        sameAt(env, a.decoded, b.decoded, next, seen, seenKey, memo) &&
+        sameAt(env, a.encoded, b.encoded, next, seen, seenKey, memo) &&
+        sameAt(
+          env,
+          a.makeInput ?? a.decoded,
+          b.makeInput ?? b.decoded,
+          next,
+          seen,
+          seenKey,
+          memo,
+        ) &&
+        sameSet(a.decodeRequirements, b.decodeRequirements) &&
+        sameSet(a.encodeRequirements, b.encodeRequirements),
+    );
   }
   if (a.kind === "effect") {
-    return b.kind === "effect" &&
-      sameAt(env, a.result, b.result, depth + 1, seen) &&
-      sameEffects(a.effects, b.effects);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "effect" &&
+        sameAt(env, a.result, b.result, next, seen, seenKey, memo) &&
+        sameEffects(a.effects, b.effects),
+    );
   }
   if (a.kind === "stream") {
-    return b.kind === "stream" &&
-      sameAt(env, a.element, b.element, depth + 1, seen) &&
-      sameEffects(a.effects, b.effects);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "stream" &&
+        sameAt(env, a.element, b.element, next, seen, seenKey, memo) &&
+        sameEffects(a.effects, b.effects),
+    );
   }
   if (a.kind === "sink") {
-    return b.kind === "sink" &&
-      sameAt(env, a.input, b.input, depth + 1, seen) &&
-      sameAt(env, a.result, b.result, depth + 1, seen) &&
-      sameAt(
-        env,
-        a.leftover ?? NEVER,
-        b.leftover ?? NEVER,
-        depth + 1,
-        seen,
-      ) &&
-      sameEffects(a.effects, b.effects);
+    return memo.leave(
+      key,
+      depth,
+      frame,
+      b.kind === "sink" &&
+        sameAt(env, a.input, b.input, next, seen, seenKey, memo) &&
+        sameAt(env, a.result, b.result, next, seen, seenKey, memo) &&
+        sameAt(
+          env,
+          a.leftover ?? NEVER,
+          b.leftover ?? NEVER,
+          next,
+          seen,
+          seenKey,
+          memo,
+        ) &&
+        sameEffects(a.effects, b.effects),
+    );
   }
   if (a.kind === "function") {
-    return b.kind === "function" &&
-      a.execution === b.execution &&
-      a.parameters.length === b.parameters.length &&
-      sameFlags(a.borrows, b.borrows) &&
-      sameFlags(a.checked, b.checked) &&
-      sameEffects(a.effects, b.effects) &&
-      sameAt(env, a.result, b.result, depth + 1, seen) &&
-      a.parameters.every((param, i) =>
-        sameAt(env, param, b.parameters[i], depth + 1, seen)
-      );
+    if (
+      b.kind !== "function" ||
+      a.execution !== b.execution ||
+      a.parameters.length !== b.parameters.length ||
+      !sameFlags(a.borrows, b.borrows) ||
+      !sameFlags(a.checked, b.checked) ||
+      !sameEffects(a.effects, b.effects) ||
+      !sameAt(env, a.result, b.result, next, seen, seenKey, memo)
+    ) return memo.leave(key, depth, frame, false);
+    for (const i of indices(a.parameters.length)) {
+      if (
+        !sameAt(
+          env,
+          a.parameters[i],
+          b.parameters[i],
+          next,
+          seen,
+          seenKey,
+          memo,
+        )
+      ) return memo.leave(key, depth, frame, false);
+    }
+    return memo.leave(key, depth, frame, true);
   }
-  return b.kind === "provider" &&
-    sameSet(a.provides, b.provides) &&
-    a.acquisition.execution === b.acquisition.execution &&
-    sameEffects(a.acquisition.effects, b.acquisition.effects);
+  return memo.leave(
+    key,
+    depth,
+    frame,
+    b.kind === "provider" &&
+      sameSet(a.provides, b.provides) &&
+      a.acquisition.execution === b.acquisition.execution &&
+      sameEffects(a.acquisition.effects, b.acquisition.effects),
+  );
 }
 
 /**
@@ -833,7 +1170,7 @@ function sameAt(
  * matter.
  */
 export function same(env: TypeEnv, a: Type, b: Type): ValidationFlag {
-  return sameAt(env, a, b, 0, emptySet());
+  return sameAt(env, a, b, 0, emptySet(), "", createDepthMemo());
 }
 
 /** A union of the given types without duplicates. One type stands for itself. */

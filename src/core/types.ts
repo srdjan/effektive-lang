@@ -144,12 +144,19 @@ type ProviderSpec = {
   readonly requirements: readonly CapabilityId[];
 };
 
+/** True when every element of sorted-unique `small` appears in sorted-unique `large`. */
 function isSubset(
   small: readonly string[],
   large: readonly string[],
 ): boolean {
-  const set = setFrom(large);
-  return small.every((item) => set.has(item));
+  if (small.length > large.length) return false;
+  let i = 0;
+  for (const item of large) {
+    if (i === small.length) return true;
+    if (small[i] < item) return false;
+    if (small[i] === item) i = i + 1;
+  }
+  return i === small.length;
 }
 
 function sameList(a: readonly string[], b: readonly string[]): boolean {
@@ -1090,7 +1097,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
    * that builds no value, such as a `null` equality or a literal pattern.
    */
   function isAssignable(source: TypeRef, target: TypeRef): boolean {
-    return assignable(source, target, 0, true, undefined, true);
+    return checkAssignable(source, target, undefined);
   }
 
   /** Compatibility in one source module. Sealed nominal widening needs this authority. */
@@ -1099,210 +1106,383 @@ function createTypeTable(state: TypeTableState): TypeTable {
     source: TypeRef,
     target: TypeRef,
   ): boolean {
-    return assignable(source, target, 0, true, module, true);
+    return checkAssignable(source, target, module);
   }
 
-  /**
-   * `lift` is true only at the top of a value position. There a pure function
-   * may fit an effect function type, because the emitter wraps the value. A
-   * function nested in a record, array, option, tuple, union, result, or
-   * parameter cannot be wrapped, so its execution must match.
-   */
-  function assignable(
-    s: TypeRef,
-    t: TypeRef,
-    depth: number,
-    lift: boolean,
+  function checkAssignable(
+    source: TypeRef,
+    target: TypeRef,
     module: string | undefined,
-    adopt: boolean,
   ): boolean {
-    if (s === t) return true;
-    if (depth > MAX_DEPTH) return false;
-    const sn = node(s);
-    const tn = node(t);
-    // `adopt` is false for a value that has widened to the body of an identity:
-    // it takes no other name at that level.
-    function nested(
-      source: TypeRef,
-      target: TypeRef,
-      nestedLift: boolean,
-      nestedAdopt: boolean,
-    ): boolean {
-      return assignable(
-        source,
-        target,
-        depth + 1,
-        nestedLift,
-        module,
-        nestedAdopt,
-      );
-    }
-    const sd = defOf(sn);
-    const td = defOf(tn);
-    // Two different guarded records never fit each other. Equal ids have equal refs.
-    if (guarded(sd) && guarded(td)) return false;
-    if (sn.kind === "error" || tn.kind === "error") return true;
-    if (sn.kind === "primitive" && sn.name === "never") return true;
+    if (source === target) return true;
+    let memo = emptyMap<string, number>();
+    let maxDepth = 0;
+    let depthHit = false;
+
     function owns(id: TypeId | ErrorId): boolean {
       return module === undefined || isErrorId(id) || ownsSealed(module, id);
     }
-    // A transparent alias unfolds. An alias with identity stays a name.
-    if (sd?.kind === "transparent") return nested(sd.body, t, lift, adopt);
-    if (td?.kind === "transparent") return nested(s, td.body, lift, adopt);
-    // A union is not one value: each member keeps its name.
-    if (sn.kind === "union") {
-      return sn.members.every((member) => nested(member, t, false, adopt));
-    }
-    // An identity or a tagged record widens to its body, and takes no other name
-    // there. A sealed one needs the authority of its module.
-    if (
-      sn.kind === "named" &&
-      (sd?.kind === "identity" || sd?.kind === "tagged") &&
-      owns(sn.id) && nested(sd.body, t, lift, false)
-    ) return true;
-    // A named target takes only its own name, or an unnamed value through the
-    // body of an untagged identity. A tagged record takes a record literal only
-    // through implicit construction.
-    if (tn.kind === "named") {
-      // `Duration` and `Instant` are closed: only a literal or an operation of
-      // the type makes one.
-      return adopt && sn.kind !== "named" && !isClosedUnitId(tn.id) &&
-        td?.kind === "identity" &&
-        td.predicate === undefined && owns(tn.id) &&
-        nested(s, td.body, lift, true);
-    }
-    if (tn.kind === "union") {
-      for (const member of tn.members) {
-        if (nested(s, member, false, adopt)) return true;
+
+    function finish(
+      key: string,
+      depth: number,
+      savedMaxDepth: number,
+      savedDepthHit: boolean,
+      result: boolean,
+    ): boolean {
+      if (result) {
+        memo = memo.set(key, maxDepth - depth);
+        maxDepth = Math.max(savedMaxDepth, maxDepth);
+        depthHit = savedDepthHit;
+      } else {
+        memo = memo.set(key, depthHit ? -depth - 1 : -1);
+        maxDepth = savedMaxDepth;
+        depthHit = savedDepthHit || depthHit;
       }
-      return false;
+      return result;
     }
-    if (tn.kind === "primitive") {
-      if (sn.kind === "primitive") {
-        return sn.name === tn.name ||
-          (sn.name === "int" && tn.name === "number");
+
+    /**
+     * `lift` is true only at the top of a value position. There a pure function
+     * may fit an effect function type, because the emitter wraps the value. A
+     * function nested in a record, array, option, tuple, union, result, or
+     * parameter cannot be wrapped, so its execution must match.
+     */
+    function assignable(
+      s: TypeRef,
+      t: TypeRef,
+      depth: number,
+      lift: boolean,
+      adopt: boolean,
+    ): boolean {
+      if (s === t) return true;
+      if (depth > MAX_DEPTH) {
+        depthHit = true;
+        return false;
       }
-      return sn.kind === "literal" && literalFitsPrimitive(sn.value, tn.name);
-    }
-    if (tn.kind === "literal") {
-      return sn.kind === "literal" && sn.value === tn.value;
-    }
-    if (tn.kind === "record") {
-      return sn.kind === "record" && sn.fields.length === tn.fields.length &&
-        sn.fields.every((field, index) => {
-          const other = tn.fields[index];
-          return field.name === other.name &&
-            field.optional === other.optional &&
-            nested(field.type, other.type, false, true);
-        });
-    }
-    if (tn.kind === "array") {
-      return sn.kind === "array" &&
-        nested(sn.element, tn.element, false, true);
-    }
-    if (tn.kind === "option") {
-      return sn.kind === "option" &&
-        nested(sn.element, tn.element, false, true);
-    }
-    if (tn.kind === "ref") {
-      return sn.kind === "ref" &&
-        nested(sn.element, tn.element, false, true) &&
-        nested(tn.element, sn.element, false, true);
-    }
-    if (tn.kind === "retry-schedule") {
-      return sn.kind === "retry-schedule" &&
-        nested(sn.error, tn.error, false, true) &&
-        nested(tn.error, sn.error, false, true);
-    }
-    if (tn.kind === "schema") {
-      return sn.kind === "schema" &&
-        sn.presence === tn.presence &&
-        sn.constructorDefault === tn.constructorDefault &&
-        nested(
-          sn.makeInput ?? sn.decoded,
-          tn.makeInput ?? tn.decoded,
-          false,
-          true,
-        ) &&
-        nested(
-          tn.makeInput ?? tn.decoded,
-          sn.makeInput ?? sn.decoded,
-          false,
-          true,
-        ) &&
-        nested(sn.decoded, tn.decoded, false, true) &&
-        nested(tn.decoded, sn.decoded, false, true) &&
-        nested(sn.encoded, tn.encoded, false, true) &&
-        nested(tn.encoded, sn.encoded, false, true) &&
-        isSubset(sn.decodeRequirements, tn.decodeRequirements) &&
-        isSubset(sn.encodeRequirements, tn.encodeRequirements);
-    }
-    if (tn.kind === "effect") {
-      return sn.kind === "effect" &&
-        nested(sn.result, tn.result, false, true) &&
-        isSubset(sn.failures, tn.failures) &&
-        isSubset(sn.requirements, tn.requirements);
-    }
-    if (tn.kind === "stream") {
-      return sn.kind === "stream" &&
-        nested(sn.element, tn.element, false, true) &&
-        isSubset(sn.failures, tn.failures) &&
-        isSubset(sn.requirements, tn.requirements);
-    }
-    if (tn.kind === "sink") {
-      return sn.kind === "sink" &&
-        nested(tn.input, sn.input, false, true) &&
-        nested(sn.result, tn.result, false, true) &&
-        nested(sn.leftover, tn.leftover, false, true) &&
-        isSubset(sn.failures, tn.failures) &&
-        isSubset(sn.requirements, tn.requirements);
-    }
-    if (tn.kind === "tuple") {
-      return sn.kind === "tuple" &&
-        sn.elements.length === tn.elements.length &&
-        sn.elements.every((element, index) =>
-          nested(element, tn.elements[index], false, true)
+      const key = `${s}:${t}:${lift ? 1 : 0}:${adopt ? 1 : 0}`;
+      const cached = memo.get(key);
+      if (cached !== undefined) {
+        if (cached < 0) {
+          if (depth >= -cached - 1) {
+            depthHit = true;
+            return false;
+          }
+        } else if (depth + cached <= MAX_DEPTH) {
+          maxDepth = Math.max(maxDepth, depth + cached);
+          return true;
+        }
+      }
+      const savedMaxDepth = maxDepth;
+      const savedDepthHit = depthHit;
+      maxDepth = depth;
+      depthHit = false;
+      const sn = node(s);
+      const tn = node(t);
+      const next = depth + 1;
+      const sd = defOf(sn);
+      const td = defOf(tn);
+      // Two different guarded records never fit each other. Equal ids have equal refs.
+      if (guarded(sd) && guarded(td)) {
+        return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+      }
+      if (sn.kind === "error" || tn.kind === "error") {
+        return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+      }
+      if (sn.kind === "primitive" && sn.name === "never") {
+        return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+      }
+      // A transparent alias unfolds. An alias with identity stays a name.
+      if (sd?.kind === "transparent") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          assignable(sd.body, t, next, lift, adopt),
         );
-    }
-    if (tn.kind === "function") {
-      if (sn.kind !== "function") return false;
-      if (sn.parameters.length !== tn.parameters.length) return false;
-      const sourceBorrows = sn.borrows ?? [];
-      if (
-        (tn.borrows ?? []).some((borrow, index) =>
-          borrow && !sourceBorrows[index]
-        )
-      ) {
-        return false;
       }
-      const sourceChecked = sn.checked ?? [];
-      if (
-        (tn.checked ?? []).some((checked, index) =>
-          checked && !sourceChecked[index]
-        )
-      ) {
-        return false;
+      if (td?.kind === "transparent") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          assignable(s, td.body, next, lift, adopt),
+        );
       }
+      // A union is not one value: each member keeps its name.
+      if (sn.kind === "union") {
+        for (const member of sn.members) {
+          if (!assignable(member, t, next, false, adopt)) {
+            return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+          }
+        }
+        return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+      }
+      // An identity or a tagged record widens to its body, and takes no other name
+      // there. A sealed one needs the authority of its module.
       if (
-        sn.execution !== tn.execution &&
-        !(lift && executionFits(sn.execution, tn.execution))
-      ) return false;
-      if (!isSubset(sn.failures, tn.failures)) return false;
-      if (!isSubset(sn.requirements, tn.requirements)) return false;
-      if (!nested(sn.result, tn.result, false, true)) return false;
-      return tn.parameters.every((parameter, index) =>
-        nested(parameter, sn.parameters[index], false, true)
-      );
+        sn.kind === "named" &&
+        (sd?.kind === "identity" || sd?.kind === "tagged") &&
+        owns(sn.id) && assignable(sd.body, t, next, lift, false)
+      ) return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+      // A named target takes only its own name, or an unnamed value through the
+      // body of an untagged identity. A tagged record takes a record literal only
+      // through implicit construction.
+      if (tn.kind === "named") {
+        // `Duration` and `Instant` are closed: only a literal or an operation of
+        // the type makes one.
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          adopt && sn.kind !== "named" && !isClosedUnitId(tn.id) &&
+            td?.kind === "identity" &&
+            td.predicate === undefined && owns(tn.id) &&
+            assignable(s, td.body, next, lift, true),
+        );
+      }
+      if (tn.kind === "union") {
+        for (const member of tn.members) {
+          if (assignable(s, member, next, false, adopt)) {
+            return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+          }
+        }
+        return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+      }
+      if (tn.kind === "primitive") {
+        const fitsPrimitive = sn.kind === "primitive"
+          ? sn.name === tn.name || (sn.name === "int" && tn.name === "number")
+          : sn.kind === "literal" && literalFitsPrimitive(sn.value, tn.name);
+        return finish(key, depth, savedMaxDepth, savedDepthHit, fitsPrimitive);
+      }
+      if (tn.kind === "literal") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "literal" && sn.value === tn.value,
+        );
+      }
+      if (tn.kind === "record") {
+        if (sn.kind !== "record" || sn.fields.length !== tn.fields.length) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        for (const index of indices(sn.fields.length)) {
+          const field = sn.fields[index];
+          const other = tn.fields[index];
+          if (
+            field.name !== other.name ||
+            field.optional !== other.optional ||
+            !assignable(field.type, other.type, next, false, true)
+          ) {
+            return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+          }
+        }
+        return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+      }
+      if (tn.kind === "array") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "array" &&
+            assignable(sn.element, tn.element, next, false, true),
+        );
+      }
+      if (tn.kind === "option") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "option" &&
+            assignable(sn.element, tn.element, next, false, true),
+        );
+      }
+      if (tn.kind === "ref") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "ref" &&
+            assignable(sn.element, tn.element, next, false, true) &&
+            assignable(tn.element, sn.element, next, false, true),
+        );
+      }
+      if (tn.kind === "retry-schedule") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "retry-schedule" &&
+            assignable(sn.error, tn.error, next, false, true) &&
+            assignable(tn.error, sn.error, next, false, true),
+        );
+      }
+      if (tn.kind === "schema") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "schema" &&
+            sn.presence === tn.presence &&
+            sn.constructorDefault === tn.constructorDefault &&
+            assignable(
+              sn.makeInput ?? sn.decoded,
+              tn.makeInput ?? tn.decoded,
+              next,
+              false,
+              true,
+            ) &&
+            assignable(
+              tn.makeInput ?? tn.decoded,
+              sn.makeInput ?? sn.decoded,
+              next,
+              false,
+              true,
+            ) &&
+            assignable(sn.decoded, tn.decoded, next, false, true) &&
+            assignable(tn.decoded, sn.decoded, next, false, true) &&
+            assignable(sn.encoded, tn.encoded, next, false, true) &&
+            assignable(tn.encoded, sn.encoded, next, false, true) &&
+            isSubset(sn.decodeRequirements, tn.decodeRequirements) &&
+            isSubset(sn.encodeRequirements, tn.encodeRequirements),
+        );
+      }
+      if (tn.kind === "effect") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "effect" &&
+            assignable(sn.result, tn.result, next, false, true) &&
+            isSubset(sn.failures, tn.failures) &&
+            isSubset(sn.requirements, tn.requirements),
+        );
+      }
+      if (tn.kind === "stream") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "stream" &&
+            assignable(sn.element, tn.element, next, false, true) &&
+            isSubset(sn.failures, tn.failures) &&
+            isSubset(sn.requirements, tn.requirements),
+        );
+      }
+      if (tn.kind === "sink") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "sink" &&
+            assignable(tn.input, sn.input, next, false, true) &&
+            assignable(sn.result, tn.result, next, false, true) &&
+            assignable(sn.leftover, tn.leftover, next, false, true) &&
+            isSubset(sn.failures, tn.failures) &&
+            isSubset(sn.requirements, tn.requirements),
+        );
+      }
+      if (tn.kind === "tuple") {
+        if (sn.kind !== "tuple" || sn.elements.length !== tn.elements.length) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        for (const index of indices(sn.elements.length)) {
+          if (
+            !assignable(
+              sn.elements[index],
+              tn.elements[index],
+              next,
+              false,
+              true,
+            )
+          ) {
+            return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+          }
+        }
+        return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+      }
+      if (tn.kind === "function") {
+        if (sn.kind !== "function") {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        if (sn.parameters.length !== tn.parameters.length) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        const sourceBorrows = sn.borrows ?? [];
+        if (
+          (tn.borrows ?? []).some((borrow, index) =>
+            borrow && !sourceBorrows[index]
+          )
+        ) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        const sourceChecked = sn.checked ?? [];
+        if (
+          (tn.checked ?? []).some((checked, index) =>
+            checked && !sourceChecked[index]
+          )
+        ) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        if (
+          sn.execution !== tn.execution &&
+          !(lift && executionFits(sn.execution, tn.execution))
+        ) return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        if (!isSubset(sn.failures, tn.failures)) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        if (!isSubset(sn.requirements, tn.requirements)) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        if (!assignable(sn.result, tn.result, next, false, true)) {
+          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+        }
+        for (const index of indices(tn.parameters.length)) {
+          if (
+            !assignable(
+              tn.parameters[index],
+              sn.parameters[index],
+              next,
+              false,
+              true,
+            )
+          ) {
+            return finish(key, depth, savedMaxDepth, savedDepthHit, false);
+          }
+        }
+        return finish(key, depth, savedMaxDepth, savedDepthHit, true);
+      }
+      if (tn.kind === "provider") {
+        return finish(
+          key,
+          depth,
+          savedMaxDepth,
+          savedDepthHit,
+          sn.kind === "provider" &&
+            sameList(sn.provides, tn.provides) &&
+            executionFits(sn.execution, tn.execution) &&
+            isSubset(sn.failures, tn.failures) &&
+            isSubset(sn.requirements, tn.requirements),
+        );
+      }
+      const unreachable: never = tn;
+      return unreachable;
     }
-    if (tn.kind === "provider") {
-      return sn.kind === "provider" &&
-        sameList(sn.provides, tn.provides) &&
-        executionFits(sn.execution, tn.execution) &&
-        isSubset(sn.failures, tn.failures) &&
-        isSubset(sn.requirements, tn.requirements);
-    }
-    const unreachable: never = tn;
-    return unreachable;
+
+    return assignable(source, target, 0, true, true);
   }
 
   /** Strips non-guarded transparent aliases structurally so equal data types share one ref. */

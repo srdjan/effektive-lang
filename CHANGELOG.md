@@ -12,6 +12,7 @@
 - Hardened the independent IR validator oracle: enforced `match` exhaustiveness, reachability, discriminator consistency, and subject domains; replaced `same()` with strict structural equality; added opaque-field, `opaque: false`, `hasIdentity`, `guardedDataGroups` `dataOnly`, closure/function `borrows`, `written.result`, `"-0"` predicate, non-record `log`, sorted/unique `ir.sources`, and serialization walk depth checks.
 - Improved input contract inference (`infer_inputs.ts` / `infer_contracts.ts`): fixed optional field reads on aliased records, added `RecordBinding` destructuring, list/record spread context, `??`/`try`/`using` propagation, sound unit/refined arithmetic and unary `-` propagation, non-adopting compatible subtype demand resolution, and exhaustive `SyntaxKind` dispatch.
 - Formatted emitted refined type declarations, checked entry functions, and prototype-sensitive field helpers to match `deno fmt --check` (D12), added tests killing both `hasSchemaMetadata` mutation survivors, and repaired documentation drift across `docs/status.md`, `docs/development.md`, `docs/language-rules.md`, and `docs/api.md`.
+- Eliminated exponential subtyping blowup on nested invariant `Schema`/`Ref` types via depth-sound memoization in `types.ts` and `validate/typing.ts`, pre-grouped diagnostics per source in `db.ts`, hoisted `SyntaxKind` names, replaced `isSubset` with a two-pointer scan, and switched emitted `$sort` with a key function to a single-evaluation Schwartzian transform.
 
 ## 0.16.1 - 2026-11-19
 

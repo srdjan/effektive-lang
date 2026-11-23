@@ -429,6 +429,13 @@ export function Program(root: ProgramRoot | undefined): Program {
     let payloads = emptyMap<string, string>();
     let nextEntries = emptyMap<string, Entry>();
     const rechecked: string[] = [];
+    let diagnosticsBySource = emptyMap<string, Diagnostic[]>();
+    for (const diagnostic of analysis.diagnostics) {
+      const source = diagnostic.span.source;
+      const group = diagnosticsBySource.get(source) ?? [];
+      group[group.length] = diagnostic;
+      diagnosticsBySource = diagnosticsBySource.set(source, group);
+    }
     const policy: ModulePolicy<MemoDecision> = {
       decide: (name, info, seen) => {
         const reached = seen.reached;
@@ -436,9 +443,7 @@ export function Program(root: ProgramRoot | undefined): Program {
           rest: JSON.stringify([
             info.path,
             config,
-            analysis.diagnostics.filter((diagnostic) =>
-              diagnostic.span.source === info.path
-            ),
+            diagnosticsBySource.get(info.path) ?? [],
             reached.map((other) => [other, signatures.get(other) ?? null]),
           ]),
           lowerKey: JSON.stringify(

@@ -264,8 +264,11 @@ export function kindOf(tree: SyntaxTree, node: NodeId): SyntaxKind {
   return tree.kinds[node] as SyntaxKind;
 }
 
+// deno-lint-ignore light-fp/pure-module -- Derives an immutable name lookup table from the closed SyntaxKind map.
+const SYNTAX_KIND_NAMES: readonly SyntaxKindName[] = Object.keys(SyntaxKind);
+
 export function kindName(kind: SyntaxKind): SyntaxKindName {
-  return Object.keys(SyntaxKind)[kind] ?? `Kind${kind}`;
+  return SYNTAX_KIND_NAMES[kind] ?? `Kind${kind}`;
 }
 
 export function childrenOf(tree: SyntaxTree, node: NodeId): Uint32Array {
