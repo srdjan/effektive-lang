@@ -4,17 +4,26 @@
 import { assert, assertEquals } from "@std/assert";
 
 const ROOT = new URL("../", import.meta.url);
-// `demos`, `.playwright-mcp`, `hubs`, and `worktrees` hold local, gitignored
-// artifacts. The agent harness writes `hubs` and `worktrees`.
+// Ignored at any depth (`.git`, `node_modules` including
+// `editors/vscode/node_modules`, build output, and local agent/browser folders).
 const SKIP_DIRS = new Set([
   ".git",
   "node_modules",
   "dist",
   ".claude",
   ".playwright-mcp",
+]);
+// Root-only local harness directories anchored in `.gitignore`.
+const SKIP_ROOT_DIRS = new Set([
   "demos",
   "hubs",
+  "run",
+  "sessions",
   "worktrees",
+  "logs",
+  "cache",
+  "drafts",
+  "library",
 ]);
 
 /** Repository-relative paths of the files under `dir` that pass `keep`. */
@@ -28,7 +37,9 @@ async function walk(
   for await (const entry of Deno.readDir(base)) {
     const path = dir === "" ? entry.name : `${dir}/${entry.name}`;
     if (entry.isDirectory) {
-      if (SKIP_DIRS.has(entry.name) || skip(path)) continue;
+      if (SKIP_DIRS.has(entry.name) || SKIP_ROOT_DIRS.has(path) || skip(path)) {
+        continue;
+      }
       found.push(...await walk(path, keep, skip));
     } else if (entry.isFile && keep(path)) {
       found.push(path);

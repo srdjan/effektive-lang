@@ -76,6 +76,4 @@ needs a change to `scripts/golden_update.ts`, so it was not added.
 
 ## Related
 
-- `docs/solutions/workflow-issues/behavior-capture-hold-tests-constant.md`
-  covers the retired `behavior:capture` task.
 - `docs/archive/plans/2026-11-09-prune-harden.md`, Section 11, records the finding.

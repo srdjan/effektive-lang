@@ -84,4 +84,4 @@ for side in B A A B; do
 done
 ```
 
-The full ledger of the scan, with each kept and rejected site, is in [the concurrent-awaits plan](../../archive/plans/2026-11-03-concurrent-awaits.md). Related: [Hold the test set constant to read behavior:capture](behavior-capture-hold-tests-constant.md) applies the same rule of one changed variable to behavior captures.
+The full ledger of the scan, with each kept and rejected site, is in [the concurrent-awaits plan](../../archive/plans/2026-11-03-concurrent-awaits.md).

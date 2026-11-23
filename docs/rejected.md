@@ -19,7 +19,7 @@ Keep the entries sorted by date, newest last. Write "Not measured" when no numbe
 
 ## Rejected ideas
 
-Measured rejections to date are recorded in [status.md](status.md) (the editor-action refactor) and [light-fp-subset.md](light-fp-subset.md) (the owner-buffer parser). Add future measured non-wins below using the protocol above.
+Measured rejections to date are recorded in [status.md](status.md) (the editor-action refactor) and [light-fp-subset.md](archive/light-fp-subset.md) (the owner-buffer parser). Add future measured non-wins below using the protocol above.
 
 ## Evidence gaps
 

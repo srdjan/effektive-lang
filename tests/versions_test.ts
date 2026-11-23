@@ -48,21 +48,6 @@ const PINS: ReadonlyArray<
     "fixtures/applications/stream-processor/deno.json",
     '"effect": "npm:effect@4.1.2"',
   ],
-  [
-    EFFECT_VERSION,
-    "bench/ref_update.ts",
-    'import * as Effect from "npm:effect@4.1.2/Effect";',
-  ],
-  [
-    EFFECT_VERSION,
-    "bench/ref_update.ts",
-    'import * as Ref from "npm:effect@4.1.2/Ref";',
-  ],
-  [
-    EFFECT_VERSION,
-    "bench/ref_update.ts",
-    'import * as SynchronizedRef from "npm:effect@4.1.2/SynchronizedRef";',
-  ],
   [TYPESCRIPT_VERSION, "deno.json", '"typescript": "npm:typescript@5.9.3"'],
   [REQUIRED_DENO_VERSION, "README.md", "The project needs Deno 2.9.8."],
   [EFFECT_VERSION, "README.md", "Generated TypeScript targets Effect 4.1.2."],

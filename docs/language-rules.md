@@ -775,4 +775,4 @@ Local functions enforce their inferred contracts statically.
 A `where` predicate restricts a type with identity. Transparent aliases cannot have predicates.
 Arithmetic, constructors, and updates must prove the predicate without changing identity.
 The checker records certificates. The independent validator reconstructs each obligation and checks its certificate.
-Solver exhaustion blocks the obligation. The [measurements](refinement-measurements.md) record the selected work limits.
+Solver exhaustion blocks the obligation. The [measurements](archive/refinement-measurements.md) record the selected work limits.

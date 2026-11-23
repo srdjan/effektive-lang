@@ -77,4 +77,3 @@ Apply this to each `equivalent` row, and most of all to a row from a subagent or
 - [`docs/testing.md`](../../testing.md): the mutation tool and the register rule.
 - [`docs/archive/plans/2026-11-01-mutation-survivors.md`](../../archive/plans/2026-11-01-mutation-survivors.md): the plan, finding MUF1, and the ledger.
 - [`docs/archive/plans/2026-11-07-project-rebinding.md`](../../archive/plans/2026-11-07-project-rebinding.md): the plan whose PBU3 probe needed the reach count.
-- [`behavior-capture-hold-tests-constant.md`](behavior-capture-hold-tests-constant.md): the capture method for a change that alters behavior, which the repair used.

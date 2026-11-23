@@ -16,7 +16,7 @@ Exit status: **0**. M1/M3/M4 wall times were **47.7 / 20.5 / 72.5 seconds**. Env
 
 - Raw samples: commit `5dfef94`, file `docs/evidence/release-measurements-2026-10-21.json`: all latency pairs, count deltas, memory baselines and step-end samples.
 - [Complete text report](evidence/release-measurements-2026-10-21.txt): latency distributions and row noise floors, work counts and session summaries.
-- [General measurement methodology](measurements.md).
+- [General measurement methodology](../measurements.md).
 
 ## Diagnostics latency and work
 
@@ -68,13 +68,13 @@ The saved JSON was independently checked for sample counts, per-document edit co
 
 ## Save rounds
 
-The [completed save plan](archive/plans/2026-10-21-save-transpilation.md), unit SV5, added M7 and a second M4 run with `writeOnSave` true. One full run measured the tree that was committed as `539dda6`:
+The [completed save plan](plans/2026-10-21-save-transpilation.md), unit SV5, added M7 and a second M4 run with `writeOnSave` true. One full run measured the tree that was committed as `539dda6`:
 
 ```sh
 deno task bench --full m1 m4 m7
 ```
 
-The [complete text report](evidence/release-measurements-2026-10-21-save.txt) holds every row of that run, including a new M1 run. No JSON file was written for it. [Measurements](measurements.md) describes the M7 completion signal and its scenarios.
+The [complete text report](evidence/release-measurements-2026-10-21-save.txt) holds every row of that run, including a new M1 run. No JSON file was written for it. [Measurements](../measurements.md) describes the M7 completion signal and its scenarios.
 
 M7 times one save from the write of `didSave` to the reply of a following `effektive/stats` request. Two server processes, A and B, run each warm row, so `n` counts both sides. The cold rows use a fresh server for each sample. The budget SV-D3 applies to the `body` row on the large preset.
 

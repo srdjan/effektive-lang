@@ -4,6 +4,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 
 | Prefix | Document | Scope |
 | --- | --- | --- |
+| — | [`docs/plans/2026-10-19-application-acceptance-rule.md`](2026-10-19-application-acceptance-rule.md) | Application acceptance rule and feature-selection stopping boundary |
 | R, P0, D | [`docs/archive/plans/2026-10-20-rederive-review.md`](../archive/plans/2026-10-20-rederive-review.md) | Rederive review |
 | H, P, S, T, W, Q | [`docs/archive/plans/2026-10-20-hardening-pruning.md`](../archive/plans/2026-10-20-hardening-pruning.md) | Hardening and pruning |
 | FI | [`docs/archive/plans/2026-10-20-extreme-identifier-formatting.md`](../archive/plans/2026-10-20-extreme-identifier-formatting.md) | Extreme identifier formatting |

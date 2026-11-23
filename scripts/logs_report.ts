@@ -16,7 +16,7 @@ import {
   type Surface,
 } from "../src/host/log_schema.ts";
 
-/** The p90 budget for diagnostics latency, from `docs/release-measurements.md`. */
+/** The p90 budget for diagnostics latency, from `docs/archive/release-measurements.md`. */
 const BUDGET_MS = 100;
 /** Edits closer together than this form one burst. */
 const BURST_GAP_MS = 1000;

@@ -6,6 +6,7 @@
 // for diagnostics, and one dark theme bound to the custom properties of
 // `app.css`.
 
+import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import {
   bracketMatching,
@@ -17,16 +18,18 @@ import { EditorState, type Extension, type Range } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
+  drawSelection,
   EditorView,
   highlightActiveLine,
+  highlightSpecialChars,
   hoverTooltip,
+  keymap,
   lineNumbers,
   type Tooltip,
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { minimalSetup } from "codemirror";
 import type { PlaygroundDiagnostic, PlaygroundHover } from "./compile.ts";
 import { type HighlightKind, highlightTokens } from "./highlight.ts";
 import { type HoverBlock, hoverLines, wrapIndent } from "./model.ts";
@@ -288,7 +291,10 @@ const generatedStyle = HighlightStyle.define([
  */
 export function sourceExtensions(options: SourceOptions): Extension[] {
   return [
-    minimalSetup,
+    highlightSpecialChars(),
+    history(),
+    drawSelection(),
+    keymap.of([...defaultKeymap, ...historyKeymap]),
     lineNumbers(),
     bracketMatching(),
     highlightActiveLine(),

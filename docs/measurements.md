@@ -72,7 +72,7 @@ For the six examples, the script has only the body edit. It changes the string l
 
 ## Ref update cost (ES-D3)
 
-`bench/ref_update.ts` times 1,000 updates inside one `Effect.gen` for three cases: `Ref.update`, `SynchronizedRef.update`, and `SynchronizedRef.updateEffect`. It decided ES-D3 (a): every source `Ref` compiles to a `SynchronizedRef`.
+The historical one-off benchmark `bench/ref_update.ts` (since removed; the recorded results below stand) timed 1,000 updates inside one `Effect.gen` for three cases: `Ref.update`, `SynchronizedRef.update`, and `SynchronizedRef.updateEffect`. It decided ES-D3 (a): every source `Ref` compiles to a `SynchronizedRef`.
 
 Recorded on 2026-10-27 with Deno 2.9.8 and effect 4.0.5, in two runs on one Mac. Each value is the time for 1,000 updates.
 
@@ -84,11 +84,9 @@ Recorded on 2026-10-27 with Deno 2.9.8 and effect 4.0.5, in two runs on one Mac.
 
 A pure update costs about 150 ns more with `SynchronizedRef`. The effect on an application is not measured.
 
-Run it again with `deno bench --no-lock --allow-read --allow-env bench/ref_update.ts`.
-
 ## Type-table growth (SR13)
 
-`bench/type_growth.ts` gives one module a record type with a new field name in each edit, so each edit interns one new type shape. The type table appends and never frees a node. Item SR13 of the [simplification rebase](archive/plans/2026-11-02-simplification-rebase.md) asks whether that growth needs a lifecycle policy in long language server sessions. M4 cannot answer this, because its edit script cycles a fixed set of type shapes (174 to 176 nodes over 10,000 edits).
+The historical one-off benchmark `bench/type_growth.ts` (since removed; the recorded results below stand) gave one module a record type with a new field name in each edit, so each edit interned one new type shape. The type table appends and never frees a node. Item SR13 of the [simplification rebase](archive/plans/2026-11-02-simplification-rebase.md) asks whether that growth needs a lifecycle policy in long language server sessions. M4 cannot answer this, because its edit script cycles a fixed set of type shapes (174 to 176 nodes over 10,000 edits).
 
 Recorded on 2026-11-02 with Deno 2.9.8 on one Mac, in one run for each scale. The heap is measured after two forced garbage collections, with the last revision alive.
 
@@ -99,8 +97,6 @@ Recorded on 2026-11-02 with Deno 2.9.8 on one Mac, in one run for each scale. Th
 | 50,000 | 14 to 50,014 | 4.58 to 24.82 MiB | 424 bytes | 0.033 ms |
 
 Each new type shape keeps about 420 bytes. The edit time does not grow with the table. M4 samples a server RSS of about 200 MiB, so 50,000 new shapes add about 10% to it. Decision: SR13 needs no lifecycle policy now. The language server also keeps each project root that it found; the count of roots in a session is not measured.
-
-Run it again with `deno run --v8-flags=--expose-gc --allow-read bench/type_growth.ts <edits>`.
 
 ## Protocol
 
@@ -114,4 +110,4 @@ M1 and M3 run on the examples and on the three synthetic sizes. M4 runs on the m
 
 A number from a run enters the README, the docs, or the ledger only with its noise floor, its size, and its number of samples. The user decides what to record. The timer is `performance.now()`, and the process is not pinned to a core, because macOS has no `taskset` equivalent.
 
-The [2026-10-21 release measurements](release-measurements.md) preserve the full M1/M3/M4 report and raw samples against the unchanged 100 ms p90 diagnostics budget.
+The [2026-10-21 release measurements](archive/release-measurements.md) preserve the full M1/M3/M4 report and raw samples against the unchanged 100 ms p90 diagnostics budget.

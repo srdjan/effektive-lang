@@ -186,9 +186,6 @@ scripts/       Scripts that the tasks run.
                rules_unfired.ts runs the fast suite with coverage and prints each validator rejection site that no fast test fires. It exits 1 when the list has a site.
                coverage.ts runs both suites with coverage, prints the line and branch percent by directory, and exits 1 when a floor in deno.json fails.
                mutate.ts flips one source site at a time in copies of HEAD, runs the tests, and reports which changes no test detects.
-               measure.ts counts branches and cyclomatic complexity of the files given.
-               measure_functions.ts counts the same for each function.
-               measure_kernel.ts holds the counting rules that both measure scripts share.
                release.ts moves the Unreleased changelog entries under a new version heading, sets the version in deno.json, and runs the check and the coverage task.
                version_hook.ts is the script of the pre-commit hook: it moves the Unreleased entries under the heading of a new version when a commit changes the version and the changelog has no heading for it.
                package.ts builds deterministic local CLI/server bundles and a complete VSIX.
@@ -210,9 +207,6 @@ bench/         The measurement harnesses of parts A8 and L5. They are not part o
   m5_variants.ts The optional M5 variants: tsc, ts.LanguageService, and tsgo.
   m6.ts          M6: the noise floor report.
   m7.ts          M7: the time of a save round through the real language server.
-  refinement_limits.ts The cost of a refinement entailment query at each solver step limit.
-  ref_update.ts  The cost of Ref.update, SynchronizedRef.update, and SynchronizedRef.updateEffect (ES-D3).
-  type_growth.ts The heap and time cost of new type shapes in one Program (SR13).
   pairs.ts       The A/B alternation of the paired measurements.
   stats.ts       Quantiles, the noise floor, the checksum, and plain text tables.
 docs/          Design, plans, and rejected.md, the ledger of rejected ideas.
