@@ -1,6 +1,6 @@
 // Fast regression tests for Wave 0 emitter fixes (B6, B7, B8, B21).
 
-import { assert, assertStringIncludes } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { checkProject, memoryHost } from "../src/core/frontend.ts";
 import { emitProject } from "../src/core/typescript.ts";
 import { assertValidProject } from "./helpers.ts";
@@ -17,6 +17,22 @@ function emitValidated(source: string): string {
     config: checked.value.analysis.project.config,
   });
   const module = emitted.get("m");
+  assert(module !== undefined && module.ok, JSON.stringify(module));
+  return module.value.text;
+}
+
+function emitValidatedProject(
+  files: Readonly<Record<string, string>>,
+  entry: string,
+  moduleName: string,
+): string {
+  const checked = checkProject(memoryHost(files), "", [entry]);
+  assert(checked.ok, JSON.stringify(checked));
+  const lowered = assertValidProject(checked.value);
+  const emitted = emitProject(lowered, {
+    config: checked.value.analysis.project.config,
+  });
+  const module = emitted.get(moduleName);
   assert(module !== undefined && module.ok, JSON.stringify(module));
   return module.value.text;
 }
@@ -330,5 +346,183 @@ export const mul = (a: Int, b: Int): Int => a * b
   assert(
     !output.includes("Math.trunc"),
     "Duration / int should not emit Math.trunc",
+  );
+});
+
+// ------------------------------------------------------------------ PRU4
+
+Deno.test("PRU4.1: shorthand record and update fields lift pure local functions", () => {
+  const output = emitValidated(
+    `type Int = int
+service Clock { tick(n: Int): Int }
+type Handler = { run: () => Int with Clock.tick }
+type ParamHandler = { run: (n: Int) => Int with Clock.tick }
+
+export const fromShorthand = (run: pure () => Int): Handler => ({ run })
+export const fromExplicit = (run: pure () => Int): Handler => ({ run: run })
+export const fromLocal = (): Handler => {
+  const run = (): Int => 1
+  ({ run })
+}
+export const fromUpdate = (h: Handler, run: pure () => Int): Handler => ({ ...h, run })
+export const fromParam = (run: pure (n: Int) => Int): ParamHandler => ({ run })
+export const alreadyEffect = (run: () => Int with Clock.tick): Handler => ({ run })
+`,
+  );
+  assertStringIncludes(
+    output,
+    "export const fromShorthand = (run: () => Int): Handler => ({\n  run: () => Effect.succeed(run()),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "export const fromExplicit = (run: () => Int): Handler => ({\n  run: () => Effect.succeed(run()),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "return { run: () => Effect.succeed(run()) };",
+  );
+  assertStringIncludes(
+    output,
+    "export const fromUpdate = (h: Handler, run: () => Int): Handler => ({\n  ...h,\n  run: () => Effect.succeed(run()),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "export const fromParam = (run: (a: Int) => Int): ParamHandler => ({\n  run: ($t0: Int) => Effect.succeed(run($t0)),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "export const alreadyEffect = (\n  run: () => Effect.Effect<Int, never, Clock>,\n): Handler => ({ run });",
+  );
+});
+
+Deno.test("PRU4.2: host providers returning tagged data paired with Instant or Duration emit $hostCheck", () => {
+  const output = emitValidatedProject(
+    {
+      "effektive.json": JSON.stringify({
+        host: { feed: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `export type Text = string
+export type Ev = { label: Text }
+export type Other = { label: Text }
+export type EventUnion = Ev | Other
+export service Feed {
+  atInstant(): { ev: Ev, at: Instant }
+  withDuration(): { ev: Ev, d: Duration }
+}
+export provider FeedLive provides Feed
+`,
+      "main.eff": `import { Ev, Feed, FeedLive } from "host:feed"
+export const getAt = (): { ev: Ev, at: Instant } =>
+  provide(FeedLive, () => Feed.atInstant())
+export const getDur = (): { ev: Ev, d: Duration } =>
+  provide(FeedLive, () => Feed.withDuration())
+`,
+    },
+    "main.eff",
+    "main",
+  );
+  assertStringIncludes(output, "const $hostCheck = ");
+  assertStringIncludes(
+    output,
+    'const FeedLive$atInstant = $hostCheck(\n  Schema.Struct({ ev: Ev, at: $Int }),\n  "Feed.atInstant",\n);',
+  );
+  assertStringIncludes(
+    output,
+    'const FeedLive$withDuration = $hostCheck(\n  Schema.Struct({ ev: Ev, d: $Int }),\n  "Feed.withDuration",\n);',
+  );
+});
+
+Deno.test("PRU4.3: coalesce optimization skips void | null, unknown | null, and opaque nullable unions", () => {
+  const output = emitValidatedProject(
+    {
+      "effektive.json": JSON.stringify({
+        host: { h: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `export opaque type Handle
+`,
+      "main.eff": `import { Handle } from "host:h"
+type Int = int
+type Nil = null
+type Unit = void
+type AnyVal = unknown
+type VoidOrNull = void | Nil
+type UnknownOrNull = unknown | Nil
+type UnitOrNull = Unit | Nil
+type HandleOrNull = Handle | Nil
+type IntOrNull = Int | Nil
+type IntOrVoid = Int | void
+type IntOrUnknown = Int | unknown
+type IntOrUnit = Int | Unit
+
+export const matchVoid = (x: VoidOrNull): IntOrVoid =>
+  match x { null => 1, v => v }
+export const matchUnknown = (x: UnknownOrNull): IntOrUnknown =>
+  match x { null => 1, v => v }
+export const matchUnitNominal = (x: UnitOrNull): IntOrUnit =>
+  match x { null => 1, v => v }
+export const matchAnyNominal = (x: AnyVal | Nil): Int | AnyVal =>
+  match x { null => 1, v => v }
+export const matchOpaque = (x: HandleOrNull, fallback: Handle): Handle =>
+  match x { null => fallback, v => v }
+export const matchInt = (x: IntOrNull): Int =>
+  match x { null => 1, v => v }
+`,
+    },
+    "main.eff",
+    "main",
+  );
+  // Only `matchInt` may use `??`; the five undefined-admitting matches must test `=== null`.
+  assertEquals(output.split("??").length - 1, 1, output);
+  assertStringIncludes(
+    output,
+    "export const matchInt = (x: IntOrNull): Int => x ?? 1;",
+  );
+  assertEquals(output.split("$t0 === null").length - 1, 5, output);
+});
+
+Deno.test("PRU4.4: fieldAdapter deduplicates emitted $fields helpers across decode, encode, and make", () => {
+  const output = emitValidated(
+    `type Text = string
+type HasToString = { toString?: Text }
+const text: Schema<Text> = schema()
+const namedSchema: Schema<HasToString> = schemaStruct({ toString: schemaOptionalKey(text) })
+const inlineSchema: Schema<{ toString?: Text }> = schemaStruct({ toString: schemaOptionalKey(text) })
+
+export const decNamed = (input: unknown): HasToString fails SchemaError =>
+  schemaDecode(namedSchema, input)
+export const encNamed = (input: HasToString): HasToString fails SchemaError =>
+  schemaEncode(namedSchema, input)
+export const makeNamed = (): HasToString fails SchemaIssue =>
+  schemaMake(namedSchema, {})
+export const decInline = (input: unknown): { toString?: Text } fails SchemaError =>
+  schemaDecode(inlineSchema, input)
+export const encInline = (input: { toString?: Text }): { toString?: Text } fails SchemaError =>
+  schemaEncode(inlineSchema, input)
+export const makeInline = (): { toString?: Text } fails SchemaIssue =>
+  schemaMake(inlineSchema, {})
+`,
+  );
+  // Exactly two adapters total: `$fields` for named `HasToString` and `$fields$1` for its record body `{ toString?: Text }`.
+  // Without deduplication across decoded/encoded/make, this emitted 6 helpers with identical bodies.
+  const adapterHeaders = output.match(/function \$fields(?:\$\d+)?\(/g) ?? [];
+  assertEquals(adapterHeaders, [
+    "function $fields(",
+    "function $fields$1(",
+  ], output);
+  assertStringIncludes(
+    output,
+    "Schema.decodeUnknownEffect(namedSchema)($fields(input))",
+  );
+  assertStringIncludes(
+    output,
+    "Schema.encodeEffect(namedSchema)($record<HasToString>(input, $fields))",
+  );
+  assertStringIncludes(
+    output,
+    "Schema.decodeUnknownEffect(inlineSchema)($fields$1(input))",
+  );
+  assertStringIncludes(
+    output,
+    "Schema.encodeEffect(inlineSchema)($record<{ readonly toString?: Text }>(\n    input,\n    $fields$1,\n  ));",
   );
 });

@@ -52,7 +52,7 @@ function needsFieldAdapterIn(
     if (seen.has(type.id)) {
       return false;
     }
-    const next = setFrom([...seen, type.id]);
+    const next = setFrom(seen).add(type.id);
     const declaration = scope.typeLevelDeclaration(type.id);
     if (declaration?.kind === "error") {
       return false;
@@ -83,14 +83,10 @@ function needsFieldAdapterIn(
   const unreachable: never = type;
   return unreachable;
 }
-function adapterBody(
-  scope: ExprScope,
-  type: Type,
-  direction: "decoded" | "encoded" | "make",
-): Doc[] {
+function adapterBody(scope: ExprScope, type: Type): Doc[] {
   function apply(child: Type, value: Doc): Doc {
     return needsFieldAdapter(scope, child)
-      ? callWith(scope.fieldAdapter(child, direction), value)
+      ? callWith(scope.fieldAdapter(child), value)
       : value;
   }
   if (type.kind === "named") {
@@ -256,10 +252,9 @@ export function fieldHelperDeclarations(scope: ExprScope): Doc[] {
   for (const adapter of scope.fieldAdapters()) {
     const name = adapter.name;
     const type = adapter.type;
-    const direction = adapter.direction;
     adapters[adapters.length] = [
       `function ${name}(value: unknown): unknown `,
-      braces(adapterBody(scope, type, direction)),
+      braces(adapterBody(scope, type)),
     ];
   }
   const optional = scope.fieldHelpers.get("optionalField");

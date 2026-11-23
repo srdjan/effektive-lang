@@ -478,3 +478,287 @@ export const b21 = (d: Duration, n: Int): Duration => d / n + (n * 1ms)
     );
   });
 });
+
+// ------------------------------------------------------------------ PRU4
+
+Deno.test("PRU4.1: shorthand { run } and { ...h, run } lift pure local functions, pass strict check, and execute", async () => {
+  const output = await compileStrictTarget(
+    {
+      "main.eff": `
+type Int = int
+service Clock { tick(n: Int): Int }
+type Handler = { run: () => Int with Clock.tick }
+type ParamHandler = { run: (n: Int) => Int with Clock.tick }
+
+export const fromShorthand = (run: pure () => Int): Handler => ({ run })
+export const fromExplicit = (run: pure () => Int): Handler => ({ run: run })
+export const fromLocal = (k: Int): Handler => {
+  const run = (): Int => k + 1
+  ({ run })
+}
+export const fromUpdate = (h: Handler, run: pure () => Int): Handler => ({ ...h, run })
+export const fromParam = (run: pure (n: Int) => Int): ParamHandler => ({ run })
+export const runAll = (): Int[] with Clock.tick => {
+  const base: Handler = { run: () => Clock.tick(10) }
+  const h1 = fromShorthand(() => 7)
+  const h2 = fromExplicit(() => 8)
+  const h3 = fromLocal(9)
+  const h4 = fromUpdate(base, () => 11)
+  const h5 = fromParam((n) => n * 3)
+  [base.run(), h1.run(), h2.run(), h3.run(), h4.run(), h5.run(4)]
+}
+`,
+    },
+    ["main.eff"],
+    `
+import { Effect, Layer } from "effect";
+import { Clock, runAll } from "./main.ts";
+
+let ticks = 0;
+const clock = Layer.succeed(Clock)({
+  tick: (n) => Effect.sync(() => { ticks++; return n * 2; }),
+});
+const values = await Effect.runPromise(runAll().pipe(Effect.provide(clock)));
+console.log(JSON.stringify({ values, ticks }));
+`,
+    "effektive-review-pru4-1-",
+  );
+  assertEquals(JSON.parse(output), {
+    values: [20, 7, 8, 10, 11, 12],
+    ticks: 1,
+  });
+});
+
+Deno.test("PRU4.2: host provider returning { ev: Ev, at: Instant } or { ev: Ev, d: Duration } checks payloads at runtime", async () => {
+  const output = await compileStrictTarget(
+    {
+      "effektive.json": JSON.stringify({
+        host: { feed: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `
+export type Text = string
+export type Ev = { label: Text }
+export type Other = { label: Text }
+export type EventUnion = Ev | Other
+export service Feed {
+  atInstant(mode: Text): { ev: Ev, at: Instant }
+  withDuration(mode: Text): { ev: Ev, d: Duration }
+}
+export provider FeedLive provides Feed
+`,
+      "main.eff": `
+import { Ev, Feed, FeedLive, Text } from "host:feed"
+export const getAt = (mode: Text): { ev: Ev, at: Instant } =>
+  provide(FeedLive, () => Feed.atInstant(mode))
+export const getDur = (mode: Text): { ev: Ev, d: Duration } =>
+  provide(FeedLive, () => Feed.withDuration(mode))
+`,
+    },
+    ["main.eff"],
+    `
+import { Cause, Effect, Exit } from "effect";
+import { getAt, getDur } from "./main.ts";
+
+const goodAt = await Effect.runPromise(getAt("good"));
+const badTagAt = await Effect.runPromiseExit(getAt("bad-tag"));
+const badInstant = await Effect.runPromiseExit(getAt("bad-instant"));
+const goodDur = await Effect.runPromise(getDur("good"));
+const badDur = await Effect.runPromiseExit(getDur("bad-dur"));
+
+const squashMsg = (exit: Exit.Exit<unknown, unknown>) =>
+  Exit.isFailure(exit) ? String(Cause.squash(exit.cause)) : "ok";
+
+console.log(JSON.stringify({
+  goodAt,
+  badTagAtFailed: Exit.isFailure(badTagAt),
+  badTagAtHasLabel: squashMsg(badTagAt).includes("Feed.atInstant"),
+  badInstantFailed: Exit.isFailure(badInstant),
+  badInstantHasLabel: squashMsg(badInstant).includes("Feed.atInstant"),
+  goodDur,
+  badDurFailed: Exit.isFailure(badDur),
+  badDurHasLabel: squashMsg(badDur).includes("Feed.withDuration"),
+}));
+`,
+    "effektive-review-pru4-2-",
+    {
+      "host.ts": `
+import { Effect, Layer } from "effect";
+import { Ev, Feed } from "./host.effi.ts";
+
+export const FeedLive = Layer.succeed(Feed)({
+  atInstant: (mode) => {
+    if (mode === "good") {
+      return Effect.succeed({ ev: Ev.make({ label: "ok" }), at: 1000 });
+    }
+    if (mode === "bad-tag") {
+      return Effect.succeed(
+        { ev: { label: "untagged" }, at: 1000 } as unknown as {
+          readonly ev: Ev;
+          readonly at: number;
+        },
+      );
+    }
+    return Effect.succeed({ ev: Ev.make({ label: "ok" }), at: 1.5 });
+  },
+  withDuration: (mode) => {
+    if (mode === "good") {
+      return Effect.succeed({ ev: Ev.make({ label: "dur" }), d: 250 });
+    }
+    return Effect.succeed(
+      { ev: { label: "untagged" }, d: 250 } as unknown as {
+        readonly ev: Ev;
+        readonly d: number;
+      },
+    );
+  },
+});
+`,
+    },
+  );
+  assertEquals(JSON.parse(output), {
+    goodAt: { ev: { _tag: "host#Ev", label: "ok" }, at: 1000 },
+    badTagAtFailed: true,
+    badTagAtHasLabel: true,
+    badInstantFailed: true,
+    badInstantHasLabel: true,
+    goodDur: { ev: { _tag: "host#Ev", label: "dur" }, d: 250 },
+    badDurFailed: true,
+    badDurHasLabel: true,
+  });
+});
+
+Deno.test("PRU4.3: match on void | null, unknown | null, and opaque Handle | null preserves undefined at runtime", async () => {
+  const output = await compileStrictTarget(
+    {
+      "effektive.json": JSON.stringify({
+        host: { h: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `export opaque type Handle
+`,
+      "main.eff": `
+import { Handle } from "host:h"
+type Int = int
+type Nil = null
+type VoidOrNull = void | Nil
+type UnknownOrNull = unknown | Nil
+type HandleOrNull = Handle | Nil
+type IntOrVoid = Int | void
+type IntOrUnknown = Int | unknown
+
+export const matchVoid = (x: VoidOrNull): IntOrVoid =>
+  match x { null => 1, v => v }
+export const matchUnknown = (x: UnknownOrNull): IntOrUnknown =>
+  match x { null => 1, v => v }
+export const matchOpaque = (x: HandleOrNull, fallback: Handle): Handle =>
+  match x { null => fallback, v => v }
+`,
+    },
+    ["main.eff"],
+    `
+import { matchVoid, matchUnknown, matchOpaque } from "./main.ts";
+
+console.log(JSON.stringify({
+  voidUndefIsUndef: matchVoid(undefined) === undefined,
+  voidNull: matchVoid(null),
+  unknownUndefIsUndef: matchUnknown(undefined) === undefined,
+  unknownNull: matchUnknown(null),
+  unknownValue: matchUnknown("keep"),
+  opaqueUndefIsUndef: matchOpaque(undefined, 99) === undefined,
+  opaqueNull: matchOpaque(null, 99),
+  opaqueValue: matchOpaque(42, 99),
+}));
+`,
+    "effektive-review-pru4-3-",
+    {
+      "host.ts": `export type Handle = number | undefined;\n`,
+    },
+  );
+  assertEquals(JSON.parse(output), {
+    voidUndefIsUndef: true,
+    voidNull: 1,
+    unknownUndefIsUndef: true,
+    unknownNull: 1,
+    unknownValue: "keep",
+    opaqueUndefIsUndef: true,
+    opaqueNull: 99,
+    opaqueValue: 42,
+  });
+});
+
+Deno.test("PRU4.4: deduplicated $fields helpers for schemaDecode, schemaEncode, and schemaMake pass deno fmt --check, strict check, and runtime", async () => {
+  const source = `
+type Text = string
+export type HasToString = { toString?: Text }
+const namedSchema: Schema<HasToString> = schema()
+
+export const dec = (input: unknown): HasToString fails SchemaError =>
+  schemaDecode(namedSchema, input)
+export const enc = (input: HasToString): HasToString fails SchemaError =>
+  schemaEncode(namedSchema, input)
+export const mk = (): HasToString fails SchemaIssue =>
+  schemaMake(namedSchema, {})
+`;
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", "main.eff": source }),
+    "",
+    ["main.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(checked.value.diagnostics, []);
+  const lowered = lowerProject(checked.value);
+  const emitted = emitProject(lowered, {
+    config: checked.value.analysis.project.config,
+  });
+  const mod = emitted.get("main");
+  assert(mod !== undefined && mod.ok, JSON.stringify(mod));
+  const adapterHeaders =
+    mod.value.text.match(/function \$fields(?:\$\d+)?\(/g) ??
+      [];
+  assertEquals(adapterHeaders, [
+    "function $fields(",
+    "function $fields$1(",
+  ], mod.value.text);
+  await withTempDir("effektive-review-pru4-fmt-", async (dir) => {
+    const file = `${dir}/main.ts`;
+    Deno.writeTextFileSync(file, mod.value.text);
+    const run = await new Deno.Command(Deno.execPath(), {
+      args: ["fmt", "--check", file],
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    assertEquals(
+      run.code,
+      0,
+      new TextDecoder().decode(run.stderr) + "\n" + mod.value.text,
+    );
+  });
+  const output = await runStrictTarget(
+    emitted,
+    `
+import { Effect } from "effect";
+import { dec, enc, mk } from "./main.ts";
+
+const empty = await Effect.runPromise(dec({}));
+const present = await Effect.runPromise(dec({ toString: "ok" }));
+const encodedEmpty = await Effect.runPromise(enc(empty));
+const encodedPresent = await Effect.runPromise(enc(present));
+const made = await Effect.runPromise(mk());
+
+console.log(JSON.stringify({
+  emptyHasToString: Object.hasOwn(empty, "toString"),
+  presentToString: present.toString,
+  encodedEmptyHasToString: Object.hasOwn(encodedEmpty, "toString"),
+  encodedPresentToString: encodedPresent.toString,
+  madeHasToString: Object.hasOwn(made, "toString"),
+}));
+`,
+    "effektive-review-pru4-4-",
+  );
+  assertEquals(JSON.parse(output), {
+    emptyHasToString: false,
+    presentToString: "ok",
+    encodedEmptyHasToString: false,
+    encodedPresentToString: "ok",
+    madeHasToString: false,
+  });
+});

@@ -1,6 +1,8 @@
 // The expression scheme: `pure`, `inGen`, and `asEffect`, the leaf and hoist
 // rules, the control forms, and the parentheses around `yield*`.
 
+import { emptySet, setFrom } from "../runtime.ts";
+import { trueFlag } from "../util.ts";
 import {
   fieldKey,
   needsFieldAdapter,
@@ -10,6 +12,7 @@ import {
 } from "./fields.ts";
 import type {
   Arm,
+  DeclarationId,
   DefectHandler,
   Expr,
   Field,
@@ -1135,7 +1138,8 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   ): Doc {
     if (
       value.kind === "reference" && isLocalId(value.target) &&
-      exprEmitterScope.locals.get(value.target) === name
+      exprEmitterScope.locals.get(value.target) === name &&
+      exprEmitterLiftPlan(value, expected) === undefined
     ) {
       return name === "__proto__" ? property(fieldKey(name), name) : name;
     }
@@ -1189,7 +1193,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (!needsFieldAdapter(exprEmitterScope, type)) {
       return input;
     }
-    const adapter = exprEmitterScope.fieldAdapter(type, direction);
+    const adapter = exprEmitterScope.fieldAdapter(type);
     return direction === "encoded"
       ? plainEmitted([adapter, callArguments([input])])
       : exprEmitterHelperCall("record", type, [
@@ -1764,6 +1768,36 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       : exprEmitterSelectorMatch(e.arms, subject, e.subject.type, body);
     return effectful ? exprEmitterYieldOf(result) : result;
   }
+  function exprEmitterAdmitsUndefined(
+    type: Type,
+    seen: ReadonlySet<DeclarationId>,
+  ): boolean {
+    if (type.kind === "primitive") {
+      return type.name === "unit" || type.name === "unknown";
+    }
+    if (type.kind === "union") {
+      return type.members.some((member) =>
+        exprEmitterAdmitsUndefined(member, seen)
+      );
+    }
+    if (type.kind === "named") {
+      if (seen.has(type.id)) {
+        return false;
+      }
+      const declaration = exprEmitterScope.typeLevelDeclaration(type.id);
+      if (declaration?.kind !== "type") {
+        return false;
+      }
+      if (trueFlag(declaration.opaque)) {
+        return true;
+      }
+      const next = setFrom(seen).add(type.id);
+      return declaration.definition.kind === "alias"
+        ? exprEmitterAdmitsUndefined(declaration.definition.type, next)
+        : exprEmitterAdmitsUndefined(declaration.definition.base, next);
+    }
+    return false;
+  }
   function exprEmitterIsCoalesce(
     e: Extract<Expr, {
       kind: "match";
@@ -1781,7 +1815,8 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     return absent.pattern.kind === "literal" && absent.pattern.value === null &&
       binding !== undefined && taken.body.kind === "reference" &&
       taken.body.target === binding &&
-      exprEmitterLiftPlan(taken.body, slot) === undefined;
+      exprEmitterLiftPlan(taken.body, slot) === undefined &&
+      !exprEmitterAdmitsUndefined(e.subject.type, emptySet());
   }
   function exprEmitterCoalesce(subject: Emitted, fallback: Emitted): Emitted {
     const run: Run = {

@@ -53,10 +53,9 @@ const rendered = (doc: Doc) => render(doc, undefined).text;
 function adapterText(
   declarations: readonly Declaration[],
   type: Type,
-  direction: "decoded" | "encoded" | "make" = "decoded",
 ): string {
   const scope = scopeOf(declarations);
-  scope.fieldAdapter(type, direction);
+  scope.fieldAdapter(type);
   const top = fieldHelperDeclarations(scope).map(rendered).find((text) =>
     text.startsWith("function $fields(")
   );

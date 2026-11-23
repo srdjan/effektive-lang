@@ -1,4 +1,4 @@
-import { emptyMap, emptySet, indices, mapFrom, setFrom } from "../runtime.ts";
+import { emptyMap, emptySet, indices, mapFrom } from "../runtime.ts";
 // The naming state of one emitted module: the names
 // that the module owns, the names that the emitter generates, the imports that
 // the module must print, and the host registry.
@@ -101,7 +101,6 @@ export type FieldHelperKey =
 type FieldAdapter = {
   readonly name: string;
   readonly type: Type;
-  readonly direction: "decoded" | "encoded" | "make";
 };
 /** Names for the emitted module. Each member records the name on first use. */
 export interface EmitNames {
@@ -120,7 +119,7 @@ export interface EmitNames {
   hostCheck(): string;
   serviceParameter(): string;
   fieldHelper(key: FieldHelperKey): string;
-  fieldAdapter(type: Type, direction: "decoded" | "encoded" | "make"): string;
+  fieldAdapter(type: Type): string;
 }
 interface Temporaries {
   fresh(base: string): string;
@@ -258,11 +257,8 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
   function moduleStateFieldAdapters(): Iterable<FieldAdapter> {
     return moduleStateFieldAdaptersByKey.values();
   }
-  function moduleStateFieldAdapter(
-    type: Type,
-    direction: "decoded" | "encoded" | "make",
-  ): string {
-    const key = JSON.stringify([direction, type]);
+  function moduleStateFieldAdapter(type: Type): string {
+    const key = JSON.stringify(type);
     const existing = moduleStateFieldAdaptersByKey.get(key);
     if (existing !== undefined) {
       return existing.name;
@@ -271,7 +267,6 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     moduleStateFieldAdaptersByKey = moduleStateFieldAdaptersByKey.set(key, {
       name: name,
       type: type,
-      direction: direction,
     });
     return name;
   }
@@ -401,10 +396,12 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     return internal("no temporary name is available");
   }
   function moduleStateResetTemporaries(): ModuleState {
-    const temporaryNames = setFrom(moduleStateDeclarationTemporaries);
-    moduleStateTaken = setFrom(
-      [...moduleStateTaken].filter((name) => !temporaryNames.has(name)),
-    );
+    if (moduleStateDeclarationTemporaries.length === 0) {
+      return moduleStateSelf;
+    }
+    for (const name of moduleStateDeclarationTemporaries) {
+      const _deleted = moduleStateTaken.delete(name);
+    }
     moduleStateDeclarationTemporaries = [];
     moduleStateTemporaries = 0;
     return moduleStateSelf;

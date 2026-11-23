@@ -14,6 +14,7 @@ import type {
   TypeDecl,
   ValueId,
 } from "../ir.ts";
+import { isClosedUnitId } from "../ir.ts";
 import { childTypes, isDeferredKind } from "../type_kinds.ts";
 import { trueFlag } from "../util.ts";
 import { isCycle, stronglyConnectedComponents } from "../graph.ts";
@@ -42,10 +43,10 @@ import {
   soft,
 } from "./doc.ts";
 import {
-  at,
   callArguments,
   emitted,
   flush,
+  free,
   plainEmitted,
   PREC,
 } from "./emitted.ts";
@@ -72,7 +73,7 @@ function referencedDeclarations(declaration: Declaration): Set<DeclarationId> {
   return declarationReferencedIds(declaration, emptySet<DeclarationId>());
 }
 /** Source exports plus every declaration that the interface of an export reaches. */
-export function exportedIds(ir: ModuleIR): Set<DeclarationId> {
+function exportedIds(ir: ModuleIR): Set<DeclarationId> {
   const byId = mapFrom<DeclarationId, Declaration>(
     ir.declarations.map((d) => [d.id, d]),
   );
@@ -103,7 +104,7 @@ export function exportedIds(ir: ModuleIR): Set<DeclarationId> {
  * of a group is emitted in the explicit form, and every reference between the
  * members is suspended, so the order of the members does not matter.
  */
-export function recursiveGroups(
+function recursiveGroups(
   ir: ModuleIR,
 ): ReadonlyMap<DeclarationId, ReadonlySet<DeclarationId>> {
   const group = ir.declarations.filter(isTypeLevel);
@@ -178,10 +179,21 @@ export function orderConstants(ir: ModuleIR): ConstantDecl[] {
       values = values.set(d.id, d);
     }
   }
+  let referencesMemo = emptyMap<ValueId, readonly ValueId[]>();
+  function referencesOf(
+    target: FunctionDecl | ConstantDecl,
+  ): readonly ValueId[] {
+    let known = referencesMemo.get(target.id);
+    if (known === undefined) {
+      known = valueReferences(target);
+      referencesMemo = referencesMemo.set(target.id, known);
+    }
+    return known;
+  }
   function eagerDependencies(constant: ConstantDecl): ConstantDecl[] {
     let found = emptyMap<ValueId, ConstantDecl>();
     let expanded = emptySet<ValueId>();
-    let frontier = valueReferences(constant);
+    let frontier = referencesOf(constant);
     // A round that adds references expands a new function, so the rounds end
     // within one more than the number of values.
     for (const _round of indices(values.size + 1)) {
@@ -196,7 +208,7 @@ export function orderConstants(ir: ModuleIR): ConstantDecl[] {
         if (target.kind === "constant") {
           found = found.set(id, target);
         } else {
-          for (const reference of valueReferences(target)) {
+          for (const reference of referencesOf(target)) {
             next[next.length] = reference;
           }
         }
@@ -716,7 +728,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       ": ",
       constantTypeDoc(declarationEmitterScope, d),
       " = ",
-      at(value, 0),
+      free(value),
       ";",
     ];
   }
@@ -742,6 +754,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     }
     if (type.kind === "primitive" || type.kind === "literal") return "plain";
     if (type.kind === "named") {
+      if (isClosedUnitId(type.id)) return "plain";
       if (seen.has(type.id)) return "plain";
       seen = seen.add(type.id);
       const declaration = declarationEmitterScope.typeLevelDeclaration(type.id);
@@ -821,12 +834,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
                 JSON.stringify(label),
                 // A missing optional field named as on `Object.prototype` needs a copy without a prototype.
                 ...(needsFieldAdapter(declarationEmitterScope, checked.type)
-                  ? [
-                    declarationEmitterScope.fieldAdapter(
-                      checked.type,
-                      "decoded",
-                    ),
-                  ]
+                  ? [declarationEmitterScope.fieldAdapter(checked.type)]
                   : []),
               ], false),
             ], undefined),

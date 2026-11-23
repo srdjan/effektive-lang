@@ -86,6 +86,6 @@ export const enc2 = (input: Proto): Text fails SchemaError => schemaEncode(model
   assertStringIncludes(text, `Schema.decodeUnknownEffect(model)(input);`);
   assertStringIncludes(
     text,
-    `Schema.encodeEffect(model)($record<Proto>(input, $fields$1));`,
+    `Schema.encodeEffect(model)($record<Proto>(input, $fields));`,
   );
 });
