@@ -5,7 +5,7 @@
 // The log folder comes from `initialize`, so events wait in a buffer until that
 // frame arrives.
 
-import { isRecord, type Result, sha256Hex } from "../core/mod.ts";
+import { errorMessage, isRecord, type Result, sha256Hex } from "../core/mod.ts";
 import type { HostFs } from "../host/io.ts";
 import { noLog } from "../host/log.ts";
 import type { LogData, LspKind } from "../host/log_schema.ts";
@@ -61,6 +61,10 @@ export class WireLog {
 
   #decide(log: EventLog): void {
     this.#log = log;
+    if (log === noLog) {
+      this.#buffer.length = 0;
+      return;
+    }
     for (const { kind, data } of this.#buffer.splice(0)) {
       log.append(kind, data(log));
     }
@@ -191,12 +195,21 @@ export class WireLog {
         return result;
       },
       absolute: (path) => {
-        const absolute = real.absolute(path);
-        this.#emit(
-          "lsp.fs",
-          () => ({ op: "absolute", path, result: absolute }),
-        );
-        return absolute;
+        try {
+          const absolute = real.absolute(path);
+          this.#emit(
+            "lsp.fs",
+            () => ({ op: "absolute", path, result: absolute }),
+          );
+          return absolute;
+        } catch (error) {
+          const message = errorMessage(error);
+          this.#emit(
+            "lsp.fs",
+            () => ({ op: "absolute", path, error: { message } }),
+          );
+          throw error;
+        }
       },
     };
   }

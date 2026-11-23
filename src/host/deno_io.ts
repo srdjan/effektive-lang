@@ -289,9 +289,33 @@ export async function* debounceBatches(
   }
 }
 
+/** Writes every byte. `writeSync` can return a short count on a pipe. */
+export function writeAll(
+  stream: { writeSync(bytes: Uint8Array): number },
+  bytes: Uint8Array,
+): void {
+  let written = 0;
+  while (written < bytes.length) {
+    written += stream.writeSync(bytes.subarray(written));
+  }
+}
+
+/** Root-relative watched input paths, normalized to `/` across platforms. */
+export function relativeWatchPaths(
+  absoluteRoot: string,
+  paths: readonly string[],
+): string[] {
+  const normalized = absoluteRoot.replaceAll("\\", "/");
+  const prefix = normalized.endsWith("/") ? normalized : `${normalized}/`;
+  return paths
+    .map((path) => path.replaceAll("\\", "/"))
+    .filter((path) => path.startsWith(prefix))
+    .map((path) => path.slice(prefix.length))
+    .filter((path) => isWorkspaceInput(path) || isTargetPath(path));
+}
+
 async function* sourceEvents(root: string): AsyncGenerator<readonly string[]> {
   const absolute = denoFs.absolute(root);
-  const prefix = absolute.endsWith("/") ? absolute : `${absolute}/`;
   const watcher = Deno.watchFs(absolute, { recursive: true });
   const iterator = watcher[Symbol.asyncIterator]();
   let pending: Promise<IteratorResult<Deno.FsEvent>> | undefined;
@@ -307,10 +331,7 @@ async function* sourceEvents(root: string): AsyncGenerator<readonly string[]> {
       pending = undefined;
       if (result.done) return;
       pending = iterator.next();
-      const relative = result.value.paths
-        .filter((path) => path.startsWith(prefix))
-        .map((path) => path.slice(prefix.length))
-        .filter((path) => isWorkspaceInput(path) || isTargetPath(path));
+      const relative = relativeWatchPaths(absolute, result.value.paths);
       if (relative.length > 0) yield relative;
     }
   } finally {
@@ -322,10 +343,10 @@ async function* sourceEvents(root: string): AsyncGenerator<readonly string[]> {
 export function denoIo(): HostIo {
   return {
     stdout: (text) => {
-      Deno.stdout.writeSync(encoder.encode(text));
+      writeAll(Deno.stdout, encoder.encode(text));
     },
     stderr: (text) => {
-      Deno.stderr.writeSync(encoder.encode(text));
+      writeAll(Deno.stderr, encoder.encode(text));
     },
     fs: denoFs,
     denoCheck,

@@ -11,11 +11,15 @@ import {
   assertThrows,
 } from "@std/assert";
 import {
+  applySourceEdits,
   completionsAt,
+  contractActionsAt,
   lineStarts,
   Program,
   SEMANTIC_TOKEN_TYPES,
+  signatureHelpAt,
 } from "../src/core/mod.ts";
+import { memoryLog } from "../src/host/log.ts";
 import {
   ErrorCodes,
   FrameDecoder,
@@ -23,6 +27,8 @@ import {
   type ResponseMessage,
 } from "../src/lsp/jsonrpc.ts";
 import { LanguageServer, type ServerPorts } from "../src/lsp/server.ts";
+import { WireLog } from "../src/lsp/wire_log.ts";
+import { replaySession } from "../scripts/logs_replay.ts";
 import { memoryIo } from "./cli_helpers.ts";
 import {
   didChangeFull,
@@ -790,4 +796,361 @@ Deno.test("E2: recordBindingCompletions returns no field names after `:` in alia
     labelsAt(fieldBeforeColon, fieldBeforeColon.lastIndexOf("be: x") + 2),
     ["beta"],
   );
+});
+
+// ---- PRU5: contractActionsAt spacing, signatureHelp cleanErrors, O(N)
+//      semantic tokens, deferred freshProject in codeAction, WireLog absolute
+
+Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace precedes =>", () => {
+  const header =
+    "type Count = int\nerror Failed = {}\nerror Other = {}\nservice Clock { now(): Count fails Failed }\n";
+
+  // Missing `with` clause directly before `=>`.
+  const noSpaceWith = `${header}export const read = (): Count=> Clock.now()\n`;
+  const rev1 = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": noSpaceWith },
+  });
+  assert(rev1.ok);
+  const actions1 = contractActionsAt(
+    rev1.value,
+    "m.eff",
+    noSpaceWith.indexOf("export const read"),
+    undefined,
+    undefined,
+  );
+  assertEquals(actions1.length, 1);
+  assertEquals(
+    applySourceEdits(noSpaceWith, actions1[0].edits),
+    `${header}export const read = (): Count with Clock => Clock.now()\n`,
+  );
+
+  // Missing `with` clause directly after `fails Failed=>`.
+  const noSpaceAfterFails =
+    `${header}export const read = (): Count fails Failed=> Clock.now()\n`;
+  const rev2 = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": noSpaceAfterFails },
+  });
+  assert(rev2.ok);
+  const actions2 = contractActionsAt(
+    rev2.value,
+    "m.eff",
+    noSpaceAfterFails.indexOf("export const read"),
+    undefined,
+    undefined,
+  );
+  assertEquals(actions2.length, 1);
+  assertEquals(
+    applySourceEdits(noSpaceAfterFails, actions2[0].edits),
+    `${header}export const read = (): Count fails Failed with Clock => Clock.now()\n`,
+  );
+
+  // Missing both `fails` entry and `with` clause at the same offset (`fails Other=>`).
+  const noSpaceBoth =
+    `${header}export const read = (): Count fails Other=> Clock.now()\n`;
+  const rev3 = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": noSpaceBoth },
+  });
+  assert(rev3.ok);
+  const actions3 = contractActionsAt(
+    rev3.value,
+    "m.eff",
+    noSpaceBoth.indexOf("export const read"),
+    undefined,
+    undefined,
+  );
+  assertEquals(actions3.length, 1);
+  assertEquals(
+    applySourceEdits(noSpaceBoth, actions3[0].edits),
+    `${header}export const read = (): Count fails Other | Failed with Clock => Clock.now()\n`,
+  );
+});
+
+Deno.test("PRU5: signatureHelpAt renders error types as unknown (error)", () => {
+  const source = [
+    "const bad = (x: MissingParam): MissingResult => x",
+    "const use = () => bad(1)",
+    "",
+  ].join("\n");
+  const rev = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": source },
+  });
+  assert(rev.ok);
+  const help = signatureHelpAt(
+    rev.value,
+    "m.eff",
+    source.indexOf("bad(1)") + "bad(".length,
+  );
+  assert(help !== undefined);
+  assertEquals(help.parameters, [{ label: "x: unknown (error)" }]);
+  assertEquals(help.label, "bad(x: unknown (error)): unknown (error)");
+  assert(!help.label.includes("<error>"));
+});
+
+Deno.test("PRU5: semantic tokens stay linear on large Unix LF files and cover last-line tokens", () => {
+  const lines = ["type Int = int"];
+  for (let i = 0; i < 1500; i++) {
+    lines.push(`const v${i}: Int = ${i}`);
+  }
+  // Last line has multiple tokens and no trailing newline.
+  lines.push("export const tail = (x: Int): Int => x + 1");
+  const text = lines.join("\n");
+  const uri = uriOf("/work/perf/m.eff");
+  const h = makeHarness({
+    files: { "/work/perf/effektive.json": "{}", "/work/perf/m.eff": text },
+  });
+  h.start();
+  h.deliver(
+    didOpen(uri, 1, text),
+    request(1, "textDocument/semanticTokens/full", { textDocument: { uri } }),
+  );
+  const data = (resultOf(h.responses(1)[0]) as { data: number[] }).data;
+  const tokens = assertTokensSingleLine(text, data);
+  const lastLineTokens = tokens.filter((t) => t.line === lines.length - 1);
+  assertEquals(
+    lastLineTokens.map((t) => t.slice),
+    ["export", "const", "tail", "=", "x", "Int", "Int", "=>", "x", "+", "1"],
+  );
+});
+
+Deno.test("PRU5: codeActionRequest defers freshProject disk reads until candidate actions exist", () => {
+  const baseText = [
+    "type Count = int",
+    "error Failed = {}",
+    "service Clock { now(): Count fails Failed }",
+    "export const ok = (x: Count): Count => x",
+    "export const needsFix = (): Count => Clock.now()",
+    "",
+  ].join("\n");
+  const files: Record<string, string> = {
+    [`${ROOT}/effektive.json`]: "{}",
+    [`${ROOT}/m.eff`]: baseText,
+    [`${ROOT}/other.eff`]: "export type Other = int\n",
+  };
+  const baseFs = memoryIo(files).io.fs;
+  let diskReads = 0;
+  const trackingFs: ServerPorts["fs"] = {
+    ...baseFs,
+    readText: (path) => {
+      diskReads += 1;
+      return baseFs.readText(path);
+    },
+  };
+  const uri = uriOf(`${ROOT}/m.eff`);
+  const sent: OutgoingMessage[] = [];
+  const server = new LanguageServer({
+    send: (message) => {
+      sent.push(message);
+    },
+    fs: trackingFs,
+    schedule: () => () => {},
+    exit: () => {},
+    stderr: () => {},
+    memory: () => HARNESS_MEMORY,
+  });
+  const send = (...messages: readonly unknown[]) => {
+    for (const message of messages) server.handle({ ok: true, value: message });
+    server.afterBatch();
+  };
+  const ask = (id: number, method: string, params: unknown): unknown => {
+    send(request(id, method, params));
+    const reply = sent.find(
+      (m): m is ResponseMessage => "id" in m && m.id === id && !("method" in m),
+    );
+    return resultOf(reply);
+  };
+  send(
+    request(0, "initialize", { capabilities: {}, rootUri: uriOf(ROOT) }),
+    notification("initialized", {}),
+    didOpen(uri, 1, baseText),
+  );
+
+  // 1. `only` excludes both quickfix and refactor.rewrite -> zero disk reads.
+  diskReads = 0;
+  assertEquals(
+    ask(1, "textDocument/codeAction", {
+      textDocument: { uri },
+      range: {
+        start: { line: 4, character: 0 },
+        end: { line: 4, character: 0 },
+      },
+      context: { diagnostics: [], only: ["source.organizeImports"] },
+    }),
+    [],
+  );
+  assertEquals(diskReads, 0);
+
+  // 2. Cursor on a declaration with no quickfix or rewrite -> zero disk reads.
+  diskReads = 0;
+  assertEquals(
+    ask(2, "textDocument/codeAction", {
+      textDocument: { uri },
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: 0 },
+      },
+      context: { diagnostics: [] },
+    }),
+    [],
+  );
+  assertEquals(diskReads, 0);
+
+  // 3. Cursor on `needsFix` with fresh disk -> checks disk and returns action.
+  diskReads = 0;
+  const freshActions = ask(3, "textDocument/codeAction", {
+    textDocument: { uri },
+    range: {
+      start: { line: 4, character: 0 },
+      end: { line: 4, character: 0 },
+    },
+    context: { diagnostics: [], only: ["quickfix"] },
+  }) as readonly unknown[];
+  assert(diskReads > 0);
+  assertEquals(freshActions.length, 1);
+
+  // 4. Stale closed file on disk (no watched notification) -> returns [].
+  const mem = memoryIo(files);
+  mem.files.set(`${ROOT}/other.eff`, "export type Other = string\n");
+  let staleReads = 0;
+  const staleServer = new LanguageServer({
+    send: (message) => {
+      sent.push(message);
+    },
+    fs: {
+      ...mem.io.fs,
+      readText: (path) => {
+        staleReads += 1;
+        return mem.io.fs.readText(path);
+      },
+    },
+    schedule: () => () => {},
+    exit: () => {},
+    stderr: () => {},
+    memory: () => HARNESS_MEMORY,
+  });
+  const deliverStale = (...messages: readonly unknown[]) => {
+    for (const message of messages) {
+      staleServer.handle({ ok: true, value: message });
+    }
+    staleServer.afterBatch();
+  };
+  // Load while other.eff has original text, then mutate disk out of band.
+  mem.files.set(`${ROOT}/other.eff`, "export type Other = int\n");
+  deliverStale(
+    request(10, "initialize", { capabilities: {}, rootUri: uriOf(ROOT) }),
+    notification("initialized", {}),
+    didOpen(uri, 1, baseText),
+  );
+  mem.files.set(`${ROOT}/other.eff`, "export type Other = string\n");
+  staleReads = 0;
+  deliverStale(
+    request(11, "textDocument/codeAction", {
+      textDocument: { uri },
+      range: {
+        start: { line: 4, character: 0 },
+        end: { line: 4, character: 0 },
+      },
+      context: { diagnostics: [], only: ["quickfix"] },
+    }),
+  );
+  const staleReply = sent.find(
+    (m): m is ResponseMessage => "id" in m && m.id === 11 && !("method" in m),
+  );
+  assert(staleReads > 0);
+  assertEquals(resultOf(staleReply), []);
+});
+
+Deno.test("PRU5: WireLog records throwing fs.absolute and replays without shifting fsEvents", async () => {
+  const files = exampleFilesAt(ROOT);
+  const baseFs = memoryIo(files).io.fs;
+  const fsWithBadLink: ServerPorts["fs"] = {
+    ...baseFs,
+    entryKind: (path) =>
+      path === `${ROOT}/main.eff`
+        ? { ok: true, value: "symlink" }
+        : baseFs.entryKind(path),
+    absolute: (path) => {
+      if (path === `${ROOT}/main.eff`) throw new Error("unresolved target");
+      return baseFs.absolute(path);
+    },
+  };
+  const log = memoryLog("lsp");
+  const wire = new WireLog(() => log);
+  const server = new LanguageServer(wire.ports({
+    send: () => {},
+    fs: fsWithBadLink,
+    schedule: () => () => {},
+    exit: () => {},
+    stderr: () => {},
+    memory: () => HARNESS_MEMORY,
+  }));
+  const decoder = new FrameDecoder();
+  const deliver = (...messages: readonly unknown[]) => {
+    for (const message of messages) {
+      for (const frame of decoder.push(frameOf(message))) {
+        wire.frame(frame);
+        server.handle(frame);
+      }
+    }
+    wire.batch();
+    server.afterBatch();
+  };
+  deliver(
+    request(0, "initialize", { capabilities: {}, rootUri: uriOf(ROOT) }),
+    notification("initialized", {}),
+    didOpen(exampleUri("main.eff"), 1, MAIN_TEXT),
+    request(1, "shutdown"),
+    notification("exit"),
+  );
+
+  const absError = log.events.find(
+    (e) =>
+      e.kind === "lsp.fs" && typeof e.data === "object" && e.data !== null &&
+      "op" in e.data && e.data.op === "absolute" && "error" in e.data,
+  );
+  assert(absError !== undefined);
+  assertEquals(
+    (await replaySession(log.events, (hash) => log.blobs.get(hash))).tag,
+    "same",
+  );
+});
+
+Deno.test("PRU5: WireLog discards buffered events without running builders when log is off", () => {
+  let builderReads = 0;
+  const wire = new WireLog(() => {
+    throw new Error("should not open log");
+  });
+  const baseFs = memoryIo({ "/p/a.eff": "type A = int\n" }).io.fs;
+  const ports = wire.ports({
+    send: () => {},
+    fs: {
+      ...baseFs,
+      readText: () => ({
+        ok: true,
+        get value() {
+          builderReads += 1;
+          return "type A = int\n";
+        },
+      }),
+    },
+    schedule: () => () => {},
+    exit: () => {},
+    stderr: () => {},
+    memory: () => HARNESS_MEMORY,
+  });
+  // Queue a pre-initialize readText event whose deferred builder reads result.value.
+  ports.fs.readText("/p/a.eff");
+  // Disable logging on initialize: buffered builders must not run.
+  wire.frame({
+    ok: true,
+    value: {
+      jsonrpc: "2.0",
+      id: 0,
+      method: "initialize",
+      params: { rootUri: uriOf("/p"), initializationOptions: { log: false } },
+    },
+  });
+  assertEquals(builderReads, 0);
+  // Subsequent fs calls also work normally without triggering builders.
+  assert(ports.fs.readText("/p/a.eff").ok);
+  assertEquals(builderReads, 0);
 });

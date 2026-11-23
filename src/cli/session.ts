@@ -24,6 +24,8 @@ import { emit } from "../host/log_schema.ts";
 import type { EventLog } from "../host/ports.ts";
 import { readTargetInputs } from "../host/workspace.ts";
 
+const encoder = new TextEncoder();
+
 export type SyncResult =
   /** No file changed since the last sync. */
   | { readonly tag: "unchanged" }
@@ -146,7 +148,7 @@ export class Session {
         if (!read.ok) continue;
         emit(this.log, "cli.output", {
           path,
-          bytes: new TextEncoder().encode(read.value).length,
+          bytes: encoder.encode(read.value).length,
           hash: sha256Hex(read.value),
         });
       }

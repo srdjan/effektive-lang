@@ -10,16 +10,18 @@
 import {
   BUILTIN_TYPE_NAMES,
   contextualWordsOf,
+  emptySet,
+  indices,
   isFromKeyword,
   isKeywordKind,
   lex,
   OPERATOR_KINDS,
   PRELUDE_NAMES,
+  reverseIndices,
   TokenKind,
   tokenKind,
   TriviaKind,
 } from "../../src/core/frontend.ts";
-import { emptySet, indices, reverseIndices } from "../../src/core/frontend.ts";
 
 export type HighlightKind =
   | "keyword"

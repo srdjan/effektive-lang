@@ -403,10 +403,6 @@ main {
   block-size: 0.5rem;
   margin-inline-end: 0.5rem;
   border-radius: 50%;
-  background: var(--accent);
-}
-
-.problem[data-severity="error"] .problem-where::before {
   background: var(--code-error);
 }
 
@@ -471,6 +467,10 @@ main[hidden] + .statusbar {
   min-width: 0;
   font-family: var(--font-code);
   overflow-wrap: anywhere;
+}
+
+.cursor-line:empty {
+  display: none;
 }
 
 #status {
@@ -573,10 +573,6 @@ main[hidden] + .statusbar {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  #views {
-    display: none;
   }
 }
 

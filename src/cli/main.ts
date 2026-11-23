@@ -250,7 +250,9 @@ async function runProject(
     : undefined;
   // After a write-back, the second sync reads the files again, so that the
   // diagnostics print the lines and columns of the fixed text.
-  const again = fixed === undefined ? synced : session.sync();
+  const again = fixed === undefined || fixed.summary.files === 0
+    ? synced
+    : session.sync();
   if (isSyncFailure(again)) {
     return usageFailure(io, log, again.message);
   }
@@ -270,8 +272,10 @@ interface FixOutcome {
 /**
  * Adds the missing entries to the written `fails` and `with` clauses of
  * functions. An omitted `fails` clause is inferred, so it never misses an
- * entry. An exported function with no `with` clause misses its services. A
- * round applies the actions of all modules and checks the edited inputs again.
+ * entry. In a module without service headers, an exported function with no
+ * `with` clause misses its services; a module with service headers infers an
+ * omitted `with` clause. A round applies the actions of all modules and checks
+ * the edited inputs again.
  * The loop ends after a round that changes no text. A fix in one module can
  * make a closed caller in another module miss an entry, and the next round
  * fixes that caller.

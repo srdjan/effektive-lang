@@ -6,7 +6,7 @@
 
 import { serveDir } from "@std/http/file-server";
 import { join } from "@std/path";
-import { caught } from "../src/core/source.ts";
+import { caught } from "../src/core/mod.ts";
 import { denoLogFs } from "../src/host/deno_io.ts";
 import { prepareLogFolder } from "../src/host/log.ts";
 import { sessionFileName } from "../src/host/log_schema.ts";
@@ -17,6 +17,8 @@ import {
   isReplayName,
   MAX_BODY_BYTES,
 } from "./log_endpoint.ts";
+
+const encoder = new TextEncoder();
 
 const OUT_DIR = join(REPOSITORY_ROOT, "playground", "dist");
 const HOSTNAME = "127.0.0.1";
@@ -70,7 +72,7 @@ async function handleLog(
   const envelopes = checked.value;
   const session = envelopes[0].session;
   const text = envelopes.map((e) => JSON.stringify(e) + "\n").join("");
-  const size = new TextEncoder().encode(text).length;
+  const size = encoder.encode(text).length;
   let target = sessions.get(session);
   if (target === undefined) {
     const name = sessionFileName("playground", new Date(), session);

@@ -1,5 +1,4 @@
 // @light-fp adapter
-import type { EditChange, Layout } from "../../src/host/log_schema.ts";
 /// <reference lib="dom" />
 // The playground page. It fetches `examples.json`,
 // starts the compile facade, and wires the file tabs, the three regions, the
@@ -17,7 +16,11 @@ import {
   type Result,
 } from "../../src/core/mod.ts";
 import { BUILD } from "../../src/host/log.ts";
-import { emit } from "../../src/host/log_schema.ts";
+import {
+  type EditChange,
+  emit,
+  type Layout,
+} from "../../src/host/log_schema.ts";
 import {
   createPlayground,
   type PlaygroundError,
@@ -36,7 +39,6 @@ import {
   EXPLORER_FROM,
   hoverData,
   layoutData,
-  layoutOf,
   problemData,
   selectData,
   startData,
@@ -300,6 +302,7 @@ async function main(): Promise<void> {
 
   const extensions = sourceExtensions({
     hover: (offset) => {
+      if (isInterfacePath(active)) return undefined;
       const hit = session.hover(active, offset);
       emit(sink, "pg.hover", hoverData(offset, hit, "pointer"));
       return hit;
@@ -477,21 +480,26 @@ async function main(): Promise<void> {
 
   function setOutputText(text: string): void {
     const doc = outputView.state.doc;
-    if (doc.toString() !== text) {
-      outputView.dispatch({
-        changes: { from: 0, to: doc.length, insert: text },
-      });
-    }
-    if (outputPath !== active) {
+    const textChanged = doc.toString() !== text;
+    const pathChanged = outputPath !== active;
+    if (textChanged || pathChanged) {
       outputPath = active;
-      outputView.dispatch({ effects: EditorView.scrollIntoView(0) });
+      outputView.dispatch({
+        ...(textChanged
+          ? { changes: { from: 0, to: doc.length, insert: text } }
+          : {}),
+        ...(pathChanged ? { effects: EditorView.scrollIntoView(0) } : {}),
+      });
+      outputView.requestMeasure();
     }
-    outputView.requestMeasure();
   }
 
   function applyResult(result: CompileResult): void {
     if (!result.ok) {
       showError(result.error.tag, errorText(result.error));
+      saving.textContent = "";
+      saving.hidden = true;
+      status.textContent = "";
       latest = { ...latest, diagnostics: {} };
       renderFileTabs();
       renderProblems();
@@ -522,6 +530,7 @@ async function main(): Promise<void> {
     if (state === undefined) throw new Error(`no state for ${path}`);
     emit(sink, "pg.select", selectData(path, by));
     clearTimeout(cursorTimer);
+    cursorLine.textContent = "";
     states.set(active, sourceView.state);
     active = path;
     sourceView.setState(state);
@@ -618,23 +627,31 @@ async function main(): Promise<void> {
   }
 
   const wideQuery = globalThis.matchMedia(WIDE_QUERY);
+  const explorerQuery = globalThis.matchMedia(EXPLORER_QUERY);
+
+  function currentLayout(): Layout {
+    if (explorerQuery.matches) return "explorer";
+    if (wideQuery.matches) return "wide";
+    return "narrow";
+  }
+
   function applyMode(): void {
     if (wideQuery.matches) enterWide();
     else enterNarrow();
   }
-  let layout: Layout = layoutOf(globalThis.innerWidth);
+  let layout: Layout = currentLayout();
   function noteLayout(): void {
-    const mode = layoutOf(globalThis.innerWidth);
+    const mode = currentLayout();
     if (mode === layout) return;
     layout = mode;
     emit(sink, "pg.layout", layoutData(mode));
   }
   wideQuery.addEventListener("change", () => {
     applyMode();
+    revealActiveTab();
     noteLayout();
   });
 
-  const explorerQuery = globalThis.matchMedia(EXPLORER_QUERY);
   function applyOrientation(): void {
     fileTabs.setAttribute(
       "aria-orientation",
@@ -643,6 +660,7 @@ async function main(): Promise<void> {
   }
   explorerQuery.addEventListener("change", () => {
     applyOrientation();
+    revealActiveTab();
     noteLayout();
   });
   globalThis.addEventListener("pagehide", () => {
@@ -675,6 +693,7 @@ async function main(): Promise<void> {
       height: globalThis.innerHeight,
       files,
       loadMs: performance.now(),
+      layout,
     }),
   );
   emit(sink, "pg.select", selectData(active, "start"));

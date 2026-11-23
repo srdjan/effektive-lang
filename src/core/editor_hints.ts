@@ -21,8 +21,8 @@ type InlayHint = {
   readonly label: string;
 };
 
-export type IgnoredCodes = readonly string[];
-export type DiagnosticFound = boolean;
+type IgnoredCodes = readonly string[];
+type DiagnosticFound = boolean;
 
 /**
  * The offset where an effect clause starts in the arrow header of the function

@@ -77,22 +77,41 @@ function copyDirectory(from: string, to: string): string[] {
   return written;
 }
 
+interface PathOps {
+  readonly relative: (from: string, to: string) => string;
+  readonly isAbsolute: (path: string) => boolean;
+  readonly join: (...paths: string[]) => string;
+  readonly separator: string;
+}
+
+const DEFAULT_PATH_OPS: PathOps = {
+  relative,
+  isAbsolute,
+  join,
+  separator: SEPARATOR,
+};
+
 /**
  * True when removing `outDir` can delete repository files: the root, one of its
  * parents, or a directory inside the repository other than `playground/dist`.
  */
-function unsafeLocation(outDir: string, root: string): boolean {
-  const fromOutDir = relative(outDir, root);
+export function unsafeLocation(
+  outDir: string,
+  root: string,
+  ops: PathOps = DEFAULT_PATH_OPS,
+): boolean {
+  const fromOutDir = ops.relative(outDir, root);
   if (
-    fromOutDir !== ".." && !fromOutDir.startsWith(".." + SEPARATOR)
+    fromOutDir !== ".." && !fromOutDir.startsWith(".." + ops.separator) &&
+    !ops.isAbsolute(fromOutDir)
   ) return true;
-  const fromRoot = relative(root, outDir);
+  const fromRoot = ops.relative(root, outDir);
   if (
-    fromRoot === ".." || fromRoot.startsWith(".." + SEPARATOR) ||
-    isAbsolute(fromRoot)
+    fromRoot === ".." || fromRoot.startsWith(".." + ops.separator) ||
+    ops.isAbsolute(fromRoot)
   ) return false;
-  const dist = join("playground", "dist");
-  return fromRoot !== dist && !fromRoot.startsWith(dist + SEPARATOR);
+  const dist = ops.join("playground", "dist");
+  return fromRoot !== dist && !fromRoot.startsWith(dist + ops.separator);
 }
 
 /** Resolves existing parents without treating a dangling link as a missing directory. */

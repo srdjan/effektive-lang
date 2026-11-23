@@ -785,15 +785,6 @@
   {
     "file": "src/core/editor_actions.ts",
     "declaration": "contractActionsAt",
-    "offset": 2606,
-    "text": "i < 0",
-    "operator": "comparison",
-    "class": "equivalent",
-    "reason": "Two edits share an offset only when the failure entry goes at the end of the fails clause and the with entry goes at the arrow token, so the source has no space between the clause and => and no with clause. The merged text then glues the last failure name and the word with, so the rechecked function names an unknown error and the action is rejected. Without the merge, the two insertions at one offset give the same text, and the same rejection follows (checked by hand with `fails Other=>`)."
-  },
-  {
-    "file": "src/core/editor_actions.ts",
-    "declaration": "contractActionsAt",
     "offset": 1694,
     "text": "header === undefined || header.token === undefined",
     "operator": "logical",

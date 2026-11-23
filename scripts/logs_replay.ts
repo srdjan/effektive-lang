@@ -343,7 +343,17 @@ function replayLsp(
           })),
         };
       },
-      absolute: (path) => str(take("absolute", path).result) ?? path,
+      absolute: (path) => {
+        const data = take("absolute", path);
+        if (data.error !== undefined) {
+          throw new Error(
+            isRecord(data.error)
+              ? str(data.error.message) ?? "replayed failure"
+              : "replayed failure",
+          );
+        }
+        return str(data.result) ?? path;
+      },
     },
     schedule: (callback) => {
       pending = callback;

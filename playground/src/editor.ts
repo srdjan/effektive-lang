@@ -6,7 +6,6 @@
 // for diagnostics, and one dark theme bound to the custom properties of
 // `app.css`.
 
-import { history } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import {
   bracketMatching,
@@ -229,7 +228,6 @@ const theme: Extension = EditorView.theme({
   },
   ".cm-tooltip-lint": { padding: "0", margin: "0" },
   ".cm-diagnostic-error": { borderLeft: "5px solid var(--code-error)" },
-  ".cm-diagnostic-warning": { borderLeft: "5px solid var(--accent)" },
   ".cm-diagnosticSource": {
     fontSize: "0.8125rem",
     opacity: "1",
@@ -239,13 +237,6 @@ const theme: Extension = EditorView.theme({
     backgroundImage: "none",
     paddingBottom: "0",
     textDecoration: "underline wavy var(--code-error)",
-    textDecorationThickness: "2px",
-    textUnderlineOffset: "3px",
-  },
-  ".cm-lintRange-warning": {
-    backgroundImage: "none",
-    paddingBottom: "0",
-    textDecoration: "underline wavy var(--accent)",
     textDecorationThickness: "2px",
     textUnderlineOffset: "3px",
   },
@@ -299,7 +290,6 @@ export function sourceExtensions(options: SourceOptions): Extension[] {
   return [
     minimalSetup,
     lineNumbers(),
-    history(),
     bracketMatching(),
     highlightActiveLine(),
     EditorView.lineWrapping,

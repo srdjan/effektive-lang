@@ -49,11 +49,12 @@ export function startData(input: {
   readonly height: number;
   readonly files: Readonly<Record<string, string>>;
   readonly loadMs: number;
+  readonly layout?: Layout;
 }): PgStartData {
   return {
     build: input.build,
     viewport: { w: input.width, h: input.height },
-    layout: layoutOf(input.width),
+    layout: input.layout ?? layoutOf(input.width),
     examples: sha256Hex(JSON.stringify(input.files)),
     loadMs: round1(input.loadMs),
   };

@@ -12,13 +12,20 @@
     <link rel="stylesheet" href="app.css" />
   </head>
   <body>
-    <noscript>The Effektive playground needs JavaScript.</noscript>
     <header class="topbar">
       <h1>Effektive <span>playground</span></h1>
       <a class="book-link" href="https://effektive.timok.deno.net/">
         Read the book
       </a>
     </header>
+    <noscript>
+      <style>
+        #loading {
+          display: none;
+        }
+      </style>
+      The Effektive playground needs JavaScript.
+    </noscript>
     <p id="loading">Loading the playground.</p>
     <div id="error-region" class="error-region" role="alert" hidden>
       <p id="error-message"></p>

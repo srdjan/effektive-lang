@@ -9,7 +9,11 @@ import { caught, lineIndexOf, lineStarts, type Span } from "../core/mod.ts";
 import type { Position, Range, TextChange } from "./protocol.ts";
 
 /** Offset of the end of line `line`, before its terminator. */
-function lineEnd(text: string, starts: Uint32Array, line: number): number {
+export function lineEnd(
+  text: string,
+  starts: Uint32Array,
+  line: number,
+): number {
   if (line + 1 >= starts.length) return text.length;
   let end = starts[line + 1];
   if (text.charCodeAt(end - 1) === 0x0a) end--;

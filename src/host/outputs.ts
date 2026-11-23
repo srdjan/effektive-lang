@@ -243,23 +243,26 @@ export function writeGenerated(
 }
 
 /**
- * Removes the outputs of a module that left the project. A module that left has
- * no known mode, so it tries `<module>.ts` for `<module>.eff` and
- * `<module>.effi.ts` for `<module>.effi`, each with its `.map`. A `.ts` file goes
- * only when its first line is the emitter header of that source, so a
- * hand-written file at the same path stays. The header can name the source from
- * another project root. The map goes only together with its `.ts` file, and
- * before it. Returns the root-relative paths that it removed, and messages for
- * stderr.
+ * Removes stale outputs of `module`. When `activeSources` is omitted, `module`
+ * left the project, so it tries `<module>.ts` for `<module>.eff` and
+ * `<module>.effi.ts` for `<module>.effi`, each with its `.map`. When
+ * `activeSources` is provided, active source extensions are kept and only
+ * inactive extensions are removed. A `.ts` file goes only when its first line
+ * is the emitter header of that source, so a hand-written file at the same path
+ * stays. The header can name the source from another project root. The map goes
+ * only together with its `.ts` file, and before it. Returns the root-relative
+ * paths that it removed, and messages for stderr.
  */
 export function removeStaleOutputs(
   fs: HostFs,
   root: string,
   module: string,
+  activeSources?: ReadonlySet<string>,
 ): { readonly removed: string[]; readonly notes: string[] } {
   const removed: string[] = [];
   const notes: string[] = [];
   for (const source of modulePathsOf(module)) {
+    if (activeSources?.has(source)) continue;
     const path = generatedPathOf(source);
     const output = containedProjectPath(fs, root, path);
     if (!output.ok) {
@@ -278,15 +281,15 @@ export function removeStaleOutputs(
     }
     // The map goes first. When it fails, the `.ts` file keeps the header that
     // proves ownership, so a later call can retry. A missing file counts as removed.
-    const names = [sourceMapPathOf(path), path];
-    const contained = containedPaths(fs, root, names);
-    if (!contained.ok) {
-      const { path: target, message } = contained.error;
-      notes.push(`error: cannot remove ${target}: ${message}`);
+    const mapPath = sourceMapPathOf(path);
+    const map = containedProjectPath(fs, root, mapPath);
+    if (!map.ok) {
+      notes.push(`error: cannot remove ${mapPath}: ${map.error.message}`);
       continue;
     }
-    for (const [i, target] of names.entries()) {
-      const full = contained.value[i];
+    for (
+      const [target, full] of [[mapPath, map.value], [path, output.value]]
+    ) {
       const existed = fs.kind(full) !== "missing";
       const result = fs.remove(full);
       if (result.ok) {

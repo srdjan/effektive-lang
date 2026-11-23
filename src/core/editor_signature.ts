@@ -1,6 +1,6 @@
 // Signature help for ordinary calls. The query reads checked callee types from
 // body tables and keeps LSP wire types outside the core.
-import type { EditorOffset } from "./editor.ts";
+import { cleanErrors, type EditorOffset } from "./editor.ts";
 import { emptyMap, emptySet, indices, stackValues } from "./runtime.ts";
 import { isSourcePath, type PathText } from "./paths.ts";
 import type { Revision } from "./db.ts";
@@ -224,7 +224,7 @@ export function signatureHelpAt(
   }
   const names = parameterNames(revision, module.module, tree, best.callee);
   const parameters = best.fn.parameters.map((type, index) => {
-    const contract = showType(revision.types, type);
+    const contract = cleanErrors(showType(revision.types, type));
     const flags = best.fn.checked;
     const flag = flags === undefined ? undefined : flags[index];
     const checked = typeof flag === "boolean" && flag;
@@ -243,7 +243,7 @@ export function signatureHelpAt(
   return {
     label: `${nodeText(tree, best.callee)}(${
       parameters.map((parameter) => parameter.label).join(", ")
-    }): ${showType(revision.types, best.fn.result)}${
+    }): ${cleanErrors(showType(revision.types, best.fn.result))}${
       effectText(best.fn.failures, best.fn.requirements)
     }`,
     parameters: parameters,

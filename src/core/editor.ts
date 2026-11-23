@@ -44,7 +44,7 @@ type SourceHover = {
   readonly declaration: string | undefined;
 };
 
-function cleanErrors(text: string): string {
+export function cleanErrors(text: EditorText): EditorText {
   return text.replaceAll("<error>", "unknown (error)");
 }
 

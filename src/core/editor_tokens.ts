@@ -127,7 +127,8 @@ export function semanticClassifications(
       [occurrence.span.start, occurrence] as const
     ),
   );
-  const lexed = lex(path, text);
+  const lexed = moduleInfo?.tree.lexed ?? parsed?.parsed.tree.lexed ??
+    lex(path, text);
   const contextualKeywords = contextualWordsOf([
     "declaration",
     "modifier",

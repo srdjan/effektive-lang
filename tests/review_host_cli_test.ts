@@ -4,16 +4,21 @@ import { assert, assertEquals, assertRejects } from "@std/assert";
 import { Program, type ReadError, type Result } from "../src/core/frontend.ts";
 import { parseDenoCheck, TypeScriptOutputs } from "../src/core/typescript.ts";
 import { main } from "../src/cli/main.ts";
-import { debounceBatches } from "../src/host/deno_io.ts";
+import {
+  debounceBatches,
+  relativeWatchPaths,
+  writeAll,
+} from "../src/host/deno_io.ts";
 import type { DirectoryEntry, HostFs } from "../src/host/io.ts";
 import {
   type LogEntry,
   type LogFs,
   prepareLogFolder,
 } from "../src/host/log.ts";
+import { removeStaleOutputs } from "../src/host/outputs.ts";
 import type { FileFailure } from "../src/host/ports.ts";
 import { ownedByRoot, runSaveRound } from "../src/host/save_round.ts";
-import { readWorkspace } from "../src/host/workspace.ts";
+import { isTargetPath, readWorkspace } from "../src/host/workspace.ts";
 import { memoryIo } from "./cli_helpers.ts";
 
 const ROOT = "/proj";
@@ -772,4 +777,118 @@ Deno.test("Log GC: prepareLogFolder throttles after damaged sessions, falls back
   clock -= 10 * MINUTE;
   assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
   assertEquals(fs.sessionReads, 2);
+});
+
+// ---- PRU5: isTargetPath, watch --tsc logging, check --fix sync, writeAll,
+//      Windows watch path normalization, deduplicated removeStaleOutputs
+
+Deno.test("PRU5: isTargetPath excludes effektive.json and matches deno.lock", () => {
+  assertEquals(isTargetPath("effektive.json"), false);
+  assertEquals(isTargetPath("deno.lock"), true);
+  assertEquals(isTargetPath("sub/deno.lock"), true);
+  assertEquals(isTargetPath("deno.json"), true);
+  assertEquals(isTargetPath("deno.jsonc"), true);
+  assertEquals(isTargetPath("tsconfig.json"), true);
+  assertEquals(isTargetPath("host.ts"), true);
+  assertEquals(isTargetPath(".hidden/deno.lock"), false);
+  assertEquals(isTargetPath("node_modules/deno.lock"), false);
+  assertEquals(isTargetPath("README.md"), false);
+});
+
+Deno.test("PRU5: watch --tsc logs effektive.json once (not duplicated as a target input)", async () => {
+  const m = memoryIo({
+    [`${ROOT}/effektive.json`]: "{}",
+    [`${ROOT}/m.eff`]: "export type Int = int\n",
+    [`${ROOT}/host.ts`]: "export const n = 1;\n",
+  });
+  m.script = [];
+  assertEquals(await main(["watch", ROOT, "--tsc"], m.io), 0);
+  const configInputs = m.logs[0].events.filter(
+    (e) =>
+      e.kind === "cli.input" &&
+      (e.data as { path?: string }).path === "effektive.json",
+  );
+  assertEquals(configInputs.length, 1);
+  assertEquals((configInputs[0].data as { target?: true }).target, undefined);
+});
+
+Deno.test("PRU5: check --fix skips redundant second sync when no files are edited", async () => {
+  const m = memoryIo({
+    [`${ROOT}/effektive.json`]: "{}",
+    [`${ROOT}/m.eff`]: "export type Int = int\n",
+  });
+  let reads = 0;
+  const countingIo = {
+    ...m.io,
+    fs: {
+      ...m.io.fs,
+      readText: (path: string) => {
+        reads += 1;
+        return m.io.fs.readText(path);
+      },
+    },
+  };
+  assertEquals(await main(["check", ROOT, "--fix"], countingIo), 0);
+  // One read for effektive.json + one read for m.eff (no second workspace read).
+  assertEquals(reads, 2);
+});
+
+Deno.test("PRU5: writeAll loops until every byte of a short write is flushed", () => {
+  const chunks: Uint8Array[] = [];
+  const data = new TextEncoder().encode("hello world!");
+  writeAll(
+    {
+      writeSync(bytes: Uint8Array): number {
+        const take = Math.min(3, bytes.length);
+        chunks.push(bytes.slice(0, take));
+        return take;
+      },
+    },
+    data,
+  );
+  const combined = new TextDecoder().decode(
+    new Uint8Array(chunks.flatMap((c) => [...c])),
+  );
+  assertEquals(combined, "hello world!");
+  assertEquals(chunks.length, 4);
+});
+
+Deno.test("PRU5: relativeWatchPaths normalizes Windows backslashes and filters sibling roots", () => {
+  assertEquals(
+    relativeWatchPaths("C:\\repo\\proj", [
+      "C:\\repo\\proj\\effektive.json",
+      "C:\\repo\\proj\\sub\\main.eff",
+      "C:\\repo\\proj\\deno.lock",
+      "C:\\repo\\proj-other\\main.eff",
+      "C:\\repo\\proj\\notes.txt",
+    ]),
+    ["effektive.json", "sub/main.eff", "deno.lock"],
+  );
+  assertEquals(
+    relativeWatchPaths("C:\\", ["C:\\main.eff", "D:\\main.eff"]),
+    ["main.eff"],
+  );
+});
+
+Deno.test("PRU5: removeStaleOutputs keeps activeSources and removes only inactive extensions", () => {
+  const m = memoryIo({
+    [`${ROOT}/users.ts`]:
+      "// Generated from users.eff by the Effektive compiler. Do not edit.\nexport {};\n",
+    [`${ROOT}/users.ts.map`]: "{}",
+    [`${ROOT}/users.effi.ts`]:
+      "// Generated from users.effi by the Effektive compiler. Do not edit.\nexport {};\n",
+    [`${ROOT}/users.effi.ts.map`]: "{}",
+  });
+  const result = removeStaleOutputs(
+    m.io.fs,
+    ROOT,
+    "users",
+    new Set(["users.effi"]),
+  );
+  assertEquals(result, {
+    removed: ["users.ts.map", "users.ts"],
+    notes: [],
+  });
+  assertEquals(m.files.has(`${ROOT}/users.effi.ts`), true);
+  assertEquals(m.files.has(`${ROOT}/users.effi.ts.map`), true);
 });

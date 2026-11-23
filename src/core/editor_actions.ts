@@ -337,9 +337,12 @@ function clauseEdit(
 ): SourceEdit {
   const list = names.join(" | ");
   if (clause === undefined) {
+    const lead = tree.text.slice(fallback - 1, fallback).trim() === ""
+      ? ""
+      : " ";
     return {
       span: { source: path, start: fallback, end: fallback },
-      text: `${keyword} ${list} `,
+      text: `${lead}${keyword} ${list} `,
     };
   }
   // A clause that holds only `never` has no entry to extend: replace it.

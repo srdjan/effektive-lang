@@ -162,11 +162,6 @@ export const SERVER_CAPABILITIES: ServerCapabilities = {
   inlayHintProvider: true,
 };
 
-interface InitializeResult {
-  readonly capabilities: ServerCapabilities;
-  readonly serverInfo?: { readonly name: string; readonly version?: string };
-}
-
 interface DiagnosticRelatedInformation {
   readonly location: Location;
   readonly message: string;

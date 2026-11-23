@@ -24,6 +24,7 @@ import {
   inlayHintsAt,
   isModulePath,
   joinPath,
+  lineIndexOf,
   lineStarts,
   prepareRenameAt,
   referencesAt,
@@ -38,6 +39,7 @@ import {
   type Span,
 } from "../core/mod.ts";
 import {
+  lineEnd,
   offsetToPosition,
   positionToOffset,
   rangeConverter,
@@ -94,6 +96,7 @@ interface Cursor {
   readonly path: string;
   readonly offset: number;
   readonly text: string;
+  readonly starts: Uint32Array;
 }
 
 /** The cursor of a position request, or undefined when there is no good revision or text. */
@@ -108,8 +111,9 @@ function cursorOf(
   if (revision === undefined) return undefined;
   const text = revision.sourceTexts().get(path);
   if (text === undefined) return undefined;
-  const offset = positionToOffset(text, lineStarts(text), params.position);
-  return { project, revision, path, offset, text };
+  const starts = lineStarts(text);
+  const offset = positionToOffset(text, starts, params.position);
+  return { project, revision, path, offset, text, starts };
 }
 
 /**
@@ -328,7 +332,7 @@ function workspaceEdit(
   return {
     documentChanges: [...grouped].map(([path, changes]) => {
       const text = cursor.revision.sourceTexts().get(path) ?? "";
-      const starts = lineStarts(text);
+      const starts = path === cursor.path ? cursor.starts : lineStarts(text);
       return {
         textDocument: {
           uri: cursor.project.uriFor(path),
@@ -377,7 +381,7 @@ export function prepareRenameRequest(
     prepared === undefined ? null : {
       range: spanToRange(
         cursor.text,
-        lineStarts(cursor.text),
+        cursor.starts,
         prepared.span,
       ),
       placeholder: prepared.name,
@@ -419,7 +423,6 @@ export function completionRequest(
 ): Answer {
   const cursor = currentCursorOf(params, ctx);
   if (cursor === undefined) return answer({ isIncomplete: false, items: [] });
-  const starts = lineStarts(cursor.text);
   return answer({
     isIncomplete: false,
     items: completionsAt(cursor.revision, cursor.path, cursor.offset).map(
@@ -427,7 +430,7 @@ export function completionRequest(
         label: item.label,
         kind: completionKinds[item.kind],
         textEdit: {
-          range: spanToRange(cursor.text, starts, item.span),
+          range: spanToRange(cursor.text, cursor.starts, item.span),
           newText: item.label,
         },
       }),
@@ -474,35 +477,39 @@ export function semanticTokensRequest(
     text,
   );
   const data: number[] = [];
-  let previousLine = 0, previousCharacter = 0;
+  let previousLine = 0, previousCharacter = 0, line = 0;
   for (const token of tokens) {
+    const typeIndex = SEMANTIC_TOKEN_TYPES.indexOf(token.type);
+    const modifierBits = token.modifiers.reduce(
+      (bits, modifier) =>
+        bits | 1 << SEMANTIC_TOKEN_MODIFIERS.indexOf(modifier),
+      0,
+    );
     let at = token.span.start;
-    while (at < token.span.end) {
-      const lf = text.indexOf("\n", at);
-      const cr = text.indexOf("\r", at);
-      const lineBreak = lf < 0
-        ? (cr < 0 ? text.length : cr)
-        : (cr < 0 ? lf : Math.min(lf, cr));
-      const end = Math.min(token.span.end, lineBreak);
+    const tokenEnd = Math.min(token.span.end, text.length);
+    if (at < starts[line]) line = lineIndexOf(starts, at);
+    else while (line + 1 < starts.length && starts[line + 1] <= at) line++;
+    while (at < tokenEnd) {
+      const nextStart = line + 1 < starts.length
+        ? starts[line + 1]
+        : text.length;
+      const lineBreak = lineEnd(text, starts, line);
+      const end = Math.min(tokenEnd, lineBreak);
       if (end > at) {
-        const position = offsetToPosition(text, starts, at);
+        const character = at - starts[line];
         data.push(
-          position.line - previousLine,
-          position.line === previousLine
-            ? position.character - previousCharacter
-            : position.character,
+          line - previousLine,
+          line === previousLine ? character - previousCharacter : character,
           end - at,
-          SEMANTIC_TOKEN_TYPES.indexOf(token.type),
-          token.modifiers.reduce(
-            (bits, modifier) =>
-              bits | 1 << SEMANTIC_TOKEN_MODIFIERS.indexOf(modifier),
-            0,
-          ),
+          typeIndex,
+          modifierBits,
         );
-        previousLine = position.line;
-        previousCharacter = position.character;
+        previousLine = line;
+        previousCharacter = character;
       }
-      at = text[end] === "\r" && text[end + 1] === "\n" ? end + 2 : end + 1;
+      if (nextStart >= tokenEnd) break;
+      at = nextStart;
+      line++;
     }
   }
   return answer({ data });
@@ -512,20 +519,38 @@ export function codeActionRequest(
   params: CodeActionParams,
   ctx: ServerContext,
 ): Answer {
-  const cursor = currentCursorOf(
-    { ...params, position: params.range.start },
-    ctx,
-  );
-  if (cursor === undefined || !freshProject(cursor, ctx)) return answer([]);
-  const end = positionToOffset(
-    cursor.text,
-    lineStarts(cursor.text),
-    params.range.end,
-  );
   const only = params.context?.only;
   const wanted = (kind: string): boolean =>
     only === undefined ||
     only.some((entry) => kind === entry || kind.startsWith(`${entry}.`));
+  const wantQuickfix = wanted("quickfix");
+  const wantRewrite = wanted("refactor.rewrite");
+  if (!wantQuickfix && !wantRewrite) return answer([]);
+  const cursor = currentCursorOf(
+    { ...params, position: params.range.start },
+    ctx,
+  );
+  if (cursor === undefined) return answer([]);
+  const end = positionToOffset(
+    cursor.text,
+    cursor.starts,
+    params.range.end,
+  );
+  // Each kind checks an edited project, so a kind that `only` removes is skipped.
+  const fixes = wantQuickfix
+    ? contractActionsAt(
+      cursor.revision,
+      cursor.path,
+      cursor.offset,
+      end,
+      undefined,
+    )
+    : [];
+  const rewrites = wantRewrite
+    ? failsClauseActionsAt(cursor.revision, cursor.path, cursor.offset)
+    : [];
+  if (fixes.length === 0 && rewrites.length === 0) return answer([]);
+  if (!freshProject(cursor, ctx)) return answer([]);
   const asActions = (
     actions: readonly {
       readonly title: string;
@@ -538,26 +563,10 @@ export function codeActionRequest(
       kind,
       edit: workspaceEdit(cursor, action.edits),
     }));
-  // Each kind checks an edited project, so a kind that `only` removes is skipped.
-  const fixes = asActions(
-    wanted("quickfix")
-      ? contractActionsAt(
-        cursor.revision,
-        cursor.path,
-        cursor.offset,
-        end,
-        undefined,
-      )
-      : [],
-    "quickfix",
-  );
-  const rewrites = asActions(
-    wanted("refactor.rewrite")
-      ? failsClauseActionsAt(cursor.revision, cursor.path, cursor.offset)
-      : [],
-    "refactor.rewrite",
-  );
-  return answer([...fixes, ...rewrites]);
+  return answer([
+    ...asActions(fixes, "quickfix"),
+    ...asActions(rewrites, "refactor.rewrite"),
+  ]);
 }
 
 /** Kind 1 (Type): the label states an inferred contract. */
@@ -570,8 +579,7 @@ export function inlayHintRequest(
     ctx,
   );
   if (cursor === undefined) return answer([]);
-  const { text } = cursor;
-  const starts = lineStarts(text);
+  const { text, starts } = cursor;
   return answer(
     inlayHintsAt(cursor.revision, cursor.path, {
       start: cursor.offset,

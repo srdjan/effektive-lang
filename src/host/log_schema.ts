@@ -142,6 +142,10 @@ type LspFsData = {
   readonly op: "absolute";
   readonly path: string;
   readonly result: string;
+} | {
+  readonly op: "absolute";
+  readonly path: string;
+  readonly error: FileFailure;
 };
 type LspTimingData = {
   readonly method: string;

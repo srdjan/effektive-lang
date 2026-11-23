@@ -299,6 +299,12 @@ function activateClient(
   const fired: FakeUri[] = [];
   const textDocuments: { uri: FakeUri }[] = [];
   const stateListeners: ((event: unknown) => void)[] = [];
+  const watchers: {
+    readonly pattern: string;
+    disposed: boolean;
+    dispose(): void;
+  }[] = [];
+  const subscriptions: unknown[] = [];
   let stopCalls = 0;
   const providers = new Map<string, {
     provideTextDocumentContent(
@@ -352,7 +358,17 @@ function activateClient(
       getConfiguration: () => ({
         get: (name: string, fallback: unknown) => settings[name] ?? fallback,
       }),
-      createFileSystemWatcher: () => ({}),
+      createFileSystemWatcher: (pattern: string) => {
+        const watcher = {
+          pattern,
+          disposed: false,
+          dispose() {
+            watcher.disposed = true;
+          },
+        };
+        watchers.push(watcher);
+        return watcher;
+      },
       textDocuments,
       registerTextDocumentContentProvider: (
         scheme: string,
@@ -447,7 +463,7 @@ function activateClient(
       throw new Error(`unexpected dependency ${name}`);
     },
   });
-  module.exports.activate!({ subscriptions: [] });
+  module.exports.activate!({ subscriptions });
   return {
     errors,
     infos,
@@ -462,6 +478,8 @@ function activateClient(
     editor,
     textDocuments,
     providers,
+    watchers,
+    subscriptions,
     stopCount: () => stopCalls,
     deactivate: () => module.exports.deactivate!(),
     changeState: (event: unknown) => {
@@ -752,4 +770,31 @@ Deno.test("deactivate resets client and started state cleanly", async () => {
     await provider.provideTextDocumentContent(virtual),
     "// The Effektive language server is not running.",
   );
+});
+
+Deno.test("PRU5: activate registers all three file system watchers in context.subscriptions", () => {
+  const client = activateClient({}, REQUIRED_DENO_VERSION);
+  assertEquals(
+    client.watchers.map((w) => w.pattern),
+    ["**/*.eff", "**/*.effi", "**/effektive.json"],
+  );
+  for (const watcher of client.watchers) {
+    assert(
+      client.subscriptions.includes(watcher),
+      `watcher ${watcher.pattern} must be pushed to context.subscriptions`,
+    );
+  }
+});
+
+Deno.test("PRU5: builtin-types rule highlights Layer and TimeoutError", () => {
+  const rule = field(
+    field(readJson("syntaxes/effektive.tmLanguage.json"), "repository"),
+    "builtin-types",
+  );
+  const match = field(rule, "match");
+  assert(typeof match === "string");
+  const matcher = new RegExp(match);
+  for (const name of ["Layer", "TimeoutError"]) {
+    assertEquals(matcher.exec(name)?.[0], name);
+  }
 });

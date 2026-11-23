@@ -214,6 +214,11 @@ function activate(context) {
   const outputChannel = vscode.window.createOutputChannel("Effektive", {
     log: true,
   });
+  const fileWatchers = [
+    vscode.workspace.createFileSystemWatcher("**/*.eff"),
+    vscode.workspace.createFileSystemWatcher("**/*.effi"),
+    vscode.workspace.createFileSystemWatcher("**/effektive.json"),
+  ];
   client = new LanguageClient(
     "effektive",
     "Effektive",
@@ -221,11 +226,7 @@ function activate(context) {
     {
       documentSelector: [{ scheme: "file", language: LANGUAGE_ID }],
       synchronize: {
-        fileEvents: [
-          vscode.workspace.createFileSystemWatcher("**/*.eff"),
-          vscode.workspace.createFileSystemWatcher("**/*.effi"),
-          vscode.workspace.createFileSystemWatcher("**/effektive.json"),
-        ],
+        fileEvents: fileWatchers,
       },
       initializationOptions: {
         writeOnSave: config.get("writeOnSave", true),
@@ -244,6 +245,7 @@ function activate(context) {
 
   context.subscriptions.push(
     outputChannel,
+    ...fileWatchers,
     // A restarted server has no subscriptions. Fetching each open view subscribes it again.
     client.onDidChangeState((event) => {
       if (event.newState !== State.Running) return;

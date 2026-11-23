@@ -4,8 +4,7 @@
 // page and `scripts/logs_replay.ts` share this file. It has no DOM code.
 
 import { isRecord } from "../../src/core/mod.ts";
-import { isKind } from "../../src/host/log_schema.ts";
-import type { EditChange } from "../../src/host/log_schema.ts";
+import { type EditChange, isKind } from "../../src/host/log_schema.ts";
 
 /** The longest single wait of the player, in milliseconds. */
 export const MAX_WAIT_MS = 2000;

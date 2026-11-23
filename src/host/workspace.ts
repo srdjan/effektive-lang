@@ -170,11 +170,11 @@ export function readWorkspace(
 
 /** Local target-check inputs; generated modules are filtered after reading. */
 export function isTargetPath(path: string): boolean {
+  if (path === CONFIG_FILE) return false;
   const parts = path.split("/");
   if (parts.slice(0, -1).some(skippedDirectory)) return false;
   return /\.(?:[cm]?[jt]sx?|jsonc?)$/.test(path) ||
-    /(?:^|\/)(?:deno\.jsonc?|deno\.lock|tsconfig(?:\.[^/]+)?\.json|import[-_]map\.json|package(?:-lock)?\.json)$/
-      .test(path);
+    parts[parts.length - 1] === "deno.lock";
 }
 
 export function readTargetInputs(

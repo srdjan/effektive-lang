@@ -10,6 +10,8 @@ import {
   parseSessionFileName,
 } from "../src/host/log_schema.ts";
 
+const encoder = new TextEncoder();
+
 /** The only origin that may post besides a same-origin fetch. */
 export const ALLOWED_ORIGIN = "http://127.0.0.1:8790";
 
@@ -55,7 +57,7 @@ export function checkLogRequest(
   if (request.headers.get("Content-Type") !== "application/json") {
     return refuse(415, "Content-Type must be application/json");
   }
-  if (new TextEncoder().encode(request.body).length > MAX_BODY_BYTES) {
+  if (encoder.encode(request.body).length > MAX_BODY_BYTES) {
     return refuse(413, "body too large");
   }
   let parsed: unknown;

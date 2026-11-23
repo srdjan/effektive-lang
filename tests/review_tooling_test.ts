@@ -2,7 +2,9 @@
 // highlighter/replay/server, scripts, and bench process disposal.
 
 import { assert, assertEquals, assertRejects } from "@std/assert";
+import * as winPath from "@std/path/windows";
 import { terminateProcess } from "../bench/lsp_client.ts";
+import { isUnsafe, unsafeLocation } from "../playground/build.ts";
 import { ALLOWED_ORIGIN } from "../playground/log_endpoint.ts";
 import { route } from "../playground/serve.ts";
 import {
@@ -514,4 +516,36 @@ Deno.test("terminateProcess uses SIGTERM for prompt exit and escalates to SIGKIL
     },
     status: Promise.resolve({ success: true, code: 0, signal: null }),
   }, 500);
+});
+
+// ---- PRU5: playground/build.ts unsafeLocation cross-drive check
+
+Deno.test("PRU5: unsafeLocation allows cross-drive Windows outDir and still rejects same-drive repo paths", () => {
+  const winOps = {
+    relative: winPath.relative,
+    isAbsolute: winPath.isAbsolute,
+    join: winPath.join,
+    separator: winPath.SEPARATOR,
+  };
+  const root = "C:\\work\\effektive-lang";
+  assertEquals(unsafeLocation("D:\\build\\playground", root, winOps), false);
+  assertEquals(
+    unsafeLocation("C:\\work\\effektive-lang\\playground\\dist", root, winOps),
+    false,
+  );
+  assertEquals(unsafeLocation("C:\\work\\effektive-lang", root, winOps), true);
+  assertEquals(unsafeLocation("C:\\work", root, winOps), true);
+  assertEquals(
+    unsafeLocation("C:\\work\\effektive-lang\\src", root, winOps),
+    true,
+  );
+  assertEquals(
+    unsafeLocation(
+      "C:\\work\\effektive-lang\\playground\\dist-other",
+      root,
+      winOps,
+    ),
+    true,
+  );
+  assertEquals(isUnsafe("/tmp/effektive-playground-check"), false);
 });

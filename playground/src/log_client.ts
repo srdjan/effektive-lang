@@ -36,6 +36,8 @@ export interface PageLog {
   flush(): void;
 }
 
+const encoder = new TextEncoder();
+
 const inert: PageLog = { event: () => {}, flush: () => {} };
 
 const defaultTimer = (run: () => void, ms: number): () => void => {
@@ -45,7 +47,6 @@ const defaultTimer = (run: () => void, ms: number): () => void => {
 
 /** Splits JSON strings into array bodies below the limit. Oversized items drop. */
 function batches(items: readonly string[]): string[] {
-  const encoder = new TextEncoder();
   const bodies: string[] = [];
   let current: string[] = [];
   let size = 2;

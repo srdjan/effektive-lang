@@ -24,7 +24,7 @@ type RenameTarget = {
   readonly name: string;
 };
 
-export type RenameName = string;
+type RenameName = string;
 
 export function prepareRenameAt(
   revision: Revision,
