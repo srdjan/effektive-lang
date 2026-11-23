@@ -38,7 +38,7 @@ Executors run on `flash` (cheaper model) with strict file ownership and no git c
 
 | Unit | Commit | Verification |
 | --- | --- | --- |
-| `CRU1` | pending | |
+| `CRU1` | `76536e29` | `fmt`, `lint`, `check`, `test` (3461/0), `version_hook_slow_test` (7/0), `rules:unfired` (0) |
 | `CRU2` | pending | |
 | `CRU3a` | pending | |
 | `CRU3b` | pending | |

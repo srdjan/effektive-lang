@@ -297,7 +297,8 @@ function createParser(
     if (
       k === TokenKind.KwConst || k === TokenKind.KwImport ||
       k === TokenKind.KwExport ||
-      (parserIsDeclarationWord(p) && parserKinds[p + 1] === TokenKind.Ident)
+      (parserIsDeclarationWord(p) && parserKinds[p + 1] === TokenKind.Ident) ||
+      parserIsServiceImportAt(p)
     ) {
       return owner;
     }
@@ -333,13 +334,17 @@ function createParser(
     return tokenKind(parserKinds[parserPos]);
   }
 
-  function parserLaPos(): number {
-    let p = parserPos;
+  function parserNextNonNewline(start: number): number {
+    let p = start;
     for (const _kind of parserKinds) {
       if (parserKinds[p] !== TokenKind.Newline) break;
       p = p + 1;
     }
     return p;
+  }
+
+  function parserLaPos(): number {
+    return parserNextNonNewline(parserPos);
   }
 
   function parserLa(): TokenKind | undefined {
@@ -387,7 +392,8 @@ function createParser(
 
   function parserClauseAhead(word: ContextualWord): boolean {
     const p = parserLaPos();
-    return parserIsWordAt(p, word) && parserKinds[p + 1] === TokenKind.Ident;
+    return parserIsWordAt(p, word) &&
+      parserKinds[parserNextNonNewline(p + 1)] === TokenKind.Ident;
   }
 
   function parserOpen(inner: "sig" | "free"): Group {
@@ -857,7 +863,9 @@ function createParser(
     owner = parserParseDelimited(TokenKind.RBrace, () => {
       fields = fields + 1;
       owner = parserBegin();
-      owner = parserParseName("binding");
+      const isField = parserKind() === TokenKind.Ident &&
+        parserKinds[parserNextNonNewline(parserPos + 1)] === TokenKind.Colon;
+      owner = parserParseName(isField ? "member" : "binding");
       if (parserKind() === TokenKind.Colon) {
         owner = parserTok();
         owner = parserSkipNl();
@@ -991,7 +999,7 @@ function createParser(
     const p = parserLaPos();
     if (
       parserKinds[p] === TokenKind.KwWith &&
-      parserKinds[p + 1] === TokenKind.Ident
+      parserKinds[parserNextNonNewline(p + 1)] === TokenKind.Ident
     ) owner = parserParseKeywordClause(SyntaxKind.WithClause, true);
 
     return owner;
@@ -1004,6 +1012,7 @@ function createParser(
     owner = parserSkipNl();
     owner = parserBegin();
     owner = parserTok();
+    owner = parserSkipNl();
     owner = parserParseNameSet(qualified);
     return parserEnd(clause);
   }
@@ -1140,9 +1149,13 @@ function createParser(
         }
       }
       const word = typeWord(name);
-      if (word !== undefined && parserKinds[parserPos + 1] === TokenKind.Lt) {
+      const afterWord = parserSig
+        ? parserPos + 1
+        : parserNextNonNewline(parserPos + 1);
+      if (word !== undefined && parserKinds[afterWord] === TokenKind.Lt) {
         owner = parserBegin();
         owner = parserTok();
+        if (!parserSig) owner = parserLeafNewlines();
         const group = parserOpen("free");
         for (const index of word.slots.keys()) {
           const slot = word.slots[index];
@@ -1782,7 +1795,7 @@ function createParser(
         const group = parserOpen("free");
         if (
           parserKind() === TokenKind.Ident &&
-          parserKinds[parserPos + 1] === TokenKind.RParen
+          parserKinds[parserNextNonNewline(parserPos + 1)] === TokenKind.RParen
         ) {
           owner = parserParseName("binding");
         } else if (parserKind() !== TokenKind.RParen) {
@@ -1796,7 +1809,7 @@ function createParser(
         owner = parserClose(group, TokenKind.RParen, "`)`");
         owner = parserEnd(SyntaxKind.CtorPattern);
       } else {
-        owner = parserParseName("member");
+        owner = parserParseName("binding");
         owner = parserEnd(SyntaxKind.NamePattern);
       }
     } else if (parserIsLiteralKind(k) || k === TokenKind.Minus) {

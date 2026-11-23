@@ -203,8 +203,8 @@ export const EFFECT_ERROR_IDS: ReadonlyMap<string, ErrorId> = mapFrom([
  * take them. The emitter prints the globals `undefined`, `Number`, `RangeError`,
  * `ReadonlyArray`, `Math`, `Error`, `String`, `globalThis`, `TypeError`, and
  * `BigInt`.
- * TypeScript rejects `any`, `bigint`, `object`, and `symbol` as the name of a
- * type or a class.
+ * TypeScript rejects `any`, `bigint`, `object`, `symbol`, `as`, `infer`,
+ * `keyof`, `readonly`, and `unique` in type-position declarations.
  */
 // deno-lint-ignore light-fp/pure-module -- A pure factory builds this immutable internal lookup table.
 const TARGET_NAMES: ReadonlySet<string> = setFrom([
@@ -226,6 +226,11 @@ const TARGET_NAMES: ReadonlySet<string> = setFrom([
   "bigint",
   "object",
   "symbol",
+  "as",
+  "infer",
+  "keyof",
+  "readonly",
+  "unique",
 ]);
 /** The prelude names that a module constant, a parameter, or a local may shadow. */
 // deno-lint-ignore light-fp/pure-module -- Pure array operations derive the stable shadowable name list.
@@ -333,6 +338,7 @@ export type ModuleResolution = {
   readonly diagnostics: readonly Diagnostic[];
 };
 type LocalBinding = {
+  readonly name: string;
   readonly id: LocalId;
   readonly span: Span;
 };
@@ -701,6 +707,7 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     resolverCounters = resolverCounters.set(key, count);
     const base: LocalId = localId(resolverName, resolverFn, name);
     const binding: LocalBinding = {
+      name: name,
       id: count === 1 ? base : `${base}/${count}`,
       span: span,
     };
@@ -1330,8 +1337,9 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
           }
         } else if (kindOf(resolverTree, kid) === SyntaxKind.FinallyClause) {
           const outer = resolverScope;
-          resolverScope = Scope(outer);
-          resolverSelf = resolverBodyWithOutcome(kid);
+          const scope = Scope(outer);
+          resolverScope = scope;
+          resolverSelf = resolverBodyWithOutcome(kid, scope);
           resolverScope = outer;
         } else {
           resolverSelf = resolverExpr(kid, "value");
@@ -1427,10 +1435,13 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     }
     return resolverSelf;
   }
-  function resolverBodyWithOutcome(region: NodeId): Resolver {
+  function resolverBodyWithOutcome(region: NodeId, scope: Scope): Resolver {
     for (const kid of kidsOf(resolverTree, region)) {
-      if (kindOf(resolverTree, kid) === SyntaxKind.Name) {
+      const kind = kindOf(resolverTree, kid);
+      if (kind === SyntaxKind.Name) {
         resolverSelf = resolverDeclareLocal(kid, false).owner;
+      } else if (kind === SyntaxKind.Block) {
+        resolverSelf = resolverBlock(kid, scope);
       } else {
         resolverSelf = resolverExpr(kid, "value");
       }
@@ -1450,18 +1461,23 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
         resolverSelf = resolverExpr(body, "value");
       }
     }
-    const scope = Scope(outer);
-    resolverScope = scope;
+    let resource: LocalBinding | undefined;
     if (name !== undefined) {
-      resolverSelf = resolverDeclareLocal(name, false).owner;
+      resolverScope = Scope(outer);
+      const declared = resolverDeclareLocal(name, false);
+      resolverSelf = declared.owner;
+      resource = declared.binding;
     }
     for (
       const region of parts.filter((k) =>
         RESOURCE_REGIONS.includes(kindOf(resolverTree, k))
       )
     ) {
-      resolverScope = Scope(scope);
-      resolverSelf = resolverBodyWithOutcome(region);
+      const regionScope = Scope(outer);
+      resolverScope = resource !== undefined
+        ? regionScope.bind(resource.name, resource)
+        : regionScope;
+      resolverSelf = resolverBodyWithOutcome(region, regionScope);
     }
     resolverScope = outer;
     return resolverSelf;

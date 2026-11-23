@@ -1697,7 +1697,7 @@ type Holder = { one: { id: UserId, name: Text }, list: { id: UserId, name: Text 
 const arg = (a: Account): Text => takeShape(a)
 const ret = (a: Account): { id: UserId, name: Text } => a
 const field = (a: Account): Holder => ({ one: a, list: [a], maybe: Some(a) })
-const list = (as: Account[]): { id: UserId, name: Text }[] => as
+const list = (accounts: Account[]): { id: UserId, name: Text }[] => accounts
 const option = (a: Option<Account>): Option<{ id: UserId, name: Text }> => a
 const either = (a: Account): { id: UserId, name: Text } | Int => a
 const kept = (a: Account): Account | Int => a
