@@ -478,12 +478,19 @@ function retryScheduleCall(
       args[0].node,
     );
   }
-  c = c.checkFit(
-    args[0].node,
-    fn.parameters[1],
-    c.table.int,
-    "the retry attempt number",
-  );
+  if (
+    errorHint === undefined &&
+    !c.isError(fn.parameters[1]) &&
+    !c.assignable(c.table.int, fn.parameters[1])
+  ) {
+    c = c.report(
+      "type-mismatch/003",
+      `the retry attempt number has type ${
+        showType(c.table, fn.parameters[1])
+      }, which does not accept int`,
+      args[0].node,
+    );
+  }
   c = c.checkFit(
     args[0].node,
     fn.result,
@@ -739,7 +746,9 @@ function raceCall(
   const a = c.table.node(c.table.unfold(left.type));
   const b = c.table.node(c.table.unfold(right.type));
   if (a.kind !== "effect" || b.kind !== "effect") {
-    c = c.report("type-mismatch/010", "`race` needs two Effect values", node);
+    if (!c.isError(left.type) && !c.isError(right.type)) {
+      c = c.report("type-mismatch/010", "`race` needs two Effect values", node);
+    }
     return c.finish(node, c.table.error, combine([left, right]));
   }
   const aFitsB = c.assignable(a.result, b.result);

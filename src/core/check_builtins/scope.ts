@@ -33,6 +33,7 @@ export type ScopeContext =
     | "finish"
     | "fits"
     | "functionOf"
+    | "isError"
   >
   & SyntaxView
   & ResolveView
@@ -228,14 +229,14 @@ export function checkBorrowedParameter(
   if (parameter.id === undefined) {
     return c;
   }
-  if (!opaqueHandle(c, parameter.type.ref)) {
+  if (!c.isError(parameter.type.ref) && !opaqueHandle(c, parameter.type.ref)) {
     c = c.report(
       "type-mismatch/010",
       "a borrow parameter needs an opaque type",
       body ?? c.tree.root,
     );
   }
-  if (!dataOnly(c.table, result, "value", false)) {
+  if (!dataOnly(c.table, result, "value", true)) {
     c = c.report(
       "type-mismatch/010",
       "a borrow function must return data only",

@@ -12,11 +12,20 @@ import {
 } from "./syntax.ts";
 import { arrowBody, kidsOf } from "./syntax_queries.ts";
 import type { EffectSet } from "./effect_set.ts";
-import type { BodyTable } from "./tables.ts";
+import type { BodyTable, NodeFact } from "./tables.ts";
 
 export type ContractEntry =
   | { readonly kind: "failure"; readonly error: ErrorId }
   | { readonly kind: "requirement"; readonly capability: CapabilityId };
+
+const OPAQUE_ARROW_HOSTS: readonly NodeFact["kind"][] = [
+  "call",
+  "perform",
+  "defer",
+  "make-ref",
+  "set-ref",
+  "schema",
+];
 
 /**
  * The spans of the smallest nodes in the body at `root` that introduce `entry`,
@@ -50,19 +59,27 @@ export function contractOrigins(
     }
     return kidsOf(tree, node).pop();
   }
+  function unwrapsArrows(node: NodeId): boolean {
+    const fact = body.facts.get(node);
+    return fact === undefined || !OPAQUE_ARROW_HOSTS.includes(fact.kind);
+  }
   // The syntax children that stand in for the children of `node`.
-  function stand(node: NodeId, skipProtected: boolean): NodeId[] {
+  function stand(
+    node: NodeId,
+    skipProtected: boolean,
+    unwrapArrows: boolean,
+  ): NodeId[] {
     const result: NodeId[] = [];
     const protectedBlock = skipProtected
       ? kidsOf(tree, node).find((k) => kindOf(tree, k) === SyntaxKind.Block)
       : undefined;
     for (const child of kidsOf(tree, node)) {
       if (child === protectedBlock) continue;
-      const replacement = arrowReplacement(child);
+      const replacement = unwrapArrows ? arrowReplacement(child) : undefined;
       if (replacement !== undefined) {
         result[result.length] = replacement;
       } else if (ownSet(child) === undefined) {
-        for (const descendant of stand(child, false)) {
+        for (const descendant of stand(child, false, unwrapArrows)) {
           result[result.length] = descendant;
         }
       } else {
@@ -81,7 +98,8 @@ export function contractOrigins(
       );
   }
   function visit(node: NodeId): readonly Span[] {
-    const selected = stand(node, namesHandler(node)).filter(carries);
+    const selected = stand(node, namesHandler(node), unwrapsArrows(node))
+      .filter(carries);
     if (selected.length === 0) {
       return [nodeSpan(tree, node)];
     }

@@ -233,11 +233,13 @@ function sinkTransformStreamCall(
   const sink = c.argInfo(args[1], sinkHint(c, stream.type, args[1]));
   const consumer = c.table.node(c.table.unfold(sink.type));
   if (producer.kind !== "stream" || consumer.kind !== "sink") {
-    c = c.report(
-      "type-mismatch/010",
-      "`transduceStream` needs Stream and Sink values",
-      node,
-    );
+    if (!c.isError(stream.type) && !c.isError(sink.type)) {
+      c = c.report(
+        "type-mismatch/010",
+        "`transduceStream` needs Stream and Sink values",
+        node,
+      );
+    }
     return c.finish(node, c.table.error, combine([stream, sink]));
   }
   c = c.checkFit(

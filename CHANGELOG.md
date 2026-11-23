@@ -4,6 +4,7 @@
 
 - Reserved words and target names in bindings and patterns are consistent: nullable `match` binding arms reject `while` and `void` (`syntax/007`), record destructuring accepts `while:` and `void:` as field labels while rejecting shorthand `{ while }`, and declarations or bindings cannot take TypeScript type keywords `as`, `infer`, `keyof`, `readonly`, or `unique` (`declaration/002`).
 - Multi-line constructor patterns (`Some(\n v \n)`), builtin type applications inside grouped types (`Effect\n<Int>`), and newline-separated `fails`/`with` clauses parse cleanly; `using` and `finally` blocks share their binder scopes so redeclaring a resource or outcome binder reports `declaration/001`.
+- Closed checker soundness and diagnostic bugs: refined `if`/`match` blocks ending in `const` or empty are rejected (`type-mismatch/003`), foreign `sealed` record literals via union expected types report `sealed/001`, foreign `sealed` arrays are rejected by `map`/`filter`/`fold`/`traverse`, `retrySchedule` checks its attempt parameter contravariantly, `try` catch bindings register in refinement checking, contract failure/requirement origins no longer blame uninvoked callback closures, and builtins suppress cascading `type-mismatch` errors on unresolved arguments.
 
 ## 0.16.1 - 2026-11-19
 

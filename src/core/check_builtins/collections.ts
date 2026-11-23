@@ -76,11 +76,13 @@ function allCall(
   c = concurrencyResult.state;
   const concurrency = concurrencyResult.bound;
   if (effectTypes === undefined) {
-    c = c.report(
-      "type-mismatch/010",
-      "`all` needs a tuple, record, or array of Effect values",
-      args[0].node,
-    );
+    if (!c.isError(input.type)) {
+      c = c.report(
+        "type-mismatch/010",
+        "`all` needs a tuple, record, or array of Effect values",
+        args[0].node,
+      );
+    }
     return c.finish(
       node,
       table.error,
@@ -97,11 +99,13 @@ function allCall(
   const effects = effectTypes.map((type) => {
     const member = table.node(table.unfold(type));
     if (member.kind !== "effect") {
-      c = c.report(
-        "type-mismatch/010",
-        "`all` requires an Effect value at every position",
-        args[0].node,
-      );
+      if (!c.isError(type)) {
+        c = c.report(
+          "type-mismatch/010",
+          "`all` requires an Effect value at every position",
+          args[0].node,
+        );
+      }
       return { result: table.error, failures: [], requirements: [] };
     }
     return member;
@@ -409,8 +413,9 @@ function arrayElement(
   arg: Arg,
   info: NodeInfo,
 ): TypeRef {
-  const node = c.table.node(c.table.unfold(info.type));
-  if (node.kind === "array") {
+  const unfolded = c.table.unfold(info.type);
+  const node = c.table.node(unfolded);
+  if (node.kind === "array" && c.assignable(info.type, unfolded)) {
     return node.element;
   }
   if (!c.isError(info.type)) {

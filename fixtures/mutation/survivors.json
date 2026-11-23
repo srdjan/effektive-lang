@@ -956,7 +956,7 @@
   {
     "file": "src/core/contract_origins.ts",
     "declaration": "contractOrigins",
-    "offset": 2530,
+    "offset": 2806,
     "text": "a.start - b.start || a.end - b.end",
     "operator": "logical",
     "class": "equivalent",

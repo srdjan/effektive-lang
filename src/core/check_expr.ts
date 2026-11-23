@@ -2110,6 +2110,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         node,
       );
     }
+    if (target?.kind === "record" && expected !== target.ref) {
+      checker = requireSealedLiteralOwner(node, target.ref);
+    }
     let seen = emptySet<string>();
     const infos: NodeInfo[] = [];
     const inferred: RecordField[] = [];
@@ -2798,7 +2801,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
   ): { readonly info: NodeInfo; readonly arms: BranchArms } {
     const info = expr(bodyNode, expected);
     if (
-      kindOf(tree, bodyNode) !== SyntaxKind.Block &&
+      (kindOf(tree, bodyNode) !== SyntaxKind.Block || info.type !== expected) &&
       expected !== undefined && refinementBase(expected) !== undefined
     ) {
       checker = checkFit(bodyNode, info.type, expected, "the branch");
@@ -2901,6 +2904,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           );
         }
       }
+      const handlerScope = refinements.snapshot();
       if (isDefect && bindingNode !== undefined) {
         recordedBinding = outcomeParameter(
           bindingNode,
@@ -2909,10 +2913,11 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           ]),
         ).id;
       } else if (binding !== undefined) {
-        bodyBuilder = bodyBuilder.recordLocal(
-          binding,
-          error === undefined ? table.error : table.named(error),
-        );
+        const bindingType = error === undefined
+          ? table.error
+          : table.named(error);
+        bodyBuilder = bodyBuilder.recordLocal(binding, bindingType);
+        refinements = refinements.addLocal(binding, bindingType, undefined);
       }
       checker = recordFact(
         handler,
@@ -2927,9 +2932,11 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       );
       if (handlerBody === undefined) {
         handlerInfos[handlerInfos.length] = errorInfo(handler);
+        refinements = refinements.leaveScope(handlerScope);
         continue;
       }
       const info = expr(handlerBody, expected);
+      refinements = refinements.leaveScope(handlerScope);
       handlerInfos[handlerInfos.length] = finish(handler, info.type, info);
       branches[branches.length] = { node: handlerBody, type: info.type };
     }

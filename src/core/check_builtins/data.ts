@@ -25,6 +25,7 @@ export type DataContext =
     | "assignable"
     | "finish"
     | "fits"
+    | "isError"
   >
   & {
     checkFit(
@@ -183,7 +184,7 @@ function atCall(
       c.assignable(arrayInfo.type, unfolded)
     ? unfolded
     : undefined;
-  if (parameter === undefined) {
+  if (parameter === undefined && !c.isError(arrayInfo.type)) {
     c = c.report(
       "type-mismatch/003",
       `the argument has type ${

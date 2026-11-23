@@ -194,11 +194,13 @@ function mergeLayersCall(
   const a = c.table.node(c.table.unfold(left.type));
   const b = c.table.node(c.table.unfold(right.type));
   if (a.kind !== "provider" || b.kind !== "provider") {
-    c = c.report(
-      "type-mismatch/010",
-      "`mergeLayers` needs two Layer values",
-      node,
-    );
+    if (!c.isError(left.type) && !c.isError(right.type)) {
+      c = c.report(
+        "type-mismatch/010",
+        "`mergeLayers` needs two Layer values",
+        node,
+      );
+    }
     return c.finish(node, c.table.error, combine([left, right]));
   }
   const services = setFrom(a.provides.map(serviceOfCapability));
