@@ -10,7 +10,7 @@ import {
   SyntaxKind,
   type SyntaxTree,
 } from "./syntax.ts";
-import { arrowBody, kidsOf } from "./syntax_queries.ts";
+import { kidsOf } from "./syntax_queries.ts";
 import type { EffectSet } from "./effect_set.ts";
 import type { BodyTable, NodeFact } from "./tables.ts";
 
@@ -54,9 +54,6 @@ export function contractOrigins(
   }
   function arrowReplacement(node: NodeId): NodeId | undefined {
     if (body.facts.get(node)?.kind !== "arrow") return undefined;
-    if (kindOf(tree, node) === SyntaxKind.ArrowExpr) {
-      return arrowBody(tree, node);
-    }
     return kidsOf(tree, node).pop();
   }
   function unwrapsArrows(node: NodeId): boolean {
@@ -110,5 +107,5 @@ export function contractOrigins(
     spans.findIndex((candidate) =>
       candidate.start === span.start && candidate.end === span.end
     ) === index
-  ).toSorted((a, b) => a.start - b.start || a.end - b.end);
+  ).toSorted((a, b) => a.start - b.start);
 }

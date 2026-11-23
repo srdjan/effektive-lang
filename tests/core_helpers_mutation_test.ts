@@ -112,6 +112,7 @@ Deno.test("nameOfId returns the text after the hash up to a dot", () => {
 Deno.test("methodOfCapability returns the text after the dot", () => {
   assertEquals(methodOfCapability("cap:users#Users.find"), "find");
   assertEquals(methodOfCapability("cap:users#Users"), undefined);
+  assertEquals(methodOfCapability("cap:foo.bar"), undefined);
 });
 
 Deno.test("serviceOfCapability replaces the capability prefix with the service prefix", () => {

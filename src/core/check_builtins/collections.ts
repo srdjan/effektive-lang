@@ -30,7 +30,6 @@ export type CollectionContext =
     | "assignable"
     | "callback"
     | "finish"
-    | "fits"
     | "functionOf"
     | "isError"
     | "widen"
@@ -49,7 +48,6 @@ export type CollectionContext =
       node: NodeId,
     ): CollectionContext;
     fact(node: NodeId, fact: NodeFact): CollectionContext;
-    noPipeline(name: string, args: readonly Arg[]): CollectionContext;
   };
 
 /** The collection builtins that take an array first. */

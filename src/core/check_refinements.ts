@@ -16,6 +16,7 @@ import {
   not,
   type Predicate,
   type Term,
+  termKey,
 } from "./predicates.ts";
 import { flattenMembers } from "./patterns.ts";
 import type { Target } from "./resolve.ts";
@@ -701,7 +702,7 @@ function linearForPath(path: readonly string[], length: boolean): Linear {
     ? { kind: "length", path: path, unit: "utf16" }
     : { kind: "field", path: path };
   return {
-    terms: mapFrom([[JSON.stringify(term), { term: term, coefficient: 1n }]]),
+    terms: mapFrom([[termKey(term), { term: term, coefficient: 1n }]]),
     offset: 0n,
   };
 }

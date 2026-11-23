@@ -836,19 +836,11 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
         }, not a value; call it to construct a value`,
       );
     }
-    if (
-      target.kind === "service" || target.kind === "cap" ||
-      target.kind === "local" || target.kind === "builtin" ||
-      target.kind === "builtin-type" || target.kind === "field"
-    ) {
-      return resolverWrongKind(
-        node,
-        name,
-        `\`${name}\` is ${describeKind(target)}, not a value`,
-      );
-    }
-    const unreachable: never = target;
-    return unreachable;
+    return resolverWrongKind(
+      node,
+      name,
+      `\`${name}\` is ${describeKind(target)}, not a value`,
+    );
   }
   function resolverTypeRef(nameNode: NodeId): Resolver {
     const name = nameTextOf(resolverTree, nameNode);

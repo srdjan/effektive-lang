@@ -9,7 +9,6 @@ import {
   type Arg,
   type BuiltinContext,
   concurrencyBound,
-  type FactView,
   literalIntegerOption,
   type LiteralRecordView,
   type ResolveView,
@@ -25,7 +24,6 @@ export type StreamContext =
   & BuiltinContext
   & SyntaxView
   & ResolveView
-  & FactView
   & LiteralRecordView
   & {
     checkFit(
@@ -466,7 +464,7 @@ export function streamRows(): Pick<
     },
     takeSink: {
       prologue: direct(1, "pure", {
-        fact: { kind: "take-sink", count: undefined },
+        bailFact: { kind: "take-sink", count: undefined },
       }),
       handle: (c, node, _name, args, expected) =>
         takeSinkCall(c, node, args, expected),

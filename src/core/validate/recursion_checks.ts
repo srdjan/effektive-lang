@@ -79,12 +79,12 @@ function guardedRecord(
       );
     }
     if (part.kind === "union") {
-      return (guarded || (part === type && hasDistinctTag)) &&
+      return guarded &&
         part.members.every((member) => walk(member, true));
     }
     return part.kind === "primitive" || part.kind === "literal";
   }
-  return walk(type, false) && sawSelf;
+  return walk(type, hasDistinctTag) && sawSelf;
 }
 
 /**

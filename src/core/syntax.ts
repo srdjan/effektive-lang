@@ -135,91 +135,76 @@ const SCHEMA_SLOTS: readonly TypeSlot[] = [
   { kind: "type", required: false },
 ];
 
-function schemaWord(
-  presence: SchemaPresence,
-  constructorDefault: boolean,
-): TypeWord {
-  return {
+const TYPE_WORDS: Readonly<Record<string, TypeWord>> = {
+  Effect: { kind: SyntaxKind.EffectType, slots: EFFECT_SLOTS },
+  Stream: { kind: SyntaxKind.StreamType, slots: EFFECT_SLOTS },
+  Sink: {
+    kind: SyntaxKind.SinkType,
+    slots: [
+      { kind: "type", required: false },
+      { kind: "type", required: true },
+      { kind: "fails", required: false },
+      { kind: "with", required: false },
+      { kind: "type", required: false },
+    ],
+  },
+  Layer: {
+    kind: SyntaxKind.LayerType,
+    slots: [
+      { kind: "provides", required: false },
+      { kind: "fails", required: false },
+      { kind: "with", required: false },
+    ],
+  },
+  Schema: {
     kind: SyntaxKind.SchemaType,
     slots: SCHEMA_SLOTS,
-    schema: {
-      presence: presence,
-      constructorDefault: constructorDefault,
-    },
-  };
-}
+    schema: { presence: "required", constructorDefault: false },
+  },
+  SchemaOptional: {
+    kind: SyntaxKind.SchemaType,
+    slots: SCHEMA_SLOTS,
+    schema: { presence: "optional", constructorDefault: false },
+  },
+  SchemaEncodedOptional: {
+    kind: SyntaxKind.SchemaType,
+    slots: SCHEMA_SLOTS,
+    schema: { presence: "encoded-optional", constructorDefault: false },
+  },
+  SchemaDecodedOptional: {
+    kind: SyntaxKind.SchemaType,
+    slots: SCHEMA_SLOTS,
+    schema: { presence: "decoded-optional", constructorDefault: false },
+  },
+  SchemaConstructorDefault: {
+    kind: SyntaxKind.SchemaType,
+    slots: SCHEMA_SLOTS,
+    schema: { presence: "required", constructorDefault: true },
+  },
+  SchemaOptionalConstructorDefault: {
+    kind: SyntaxKind.SchemaType,
+    slots: SCHEMA_SLOTS,
+    schema: { presence: "optional", constructorDefault: true },
+  },
+  SchemaEncodedOptionalConstructorDefault: {
+    kind: SyntaxKind.SchemaType,
+    slots: SCHEMA_SLOTS,
+    schema: { presence: "encoded-optional", constructorDefault: true },
+  },
+  SchemaDecodedOptionalConstructorDefault: {
+    kind: SyntaxKind.SchemaType,
+    slots: SCHEMA_SLOTS,
+    schema: { presence: "decoded-optional", constructorDefault: true },
+  },
+};
+
+// deno-lint-ignore light-fp/pure-module -- Derives the stable type-word list from the closed TYPE_WORDS table.
+const TYPE_WORD_NAMES: readonly SyntaxText[] = Object.keys(TYPE_WORDS);
 
 /** Returns the parser metadata for one `Word<...>` type word. */
 export function typeWord(word: SyntaxText): TypeWord | undefined {
-  if (word === "Effect") {
-    return { kind: SyntaxKind.EffectType, slots: EFFECT_SLOTS };
-  }
-  if (word === "Stream") {
-    return { kind: SyntaxKind.StreamType, slots: EFFECT_SLOTS };
-  }
-  if (word === "Sink") {
-    return {
-      kind: SyntaxKind.SinkType,
-      slots: [
-        { kind: "type", required: false },
-        { kind: "type", required: true },
-        { kind: "fails", required: false },
-        { kind: "with", required: false },
-        { kind: "type", required: false },
-      ],
-    };
-  }
-  if (word === "Layer") {
-    return {
-      kind: SyntaxKind.LayerType,
-      slots: [
-        { kind: "provides", required: false },
-        { kind: "fails", required: false },
-        { kind: "with", required: false },
-      ],
-    };
-  }
-  if (word === "Schema") {
-    return schemaWord("required", false);
-  }
-  if (word === "SchemaOptional") {
-    return schemaWord("optional", false);
-  }
-  if (word === "SchemaEncodedOptional") {
-    return schemaWord("encoded-optional", false);
-  }
-  if (word === "SchemaDecodedOptional") {
-    return schemaWord("decoded-optional", false);
-  }
-  if (word === "SchemaConstructorDefault") {
-    return schemaWord("required", true);
-  }
-  if (word === "SchemaOptionalConstructorDefault") {
-    return schemaWord("optional", true);
-  }
-  if (word === "SchemaEncodedOptionalConstructorDefault") {
-    return schemaWord("encoded-optional", true);
-  }
-  if (word === "SchemaDecodedOptionalConstructorDefault") {
-    return schemaWord("decoded-optional", true);
-  }
-  return undefined;
+  return Object.hasOwn(TYPE_WORDS, word) ? TYPE_WORDS[word] : undefined;
 }
-
-const TYPE_WORD_NAMES: readonly SyntaxText[] = [
-  "Effect",
-  "Stream",
-  "Sink",
-  "Layer",
-  "Schema",
-  "SchemaOptional",
-  "SchemaEncodedOptional",
-  "SchemaDecodedOptional",
-  "SchemaConstructorDefault",
-  "SchemaOptionalConstructorDefault",
-  "SchemaEncodedOptionalConstructorDefault",
-  "SchemaDecodedOptionalConstructorDefault",
-];
 
 /** Returns the type words in their stable completion order. */
 export function typeWords(): IterableIterator<SyntaxText> {
@@ -337,22 +322,23 @@ export function printTree(tree: SyntaxTree): SyntaxText {
   const lexed = tree.lexed;
   const out: string[] = [];
   const _walked = walk(tree, tree.root, (node) => {
-    if (kindOf(tree, node) !== SyntaxKind.Token) return true;
-    const token = tree.tokens[node];
-    const firstTrivia = token === 0 ? 0 : lexed.triviaEnd[token - 1];
-    const triviaCount = lexed.triviaEnd[token] - firstTrivia;
-    for (const offset of indices(triviaCount)) {
-      const trivia = firstTrivia + offset;
+    if (kindOf(tree, node) === SyntaxKind.Token) {
+      const token = tree.tokens[node];
+      const firstTrivia = token === 0 ? 0 : lexed.triviaEnd[token - 1];
+      const triviaCount = lexed.triviaEnd[token] - firstTrivia;
+      for (const offset of indices(triviaCount)) {
+        const trivia = firstTrivia + offset;
+        out[out.length] = tree.text.slice(
+          lexed.trivia.starts[trivia],
+          lexed.trivia.ends[trivia],
+        );
+      }
       out[out.length] = tree.text.slice(
-        lexed.trivia.starts[trivia],
-        lexed.trivia.ends[trivia],
+        lexed.starts[token],
+        lexed.ends[token],
       );
     }
-    out[out.length] = tree.text.slice(
-      lexed.starts[token],
-      lexed.ends[token],
-    );
-    return false;
+    return undefined;
   });
   return out.join("");
 }

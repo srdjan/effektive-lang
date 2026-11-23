@@ -48,7 +48,6 @@ import {
   type FunctionDecl,
   type FunctionType,
   INSTANT_ID,
-  isClosedUnitId,
   type Parameter,
   type Pattern,
   SCHEMA_ERROR_ID,
@@ -549,8 +548,7 @@ function adoptedNumericIdentity(
   const r = numericIdentityOf(env, right);
   if ((l === undefined) === (r === undefined)) return undefined;
   const named = l ?? r;
-  // `Duration` and `Instant` have their own operator rules.
-  if (named?.kind !== "named" || isClosedUnitId(named.id)) return undefined;
+  if (named?.kind !== "named") return undefined;
   const unnamed = l === undefined ? left : right;
   const body = identityBody(env, named.id);
   return body !== undefined && fits(env, unnamed, body) ? named : undefined;
@@ -2666,7 +2664,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       refinements = refinements.retain(e, adopted, path);
       return derivedResult(adopted, active);
     }
-    if (isNumericClass(env, l) && isNumericClass(env, r)) {
+    if (isNumericClass(env, l)) {
       const integral = e.operator !== "/" && fits(env, left.type, INT) &&
         fits(env, right.type, INT);
       return derivedResult(integral ? INT : NUMBER, active);

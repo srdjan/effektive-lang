@@ -15,7 +15,6 @@ import type {
   ServiceId,
   TypeId,
   ValueId,
-  WrittenParts,
 } from "./ir.ts";
 import type { EffectSet } from "./effect_set.ts";
 import type { BuiltinInstanceName } from "./ids.ts";
@@ -170,7 +169,6 @@ export type NodeFact =
   | {
     readonly kind: "arrow";
     readonly parameters: readonly ArrowParameterFact[];
-    readonly written: WrittenParts;
   }
   /** A block `const`. */
   | {

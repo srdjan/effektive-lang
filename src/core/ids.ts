@@ -181,8 +181,10 @@ export function nameOfId(id: IdentityText): OptionalIdentityText {
 export function methodOfCapability(
   capability: CapabilityId,
 ): OptionalIdentityText {
-  const dot = capability.indexOf(".", capability.indexOf("#"));
-  if (dot < 0) return undefined;
+  const hash = capability.indexOf("#");
+  if (hash === -1) return undefined;
+  const dot = capability.indexOf(".", hash);
+  if (dot === -1) return undefined;
   return capability.slice(dot + 1);
 }
 
@@ -191,9 +193,9 @@ export function serviceOfCapability(
   capability: CapabilityId,
 ): ServiceId | undefined {
   const hash = capability.indexOf("#");
-  if (hash < 0) return undefined;
+  if (hash === -1) return undefined;
   const dot = capability.indexOf(".", hash);
-  if (dot < 0) return undefined;
+  if (dot === -1) return undefined;
   return `${SERVICE_PREFIX}${capability.slice(CAPABILITY_PREFIX.length, dot)}`;
 }
 
@@ -206,7 +208,7 @@ const RESERVED_SPACE = ":effect/";
  */
 export function shortName(id: IdentityText): IdentityText {
   const hash = id.indexOf("#");
-  if (hash >= 0) return id.slice(hash + 1);
+  if (hash !== -1) return id.slice(hash + 1);
   const reserved = id.indexOf(RESERVED_SPACE);
-  return reserved < 0 ? id : id.slice(reserved + RESERVED_SPACE.length);
+  return reserved === -1 ? id : id.slice(reserved + RESERVED_SPACE.length);
 }

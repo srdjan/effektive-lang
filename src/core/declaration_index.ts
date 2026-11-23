@@ -89,7 +89,7 @@ function firstChildOfKind(
 function isArrowConst(tree: SyntaxTree, decl: NodeId): boolean {
   const children = childrenOf(tree, decl);
   const eq = children.findIndex((c) => tokenKindOf(tree, c) === TokenKind.Eq);
-  if (eq < 0) {
+  if (eq === -1) {
     return false;
   }
   const value = children.slice(eq + 1).find((c) => {

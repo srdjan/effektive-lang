@@ -479,8 +479,8 @@ export function parseOptions(args: readonly string[]): Result<Options, string> {
       continue;
     }
     const eq = arg.indexOf("=");
-    const flag = eq < 0 ? arg : arg.slice(0, eq);
-    const value = eq < 0 ? list.shift() : arg.slice(eq + 1);
+    const flag = eq === -1 ? arg : arg.slice(0, eq);
+    const value = eq === -1 ? list.shift() : arg.slice(eq + 1);
     if (value === undefined) {
       return { ok: false, error: `${flag} needs a value` };
     }

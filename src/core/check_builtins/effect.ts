@@ -35,7 +35,6 @@ export type EffectContext =
     | "argInfo"
     | "callback"
     | "finish"
-    | "fits"
     | "functionOf"
     | "isError"
   >

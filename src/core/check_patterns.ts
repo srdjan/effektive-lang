@@ -521,11 +521,11 @@ function recordPattern(
     );
   }
   state = state.markTagField(label);
-  const known = taggedValues(domain.members, label);
   const narrowed = narrowTagged(c.table, domain.members, label, value).map(
     (m) => m.type,
   );
   if (narrowed.length === 0) {
+    const known = taggedValues(domain.members, label);
     c = foreign(
       c,
       node,

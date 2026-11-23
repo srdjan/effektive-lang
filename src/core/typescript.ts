@@ -89,12 +89,14 @@ export class TypeScriptOutputs {
     return { lowered, output };
   }
 
-  emitted(
+  private emittedFor(
     revision: Revision,
     name: string,
-  ): Result<EmittedModule, EmitProjectError> | undefined {
-    const found = this.entry(revision, name);
-    if (found === undefined) return undefined;
+    found: {
+      readonly lowered: Result<ModuleIR, LowerError>;
+      readonly output: OutputEntry;
+    },
+  ): Result<EmittedModule, EmitProjectError> {
     const { lowered, output: entry } = found;
     if (entry.emitted === undefined) {
       this.emits++;
@@ -108,14 +110,26 @@ export class TypeScriptOutputs {
     return entry.emitted;
   }
 
-  spanTable(
+  emitted(
     revision: Revision,
     name: string,
-  ): Result<SpanTable, EmitProjectError> | undefined {
-    const entry = this.entry(revision, name)?.output;
-    const emitted = this.emitted(revision, name);
-    if (entry === undefined || emitted === undefined) return undefined;
+  ): Result<EmittedModule, EmitProjectError> | undefined {
+    const found = this.entry(revision, name);
+    if (found === undefined) return undefined;
+    return this.emittedFor(revision, name, found);
+  }
+
+  private spanTableFor(
+    revision: Revision,
+    name: string,
+    found: {
+      readonly lowered: Result<ModuleIR, LowerError>;
+      readonly output: OutputEntry;
+    },
+  ): Result<SpanTable, EmitProjectError> {
+    const entry = found.output;
     if (entry.table === undefined) {
+      const emitted = this.emittedFor(revision, name, found);
       const names = hostNameSpans(revision.moduleInfo(name)?.links ?? []);
       entry.table = emitted.ok
         ? { ok: true, value: buildSpanTable(emitted.value, names) }
@@ -124,14 +138,24 @@ export class TypeScriptOutputs {
     return entry.table;
   }
 
+  spanTable(
+    revision: Revision,
+    name: string,
+  ): Result<SpanTable, EmitProjectError> | undefined {
+    const found = this.entry(revision, name);
+    if (found === undefined) return undefined;
+    return this.spanTableFor(revision, name, found);
+  }
+
   sourceMap(
     revision: Revision,
     name: string,
   ): Result<SourceMapV3, EmitProjectError | SourceMapError> | undefined {
-    const entry = this.entry(revision, name)?.output;
-    const table = this.spanTable(revision, name);
-    if (entry === undefined || table === undefined) return undefined;
+    const found = this.entry(revision, name);
+    if (found === undefined) return undefined;
+    const entry = found.output;
     if (entry.map === undefined) {
+      const table = this.spanTableFor(revision, name, found);
       entry.map = table.ok
         ? buildSourceMap(table.value, revision.sourceTexts())
         : table;

@@ -415,11 +415,11 @@ function createModuleChecker(
     let declarationOptions: {
       readonly predicate?: Predicate;
       readonly opaque?: true;
-    } = predicate === undefined ? {} : { predicate: predicate };
+    } = {};
     if (opaque) {
-      declarationOptions = predicate === undefined
-        ? { opaque: true }
-        : { predicate: predicate, opaque: true };
+      declarationOptions = { opaque: true };
+    } else if (predicate !== undefined) {
+      declarationOptions = { predicate: predicate };
     }
     types[types.length] = {
       ...declarationOptions,
@@ -702,7 +702,7 @@ function createModuleChecker(
         })),
       );
       for (const member of component) {
-        if (member.kind === "alias" || member.kind === "identity") {
+        if (member.kind === "alias") {
           table = table.defineAlias(
             member.id,
             table.error,

@@ -55,7 +55,7 @@ export function showTypes(table: TypeReader, refs: TypeRefs): TypeTexts {
  */
 function declaredName(id: string): string {
   const hash = id.indexOf("#");
-  return hash < 0 ? id : id.slice(hash + 1);
+  return hash === -1 ? id : id.slice(hash + 1);
 }
 
 /** An id as `print` shows it: `module#Name` when another id shares its name. */

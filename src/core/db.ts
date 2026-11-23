@@ -507,7 +507,7 @@ export function Program(root: ProgramRoot | undefined): Program {
     let texts = emptyMap<string, string>();
     for (const name of project.order) {
       const info = project.modules.get(name);
-      if (info !== undefined && analysis.resolutions.has(name)) {
+      if (info !== undefined) {
         texts = texts.set(info.path, info.tree.text);
       }
     }
@@ -572,10 +572,9 @@ export type RevisionDelta = {
 };
 
 function sameModes(
-  a: ReadonlyMap<ValueId, Solved> | undefined,
-  b: ReadonlyMap<ValueId, Solved> | undefined,
+  a: ReadonlyMap<ValueId, Solved>,
+  b: ReadonlyMap<ValueId, Solved>,
 ): boolean {
-  if (a === undefined || b === undefined) return a === b;
   if (a.size !== b.size) return false;
   for (const entry of a) {
     const id = entry[0];
@@ -605,7 +604,9 @@ export function revisionDelta(
     if (previous.interfaceHash(name) !== next.interfaceHash(name)) {
       interfaceChanged[interfaceChanged.length] = name;
     }
-    if (!sameModes(before.solved, next.checkedModule(name)?.solved)) {
+    if (
+      !sameModes(before.solved, next.checkedModule(name)?.solved ?? emptyMap())
+    ) {
       modeChanged[modeChanged.length] = name;
     }
   }

@@ -998,7 +998,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
 
   /** The alias or record body of a type id, or the record body of an error id. Any other id has none. */
   function declaredBodyOf(id: string): TypeRef | undefined {
-    if (isTypeId(id)) return aliasOf(id) ?? taggedRecordOf(id);
+    if (isTypeId(id)) return aliasOf(id);
     return isErrorId(id) ? errorRecordOf(id) : undefined;
   }
 
@@ -1727,9 +1727,10 @@ export function containsUnknownPredicateInput(
 
 /**
  * Whether the type contains a function or deferred type at any depth: a value
- * without an encoded form, such as an Effect, a Stream, or a Ref. An alias
- * unfolds, and a repeated alias stops a cycle. A tagged record, an error, and a
- * type with identity stop the walk, because their own declarations are checked on their own.
+ * without an encoded form, such as an Effect, a Stream, or a Ref. Aliases and
+ * untagged identities unfold, and a repeated type stops a cycle. A tagged
+ * record, an error, and an opaque type stop the walk, because their own
+ * declarations are checked on their own.
  */
 export function containsDeferredType(
   table: TypeTable,
@@ -1760,10 +1761,11 @@ export function containsDeferredType(
 }
 
 /**
- * Whether the type names an opaque type at any depth, which has no schema. An
- * alias unfolds, and a repeated alias stops a cycle. A tagged record, an error,
- * and a type with identity stop the walk, as in `containsDeferredType`. A function or
- * deferred type is `containsDeferredType`'s case, so it reports nothing here.
+ * Whether the type names an opaque type at any depth, which has no schema.
+ * Aliases and untagged identities unfold, and a repeated type stops a cycle. A
+ * tagged record and an error stop the walk, as in `containsDeferredType`. A
+ * function or deferred type is `containsDeferredType`'s case, so it reports
+ * nothing here.
  */
 export function containsOpaqueType(
   table: TypeTable,
@@ -1806,5 +1808,5 @@ export function literalFitsPrimitive(
 
 /** A pure function fits an effect target. An effect function does not fit a pure target. */
 function executionFits(source: Execution, target: Execution): boolean {
-  return source === target || (source === "pure" && target === "effect");
+  return source === "pure" || target === "effect";
 }

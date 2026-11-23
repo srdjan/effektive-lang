@@ -278,7 +278,8 @@ export const PARSER_CHECKED_WORDS: readonly ParserCheckedWord[] = [
   "while",
 ];
 
-const RESERVED_WORDS: readonly LexerText[] = [
+// deno-lint-ignore light-fp/pure-module -- A pure factory builds this immutable internal lookup table.
+const RESERVED_WORDS: ReadonlySet<string> = setFrom([
   "break",
   "case",
   "class",
@@ -294,7 +295,6 @@ const RESERVED_WORDS: readonly LexerText[] = [
   "in",
   "instanceof",
   "new",
-  "null",
   "return",
   "super",
   "switch",
@@ -302,8 +302,6 @@ const RESERVED_WORDS: readonly LexerText[] = [
   "throw",
   "typeof",
   "var",
-  "void",
-  "while",
   "implements",
   "interface",
   "let",
@@ -316,7 +314,7 @@ const RESERVED_WORDS: readonly LexerText[] = [
   "await",
   "arguments",
   "eval",
-];
+]);
 
 const TOKEN_NAMES: readonly TokenDescription[] = [
   "end of file",
@@ -702,7 +700,6 @@ function scanString(
   for (const offset of indices(text.length - end)) {
     const index = start + 1 + offset;
     if (index < end) continue;
-    if (end >= text.length) break;
     const code = text.charCodeAt(index);
     if (code === 0x22) {
       return { diagnostics: diagnostics, end: index + 1 };
@@ -749,10 +746,6 @@ function pairToken(
   const hasPair = text.charCodeAt(index + 1) === second;
   const end = index + (hasPair ? 2 : 1);
   return { kind: hasPair ? two : one, end: end };
-}
-
-function isParserCheckedWord(word: LexerText): LexerStatus {
-  return word === "void" || word === "while";
 }
 
 /** Scans the whole text. Never throws. */
@@ -842,7 +835,7 @@ export function lex(source: LexerText, text: LexerText): Lexed {
       if (keyword !== undefined) {
         tokenCount = appendToken(keyword, index, end);
       } else {
-        if (!isParserCheckedWord(word) && RESERVED_WORDS.includes(word)) {
+        if (RESERVED_WORDS.has(word)) {
           diagnostics = addDiagnostic(
             diagnostics,
             source,

@@ -34,12 +34,6 @@ export type BuiltinContext = {
     allowEffects: boolean,
   ): { readonly info: NodeInfo; readonly result: TypeRef };
   finish(node: NodeId, type: TypeRef, eff: EffectSet): NodeInfo;
-  fits(
-    node: NodeId,
-    found: TypeRef,
-    expected: TypeRef | undefined,
-    what: string,
-  ): boolean;
   functionOf(ref: TypeRef): FunctionNode | undefined;
   isError(ref: TypeRef): boolean;
   widen(ref: TypeRef): TypeRef;

@@ -541,7 +541,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     expected: TypeRef | undefined,
     what: string,
   ): BodyChecker {
-    if (fits(node, found, expected, what)) return checker;
+    const _fit = fits(node, found, expected, what);
     return checker;
   }
 
@@ -1438,7 +1438,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         kindOf(tree, valueNode) !== SyntaxKind.LiteralExpr
       ) return shape;
       const name = nameTextOf(tree, label);
-      if (name === undefined || values.has(name)) return shape;
+      if (name === undefined) return shape;
       values = values.set(name, {
         node: valueNode,
         value: literalOf(tree, valueNode),
@@ -2539,11 +2539,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     contract: Contract,
     hint: TypeRef | undefined,
   ): NodeInfo {
-    const written = {
-      result: contract.result !== undefined,
-      fails: contract.failures !== undefined,
-      uses: contract.requirements !== undefined,
-    };
     const run = checkBody(bodyNode, contract, hint);
     const type = table.function({
       execution: run.mode,
@@ -2555,7 +2550,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     checker = recordFact(node, {
       kind: "arrow",
       parameters: parameterFacts,
-      written: written,
     });
     return finish(node, type, PURE_EFFECTS);
   }
@@ -3231,7 +3225,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     checkFit: checkFit,
     fact: recordFact,
     assignable: assignable,
-    fits: fits,
     widen: widen,
     functionOf: functionOf,
     checkBody: checkBody,

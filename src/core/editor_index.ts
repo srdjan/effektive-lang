@@ -106,15 +106,15 @@ function localScope(
   identity: string,
 ): LocalScope {
   let parent = tree.parents[node];
-  const binding = parent >= 0 &&
+  const binding = parent !== -1 &&
       Array.of<SyntaxKind>(SyntaxKind.BindingField, SyntaxKind.ShorthandBinding)
         .includes(kindOf(tree, parent))
     ? tree.parents[tree.parents[parent]]
     : -1;
-  const parameter = parent >= 0 && kindOf(tree, parent) === SyntaxKind.Param;
+  const parameter = parent !== -1 && kindOf(tree, parent) === SyntaxKind.Param;
   for (const _step of integerIndices(tree.count)) {
     if (
-      parent < 0 ||
+      parent === -1 ||
       Array.of<SyntaxKind>(
         SyntaxKind.UsingExpr,
         SyntaxKind.ArrowExpr,
@@ -131,10 +131,10 @@ function localScope(
     identity: identity,
     name: nodeText(tree, node),
     declaration: nodeSpan(tree, node),
-    scope: parent >= 0
+    scope: parent !== -1
       ? {
         ...nodeSpan(tree, parent),
-        start: binding >= 0 ? tree.ends[binding] : tree.starts[parent],
+        start: binding !== -1 ? tree.ends[binding] : tree.starts[parent],
       }
       : nodeSpan(tree, tree.root),
     parameter: parameter,
@@ -181,7 +181,7 @@ export function buildSymbolIndex(revision: Revision): SymbolIndex {
         declaration: declaration,
         isDeclaration: isDeclaration,
         node: node,
-        shorthand: parent >= 0 &&
+        shorthand: parent !== -1 &&
           Array.of<SyntaxKind>(
             SyntaxKind.ShorthandField,
             SyntaxKind.ShorthandBinding,
@@ -194,7 +194,7 @@ export function buildSymbolIndex(revision: Revision): SymbolIndex {
       byIdentity = byIdentity.set(identity, group);
       if (isDeclaration && target.kind === "local") {
         const local = localScope(tree, node, identity);
-        if (parent >= 0 && kindOf(tree, parent) === SyntaxKind.UsingExpr) {
+        if (parent !== -1 && kindOf(tree, parent) === SyntaxKind.UsingExpr) {
           for (const region of childrenOf(tree, parent)) {
             if (
               Array.of<SyntaxKind>(
@@ -214,9 +214,7 @@ export function buildSymbolIndex(revision: Revision): SymbolIndex {
         }
       }
     }
-    file = file.sort((a, b) =>
-      a.span.start - b.span.start || a.span.end - b.span.end
-    );
+    file = file.sort((a, b) => a.span.start - b.span.start);
     byPath = byPath.set(info.path, file);
     locals = locals.set(info.path, scopes);
   }
@@ -237,8 +235,7 @@ export function occurrenceAt(
   offset: EditorOffset,
 ): SymbolOccurrence | undefined {
   const file = revision.symbolIndex().byPath.get(path) ?? [];
-  return file.find((o) => o.span.start <= offset && offset < o.span.end) ??
-    file.find((o) => o.span.end === offset && o.span.start < offset);
+  return file.find((o) => o.span.start <= offset && offset <= o.span.end);
 }
 export function referencesAt(
   revision: Revision,

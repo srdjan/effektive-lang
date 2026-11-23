@@ -1133,11 +1133,7 @@ function createParser(
         parserEnds[parserPos],
       );
       if (name === "pure") {
-        let open = parserPos + 1;
-        for (const _kind of parserKinds) {
-          if (parserKinds[open] !== TokenKind.Newline) break;
-          open = open + 1;
-        }
+        const open = parserNextNonNewline(parserPos + 1);
         if (
           parserKinds[open] === TokenKind.LParen &&
           parserParenFollowedBy(open, false)
@@ -1264,11 +1260,7 @@ function createParser(
   function parserParenFollowedBy(p: number, allowColon: boolean): boolean {
     const m = parserMatch[p];
     if (m < 0) return false;
-    let q = m + 1;
-    for (const _kind of parserKinds) {
-      if (parserKinds[q] !== TokenKind.Newline) break;
-      q = q + 1;
-    }
+    const q = parserNextNonNewline(m + 1);
     const k = parserKinds[q];
     return k === TokenKind.Arrow || (allowColon && k === TokenKind.Colon);
   }
@@ -1427,11 +1419,7 @@ function createParser(
       ) {
         return parserParseUsing();
       }
-      let next = parserPos + 1;
-      for (const _kind of parserKinds) {
-        if (parserKinds[next] !== TokenKind.Newline) break;
-        next = next + 1;
-      }
+      const next = parserNextNonNewline(parserPos + 1);
       if (parserKinds[next] === TokenKind.Arrow) {
         return parserParseArrow();
       }
@@ -1563,11 +1551,7 @@ function createParser(
   }
 
   function parserStartsRecordLiteral(): boolean {
-    let p = parserPos + 1;
-    for (const _kind of parserKinds) {
-      if (parserKinds[p] !== TokenKind.Newline) break;
-      p = p + 1;
-    }
+    const p = parserNextNonNewline(parserPos + 1);
     return parserKinds[p] === TokenKind.DotDotDot ||
       (parserKinds[p] === TokenKind.Ident &&
         parserKinds[p + 1] === TokenKind.Colon);

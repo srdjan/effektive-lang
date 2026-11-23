@@ -31,7 +31,6 @@ export type ScopeContext =
     | "argInfo"
     | "callback"
     | "finish"
-    | "fits"
     | "functionOf"
     | "isError"
   >

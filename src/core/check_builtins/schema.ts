@@ -31,7 +31,6 @@ export type SchemaContext =
     | "argInfo"
     | "callback"
     | "finish"
-    | "fits"
     | "functionOf"
     | "isError"
   >
@@ -323,10 +322,7 @@ function defaultKeyChoice(
   const field = optionsField(c, options.node, DEFAULT_KEY_OPTION);
   if (field === undefined) return "default-key";
   const value = field.value;
-  const literal = value !== undefined &&
-      kindOf(c.tree, value) === SyntaxKind.LiteralExpr
-    ? literalOf(c.tree, value)
-    : undefined;
+  const literal = value === undefined ? undefined : literalOf(c.tree, value);
   const on = DEFAULT_KEY_ON.find((candidate) => candidate === literal);
   if (on === undefined) {
     c = c.report(
@@ -1261,7 +1257,6 @@ function guardedSchemaCallback(c: SchemaContext, node: NodeId): boolean {
   }
   if (
     self?.kind !== "local" || body === undefined ||
-    kindOf(c.tree, body) !== SyntaxKind.CallExpr ||
     recursionRoleOf(builtin(body)) !== "container"
   ) {
     return false;
@@ -1282,12 +1277,12 @@ function guardedSchemaCallback(c: SchemaContext, node: NodeId): boolean {
     return isSelf(part) || isSelfShorthand(part) ||
       c.kids(part).some(containsSelf);
   }
-  const union = builtin(body) === "schemaUnion";
-  function findList(part: NodeId): NodeId | undefined {
-    if (kindOf(c.tree, part) === SyntaxKind.ListExpr) return part;
-    return c.kids(part).map(findList).find((found) => found !== undefined);
-  }
-  const list = union ? findList(body) : undefined;
+  const argList = builtin(body) === "schemaUnion"
+    ? c.kidsOfKind(body, SyntaxKind.ArgList)[0]
+    : undefined;
+  const list = argList === undefined
+    ? undefined
+    : c.kidsOfKind(argList, SyntaxKind.ListExpr)[0];
   const tags = list === undefined ? [] : c.kids(list).map((branch) => {
     const info = c.infos.get(branch);
     const schema = info === undefined

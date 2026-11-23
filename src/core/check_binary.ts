@@ -68,8 +68,7 @@ function adoptedNumericIdentity(
     return undefined;
   }
   const named = l ?? r;
-  // `Duration` and `Instant` have their own operator rules.
-  if (named === undefined || isClosedUnitId(named)) {
+  if (named === undefined) {
     return undefined;
   }
   const unnamed = l === undefined ? left : right;
@@ -338,8 +337,7 @@ function fitsUnitOperand(
     return table.isAssignableIn(module, ref, table.int);
   }
   if (operand === "numeric") {
-    return table.isAssignableIn(module, ref, table.int) ||
-      table.isAssignableIn(module, ref, table.number);
+    return table.isAssignableIn(module, ref, table.number);
   }
   return isUnit(table, ref, operand);
 }
@@ -495,7 +493,7 @@ function arithmeticResult(
       return { type: table.named(named), mismatch: false };
     }
   }
-  if (isNumericClass(table, l) && isNumericClass(table, r)) {
+  if (isNumericClass(table, l)) {
     const integral = operator !== "/" &&
       table.isAssignableIn(module, left, table.int) &&
       table.isAssignableIn(module, right, table.int);

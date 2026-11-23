@@ -87,7 +87,7 @@ export function describeConfigError(error: ConfigError): Text {
 function keySpan(text: string, name: string, from: number): Span {
   const quoted = JSON.stringify(name);
   const at = text.indexOf(quoted, from);
-  return at < 0
+  return at === -1
     ? { source: CONFIG_FILE, start: 0, end: 0 }
     : { source: CONFIG_FILE, start: at, end: at + quoted.length };
 }
@@ -105,9 +105,6 @@ function validModuleSegment(part: string): boolean {
   return part.length > 0;
 }
 function validModulePattern(pattern: string): boolean {
-  if (pattern === "" || pattern.startsWith("/") || pattern.includes("\\")) {
-    return false;
-  }
   const parts = pattern.split("/");
   if (
     parts.some((part) =>

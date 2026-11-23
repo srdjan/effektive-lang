@@ -25,7 +25,6 @@ export type DataContext =
     | "argInfo"
     | "assignable"
     | "finish"
-    | "fits"
     | "isError"
   >
   & {

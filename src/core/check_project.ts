@@ -61,7 +61,7 @@ import {
 import type { ModuleInfo, ProjectRoot } from "./project.ts";
 import type { ConfigError } from "./project_config.ts";
 import type { Result, SourceHost } from "./source.ts";
-import { kindOf, type NodeId, SyntaxKind, type SyntaxTree } from "./syntax.ts";
+import type { NodeId, SyntaxTree } from "./syntax.ts";
 import type { BodyTable } from "./tables.ts";
 import { type TypeRef, TypeTable } from "./types.ts";
 import { functionTypeFromIr, typeFromIr } from "./type_ir.ts";
@@ -175,10 +175,6 @@ function collectEntries(args: CheckArguments): Entry[] {
       continue;
     }
     const initNode = initOf(tree, signature.node, signature.nameNode);
-    const bodyNode = signature.kind === "function" && initNode !== undefined &&
-        kindOf(tree, initNode) === SyntaxKind.ArrowExpr
-      ? arrowBody(tree, initNode)
-      : undefined;
     let references = emptySet<ValueId>();
     if (initNode !== undefined) {
       const pending = [initNode];
@@ -205,7 +201,9 @@ function collectEntries(args: CheckArguments): Entry[] {
         ...common,
         kind: "function",
         signature: signature,
-        bodyNode: bodyNode,
+        bodyNode: initNode === undefined
+          ? undefined
+          : arrowBody(tree, initNode),
       }
       : {
         ...common,
@@ -472,9 +470,7 @@ function scheduleRuns(
       const runs = members.map((entry) => runEntry(entry, benv));
       let computed = emptyMap<ValueId, Solved>();
       for (const run of runs) {
-        if (
-          run.kind === "function" && pending.includes(run.entry.signature.id)
-        ) {
+        if (run.kind === "function") {
           computed = computed.set(run.entry.signature.id, {
             mode: run.run.mode,
             failures: run.run.failures,

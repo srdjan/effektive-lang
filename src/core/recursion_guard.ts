@@ -8,6 +8,7 @@ import {
 // Rule 11: a recursive data alias needs a guard that ends the recursion.
 import { isCycle, stronglyConnectedComponents } from "./graph.ts";
 import type { Type, TypeId } from "./ir.ts";
+import { panic } from "./source.ts";
 import { isDeferredKind } from "./type_kinds.ts";
 import { referencedIds } from "./referenced_ids.ts";
 type TagText = string;
@@ -97,7 +98,7 @@ export function guardedRecord(
       );
     }
     if (part.kind === "union") {
-      return (guarded || (part === type && hasDistinctTag)) &&
+      return guarded &&
         part.members.every((member) => visit(member, true));
     }
     if (part.kind === "primitive" || part.kind === "literal") return true;
@@ -108,9 +109,9 @@ export function guardedRecord(
       return false;
     }
     const unreachable: never = part;
-    return unreachable;
+    return panic(`unexpected type ${String(unreachable)}`);
   }
-  return visit(type, false) && found;
+  return visit(type, hasDistinctTag) && found;
 }
 /**
  * Rule 11 for one group of tagged records and aliases that refer to each other.

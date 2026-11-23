@@ -237,7 +237,7 @@ function literalFits(
 
 /** A pure function fits an effect target. An effect function does not fit a pure target. */
 function executionFits(source: Execution, target: Execution): boolean {
-  return source === target || (source === "pure" && target === "effect");
+  return source === "pure" || target === "effect";
 }
 
 type MemoFrame = {

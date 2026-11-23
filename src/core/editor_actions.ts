@@ -295,7 +295,7 @@ export function failsClauseActionsAt(
       return [];
     }
     const at = resultEndOf(tree, signature.node);
-    if (at < 0) {
+    if (at === -1) {
       return [];
     }
     const clause = ` fails ${names.length === 0 ? "never" : names.join(" | ")}`;
