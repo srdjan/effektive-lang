@@ -42,7 +42,7 @@ Executors run on `flash` (cheaper model) with strict file ownership and no git c
 | `CRU2` | `e5159852` | `fmt`, `lint`, `check`, `test` (3469/0), `target_names_slow_test`, directed `mutate` (0/0) |
 | `CRU3a` | `23f16eb3` | `fmt`, `lint`, `check`, `test` (3477/0), directed `mutate` (0/0) |
 | `CRU3b` | `51c5f8e7` | `fmt`, `lint`, `check`, `test` (3486/0), directed `mutate` (23/23 killed, 0 stale); B11 kept as intentional checked-entry design from `1feb74ae` |
-| `CRU4` | pending | |
+| `CRU4` | `b5a4ddfa` | `fmt`, `lint`, `check`, `test` (3494/0), `emit_slow_test` + `review_emit_slow_test` (11/11); B6.4 unannotated `fold` validator parity deferred to `CRU6` |
 | `CRU5` | pending | |
 | `CRU6` | pending | |
 | `CRU7` | pending | |

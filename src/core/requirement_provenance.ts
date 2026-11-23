@@ -8,6 +8,7 @@ import {
   memberAccessParts,
   nameTextOf,
   pipeParts,
+  recordFieldParts,
   unparen,
 } from "./syntax_queries.ts";
 import { kindOf, type NodeId, SyntaxKind, type SyntaxTree } from "./syntax.ts";
@@ -202,16 +203,15 @@ export function transferredRequirements(
       if (fields.length > 0 && kindOf(tree, node) === SyntaxKind.RecordExpr) {
         const entries = kidsOf(tree, node);
         const name = fields[fields.length - 1];
-        const field = entries.find((entry) => {
-          const label = kidsOf(tree, entry)[0];
-          return label !== undefined && nameTextOf(tree, label) === name;
-        });
+        const field = entries.find((entry) =>
+          recordFieldParts(tree, entry)?.label === name
+        );
         if (field !== undefined) {
           fields.length = fields.length - 1;
           const children = kidsOf(tree, field);
           node = kindOf(tree, field) === SyntaxKind.ShorthandField
             ? children[0]
-            : children.at(-1);
+            : children[1];
           continue;
         }
         const spread = entries.find((entry) =>
@@ -318,7 +318,79 @@ export function transferredRequirements(
       into = addValue(kidsOf(tree, node).at(-1), nextTrail, root);
       return into;
     }
+    if (kind === SyntaxKind.IfExpr) {
+      const branches = kidsOf(tree, node).slice(1, 3);
+      if (branches.length < 2) {
+        into = addType(root);
+      }
+      for (const branch of branches) {
+        into = addValue(branch, nextTrail, root);
+      }
+      return into;
+    }
+    const factNode = kind === SyntaxKind.PipeExpr
+      ? pipeParts(tree, node).stage ?? node
+      : node;
+    const fact = body.facts.get(factNode);
+    if (fact?.kind === "none") {
+      return into;
+    }
+    if (
+      fact?.kind === "some" || fact?.kind === "make-ref" ||
+      (fact?.kind === "builtin" &&
+        (fact.name === "filter" || fact.name === "sort"))
+    ) {
+      const inner = argsOf(factNode)[0];
+      if (inner === undefined) {
+        into = addType(root);
+      } else {
+        into = addValue(inner, nextTrail, root);
+      }
+      return into;
+    }
     into = addType(node);
+    return into;
+  }
+  function addCallbackResult(callback: NodeId | undefined): Set<CapabilityId> {
+    if (callback === undefined || inputOnly(callback)) {
+      return into;
+    }
+    const origin = originOf(callback);
+    if (origin === undefined) {
+      return addValue(callback, emptySet<NodeId>(), undefined);
+    }
+    if (body.facts.get(origin)?.kind === "arrow") {
+      return addValue(arrowBody(tree, origin), emptySet<NodeId>(), undefined);
+    }
+    const info = body.info.get(callback);
+    if (info === undefined) {
+      return into;
+    }
+    const type = table.node(table.unfold(info.type));
+    if (type.kind === "function") {
+      return producedRequirements(table, type.result, into, seenTypes);
+    }
+    return into;
+  }
+  function addStreamElement(stream: NodeId | undefined): Set<CapabilityId> {
+    if (stream === undefined || inputOnly(stream)) {
+      return into;
+    }
+    const origin = originOf(stream);
+    if (
+      origin !== undefined &&
+      body.facts.get(origin)?.kind === "buffer-stream"
+    ) {
+      return addStreamElement(argsOf(origin)[0]);
+    }
+    const info = body.info.get(stream);
+    if (info === undefined) {
+      return into;
+    }
+    const type = table.node(table.unfold(info.type));
+    if (type.kind === "stream") {
+      return producedRequirements(table, type.element, into, seenTypes);
+    }
     return into;
   }
   for (const entry of body.facts) {
@@ -331,27 +403,32 @@ export function transferredRequirements(
     } else if (fact.kind === "set-ref") {
       into = addValue(argsOf(node)[1], emptySet<NodeId>(), undefined);
     } else if (fact.kind === "update-ref") {
-      const callback = argsOf(node)[1];
-      if (callback === undefined || inputOnly(callback)) {
-        continue;
+      const args = argsOf(node);
+      into = addValue(args[0], emptySet<NodeId>(), undefined);
+      into = addCallbackResult(args[1]);
+    } else if (fact.kind === "builtin") {
+      if (
+        fact.name === "map" || fact.name === "filter" ||
+        fact.name === "traverse" || fact.name === "sort"
+      ) {
+        into = addValue(argsOf(node)[0], emptySet<NodeId>(), undefined);
+      } else if (fact.name === "fold") {
+        const args = argsOf(node);
+        into = addValue(args[0], emptySet<NodeId>(), undefined);
+        into = addValue(args[1], emptySet<NodeId>(), undefined);
+        into = addCallbackResult(args[2]);
       }
-      const origin = originOf(callback);
-      if (origin === undefined) {
-        into = addValue(callback, emptySet<NodeId>(), undefined);
-        continue;
-      }
-      if (body.facts.get(origin)?.kind === "arrow") {
-        into = addValue(arrowBody(tree, origin), emptySet<NodeId>(), undefined);
-        continue;
-      }
-      const info = body.info.get(callback);
-      if (info === undefined) {
-        continue;
-      }
-      const type = table.node(table.unfold(info.type));
-      if (type.kind === "function") {
-        into = producedRequirements(table, type.result, into, seenTypes);
-      }
+    } else if (fact.kind === "unfold") {
+      const args = argsOf(node);
+      into = addValue(args[0], emptySet<NodeId>(), undefined);
+      into = addCallbackResult(args[1]);
+    } else if (
+      fact.kind === "map-stream" || fact.kind === "map-effect" ||
+      fact.kind === "run-stream" || fact.kind === "transduce-stream"
+    ) {
+      into = addStreamElement(argsOf(node)[0]);
+    } else if (fact.kind === "repeat") {
+      into = addCallbackResult(argsOf(node)[0]);
     }
   }
   return into;
