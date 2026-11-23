@@ -65,7 +65,7 @@ export function exampleUri(path: string, root = ROOT): string {
   return uriOf(`${root}/${path}`);
 }
 
-export interface Timer {
+interface Timer {
   readonly callback: () => void;
   readonly ms: number;
   cancelled: boolean;
@@ -107,7 +107,7 @@ export interface Harness {
   start(options?: unknown): void;
 }
 
-export interface HarnessOptions {
+interface HarnessOptions {
   /** Files by full path. The default is the example project under `ROOT`. */
   readonly files?: Readonly<Record<string, string>>;
   readonly extraRequests?: ReadonlyMap<string, RequestHandler>;

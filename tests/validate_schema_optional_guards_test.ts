@@ -241,7 +241,7 @@ Deno.test("schemaRecursive rejects a second argument", () => {
   );
 });
 
-Deno.test("schemaRecursive rejects a callback with two parameters", () => {
+Deno.test("schemaRecursive rejects a callback type with two parameters", () => {
   assertEquals(
     forgedModule(SOURCE, (ir) => {
       const type = callbackType(ir, "recursive", 0);

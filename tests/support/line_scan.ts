@@ -4,7 +4,7 @@
 // here does not repeat the interpretation of the encoder. A line ends at LF,
 // CR, or CRLF. Both the line and the column are 1-based, in UTF-16 code units.
 
-export interface LineScan {
+interface LineScan {
   readonly lineCount: number;
   /** The 1-based line and column of `offset`; an offset past the end clamps. */
   readonly at: (offset: number) => { line: number; column: number };

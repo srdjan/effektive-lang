@@ -180,7 +180,7 @@ Deno.test("schemaTransform rejects an encode argument that is not an inline clos
   );
 });
 
-Deno.test("schemaRecursive rejects a callback with two parameters", () => {
+Deno.test("schemaRecursive rejects a callback closure with two parameters", () => {
   assertEquals(
     forgedModule(SOURCE, (ir) => {
       const closure = closureAt(schemaOf(ir, "tree"), 0);

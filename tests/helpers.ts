@@ -2,6 +2,7 @@
 // Shared helpers for the tests. Tests may use Deno APIs; the core may not.
 
 import { assert, assertEquals } from "@std/assert";
+import { EXAMPLE_FILES } from "../playground/build.ts";
 
 import { DIAGNOSTIC_CODES } from "../src/core/diagnostics.ts";
 import type {
@@ -123,7 +124,7 @@ export function listFixtures(dir: string, pattern: RegExp): FixtureFile[] {
   ) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-export interface Marker {
+interface Marker {
   /** One-based line that the diagnostic span must start on. */
   readonly line: number;
   readonly code: string;
@@ -413,7 +414,7 @@ export function listEffFiles(root: string): string[] {
  * file. A directory `fixtures/errors/<category>-<topic>/` with its own
  * `effektive.json` is a project case.
  */
-export interface ErrorCase {
+interface ErrorCase {
   /** `errors/<name>` without a trailing slash. */
   readonly path: string;
   readonly kind: "file" | "project";
@@ -499,10 +500,11 @@ export function caseExpected(c: ErrorCase): string[] {
   return result.sort();
 }
 
-/** Copies the directory tree at `from` into `to`, and creates `to` when it is missing. */
+/** Copies the directory tree at `from` into `to`, skipping local `.effektive` logs/state. */
 export function copyDirectory(from: URL, to: string): void {
   Deno.mkdirSync(to, { recursive: true });
   for (const entry of Deno.readDirSync(from)) {
+    if (entry.name === ".effektive") continue;
     const source = new URL(entry.name + (entry.isDirectory ? "/" : ""), from);
     const target = `${to}/${entry.name}`;
     if (entry.isDirectory) copyDirectory(source, target);
@@ -527,18 +529,7 @@ export function checkModule(text: string, file = "m.eff"): CheckedProject {
 /** The text of every file of `fixtures/examples/`, keyed by its root-relative path. */
 export function exampleFiles(): Record<string, string> {
   const files: Record<string, string> = {};
-  for (
-    const path of [
-      "effektive.json",
-      "collections.eff",
-      "log.eff",
-      "main.eff",
-      "pay.eff",
-      "users-service.eff",
-      "users.eff",
-      "host/providers.effi",
-    ]
-  ) {
+  for (const path of EXAMPLE_FILES) {
     files[path] = Deno.readTextFileSync(new URL(`examples/${path}`, FIXTURES));
   }
   return files;
@@ -684,7 +675,7 @@ export function projectFiles(dir: string): Record<string, string> {
 // ------------------------------------------------------------------ host boundary
 
 /** One entry of `fixtures/host-boundary/manifest.json`. */
-export interface HostBoundaryFixture {
+interface HostBoundaryFixture {
   readonly code: string;
   /** The directory under `fixtures/host-boundary/`. */
   readonly directory: string;

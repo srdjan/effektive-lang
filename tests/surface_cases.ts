@@ -32,7 +32,7 @@ const ROOT = "/proj";
 
 // ---- Command line -----------------------------------------------------------
 
-export type SurfaceEvent =
+type SurfaceEvent =
   | { readonly kind: "stdout"; readonly text: string }
   | { readonly kind: "stderr"; readonly text: string }
   | { readonly kind: "write"; readonly path: string; readonly sha256: string }
@@ -50,7 +50,7 @@ export interface CliRecord {
   readonly events: readonly SurfaceEvent[];
 }
 
-export interface CliCase {
+interface CliCase {
   readonly name: string;
   readonly args: readonly string[];
   /** Files by path relative to the project root. */

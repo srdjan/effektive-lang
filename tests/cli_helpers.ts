@@ -5,7 +5,6 @@
 // The shared in-memory HostIo double now lives next to the port it fakes. These
 // re-exports keep the command-line tests importing it from the same path.
 export { memoryFs, memoryIo } from "../src/host/memory_io.ts";
-export type { MemoryIo, MemoryOptions } from "../src/host/memory_io.ts";
 
 /** Joins the root to each relative path of a file set. */
 export function under(

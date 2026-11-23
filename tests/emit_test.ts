@@ -369,14 +369,19 @@ Deno.test("traverse emits exactly its golden file", () => {
 Deno.test("emitting twice gives identical text", () => {
   const first = emitExamples();
   const second = emitExamples();
+  assert(first.size > 0, "emitExamples returned no modules");
   for (const [name, module] of first) {
     assertEquals(second.get(name)?.text, module.text);
   }
   const forms = projectFiles("emit/forms");
-  assertEquals(
-    emitFiles(forms, ["forms.eff"]).get("forms")?.text,
-    emitFiles(forms, ["forms.eff"]).get("forms")?.text,
+  const firstForms = emitFiles(forms, ["forms.eff"]).get("forms");
+  const secondForms = emitFiles(forms, ["forms.eff"]).get("forms");
+  assert(firstForms !== undefined, "forms module was not emitted");
+  assert(
+    secondForms !== undefined,
+    "forms module was not emitted on second run",
   );
+  assertEquals(firstForms.text, secondForms.text);
 });
 
 Deno.test("a nominal record emits field reads and updates that keep the data type", () => {
