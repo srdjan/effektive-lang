@@ -87,6 +87,9 @@ import {
   type ValueSignature,
 } from "./signatures.ts";
 import {
+  checkDeferredSchema,
+  type DeferredSchema,
+  deferredTypeLowerer,
   isValuePrimitiveName,
   type LoweredField,
   toIrField,
@@ -130,7 +133,8 @@ function createModuleChecker(
   let checker: ModuleChecker;
   let serviceIndex = servicesById;
   const sink: Diagnostic[] = [];
-  let lowerer = TypeLowerer(env, sink);
+  const deferredSchemas: DeferredSchema[] = [];
+  let lowerer = deferredTypeLowerer(env, sink, deferredSchemas);
   const tree: SyntaxTree = env.tree;
   let table: TypeTable = env.table;
   const types: TypeDecl[] = [];
@@ -176,6 +180,10 @@ function createModuleChecker(
     const guarded = checkCycles(infos);
     checker = checkDepths(infos, guarded);
     checker = checkDeferredFields();
+    lowerer = TypeLowerer(env, sink);
+    for (const schema of deferredSchemas) {
+      lowerer = checkDeferredSchema(lowerer, schema);
+    }
     checker = checkPrimitivePositions();
     for (const entry of entries) {
       if (entry.kind === "service") {

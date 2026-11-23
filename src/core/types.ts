@@ -468,6 +468,7 @@ export type TypeTable = {
     source: TypeRef,
     target: TypeRef,
   ) => boolean;
+  readonly isSameData: (left: TypeRef, right: TypeRef) => boolean;
 };
 
 type TypeTableState = {
@@ -1304,6 +1305,55 @@ function createTypeTable(state: TypeTableState): TypeTable {
     return unreachable;
   }
 
+  /** Strips non-guarded transparent aliases structurally so equal data types share one ref. */
+  function stripTransparent(
+    ref: TypeRef,
+    active: ReadonlySet<TypeRef>,
+  ): TypeRef {
+    if (active.has(ref)) return ref;
+    const currentNode = node(ref);
+    if (currentNode.kind === "named") {
+      const def = defOf(currentNode);
+      if (def?.kind === "transparent" && !def.guarded) {
+        return stripTransparent(def.body, setFrom([...active, ref]));
+      }
+      return ref;
+    }
+    if (currentNode.kind === "record") {
+      return record(
+        currentNode.fields.map((field) => ({
+          ...field,
+          type: stripTransparent(field.type, active),
+        })),
+      );
+    }
+    if (currentNode.kind === "array") {
+      return array(stripTransparent(currentNode.element, active));
+    }
+    if (currentNode.kind === "tuple") {
+      return tuple(
+        currentNode.elements.map((element) =>
+          stripTransparent(element, active)
+        ),
+      );
+    }
+    if (currentNode.kind === "option") {
+      return option(stripTransparent(currentNode.element, active));
+    }
+    if (currentNode.kind === "union") {
+      return union(
+        currentNode.members.map((member) => stripTransparent(member, active)),
+      );
+    }
+    return ref;
+  }
+
+  /** True when two data types are equal after unfolding non-guarded transparent aliases. */
+  function isSameData(left: TypeRef, right: TypeRef): boolean {
+    const seen = emptySet<TypeRef>();
+    return stripTransparent(left, seen) === stripTransparent(right, seen);
+  }
+
   const table: TypeTable = {
     error: error,
     string: string,
@@ -1361,6 +1411,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     exceedsDepth: exceedsDepth,
     isAssignable: isAssignable,
     isAssignableIn: isAssignableIn,
+    isSameData: isSameData,
   };
   return table;
 }

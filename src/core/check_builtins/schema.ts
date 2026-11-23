@@ -530,7 +530,7 @@ function schemaIdentityCall(c: SchemaContext, call: SchemaCall): NodeInfo {
     return c.finish(node, c.table.error, PURE_EFFECTS);
   }
   if (
-    hint.schema.decoded !== hint.schema.encoded ||
+    !c.table.isSameData(hint.schema.decoded, hint.schema.encoded) ||
     hint.schema.decodeRequirements.length ||
     hint.schema.encodeRequirements.length
   ) {

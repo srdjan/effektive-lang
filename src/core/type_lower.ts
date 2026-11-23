@@ -128,7 +128,47 @@ export type TypeLowerer = {
   readonly requirements: (clause: NodeId | undefined) => CapabilityId[];
   readonly capabilitiesOf: (qn: NodeId) => CapabilityId[];
 };
+export type DeferredSchema = {
+  readonly decoded: TypeRef;
+  readonly encoded: TypeRef;
+  readonly makeInput: TypeRef;
+  readonly span: Span;
+};
+/** Checks that a Schema type's decoded, encoded, and make-input types are data only. */
+export function checkDeferredSchema(
+  lowerer: TypeLowerer,
+  entry: DeferredSchema,
+): TypeLowerer {
+  const table = lowerer.env.table;
+  if (
+    !dataOnly(table, entry.decoded, "schema", true) ||
+    !dataOnly(table, entry.encoded, "schema", true) ||
+    !dataOnly(table, entry.makeInput, "schema", true)
+  ) {
+    return lowerer.report(
+      "type-mismatch/010",
+      "Schema decoded and encoded types must be data only",
+      entry.span,
+      undefined,
+    );
+  }
+  return lowerer;
+}
 export function TypeLowerer(env: TypeEnv, sink: Diagnostic[]): TypeLowerer {
+  return createTypeLowerer(env, sink, undefined);
+}
+export function deferredTypeLowerer(
+  env: TypeEnv,
+  sink: Diagnostic[],
+  deferred: DeferredSchema[],
+): TypeLowerer {
+  return createTypeLowerer(env, sink, deferred);
+}
+function createTypeLowerer(
+  env: TypeEnv,
+  sink: Diagnostic[],
+  deferred: DeferredSchema[] | undefined,
+): TypeLowerer {
   let self: TypeLowerer;
   const tree = env.tree;
   const builtinTypes: {
@@ -535,17 +575,16 @@ export function TypeLowerer(env: TypeEnv, sink: Diagnostic[]): TypeLowerer {
       const makeInput = typeNodes[2] === undefined
         ? first
         : lowerType(typeNodes[2]);
-      if (
-        !dataOnly(env.table, first.ref, "schema", true) ||
-        !dataOnly(env.table, encoded.ref, "schema", true) ||
-        !dataOnly(env.table, makeInput.ref, "schema", true)
-      ) {
-        self = report(
-          "type-mismatch/010",
-          "Schema decoded and encoded types must be data only",
-          spanOf(node),
-          undefined,
-        );
+      const schemaCheck: DeferredSchema = {
+        decoded: first.ref,
+        encoded: encoded.ref,
+        makeInput: makeInput.ref,
+        span: spanOf(node),
+      };
+      if (deferred !== undefined) {
+        deferred[deferred.length] = schemaCheck;
+      } else {
+        self = checkDeferredSchema(self, schemaCheck);
       }
       const uses = kids.filter((k) =>
         kindOf(tree, k) === SyntaxKind.WithClause
