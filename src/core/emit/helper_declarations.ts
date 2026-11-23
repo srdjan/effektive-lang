@@ -20,7 +20,7 @@ export function intFunctionDeclaration(scope: ModuleState): Doc {
     `const ${name} = (value: number): number => `,
     braces([
       'if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");',
-      "return value;",
+      "return value + 0;",
     ]),
     ";",
   ];

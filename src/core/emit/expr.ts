@@ -503,6 +503,11 @@ function errorTag(id: string): string {
 function isIntType(type: Type): boolean {
   return type.kind === "primitive" && type.name === "int";
 }
+type LiftPlan = {
+  readonly from: FunctionType;
+  readonly liftOuter: boolean;
+  readonly liftResult: FunctionType | undefined;
+};
 export type ExprEmitter = {
   readonly scope: ExprScope;
   readonly pure: (e: Expr, expected: Type | undefined) => Emitted;
@@ -723,27 +728,37 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ? expected
       : own;
   }
-  function exprEmitterLiftedFrom(
+  function exprEmitterLiftPlan(
     e: Expr,
     expected: Type | undefined,
-  ): FunctionType | undefined {
+  ): LiftPlan | undefined {
     if (expected === undefined) {
       return undefined;
     }
     const from = exprEmitterFunctionTypeOf(e.type);
     const to = exprEmitterFunctionTypeOf(expected);
-    return from !== undefined && to !== undefined &&
-        from.execution === "pure" && to.execution === "effect"
-      ? from
+    if (from === undefined || to === undefined) {
+      return undefined;
+    }
+    const liftOuter = from.execution === "pure" && to.execution === "effect";
+    const fromResult = exprEmitterFunctionTypeOf(from.result);
+    const toResult = exprEmitterFunctionTypeOf(to.result);
+    const liftResult = fromResult !== undefined && toResult !== undefined &&
+        fromResult.execution === "pure" && toResult.execution === "effect"
+      ? fromResult
       : undefined;
+    if (!liftOuter && liftResult === undefined) {
+      return undefined;
+    }
+    return { from: from, liftOuter: liftOuter, liftResult: liftResult };
   }
   function exprEmitterFit(
     e: Expr,
     expected: Type | undefined,
     mode: Mode,
   ): Emitted {
-    const from = exprEmitterLiftedFrom(e, expected);
-    if (from === undefined) {
+    const plan = exprEmitterLiftPlan(e, expected);
+    if (plan === undefined) {
       return mode === "gen"
         ? exprEmitterInGen(e, expected)
         : exprEmitterPure(e, expected);
@@ -755,22 +770,25 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       if (e.kind === "block" || e.kind === "if" || e.kind === "match") {
         return plain;
       }
-      return exprEmitterBindLifted(from, plain);
+      return exprEmitterBindLifted(plan, plain);
+    }
+    if (e.kind === "closure") {
+      return exprEmitterTag(
+        e,
+        exprEmitterClosure(e, true, plan.liftOuter, expected),
+      );
     }
     const plain = mode === "gen"
       ? exprEmitterInGen(e, undefined)
       : exprEmitterPure(e, undefined);
-    if (e.kind === "closure") {
-      return exprEmitterTag(e, exprEmitterClosure(e, true, true));
-    }
     if (isStableValue(e)) {
-      return exprEmitterLift(from, at(plain, PREC.member));
+      return exprEmitterLiftPlanCall(plan, at(plain, PREC.member));
     }
-    return exprEmitterBindLifted(from, plain);
+    return exprEmitterBindLifted(plan, plain);
   }
-  function exprEmitterBindLifted(from: FunctionType, plain: Emitted): Emitted {
+  function exprEmitterBindLifted(plan: LiftPlan, plain: Emitted): Emitted {
     const bound = exprEmitterScope.temp();
-    const lifted = exprEmitterLift(from, bound);
+    const lifted = exprEmitterLiftPlanCall(plan, bound);
     return emitted(
       [
         "(",
@@ -783,6 +801,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     );
   }
   function exprEmitterLift(from: FunctionType, callee: Doc): Emitted {
+    return exprEmitterLiftPlanCall(
+      { from: from, liftOuter: true, liftResult: undefined },
+      callee,
+    );
+  }
+  function exprEmitterLiftPlanCall(plan: LiftPlan, callee: Doc): Emitted {
+    const from = plan.from;
     const names = from.parameters.map(() => exprEmitterScope.temp());
     const parameters = bracketed(
       "(",
@@ -795,8 +820,41 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     );
     const effect = exprEmitterScope.effect("Effect");
     const call = plainEmitted([callee, "(", join(", ", names), ")"]);
-    const body = plainEmitted([`${effect}.succeed`, callArguments([call])]);
-    return exprEmitterArrowEmitted(parameters, { kind: "expr", body: body });
+    if (plan.liftResult === undefined) {
+      const body = plainEmitted([`${effect}.succeed`, callArguments([call])]);
+      return exprEmitterArrowEmitted(parameters, { kind: "expr", body: body });
+    }
+    const resultPlan: LiftPlan = {
+      from: plan.liftResult,
+      liftOuter: true,
+      liftResult: undefined,
+    };
+    const bound = exprEmitterScope.temp();
+    const liftedResult = exprEmitterLiftPlanCall(resultPlan, bound);
+    if (from.execution === "effect") {
+      const mapped = exprEmitterArrowEmitted(`(${bound})`, {
+        kind: "expr",
+        body: liftedResult,
+      });
+      const mappedCall = plainEmitted([
+        `${effect}.map`,
+        callArguments([call, mapped]),
+      ]);
+      return exprEmitterArrowEmitted(parameters, {
+        kind: "block",
+        statements: [["return ", free(mappedCall), ";"]],
+      });
+    }
+    const returned = plan.liftOuter
+      ? plainEmitted([`${effect}.succeed`, callArguments([liftedResult])])
+      : liftedResult;
+    return exprEmitterArrowEmitted(parameters, {
+      kind: "block",
+      statements: [
+        [assignment(`const ${bound}`, free(call), undefined), ";"],
+        ["return ", free(returned), ";"],
+      ],
+    });
   }
   function exprEmitterStructural(
     e: Expr,
@@ -969,7 +1027,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ]);
     }
     if (e.kind === "closure") {
-      return exprEmitterClosure(e, true, false);
+      return exprEmitterClosure(e, true, false, expected);
     }
     if (
       e.kind === "defer" || e.kind === "retry-schedule" || e.kind === "race-all"
@@ -990,7 +1048,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return schemaStructural(exprEmitterSelf, e, kid);
     }
     if (e.kind === "call") {
-      return exprEmitterNonLeafCall(e, kid);
+      return exprEmitterNonLeafCall(e, mode, kid);
     }
     if (e.kind === "block") {
       return exprEmitterNestedBlock(e, mode, expected);
@@ -1026,7 +1084,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     kid: Kid,
   ): Emitted {
     if (treatment === "value") return kid(e, undefined);
-    if (treatment === "callback") return exprEmitterCallback(e, kid);
+    if (treatment === "callback") return exprEmitterCallback(e, kid, undefined);
     return exprEmitterEffectCallback(e);
   }
   function exprEmitterCalleeText(callee: Callee): string {
@@ -1222,6 +1280,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         callArguments([kid(e.left, undefined), kid(e.right, undefined)]),
       ]);
     }
+    // Only `Duration / int` divides to an `int`: it truncates toward zero.
+    if (e.operator === "/" && isInt) {
+      return plainEmitted([
+        exprEmitterScope.divide(),
+        callArguments([kid(e.left, undefined), kid(e.right, undefined)]),
+      ]);
+    }
     const prec = binaryPrecedence(e.operator);
     // TypeScript rejects a comparison of two literals with no overlap (TS2367),
     // so the left literal widens to its primitive type.
@@ -1256,15 +1321,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       e.operator === "*";
     if (arithmetic && isInt) {
       return exprEmitterIntCall(emitted(runDoc(run, 1), prec, undefined));
-    }
-    // Only `Duration / int` divides to an `int`: it truncates toward zero.
-    if (e.operator === "/" && isInt) {
-      return exprEmitterIntCall(
-        plainEmitted([
-          "Math.trunc",
-          callArguments([emitted(runDoc(run, 1), prec, undefined)]),
-        ]),
-      );
     }
     return emitted(runDoc(run, 1), prec, {
       brace: leadingBrace(left, prec),
@@ -1324,6 +1380,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }>,
     annotate: boolean,
     forceEffect: boolean,
+    expected: Type | undefined,
   ): Emitted {
     const parameters = bracketed(
       "(",
@@ -1339,21 +1396,25 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (type.kind !== "function") {
       return internal("a closure node has a type that is not a function type");
     }
+    const expectedResult = expected === undefined
+      ? undefined
+      : exprEmitterFunctionTypeOf(expected)?.result;
+    const result = exprEmitterSlotOf(expectedResult, type.result);
     if (type.execution === "effect" || forceEffect) {
       return exprEmitterArrowEmitted(parameters, {
         kind: "expr",
-        body: exprEmitterAsEffect(e.body, type.result),
+        body: exprEmitterAsEffect(e.body, result),
       });
     }
     if (e.body.kind === "block" && e.body.steps.length > 0) {
       return exprEmitterArrowEmitted(parameters, {
         kind: "block",
-        statements: exprEmitterBlockStatements(e.body, false, type.result),
+        statements: exprEmitterBlockStatements(e.body, false, result),
       });
     }
     return exprEmitterArrowEmitted(parameters, {
       kind: "expr",
-      body: exprEmitterFit(e.body, type.result, "pure"),
+      body: exprEmitterFit(e.body, result, "pure"),
     });
   }
   function exprEmitterCallParameterTypes(type: Type): readonly Type[] {
@@ -1369,12 +1430,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     e: Extract<Expr, {
       kind: "call";
     }>,
+    mode: Mode,
     kid: Kid,
   ): Emitted {
     if (e.callee.kind === "reference") {
       const builtin = builtinInstanceName(e.callee.target);
       if (builtin !== undefined) {
-        return exprEmitterBuiltinCall(e, builtin, kid);
+        return exprEmitterBuiltinCall(e, builtin, mode, kid);
       }
     }
     if (exprEmitterIsEffectfulFunction(e.callee.type)) {
@@ -1391,10 +1453,14 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       { brace: leadingBrace(callee, PREC.member) },
     );
   }
-  function exprEmitterCallback(arg: Expr, kid: Kid): Emitted {
+  function exprEmitterCallback(
+    arg: Expr,
+    kid: Kid,
+    expected: Type | undefined,
+  ): Emitted {
     return arg.kind === "closure"
-      ? exprEmitterTag(arg, exprEmitterClosure(arg, false, false))
-      : kid(arg, undefined);
+      ? exprEmitterTag(arg, exprEmitterClosure(arg, false, false, expected))
+      : kid(arg, expected);
   }
   function exprEmitterEffectCallback(arg: Expr): Emitted {
     const from = exprEmitterFunctionTypeOf(arg.type);
@@ -1403,11 +1469,30 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return exprEmitterFit(arg, { ...from, execution: "effect" }, "pure");
   }
+  function exprEmitterTempBind(
+    name: string,
+    type: Type,
+    value: Emitted,
+  ): Doc {
+    const prefix: Doc = [
+      "const ",
+      name,
+      ": ",
+      typeDoc(exprEmitterScope, type, true),
+    ];
+    return [
+      value.chain !== undefined
+        ? chainDeclaration(prefix, value.chain)
+        : assignment(prefix, free(value), bracketsBreak(type)),
+      ";",
+    ];
+  }
   function exprEmitterBuiltinCall(
     e: Extract<Expr, {
       kind: "call";
     }>,
     builtinName: string,
+    mode: Mode,
     kid: Kid,
   ): Emitted {
     const args = e.arguments;
@@ -1422,23 +1507,75 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return plainEmitted([
         at(kid(args[0], undefined), PREC.member),
         `.${name}`,
-        callArguments([exprEmitterCallback(args[1], kid)]),
+        callArguments([exprEmitterCallback(args[1], kid, undefined)]),
       ]);
     }
     if (name === "fold") {
       if (args.length !== 3) {
         return internal("fold needs three arguments");
       }
+      const parameters = exprEmitterFunctionTypeOf(e.callee.type)?.parameters;
+      const initType = parameters === undefined ? e.type : parameters[1];
+      const stepType = parameters === undefined ? undefined : parameters[2];
+      const initExpected = exprEmitterFunctionTypeOf(initType) === undefined
+        ? undefined
+        : initType;
       const generic = e.type.kind === "primitive"
         ? ""
         : typeArguments([typeDoc(exprEmitterScope, e.type, undefined)]);
+      if (!exprEmitterIsTrivial(args[1]) && !exprEmitterIsTrivial(args[2])) {
+        const statements: Doc[] = [];
+        let list: Emitted;
+        if (args[0].execution === "effect" || !exprEmitterIsTrivial(args[0])) {
+          const listName = exprEmitterScope.temp();
+          const listValue = kid(args[0], undefined);
+          statements[statements.length] = exprEmitterTempBind(
+            listName,
+            args[0].type,
+            listValue,
+          );
+          list = plainEmitted(listName);
+        } else {
+          list = kid(args[0], undefined);
+        }
+        const initName = exprEmitterScope.temp();
+        const initValue = kid(args[1], initExpected);
+        statements[statements.length] = exprEmitterTempBind(
+          initName,
+          initType,
+          initValue,
+        );
+        const stepName = exprEmitterScope.temp();
+        const stepValue = exprEmitterCallback(args[2], kid, stepType);
+        statements[statements.length] = exprEmitterTempBind(
+          stepName,
+          stepType ?? args[2].type,
+          stepValue,
+        );
+        statements[statements.length] = [
+          "return ",
+          at(list, PREC.member),
+          ".reduce",
+          generic,
+          callArguments([plainEmitted(stepName), plainEmitted(initName)]),
+          ";",
+        ];
+        if (mode === "gen") {
+          return exprEmitterYieldOf(exprEmitterGenCall(statements));
+        }
+        return plainEmitted([
+          "(() => ",
+          braces(statements),
+          ")()",
+        ]);
+      }
       return plainEmitted([
         at(kid(args[0], undefined), PREC.member),
         ".reduce",
         generic,
         callArguments([
-          exprEmitterCallback(args[2], kid),
-          kid(args[1], undefined),
+          exprEmitterCallback(args[2], kid, stepType),
+          kid(args[1], initExpected),
         ]),
       ]);
     }
@@ -1527,7 +1664,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         exprEmitterScope.sort(),
         callArguments([
           kid(args[0], undefined),
-          ...(args.length === 2 ? [exprEmitterCallback(args[1], kid)] : []),
+          ...(args.length === 2
+            ? [exprEmitterCallback(args[1], kid, undefined)]
+            : []),
         ]),
       ]);
     }
@@ -1642,7 +1781,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     return absent.pattern.kind === "literal" && absent.pattern.value === null &&
       binding !== undefined && taken.body.kind === "reference" &&
       taken.body.target === binding &&
-      exprEmitterLiftedFrom(taken.body, slot) === undefined;
+      exprEmitterLiftPlan(taken.body, slot) === undefined;
   }
   function exprEmitterCoalesce(subject: Emitted, fallback: Emitted): Emitted {
     const run: Run = {
@@ -1854,7 +1993,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ]);
     }
     if (
-      exprEmitterIsLeaf(e) && exprEmitterLiftedFrom(e, expected) === undefined
+      exprEmitterIsLeaf(e) && exprEmitterLiftPlan(e, expected) === undefined
     ) {
       return exprEmitterLeafEffect(e, false);
     }
@@ -1894,6 +2033,21 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       }
       const method = service.methods.find((m) => m.id === e.capability);
       return method === undefined ? [] : [...method.type.parameters];
+    }
+    if (e.kind === "set-ref") {
+      const ref = exprEmitterScope.resolve(e.ref.type);
+      return ref.kind === "ref" ? [undefined, ref.element] : [];
+    }
+    if (e.kind === "update-ref") {
+      const ref = exprEmitterScope.resolve(e.ref.type);
+      if (ref.kind !== "ref") {
+        return [];
+      }
+      const transform = exprEmitterFunctionTypeOf(e.transform.type);
+      if (transform === undefined) {
+        return [];
+      }
+      return [undefined, { ...transform, result: ref.element }];
     }
     return [];
   }
@@ -1949,15 +2103,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       }
       const name = exprEmitterScope.temp();
       const want = expected[i];
-      statements[statements.length] = [
-        "const ",
+      statements[statements.length] = exprEmitterTempBind(
         name,
-        ": ",
-        typeDoc(exprEmitterScope, want ?? child.type, undefined),
-        " = ",
-        free(exprEmitterFit(child, want, "gen")),
-        ";",
-      ];
+        want ?? child.type,
+        exprEmitterFit(child, want, "gen"),
+      );
       return plainEmitted(name);
     });
     statements[statements.length] = [
@@ -2175,7 +2325,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     const exit = exprEmitterScope.temp();
     const call = plainEmitted([
-      at(exprEmitterClosure(e.finalizer, true, true), PREC.member),
+      at(exprEmitterClosure(e.finalizer, true, true, undefined), PREC.member),
       callArguments([
         plainEmitted(`${exprEmitterScope.outcome().make}(${exit})`),
       ]),
@@ -2285,7 +2435,8 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     fit: exprEmitterFit,
     adaptedInput: exprEmitterAdaptedInput,
     objectLiteral: exprEmitterObjectLiteral,
-    closure: exprEmitterClosure,
+    closure: (e, annotate, forceEffect) =>
+      exprEmitterClosure(e, annotate, forceEffect, undefined),
     effectCallback: exprEmitterEffectCallback,
     suspended: exprEmitterSuspended,
   };

@@ -1248,7 +1248,7 @@ const $Int = Schema.Finite.check(
 
 const $int = (value: number): number => {
   if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value;
+  return value + 0;
 };
 
 export const Int = $Int;
@@ -1380,7 +1380,7 @@ const $Int = Schema.Finite.check(
 
 const $int = (value: number): number => {
   if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value;
+  return value + 0;
 };
 
 const $rem = (left: number, right: number): number => {
@@ -1442,7 +1442,7 @@ const $Int = Schema.Finite.check(
 
 const $int = (value: number): number => {
   if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value;
+  return value + 0;
 };
 
 const $rem = (left: number, right: number): number => {
@@ -1592,7 +1592,7 @@ const $Int = Schema.Finite.check(
 
 const $int = (value: number): number => {
   if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value;
+  return value + 0;
 };
 
 const $at = <T>(xs: ReadonlyArray<T>, i: number): Option.Option<T> => {
@@ -1822,7 +1822,7 @@ const $Int = Schema.Finite.check(
 
 const $int = (value: number): number => {
   if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value;
+  return value + 0;
 };
 
 const $unmatched = (_value: never): never => {

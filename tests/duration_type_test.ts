@@ -199,7 +199,7 @@ Deno.test("Duration emits as number, erases its literal, and keeps the int guard
   );
   assertStringIncludes(text, "(n: Int, d: number): number");
   assertStringIncludes(text, "$int(n * 1000)");
-  assertStringIncludes(text, "$int(Math.trunc(d / 3))");
+  assertStringIncludes(text, "$div(d, 3)");
   assert(!text.includes("Duration.make"), text);
 });
 

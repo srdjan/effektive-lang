@@ -6,6 +6,7 @@
 - Multi-line constructor patterns (`Some(\n v \n)`), builtin type applications inside grouped types (`Effect\n<Int>`), and newline-separated `fails`/`with` clauses parse cleanly; `using` and `finally` blocks share their binder scopes so redeclaring a resource or outcome binder reports `declaration/001`.
 - Closed checker soundness and diagnostic bugs: refined `if`/`match` blocks ending in `const` or empty are rejected (`type-mismatch/003`), foreign `sealed` record literals via union expected types report `sealed/001`, foreign `sealed` arrays are rejected by `map`/`filter`/`fold`/`traverse`, `retrySchedule` checks its attempt parameter contravariantly, `try` catch bindings register in refinement checking, contract failure/requirement origins no longer blame uninvoked callback closures, and builtins suppress cascading `type-mismatch` errors on unresolved arguments.
 - Forward-referenced types in `Schema<...>` declarations are validated after all module type definitions are registered, `schema()` unfolds transparent aliases when checking identity schemas, and every module in an import cycle is blocked from lowering and emission.
+- Fixed emitter pure-to-effect lifting (`setRef`, `updateRef`, `fold` init/callback, `unfold` state tuple), preserved source-order evaluation in `fold` for non-trivial operands, adapted prototype-sensitive optional fields on checked entries, emitted `Duration / int` through `$div` (throwing `RangeError("division by zero")` on `/ 0`), and normalized `-0` to `+0` in `$int`.
 
 ## 0.16.1 - 2026-11-19
 

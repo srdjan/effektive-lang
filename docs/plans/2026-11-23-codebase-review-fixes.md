@@ -41,7 +41,7 @@ Executors run on `flash` (cheaper model) with strict file ownership and no git c
 | `CRU1` | `76536e29` | `fmt`, `lint`, `check`, `test` (3461/0), `version_hook_slow_test` (7/0), `rules:unfired` (0) |
 | `CRU2` | `e5159852` | `fmt`, `lint`, `check`, `test` (3469/0), `target_names_slow_test`, directed `mutate` (0/0) |
 | `CRU3a` | `23f16eb3` | `fmt`, `lint`, `check`, `test` (3477/0), directed `mutate` (0/0) |
-| `CRU3b` | pending | |
+| `CRU3b` | `51c5f8e7` | `fmt`, `lint`, `check`, `test` (3486/0), directed `mutate` (23/23 killed, 0 stale); B11 kept as intentional checked-entry design from `1feb74ae` |
 | `CRU4` | pending | |
 | `CRU5` | pending | |
 | `CRU6` | pending | |

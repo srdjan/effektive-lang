@@ -1,10 +1,13 @@
 // Emission of the Stream and Sink builtins: the stream operators and the sink
 // operators.
+import { bracketed, join } from "../doc.ts";
 import {
   at,
   callArguments,
   concurrencyArguments,
   type Emitted,
+  emitted,
+  flush,
   type Kid,
   plainEmitted,
   PREC,
@@ -30,6 +33,76 @@ export function streamStructural(
     const option = c.scope.effect("Option");
     const state = c.scope.temp();
     const callback = c.effectCallback(e.next);
+    const seedFn = c.functionTypeOf(e.seed.type);
+    const nextFn = c.functionTypeOf(e.next.type);
+    const nextOption = nextFn === undefined
+      ? undefined
+      : c.scope.resolve(nextFn.result);
+    const nextPair = nextOption?.kind === "option"
+      ? c.scope.resolve(nextOption.element)
+      : undefined;
+    const nextStateFn = nextPair?.kind === "tuple" &&
+        nextPair.elements.length === 2
+      ? c.functionTypeOf(nextPair.elements[1])
+      : undefined;
+    let extract: Emitted;
+    if (
+      seedFn?.execution === "effect" && nextPair?.kind === "tuple" &&
+      nextPair.elements.length === 2 && nextStateFn?.execution === "pure"
+    ) {
+      const opt = c.scope.temp();
+      const pair = c.scope.temp();
+      const names = nextStateFn.parameters.map(() => c.scope.temp());
+      const liftParams = bracketed(
+        "(",
+        ")",
+        names.map((n, i) => [
+          n,
+          ": ",
+          typeDoc(c.scope, nextStateFn.parameters[i], undefined),
+        ]),
+        false,
+      );
+      const lifted = plainEmitted(c.arrow(
+        liftParams,
+        plainEmitted([
+          `${effect}.succeed`,
+          callArguments([
+            plainEmitted([`${pair}[1](`, join(", ", names), ")"]),
+          ]),
+        ]),
+        undefined,
+      ));
+      const tuple = emitted(
+        [
+          bracketed(
+            "[",
+            "]",
+            [plainEmitted(`${pair}[0]`), lifted].map(flush),
+            false,
+          ),
+          " as const",
+        ],
+        PREC.relational,
+        undefined,
+      );
+      const mapPair = plainEmitted(c.arrow(`(${pair})`, tuple, undefined));
+      extract = plainEmitted(c.arrow(
+        `(${opt})`,
+        plainEmitted([
+          `${option}.getOrUndefined`,
+          callArguments([
+            plainEmitted([
+              `${option}.map`,
+              callArguments([plainEmitted(opt), mapPair]),
+            ]),
+          ]),
+        ]),
+        undefined,
+      ));
+    } else {
+      extract = plainEmitted(`${option}.getOrUndefined`);
+    }
     const next = plainEmitted([
       `${effect}.map`,
       callArguments([
@@ -37,7 +110,7 @@ export function streamStructural(
           at(callback, PREC.member),
           callArguments([plainEmitted(state)]),
         ]),
-        plainEmitted(`${option}.getOrUndefined`),
+        extract,
       ]),
     ]);
     return plainEmitted([

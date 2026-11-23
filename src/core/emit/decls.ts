@@ -35,7 +35,7 @@ import {
   property,
   soft,
 } from "./doc.ts";
-import { at } from "./emitted.ts";
+import { at, free, plainEmitted } from "./emitted.ts";
 import { ExprEmitter } from "./expr.ts";
 import { internal } from "./failure.ts";
 import type { ModuleState } from "./module_state.ts";
@@ -590,6 +590,11 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         const parameter = parameterEntry[1];
         if (d.type.checked[index]) {
           const decoded = declarationEmitterScope.temp();
+          const input = declarationEmitterExpr.adaptedInput(
+            plainEmitted(parameter.name),
+            parameter.type,
+            "encoded",
+          );
           statements[statements.length] = [
             "const ",
             decoded,
@@ -598,7 +603,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
             `${schema}.toType(`,
             schemaDoc(declarationEmitterScope, parameter.type, undefined),
             '), { onExcessProperty: "error" })(',
-            parameter.name,
+            free(input),
             ");",
           ];
           argumentsDoc[argumentsDoc.length] = decoded;

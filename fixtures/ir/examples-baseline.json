@@ -1109,11 +1109,11 @@
         "emitted": {
           "module": "collections",
           "path": "collections.ts",
-          "text": "// Generated from collections.eff by the Effektive compiler. Do not edit.\n\nimport { Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $int = (value: number): number => {\n  if (!Number.isSafeInteger(value)) throw new RangeError(\"int overflow\");\n  return value;\n};\n\nexport const Name = Schema.String;\nexport type Name = typeof Name.Type;\n\nexport const Amount = $Int;\nexport type Amount = typeof Amount.Type;\n\nexport const User = Schema.Struct({\n  name: Schema.String,\n  active: Schema.Boolean,\n});\nexport type User = typeof User.Type;\n\nexport const activeNames = (\n  users: ReadonlyArray<User>,\n): ReadonlyArray<Name> => {\n  const $p1: ReadonlyArray<User> = users;\n  const $p2: ReadonlyArray<User> = $p1.filter((user) => user.active);\n  return $p2.map((user) => user.name);\n};\n\nexport const total = (amounts: ReadonlyArray<Amount>): Amount => {\n  const $p1: ReadonlyArray<Amount> = amounts;\n  return $p1.reduce<Amount>((sum, amount) => $int(sum + amount), 0);\n};\n//# sourceMappingURL=collections.ts.map\n",
+          "text": "// Generated from collections.eff by the Effektive compiler. Do not edit.\n\nimport { Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $int = (value: number): number => {\n  if (!Number.isSafeInteger(value)) throw new RangeError(\"int overflow\");\n  return value + 0;\n};\n\nexport const Name = Schema.String;\nexport type Name = typeof Name.Type;\n\nexport const Amount = $Int;\nexport type Amount = typeof Amount.Type;\n\nexport const User = Schema.Struct({\n  name: Schema.String,\n  active: Schema.Boolean,\n});\nexport type User = typeof User.Type;\n\nexport const activeNames = (\n  users: ReadonlyArray<User>,\n): ReadonlyArray<Name> => {\n  const $p1: ReadonlyArray<User> = users;\n  const $p2: ReadonlyArray<User> = $p1.filter((user) => user.active);\n  return $p2.map((user) => user.name);\n};\n\nexport const total = (amounts: ReadonlyArray<Amount>): Amount => {\n  const $p1: ReadonlyArray<Amount> = amounts;\n  return $p1.reduce<Amount>((sum, amount) => $int(sum + amount), 0);\n};\n//# sourceMappingURL=collections.ts.map\n",
           "spans": [
             {
-              "start": 382,
-              "end": 453,
+              "start": 386,
+              "end": 457,
               "span": {
                 "source": "collections.eff",
                 "start": 0,
@@ -1121,8 +1121,8 @@
               }
             },
             {
-              "start": 455,
-              "end": 523,
+              "start": 459,
+              "end": 527,
               "span": {
                 "source": "collections.eff",
                 "start": 19,
@@ -1130,8 +1130,8 @@
               }
             },
             {
-              "start": 525,
-              "end": 650,
+              "start": 529,
+              "end": 654,
               "span": {
                 "source": "collections.eff",
                 "start": 38,
@@ -1139,8 +1139,8 @@
               }
             },
             {
-              "start": 774,
-              "end": 779,
+              "start": 778,
+              "end": 783,
               "span": {
                 "source": "collections.eff",
                 "start": 141,
@@ -1148,8 +1148,8 @@
               }
             },
             {
-              "start": 816,
-              "end": 819,
+              "start": 820,
+              "end": 823,
               "span": {
                 "source": "collections.eff",
                 "start": 141,
@@ -1157,8 +1157,8 @@
               }
             },
             {
-              "start": 837,
-              "end": 841,
+              "start": 841,
+              "end": 845,
               "span": {
                 "source": "collections.eff",
                 "start": 169,
@@ -1166,8 +1166,8 @@
               }
             },
             {
-              "start": 837,
-              "end": 848,
+              "start": 841,
+              "end": 852,
               "span": {
                 "source": "collections.eff",
                 "start": 169,
@@ -1175,8 +1175,8 @@
               }
             },
             {
-              "start": 827,
-              "end": 848,
+              "start": 831,
+              "end": 852,
               "span": {
                 "source": "collections.eff",
                 "start": 161,
@@ -1184,8 +1184,8 @@
               }
             },
             {
-              "start": 816,
-              "end": 849,
+              "start": 820,
+              "end": 853,
               "span": {
                 "source": "collections.eff",
                 "start": 154,
@@ -1193,8 +1193,8 @@
               }
             },
             {
-              "start": 860,
-              "end": 863,
+              "start": 864,
+              "end": 867,
               "span": {
                 "source": "collections.eff",
                 "start": 141,
@@ -1202,8 +1202,8 @@
               }
             },
             {
-              "start": 878,
-              "end": 882,
+              "start": 882,
+              "end": 886,
               "span": {
                 "source": "collections.eff",
                 "start": 201,
@@ -1211,8 +1211,8 @@
               }
             },
             {
-              "start": 878,
-              "end": 887,
+              "start": 882,
+              "end": 891,
               "span": {
                 "source": "collections.eff",
                 "start": 201,
@@ -1220,8 +1220,8 @@
               }
             },
             {
-              "start": 868,
-              "end": 887,
+              "start": 872,
+              "end": 891,
               "span": {
                 "source": "collections.eff",
                 "start": 193,
@@ -1229,8 +1229,8 @@
               }
             },
             {
-              "start": 860,
-              "end": 888,
+              "start": 864,
+              "end": 892,
               "span": {
                 "source": "collections.eff",
                 "start": 189,
@@ -1238,8 +1238,8 @@
               }
             },
             {
-              "start": 652,
-              "end": 892,
+              "start": 656,
+              "end": 896,
               "span": {
                 "source": "collections.eff",
                 "start": 85,
@@ -1247,8 +1247,8 @@
               }
             },
             {
-              "start": 998,
-              "end": 1005,
+              "start": 1002,
+              "end": 1009,
               "span": {
                 "source": "collections.eff",
                 "start": 267,
@@ -1256,8 +1256,8 @@
               }
             },
             {
-              "start": 1016,
-              "end": 1019,
+              "start": 1020,
+              "end": 1023,
               "span": {
                 "source": "collections.eff",
                 "start": 267,
@@ -1265,8 +1265,8 @@
               }
             },
             {
-              "start": 1057,
-              "end": 1060,
+              "start": 1061,
+              "end": 1064,
               "span": {
                 "source": "collections.eff",
                 "start": 303,
@@ -1274,8 +1274,8 @@
               }
             },
             {
-              "start": 1063,
-              "end": 1069,
+              "start": 1067,
+              "end": 1073,
               "span": {
                 "source": "collections.eff",
                 "start": 309,
@@ -1283,8 +1283,8 @@
               }
             },
             {
-              "start": 1052,
-              "end": 1070,
+              "start": 1056,
+              "end": 1074,
               "span": {
                 "source": "collections.eff",
                 "start": 303,
@@ -1292,8 +1292,8 @@
               }
             },
             {
-              "start": 1035,
-              "end": 1070,
+              "start": 1039,
+              "end": 1074,
               "span": {
                 "source": "collections.eff",
                 "start": 286,
@@ -1301,8 +1301,8 @@
               }
             },
             {
-              "start": 1072,
-              "end": 1073,
+              "start": 1076,
+              "end": 1077,
               "span": {
                 "source": "collections.eff",
                 "start": 283,
@@ -1310,8 +1310,8 @@
               }
             },
             {
-              "start": 1016,
-              "end": 1074,
+              "start": 1020,
+              "end": 1078,
               "span": {
                 "source": "collections.eff",
                 "start": 278,
@@ -1319,8 +1319,8 @@
               }
             },
             {
-              "start": 894,
-              "end": 1078,
+              "start": 898,
+              "end": 1082,
               "span": {
                 "source": "collections.eff",
                 "start": 213,
