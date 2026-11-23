@@ -74,6 +74,9 @@ export async function runTsc(
 ): Promise<TscOutcome> {
   const hosts = hostModulePaths(config);
   const files = [...new Set([...generated, ...hosts.keys()])];
+  if (files.length === 0) {
+    return { lines: [], notes: [], failed: false };
+  }
   const absolute = io.fs.absolute(root);
   const started = performance.now();
   const run = await io.denoCheck({

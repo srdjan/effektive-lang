@@ -7,7 +7,15 @@
 // record per module, so that each caller keeps its own messages and their order.
 
 import type { TypeScriptOutputs } from "../core/typescript.ts";
-import { CONFIG_FILE, joinPath, type Revision } from "../core/mod.ts";
+import {
+  CONFIG_FILE,
+  generatedPathOf,
+  generatedSourceOf,
+  joinPath,
+  modulePathsOf,
+  type Revision,
+  sourceMapPathOf,
+} from "../core/mod.ts";
 import type { HostFs } from "./io.ts";
 import { generationSource } from "./generation.ts";
 import {
@@ -17,6 +25,7 @@ import {
   removeStaleOutputs,
   writeGenerated,
 } from "./outputs.ts";
+import { containedProjectPath, realPath } from "./workspace.ts";
 
 /** What a round does with a module whose output removal failed. */
 type RemovalRule =
@@ -72,17 +81,94 @@ export function ownedByRoot(fs: HostFs, root: string, name: string): boolean {
   return true;
 }
 
+function namesSource(
+  fs: HostFs,
+  root: string,
+  source: string,
+  header: string | undefined,
+): boolean {
+  if (header === undefined) return false;
+  const resolved = realPath(fs, root);
+  return resolved !== undefined &&
+    joinPath(resolved.replaceAll("\\", "/"), source).endsWith(`/${header}`);
+}
+
+/**
+ * Removes generated outputs for inactive extensions of a module that stayed in
+ * the project (e.g. `<name>.ts` after `<name>.eff` became `<name>.effi`).
+ */
+function removeInactiveOutputs(
+  fs: HostFs,
+  root: string,
+  name: string,
+  activeSources: ReadonlyMap<string, string>,
+): { readonly removed: string[]; readonly notes: string[] } {
+  const removed: string[] = [];
+  const notes: string[] = [];
+  for (const source of modulePathsOf(name)) {
+    if (activeSources.has(source)) continue;
+    const path = generatedPathOf(source);
+    const output = containedProjectPath(fs, root, path);
+    if (!output.ok) {
+      notes.push(`error: cannot remove ${path}: ${output.error.message}`);
+      continue;
+    }
+    const read = fs.readText(output.value);
+    if (!read.ok) {
+      if (read.error.tag === "unreadable") {
+        notes.push(`error: cannot read ${path}: ${read.error.message}`);
+      }
+      continue;
+    }
+    if (!namesSource(fs, root, source, generatedSourceOf(read.value))) {
+      continue;
+    }
+    const mapPath = sourceMapPathOf(path);
+    const map = containedProjectPath(fs, root, mapPath);
+    if (!map.ok) {
+      notes.push(`error: cannot remove ${mapPath}: ${map.error.message}`);
+      continue;
+    }
+    for (
+      const [target, full] of [[mapPath, map.value], [path, output.value]]
+    ) {
+      const existed = fs.kind(full) !== "missing";
+      const result = fs.remove(full);
+      if (result.ok) {
+        if (existed) removed.push(target);
+      } else {
+        notes.push(`error: cannot remove ${target}: ${result.error.message}`);
+        break;
+      }
+    }
+  }
+  return { removed, notes };
+}
+
 export function runSaveRound(input: SaveRoundInput): SaveRound {
   const { fs, root, revision, owns } = input;
   const names = revision.moduleNames();
   const present = new Set(names);
+  const activeSources = revision.sourceTexts();
   const removals: ModuleRemoval[] = [];
   const kept: string[] = [];
   for (const name of input.previous) {
-    if (present.has(name) || !owns(name)) continue;
-    const { removed, notes } = removeStaleOutputs(fs, root, name);
-    removals.push({ name, removed, notes });
-    if (input.removal === "retry" && notes.length > 0) kept.push(name);
+    if (!owns(name)) continue;
+    if (!present.has(name)) {
+      const { removed, notes } = removeStaleOutputs(fs, root, name);
+      removals.push({ name, removed, notes });
+      if (input.removal === "retry" && notes.length > 0) kept.push(name);
+      continue;
+    }
+    const { removed, notes } = removeInactiveOutputs(
+      fs,
+      root,
+      name,
+      activeSources,
+    );
+    if (removed.length > 0 || notes.length > 0) {
+      removals.push({ name, removed, notes });
+    }
   }
   const { writable, held } = planWrites(revision);
   const outputs = writeGenerated(

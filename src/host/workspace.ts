@@ -108,6 +108,7 @@ export function readWorkspace(
     return { ok: false, error: `${root}: cannot be resolved` };
   }
   const visited = new Set<string>();
+  const deferred: string[] = [];
   const visit = (relative: string): void => {
     if (failure !== undefined) return;
     const path = relative === "" ? root : joinPath(root, relative);
@@ -130,9 +131,19 @@ export function readWorkspace(
       compareText(a.name, b.name)
     );
     for (const entry of entries) {
+      if (failure !== undefined) return;
       const child = relative === "" ? entry.name : `${relative}/${entry.name}`;
       if (entry.isDirectory) {
-        if (!skippedDirectory(entry.name)) visit(child);
+        if (skippedDirectory(entry.name)) continue;
+        // Visit real directories before symlink directories so an alphabetically
+        // earlier symlink cannot claim a real directory's canonical path first.
+        const kind = fs.entryKind(joinPath(root, child));
+        if (!kind.ok) {
+          failure = `${child}: ${kind.error.message}`;
+          return;
+        }
+        if (kind.value === "symlink") deferred.push(child);
+        else visit(child);
       } else if (accepts(child)) {
         const contained = containedProjectPath(fs, root, child);
         if (!contained.ok) {
@@ -149,6 +160,9 @@ export function readWorkspace(
     }
   };
   visit("");
+  for (let i = 0; i < deferred.length && failure === undefined; i++) {
+    visit(deferred[i]);
+  }
   return failure === undefined
     ? { ok: true, value: files }
     : { ok: false, error: failure };

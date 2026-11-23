@@ -86,22 +86,32 @@ async function watchLoop(
   // The modules of the last revision that loaded. A round with a configuration
   // error keeps it, so that the next revision still finds the modules that left.
   let previous: readonly string[] = [];
+  let lastReadError: string | undefined;
   const round = async (synced: SyncResult): Promise<void> => {
     switch (synced.tag) {
       case "unchanged":
+        lastReadError = undefined;
         return;
       case "read-error":
+        if (synced.message === lastReadError) return;
+        lastReadError = synced.message;
+        emit(log, "cli.error", { message: synced.message });
+        io.stderr(`error: ${synced.message}\n`);
+        return;
       case "config-error":
+        lastReadError = undefined;
         emit(log, "cli.error", { message: synced.message });
         io.stderr(`error: ${synced.message}\n`);
         return;
       case "host-change": {
+        lastReadError = undefined;
         const outcome = await session.build(synced.revision, options, []);
         io.stderr("host inputs changed; rechecked: (none)\n");
         printOutcome(io, outcome, synced.revision.moduleNames().length);
         return;
       }
       case "revision": {
+        lastReadError = undefined;
         const outcome: BuildOutcome = await session.build(
           synced.revision,
           options,
@@ -126,16 +136,24 @@ async function watchLoop(
   };
   await round(first);
   const iterator = events[Symbol.asyncIterator]();
-  let next = iterator.next();
-  io.stderr(`watching ${session.root}\n`);
-  while (true) {
-    const event = await next;
-    if (event.done) return;
-    if (event.value.length > 0) {
-      emit(log, "cli.change", { paths: event.value });
+  let done = false;
+  try {
+    let next = iterator.next();
+    io.stderr(`watching ${session.root}\n`);
+    while (true) {
+      const event = await next;
+      if (event.done) {
+        done = true;
+        return;
+      }
+      if (event.value.length > 0) {
+        emit(log, "cli.change", { paths: event.value });
+      }
+      await round(session.sync());
+      next = iterator.next();
     }
-    await round(session.sync());
-    next = iterator.next();
+  } finally {
+    if (!done) await iterator.return?.();
   }
 }
 

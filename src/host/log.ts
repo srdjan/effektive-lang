@@ -103,13 +103,33 @@ interface FileLogOptions extends LogClock {
 }
 
 const ROTATION_MS = 7 * 24 * 60 * 60 * 1000;
+const GC_INTERVAL_MS = 60 * 60 * 1000;
+const GC_STAMP = ".gc";
+
+function lastGcTime(
+  fs: LogFs,
+  stampPath: string,
+  stampEntry: LogEntry,
+): number {
+  const read = fs.readText(stampPath);
+  if (read.ok) {
+    const trimmed = read.value.trim();
+    if (trimmed !== "") {
+      const parsed = Number(trimmed);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return stampEntry.mtimeMs;
+}
 
 /**
  * Prepares `<projectDir>/.effektive/logs/`: creates the folders, writes the
  * self-ignoring `.gitignore`, and deletes session files older than seven days.
  * Old blobs stay while a retained session references them. Unreadable or
- * damaged sessions prevent blob cleanup. The result is the logs folder.
- * It fails only when the folders or the `.gitignore` cannot be written.
+ * damaged sessions prevent blob cleanup. When old blobs remain after a sweep,
+ * a `.gc` stamp throttles repeated startup scans to at most once per hour.
+ * The result is the logs folder. It fails only when the folders or the
+ * `.gitignore` cannot be written.
  */
 export function prepareLogFolder(
   fs: LogFs,
@@ -126,41 +146,68 @@ export function prepareLogFolder(
     const written = fs.writeText(ignore, "*\n");
     if (!written.ok) return written;
   }
-  const cutoff = now.getTime() - ROTATION_MS;
+  const nowMs = now.getTime();
+  const cutoff = nowMs - ROTATION_MS;
   const sessions = fs.list(logs);
   if (!sessions.ok) return { ok: true, value: logs };
   const retained: string[] = [];
+  let stampEntry: LogEntry | undefined;
   for (const entry of sessions.value) {
+    if (entry.name === GC_STAMP) {
+      stampEntry = entry;
+      continue;
+    }
     if (!entry.name.endsWith(".jsonl")) continue;
     const path = `${logs}/${entry.name}`;
     if (entry.mtimeMs < cutoff && fs.remove(path).ok) continue;
     retained.push(path);
+  }
+  const stampPath = `${logs}/${GC_STAMP}`;
+  if (stampEntry !== undefined) {
+    const elapsed = nowMs - lastGcTime(fs, stampPath, stampEntry);
+    if (elapsed >= 0 && elapsed < GC_INTERVAL_MS) {
+      return { ok: true, value: logs };
+    }
   }
   const listed = fs.list(blobs);
   if (!listed.ok) return { ok: true, value: logs };
   const old = listed.value.filter((entry) =>
     entry.name.endsWith(".txt") && entry.mtimeMs < cutoff
   );
-  if (old.length === 0) return { ok: true, value: logs };
+  if (old.length === 0) {
+    if (stampEntry !== undefined) fs.remove(stampPath);
+    return { ok: true, value: logs };
+  }
   const hashes = new Set<string>();
   for (const path of retained) {
     const read = fs.readText(path);
-    if (!read.ok) return { ok: true, value: logs };
+    if (!read.ok) {
+      fs.writeText(stampPath, String(nowMs));
+      return { ok: true, value: logs };
+    }
     for (const line of read.value.split("\n")) {
       if (line.trim() === "") continue;
       const event = caught((): unknown => JSON.parse(line));
-      if (!event.ok) return { ok: true, value: logs };
+      if (!event.ok) {
+        fs.writeText(stampPath, String(nowMs));
+        return { ok: true, value: logs };
+      }
       const data = isRecord(event.value) ? event.value.data : undefined;
       if (isRecord(data) && typeof data.hash === "string") {
         hashes.add(data.hash);
       }
     }
   }
+  let remainingOld = 0;
   for (const entry of old) {
-    if (!hashes.has(entry.name.slice(0, -4))) {
-      fs.remove(`${blobs}/${entry.name}`);
+    if (hashes.has(entry.name.slice(0, -4))) {
+      remainingOld += 1;
+    } else if (!fs.remove(`${blobs}/${entry.name}`).ok) {
+      remainingOld += 1;
     }
   }
+  if (remainingOld > 0) fs.writeText(stampPath, String(nowMs));
+  else if (stampEntry !== undefined) fs.remove(stampPath);
   return { ok: true, value: logs };
 }
 

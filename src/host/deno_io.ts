@@ -3,6 +3,7 @@
 // `Deno.watchFs`. In the CLI, only this file and the wiring at the end of
 // `main.ts` call Deno APIs.
 
+import { basename, dirname, join } from "@std/path";
 import {
   caught,
   errorMessage,
@@ -17,7 +18,7 @@ import type {
   HostFs,
   HostIo,
 } from "./io.ts";
-import { type LogFs, noLog, openFileLog } from "./log.ts";
+import { type LogEntry, type LogFs, noLog, openFileLog } from "./log.ts";
 import type { FileFailure } from "./ports.ts";
 import { isTargetPath, isWorkspaceInput } from "./workspace.ts";
 
@@ -42,12 +43,25 @@ export const denoFs: HostFs = {
     };
   },
   writeText(path: string, text: string): Result<undefined, FileFailure> {
-    return attempt(() => {
-      const slash = path.lastIndexOf("/");
-      if (slash > 0) Deno.mkdirSync(path.slice(0, slash), { recursive: true });
-      Deno.writeTextFileSync(path, text);
+    const lstat = caught(() => Deno.lstatSync(path));
+    let target = path;
+    if (lstat.ok && lstat.value.isSymlink) {
+      const resolved = caught(() => Deno.realPathSync(path));
+      if (resolved.ok) target = resolved.value;
+    }
+    const dir = dirname(target);
+    if (dir !== "" && dir !== ".") {
+      const made = attempt(() => Deno.mkdirSync(dir, { recursive: true }));
+      if (!made.ok) return made;
+    }
+    const tmp = join(dir, `.${basename(target)}.${crypto.randomUUID()}.tmp`);
+    const written = attempt(() => {
+      Deno.writeTextFileSync(tmp, text);
+      Deno.renameSync(tmp, target);
       return undefined;
     });
+    if (!written.ok) caught(() => Deno.removeSync(tmp));
+    return written;
   },
   remove(path: string): Result<undefined, FileFailure> {
     const removed = caught(() => Deno.removeSync(path));
@@ -82,16 +96,17 @@ export const denoFs: HostFs = {
     const entries: DirectoryEntry[] = [];
     for (const entry of listed.value) {
       // A link to a directory is a directory for the walk. A link whose
-      // target is missing or loops is not.
+      // target is missing, loops, or denies OS stat access is not.
       let isDirectory = entry.isDirectory;
       if (entry.isSymlink) {
-        const target = `${path}/${entry.name}`;
+        const target = join(path, entry.name);
         const stat = caught(() => Deno.statSync(target));
         if (stat.ok) {
           isDirectory = stat.value.isDirectory;
         } else if (
           !(stat.error instanceof Deno.errors.NotFound) &&
-          !(stat.error instanceof Deno.errors.FilesystemLoop)
+          !(stat.error instanceof Deno.errors.FilesystemLoop) &&
+          !(stat.error instanceof Deno.errors.PermissionDenied)
         ) {
           return {
             ok: false,
@@ -115,16 +130,26 @@ export const denoLogFs: LogFs = {
   appendText: (path, text) =>
     attempt(() => Deno.writeTextFileSync(path, text, { append: true })),
   exists: (path) => denoFs.kind(path) !== "missing",
-  list: (path) =>
-    attempt(() => {
-      const entries: { name: string; mtimeMs: number }[] = [];
-      for (const entry of Deno.readDirSync(path)) {
-        if (!entry.isFile) continue;
-        const mtime = Deno.statSync(`${path}/${entry.name}`).mtime;
-        entries.push({ name: entry.name, mtimeMs: mtime?.getTime() ?? 0 });
+  list(path: string): Result<readonly LogEntry[], FileFailure> {
+    const listed = caught(() => [...Deno.readDirSync(path)]);
+    if (!listed.ok) {
+      return { ok: false, error: { message: errorMessage(listed.error) } };
+    }
+    const entries: LogEntry[] = [];
+    for (const entry of listed.value) {
+      if (!entry.isFile) continue;
+      const stat = caught(() => Deno.statSync(join(path, entry.name)));
+      if (!stat.ok) {
+        if (stat.error instanceof Deno.errors.NotFound) continue;
+        return { ok: false, error: { message: errorMessage(stat.error) } };
       }
-      return entries;
-    }),
+      entries.push({
+        name: entry.name,
+        mtimeMs: stat.value.mtime?.getTime() ?? 0,
+      });
+    }
+    return { ok: true, value: entries };
+  },
   touch: (path) =>
     attempt(() => {
       const now = new Date();
@@ -211,9 +236,11 @@ async function raceTimeout<T, Timeout extends string>(
   const timer = new Promise<Timeout>((resolve) => {
     id = setTimeout(() => resolve(timeout), ms);
   });
-  const result = await Promise.race([pending, timer]);
-  clearTimeout(id);
-  return result;
+  try {
+    return await Promise.race([pending, timer]);
+  } finally {
+    clearTimeout(id);
+  }
 }
 
 /**
@@ -227,49 +254,68 @@ export async function* debounceBatches(
 ): AsyncGenerator<readonly string[]> {
   const iterator = source[Symbol.asyncIterator]();
   let pending: Promise<IteratorResult<readonly string[]>> | undefined;
-  while (true) {
-    pending ??= iterator.next();
-    const first = await pending;
-    pending = undefined;
-    if (first.done) return;
-    const batch = new Set<string>(first.value);
-    let ended = false;
+  let finished = false;
+  try {
     while (true) {
-      pending = iterator.next();
-      const raced = await raceTimeout(pending, delayMs, "quiet");
-      if (raced === "quiet") break;
+      pending ??= iterator.next();
+      const first = await pending;
       pending = undefined;
-      if (raced.done) {
-        ended = true;
-        break;
+      if (first.done) {
+        finished = true;
+        return;
       }
-      for (const path of raced.value) batch.add(path);
+      const batch = new Set<string>(first.value);
+      let ended = false;
+      while (true) {
+        pending = iterator.next();
+        const raced = await raceTimeout(pending, delayMs, "quiet");
+        if (raced === "quiet") break;
+        pending = undefined;
+        if (raced.done) {
+          finished = true;
+          ended = true;
+          break;
+        }
+        for (const path of raced.value) batch.add(path);
+      }
+      yield [...batch].sort();
+      if (ended) return;
     }
-    yield [...batch].sort();
-    if (ended) return;
+  } finally {
+    pending?.catch(() => {});
+    if (!finished) {
+      await iterator.return?.();
+    }
   }
 }
 
 async function* sourceEvents(root: string): AsyncGenerator<readonly string[]> {
   const absolute = denoFs.absolute(root);
   const prefix = absolute.endsWith("/") ? absolute : `${absolute}/`;
-  const iterator = Deno.watchFs(absolute, { recursive: true })
-    [Symbol.asyncIterator]();
-  let pending = iterator.next();
-  while (true) {
-    const result = await raceTimeout(pending, WATCH_POLL_MS, "poll");
-    if (result === "poll") {
-      // The watch loop rescans, but an unchanged project prints nothing.
-      yield [];
-      continue;
-    }
-    if (result.done) return;
+  const watcher = Deno.watchFs(absolute, { recursive: true });
+  const iterator = watcher[Symbol.asyncIterator]();
+  let pending: Promise<IteratorResult<Deno.FsEvent>> | undefined;
+  try {
     pending = iterator.next();
-    const relative = result.value.paths
-      .filter((path) => path.startsWith(prefix))
-      .map((path) => path.slice(prefix.length))
-      .filter((path) => isWorkspaceInput(path) || isTargetPath(path));
-    if (relative.length > 0) yield relative;
+    while (true) {
+      const result = await raceTimeout(pending, WATCH_POLL_MS, "poll");
+      if (result === "poll") {
+        // The watch loop rescans, but an unchanged project prints nothing.
+        yield [];
+        continue;
+      }
+      pending = undefined;
+      if (result.done) return;
+      pending = iterator.next();
+      const relative = result.value.paths
+        .filter((path) => path.startsWith(prefix))
+        .map((path) => path.slice(prefix.length))
+        .filter((path) => isWorkspaceInput(path) || isTargetPath(path));
+      if (relative.length > 0) yield relative;
+    }
+  } finally {
+    pending?.catch(() => {});
+    caught(() => watcher.close());
   }
 }
 

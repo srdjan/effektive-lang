@@ -58,11 +58,8 @@ function hasOnlyDigits(text: string): boolean {
   return text.length > 0 &&
     [...text].every((character) => character >= "0" && character <= "9");
 }
-function hasLineTerminator(text: string): boolean {
-  return [...text].some((character) =>
-    character === "\n" || character === "\r" || character === "\u2028" ||
-    character === "\u2029"
-  );
+function hasCrOrLf(text: string): boolean {
+  return text.includes("\n") || text.includes("\r");
 }
 function firstHeaderMarker(
   raw: string,
@@ -83,7 +80,7 @@ function headerParts(raw: string): readonly [number, string] | undefined {
   const code = raw.slice(2, markerAt);
   if (!hasOnlyDigits(code)) return undefined;
   const message = raw.slice(markerAt + marker[1].length);
-  return hasLineTerminator(message) ? undefined : [Number(code), message];
+  return hasCrOrLf(message) ? undefined : [Number(code), message];
 }
 function locationParts(
   raw: string,
@@ -122,10 +119,19 @@ function isSummary(raw: string): boolean {
   return suffix !== undefined &&
     hasOnlyDigits(raw.slice("Found ".length, -suffix.length));
 }
+function isAsciiLetter(character: string): boolean {
+  return (character >= "A" && character <= "Z") ||
+    (character >= "a" && character <= "z");
+}
+function isWindowsDrivePath(path: string): boolean {
+  return path.length >= 4 && path[0] === "/" &&
+    isAsciiLetter(path[1]) && path[2] === ":" && path[3] === "/";
+}
 function pathOfFileUrl(url: string): string {
-  const path = url.slice("file://".length);
-  const decoded = caught(() => decodeUriComponent(path));
-  return decoded.ok ? decoded.value : path;
+  const raw = url.slice("file://".length);
+  const decoded = caught(() => decodeUriComponent(raw));
+  const path = decoded.ok ? decoded.value : raw;
+  return isWindowsDrivePath(path) ? path.slice(1) : path;
 }
 export type DenoCheckText = string;
 export type ProjectRoot = string;
@@ -139,7 +145,12 @@ export function parseDenoCheck(
   text: DenoCheckText,
   root: ProjectRoot,
 ): DenoCheckOutput {
-  const prefix = root.endsWith("/") ? root : root + "/";
+  const normalizedRoot = root.includes("\\") && !root.startsWith("/")
+    ? root.replaceAll("\\", "/")
+    : root;
+  const prefix = normalizedRoot.endsWith("/")
+    ? normalizedRoot
+    : normalizedRoot + "/";
   const diagnostics: TscDiagnostic[] = [];
   const other: string[] = [];
   type Open = {
