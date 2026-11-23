@@ -99,16 +99,28 @@ type Site = {
   /** Keeps the labels that start with the typed prefix, sorted. */
   readonly filter: (values: readonly Completion[]) => Completion[];
 };
+function isClosedString(text: string, start: number, end: number): boolean {
+  if (end - start < 2 || text.charCodeAt(end - 1) !== 0x22) return false;
+  let backslashes = 0;
+  for (const step of indices(end - start - 2)) {
+    if (text.charCodeAt(end - 2 - step) !== 0x5c) break;
+    backslashes = backslashes + 1;
+  }
+  return backslashes % 2 === 0;
+}
 function insideCommentOrString(tree: SyntaxTree, offset: number): boolean {
   const lexed = tree.lexed;
   return [...lexed.trivia.starts].some((start, i) =>
     start <= offset && offset < lexed.trivia.ends[i] &&
     lexed.trivia.kinds[i] !== TriviaKind.Whitespace
   ) ||
-    [...lexed.starts].some((start, i) =>
-      start < offset && offset <= lexed.ends[i] &&
-      lexed.kinds[i] === TokenKind.String
-    );
+    [...lexed.starts].some((start, i) => {
+      if (lexed.kinds[i] !== TokenKind.String) return false;
+      const end = lexed.ends[i];
+      return start < offset && (
+        isClosedString(lexed.text, start, end) ? offset < end : offset <= end
+      );
+    });
 }
 /** The word under the cursor, with the span that a completion replaces. */
 function siteAt(
@@ -471,6 +483,10 @@ export function completionsAt(
   if (serviceImports !== undefined) {
     return serviceImports;
   }
+  const previousToken = previousTokenOf(tree, site.start);
+  const previousKind = previousToken >= 0
+    ? tree.lexed.kinds[previousToken]
+    : undefined;
   let bindingNode = containingNode(tree, offset);
   for (const _step of indices(tree.count)) {
     if (
@@ -479,10 +495,11 @@ export function completionsAt(
     bindingNode = tree.parents[bindingNode];
   }
   if (bindingNode >= 0) {
-    return recordBindingCompletions(site, bindingNode);
+    return previousKind === TokenKind.Colon
+      ? []
+      : recordBindingCompletions(site, bindingNode);
   }
-  const previousToken = previousTokenOf(tree, site.start);
-  if (previousToken >= 0 && tree.lexed.kinds[previousToken] === TokenKind.Dot) {
+  if (previousKind === TokenKind.Dot) {
     return memberCompletions(site, previousToken);
   }
   const nameContext = nameContextAt(tree, site.start);

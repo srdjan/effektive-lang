@@ -39,7 +39,6 @@ import {
 } from "../core/mod.ts";
 import {
   offsetToPosition,
-  pathToUri,
   positionToOffset,
   rangeConverter,
   spanToRange,
@@ -143,7 +142,7 @@ function locationOf(
   span: Span,
 ): Location | undefined {
   const range = rangeOf(span);
-  const uri = pathToUri(joinPath(cursor.project.root, span.source));
+  const uri = cursor.project.uriFor(span.source);
   return range === undefined || uri === undefined ? undefined : { uri, range };
 }
 
@@ -332,7 +331,7 @@ function workspaceEdit(
       const starts = lineStarts(text);
       return {
         textDocument: {
-          uri: pathToUri(joinPath(cursor.project.root, path)),
+          uri: cursor.project.uriFor(path),
           version: cursor.project.open.get(path)?.version ?? null,
         },
         edits: changes.map((change) => ({
@@ -479,17 +478,20 @@ export function semanticTokensRequest(
   for (const token of tokens) {
     let at = token.span.start;
     while (at < token.span.end) {
-      const newline = text.indexOf("\n", at);
-      const end = Math.min(token.span.end, newline < 0 ? text.length : newline);
-      const contentEnd = end > at && text[end - 1] === "\r" ? end - 1 : end;
-      if (contentEnd > at) {
+      const lf = text.indexOf("\n", at);
+      const cr = text.indexOf("\r", at);
+      const lineBreak = lf < 0
+        ? (cr < 0 ? text.length : cr)
+        : (cr < 0 ? lf : Math.min(lf, cr));
+      const end = Math.min(token.span.end, lineBreak);
+      if (end > at) {
         const position = offsetToPosition(text, starts, at);
         data.push(
           position.line - previousLine,
           position.line === previousLine
             ? position.character - previousCharacter
             : position.character,
-          contentEnd - at,
+          end - at,
           SEMANTIC_TOKEN_TYPES.indexOf(token.type),
           token.modifiers.reduce(
             (bits, modifier) =>
@@ -500,7 +502,7 @@ export function semanticTokensRequest(
         previousLine = position.line;
         previousCharacter = position.character;
       }
-      at = end + 1;
+      at = text[end] === "\r" && text[end + 1] === "\n" ? end + 2 : end + 1;
     }
   }
   return answer({ data });

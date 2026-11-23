@@ -9,7 +9,12 @@
 import { isModulePath, type Revision } from "../core/mod.ts";
 import { stepOutput, type TypeScriptOutputs } from "../core/typescript.ts";
 import { uriToPath } from "./positions.ts";
-import type { DocumentRef, ProjectState } from "./projects.ts";
+import {
+  canonicalUri,
+  type DocumentRef,
+  isUnderRoot,
+  type ProjectState,
+} from "./projects.ts";
 import {
   GENERATED_CHANGED_METHOD,
   type GeneratedChangedParams,
@@ -17,6 +22,8 @@ import {
 } from "./protocol.ts";
 
 interface GeneratedEntry {
+  /** The URI that the client subscribed with. */
+  uri: string;
   /** The text of the newest emit that succeeded in this server session. */
   lastGood: string | undefined;
   /** What the client has now, through a response or a notification. */
@@ -62,10 +69,13 @@ export class GeneratedTexts {
   ): GeneratedTypeScriptResult | null {
     const path = found?.path ?? uriToPath(uri);
     if (path === undefined || !isModulePath(path)) return null;
-    let entry = this.#entries.get(uri);
+    const key = canonicalUri(uri);
+    let entry = this.#entries.get(key);
     if (entry === undefined) {
-      entry = { lastGood: undefined, received: undefined };
-      this.#entries.set(uri, entry);
+      entry = { uri, lastGood: undefined, received: undefined };
+      this.#entries.set(key, entry);
+    } else {
+      entry.uri = uri;
     }
     if (found === undefined) return null;
     const revision = found.project.lastGood;
@@ -86,9 +96,13 @@ export class GeneratedTexts {
     revision: Revision,
     notify: (method: string, params: unknown) => void,
   ): void {
-    for (const [uri, entry] of this.#entries) {
-      const found = this.locate(uri);
+    for (const [key, entry] of [...this.#entries]) {
+      const found = this.locate(key);
       if (found === undefined || found.project !== project) continue;
+      if (!project.open.has(found.path) && !project.disk.has(found.path)) {
+        this.#entries.delete(key);
+        continue;
+      }
       const result = this.#current(
         revision,
         found.path,
@@ -102,8 +116,21 @@ export class GeneratedTexts {
         before.stale === result.stale
       ) continue;
       entry.received = result;
-      const params: GeneratedChangedParams = { uri };
+      const params: GeneratedChangedParams = {
+        uri: project.open.get(found.path)?.uri ?? entry.uri,
+      };
       notify(GENERATED_CHANGED_METHOD, params);
+    }
+  }
+
+  /** Drops subscriptions under a removed project that no other project covers. */
+  projectRemoved(root: string): void {
+    for (const key of [...this.#entries.keys()]) {
+      if (this.locate(key) !== undefined) continue;
+      const absolute = uriToPath(key);
+      if (absolute !== undefined && isUnderRoot(root, absolute)) {
+        this.#entries.delete(key);
+      }
     }
   }
 }

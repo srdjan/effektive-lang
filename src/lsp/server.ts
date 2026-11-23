@@ -213,7 +213,7 @@ const NOTIFICATION_HANDLERS: ReadonlyMap<string, NotificationHandler> = new Map<
   ],
 ]);
 
-type Phase = "uninitialized" | "running" | "shutdown";
+type Phase = "uninitialized" | "running" | "shutdown" | "exited";
 
 function describeError(error: unknown): string {
   return error instanceof Error
@@ -251,6 +251,7 @@ export class LanguageServer {
       stderr: (text) => this.#stderr(text),
       writeOnSave: () => this.#options.writeOnSave,
       flushed: (project, revision) => this.#flushed(project, revision),
+      removed: (root) => this.#generated.projectRemoved(root),
     });
     this.#generated = new GeneratedTexts((uri) => this.#projects.lookup(uri));
     this.#context = {
@@ -304,9 +305,9 @@ export class LanguageServer {
   /** Call after the messages of one read. */
   afterBatch(): void {
     if (this.#phase !== "running") return;
+    this.#cancelPending();
     if (this.#projects.dirtyProjects().length === 0) return;
     const wait = this.#options.debounceMs;
-    this.#cancelPending();
     if (wait === 0) {
       this.#contain("flush", () => this.#projects.flushDirty());
       return;
@@ -336,6 +337,7 @@ export class LanguageServer {
         this.#initialize(request);
         return;
       case "shutdown":
+      case "exited":
         fail(ErrorCodes.invalidRequest, "the server is shut down");
         return;
       case "running":
@@ -356,20 +358,24 @@ export class LanguageServer {
       fail(ErrorCodes.methodNotFound, `method not found: ${method}`);
       return;
     }
-    const sent = caught(() => {
-      const result = handler(request.params, this.#context);
+    const handled = caught(() => handler(request.params, this.#context));
+    if (!handled.ok) {
+      this.#stderr(`request ${method} failed: ${describeError(handled.error)}`);
       this.ports.send(
-        result.ok
-          ? successResponse(id, result.value)
-          : errorResponse(id, result.error.code, result.error.message),
+        errorResponse(
+          id,
+          ErrorCodes.internalError,
+          errorMessage(handled.error),
+        ),
       );
-    });
-    if (!sent.ok) {
-      this.#stderr(`request ${method} failed: ${describeError(sent.error)}`);
-      this.ports.send(
-        errorResponse(id, ErrorCodes.internalError, errorMessage(sent.error)),
-      );
+      return;
     }
+    const result = handled.value;
+    this.ports.send(
+      result.ok
+        ? successResponse(id, result.value)
+        : errorResponse(id, result.error.code, result.error.message),
+    );
   }
 
   #initialize(request: RequestMessage): void {
@@ -394,7 +400,10 @@ export class LanguageServer {
   #handleNotification(notification: NotificationMessage): void {
     const { method } = notification;
     if (method === "exit") {
-      this.ports.exit(this.#phase === "shutdown" ? 0 : 1);
+      const code = this.#phase === "shutdown" ? 0 : 1;
+      this.#phase = "exited";
+      this.#cancelPending();
+      this.ports.exit(code);
       return;
     }
     if (this.#phase !== "running") return;

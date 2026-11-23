@@ -68,6 +68,8 @@ export type FrameError =
 export const MAX_HEADER_BYTES = 8192;
 /** A body larger than this is refused as a malformed header. */
 const MAX_BODY_BYTES = 256 * 1024 * 1024;
+const INITIAL_BUFFER_BYTES = 1024;
+const MAX_RETAINED_BUFFER_BYTES = 64 * 1024;
 
 const HEADER_END = Uint8Array.of(13, 10, 13, 10);
 const LENGTH_NAME = "content-length:";
@@ -120,6 +122,9 @@ function parseHeader(block: Uint8Array): Result<number, FrameError> {
     if (line.slice(0, colon).trim().toLowerCase() !== "content-length") {
       continue; // Content-Type and unknown headers are ignored.
     }
+    if (length !== undefined) {
+      return bad("duplicate Content-Length header");
+    }
     const value = line.slice(colon + 1).trim();
     if (!/^[0-9]{1,15}$/.test(value)) {
       return bad(`Content-Length is not a number: ${JSON.stringify(value)}`);
@@ -138,35 +143,30 @@ function parseHeader(block: Uint8Array): Result<number, FrameError> {
 
 /** Splits a byte stream into messages. Holds the bytes of a partial frame. */
 export class FrameDecoder {
-  #buffer: Uint8Array = new Uint8Array(0);
+  #buf: Uint8Array = new Uint8Array(0);
+  #head = 0;
+  #tail = 0;
   #skipping = false;
 
   /** Adds a chunk. Returns the messages that the chunk completed, in order. */
   push(chunk: Uint8Array): Result<unknown, FrameError>[] {
-    if (this.#buffer.length === 0) {
-      this.#buffer = chunk;
-    } else {
-      const joined = new Uint8Array(this.#buffer.length + chunk.length);
-      joined.set(this.#buffer, 0);
-      joined.set(chunk, this.#buffer.length);
-      this.#buffer = joined;
-    }
+    this.#append(chunk);
     const out: Result<unknown, FrameError>[] = [];
     for (;;) {
+      const view = this.#view();
       if (this.#skipping) {
-        const at = indexOfLengthName(this.#buffer, 0);
+        const at = indexOfLengthName(view, 0);
         if (at < 0) {
           this.#keepTail();
           return out;
         }
-        this.#buffer = this.#buffer.subarray(at);
+        this.#consume(at);
         this.#skipping = false;
+        continue;
       }
-      if (this.#buffer.length === 0) return out;
-      const end = indexOfBytes(this.#buffer, HEADER_END, 0);
-      const headerBytes = end < 0
-        ? this.#buffer.length
-        : end + HEADER_END.length;
+      if (view.length === 0) return out;
+      const end = indexOfBytes(view, HEADER_END, 0);
+      const headerBytes = end < 0 ? view.length : end + HEADER_END.length;
       if (headerBytes > MAX_HEADER_BYTES) {
         out.push({
           ok: false,
@@ -179,7 +179,7 @@ export class FrameDecoder {
         continue;
       }
       if (end < 0) return out;
-      const header = parseHeader(this.#buffer.subarray(0, end));
+      const header = parseHeader(view.subarray(0, end));
       if (!header.ok) {
         out.push(header);
         this.#recover();
@@ -187,12 +187,12 @@ export class FrameDecoder {
       }
       const bodyStart = end + HEADER_END.length;
       const frameEnd = bodyStart + header.value;
-      if (this.#buffer.length < frameEnd) return out;
-      const body = this.#buffer.subarray(bodyStart, frameEnd);
-      this.#buffer = this.#buffer.subarray(frameEnd);
+      if (view.length < frameEnd) return out;
+      const body = view.subarray(bodyStart, frameEnd);
       const parsed = caught((): unknown =>
         JSON.parse(textDecoder.decode(body))
       );
+      this.#consume(frameEnd);
       out.push(
         parsed.ok ? parsed : {
           ok: false,
@@ -202,11 +202,51 @@ export class FrameDecoder {
     }
   }
 
+  #view(): Uint8Array {
+    return this.#buf.subarray(this.#head, this.#tail);
+  }
+
+  #append(chunk: Uint8Array): void {
+    if (chunk.length === 0) return;
+    const active = this.#tail - this.#head;
+    const needed = active + chunk.length;
+    if (this.#tail + chunk.length > this.#buf.length) {
+      if (needed <= this.#buf.length && this.#head * 2 >= this.#buf.length) {
+        this.#buf.copyWithin(0, this.#head, this.#tail);
+        this.#head = 0;
+        this.#tail = active;
+      } else {
+        let capacity = this.#buf.length === 0
+          ? INITIAL_BUFFER_BYTES
+          : this.#buf.length;
+        while (capacity < needed) capacity *= 2;
+        const next = new Uint8Array(capacity);
+        next.set(this.#buf.subarray(this.#head, this.#tail), 0);
+        this.#buf = next;
+        this.#head = 0;
+        this.#tail = active;
+      }
+    }
+    this.#buf.set(chunk, this.#tail);
+    this.#tail += chunk.length;
+  }
+
+  #consume(count: number): void {
+    this.#head += count;
+    if (this.#head >= this.#tail) {
+      this.#head = 0;
+      this.#tail = 0;
+      if (this.#buf.length > MAX_RETAINED_BUFFER_BYTES) {
+        this.#buf = new Uint8Array(0);
+      }
+    }
+  }
+
   /** Drops the bad block. The next frame starts at a later `Content-Length:`. */
   #recover(): void {
-    const at = indexOfLengthName(this.#buffer, 1);
+    const at = indexOfLengthName(this.#view(), 1);
     if (at >= 0) {
-      this.#buffer = this.#buffer.subarray(at);
+      this.#consume(at);
       return;
     }
     this.#skipping = true;
@@ -216,9 +256,16 @@ export class FrameDecoder {
   /** Keeps the bytes that could start a split `Content-Length:`. */
   #keepTail(): void {
     const keep = LENGTH_NAME.length - 1;
-    this.#buffer = this.#buffer.length > keep
-      ? this.#buffer.slice(this.#buffer.length - keep)
-      : this.#buffer;
+    const active = this.#tail - this.#head;
+    if (active > keep) {
+      this.#head = this.#tail - keep;
+    }
+    if (this.#buf.length > MAX_RETAINED_BUFFER_BYTES) {
+      const tail = this.#buf.slice(this.#head, this.#tail);
+      this.#buf = tail;
+      this.#head = 0;
+      this.#tail = tail.length;
+    }
   }
 }
 

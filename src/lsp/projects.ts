@@ -55,11 +55,29 @@ import {
 /** The `type` of a `window/logMessage`. */
 export type LogType = LogMessageParams["type"];
 
+/** Canonical key for a URI: the canonical `file:` URI for file paths, else the URI itself. */
+export function canonicalUri(uri: string): string {
+  const path = uriToPath(uri);
+  return (path === undefined ? undefined : pathToUri(path)) ?? uri;
+}
+
+/** True when `absolute` equals `root` or lies inside `root`. */
+export function isUnderRoot(root: string, absolute: string): boolean {
+  const rel = relative(root, absolute);
+  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${SEPARATOR}`);
+}
+
 /** One open document of a project. */
 interface OpenDocument {
   readonly uri: string;
   version: number;
   text: string;
+}
+
+/** One non-empty diagnostic list published for a file, with the URI it went out under. */
+interface PublishedDiagnostics {
+  readonly uri: string;
+  readonly json: string;
 }
 
 interface CompletedProject {
@@ -97,8 +115,8 @@ export class ProjectState {
   /** True when the wanted texts may differ from `current`. */
   dirty = false;
   private phase: ProjectPhase = { kind: "new" };
-  /** The serialized list last published per path. A path never published counts as `[]`. */
-  readonly published = new Map<string, string>();
+  /** The non-empty serialized list and URI last published per path. A missing path counts as `[]`. */
+  readonly published = new Map<string, PublishedDiagnostics>();
   /** The version of each open document at its last publish. */
   readonly publishedVersions = new Map<string, number>();
 
@@ -153,6 +171,11 @@ export class ProjectState {
     for (const [path, document] of this.open) texts.set(path, document.text);
     return texts;
   }
+
+  /** The client's URI for an open document, else the canonical `file:` URI for `path`. */
+  uriFor(path: string): string | undefined {
+    return this.open.get(path)?.uri ?? pathToUri(joinPath(this.root, path));
+  }
 }
 
 /** A document that belongs to a project. */
@@ -175,6 +198,8 @@ interface ProjectSetPorts {
   writeOnSave(): boolean;
   /** Called after each flush whose `Program.update` gave a revision, after the diagnostics went out. */
   flushed(project: ProjectState, revision: Revision): void;
+  /** Called after a dead project is removed from the set. */
+  removed(root: string): void;
 }
 
 /** The root-relative path of the source file `absolute` under `root`, or undefined. */
@@ -191,14 +216,14 @@ function sourcePathUnder(root: string, absolute: string): string | undefined {
  */
 function groupDiagnostics(
   diagnostics: readonly CoreDiagnostic[],
-  root: string,
+  uriOf: (path: string) => string | undefined,
   textOf: (path: string) => string,
 ): Map<string, Diagnostic[]> {
   const rangeOf = rangeConverter(textOf);
   const groups = new Map<string, Diagnostic[]>();
   for (const d of diagnostics) {
     const related = (d.related ?? []).flatMap((item) => {
-      const uri = pathToUri(joinPath(root, item.span.source));
+      const uri = uriOf(item.span.source);
       return uri === undefined ? [] : [{
         location: { uri, range: rangeOf(item.span) },
         message: item.message,
@@ -246,7 +271,7 @@ export class ProjectSet {
    * projects (the longest root wins).
    */
   lookup(uri: string): DocumentRef | undefined {
-    const open = this.#documents.get(uri);
+    const open = this.#documents.get(canonicalUri(uri));
     if (open !== undefined) return open;
     const absolute = uriToPath(uri);
     if (absolute === undefined) return undefined;
@@ -283,19 +308,20 @@ export class ProjectSet {
 
   didOpen(params: DidOpenParams): void {
     const { uri, version, text } = params.textDocument;
-    const previous = this.#documents.get(uri);
+    const key = canonicalUri(uri);
+    const previous = this.#documents.get(key);
     if (previous !== undefined) {
       // A repeated open replaces the document.
       previous.project.open.delete(previous.path);
       previous.project.publishedVersions.delete(previous.path);
-      this.#documents.delete(uri);
+      this.#documents.delete(key);
     }
-    this.#orphans.delete(uri);
+    this.#orphans.delete(key);
     const found = this.#discover(uri);
     if (found === undefined) {
-      this.#orphans.set(uri, { uri, version, text });
-      if (!this.#logged.has(uri)) {
-        this.#logged.add(uri);
+      this.#orphans.set(key, { uri, version, text });
+      if (!this.#logged.has(key)) {
+        this.#logged.add(key);
         this.ports.log(
           3,
           `${uri} is not in an Effektive project; it gets no diagnostics`,
@@ -308,9 +334,10 @@ export class ProjectSet {
 
   didChange(params: DidChangeParams): void {
     const { uri } = params.textDocument;
-    const found = this.#documents.get(uri);
+    const key = canonicalUri(uri);
+    const found = this.#documents.get(key);
     if (found === undefined) {
-      const orphan = this.#orphans.get(uri);
+      const orphan = this.#orphans.get(key);
       if (orphan === undefined) {
         this.ports.stderr(`didChange for a document that is not open: ${uri}`);
       } else {
@@ -331,10 +358,12 @@ export class ProjectSet {
     text: string,
   ): void {
     const { project, path } = found;
+    const key = canonicalUri(uri);
     project.open.set(path, { uri, version, text });
     project.publishedVersions.delete(path);
     project.dirty = true;
-    this.#documents.set(uri, found);
+    this.#documents.set(key, found);
+    this.#logged.delete(key);
   }
 
   /**
@@ -365,14 +394,15 @@ export class ProjectSet {
   }
 
   didClose(uri: string): void {
-    const found = this.#documents.get(uri);
+    const key = canonicalUri(uri);
+    const found = this.#documents.get(key);
     if (found === undefined) {
-      if (!this.#orphans.delete(uri)) {
+      if (!this.#orphans.delete(key)) {
         this.ports.stderr(`didClose for a document that is not open: ${uri}`);
       }
       return;
     }
-    this.#documents.delete(uri);
+    this.#documents.delete(key);
     this.#detach(found);
     // A project without `effektive.json` dies with its last open document.
     this.#forgetCleared(this.#removeDeadProjects());
@@ -400,11 +430,13 @@ export class ProjectSet {
    * projects and clears the lists for files that a project no longer owns.
    */
   didChangeWatchedFiles(events: readonly FileEvent[]): void {
-    const absolutes: string[] = [];
+    const configEvents = new Map<string, number>();
     for (const event of events) {
       const absolute = uriToPath(event.uri);
       if (absolute === undefined) continue;
-      absolutes.push(absolute);
+      if (basename(absolute) === CONFIG_FILE) {
+        configEvents.set(absolute, event.type);
+      }
       for (const project of this.#projects.values()) {
         const path = sourcePathUnder(project.root, absolute);
         if (path === undefined) continue;
@@ -419,7 +451,7 @@ export class ProjectSet {
         project.dirty = true;
       }
     }
-    if (absolutes.some((absolute) => basename(absolute) === CONFIG_FILE)) {
+    if (configEvents.size > 0) {
       this.#rebind();
       this.#forgetCleared([
         ...this.#removeDeadProjects(),
@@ -427,12 +459,19 @@ export class ProjectSet {
       ]);
     }
     // The client sends no `didSave` for `effektive.json`, so each project
-    // whose own `effektive.json` changed gets a save round.
+    // whose own `effektive.json` changed gets a save round. A deleted config
+    // gets no round.
     for (const project of [...this.#projects.values()]) {
-      const named = absolutes.some((absolute) =>
+      const changed = [...configEvents].some(([absolute, type]) =>
+        type !== FileChangeType.Deleted &&
         sourcePathUnder(project.root, absolute) === CONFIG_FILE
       );
-      if (named) this.saveRound(project);
+      if (
+        changed &&
+        this.ports.fs.kind(joinNativePath(project.root, CONFIG_FILE)) === "file"
+      ) {
+        this.saveRound(project);
+      }
     }
   }
 
@@ -442,19 +481,19 @@ export class ProjectSet {
    * now finds, with its unsaved text.
    */
   #rebind(): void {
-    for (const [uri, old] of [...this.#documents]) {
-      const found = this.#discover(uri);
-      if (found === undefined || found.project === old.project) continue;
+    for (const old of [...this.#documents.values()]) {
       const document = old.project.open.get(old.path);
       if (document === undefined) continue;
+      const found = this.#discover(document.uri);
+      if (found === undefined || found.project === old.project) continue;
       this.#detach(old);
-      this.#attach(found, uri, document.version, document.text);
+      this.#attach(found, document.uri, document.version, document.text);
     }
-    for (const [uri, { version, text }] of [...this.#orphans]) {
+    for (const [key, { uri, version, text }] of [...this.#orphans]) {
       const found = this.#discover(uri);
       if (found === undefined) continue;
       this.#attach(found, uri, version, text);
-      this.#orphans.delete(uri);
+      this.#orphans.delete(key);
     }
   }
 
@@ -474,13 +513,17 @@ export class ProjectSet {
       const config = joinNativePath(root, CONFIG_FILE);
       if (this.ports.fs.kind(config) === "file") continue;
       this.#projects.delete(root);
-      for (const [path, json] of project.published) {
-        if (json === "[]") continue;
-        const uri = pathToUri(joinPath(project.root, path));
-        if (uri === undefined) continue;
-        this.ports.publish({ uri, diagnostics: [] });
-        cleared.push(uri);
+      for (const key of [...this.#logged]) {
+        const absolute = uriToPath(key);
+        if (absolute !== undefined && isUnderRoot(root, absolute)) {
+          this.#logged.delete(key);
+        }
       }
+      for (const entry of project.published.values()) {
+        this.ports.publish({ uri: entry.uri, diagnostics: [] });
+        cleared.push(entry.uri);
+      }
+      this.ports.removed(root);
     }
     return cleared;
   }
@@ -493,14 +536,11 @@ export class ProjectSet {
   #releaseUnowned(): string[] {
     const cleared: string[] = [];
     for (const project of this.#projects.values()) {
-      for (const [path, json] of [...project.published]) {
+      for (const [path, entry] of [...project.published]) {
         if (ownedByRoot(this.ports.fs, project.root, path)) continue;
         project.published.delete(path);
-        if (json === "[]") continue;
-        const uri = pathToUri(joinPath(project.root, path));
-        if (uri === undefined) continue;
-        this.ports.publish({ uri, diagnostics: [] });
-        cleared.push(uri);
+        this.ports.publish({ uri: entry.uri, diagnostics: [] });
+        cleared.push(entry.uri);
       }
     }
     return cleared;
@@ -664,13 +704,24 @@ export class ProjectSet {
     if (error !== undefined) {
       // Other files keep the diagnostics that they have.
       const origin = { line: 0, character: 0 };
-      this.#publishList(project, CONFIG_FILE, [{
+      const openConfig = project.open.get(CONFIG_FILE);
+      const list: readonly Diagnostic[] = [{
         range: { start: origin, end: origin },
         severity: 1,
         code: "config",
         source: "effektive",
         message: describeConfigError(error),
-      }]);
+      }];
+      if (openConfig === undefined) {
+        this.#publishList(project, CONFIG_FILE, list);
+      } else {
+        this.#publishList(project, CONFIG_FILE, list, {
+          uri: openConfig.uri,
+          version: openConfig.version,
+          force: project.publishedVersions.get(CONFIG_FILE) !==
+            openConfig.version,
+        });
+      }
       return;
     }
     const revision = project.lastGood;
@@ -678,7 +729,7 @@ export class ProjectSet {
     const used = revision.sourceTexts();
     const groups = groupDiagnostics(
       revision.diagnostics,
-      project.root,
+      (path) => project.uriFor(path),
       (path) => used.get(path) ?? wanted.get(path) ?? "",
     );
     const listOf = (path: string): Diagnostic[] => groups.get(path) ?? [];
@@ -706,7 +757,8 @@ export class ProjectSet {
   /**
    * Publishes one list when `open.force` is set or when it differs from the list
    * last published for the path. An open document passes its own URI, version,
-   * and `force`. A closed file gets a URI from its path and no version.
+   * and `force`. A closed file gets a URI from its previous publish or path and
+   * no version. An empty list removes its entry from `published` after sending.
    */
   #publishList(
     project: ProjectState,
@@ -719,12 +771,13 @@ export class ProjectSet {
     },
   ): void {
     const json = JSON.stringify(list);
-    if (
-      open?.force !== true && json === (project.published.get(path) ?? "[]")
-    ) return;
-    const uri = open?.uri ?? pathToUri(joinPath(project.root, path));
+    const previous = project.published.get(path);
+    if (open?.force !== true && json === (previous?.json ?? "[]")) return;
+    const uri = open?.uri ?? previous?.uri ??
+      pathToUri(joinPath(project.root, path));
     if (uri === undefined) return;
-    project.published.set(path, json);
+    if (list.length === 0) project.published.delete(path);
+    else project.published.set(path, { uri, json });
     if (open === undefined) {
       this.ports.publish({ uri, diagnostics: list });
       return;
