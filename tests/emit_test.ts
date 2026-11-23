@@ -1263,8 +1263,11 @@ export type Flag = typeof Flag.Type;
 export const Cents = $Int;
 export type Cents = typeof Cents.Type;
 
-export const Sym =
-  $Int.check(Schema.makeFilter(($t0) => ((0n - BigInt($t0) <= 5n) && (BigInt($t0) - 0n <= 5n)) || "expected Sym"));
+export const Sym = $Int.check(
+  Schema.makeFilter(($t0) =>
+    ((0n - BigInt($t0) <= 5n) && (BigInt($t0) - 0n <= 5n)) || "expected Sym"
+  ),
+);
 export type Sym = typeof Sym.Type;
 
 export const negate = (x: Int): Int => $int(0 - x);

@@ -93,7 +93,7 @@ Deno.test("package.json contributes the effektive language and grammar", () => {
   assertEquals(field(grammars[0], "language"), "effektive");
 });
 
-Deno.test("package.json contributes the command and the four settings", () => {
+Deno.test("package.json contributes the command and the five settings", () => {
   const contributes = field(readJson("package.json"), "contributes");
 
   const commands = list(field(contributes, "commands"));

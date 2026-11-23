@@ -595,7 +595,7 @@ The registry in `src/core/diagnostics.ts` describes every code. This table lists
 | Rule | Choice | Evidence |
 | --- | --- | --- |
 | One fault, one diagnostic | After a disagreement the validator continues with the recomputed value; for an unknown identity it continues with the recorded value | [validate/expr.ts](../src/core/validate/expr.ts) |
-| Exact nodes | The recorded type equals the recomputed type for every node that is not listed as contextual below, including reference, get, update, error, nominal, call, perform, fail, retry, provide, binary, block, `defer`, `run`, `race`, and the scope, stream, sink, schedule, `Ref`, `Layer`, `Schema`, and fiber nodes | [validate/expr.ts](../src/core/validate/expr.ts) |
+| Exact nodes | The recorded type equals the recomputed type for every node that is not listed as contextual below, including reference, get, update, error, nominal, call, perform, fail, retry, provide, binary, block, `defer`, `run`, `race`, and the scope, stream, sink, `Ref`, `Layer`, and `Schema` nodes | [validate/expr.ts](../src/core/validate/expr.ts) |
 | Contextual nodes | For a literal, `None`, `Some`, record, array, tuple, closure, `if`, `match`, and `catch`, the parts must fit the recorded type | [validate/expr.ts](../src/core/validate/expr.ts) |
 | Type equality | Mutual assignability, so aliases are transparent and union order does not matter | [validate/typing.ts](../src/core/validate/typing.ts) |
 | Record fields | Field order does not matter. The checker compares fields in order, which is safe because the type table interns every record with its fields sorted by name | [validate/typing.ts](../src/core/validate/typing.ts), [types.ts](../src/core/types.ts) |

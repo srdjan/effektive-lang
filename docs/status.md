@@ -66,8 +66,8 @@ Each row gives the state of one area, with one link to its rule.
 | Host interfaces | Each `.effi` file has a generated companion module, so the compiler owns every tag string. A tagged record value from unsound host code fails loudly at run time. The table below gives the measured cost of these checks. | [Emission](language-rules.md#emission) |
 | Portable extensions | Sealed types, pure function types, and optional import rules are complete. The sibling website has paired source and TypeScript panels and a runnable project for all three controls. These changes do not expand the three-application stopping rule. Named platforms continue to use existing services and Layers. | [Declarations and types](language-rules.md#declarations-and-types) |
 | Inferred inputs and refinements | The compiler infers closed input requirements, and types with identity support concrete integer and length predicates. Generics and abstract predicates remain deferred. Host mutation through retained aliases remains an evidence limit. [Measurements](refinement-measurements.md) record the bounded solver and the compiler-update checks. | [Inferred inputs and refinements](language-rules.md#inferred-inputs-and-refinements) |
-| Test strength | `deno task coverage` enforces floors of 97% lines, 95% branches, and 99% functions over production modules from both suites. The ownership manifest lists the exceptions, and every other production module needs a complete LCOV record. The historical sample at seed 20261031 covered 1,364 sites: 1,338 kills, 25 registered survivors, and one timeout. That sample does not establish current mutation acceptance. The archived reset authority records its directed runs and dispositions. On 2026-11-09 a directed run found two survivors in `hasSchemaMetadata` (`src/core/emit/types.ts`) that the register does not list. They are not classified yet. | [testing.md](testing.md) |
-| Emitted layout | `tests/emit_slow_test.ts` checks that `deno fmt` keeps the emitted forms unchanged, as design record D12 requires. Three known shapes still differ, in layout only: a long type argument of a generic call such as `Option.some<...>(...)` (PH23), a binding name longer than the line (PH24), and a result type that is a function type with parameters or a long record (N2 of the [completeness review](plans/2026-11-10-completeness-review.md)). | [pruning list](archive/plans/2026-11-09-prune-harden.md) |
+| Test strength | `deno task coverage` enforces floors of 97% lines, 95% branches, and 99% functions over production modules from both suites. The ownership manifest lists the exceptions, and every other production module needs a complete LCOV record. The historical sample at seed 20261031 covered 1,364 sites: 1,338 kills, 25 registered survivors, and one timeout. That sample does not establish current mutation acceptance. The archived reset authority records its directed runs and dispositions. The two `hasSchemaMetadata` (`src/core/emit/types.ts`) survivors found on 2026-11-09 are now covered by `tests/emit_types_mutation_test.ts`. | [testing.md](testing.md) |
+| Emitted layout | `tests/emit_slow_test.ts` checks that `deno fmt` keeps the emitted forms, refined types, checked entries, and sensitive-field helpers unchanged, as design record D12 requires. Three known shapes still differ, in layout only: a long type argument of a generic call such as `Option.some<...>(...)` (PH23), a binding name longer than the line (PH24), and a result type that is a function type with parameters or a long record (N2 of the [completeness review](plans/2026-11-10-completeness-review.md)). | [pruning list](archive/plans/2026-11-09-prune-harden.md) |
 
 The table gives the measured cost of host checks on emitted code, with an in-memory host. The
 machine was an Apple M4 Pro with Deno 2.9.8 and Effect 4.0.5. The cost in an
@@ -150,9 +150,8 @@ was removed on 2026-11-09.
 
 The table lists the open items. Each item keeps its first number. The open items
 have no implementation commitment, and their forms are candidates, not accepted
-syntax. On 2026-10-27 the user asked for a sort builtin (item 24) in a later
-selection. Until then, an application that needs ordered output sorts in host
-code.
+syntax. Item 24 (`sort`) shipped in `6a35c93` as part of phase 2 of core data
+operations.
 
 | Item | User intent | Candidate form | Hidden Effect modules |
 | --- | --- | --- | --- |
@@ -166,7 +165,6 @@ code.
 | 16 Metrics | Metric names | Counters and histograms | `Metric` |
 | 17 Configuration | Keys and secret status | A `config` declaration and `Secret<T>` | `Config`, `ConfigProvider`, `Redacted` |
 | 23 Recursive types | Recursive Option data, mutual alias recursion | Ordinary type declarations | Schema recursion |
-| 24 Sorting | Ordered output of arrays | A sort builtin over an array, with a key or an order | `Array.sort`, `Order` |
 
 The transpiler may use these modules without a source form: `Chunk`,
 `Channel`, `Pull`, `Take`, `Cause` internals, `Scheduler`, `Runtime`,

@@ -852,7 +852,7 @@ request.
 | Method                          | Kind         | Result                                                                                                                                                                                                       |
 | ------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `effektive/generatedTypeScript` | Request      | `{ text, stale }` or `null`. The text is the emitted module. When the module has errors, the text is the last good output and `stale` is true. The result is `null` if it never emitted.                     |
-| `effektive/generatedChanged`    | Notification | The params are `{ uri }`, the URI of the `.eff` source. The first `effektive/generatedTypeScript` request for a module subscribes it. The server sends this message when its text or its stale flag changes. |
+| `effektive/generatedChanged`    | Notification | The params are `{ uri }`, the URI of the `.eff` source or `.effi` host interface file (for its companion `.effi.ts` output). The first `effektive/generatedTypeScript` request for a module subscribes it. The server sends this message when its text or its stale flag changes. |
 | `effektive/stats`               | Request      | `{ revision, rechecked, counts, delta, typeTableSize, memory }`, or `null` for a document with no project. The measurements M3 and M4 use it.                                                                |
 
 In the `effektive/stats` result, `rechecked` lists the modules that the last

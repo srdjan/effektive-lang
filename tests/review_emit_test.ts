@@ -285,7 +285,9 @@ export const readEntry = (input): Option<Text> fails SchemaError => readOpt(inpu
   assertStringIncludes(sensitive, "function $fields(value: unknown): unknown");
   assertStringIncludes(
     sensitive,
-    'Schema.decodeUnknownEffect(Schema.toType(HasToString), { onExcessProperty: "error" })($fields(',
+    `Schema.decodeUnknownEffect(Schema.toType(HasToString), {
+      onExcessProperty: "error",
+    })($fields(input))`,
   );
 
   const plain = emitValidated(

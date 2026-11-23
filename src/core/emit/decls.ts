@@ -20,14 +20,20 @@ import { isCycle, stronglyConnectedComponents } from "../graph.ts";
 import { containsNamed } from "../recursion_guard.ts";
 import { declarationReferencedIds } from "../referenced_ids.ts";
 import {
+  alt,
   assignment,
   braces,
   bracketed,
   callWith,
   type Doc,
+  fill,
   group,
+  type GroupId,
   hard,
+  hasHardLine,
   ifBreak,
+  ifBroke,
+  ifFits,
   indent,
   join,
   line,
@@ -35,7 +41,14 @@ import {
   property,
   soft,
 } from "./doc.ts";
-import { at, free, plainEmitted } from "./emitted.ts";
+import {
+  at,
+  callArguments,
+  emitted,
+  flush,
+  plainEmitted,
+  PREC,
+} from "./emitted.ts";
 import { ExprEmitter } from "./expr.ts";
 import { internal } from "./failure.ts";
 import type { ModuleState } from "./module_state.ts";
@@ -375,12 +388,42 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     }
     const schema = declarationEmitterScope.effect("Schema");
     const input = declarationEmitterScope.temp();
-    return [
-      value,
-      `.check(${schema}.makeFilter((${input}) => `,
-      predicateDoc(d.predicate, input),
-      ` || ${JSON.stringify(`expected ${d.name}`)}))`,
-    ];
+    const body = fill(
+      [
+        [predicateDoc(d.predicate, input), " ||"],
+        line,
+        JSON.stringify(`expected ${d.name}`),
+      ],
+      0,
+    );
+    const bodyGroup: GroupId = {};
+    const arrow = emitted(
+      [`(${input}) =>`, group(indent([line, body]), false, bodyGroup)],
+      PREC.yield,
+      { huggable: true, bodyGroup: bodyGroup },
+    );
+    const filter = plainEmitted([
+      `${schema}.makeFilter`,
+      callArguments([arrow]),
+    ]);
+    const checkCall = callArguments([filter]);
+    const inline: Doc = [value, ".check", checkCall];
+    const dot = typeof value === "string" ? value.indexOf(".") : -1;
+    const broken: Doc = typeof value === "string" && dot > 0
+      ? ifFits(
+        value.slice(0, dot),
+        [
+          value.slice(0, dot),
+          indent([hard, value.slice(dot), ".check", checkCall]),
+        ],
+        inline,
+      )
+      : ifFits(value, [value, indent([hard, ".check", checkCall])], inline);
+    return ifFits(
+      [value, ".check", group(checkCall, true, undefined)],
+      inline,
+      broken,
+    );
   }
   function declarationEmitterRecursiveData(
     d: TypeDecl,
@@ -585,6 +628,11 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       const schema = declarationEmitterScope.effect("Schema");
       const argumentsDoc: Doc[] = [];
       const statements: Doc[] = [];
+      const decodeOptions = emitted(
+        bracketed("{", "}", ['onExcessProperty: "error"'], true),
+        PREC.member,
+        { huggable: true },
+      );
       for (const parameterEntry of d.parameters.entries()) {
         const index = parameterEntry[0];
         const parameter = parameterEntry[1];
@@ -595,16 +643,20 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
             parameter.type,
             "encoded",
           );
+          const toType = plainEmitted(
+            callWith(
+              `${schema}.toType`,
+              schemaDoc(declarationEmitterScope, parameter.type, undefined),
+            ),
+          );
           statements[statements.length] = [
             "const ",
             decoded,
             " = yield* ",
-            `${schema}.decodeUnknownEffect(`,
-            `${schema}.toType(`,
-            schemaDoc(declarationEmitterScope, parameter.type, undefined),
-            '), { onExcessProperty: "error" })(',
-            free(input),
-            ");",
+            `${schema}.decodeUnknownEffect`,
+            callArguments([toType, decodeOptions]),
+            callArguments([input]),
+            ";",
           ];
           argumentsDoc[argumentsDoc.length] = decoded;
         } else {
@@ -615,23 +667,41 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         ...d,
         type: { ...d.type, checked: d.parameters.map(() => false) },
       }, "always");
+      const bodyDoc = flush(body);
+      const argsDoc = bracketed("(", ")", argumentsDoc, false);
+      const bodyGroup: GroupId = {};
+      const brokenBody = group(indent([hard, bodyDoc]), true, bodyGroup);
+      const fallbackBody = hasHardLine(bodyDoc) ? brokenBody : ifFits(
+        [" ", bodyDoc, ")", group(argsDoc, true, undefined)],
+        [" ", bodyDoc],
+        brokenBody,
+      );
+      const inlineOptions: Doc[] = hasHardLine(bodyDoc) ? [] : [
+        [typedHeader, " => ", bodyDoc, ")", argsDoc],
+        [typedHeader, " => ", bodyDoc, ")", group(argsDoc, true, undefined)],
+      ];
       statements[statements.length] = [
         "return yield* ((",
-        typedHeader,
-        " => ",
-        at(body, 0),
-        ")(",
-        join(", ", argumentsDoc),
-        "));",
+        alt([
+          ...inlineOptions,
+          [typedHeader, " =>", indent([hard, bodyDoc]), ")", indent(argsDoc)],
+          [
+            typedHeader,
+            " =>",
+            fallbackBody,
+            ")",
+            ifBroke(bodyGroup, indent(argsDoc), argsDoc),
+          ],
+        ]),
+        ");",
       ];
-      const checkedBody = [
-        `${effect}.gen(function* () {`,
-        indent([hard, join(hard, statements)]),
-        hard,
-        "})",
-      ];
+      const checkedBody = plainEmitted([
+        `${effect}.gen(function* () `,
+        braces(statements),
+        ")",
+      ]);
       return [
-        assignment(prefix, [header, " => ", checkedBody], undefined),
+        declarationEmitterExpr.arrowDeclaration(prefix, header, checkedBody),
         ";",
       ];
     }
@@ -870,6 +940,17 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     hostAssertions: declarationEmitterHostAssertions,
   };
 }
+/** True when `predicateDoc` already wraps the predicate in outer parentheses. */
+function isParenthesizedPredicate(predicate: Predicate): boolean {
+  if (predicate.kind === "difference") return true;
+  if (predicate.kind === "and" || predicate.kind === "or") {
+    if (predicate.operands.length === 1) {
+      return isParenthesizedPredicate(predicate.operands[0]);
+    }
+    return predicate.operands.length > 1;
+  }
+  return false;
+}
 /** Emits exact integer comparisons after the schema establishes each field type. */
 function predicateDoc(predicate: Predicate, input: string): Doc {
   function term(value: Term): string {
@@ -885,23 +966,40 @@ function predicateDoc(predicate: Predicate, input: string): Doc {
   }
   if (predicate.kind === "constant") return String(predicate.value);
   if (predicate.kind === "not") {
-    return ["!(", predicateDoc(predicate.operand, input), ")"];
+    const inner = predicateDoc(predicate.operand, input);
+    return isParenthesizedPredicate(predicate.operand)
+      ? ["!", inner]
+      : ["!(", inner, ")"];
   }
   if (predicate.kind === "and" || predicate.kind === "or") {
     if (predicate.operands.length === 0) {
       return String(predicate.kind === "and");
     }
-    const separator = predicate.kind === "and" ? " && " : " || ";
-    return [
-      "(",
-      join(
-        separator,
-        predicate.operands.map((operand) => predicateDoc(operand, input)),
-      ),
-      ")",
-    ];
+    if (predicate.operands.length === 1) {
+      return predicateDoc(predicate.operands[0], input);
+    }
+    const operator = predicate.kind === "and" ? " &&" : " ||";
+    const parts: Doc[] = [];
+    for (const entry of predicate.operands.entries()) {
+      const index = entry[0];
+      const operand = entry[1];
+      if (index > 0) {
+        parts[parts.length] = line;
+      }
+      parts[parts.length] = index < predicate.operands.length - 1
+        ? [predicateDoc(operand, input), operator]
+        : predicateDoc(operand, input);
+    }
+    return ["(", fill(parts, 1), ")"];
   }
-  return `(${term(predicate.left)} - ${
-    term(predicate.right)
-  } <= ${predicate.maximum}n)`;
+  const difference = group(
+    [term(predicate.left), " -", indent(indent([line, term(predicate.right)]))],
+    undefined,
+    undefined,
+  );
+  return [
+    "(",
+    fill([[difference, " <="], line, `${predicate.maximum}n`], 1),
+    ")",
+  ];
 }

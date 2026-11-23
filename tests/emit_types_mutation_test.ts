@@ -39,3 +39,37 @@ Deno.test("a schema type states the optionality of the decoded and encoded keys"
 > & { readonly "~type.make.in": Text; readonly "~type.optionality": "optional"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "no-default" });`,
   );
 });
+
+const METADATA_SOURCE = `type Text = string
+type Row = { name: Text }
+type RowInput = { name?: Text }
+type Plain = Schema<Text>
+type MakeOnly = Schema<Row, Row, never, never, RowInput>
+type DefaultOnly = SchemaConstructorDefault<Text>
+`;
+
+Deno.test("hasSchemaMetadata emits metadata for make-input-only and default-only schemas, and omits it for plain schemas", () => {
+  const text = emittedText(METADATA_SOURCE);
+  assertStringIncludes(
+    text,
+    "type Plain = Schema.Codec<Text, Text, never, never>;",
+  );
+  assertStringIncludes(
+    text,
+    `type MakeOnly = (Schema.Codec<
+  Row,
+  Row,
+  never,
+  never
+> & { readonly "~type.make.in": RowInput; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "no-default" });`,
+  );
+  assertStringIncludes(
+    text,
+    `type DefaultOnly = (Schema.Codec<
+  Text,
+  Text,
+  never,
+  never
+> & { readonly "~type.make.in": Text; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "with-default" });`,
+  );
+});

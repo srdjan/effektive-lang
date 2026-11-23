@@ -3,7 +3,18 @@ import { emptySet, setFrom } from "../runtime.ts";
 // shapes only: they do not traverse arbitrary host objects or deferred values.
 import type { Field, Type, TypeDecl } from "../ir.ts";
 import { isDeferredKind } from "../type_kinds.ts";
-import { type Doc, hard } from "./doc.ts";
+import {
+  braces,
+  bracketed,
+  callWith,
+  type Doc,
+  group,
+  hard,
+  indent,
+  join,
+  line,
+} from "./doc.ts";
+import { callArguments, emitted, plainEmitted, PREC } from "./emitted.ts";
 import type { ExprScope, TypeLookup } from "./module_state.ts";
 type FieldName = Field["name"];
 type FieldCheck = boolean;
@@ -76,43 +87,81 @@ function adapterBody(
   scope: ExprScope,
   type: Type,
   direction: "decoded" | "encoded" | "make",
-): string {
-  function apply(child: Type, value: string): string {
+): Doc[] {
+  function apply(child: Type, value: Doc): Doc {
     return needsFieldAdapter(scope, child)
-      ? `${scope.fieldAdapter(child, direction)}(${value})`
+      ? callWith(scope.fieldAdapter(child, direction), value)
       : value;
   }
   if (type.kind === "named") {
     const d = scope.typeLevelDeclaration(type.id);
     if (d?.kind === "type") {
-      return `return ${apply(definitionType(d), "value")};`;
+      return [["return ", apply(definitionType(d), "value"), ";"]];
     }
     // Any other named type keeps its value. Compiler-derived error schemas are
     // nominal identity schemas: never clone their instances, because class
     // validation and recovery rely on that identity.
-    return "return value;";
+    return ["return value;"];
   }
   if (type.kind === "option") {
     const option = scope.effect("Option");
-    return `return ${option}.isOption(value) ? ${option}.map(value, item => ${
-      apply(type.element, "item")
-    }) : value;`;
+    return [group(
+      [
+        `return ${option}.isOption(value)`,
+        indent([
+          line,
+          `? ${option}.map(value, (item) => `,
+          apply(type.element, "item"),
+          ")",
+          line,
+          ": value;",
+        ]),
+      ],
+      undefined,
+      undefined,
+    )];
   }
   if (type.kind === "array") {
-    return `return globalThis.Array.isArray(value) ? value.map(item => ${
-      apply(type.element, "item")
-    }) : value;`;
+    return [group(
+      [
+        "return globalThis.Array.isArray(value)",
+        indent([
+          line,
+          "? value.map((item) => ",
+          apply(type.element, "item"),
+          ")",
+          line,
+          ": value;",
+        ]),
+      ],
+      undefined,
+      undefined,
+    )];
   }
   if (type.kind === "tuple") {
-    return `return globalThis.Array.isArray(value) ? value.map((item, index) => { switch (index) { ${
-      type.elements.map((t, i) => `case ${i}: return ${apply(t, "item")};`)
-        .join(" ")
-    } default: return item; } }) : value;`;
+    const cases: Doc[] = [
+      ...type.elements.map((t, i) => [
+        `case ${i}:`,
+        indent([hard, "return ", apply(t, "item"), ";"]),
+      ]),
+      ["default:", indent([hard, "return item;"])],
+    ];
+    return [[
+      "return globalThis.Array.isArray(value)",
+      indent([
+        hard,
+        "? value.map((item, index) => ",
+        braces([["switch (index) ", braces(cases)]]),
+        ")",
+        hard,
+        ": value;",
+      ]),
+    ]];
   }
   if (type.kind === "union") {
     // Discriminated records select their declared branch; other members adapt
     // only their own fields, so sequential adaptation preserves unrelated data.
-    const branches = type.members.map((member) => {
+    const branches = type.members.map((member): Doc | undefined => {
       const resolved = scope.resolve(member);
       const tag = resolved.kind === "record"
         ? resolved.fields.find((f) => f.type.kind === "literal")
@@ -120,92 +169,207 @@ function adapterBody(
       if (tag?.type.kind !== "literal") {
         return undefined;
       }
-      return `if (typeof value === "object" && value !== null && globalThis.Reflect.get(value, ${
-        JSON.stringify(tag.name)
-      }) === ${JSON.stringify(tag.type.value)}) return ${
-        apply(member, "value")
-      };`;
+      const tagTest: Doc = group(
+        [
+          `globalThis.Reflect.get(value, ${JSON.stringify(tag.name)}) ===`,
+          indent([line, JSON.stringify(tag.type.value)]),
+        ],
+        undefined,
+        undefined,
+      );
+      return [
+        "if (",
+        indent([
+          hard,
+          'typeof value === "object" && value !== null &&',
+          hard,
+          tagTest,
+        ]),
+        hard,
+        ") return ",
+        apply(member, "value"),
+        ";",
+      ];
     });
-    return branches.every((b) => b !== undefined)
-      ? `${branches.join("\n")}\nreturn value;`
-      : `return ${type.members.reduce((v, t) => apply(t, v), "value")};`;
+    const definedBranches = branches.filter((b): b is Doc => b !== undefined);
+    if (definedBranches.length === branches.length) {
+      return [...definedBranches, "return value;"];
+    }
+    return [[
+      "return ",
+      type.members.reduce<Doc>((v, t) => apply(t, v), "value"),
+      ";",
+    ]];
   }
   if (type.kind !== "record") {
-    return "return value;";
+    return ["return value;"];
   }
   const record = scope.fieldHelper("record");
-  const transformations = type.fields.filter((f) =>
+  const transformations: Doc[] = type.fields.filter((f) =>
     needsFieldAdapter(scope, f.type)
   )
     .map((f) => {
       const key = JSON.stringify(f.name);
-      return `if (globalThis.Object.hasOwn(out, ${key})) globalThis.Object.defineProperty(out, ${key}, { value: ${
-        apply(f.type, `out[${key}]`)
-      }, enumerable: true, configurable: true, writable: true });`;
+      const descriptor = emitted(
+        braces([
+          ["value: ", apply(f.type, `out[${key}]`), ","],
+          "enumerable: true,",
+          "configurable: true,",
+          "writable: true,",
+        ]),
+        PREC.member,
+        { huggable: true },
+      );
+      return [
+        `if (globalThis.Object.hasOwn(out, ${key})) `,
+        braces([[
+          "globalThis.Object.defineProperty",
+          callArguments([
+            plainEmitted("out"),
+            plainEmitted(key),
+            descriptor,
+          ]),
+          ";",
+        ]]),
+      ];
     });
-  return `if (typeof value !== "object" || value === null || globalThis.Array.isArray(value)) return value;
-const out = ${record}<{ [key: string]: unknown }>(value);
-${transformations.join("\n")}
-return out;`;
+  return [
+    [
+      "if (",
+      indent([
+        hard,
+        'typeof value !== "object" || value === null ||',
+        hard,
+        "globalThis.Array.isArray(value)",
+      ]),
+      hard,
+      ") return value;",
+    ],
+    `const out = ${record}<{ [key: string]: unknown }>(value);`,
+    ...transformations,
+    "return out;",
+  ];
 }
 /** Emit only the helpers requested by this module, allocating dependencies first. */
 export function fieldHelperDeclarations(scope: ExprScope): Doc[] {
-  const adapters: string[] = [];
+  const adapters: Doc[] = [];
   for (const adapter of scope.fieldAdapters()) {
     const name = adapter.name;
     const type = adapter.type;
     const direction = adapter.direction;
-    adapters[adapters.length] = `function ${name}(value: unknown): unknown {\n${
-      adapterBody(scope, type, direction)
-    }\n}`;
+    adapters[adapters.length] = [
+      `function ${name}(value: unknown): unknown `,
+      braces(adapterBody(scope, type, direction)),
+    ];
   }
   const optional = scope.fieldHelpers.get("optionalField");
   const presence = optional === undefined
     ? scope.fieldHelpers.get("suppliedFields")
     : scope.fieldHelper("suppliedFields");
-  const helpers: string[] = [];
+  const helpers: Doc[] = [];
   if (presence !== undefined) {
-    helpers[helpers.length] =
-      `const ${presence} = globalThis.Symbol.for("effektive/source-fields");`;
+    helpers[helpers.length] = [
+      `const ${presence} = `,
+      callWith("globalThis.Symbol.for", '"effektive/source-fields"'),
+      ";",
+    ];
   }
   const untagged = scope.fieldHelpers.get("untagged");
   if (untagged !== undefined) {
-    helpers[helpers.length] =
-      `// A data value carries \`_tag\`. The copy leaves it out and has no prototype.
-const ${untagged} = <T>(value: object): T =>
-  globalThis.Object.assign(
-    globalThis.Object.create(null),
-    globalThis.Object.fromEntries(
-      globalThis.Object.entries(value).filter(([key]) => key !== "_tag"),
-    ),
-  );`;
+    helpers[helpers.length] = join(hard, [
+      "// A data value carries `_tag`. The copy leaves it out and has no prototype.",
+      [
+        `const ${untagged} = <T>(value: object): T =>`,
+        indent([
+          hard,
+          "globalThis.Object.assign(",
+          indent([
+            hard,
+            "globalThis.Object.create(null),",
+            hard,
+            "globalThis.Object.fromEntries(",
+            indent([
+              hard,
+              'globalThis.Object.entries(value).filter(([key]) => key !== "_tag"),',
+            ]),
+            hard,
+            "),",
+          ]),
+          hard,
+          ");",
+        ]),
+      ],
+    ]);
   }
   const record = scope.fieldHelpers.get("record");
   if (record !== undefined) {
-    helpers[helpers.length] =
-      `// Source checking establishes T; this boundary supplies JavaScript own-field semantics.
-const ${record} = <T>(value: unknown, adapt?: (value: unknown) => unknown): T => {
-let output: unknown;
-if (adapt !== undefined) output = adapt(value);
-else {
-  const descriptors = globalThis.Object.getOwnPropertyDescriptors(value);
-  for (const key of globalThis.Reflect.ownKeys(descriptors)) globalThis.Reflect.get(descriptors, key).configurable = true;
-  output = globalThis.Object.defineProperties(globalThis.Object.create(null), descriptors);
-}
-return output as T;
-};`;
+    helpers[helpers.length] = join(hard, [
+      "// Source checking establishes T; this boundary supplies JavaScript own-field semantics.",
+      [
+        `const ${record} = <T>`,
+        bracketed(
+          "(",
+          ")",
+          ["value: unknown", "adapt?: (value: unknown) => unknown"],
+          false,
+        ),
+        ": T => ",
+        braces([
+          "let output: unknown;",
+          "if (adapt !== undefined) output = adapt(value);",
+          [
+            "else ",
+            braces([
+              "const descriptors = globalThis.Object.getOwnPropertyDescriptors(value);",
+              [
+                "for (const key of globalThis.Reflect.ownKeys(descriptors)) ",
+                braces([
+                  "globalThis.Reflect.get(descriptors, key).configurable = true;",
+                ]),
+              ],
+              [
+                "output = globalThis.Object.defineProperties(",
+                indent([
+                  hard,
+                  "globalThis.Object.create(null),",
+                  hard,
+                  "descriptors,",
+                ]),
+                hard,
+                ");",
+              ],
+            ]),
+          ],
+          "return output as T;",
+        ]),
+        ";",
+      ],
+    ]);
   }
   if (optional !== undefined) {
     const option = scope.effect("Option");
-    helpers[helpers.length] =
-      `const ${optional} = <T>(value: object, key: string): ${option}.Option<T> => {
-const supplied: unknown = globalThis.Reflect.get(value, ${presence});
-return globalThis.Object.hasOwn(value, key) && (!(supplied instanceof globalThis.Set) || supplied.has(key)) ? ${option}.some<T>(globalThis.Reflect.get(value, key)) : ${option}.none();
-};`;
+    helpers[helpers.length] = [
+      `const ${optional} = <T>`,
+      bracketed("(", ")", ["value: object", "key: string"], false),
+      `: ${option}.Option<T> => `,
+      braces([
+        `const supplied: unknown = globalThis.Reflect.get(value, ${presence});`,
+        [
+          "return globalThis.Object.hasOwn(value, key) &&",
+          indent(indent([
+            hard,
+            "(!(supplied instanceof globalThis.Set) || supplied.has(key))",
+          ])),
+          indent([
+            hard,
+            `? ${option}.some<T>(globalThis.Reflect.get(value, key))`,
+            hard,
+            `: ${option}.none();`,
+          ]),
+        ],
+      ]),
+      ";",
+    ];
   }
-  // Fixed helper bodies stay inside the Doc renderer, which owns source spans;
-  // the emitter has no runtime formatter dependency.
-  return [...helpers, ...adapters].map((text) =>
-    text.split("\n").flatMap((line, i) => i === 0 ? [line] : [hard, line])
-  );
+  return [...helpers, ...adapters];
 }

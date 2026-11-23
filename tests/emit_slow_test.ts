@@ -147,3 +147,129 @@ Deno.test("the emitted forms are a fixed point of deno fmt", async () => {
     );
   });
 });
+
+Deno.test("refined types, checked entries, and sensitive-field helpers are a fixed point of deno fmt", async () => {
+  await withTemporary(async (dir) => {
+    Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
+    Deno.writeTextFileSync(
+      `${dir}/refined.eff`,
+      `export type Pos = int where n => n > 0
+export type Sym = int where n => n >= -5 && n <= 5
+export type Outer = int where n => n <= 0 || n >= 10
+export type Pair = string where s => len(s) === 2
+export type Tiny = { n: int } where t => t.n > 0
+export type Medium = { a: int, b: int } where m => m.a > 0 && m.b > 0
+export type Window = { name: string, low: int, high: int } where w =>
+  len(w.name) > 0 && w.high - w.low >= 1
+export type Wide = {
+  veryLongFieldNameOne: int,
+  veryLongFieldNameTwo: int,
+  alpha: int,
+  beta: int,
+} where w =>
+  w.veryLongFieldNameOne - w.veryLongFieldNameTwo <= 1000000 &&
+    w.alpha > 0 && w.beta > 0
+export type Domain = Tiny | Medium | Window | Wide
+export type LongRefinedTypeNameForTestingWrappingBehaviorInDeclarations = int where n => n > 0
+export type LongStringTypeNameForTestingExactWidthBoundaryHere12 = string where s => len(s) > 0
+`,
+    );
+    Deno.writeTextFileSync(
+      `${dir}/checked.eff`,
+      `type Text = string
+type Count = int
+type Pos = int where n => n > 0
+type HasToString = { toString?: Text }
+service Audit { note(n: Count): Count }
+const consume = (value: Count): Count => value
+const usePos = (value: Pos): Pos => value
+const readToString = (value: HasToString): Option<Text> => value.toString
+export const readPos = (x): Pos fails SchemaError => usePos(x)
+export const read = (input): Count fails SchemaError => consume(input.amount)
+export const pair = (first, second): Count fails SchemaError => {
+  consume(first.amount)
+  consume(second.amount)
+}
+export const effectfulBlock = (first, second): Count fails SchemaError with Audit.note => {
+  const a = Audit.note(consume(first.amount))
+  Audit.note(a + consume(second.amount))
+}
+export const mixed = (a: Count, input): Count fails SchemaError =>
+  a + consume(input.amount)
+export const readSensitive = (input): Option<Text> fails SchemaError =>
+  readToString(input)
+export const readDeep = (input): Count fails SchemaError =>
+  consume(input.nested.amount) + consume(input.nested.extra)
+export const many = (
+  firstParameterOne,
+  secondParameterTwo,
+  thirdParameterThree,
+  fourthParameterFour,
+): Count fails SchemaError =>
+  consume(firstParameterOne.amount) +
+    consume(secondParameterTwo.amount) +
+    consume(thirdParameterThree.amount) +
+    consume(fourthParameterFour.amount)
+`,
+    );
+    Deno.writeTextFileSync(
+      `${dir}/sensitive.eff`,
+      `type Text = string
+type Count = int
+export type Sensitive = { __proto__?: Text, toString?: Text }
+export type Wrapper = { inner: Sensitive, label: Text }
+export type OptBox = { item: Option<Sensitive> }
+export type ArrBox = { items: Sensitive[] }
+export type TupBox = { pair: [Count, Sensitive] }
+export type TaggedUnion = { kind: "a", toString?: Text } | { kind: "b", inner: Sensitive }
+export type PlainUnion = Sensitive | Count
+export type Pin = { id: Text }
+export type Twin = { id: Text }
+
+export const $record = (): Text => "collision"
+export const $optionalField = (): Text => "collision"
+export const $fields = (): Text => "collision"
+export const empty = (): Sensitive => ({})
+export const updated = (value: Sensitive): Sensitive => ({ ...value, __proto__: "next" })
+export const readOpt = (value: Sensitive): Option<Text> => value.toString
+export const widen = (pin: Pin): Twin => Twin(pin)
+
+const wrapperSchema: Schema<Wrapper> = schema()
+const optSchema: Schema<OptBox> = schema()
+const arrSchema: Schema<ArrBox> = schema()
+const tupSchema: Schema<TupBox> = schema()
+const taggedUnionSchema: Schema<TaggedUnion> = schema()
+const plainUnionSchema: Schema<PlainUnion> = schema()
+
+export const decodeWrapper = (input: unknown): Wrapper fails SchemaError =>
+  schemaDecode(wrapperSchema, input)
+export const decodeOpt = (input: unknown): OptBox fails SchemaError =>
+  schemaDecode(optSchema, input)
+export const decodeArr = (input: unknown): ArrBox fails SchemaError =>
+  schemaDecode(arrSchema, input)
+export const decodeTup = (input: unknown): TupBox fails SchemaError =>
+  schemaDecode(tupSchema, input)
+export const decodeTagged = (input: unknown): TaggedUnion fails SchemaError =>
+  schemaDecode(taggedUnionSchema, input)
+export const decodePlain = (input: unknown): PlainUnion fails SchemaError =>
+  schemaDecode(plainUnionSchema, input)
+`,
+    );
+    const generated = build(dir, [
+      "refined.eff",
+      "checked.eff",
+      "sensitive.eff",
+    ]);
+    assertEquals(
+      [...generated].sort(),
+      ["checked.ts", "refined.ts", "sensitive.ts"],
+    );
+    await check(dir, generated);
+    const run = await deno(dir, ["fmt", "--check", ...generated]);
+    assertEquals(run.code, 0, `deno fmt --check failed:\n${run.stderr}`);
+    assert(
+      run.stderr.includes("Checked 3 files"),
+      `deno fmt did not check the three files:\n${run.stderr}`,
+    );
+  });
+});

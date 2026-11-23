@@ -143,8 +143,10 @@ const boom: Declaration = {
   fields: [],
   span,
 };
-const ISRECORD =
-  'if (typeof value !== "object" || value === null || globalThis.Array.isArray(value)) return value;';
+const ISRECORD = `  if (
+    typeof value !== "object" || value === null ||
+    globalThis.Array.isArray(value)
+  ) return value;`;
 
 Deno.test("an adapter body follows the kind of its type", () => {
   const declarations = [hiddenDecl, boom];
@@ -153,49 +155,64 @@ Deno.test("an adapter body follows the kind of its type", () => {
       "a named type adapts its definition",
       hiddenRef,
       `function $fields(value: unknown): unknown {
-return $fields$1(value);
+  return $fields$1(value);
 }`,
     ],
     [
       "a named error keeps its value",
       { kind: "named", id: "error:main#Boom" },
       `function $fields(value: unknown): unknown {
-return value;
+  return value;
 }`,
     ],
     [
       "an unknown name keeps its value",
       named("Missing"),
       `function $fields(value: unknown): unknown {
-return value;
+  return value;
 }`,
     ],
     [
       "an option maps its element",
       { kind: "option", element: hiddenRef },
       `function $fields(value: unknown): unknown {
-return Option.isOption(value) ? Option.map(value, item => $fields$1(item)) : value;
+  return Option.isOption(value)
+    ? Option.map(value, (item) => $fields$1(item))
+    : value;
 }`,
     ],
     [
       "an array maps its element",
       { kind: "array", element: hiddenRef },
       `function $fields(value: unknown): unknown {
-return globalThis.Array.isArray(value) ? value.map(item => $fields$1(item)) : value;
+  return globalThis.Array.isArray(value)
+    ? value.map((item) => $fields$1(item))
+    : value;
 }`,
     ],
     [
       "a tuple switches on the index",
       { kind: "tuple", elements: [int, hiddenRef] },
       `function $fields(value: unknown): unknown {
-return globalThis.Array.isArray(value) ? value.map((item, index) => { switch (index) { case 0: return item; case 1: return $fields$1(item); default: return item; } }) : value;
+  return globalThis.Array.isArray(value)
+    ? value.map((item, index) => {
+      switch (index) {
+        case 0:
+          return item;
+        case 1:
+          return $fields$1(item);
+        default:
+          return item;
+      }
+    })
+    : value;
 }`,
     ],
     [
       "a leaf keeps its value",
       int,
       `function $fields(value: unknown): unknown {
-return value;
+  return value;
 }`,
     ],
     [
@@ -203,16 +220,23 @@ return value;
       record([field("a", hiddenRef), field("b", int)]),
       `function $fields(value: unknown): unknown {
 ${ISRECORD}
-const out = $record<{ [key: string]: unknown }>(value);
-if (globalThis.Object.hasOwn(out, "a")) globalThis.Object.defineProperty(out, "a", { value: $fields$1(out["a"]), enumerable: true, configurable: true, writable: true });
-return out;
+  const out = $record<{ [key: string]: unknown }>(value);
+  if (globalThis.Object.hasOwn(out, "a")) {
+    globalThis.Object.defineProperty(out, "a", {
+      value: $fields$1(out["a"]),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
+  return out;
 }`,
     ],
     [
       "a union with no tag adapts its members in sequence",
       { kind: "union", members: [hiddenRef, int] },
       `function $fields(value: unknown): unknown {
-return $fields$1(value);
+  return $fields$1(value);
 }`,
     ],
     [
@@ -225,9 +249,15 @@ return $fields$1(value);
         ],
       },
       `function $fields(value: unknown): unknown {
-if (typeof value === "object" && value !== null && globalThis.Reflect.get(value, "kind") === "a") return $fields$1(value);
-if (typeof value === "object" && value !== null && globalThis.Reflect.get(value, "kind") === "b") return $fields$2(value);
-return value;
+  if (
+    typeof value === "object" && value !== null &&
+    globalThis.Reflect.get(value, "kind") === "a"
+  ) return $fields$1(value);
+  if (
+    typeof value === "object" && value !== null &&
+    globalThis.Reflect.get(value, "kind") === "b"
+  ) return $fields$2(value);
+  return value;
 }`,
     ],
     [
@@ -240,7 +270,7 @@ return value;
         ],
       },
       `function $fields(value: unknown): unknown {
-return $fields$2($fields$1(value));
+  return $fields$2($fields$1(value));
 }`,
     ],
   ];

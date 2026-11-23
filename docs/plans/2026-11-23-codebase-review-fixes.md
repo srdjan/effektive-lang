@@ -46,7 +46,7 @@ Executors run on `flash` (cheaper model) with strict file ownership and no git c
 | `CRU5` | `3835b215` | `fmt`, `lint`, `check`, `test` (3502/0), `mutate` (0 stale) |
 | `CRU6` | `26eed33f` | `fmt`, `lint`, `check`, `test` (3521/0), `rules:unfired` (0), `mutate` (0 stale) |
 | `CRU7` | `ce4faae1` | `fmt`, `lint`, `check`, `test` (3536/0), `rules:unfired` (0), `mutate` (0 stale) |
-| `CRU8` | pending | |
+| `CRU8` | `e416cc1c` | `fmt`, `lint`, `check`, `test` (3544/0); unary `!` kept non-inferring per `tests/inferred_inputs_test.ts:114` |
 | `CRU9` | pending | |
 | `CRU10` | pending | |
 | `CRU11` | pending | |
