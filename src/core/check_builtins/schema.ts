@@ -651,14 +651,14 @@ function schemaUnionCall(c: SchemaContext, call: SchemaCall): NodeInfo {
       "`schemaUnion` takes a list literal of schemas without a spread",
       spread,
     );
-    const infos = elements.map((element) =>
-      c.expr(
-        kindOf(c.tree, element) === SyntaxKind.SpreadElement
-          ? c.kids(element)[0]
-          : element,
-        undefined,
-      )
-    );
+    const infos = elements.map((element) => {
+      const inner = kindOf(c.tree, element) === SyntaxKind.SpreadElement
+        ? c.kids(element)[0]
+        : element;
+      return inner === undefined
+        ? c.finish(element, c.table.error, PURE_EFFECTS)
+        : c.expr(inner, undefined);
+    });
     return c.finish(node, c.table.error, combine(infos));
   }
   c = c.fact(list, { kind: "list", shape: "tuple" });

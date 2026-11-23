@@ -4,7 +4,6 @@ import {
   bigInteger,
   emptyMap,
   emptySet,
-  indices,
   mapFrom,
   setFrom,
 } from "../runtime.ts";
@@ -32,6 +31,7 @@ import {
   members,
   ownsSealed,
   unfold,
+  unfoldTransparent,
 } from "./typing.ts";
 import { type Ctx, flag } from "./world_table.ts";
 
@@ -134,14 +134,15 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     if (states.length === 0) return validator;
     const known = setFrom<string>(locals.keys());
     function common(key: "aliases" | "branches"): Predicate[] {
-      return states[0][key].filter((fact) =>
-        withinScope(fact, known) &&
-        states.every((state) =>
-          state[key].some((other) =>
-            JSON.stringify(other) === JSON.stringify(fact)
-          )
-        )
+      const rest = states.slice(1).map((state) =>
+        setFrom(state[key].map((predicate) => JSON.stringify(predicate)))
       );
+      return states[0][key].filter((fact) => {
+        if (!withinScope(fact, known)) return false;
+        if (rest.length === 0) return true;
+        const serialized = JSON.stringify(fact);
+        return rest.every((present) => present.has(serialized));
+      });
     }
     aliases = common("aliases");
     branches = common("branches");
@@ -169,6 +170,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       }
     }
     aliases = aliases.filter((predicate) => !mentionsAny(predicate, ids));
+    branches = branches.filter((predicate) => !mentionsAny(predicate, ids));
     return validator;
   }
 
@@ -231,7 +233,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
   ): "not-required" | "handled" {
     const refined = refinedTarget(target);
     if (refined === undefined) return "not-required";
-    const found = unfoldTransparentType(ctx, source);
+    const found = unfoldTransparent(ctx.world.env, source);
     if (found.kind === "named") return "not-required";
     const base = identityBody(ctx.world.env, refined.id);
     if (base === undefined || !fits(ctx.world.env, found, base)) {
@@ -283,7 +285,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
   function refinedTarget(
     type: Type,
   ): { readonly id: TypeId; readonly predicate: Predicate } | undefined {
-    const current = unfoldTransparentType(ctx, type);
+    const current = unfoldTransparent(ctx.world.env, type);
     if (current.kind !== "named" || !current.id.startsWith("type:")) {
       return undefined;
     }
@@ -678,7 +680,7 @@ function typeAssumptionsAt(
 ): Predicate[] {
   if (seen.has(type)) return [];
   const nextSeen = setFrom(seen).add(type);
-  const current = unfoldTransparentType(ctx, type);
+  const current = unfoldTransparent(ctx.world.env, type);
   if (current.kind === "named") {
     if (current.id.startsWith("type:")) {
       const id: TypeId = `type:${current.id.slice("type:".length)}`;
@@ -738,21 +740,6 @@ function typeAssumptionsAt(
     return lower === undefined || upper === undefined ? [] : [lower, upper];
   }
   return [];
-}
-
-function unfoldTransparentType(ctx: Ctx, type: Type): Type {
-  let current = type;
-  let seen = emptySet<string>();
-  for (const _index of indices(MAX_DEPTH + 1)) {
-    if (current.kind !== "named") break;
-    if (ctx.world.env.identities.has(current.id)) break;
-    if (seen.has(current.id)) break;
-    const alias = ctx.world.env.aliases.get(current.id);
-    if (alias === undefined) break;
-    seen = seen.add(current.id);
-    current = alias;
-  }
-  return current;
 }
 
 function typeAtRequiredPath(
@@ -967,7 +954,7 @@ function canonicalPredicate(predicate: Predicate): Predicate {
       const canonical = canonicalPredicate(operand);
       return canonical.kind === "or" ? canonical.operands : [canonical];
     });
-    return { kind: "or", operands: operands.sort(compareJson) };
+    return { kind: "or", operands: sortByJson(operands) };
   }
   if (predicate.kind === "not") {
     return { kind: "not", operand: canonicalPredicate(predicate.operand) };
@@ -993,17 +980,23 @@ function canonicalAnd(predicates: readonly Predicate[]): Predicate {
   ) {
     return { kind: "constant", value: false };
   }
-  flat = flat.toSorted(compareJson);
+  flat = sortByJson(flat);
   if (flat.length === 0) return { kind: "constant", value: true };
   return flat.length === 1 ? flat[0] : { kind: "and", operands: flat };
 }
 
-function compareJson(left: Predicate, right: Predicate): number {
-  const a = JSON.stringify(left);
-  const b = JSON.stringify(right);
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
+function sortByJson(predicates: readonly Predicate[]): Predicate[] {
+  return predicates
+    .map((predicate): readonly [string, Predicate] => [
+      JSON.stringify(predicate),
+      predicate,
+    ])
+    .sort((left, right) => {
+      if (left[0] < right[0]) return -1;
+      if (left[0] > right[0]) return 1;
+      return 0;
+    })
+    .map((entry) => entry[1]);
 }
 
 function mentionsAny(predicate: Predicate, ids: readonly string[]): boolean {

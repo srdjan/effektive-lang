@@ -3,8 +3,8 @@
 import { AREA, type ValidationPath } from "../report.ts";
 import type { Expr } from "../../ir.ts";
 import { combine, EFFECT_ONLY, invocationOf } from "../sets.ts";
-import { asFunction, fits, unfold, UNIT } from "../typing.ts";
-import { flagCore, streamState, type ValidatorCore } from "./context.ts";
+import { asFunction, fits, unfold, UNIT, widenType } from "../typing.ts";
+import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult } from "../results.ts";
 
 export function refOperation(
@@ -19,7 +19,7 @@ export function refOperation(
     const value = c.check(e.value, `${path}.value`);
     return derivedResult({
       kind: "ref",
-      element: streamState(value.type),
+      element: widenType(c.env, value.type),
     }, combine([value, EFFECT_ONLY]));
   }
   const ref = c.check(e.ref, `${path}.ref`);

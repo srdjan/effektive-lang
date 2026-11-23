@@ -336,7 +336,7 @@ function containsDeferred(
   if (type.kind === "named") {
     const alias = env.aliases.get(type.id);
     if (alias === undefined || seen.has(type.id)) return false;
-    return containsDeferred(env, alias, setFrom([...seen, type.id]), depth + 1);
+    return containsDeferred(env, alias, setFrom(seen).add(type.id), depth + 1);
   }
   return typeChildren(type).some((c) =>
     containsDeferred(env, c.type, seen, depth + 1)
@@ -383,7 +383,7 @@ function containsOpaque(
     if (env.opaque.has(type.id)) return true;
     const alias = env.aliases.get(type.id);
     if (alias === undefined || seen.has(type.id)) return false;
-    return containsOpaque(env, alias, setFrom([...seen, type.id]), depth + 1);
+    return containsOpaque(env, alias, setFrom(seen).add(type.id), depth + 1);
   }
   return typeChildren(type).some((c) =>
     containsOpaque(env, c.type, seen, depth + 1)

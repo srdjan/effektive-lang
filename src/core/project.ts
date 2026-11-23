@@ -125,6 +125,8 @@ export type Project = {
   readonly graph: ReadonlyMap<string, readonly string[]>;
   /** Every module name, imported modules before their importers. */
   readonly order: readonly string[];
+  /** Module names that belong to an import cycle (including self-imports). */
+  readonly cyclic: ReadonlySet<string>;
   /** Configuration, loading, and linking diagnostics. Parse diagnostics are in the modules. */
   readonly diagnostics: readonly Diagnostic[];
 };
@@ -411,6 +413,7 @@ function loadModules(
 type GraphResult = {
   readonly graph: ReadonlyMap<string, readonly string[]>;
   readonly order: readonly string[];
+  readonly cyclic: ReadonlySet<string>;
   readonly diagnostics: readonly Diagnostic[];
 };
 
@@ -442,6 +445,7 @@ function linkModules(
     edges[edges.length] = indexes;
   }
   const order: string[] = [];
+  let cyclic = emptySet<string>();
   const diagnostics: Diagnostic[] = [];
   for (const indexes of stronglyConnectedComponents(names.length, edges)) {
     const component = indexes.map((i) => sorted[i]);
@@ -449,10 +453,18 @@ function linkModules(
       order[order.length] = moduleEntry[0];
     }
     if (isCycle(indexes, edges)) {
+      for (const moduleEntry of component) {
+        cyclic = cyclic.add(moduleEntry[0]);
+      }
       diagnostics[diagnostics.length] = cycleDiagnostic(component);
     }
   }
-  return { graph: graph, order: order, diagnostics: diagnostics };
+  return {
+    graph: graph,
+    order: order,
+    cyclic: cyclic,
+    diagnostics: diagnostics,
+  };
 }
 
 function cycleDiagnostic(
@@ -504,6 +516,7 @@ export function loadProject(
       modules: loader.modules,
       graph: linked.graph,
       order: linked.order,
+      cyclic: linked.cyclic,
       diagnostics: normalizeDiagnostics([
         ...configResult.value.diagnostics,
         ...loader.diagnostics,

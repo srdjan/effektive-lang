@@ -363,10 +363,7 @@ Deno.test("resource expressions retain scopes, data-only results, finalizer cont
   const cases: [string, string[][]][] = [
     [
       "using (job = job.read()) { 1 } finally {}",
-      [["unknown-name/001", "unknown name `job`"], [
-        "type-mismatch/010",
-        NOT_RECORD,
-      ]],
+      [["unknown-name/001", "unknown name `job`"]],
     ],
     [
       "using (job = Jobs.open()) { const local = 1; job.read() } finally { local }",

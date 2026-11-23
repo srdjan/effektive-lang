@@ -25,6 +25,12 @@ const OPAQUE_ARROW_HOSTS: readonly NodeFact["kind"][] = [
   "make-ref",
   "set-ref",
   "schema",
+  "map-effect",
+  "unfold",
+  "sink-for-each",
+  "map-stream",
+  "layer",
+  "retry-schedule",
 ];
 
 /**

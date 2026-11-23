@@ -310,7 +310,7 @@ function bufferStreamCall(
   node: NodeId,
   args: readonly Arg[],
 ): NodeInfo {
-  const stream = streamArg(c, "bufferStream", args[0]).info;
+  const stream = streamArg(c, "bufferStream", args[0]);
   const option = literalIntegerOption(c, args[1], {
     key: "capacity",
     minimum: 1,
@@ -319,7 +319,10 @@ function bufferStreamCall(
   });
   c = option.context;
   c = c.fact(node, { kind: "buffer-stream", capacity: option.value });
-  return c.finish(node, stream.type, combine([stream, option.info]));
+  const result = stream.source.kind === "stream"
+    ? stream.info.type
+    : c.table.error;
+  return c.finish(node, result, combine([stream.info, option.info]));
 }
 
 /**

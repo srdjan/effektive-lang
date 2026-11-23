@@ -10,8 +10,8 @@ import {
   QUIET,
   unionEffects,
 } from "../sets.ts";
-import { asFunction, fits, NEVER, unfold, UNIT } from "../typing.ts";
-import { flagCore, streamState, type ValidatorCore } from "./context.ts";
+import { asFunction, fits, NEVER, unfold, UNIT, widenType } from "../typing.ts";
+import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult } from "../results.ts";
 
 /** The Stream operators that map the elements, with the callback rule and the message. */
@@ -55,7 +55,7 @@ export function unfoldStream(
       e.next.span,
     );
   }
-  const state = streamState(seed.type);
+  const state = widenType(c.env, seed.type);
   if (
     fn === undefined || fn.parameters.length !== 1 ||
     !fits(c.env, state, fn.parameters[0])

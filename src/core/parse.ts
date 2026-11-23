@@ -1607,8 +1607,11 @@ function createParser(
         owner = parserEnd(SyntaxKind.SpreadField);
       } else if (k === TokenKind.Ident) {
         owner = parserBegin();
-        if (parserKinds[parserPos + 1] === TokenKind.Colon) {
+        if (
+          parserKinds[parserNextNonNewline(parserPos + 1)] === TokenKind.Colon
+        ) {
           owner = parserParseName("member");
+          owner = parserLeafNewlines();
           owner = parserTok();
           owner = parserSkipNl();
           owner = parserParseExpr();

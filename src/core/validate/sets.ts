@@ -6,6 +6,7 @@ import { setFrom } from "../runtime.ts";
 import type { CapabilityId, Effects, ErrorId, Execution } from "../ir.ts";
 
 export function sortedUnique<T extends string>(items: readonly T[]): T[] {
+  if (items.length <= 1) return [...items];
   return [...setFrom(items)].sort();
 }
 
@@ -13,6 +14,13 @@ export function isSubset(
   small: ValidationTexts,
   large: ValidationTexts,
 ): ValidationFlag {
+  if (small.length === 0) return true;
+  if (large.length === 0) return false;
+  if (small.length === 1) return large.includes(small[0]);
+  if (large.length === 1) {
+    const only = large[0];
+    return small.every((item) => item === only);
+  }
   const set = setFrom(large);
   return small.every((item) => set.has(item));
 }
@@ -34,6 +42,11 @@ export function minus<T extends string>(
   items: readonly T[],
   removed: ValidationTexts,
 ): T[] {
+  if (items.length === 0 || removed.length === 0) return [...items];
+  if (removed.length === 1) {
+    const only = removed[0];
+    return items.filter((item) => item !== only);
+  }
   const set = setFrom(removed);
   return items.filter((item) => !set.has(item));
 }

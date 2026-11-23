@@ -772,29 +772,6 @@ export function driveProject<D extends ModuleDecision>(
     blocked: blockedModules(analysis, modules, sorted),
   };
 }
-/** The modules that belong to an import cycle in the project graph. */
-function cyclicModules(
-  graph: ReadonlyMap<string, readonly string[]>,
-): ReadonlySet<string> {
-  const entries = [...graph.entries()];
-  const index = mapFrom(
-    entries.map((entry, i): readonly [string, number] => [entry[0], i]),
-  );
-  const edges = entries.map((entry) =>
-    entry[1].flatMap((target) => {
-      const at = index.get(target);
-      return at === undefined ? [] : [at];
-    })
-  );
-  let cyclic = emptySet<string>();
-  for (const component of stronglyConnectedComponents(entries.length, edges)) {
-    if (!isCycle(component, edges)) continue;
-    for (const member of component) {
-      cyclic = cyclic.add(entries[member][0]);
-    }
-  }
-  return cyclic;
-}
 /** The modules that cannot be lowered: those with a diagnostic or in an import cycle. */
 function blockedModules(
   analysis: Analysis,
@@ -806,7 +783,7 @@ function blockedModules(
     const source = diagnostic.span.source;
     named = named.set(source, (named.get(source) ?? 0) + 1);
   }
-  const cyclic = cyclicModules(analysis.project.graph);
+  const cyclic = analysis.project.cyclic;
   let blocked = emptyMap<string, number>();
   for (const binding of modules) {
     const name = binding[0];

@@ -106,6 +106,7 @@ import {
   unfold,
   unionOf,
   UNIT,
+  widenType,
 } from "./typing.ts";
 import { checkTypeIds } from "./type_checks.ts";
 import { type Ctx, flag } from "./world_table.ts";
@@ -169,23 +170,6 @@ const BODY_EFFECT_VERBS = {
 function isNullType(env: TypeEnv, type: Type): boolean {
   const unfolded = unfold(env, type);
   return unfolded.kind === "literal" && unfolded.value === null;
-}
-
-/** Widens literal types to their primitives, matching inferred function results. */
-function widenType(env: TypeEnv, type: Type): Type {
-  if (type.kind === "literal") {
-    if (type.value === null) return type;
-    if (typeof type.value === "string") return STRING;
-    if (typeof type.value === "boolean") return BOOLEAN;
-    return Number.isSafeInteger(type.value) ? INT : NUMBER;
-  }
-  if (
-    type.kind === "union" &&
-    type.members.some((member) => member.kind === "literal")
-  ) {
-    return unionOf(env, type.members.map((member) => widenType(env, member)));
-  }
-  return type;
 }
 
 type MatchLiteral = string | number | boolean | null;
@@ -1127,7 +1111,8 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (e.kind === "nominal") return nominal(e, path);
     if (e.kind === "some") {
       const v = check(e.value, `${path}.value`);
-      const target = e.type.kind === "option" ? e.type : undefined;
+      const unfolded = unfold(env, e.type);
+      const target = unfolded.kind === "option" ? unfolded : undefined;
       if (
         target !== undefined &&
         !accepts(e.value, v.type, target.element, `${path}.value`)
@@ -2451,9 +2436,18 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     );
   }
 
+  function isolateRefinements<T>(run: () => T): T {
+    const base = refinements.snapshot();
+    const result = run();
+    refinements = refinements.restore(base);
+    return result;
+  }
+
   function catchExpr(e: Extract<Expr, { kind: "catch" }>, path: string): Comp {
+    const base = refinements.snapshot();
     const body = check(e.body, `${path}.body`);
     ctx = branchFits(body, e.type, `${path}.body`, e.body, AREA.recovery);
+    refinements = refinements.restore(base);
     let handled = emptySet<string>();
     let seen = emptySet<string>();
     const outs: Out[] = [];
@@ -2492,6 +2486,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         handled = handled.add(h.error);
       }
       seen = seen.add(h.error);
+      refinements = refinements.restore(base);
       const out = withLocals((declare) => {
         ctx = declare(h.binding, `${at}.binding`, undefined, false);
         if (
@@ -2506,14 +2501,17 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
             h.binding.span,
           );
         }
-        return check(h.body, `${at}.body`);
+        const result = check(h.body, `${at}.body`);
+        ctx = branchFits(result, e.type, `${at}.body`, h.body, AREA.recovery);
+        return result;
       });
+      refinements = refinements.restore(base);
       outs[outs.length] = out;
-      ctx = branchFits(out, e.type, `${at}.body`, h.body, AREA.recovery);
     }
     const d = e.defect;
     if (d !== undefined) {
       const at = `${path}.defect`;
+      refinements = refinements.restore(base);
       const out = withLocals((declare) => {
         ctx = declare(d.binding, `${at}.binding`, undefined, false);
         if (!same(env, d.binding.type, DEFECT_RECORD)) {
@@ -2525,10 +2523,12 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
             d.binding.span,
           );
         }
-        return check(d.body, `${at}.body`);
+        const result = check(d.body, `${at}.body`);
+        ctx = branchFits(result, e.type, `${at}.body`, d.body, AREA.recovery);
+        return result;
       });
+      refinements = refinements.restore(base);
       outs[outs.length] = out;
-      ctx = branchFits(out, e.type, `${at}.body`, d.body, AREA.recovery);
     }
     const remaining: Active = {
       failures: minus(body.failures, [...handled]),
@@ -2733,6 +2733,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     add: add,
     accepts: accepts,
     check: check,
+    isolateRefinements: isolateRefinements,
     poison: poison,
     checkConcurrency: checkConcurrency,
     jobFunction: jobFunction,

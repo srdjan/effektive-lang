@@ -158,7 +158,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "failure-contract/001": {
     description:
-      "The body of a function with a written fails clause can fail with errors that the clause does not list. An exported function and a function with a binding type annotation have a written fails clause, empty when omitted.",
+      "The body of a function with a closed `fails` set can fail with errors that the set does not list. A written `fails` clause or a binding type annotation closes the failure set; an omitted clause on an export is inferred.",
   },
   "failure-contract/002": {
     description:

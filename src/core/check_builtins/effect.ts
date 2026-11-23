@@ -157,7 +157,7 @@ function retryCall(
   return c.finish(
     node,
     fn?.result ?? c.table.error,
-    combine([job, invocation, EFFECT_ONLY]),
+    combine([job, invocation, retry.info, EFFECT_ONLY]),
   );
 }
 

@@ -1135,7 +1135,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
         maxDepth = Math.max(savedMaxDepth, maxDepth);
         depthHit = savedDepthHit;
       } else {
-        memo = memo.set(key, depthHit ? -depth - 1 : -1);
+        memo = memo.set(key, depthHit ? -depth - 2 : -1);
         maxDepth = savedMaxDepth;
         depthHit = savedDepthHit || depthHit;
       }
@@ -1163,8 +1163,9 @@ function createTypeTable(state: TypeTableState): TypeTable {
       const key = `${s}:${t}:${lift ? 1 : 0}:${adopt ? 1 : 0}`;
       const cached = memo.get(key);
       if (cached !== undefined) {
-        if (cached < 0) {
-          if (depth >= -cached - 1) {
+        if (cached === -1) return false;
+        if (cached < -1) {
+          if (depth >= -cached - 2) {
             depthHit = true;
             return false;
           }

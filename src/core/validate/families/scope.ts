@@ -203,8 +203,10 @@ export function ensure(
   e: Extract<Expr, { kind: "ensure" }>,
   path: ValidationPath,
 ): Comp {
-  const body = c.check(e.body, `${path}.body`);
-  const finalizer = c.check(e.finalizer, `${path}.finalizer`);
+  const body = c.isolateRefinements(() => c.check(e.body, `${path}.body`));
+  const finalizer = c.isolateRefinements(() =>
+    c.check(e.finalizer, `${path}.finalizer`)
+  );
   const f = asFunction(c.env, finalizer.type);
   if (
     e.finalizer.kind !== "closure" || f === undefined ||

@@ -280,6 +280,7 @@ function operationRecord(
   ref: TypeRef,
   node: NodeId,
 ): ScopeContext {
+  if (c.isError(ref)) return c;
   const type = c.table.node(c.table.unfold(ref));
   if (
     type.kind !== "record" || type.fields.length === 0 ||

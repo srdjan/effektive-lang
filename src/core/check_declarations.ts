@@ -721,7 +721,13 @@ function createModuleChecker(
     if (!component.some((m) => m.kind === "tagged")) {
       return false;
     }
-    if (component.some((m) => m.kind !== "tagged" && m.kind !== "alias")) {
+    if (
+      !component.every((m) => {
+        if (m.kind !== "tagged" && m.kind !== "alias") return false;
+        const ref = table.taggedRecordOf(m.id) ?? table.aliasOf(m.id);
+        return ref !== undefined && dataOnly(table, ref, "schema", false);
+      })
+    ) {
       return false;
     }
     const roots = component.map((m): Type[] => {
@@ -1141,6 +1147,7 @@ function createModuleChecker(
     const found = table.function({
       execution: fn.ir.execution,
       parameters: parameters.map((p) => p.type.ref),
+      borrows: parameters.map((p) => p.borrow),
       checked: checkedInputFlags(
         { exported: exported, parameters: parameters },
         table,

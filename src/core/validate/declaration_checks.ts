@@ -19,6 +19,7 @@ import type {
   TypeDecl,
 } from "../ir.ts";
 import { checkRefinementDeclaration } from "./refinements.ts";
+import { unfold } from "./typing.ts";
 import { type Ctx, flag } from "./world_table.ts";
 import {
   checkDeclaredType,
@@ -79,7 +80,10 @@ export function checkServiceDecl(
       );
     }
     if (m.borrows !== undefined) {
-      if (m.borrows.length !== m.type.parameters.length) {
+      if (
+        m.borrows.length !== m.type.parameters.length ||
+        m.borrows.some((borrow) => typeof borrow !== "boolean")
+      ) {
         ctx = flag(
           ctx,
           AREA.types,
@@ -102,9 +106,12 @@ export function checkServiceDecl(
           );
         }
         const parameter = m.type.parameters[index];
+        const unfolded = parameter === undefined
+          ? undefined
+          : unfold(ctx.world.env, parameter);
         if (
-          parameter?.kind !== "named" ||
-          !isTrue(ctx.world.types.get(parameter.id)?.opaque)
+          unfolded?.kind !== "named" ||
+          !isTrue(ctx.world.types.get(unfolded.id)?.opaque)
         ) {
           ctx = flag(
             ctx,

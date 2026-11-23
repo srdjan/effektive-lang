@@ -2,7 +2,7 @@
 import type { NodeId } from "../syntax.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { isOrderable } from "../check_binary.ts";
-import { combine } from "../effect_set.ts";
+import { combine, EFFECT_ONLY } from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import type { TypeRef } from "../types.ts";
 import { functionTypeToIr } from "../type_ir.ts";
@@ -108,20 +108,26 @@ function allCall(
     }
     return member;
   });
-  const invocation = combine(effects.map((effect) => ({
-    failures: effect.failures,
-    requirements: effect.requirements,
-    mode: "effect" as const,
-  })));
+  const invocation = combine([
+    ...effects.map((effect) => ({
+      failures: effect.failures,
+      requirements: effect.requirements,
+      mode: "effect" as const,
+    })),
+    EFFECT_ONLY,
+  ]);
   const results = effects.map((effect) => effect.result);
-  let result = table.array(results[0]);
-  if (shape.kind === "tuple") result = table.tuple(results);
-  if (shape.kind === "record") {
+  let result: TypeRef;
+  if (shape.kind === "tuple") {
+    result = table.tuple(results);
+  } else if (shape.kind === "record") {
     result = table.record(shape.fields.map((field, index) => ({
       name: field.name,
       type: results[index],
       optional: false,
     })));
+  } else {
+    result = table.array(results[0]);
   }
   const specialized = table.function({
     execution: "effect",

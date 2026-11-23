@@ -1767,7 +1767,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     function spread(element: NodeId): boolean {
       return kindOf(tree, element) === SyntaxKind.SpreadElement;
     }
-    function spreadValue(element: NodeId): NodeId {
+    function spreadValue(element: NodeId): NodeId | undefined {
       return spread(element) ? children(element)[0] : element;
     }
     if (expected !== undefined && target?.kind === "tuple") {
@@ -1781,9 +1781,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           } is expected`,
           firstSpread,
         );
-        const infos = elements.map((element) =>
-          expr(spreadValue(element), undefined)
-        );
+        const infos = elements.map((element) => {
+          const inner = spreadValue(element);
+          return inner === undefined
+            ? errorInfo(element)
+            : expr(inner, undefined);
+        });
         return finish(node, expected, combine(infos));
       }
       if (elements.length !== target.elements.length) {
@@ -1827,6 +1830,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         return { info: info, element: info.type, spread: false };
       }
       const value = spreadValue(element);
+      if (value === undefined) {
+        return { info: errorInfo(element), element: table.error, spread: true };
+      }
       const info = expr(value, hint === undefined ? undefined : expected);
       const unfolded = table.unfold(info.type);
       const array = table.node(unfolded);
@@ -2429,12 +2435,14 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         : nameTextOf(tree, nameNode) ?? "";
       const target = nameNode === undefined ? undefined : targets.get(nameNode);
       let type: TypeRef;
+      let inferred = false;
       if (typeNode !== undefined) {
         type = lowerer.lower(typeNode).ref;
       } else if (context !== undefined && i < context.parameters.length) {
         type = context.parameters[i];
       } else {
         type = table.unknown;
+        inferred = true;
       }
       const id = target?.kind === "local" ? target.id : undefined;
       if (id !== undefined) bodyBuilder = bodyBuilder.recordLocal(id, type);
@@ -2442,7 +2450,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         id: id,
         name: name,
         type: type,
-        inferred: type === table.unknown,
+        inferred: inferred,
       };
     }
     const resultNode = header.result;
@@ -2852,8 +2860,16 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       kindOf(tree, k) === SyntaxKind.FinallyClause
     );
     if (bodyNode === undefined) return errorInfo(node);
+    const baseRefinements = refinements.snapshot();
     const errorsBefore = errorCount;
     const body = expr(bodyNode, expected);
+    if (
+      body.type !== expected &&
+      expected !== undefined && refinementBase(expected) !== undefined
+    ) {
+      checker = checkFit(bodyNode, body.type, expected, "the branch");
+    }
+    refinements = refinements.restore(baseRefinements);
     const bodyHadErrors = errorCount > errorsBefore;
     const handlers = catchNode === undefined
       ? []
@@ -2917,7 +2933,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           );
         }
       }
-      const handlerScope = refinements.snapshot();
+      refinements = refinements.restore(baseRefinements);
       if (isDefect && bindingNode !== undefined) {
         recordedBinding = outcomeParameter(
           bindingNode,
@@ -2945,11 +2961,18 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       );
       if (handlerBody === undefined) {
         handlerInfos[handlerInfos.length] = errorInfo(handler);
-        refinements = refinements.leaveScope(handlerScope);
+        refinements = refinements.restore(baseRefinements);
         continue;
       }
       const info = expr(handlerBody, expected);
-      refinements = refinements.leaveScope(handlerScope);
+      if (
+        (kindOf(tree, handlerBody) !== SyntaxKind.Block ||
+          info.type !== expected) &&
+        expected !== undefined && refinementBase(expected) !== undefined
+      ) {
+        checker = checkFit(handlerBody, info.type, expected, "the branch");
+      }
+      refinements = refinements.restore(baseRefinements);
       handlerInfos[handlerInfos.length] = finish(handler, info.type, info);
       branches[branches.length] = { node: handlerBody, type: info.type };
     }
@@ -2958,11 +2981,16 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       requirements: body.requirements,
       mode: body.mode,
     };
-    const type = joinResults(branches, expected);
+    const type =
+      expected !== undefined && refinementBase(expected) !== undefined
+        ? expected
+        : joinResults(branches, expected);
     const protectedPart = combine([remaining, ...handlerInfos, EFFECT_ONLY]);
+    refinements = refinements.restore(baseRefinements);
     const finalizer = finallyNode === undefined
       ? []
       : [finallyClause(finallyNode, type, protectedPart)];
+    refinements = refinements.restore(baseRefinements);
     return finish(node, type, combine([protectedPart, ...finalizer]));
   }
 

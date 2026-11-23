@@ -446,9 +446,10 @@ export function Program(root: ProgramRoot | undefined): Program {
             diagnosticsBySource.get(info.path) ?? [],
             reached.map((other) => [other, signatures.get(other) ?? null]),
           ]),
-          lowerKey: JSON.stringify(
+          lowerKey: JSON.stringify([
+            project.cyclic.has(name),
             reached.map((other) => [other, payloads.get(other) ?? null]),
-          ),
+          ]),
         };
         const entry = entries.get(name);
         if (

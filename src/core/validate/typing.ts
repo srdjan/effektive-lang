@@ -96,7 +96,7 @@ function namedBody(env: TypeEnv, id: string): Type | undefined {
 }
 
 /** Follows transparent aliases and stops at an alias with identity. */
-function unfoldTransparent(env: TypeEnv, type: Type): Type {
+export function unfoldTransparent(env: TypeEnv, type: Type): Type {
   return follow(env, type, true);
 }
 
@@ -107,11 +107,15 @@ export function unfold(env: TypeEnv, type: Type): Type {
 
 function follow(env: TypeEnv, type: Type, stopAtIdentity: boolean): Type {
   let current = type;
+  let seen = emptySet<string>();
   for (const _index of indices(MAX_DEPTH)) {
     if (current.kind !== "named") return current;
+    if (env.opaque.has(current.id)) return current;
     if (stopAtIdentity && env.identities.has(current.id)) return current;
+    if (seen.has(current.id)) return current;
     const alias = env.aliases.get(current.id);
     if (alias === undefined) return current;
+    seen = seen.add(current.id);
     current = alias;
   }
   return current;
@@ -173,6 +177,7 @@ function dataOnlySeen(
   if (value.kind === "tuple") return value.elements.every(nested);
   if (value.kind === "union") return value.members.every(nested);
   if (value.kind !== "named") return false;
+  if (env.opaque.has(value.id)) return false;
   if (rejects.reserved && isReservedError(value.id)) return false;
   const errorFields = env.errors.get(value.id);
   const base = env.taggedRecords.get(value.id) ??
@@ -291,8 +296,9 @@ function createDepthMemo(): DepthMemo {
     }
     const cached = memo.get(key);
     if (cached === undefined) return undefined;
-    if (cached < 0) {
-      if (depth >= -cached - 1) {
+    if (cached === -1) return false;
+    if (cached < -1) {
+      if (depth >= -cached - 2) {
         depthHit = true;
         return false;
       }
@@ -323,7 +329,7 @@ function createDepthMemo(): DepthMemo {
       maxDepth = Math.max(frame.maxDepth, maxDepth);
       depthHit = frame.depthHit;
     } else {
-      memo = memo.set(key, depthHit ? -depth - 1 : -1);
+      memo = memo.set(key, depthHit ? -depth - 2 : -1);
       maxDepth = frame.maxDepth;
       depthHit = frame.depthHit || depthHit;
     }
@@ -1181,6 +1187,23 @@ export function unionOf(env: TypeEnv, types: readonly Type[]): Type {
   }
   if (kept.length === 0) return NEVER;
   return kept.length === 1 ? kept[0] : { kind: "union", members: kept };
+}
+
+/** Widens literal types to their primitives, matching inferred function results and mutable state. */
+export function widenType(env: TypeEnv, type: Type): Type {
+  if (type.kind === "literal") {
+    if (type.value === null) return type;
+    if (typeof type.value === "string") return STRING;
+    if (typeof type.value === "boolean") return BOOLEAN;
+    return Number.isSafeInteger(type.value) ? INT : NUMBER;
+  }
+  if (
+    type.kind === "union" &&
+    type.members.some((member) => member.kind === "literal")
+  ) {
+    return unionOf(env, type.members.map((member) => widenType(env, member)));
+  }
+  return type;
 }
 
 /** The fields of a record type, or of a named error or data type. */

@@ -208,15 +208,15 @@ function atCall(
   } else {
     c = c.checkFit(index.node, indexInfo.type, table.int, "the argument");
   }
-  const element = unfoldedNode.kind === "array"
-    ? unfoldedNode.element
-    : table.int;
+  if (parameter === undefined || unfoldedNode.kind !== "array") {
+    return c.finish(node, table.error, combine([arrayInfo, indexInfo]));
+  }
   return instanceCall(
     c,
     node,
     "at",
-    [parameter ?? table.array(table.int), table.int],
-    table.option(element),
+    [parameter, table.int],
+    table.option(unfoldedNode.element),
     [arrayInfo, indexInfo],
   );
 }
