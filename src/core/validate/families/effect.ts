@@ -156,6 +156,14 @@ export function log(
         `log needs a record of fields, found ${show(fields.type)}`,
         e.fields.span,
       );
+    } else if (e.fields.kind !== "record") {
+      c = flagCore(
+        c,
+        AREA.types,
+        `${path}.fields`,
+        "log needs a record literal of fields",
+        e.fields.span,
+      );
     } else {
       for (const field of record.fields) {
         if (!dataOnly(c.env, field.type, "value")) {

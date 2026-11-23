@@ -15,6 +15,7 @@ import type {
   ModuleIR,
   ServiceDecl,
   Span,
+  Type,
   TypeDecl,
 } from "../ir.ts";
 import { checkRefinementDeclaration } from "./refinements.ts";
@@ -23,6 +24,8 @@ import {
   checkDeclaredType,
   checkDeferredFields,
   checkFieldNames,
+  checkFunctionDeclaredType,
+  checkOpaqueFields,
 } from "./type_checks.ts";
 
 const KIND_PREFIX = {
@@ -117,6 +120,16 @@ export function checkServiceDecl(
   return ctx;
 }
 
+/** True when a type body carries its own nominal identity (everything except bare names and non-literal unions). */
+function hasIdentity(body: Type): boolean {
+  if (body.kind === "named") return false;
+  if (body.kind === "union") {
+    return body.members.length > 0 &&
+      body.members.every((member) => member.kind === "literal");
+  }
+  return true;
+}
+
 export function checkTypeDecl(
   ctx: Ctx,
   d: TypeDecl,
@@ -161,6 +174,15 @@ export function checkTypeDecl(
       d.span,
     );
   }
+  if (hasProperty(d, "opaque") && !isTrue(d.opaque)) {
+    ctx = flag(
+      ctx,
+      AREA.types,
+      `${path}.opaque`,
+      "opaque must be absent or true",
+      d.span,
+    );
+  }
   if (isTrue(d.opaque) && !d.span.source.endsWith(".effi")) {
     ctx = flag(
       ctx,
@@ -181,6 +203,32 @@ export function checkTypeDecl(
       AREA.types,
       `${path}.definition`,
       "an opaque type needs an unknown nominal base",
+      d.span,
+    );
+  }
+  if (
+    d.definition.kind === "alias" &&
+    d.definition.type.kind !== "primitive" &&
+    hasIdentity(d.definition.type)
+  ) {
+    ctx = flag(
+      ctx,
+      AREA.types,
+      `${path}.definition`,
+      "a transparent alias cannot wrap a body with identity",
+      d.span,
+    );
+  }
+  if (
+    d.definition.kind === "nominal" &&
+    (isTrue(sealed) || d.predicate !== undefined) &&
+    !hasIdentity(d.definition.base)
+  ) {
+    ctx = flag(
+      ctx,
+      AREA.types,
+      `${path}.definition`,
+      "a sealed or refined nominal definition needs a body with identity",
       d.span,
     );
   }
@@ -226,6 +274,7 @@ function checkDeclarationFields(
   }
   ctx = checkFieldNames(ctx, fields, at, span);
   ctx = checkDeferredFields(ctx, fields, at, span);
+  ctx = checkOpaqueFields(ctx, fields, at, span);
   for (const entry of fields.entries()) {
     const f = entry[1];
     const i = entry[0];
@@ -273,7 +322,11 @@ export function checkDeclarationHeaders(ctx: Ctx, ir: ModuleIR): Report {
     else if (d.kind === "error") ctx = checkErrorDecl(ctx, d, path);
     else if (d.kind === "service") {
       ctx = checkServiceDecl(ctx, d, path, seenMethods);
-    } else ctx = checkDeclaredType(ctx, d.type, `${path}.type`, d.span);
+    } else if (d.kind === "function") {
+      ctx = checkFunctionDeclaredType(ctx, d.type, `${path}.type`, d.span);
+    } else {
+      ctx = checkDeclaredType(ctx, d.type, `${path}.type`, d.span);
+    }
   }
   const declared = setFrom(ir.declarations.map((d) => d.id));
   let exported = emptySet<string>();

@@ -388,15 +388,6 @@
   },
   {
     "file": "src/core/validate/expr.ts",
-    "declaration": "createBodyValidator.pattern",
-    "offset": 4717,
-    "text": "return false;",
-    "operator": "boolean-return",
-    "class": "equivalent",
-    "reason": "The callback runs only in the branch where records is true, that is, where ms.every(m => m.kind === \"record\") holds. No member has a kind other than record there, so the guard m.kind !== \"record\" never fires and its return value is never read."
-  },
-  {
-    "file": "src/core/validate/expr.ts",
     "declaration": "createBodyValidator.binary",
     "offset": 3853,
     "text": "isNumericClass(env, l) && isNumericClass(env, r)",

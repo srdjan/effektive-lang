@@ -12,6 +12,13 @@ import type { ModuleIR, Span } from "../ir.ts";
 import { isRecord } from "./guards.ts";
 import { AREA, moduleSpan, type Report } from "./report.ts";
 
+/**
+ * The nesting bound for the serialization walk. Above the 1536-level type depth
+ * bound (plus declaration/field wrappers), deep forged IR gets a serialization
+ * finding instead of overflowing the JavaScript call stack.
+ */
+const MAX_WALK_DEPTH = 2048;
+
 function isSortedUnique(items: readonly unknown[]): boolean {
   let previous: string | undefined;
   for (const item of items) {
@@ -46,6 +53,14 @@ export function checkSerialization(
       `expected the format light-functional-ir version 10, recorded ${
         String(ir.format)
       } version ${String(ir.version)}`,
+      fallback,
+    );
+  }
+  if (!isSortedUnique(ir.sources)) {
+    report = report.add(
+      AREA.serialization,
+      "sources",
+      `sources must be sorted and unique, recorded [${ir.sources.join(", ")}]`,
       fallback,
     );
   }
@@ -111,7 +126,16 @@ export function checkSerialization(
     path: string,
     payload: boolean,
     current: Span,
+    depth: number,
   ): Report {
+    if (depth > MAX_WALK_DEPTH) {
+      return currentReport.add(
+        AREA.serialization,
+        path,
+        `IR nesting exceeds ${MAX_WALK_DEPTH} levels`,
+        current,
+      );
+    }
     if (typeof value === "number") {
       if (!Number.isFinite(value)) {
         return currentReport.add(
@@ -133,6 +157,7 @@ export function checkSerialization(
           `${path}[${i}]`,
           payload,
           current,
+          depth + 1,
         );
       }
       return currentReport;
@@ -176,9 +201,10 @@ export function checkSerialization(
         at,
         payload || (path === "" && key === "imports"),
         here,
+        depth + 1,
       );
     }
     return currentReport;
   }
-  return walk(report, ir, "", false, fallback);
+  return walk(report, ir, "", false, fallback, 0);
 }

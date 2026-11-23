@@ -11,7 +11,13 @@
 // The equations come from the spec, "Equations and validation".
 
 import { flagAt, isTrue } from "./guards.ts";
-import { deleteMapEntry, emptyMap, emptySet, setFrom } from "../runtime.ts";
+import {
+  deleteMapEntry,
+  emptyMap,
+  emptySet,
+  hasProperty,
+  setFrom,
+} from "../runtime.ts";
 import { panic } from "../source.ts";
 import {
   type BuiltinCallName,
@@ -164,6 +170,340 @@ const BODY_EFFECT_VERBS = {
 function isNullType(env: TypeEnv, type: Type): boolean {
   const unfolded = unfold(env, type);
   return unfolded.kind === "literal" && unfolded.value === null;
+}
+
+/** Widens literal types to their primitives, matching inferred function results. */
+function widenType(env: TypeEnv, type: Type): Type {
+  if (type.kind === "literal") {
+    if (type.value === null) return type;
+    if (typeof type.value === "string") return STRING;
+    if (typeof type.value === "boolean") return BOOLEAN;
+    return Number.isSafeInteger(type.value) ? INT : NUMBER;
+  }
+  if (
+    type.kind === "union" &&
+    type.members.some((member) => member.kind === "literal")
+  ) {
+    return unionOf(env, type.members.map((member) => widenType(env, member)));
+  }
+  return type;
+}
+
+type MatchLiteral = string | number | boolean | null;
+
+type TaggedMatchMember = {
+  readonly record: Extract<Type, { readonly kind: "record" }>;
+  readonly literals: ReadonlyMap<string, readonly MatchLiteral[]>;
+};
+
+type MatchDomain =
+  | { readonly kind: "option"; readonly element: Type }
+  | { readonly kind: "nominal"; readonly ids: readonly string[] }
+  | { readonly kind: "mixed" }
+  | { readonly kind: "tagged"; readonly members: readonly TaggedMatchMember[] }
+  | { readonly kind: "literals"; readonly values: readonly MatchLiteral[] }
+  | { readonly kind: "nullable"; readonly rest: Type }
+  | {
+    readonly kind: "open";
+    readonly primitive: "string" | "int" | "number";
+    readonly closedUnit?: "duration" | "instant";
+  }
+  | { readonly kind: "cycle" }
+  | { readonly kind: "unknown-subject" }
+  | { readonly kind: "unsupported" };
+
+type FlattenedMatch =
+  | { readonly kind: "ok"; readonly members: readonly Type[] }
+  | { readonly kind: "cycle" }
+  | { readonly kind: "too-deep" };
+
+function flattenMatch(
+  env: TypeEnv,
+  type: Type,
+  stopAtIdentity: boolean,
+  seen: ReadonlySet<string>,
+  depth: number,
+): FlattenedMatch {
+  if (depth >= MAX_DEPTH) return { kind: "too-deep" };
+  if (type.kind === "named") {
+    if (stopAtIdentity && env.identities.has(type.id)) {
+      return { kind: "ok", members: [type] };
+    }
+    const alias = env.aliases.get(type.id);
+    if (alias === undefined) return { kind: "ok", members: [type] };
+    if (seen.has(type.id)) return { kind: "cycle" };
+    return flattenMatch(
+      env,
+      alias,
+      stopAtIdentity,
+      setFrom(seen).add(type.id),
+      depth + 1,
+    );
+  }
+  if (type.kind === "union") {
+    const out: Type[] = [];
+    for (const member of type.members) {
+      const part = flattenMatch(env, member, stopAtIdentity, seen, depth + 1);
+      if (part.kind !== "ok") return part;
+      for (const item of part.members) out[out.length] = item;
+    }
+    return { kind: "ok", members: out };
+  }
+  return { kind: "ok", members: [type] };
+}
+
+function uniqueLiterals(values: readonly MatchLiteral[]): MatchLiteral[] {
+  return [...setFrom(values)];
+}
+
+function literalValuesOf(items: readonly Type[]): MatchLiteral[] | undefined {
+  const values: MatchLiteral[] = [];
+  for (const item of items) {
+    if (item.kind === "literal") {
+      values[values.length] = item.value;
+    } else if (item.kind === "primitive" && item.name === "boolean") {
+      values[values.length] = true;
+      values[values.length] = false;
+    } else {
+      return undefined;
+    }
+  }
+  return values;
+}
+
+function literalFitsOpen(
+  value: MatchLiteral,
+  primitive: "string" | "int" | "number",
+): boolean {
+  if (value === null || typeof value === "boolean") return false;
+  if (typeof value === "string") return primitive === "string";
+  return primitive === "number" ||
+    (primitive === "int" && Number.isSafeInteger(value));
+}
+
+function isDeclaredName(env: TypeEnv, id: string): boolean {
+  return env.aliases.has(id) || env.taggedRecords.has(id) ||
+    env.errors.has(id) || env.opaqueBases.has(id) || env.opaque.has(id);
+}
+
+/** Independently derives the match domain of a subject type in the validator. */
+function matchDomain(env: TypeEnv, subject: Type): MatchDomain {
+  const flat = flattenMatch(env, subject, false, emptySet<string>(), 0);
+  if (flat.kind === "cycle") return { kind: "cycle" };
+  if (flat.kind === "too-deep") return { kind: "unknown-subject" };
+  const ms = flat.members;
+  if (ms.some((m) => m.kind === "named" && !isDeclaredName(env, m.id))) {
+    return { kind: "unknown-subject" };
+  }
+  if (ms.length === 1 && ms[0].kind === "option") {
+    return { kind: "option", element: ms[0].element };
+  }
+  const idFlat = flattenMatch(env, subject, true, emptySet<string>(), 0);
+  if (idFlat.kind === "cycle") return { kind: "cycle" };
+  if (idFlat.kind === "too-deep") return { kind: "unknown-subject" };
+  const idMs = idFlat.members;
+
+  const nonNull = idMs.filter((m) => !isNullType(env, m));
+  const literals = literalValuesOf(ms);
+  if (
+    nonNull.length < idMs.length &&
+    literals === undefined &&
+    !nonNull.some((m) => members(env, m).some((p) => isNullType(env, p)))
+  ) {
+    return { kind: "nullable", rest: unionOf(env, nonNull) };
+  }
+
+  const nominalIds: string[] = [];
+  for (const m of idMs) {
+    if (
+      m.kind === "named" &&
+      (env.errors.has(m.id) || env.taggedRecords.has(m.id))
+    ) {
+      nominalIds[nominalIds.length] = m.id;
+    }
+  }
+  if (nominalIds.length > 0) {
+    return nominalIds.length === idMs.length
+      ? { kind: "nominal", ids: sortedUnique(nominalIds) }
+      : { kind: "mixed" };
+  }
+
+  if (literals !== undefined && literals.length > 0) {
+    return { kind: "literals", values: uniqueLiterals(literals) };
+  }
+
+  const records: Extract<Type, { readonly kind: "record" }>[] = [];
+  for (const m of ms) {
+    if (m.kind === "record") records[records.length] = m;
+  }
+  if (ms.length > 0 && records.length === ms.length) {
+    const tagged: TaggedMatchMember[] = [];
+    for (const record of records) {
+      let fields = emptyMap<string, readonly MatchLiteral[]>();
+      for (const field of record.fields) {
+        if (field.optional) continue;
+        const fieldFlat = flattenMatch(
+          env,
+          field.type,
+          false,
+          emptySet<string>(),
+          0,
+        );
+        const fieldValues = fieldFlat.kind === "ok"
+          ? literalValuesOf(fieldFlat.members)
+          : undefined;
+        if (fieldValues !== undefined && fieldValues.length > 0) {
+          fields = fields.set(field.name, uniqueLiterals(fieldValues));
+        }
+      }
+      tagged[tagged.length] = { record: record, literals: fields };
+    }
+    return { kind: "tagged", members: tagged };
+  }
+
+  if (ms.length === 1) {
+    const only = ms[0];
+    if (
+      only.kind === "primitive" &&
+      (only.name === "string" || only.name === "int" || only.name === "number")
+    ) {
+      if (idMs.length === 1 && idMs[0].kind === "named") {
+        if (idMs[0].id === DURATION_ID) {
+          return { kind: "open", primitive: only.name, closedUnit: "duration" };
+        }
+        if (idMs[0].id === INSTANT_ID) {
+          return { kind: "open", primitive: only.name, closedUnit: "instant" };
+        }
+      }
+      return { kind: "open", primitive: only.name };
+    }
+  }
+  return { kind: "unsupported" };
+}
+
+/** The uncovered cases remaining for a match domain, or undefined when coverage does not apply. */
+function matchMissing(
+  domain: MatchDomain,
+  covered: ReadonlySet<string>,
+  tagField: string | undefined,
+): string[] | undefined {
+  const missing: string[] = [];
+  if (domain.kind === "option") {
+    if (!covered.has("some")) missing[missing.length] = "Some";
+    if (!covered.has("none")) missing[missing.length] = "None";
+    return missing;
+  }
+  if (domain.kind === "nominal") {
+    for (const id of domain.ids) {
+      if (!covered.has(`N:${id}`)) missing[missing.length] = id;
+    }
+    return missing;
+  }
+  if (domain.kind === "literals") {
+    for (const value of domain.values) {
+      if (!covered.has(`L:${JSON.stringify(value)}`)) {
+        missing[missing.length] = JSON.stringify(value);
+      }
+    }
+    return missing;
+  }
+  if (domain.kind === "nullable") {
+    if (!covered.has("L:null")) missing[missing.length] = "null";
+    missing[missing.length] = "_";
+    return missing;
+  }
+  if (domain.kind === "open") return ["_"];
+  if (domain.kind === "tagged") {
+    if (tagField === undefined) {
+      return domain.members.length > 0 ? ["a tagged arm"] : [];
+    }
+    if (domain.members.some((member) => !member.literals.has(tagField))) {
+      return ["_"];
+    }
+    const allValues: MatchLiteral[] = [];
+    for (const member of domain.members) {
+      for (const literal of member.literals.get(tagField) ?? []) {
+        allValues[allValues.length] = literal;
+      }
+    }
+    for (const value of uniqueLiterals(allValues)) {
+      if (!covered.has(`T:${tagField}:${JSON.stringify(value)}`)) {
+        missing[missing.length] = `{ ${tagField}: ${JSON.stringify(value)} }`;
+      }
+    }
+    return missing;
+  }
+  return undefined;
+}
+
+type MatchArmTracker = {
+  readonly wildcardSeen: () => boolean;
+  readonly markWildcard: () => MatchArmTracker;
+  readonly bindSeen: () => boolean;
+  readonly markBind: () => MatchArmTracker;
+  readonly hadFault: () => boolean;
+  readonly markFault: () => MatchArmTracker;
+  readonly covered: () => ReadonlySet<string>;
+  readonly cover: (key: string) => MatchArmTracker;
+  readonly tagField: () => string | undefined;
+  readonly markTagField: (field: string) => MatchArmTracker;
+};
+
+function createMatchArmTracker(): MatchArmTracker {
+  let wildcard = false;
+  let bound = false;
+  let faulted = false;
+  let covered = emptySet<string>();
+  let field: string | undefined;
+  const tracker: MatchArmTracker = {
+    wildcardSeen: () => wildcard,
+    markWildcard: () => {
+      wildcard = true;
+      return tracker;
+    },
+    bindSeen: () => bound,
+    markBind: () => {
+      bound = true;
+      return tracker;
+    },
+    hadFault: () => faulted,
+    markFault: () => {
+      faulted = true;
+      return tracker;
+    },
+    covered: () => covered,
+    cover: (key: string) => {
+      covered = covered.add(key);
+      return tracker;
+    },
+    tagField: () => field,
+    markTagField: (name: string) => {
+      field = name;
+      return tracker;
+    },
+  };
+  return tracker;
+}
+
+/** True when a literal fits a concrete member (excluding `unknown` and closed units). */
+function literalFitsAnyMember(
+  env: TypeEnv,
+  type: Type,
+  value: MatchLiteral,
+  seen: ReadonlySet<Type>,
+): boolean {
+  if (seen.has(type) || seen.size >= MAX_DEPTH) return false;
+  const next = setFrom(seen).add(type);
+  if (type.kind === "named") {
+    if (isDurationType(env, type) || isInstantType(env, type)) return false;
+    const base = env.aliases.get(type.id) ?? env.opaqueBases.get(type.id);
+    return base !== undefined && literalFitsAnyMember(env, base, value, next);
+  }
+  if (type.kind === "union") {
+    return type.members.some((m) => literalFitsAnyMember(env, m, value, next));
+  }
+  if (type.kind === "primitive" && type.name === "unknown") return false;
+  return fits(env, { kind: "literal", value: value }, type);
 }
 
 /** Equality can match unknown values and the runtime base of types with identity. */
@@ -571,7 +911,31 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       execution: "effect" as const,
       type: body.type,
     };
-    if (!accepts(d.body, body.type, d.type.result, `${path}.body`)) {
+    for (const key of ["result", "fails", "uses"] as const) {
+      if (typeof d.written[key] !== "boolean") {
+        ctx = flag(
+          ctx,
+          AREA.contracts,
+          `${path}.written.${key}`,
+          `written.${key} must be a boolean`,
+          d.span,
+        );
+      }
+    }
+    if (typeof d.written.result === "boolean" && !d.written.result) {
+      const expectedResult = widenType(env, body.type);
+      if (!same(env, d.type.result, expectedResult)) {
+        ctx = flag(
+          ctx,
+          AREA.types,
+          `${path}.type.result`,
+          `an inferred result equals the widened body: expected ${
+            show(expectedResult)
+          }, recorded ${show(d.type.result)}`,
+          d.span,
+        );
+      }
+    } else if (!accepts(d.body, body.type, d.type.result, `${path}.body`)) {
       ctx = flag(
         ctx,
         AREA.types,
@@ -1278,6 +1642,15 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       for (const entry of e.parameters.entries()) {
         const p = entry[1];
         const j = entry[0];
+        if (hasProperty(p, "borrow")) {
+          ctx = flag(
+            ctx,
+            AREA.types,
+            `${path}.parameters[${j}].borrow`,
+            "a closure cannot declare a borrow parameter",
+            p.span,
+          );
+        }
         ctx = declare(p, `${path}.parameters[${j}]`, undefined, false);
       }
       return check(e.body, `${path}.body`);
@@ -1300,6 +1673,15 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         AREA.contracts,
         `${path}.type.checked`,
         "a closure cannot claim checked entry validation",
+        e.span,
+      );
+    }
+    if (fn.borrows?.some(Boolean)) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.type.borrows`,
+        "a closure cannot claim borrow parameters",
         e.span,
       );
     }
@@ -1691,6 +2073,15 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (subject.execution === "effect") {
       refinements = refinements.clearDerivedFacts();
     }
+    const domain = matchDomain(env, subject.type);
+    const hasBindArm = e.arms.some((arm) => arm.pattern.kind === "bind");
+    const bindWillReject = hasBindArm && (
+      domain.kind !== "nullable" ||
+      !e.arms.some((arm) =>
+        arm.pattern.kind === "literal" && arm.pattern.value === null
+      )
+    );
+    let tracker = createMatchArmTracker();
     const parts: Out[] = [subject];
     const successful: ReturnType<RefinementValidator["snapshot"]>[] = [];
     const excluded: ReturnType<RefinementValidator["condition"]>[] = [];
@@ -1703,12 +2094,16 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       for (const fact of excluded) {
         refinements = refinements.addBranch(fact);
       }
-      const added = pattern(
+      const matchedPattern = pattern(
         arm.pattern,
         subject.type,
+        domain,
+        tracker,
         `${at}.pattern`,
         nullSeen,
+        bindWillReject,
       );
+      tracker = matchedPattern.tracker;
       if (arm.pattern.kind === "literal" && arm.pattern.value === null) {
         nullSeen = true;
       }
@@ -1724,12 +2119,50 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       }
       const body = check(arm.body, `${at}.body`);
       ctx = branchFits(body, e.type, `${at}.body`, arm.body, AREA.types);
-      ctx = release(added);
+      ctx = release(matchedPattern.added);
       if (!isNever(unfold(env, body.type))) {
         successful[successful.length] = refinements.snapshot();
       }
       refinements = refinements.restore(branch);
       parts[parts.length] = body;
+    }
+    if (
+      !tracker.hadFault() &&
+      (domain.kind === "unsupported" || domain.kind === "mixed")
+    ) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.subject`,
+        `a match cannot take a value of type ${show(subject.type)}`,
+        e.subject.span,
+      );
+    }
+    if (e.arms.length === 0) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.arms`,
+        "a match must have at least one arm",
+        e.span,
+      );
+    } else if (
+      !tracker.hadFault() && !tracker.wildcardSeen() && !tracker.bindSeen()
+    ) {
+      const missing = matchMissing(
+        domain,
+        tracker.covered(),
+        tracker.tagField(),
+      );
+      if (missing !== undefined && missing.length > 0) {
+        ctx = flag(
+          ctx,
+          AREA.types,
+          `${path}.arms`,
+          `the match is not exhaustive; it needs ${missing.join(", ")}`,
+          e.span,
+        );
+      }
     }
     refinements = refinements.join(successful);
     return checkedResult(combine(parts));
@@ -1738,10 +2171,14 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
   function pattern(
     p: Pattern,
     subject: Type,
+    domain: MatchDomain,
+    initialTracker: MatchArmTracker,
     path: string,
     nullSeen: boolean,
-  ): string[] {
+    bindWillReject: boolean,
+  ): { readonly added: string[]; readonly tracker: MatchArmTracker } {
     const added: string[] = [];
+    let tracker = initialTracker;
     function bind(binding: Parameter, expected: Type | undefined): Ctx {
       ctx = declareLocal(binding, `${path}.binding`, undefined, false);
       added[added.length] = binding.id;
@@ -1757,6 +2194,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       return ctx;
     }
     function foreign(what: string): Ctx {
+      tracker = tracker.markFault();
       ctx = flag(
         ctx,
         AREA.types,
@@ -1766,26 +2204,90 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       );
       return ctx;
     }
-    const unfolded = unfold(env, subject);
-    if (p.kind === "wildcard") return added;
-    if (p.kind === "literal") {
-      // A bare number never fits a closed unit member: the identity is closed.
-      const all = identityMembers(env, subject);
-      let fitting = tagMayEqual(env, subject, p.value);
-      if (
-        typeof p.value === "number" &&
-        all.some((m) => isDurationType(env, m) || isInstantType(env, m))
-      ) {
-        fitting = all.some((m) =>
-          !isDurationType(env, m) && !isInstantType(env, m) &&
-          tagMayEqual(env, m, p.value)
+    function reach(key: string | undefined): {
+      readonly reachable: boolean;
+      readonly next: MatchArmTracker;
+    } {
+      if (tracker.wildcardSeen()) {
+        ctx = flag(
+          ctx,
+          AREA.types,
+          path,
+          "this arm is unreachable, because an earlier wildcard arm matches every value",
+          p.span,
         );
+        return { reachable: false, next: tracker.markFault() };
+      }
+      if (tracker.bindSeen()) {
+        ctx = flag(
+          ctx,
+          AREA.types,
+          path,
+          "this arm is unreachable, because an earlier binding arm matches every value except null",
+          p.span,
+        );
+        return { reachable: false, next: tracker.markFault() };
+      }
+      if (key !== undefined) {
+        if (tracker.covered().has(key)) {
+          ctx = flag(
+            ctx,
+            AREA.types,
+            path,
+            "this arm is unreachable, because an earlier arm matches the same value",
+            p.span,
+          );
+          return { reachable: false, next: tracker.markFault() };
+        }
+        return { reachable: true, next: tracker.cover(key) };
+      }
+      return { reachable: true, next: tracker };
+    }
+    if (p.kind === "wildcard") {
+      const reached = reach(undefined);
+      tracker = reached.next;
+      if (reached.reachable) {
+        const needed = matchMissing(
+          domain,
+          tracker.covered(),
+          tracker.tagField(),
+        );
+        if (needed !== undefined && needed.length === 0) {
+          tracker = tracker.markFault();
+          ctx = flag(
+            ctx,
+            AREA.types,
+            path,
+            "this arm is unreachable, because earlier arms already cover every value",
+            p.span,
+          );
+        }
+      }
+      tracker = tracker.markWildcard();
+      return { added: added, tracker: tracker };
+    }
+    if (p.kind === "literal") {
+      let fitting = false;
+      if (domain.kind === "cycle") {
+        fitting = tagMayEqual(env, subject, p.value);
+      } else if (domain.kind === "nullable") {
+        fitting = p.value === null ||
+          (bindWillReject &&
+            literalFitsAnyMember(env, subject, p.value, emptySet()));
+      } else if (domain.kind === "literals") {
+        fitting = domain.values.includes(p.value);
+      } else if (domain.kind === "open" && domain.closedUnit === undefined) {
+        fitting = literalFitsOpen(p.value, domain.primitive);
+      } else if (bindWillReject && domain.kind === "unsupported") {
+        fitting = literalFitsAnyMember(env, subject, p.value, emptySet());
       }
       if (!fitting) ctx = foreign(`the literal ${JSON.stringify(p.value)}`);
-      return added;
+      else tracker = reach(`L:${JSON.stringify(p.value)}`).next;
+      return { added: added, tracker: tracker };
     }
     if (p.kind === "duration") {
       if (!Number.isSafeInteger(p.millis)) {
+        tracker = tracker.markFault();
         ctx = flag(
           ctx,
           AREA.types,
@@ -1794,14 +2296,17 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           p.span,
         );
       }
-      if (!identityMembers(env, subject).some((m) => isDurationType(env, m))) {
+      if (domain.kind !== "open" || domain.closedUnit !== "duration") {
         ctx = foreign(`the duration ${p.millis}ms`);
+      } else {
+        tracker = reach(`D:${p.millis}`).next;
       }
-      return added;
+      return { added: added, tracker: tracker };
     }
     if (p.kind === "none") {
-      if (unfolded.kind !== "option") ctx = foreign("None");
-      return added;
+      if (domain.kind !== "option") ctx = foreign("None");
+      else tracker = reach("none").next;
+      return { added: added, tracker: tracker };
     }
     if (p.kind === "bind") {
       // A binding arm matches every value except null, so the subject needs a
@@ -1827,6 +2332,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         fault = "needs an earlier arm with the pattern null";
       }
       if (fault !== undefined) {
+        tracker = tracker.markFault();
         ctx = flag(
           ctx,
           AREA.types,
@@ -1834,48 +2340,80 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           `a binding arm ${fault}; the subject has type ${show(subject)}`,
           p.span,
         );
+      } else {
+        const reached = reach(undefined);
+        tracker = reached.next;
+        if (reached.reachable) tracker = tracker.markBind();
       }
       ctx = bind(
         p.binding,
         fault === undefined ? unionOf(env, rest) : undefined,
       );
-      return added;
+      return { added: added, tracker: tracker };
     }
     if (p.kind === "some") {
-      if (unfolded.kind !== "option") {
+      if (domain.kind !== "option") {
         ctx = foreign("Some");
         ctx = bind(p.binding, undefined);
-      } else ctx = bind(p.binding, unfolded.element);
-      return added;
+      } else {
+        tracker = reach("some").next;
+        ctx = bind(p.binding, domain.element);
+      }
+      return { added: added, tracker: tracker };
     }
     if (p.kind === "error" || p.kind === "nominal") {
       // A name pattern needs a subject of data and error types only, and the name must be one of them.
       const id = p.kind === "error" ? p.error : p.nominal;
-      const ms = identityMembers(env, subject);
-      const ok = ms.every((m) =>
-        m.kind === "named" &&
-        (env.errors.has(m.id) || env.taggedRecords.has(m.id))
-      ) && ms.some((m) => m.kind === "named" && m.id === id) &&
+      const ok = domain.kind === "nominal" && domain.ids.includes(id) &&
         (p.kind === "error" ? env.errors.has(id) : env.taggedRecords.has(id));
       if (!ok) {
         ctx = foreign(
           `the ${p.kind === "error" ? "error" : "tagged record"} ${id}`,
         );
+      } else {
+        tracker = reach(`N:${id}`).next;
       }
       ctx = bind(p.binding, ok ? { kind: "named", id: id } : undefined);
-      return added;
+      return { added: added, tracker: tracker };
     }
-    const ms = members(env, subject);
-    const records = ms.every((m) => m.kind === "record");
-    const narrowed = records
-      ? ms.filter((m) => {
-        if (m.kind !== "record") return false;
-        const field = m.fields.find((f) => f.name === p.field);
+    if (typeof p.value !== "string") {
+      tracker = tracker.markFault();
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.value`,
+        "a tag pattern value must be a string",
+        p.span,
+      );
+    }
+    const taggedMembers = domain.kind === "tagged" ? domain.members : undefined;
+    let sameField = true;
+    if (taggedMembers !== undefined) {
+      const earlier = tracker.tagField();
+      if (earlier !== undefined && earlier !== p.field) {
+        sameField = false;
+        tracker = tracker.markFault();
+        ctx = flag(
+          ctx,
+          AREA.types,
+          `${path}.field`,
+          `an earlier arm matches on the field ${earlier}; every arm must use the same discriminator field`,
+          p.span,
+        );
+      } else {
+        tracker = tracker.markTagField(p.field);
+      }
+    }
+    const narrowed = taggedMembers === undefined ? [] : taggedMembers
+      .filter((m) => {
+        const field = m.record.fields.find((f) => f.name === p.field);
         return field !== undefined && tagMayEqual(env, field.type, p.value);
       })
-      : [];
-    if (!records || narrowed.length === 0) {
+      .map((m) => m.record);
+    if (taggedMembers === undefined || narrowed.length === 0) {
       ctx = foreign(`the tag ${p.field}: ${JSON.stringify(p.value)}`);
+    } else if (typeof p.value === "string" && sameField) {
+      tracker = reach(`T:${p.field}:${JSON.stringify(p.value)}`).next;
     }
     if (p.binding !== null) {
       ctx = bind(
@@ -1883,7 +2421,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         narrowed.length > 0 ? unionOf(env, narrowed) : undefined,
       );
     }
-    return added;
+    return { added: added, tracker: tracker };
   }
 
   function fail(e: Extract<Expr, { kind: "fail" }>, path: string): Comp {

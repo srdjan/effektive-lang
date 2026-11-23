@@ -279,10 +279,10 @@ function decodeConstraint(
 type IntegerText = string;
 type NormalForm = boolean;
 
-/** True when `text` is a decimal integer with an optional minus sign and no leading zero. The text `-0` passes. */
+/** True when `text` is a normalized decimal integer with no leading zero and no `-0`. */
 export function isNormalizedInteger(text: IntegerText): NormalForm {
+  if (text === "0") return true;
   const digits = text.startsWith("-") ? text.slice(1) : text;
-  if (digits === "0") return true;
   if (digits.length === 0 || digits.startsWith("0")) return false;
   for (const digit of digits) {
     if (digit < "0" || digit > "9") return false;

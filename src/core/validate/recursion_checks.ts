@@ -209,6 +209,14 @@ function guardedDataGroups(
     if (!members.every((m) => env.taggedRecords.has(m) || env.aliases.has(m))) {
       return counter;
     }
+    if (
+      !members.every((m) => {
+        const root = env.taggedRecords.get(m) ?? env.aliases.get(m);
+        return root !== undefined && dataOnly(env, root, "schema");
+      })
+    ) {
+      return counter;
+    }
     const within = setFrom(members);
     const edges = mapFrom(members.map((m) => [m, edgesOf(m, within)]));
     function cyclic(

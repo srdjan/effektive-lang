@@ -21,7 +21,7 @@
 
 import type { ValidationFlag, ValidationText } from "./report.ts";
 import { flagAt, isTrue } from "./guards.ts";
-import { emptySet, indices } from "../runtime.ts";
+import { emptySet, indices, setFrom } from "../runtime.ts";
 import {
   DURATION_ID,
   type Execution,
@@ -32,7 +32,7 @@ import {
   type Type,
 } from "../ir.ts";
 import { isReservedError } from "./prelude.ts";
-import { effectsFit, isSubset, sameSet, sortedUnique } from "./sets.ts";
+import { effectsFit, isSubset, sameSet } from "./sets.ts";
 import { MAX_DEPTH, typeChildren } from "./type_children.ts";
 import type { Predicate, Term } from "../predicates.ts";
 
@@ -630,39 +630,210 @@ export function entrySchemaDerivable(env: TypeEnv, type: Type): ValidationFlag {
   return visit(type);
 }
 
-/** The sorted names that a type holds, not looking into the body of an identity. */
-function nameSignature(env: TypeEnv, type: Type): string {
-  let names = emptySet<string>();
-  let seen = emptySet<Type>();
-  function visit(current: Type, depth: number): Set<string> {
-    if (seen.has(current) || depth > MAX_DEPTH) return names;
-    seen = seen.add(current);
-    if (current.kind === "named") {
-      const alias = env.identities.has(current.id)
-        ? undefined
-        : env.aliases.get(current.id);
-      if (alias === undefined) names = names.add(current.id);
-      else names = visit(alias, depth + 1);
-      return names;
-    }
-    for (const child of typeChildren(current)) {
-      names = visit(child.type, depth + 1);
-    }
-    return names;
+function sameEffects(
+  a: {
+    readonly failures: readonly string[];
+    readonly requirements: readonly string[];
+  },
+  b: {
+    readonly failures: readonly string[];
+    readonly requirements: readonly string[];
+  },
+): boolean {
+  return sameSet(a.failures, b.failures) &&
+    sameSet(a.requirements, b.requirements);
+}
+
+function sameFlags(
+  a: readonly boolean[] | undefined,
+  b: readonly boolean[] | undefined,
+): boolean {
+  const length = Math.max(a?.length ?? 0, b?.length ?? 0);
+  for (const i of indices(length)) {
+    if (flagAt(a, i) !== flagAt(b, i)) return false;
   }
-  names = visit(type, 0);
-  return sortedUnique([...names]).join(",");
+  return true;
+}
+
+/** Flattens nested unions through transparent aliases only, stopping at identities and `MAX_DEPTH`. */
+function sameUnionMembers(
+  env: TypeEnv,
+  type: Type,
+  depth: number,
+  seen: ReadonlySet<string>,
+): readonly Type[] | undefined {
+  if (depth > MAX_DEPTH) return undefined;
+  if (type.kind === "named" && !env.identities.has(type.id)) {
+    const alias = env.aliases.get(type.id);
+    if (alias !== undefined) {
+      if (seen.has(type.id)) return [type];
+      return sameUnionMembers(
+        env,
+        alias,
+        depth + 1,
+        setFrom(seen).add(type.id),
+      );
+    }
+  }
+  if (type.kind === "union") {
+    const out: Type[] = [];
+    for (const member of type.members) {
+      const part = sameUnionMembers(env, member, depth + 1, seen);
+      if (part === undefined) return undefined;
+      for (const item of part) out[out.length] = item;
+    }
+    return out;
+  }
+  return [type];
+}
+
+function sameAt(
+  env: TypeEnv,
+  a: Type,
+  b: Type,
+  depth: number,
+  seen: ReadonlySet<string>,
+): boolean {
+  if (depth > MAX_DEPTH) return false;
+  if (a.kind === "named" && b.kind === "named" && a.id === b.id) {
+    if (env.identities.has(a.id) || !env.aliases.has(a.id)) return true;
+    if (seen.has(a.id)) return true;
+    const alias = env.aliases.get(a.id);
+    return alias !== undefined &&
+      sameAt(env, alias, alias, depth + 1, setFrom(seen).add(a.id));
+  }
+  if (
+    a.kind === "named" && b.kind === "named" && a.id !== b.id &&
+    guardedAlias(env, a.id) && guardedAlias(env, b.id)
+  ) return false;
+  if (a.kind === "named" && !env.identities.has(a.id)) {
+    const alias = env.aliases.get(a.id);
+    if (alias !== undefined) {
+      return sameAt(env, alias, b, depth + 1, seen);
+    }
+  }
+  if (b.kind === "named" && !env.identities.has(b.id)) {
+    const alias = env.aliases.get(b.id);
+    if (alias !== undefined) {
+      return sameAt(env, a, alias, depth + 1, seen);
+    }
+  }
+  if (a.kind === "union" || b.kind === "union") {
+    const left = sameUnionMembers(env, a, depth, seen);
+    const right = sameUnionMembers(env, b, depth, seen);
+    if (left === undefined || right === undefined) return false;
+    return left.every((m) =>
+      right.some((n) => sameAt(env, m, n, depth + 1, seen))
+    ) && right.every((n) =>
+      left.some((m) => sameAt(env, n, m, depth + 1, seen))
+    );
+  }
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "primitive") {
+    return b.kind === "primitive" && a.name === b.name;
+  }
+  if (a.kind === "literal") return b.kind === "literal" && a.value === b.value;
+  if (a.kind === "named") return b.kind === "named" && a.id === b.id;
+  if (a.kind === "record") {
+    if (b.kind !== "record" || a.fields.length !== b.fields.length) {
+      return false;
+    }
+    return a.fields.every((af) => {
+      const bf = b.fields.find((f) => f.name === af.name);
+      return bf !== undefined && af.optional === bf.optional &&
+        sameAt(env, af.type, bf.type, depth + 1, seen);
+    }) && b.fields.every((bf) => a.fields.some((af) => af.name === bf.name));
+  }
+  if (a.kind === "array") {
+    return b.kind === "array" &&
+      sameAt(env, a.element, b.element, depth + 1, seen);
+  }
+  if (a.kind === "option") {
+    return b.kind === "option" &&
+      sameAt(env, a.element, b.element, depth + 1, seen);
+  }
+  if (a.kind === "ref") {
+    return b.kind === "ref" &&
+      sameAt(env, a.element, b.element, depth + 1, seen);
+  }
+  if (a.kind === "retry-schedule") {
+    return b.kind === "retry-schedule" &&
+      sameAt(env, a.error, b.error, depth + 1, seen);
+  }
+  if (a.kind === "tuple") {
+    if (b.kind !== "tuple" || a.elements.length !== b.elements.length) {
+      return false;
+    }
+    return a.elements.every((el, i) =>
+      sameAt(env, el, b.elements[i], depth + 1, seen)
+    );
+  }
+  if (a.kind === "schema") {
+    return b.kind === "schema" &&
+      a.optionalKey === b.optionalKey &&
+      a.encodedOptionalKey === b.encodedOptionalKey &&
+      a.decodedOptionalKey === b.decodedOptionalKey &&
+      a.constructorDefault === b.constructorDefault &&
+      sameAt(env, a.decoded, b.decoded, depth + 1, seen) &&
+      sameAt(env, a.encoded, b.encoded, depth + 1, seen) &&
+      sameAt(
+        env,
+        a.makeInput ?? a.decoded,
+        b.makeInput ?? b.decoded,
+        depth + 1,
+        seen,
+      ) &&
+      sameSet(a.decodeRequirements, b.decodeRequirements) &&
+      sameSet(a.encodeRequirements, b.encodeRequirements);
+  }
+  if (a.kind === "effect") {
+    return b.kind === "effect" &&
+      sameAt(env, a.result, b.result, depth + 1, seen) &&
+      sameEffects(a.effects, b.effects);
+  }
+  if (a.kind === "stream") {
+    return b.kind === "stream" &&
+      sameAt(env, a.element, b.element, depth + 1, seen) &&
+      sameEffects(a.effects, b.effects);
+  }
+  if (a.kind === "sink") {
+    return b.kind === "sink" &&
+      sameAt(env, a.input, b.input, depth + 1, seen) &&
+      sameAt(env, a.result, b.result, depth + 1, seen) &&
+      sameAt(
+        env,
+        a.leftover ?? NEVER,
+        b.leftover ?? NEVER,
+        depth + 1,
+        seen,
+      ) &&
+      sameEffects(a.effects, b.effects);
+  }
+  if (a.kind === "function") {
+    return b.kind === "function" &&
+      a.execution === b.execution &&
+      a.parameters.length === b.parameters.length &&
+      sameFlags(a.borrows, b.borrows) &&
+      sameFlags(a.checked, b.checked) &&
+      sameEffects(a.effects, b.effects) &&
+      sameAt(env, a.result, b.result, depth + 1, seen) &&
+      a.parameters.every((param, i) =>
+        sameAt(env, param, b.parameters[i], depth + 1, seen)
+      );
+  }
+  return b.kind === "provider" &&
+    sameSet(a.provides, b.provides) &&
+    a.acquisition.execution === b.acquisition.execution &&
+    sameEffects(a.acquisition.effects, b.acquisition.effects);
 }
 
 /**
- * Each type fits the other, with no lift, and both hold the same names. This is
- * type equality up to transparent aliases and union order. `int` and an
- * identity over `int` fit each other, but they are not the same type.
+ * Structural type equality after unfolding only transparent aliases, with no
+ * identity widening or adoption. Union membership and record field order do not
+ * matter.
  */
 export function same(env: TypeEnv, a: Type, b: Type): ValidationFlag {
-  return assignable(env, a, b, false, 0, true) &&
-    assignable(env, b, a, false, 0, true) &&
-    nameSignature(env, a) === nameSignature(env, b);
+  return sameAt(env, a, b, 0, emptySet());
 }
 
 /** A union of the given types without duplicates. One type stands for itself. */
