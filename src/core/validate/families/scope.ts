@@ -392,17 +392,18 @@ export function borrowedReferences(
         const method = parent?.kind === "perform"
           ? current.ctx.world.methods.get(parent.capability)
           : undefined;
-        const functionType =
+        const valueType =
           parent?.kind === "call" && parent.callee.kind === "reference"
             ? current.ctx.world.values.get(parent.callee.target)
             : undefined;
+        const functionType = valueType === undefined
+          ? undefined
+          : asFunction(current.env, valueType);
         const methodBorrows = method?.borrows;
         const methodBorrow = methodBorrows === undefined
           ? undefined
           : methodBorrows[index];
-        const functionBorrows = functionType?.kind === "function"
-          ? functionType.borrows
-          : undefined;
+        const functionBorrows = functionType?.borrows;
         const functionBorrow = functionBorrows === undefined
           ? undefined
           : functionBorrows[index];

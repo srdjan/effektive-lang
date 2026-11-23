@@ -7,6 +7,7 @@ import {
   functionParts,
   literalOf,
   recordFieldParts,
+  unparen,
 } from "../syntax_queries.ts";
 import { combine, PURE_EFFECTS } from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
@@ -1248,7 +1249,8 @@ function guardedSchemaCallback(c: SchemaContext, node: NodeId): boolean {
     ? undefined
     : c.kidsOfKind(first, SyntaxKind.Name)[0];
   const self = name === undefined ? undefined : c.targets.get(name);
-  const body = parts.at(-1);
+  const rawBody = parts.at(-1);
+  const body = rawBody === undefined ? undefined : unparen(c.tree, rawBody);
   function builtin(part: NodeId): string | undefined {
     if (kindOf(c.tree, part) !== SyntaxKind.CallExpr) {
       return undefined;
@@ -1270,8 +1272,15 @@ function guardedSchemaCallback(c: SchemaContext, node: NodeId): boolean {
     return kindOf(c.tree, part) === SyntaxKind.NameExpr &&
       target?.kind === "local" && target.id === selfId;
   }
+  function isSelfShorthand(part: NodeId): boolean {
+    if (kindOf(c.tree, part) !== SyntaxKind.ShorthandField) return false;
+    const label = c.kidsOfKind(part, SyntaxKind.Name)[0];
+    const target = label === undefined ? undefined : c.targets.get(label);
+    return target?.kind === "local" && target.id === selfId;
+  }
   function containsSelf(part: NodeId): boolean {
-    return isSelf(part) || c.kids(part).some(containsSelf);
+    return isSelf(part) || isSelfShorthand(part) ||
+      c.kids(part).some(containsSelf);
   }
   const union = builtin(body) === "schemaUnion";
   function findList(part: NodeId): NodeId | undefined {
@@ -1323,6 +1332,7 @@ function guardedSchemaCallback(c: SchemaContext, node: NodeId): boolean {
     c.kids(list).some((branch) => !containsSelf(branch));
   let found = false;
   function visit(part: NodeId, guarded: boolean): boolean {
+    part = unparen(c.tree, part);
     if (!containsSelf(part)) {
       return true;
     }
@@ -1330,7 +1340,38 @@ function guardedSchemaCallback(c: SchemaContext, node: NodeId): boolean {
       found = true;
       return guarded;
     }
-    if (kindOf(c.tree, part) === SyntaxKind.CallExpr) {
+    const kind = kindOf(c.tree, part);
+    if (kind === SyntaxKind.RecordExpr) {
+      const fields = c.kids(part);
+      if (
+        fields.some((field) => kindOf(c.tree, field) === SyntaxKind.SpreadField)
+      ) {
+        return false;
+      }
+      return fields.every((field) => {
+        if (!containsSelf(field)) return true;
+        if (isSelfShorthand(field)) {
+          found = true;
+          return guarded;
+        }
+        const value = c.kids(field).find((child) =>
+          kindOf(c.tree, child) !== SyntaxKind.Name
+        );
+        return value !== undefined && visit(value, guarded);
+      });
+    }
+    if (kind === SyntaxKind.ListExpr) {
+      const elements = c.kids(part);
+      if (
+        elements.some((element) =>
+          kindOf(c.tree, element) === SyntaxKind.SpreadElement
+        )
+      ) {
+        return false;
+      }
+      return elements.every((element) => visit(element, guarded));
+    }
+    if (kind === SyntaxKind.CallExpr) {
       const role = recursionRoleOf(builtin(part));
       const args = c.kids(part).find((child) =>
         kindOf(c.tree, child) === SyntaxKind.ArgList
@@ -1354,7 +1395,7 @@ function guardedSchemaCallback(c: SchemaContext, node: NodeId): boolean {
       }
       return false;
     }
-    return c.kids(part).every((child) => visit(child, guarded));
+    return false;
   }
   return visit(body, finiteChoice) && found;
 }

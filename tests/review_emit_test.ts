@@ -1,11 +1,7 @@
 // Fast regression tests for Wave 0 emitter fixes (B6, B7, B8, B21).
 
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import {
-  checkProject,
-  lowerProject,
-  memoryHost,
-} from "../src/core/frontend.ts";
+import { assert, assertStringIncludes } from "@std/assert";
+import { checkProject, memoryHost } from "../src/core/frontend.ts";
 import { emitProject } from "../src/core/typescript.ts";
 import { assertValidProject } from "./helpers.ts";
 
@@ -17,23 +13,6 @@ function emitValidated(source: string): string {
   );
   assert(checked.ok, JSON.stringify(checked));
   const lowered = assertValidProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
-  const module = emitted.get("m");
-  assert(module !== undefined && module.ok, JSON.stringify(module));
-  return module.value.text;
-}
-
-function emitChecked(source: string): string {
-  const checked = checkProject(
-    memoryHost({ "effektive.json": "{}", "m.eff": source }),
-    "",
-    ["m.eff"],
-  );
-  assert(checked.ok, JSON.stringify(checked));
-  assertEquals(checked.value.diagnostics, []);
-  const lowered = lowerProject(checked.value);
   const emitted = emitProject(lowered, {
     config: checked.value.analysis.project.config,
   });
@@ -191,10 +170,7 @@ export const foldEffAnn = (): EffFn with Clock.tick =>
     "return () => Effect.succeed(pureFn());",
   );
 
-  // Unannotated fold callbacks returning PureFn at EffFn accumulator currently
-  // trigger validation/002 in validate/expr.ts (tracked for Wave 1 CRU6); the
-  // emitter still lifts them cleanly.
-  const unannotated = emitChecked(
+  const unannotated = emitValidated(
     `${LIFT_HEAD}
 const stepFn = (_acc: EffFn, _x: EffFn): pure () => Int => pureFn
 export const foldUnann = (): EffFn =>

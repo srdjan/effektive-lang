@@ -1,9 +1,14 @@
 import { bigInteger, emptyMap, emptySet, mapFrom, setFrom } from "./runtime.ts";
 import { compareText } from "./util.ts";
 import { addLinear, differenceShape, type Linear } from "./linear.ts";
-import { isLocalId, isTypeId, type ModuleName } from "./ids.ts";
+import { isErrorId, isLocalId, isTypeId, type ModuleName } from "./ids.ts";
 import type { ProofBudget } from "./body_env.ts";
-import type { LocalId, RefinementProof, TypeId } from "./ir.ts";
+import {
+  isClosedUnitId,
+  type LocalId,
+  type RefinementProof,
+  type TypeId,
+} from "./ir.ts";
 import {
   COMPARISON_BOUNDS,
   type ComparisonOperator,
@@ -14,14 +19,9 @@ import {
 } from "./predicates.ts";
 import { flattenMembers } from "./patterns.ts";
 import type { Target } from "./resolve.ts";
+import { kindOf, type NodeId, SyntaxKind, type SyntaxTree } from "./syntax.ts";
 import {
-  kindOf,
-  type NodeId,
-  nodeText,
-  SyntaxKind,
-  type SyntaxTree,
-} from "./syntax.ts";
-import {
+  isDurationLiteral,
   kidsOf,
   literalOf,
   memberAccessParts,
@@ -84,6 +84,7 @@ export type RefinementChecker = {
     value: string | number | boolean | null,
   ) => Predicate | undefined;
   readonly prove: (node: NodeId, expected: TypeRef) => RefinementDecision;
+  readonly proveLocal: (id: LocalId, expected: TypeRef) => RefinementDecision;
   readonly proveIdentity: (node: NodeId, id: TypeId) => RefinementDecision;
 };
 export function RefinementChecker(
@@ -233,23 +234,47 @@ export function RefinementChecker(
     if (!table.ownsSealed(module, id)) {
       return { status: "failed", reason: "unknown" };
     }
-    return proveTarget(node, id, predicate);
-  }
-  function proveIdentity(node: NodeId, id: TypeId): RefinementDecision {
-    const predicate = table.predicateOf(id);
-    return predicate === undefined
-      ? { status: "not-required" }
-      : proveTarget(node, id, predicate);
-  }
-  function proveTarget(
-    node: NodeId,
-    target: TypeId,
-    predicate: Predicate,
-  ): RefinementDecision {
-    const goal = substitute(
+    return proveTarget(
+      id,
       predicate,
       (term) => linearAt(node, termPath(term), term.kind === "length"),
     );
+  }
+  function proveLocal(id: LocalId, expected: TypeRef): RefinementDecision {
+    const named = table.node(table.unfoldTransparent(expected));
+    if (named.kind !== "named" || !isTypeId(named.id)) {
+      return { status: "not-required" };
+    }
+    const target = named.id;
+    const predicate = table.predicateOf(target);
+    if (predicate === undefined) {
+      return { status: "not-required" };
+    }
+    if (!table.ownsSealed(module, target)) {
+      return { status: "failed", reason: "unknown" };
+    }
+    return proveTarget(target, predicate, (term) => {
+      const path = [id, ...termPath(term)];
+      const length = term.kind === "length";
+      return !length && !integerPath(path)
+        ? undefined
+        : linearForPath(path, length);
+    });
+  }
+  function proveIdentity(node: NodeId, id: TypeId): RefinementDecision {
+    const predicate = table.predicateOf(id);
+    return predicate === undefined ? { status: "not-required" } : proveTarget(
+      id,
+      predicate,
+      (term) => linearAt(node, termPath(term), term.kind === "length"),
+    );
+  }
+  function proveTarget(
+    target: TypeId,
+    predicate: Predicate,
+    resolveTerm: (term: Term) => Linear | undefined,
+  ): RefinementDecision {
+    const goal = substitute(predicate, resolveTerm);
     if (goal === undefined) {
       return { status: "failed", reason: "unknown" };
     }
@@ -302,6 +327,43 @@ export function RefinementChecker(
     }
     return result;
   }
+  function nominalArg(
+    node: NodeId,
+    requireInteger: boolean,
+  ): NodeId | undefined {
+    if (kindOf(tree, node) !== SyntaxKind.CallExpr) {
+      return undefined;
+    }
+    const kids = kidsOf(tree, node);
+    const callee = kids[0];
+    const argList = kids.find((kid) =>
+      kindOf(tree, kid) === SyntaxKind.ArgList
+    );
+    if (callee === undefined || argList === undefined) {
+      return undefined;
+    }
+    const args = kidsOf(tree, argList);
+    if (args.length !== 1) {
+      return undefined;
+    }
+    const target = targets.get(unparen(tree, callee));
+    if (target === undefined) {
+      return undefined;
+    }
+    if (target.kind === "error") {
+      return requireInteger ? undefined : args[0];
+    }
+    if (
+      target.kind === "type" && !isClosedUnitId(target.id) &&
+      table.nominalBodyOf(target.id) !== undefined
+    ) {
+      if (requireInteger && !integerTypeRef(table, table.named(target.id))) {
+        return undefined;
+      }
+      return args[0];
+    }
+    return undefined;
+  }
   function linearAt(
     node: NodeId,
     path: readonly string[],
@@ -309,6 +371,10 @@ export function RefinementChecker(
   ): Linear | undefined {
     const inner = unparen(tree, node);
     if (path.length > 0) {
+      const wrapped = nominalArg(inner, false);
+      if (wrapped !== undefined) {
+        return linearAt(wrapped, path, length);
+      }
       const field = recordField(inner, path[0]);
       if (field !== undefined) {
         return linearAt(field, path.slice(1), length);
@@ -334,6 +400,10 @@ export function RefinementChecker(
         : linearForPath(target, length);
     }
     if (length) {
+      const wrapped = nominalArg(inner, false);
+      if (wrapped !== undefined) {
+        return linearAt(wrapped, path, length);
+      }
       const literal = literalOf(tree, inner);
       if (typeof literal === "string") {
         return { terms: emptyMap(), offset: bigInteger(literal.length) };
@@ -359,16 +429,21 @@ export function RefinementChecker(
   }
   function linear(node: NodeId): Linear | undefined {
     const inner = unparen(tree, node);
+    const wrapped = nominalArg(inner, true);
+    if (wrapped !== undefined) {
+      return linear(wrapped);
+    }
     if (kindOf(tree, inner) === SyntaxKind.LiteralExpr) {
-      const text = nodeText(tree, inner);
+      if (isDurationLiteral(tree, inner)) {
+        return undefined;
+      }
       const value = literalOf(tree, inner);
       if (
-        typeof value !== "number" || !Number.isSafeInteger(value) ||
-        !isDecimalInteger(text)
+        typeof value !== "number" || !Number.isSafeInteger(value) || value < 0
       ) {
         return undefined;
       }
-      return { terms: emptyMap(), offset: bigInteger(text) };
+      return { terms: emptyMap(), offset: bigInteger(value) };
     }
     const path = pathOf(inner);
     if (path !== undefined && integerPath(path)) {
@@ -410,6 +485,12 @@ export function RefinementChecker(
   }
   function pathOf(node: NodeId): readonly string[] | undefined {
     const kind = kindOf(tree, node);
+    if (kind === SyntaxKind.ShorthandField) {
+      const name = kidsOf(tree, node).find((part) =>
+        kindOf(tree, part) === SyntaxKind.Name
+      );
+      return name === undefined ? undefined : pathOf(name);
+    }
     if (kind === SyntaxKind.NameExpr || kind === SyntaxKind.Name) {
       const target = targets.get(node);
       return target?.kind === "local" && locals.has(target.id)
@@ -446,7 +527,11 @@ export function RefinementChecker(
       const next: TypeRef[] = [];
       for (const type of types) {
         for (const member of flattenMembers(table, type)) {
-          const node = table.node(member);
+          const raw = table.node(member);
+          const resolved = raw.kind === "named" && isErrorId(raw.id)
+            ? table.errorRecordOf(raw.id)
+            : undefined;
+          const node = resolved === undefined ? raw : table.node(resolved);
           if (node.kind !== "record") {
             return false;
           }
@@ -462,15 +547,7 @@ export function RefinementChecker(
       types = next;
     }
     return types.length > 0 &&
-      types.every((type) =>
-        flattenMembers(table, type).every((member) => {
-          const node = table.node(member);
-          return node.kind === "primitive"
-            ? node.name === "int"
-            : node.kind === "literal" && typeof node.value === "number" &&
-              Number.isSafeInteger(node.value);
-        })
-      );
+      types.every((type) => integerTypeRef(table, type));
   }
   function recordField(node: NodeId, name: string): NodeId | undefined {
     if (kindOf(tree, node) !== SyntaxKind.RecordExpr) {
@@ -502,9 +579,19 @@ export function RefinementChecker(
     condition: condition,
     matchLiteral: matchLiteral,
     prove: prove,
+    proveLocal: proveLocal,
     proveIdentity: proveIdentity,
   };
   return self;
+}
+function integerTypeRef(table: TypeTable, type: TypeRef): boolean {
+  return flattenMembers(table, type).every((member) => {
+    const node = table.node(member);
+    return node.kind === "primitive"
+      ? node.name === "int"
+      : node.kind === "literal" && typeof node.value === "number" &&
+        Number.isSafeInteger(node.value);
+  });
 }
 function typeAssumptionsAt(
   table: TypeTable,
@@ -518,19 +605,20 @@ function typeAssumptionsAt(
   }
   const nextSeen = setFrom(visited).add(ref);
   const node = table.node(table.unfoldTransparent(ref));
-  if (node.kind === "named" && isTypeId(node.id)) {
-    const id = node.id;
+  if (node.kind === "named") {
     const assumptions: Predicate[] = [];
-    const predicate = table.predicateOf(id);
-    if (predicate !== undefined) {
-      const compiled = substitute(
-        predicate,
-        (term) =>
-          linearForPath([...path, ...termPath(term)], term.kind === "length"),
-      );
-      if (compiled !== undefined) assumptions[assumptions.length] = compiled;
+    if (isTypeId(node.id)) {
+      const predicate = table.predicateOf(node.id);
+      if (predicate !== undefined) {
+        const compiled = substitute(
+          predicate,
+          (term) =>
+            linearForPath([...path, ...termPath(term)], term.kind === "length"),
+        );
+        if (compiled !== undefined) assumptions[assumptions.length] = compiled;
+      }
     }
-    const base = table.nominalBodyOf(id);
+    const base = table.nominalBodyOf(node.id);
     return base === undefined
       ? assumptions
       : [...assumptions, ...typeAssumptionsAt(table, base, path, nextSeen)];
@@ -573,7 +661,11 @@ function proofPaths(
   }
   const nextSeen = setFrom(visited).add(ref);
   const path = prefix ?? [];
-  const node = table.node(table.unfold(ref));
+  const raw = table.node(table.unfold(ref));
+  const resolved = raw.kind === "named" && isErrorId(raw.id)
+    ? table.errorRecordOf(raw.id)
+    : undefined;
+  const node = resolved === undefined ? raw : table.node(resolved);
   if (node.kind === "primitive") {
     if (node.name === "int") {
       return [{ path: path, length: false }];
@@ -738,13 +830,6 @@ function canonicalAnd(predicates: readonly Predicate[]): Predicate {
   flat = flat.sort(compareJson);
   if (flat.length === 0) return { kind: "constant", value: true };
   return flat.length === 1 ? flat[0] : { kind: "and", operands: flat };
-}
-
-function isDecimalInteger(text: string): boolean {
-  for (const char of text) {
-    if (char < "0" || char > "9") return false;
-  }
-  return text.length > 0;
 }
 
 function compareJson(left: Predicate, right: Predicate): number {

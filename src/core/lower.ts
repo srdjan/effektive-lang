@@ -27,6 +27,7 @@ import {
   type RecordFieldParts,
   recordFieldParts,
   stageParts,
+  tokenKindOf,
   unaryOperatorOf,
 } from "./syntax_queries.ts";
 import { solvedSignatureType } from "./signatures.ts";
@@ -72,6 +73,7 @@ import { sha256Hex } from "./sha256.ts";
 import { canonicalJson } from "./content_id.ts";
 import { compareText, sortedUnique } from "./util.ts";
 import {
+  childrenOf,
   kindOf,
   type NodeId,
   nodeSpan,
@@ -1395,16 +1397,32 @@ function BodyLowerer(
       fact.binding.type,
       bodyLowererSpan(left),
     );
+    let takenProofNode: NodeId | undefined;
+    for (const child of childrenOf(bodyLowererCtx.tree, node)) {
+      if (
+        tokenKindOf(bodyLowererCtx.tree, child) === TokenKind.QuestionQuestion
+      ) {
+        takenProofNode = child;
+        break;
+      }
+    }
+    const takenProofs = takenProofNode === undefined
+      ? undefined
+      : bodyLowererBody.proofs.get(takenProofNode);
+    const takenBase = bodyLowererAnnotationWith(
+      fact.binding.type,
+      PURE_EFFECTS,
+      bodyLowererSpan(left),
+    );
+    const takenAnnotation = takenProofs === undefined
+      ? takenBase
+      : { ...takenBase, proofs: takenProofs };
     const taken: Arm = {
       pattern: fact.subject === "option"
         ? { kind: "some", binding: binding, span: span }
         : { kind: "bind", binding: binding, span: span },
       body: {
-        ...bodyLowererAnnotationWith(
-          fact.binding.type,
-          PURE_EFFECTS,
-          bodyLowererSpan(left),
-        ),
+        ...takenAnnotation,
         kind: "reference",
         target: binding.id,
       },

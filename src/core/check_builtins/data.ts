@@ -9,6 +9,7 @@ import { combine } from "../effect_set.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import type { BuiltinInstanceName } from "../ids.ts";
 import { isClosedUnitId } from "../ir.ts";
+import { flattenIdentityMembers } from "../patterns.ts";
 import type { NodeId } from "../syntax.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import { functionTypeToIr } from "../type_ir.ts";
@@ -42,8 +43,10 @@ export type DataContext =
 type DataName = "div" | "trunc" | "floor" | "round" | "ceil";
 
 function isClosedUnit(table: TypeTable, ref: TypeRef): boolean {
-  const node = table.node(table.unfoldTransparent(ref));
-  return node.kind === "named" && isClosedUnitId(node.id);
+  return flattenIdentityMembers(table, ref).some((member) => {
+    const node = table.node(member);
+    return node.kind === "named" && isClosedUnitId(node.id);
+  });
 }
 
 /** Records the closed function type of a builtin instance and gives the call its result. */

@@ -19,7 +19,7 @@ export function refOperation(
     const value = c.check(e.value, `${path}.value`);
     return derivedResult({
       kind: "ref",
-      element: streamState(c.env, value.type),
+      element: streamState(value.type),
     }, combine([value, EFFECT_ONLY]));
   }
   const ref = c.check(e.ref, `${path}.ref`);
@@ -33,7 +33,7 @@ export function refOperation(
   }
   if (e.kind === "set-ref") {
     const value = c.check(e.value, `${path}.value`);
-    if (!fits(c.env, value.type, type.element)) {
+    if (!c.accepts(e.value, value.type, type.element, `${path}.value`)) {
       c = flagCore(
         c,
         AREA.types,

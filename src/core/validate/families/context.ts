@@ -16,7 +16,6 @@ import {
   NUMBER,
   STRING,
   type TypeEnv,
-  unfold,
 } from "../typing.ts";
 import type { Ctx } from "../world_table.ts";
 
@@ -28,6 +27,7 @@ export type ValidatorCore = {
   readonly env: TypeEnv;
   readonly ctx: Ctx;
   add(area: AreaCode, path: string, what: string, span: Span): Report;
+  accepts(expression: Expr, source: Type, target: Type, path: string): boolean;
   check(e: Expr, path: string): Out;
   poison(): Comp;
   checkConcurrency(
@@ -57,11 +57,36 @@ export function flagCore(
   return { ...c, ctx: { ...c.ctx, report: c.add(area, path, what, span) } };
 }
 
-/** The type that a mutable state keeps for a stored value: a literal widens to its primitive. */
-export function streamState(env: TypeEnv, type: Type): Type {
-  const value = unfold(env, type);
-  if (value.kind !== "literal" || value.value === null) return type;
-  if (typeof value.value === "string") return STRING;
-  if (typeof value.value === "boolean") return BOOLEAN;
-  return Number.isSafeInteger(value.value) ? INT : NUMBER;
+/** The type that a mutable state keeps for a stored value: fresh literals widen, declared types stay. */
+export function streamState(type: Type): Type {
+  if (type.kind === "literal") {
+    if (type.value === null) return type;
+    if (typeof type.value === "string") return STRING;
+    if (typeof type.value === "boolean") return BOOLEAN;
+    return Number.isSafeInteger(type.value) ? INT : NUMBER;
+  }
+  if (
+    type.kind === "union" &&
+    type.members.some((member) => member.kind === "literal")
+  ) {
+    const widened: Type[] = [];
+    for (const member of type.members) {
+      const next = streamState(member);
+      const parts = next.kind === "union" ? next.members : [next];
+      for (const part of parts) {
+        if (
+          !widened.some((existing) =>
+            JSON.stringify(existing) === JSON.stringify(part)
+          )
+        ) {
+          widened[widened.length] = part;
+        }
+      }
+    }
+    return widened.length === 1 ? widened[0] : {
+      kind: "union",
+      members: widened,
+    };
+  }
+  return type;
 }

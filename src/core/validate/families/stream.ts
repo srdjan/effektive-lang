@@ -55,7 +55,7 @@ export function unfoldStream(
       e.next.span,
     );
   }
-  const state = streamState(c.env, seed.type);
+  const state = streamState(seed.type);
   if (
     fn === undefined || fn.parameters.length !== 1 ||
     !fits(c.env, state, fn.parameters[0])

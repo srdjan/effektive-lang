@@ -934,10 +934,11 @@ export function schemaOperation(
   }
   if (
     e.kind !== "schema-decode" &&
-    !fits(
-      c.env,
+    !c.accepts(
+      e.input,
       input.type,
       e.kind === "schema-make" ? type.makeInput ?? type.decoded : type.decoded,
+      `${path}.input`,
     )
   ) {
     c = flagCore(

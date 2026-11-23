@@ -1384,7 +1384,8 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         parameters[i],
         `${path}.arguments[${i}]`,
         flagAt(checked, i),
-      );
+      ) || (builtin === "fold" && i === 2 &&
+        foldCallbackFits(env, o.type, parameters[i]));
       if (!compatible) {
         ctx = flag(
           ctx,
@@ -1481,8 +1482,9 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         const out = entry[1];
         const i = entry[0];
         if (
-          isDurationType(env, out.type) ||
-          isInstantType(env, out.type)
+          identityMembers(env, out.type).some((member) =>
+            isDurationType(env, member) || isInstantType(env, member)
+          )
         ) {
           ctx = flag(
             ctx,
@@ -1767,15 +1769,16 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     const unfolded = unfold(env, subject);
     if (p.kind === "wildcard") return added;
     if (p.kind === "literal") {
-      // A bare number never fits a `Duration` member: the identity is closed.
+      // A bare number never fits a closed unit member: the identity is closed.
       const all = identityMembers(env, subject);
       let fitting = tagMayEqual(env, subject, p.value);
       if (
         typeof p.value === "number" &&
-        all.some((m) => isDurationType(env, m))
+        all.some((m) => isDurationType(env, m) || isInstantType(env, m))
       ) {
         fitting = all.some((m) =>
-          !isDurationType(env, m) && tagMayEqual(env, m, p.value)
+          !isDurationType(env, m) && !isInstantType(env, m) &&
+          tagMayEqual(env, m, p.value)
         );
       }
       if (!fitting) ctx = foreign(`the literal ${JSON.stringify(p.value)}`);
@@ -2192,6 +2195,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     ctx: ctx,
     env: env,
     add: add,
+    accepts: accepts,
     check: check,
     poison: poison,
     checkConcurrency: checkConcurrency,
@@ -2200,4 +2204,17 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     checkConstant: checkConstant,
   };
   return validator;
+}
+
+/** `fold` lifts a callback return value to the accumulator type, as `updateRef` does. */
+function foldCallbackFits(
+  env: TypeEnv,
+  sourceType: Type,
+  targetType: Type,
+): boolean {
+  const source = asFunction(env, sourceType);
+  const target = asFunction(env, targetType);
+  if (source === undefined || target === undefined) return false;
+  return fits(env, sourceType, { ...target, result: source.result }) &&
+    fits(env, source.result, target.result);
 }

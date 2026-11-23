@@ -8,14 +8,15 @@ import {
   mapFrom,
   setFrom,
 } from "../runtime.ts";
-import type {
-  Expr,
-  LocalId,
-  Parameter,
-  RefinementProof,
-  Type,
-  TypeDecl,
-  TypeId,
+import {
+  type Expr,
+  isClosedUnitId,
+  type LocalId,
+  type Parameter,
+  type RefinementProof,
+  type Type,
+  type TypeDecl,
+  type TypeId,
 } from "../ir.ts";
 import type { Predicate, Term } from "../predicates.ts";
 import { exprChildren } from "./expr_walk.ts";
@@ -26,6 +27,8 @@ import {
   fieldsOf,
   fits,
   identityBody,
+  isDurationType,
+  isInstantType,
   members,
   ownsSealed,
   unfold,
@@ -411,6 +414,11 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     length: boolean,
   ): Linear | undefined {
     if (path.length > 0) {
+      if (
+        expression.kind === "nominal" && !isClosedUnitId(expression.nominal)
+      ) {
+        return linearAt(expression.value, path, length);
+      }
       const field = recordField(expression, path[0]);
       if (field !== undefined) {
         return linearAt(field, path.slice(1), length);
@@ -426,6 +434,11 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
         : linearForPath(target, length);
     }
     if (length) {
+      if (
+        expression.kind === "nominal" && !isClosedUnitId(expression.nominal)
+      ) {
+        return linearAt(expression.value, path, length);
+      }
       if (
         expression.kind === "literal" && typeof expression.value === "string"
       ) {
@@ -444,8 +457,17 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
 
   function linear(expression: Expr): Linear | undefined {
     if (
+      expression.kind === "nominal" && !isClosedUnitId(expression.nominal) &&
+      integerType(ctx, expression.type)
+    ) {
+      return linear(expression.value);
+    }
+    if (
       expression.kind === "literal" && typeof expression.value === "number" &&
-      Number.isSafeInteger(expression.value) && expression.value >= 0
+      Number.isSafeInteger(expression.value) && expression.value >= 0 &&
+      integerType(ctx, expression.type) &&
+      !isDurationType(ctx.world.env, expression.type) &&
+      !isInstantType(ctx.world.env, expression.type)
     ) {
       return constantLinear(bigInteger(expression.value.toString()));
     }
@@ -657,26 +679,39 @@ function typeAssumptionsAt(
   if (seen.has(type)) return [];
   const nextSeen = setFrom(seen).add(type);
   const current = unfoldTransparentType(ctx, type);
-  if (current.kind === "named" && current.id.startsWith("type:")) {
-    const id: TypeId = `type:${current.id.slice("type:".length)}`;
-    const declaration = ctx.world.types.get(id);
-    const assumptions: Predicate[] = [];
-    if (declaration?.predicate !== undefined) {
-      const compiled = substitute(
-        declaration.predicate,
-        (term) =>
-          linearForPath(
-            [...path, ...termPath(term)],
-            term.kind === "length",
-          ),
-      );
-      if (compiled !== undefined) assumptions[assumptions.length] = compiled;
+  if (current.kind === "named") {
+    if (current.id.startsWith("type:")) {
+      const id: TypeId = `type:${current.id.slice("type:".length)}`;
+      const declaration = ctx.world.types.get(id);
+      const assumptions: Predicate[] = [];
+      if (declaration?.predicate !== undefined) {
+        const compiled = substitute(
+          declaration.predicate,
+          (term) =>
+            linearForPath(
+              [...path, ...termPath(term)],
+              term.kind === "length",
+            ),
+        );
+        if (compiled !== undefined) assumptions[assumptions.length] = compiled;
+      }
+      const base = identityBody(ctx.world.env, id) ??
+        ctx.world.env.taggedRecords.get(id);
+      return base === undefined
+        ? assumptions
+        : [...assumptions, ...typeAssumptionsAt(ctx, base, path, nextSeen)];
     }
-    const base = identityBody(ctx.world.env, id) ??
-      ctx.world.env.taggedRecords.get(id);
-    return base === undefined
-      ? assumptions
-      : [...assumptions, ...typeAssumptionsAt(ctx, base, path, nextSeen)];
+    const errorFields = ctx.world.env.errors.get(current.id);
+    if (errorFields !== undefined) {
+      return errorFields.flatMap((field) =>
+        field.optional ? [] : typeAssumptionsAt(
+          ctx,
+          field.type,
+          [...path, field.name],
+          nextSeen,
+        )
+      );
+    }
   }
   if (current.kind === "record") {
     return current.fields.flatMap((field) =>
@@ -789,8 +824,9 @@ function proofPathsAt(
       : [];
   }
   if (node.kind === "array") return [{ path: prefix, length: true }];
-  if (node.kind !== "record") return [];
-  return node.fields.flatMap((field) =>
+  const fields = fieldsOf(ctx.world.env, node);
+  if (fields === undefined) return [];
+  return fields.flatMap((field) =>
     field.optional
       ? []
       : proofPathsAt(ctx, field.type, [...prefix, field.name], nextSeen)

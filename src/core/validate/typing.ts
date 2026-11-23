@@ -502,6 +502,7 @@ export function fitsCheckedInputAtDepth(
     const predicate = env.predicates?.get(t.id);
     if (
       !ownsSealed(env, t.id) ||
+      isClosedUnitId(t.id) ||
       (isTrue(env.refined?.has(t.id)) &&
         (predicate === undefined ||
           !unknownPredicateInput(env, s, predicate))) ||

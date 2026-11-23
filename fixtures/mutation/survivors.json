@@ -209,7 +209,7 @@
   {
     "file": "src/core/check_builtins/schema.ts",
     "declaration": "guardedSchemaCallback",
-    "offset": 869,
+    "offset": 949,
     "text": "self?.kind !== \"local\" || body === undefined ||\n    kindOf(c.tree, body) !== SyntaxKind.CallExpr",
     "operator": "logical",
     "class": "equivalent",
@@ -389,7 +389,7 @@
   {
     "file": "src/core/validate/expr.ts",
     "declaration": "createBodyValidator.pattern",
-    "offset": 4655,
+    "offset": 4717,
     "text": "return false;",
     "operator": "boolean-return",
     "class": "equivalent",
@@ -1307,7 +1307,7 @@
   {
     "file": "src/core/check_refinements.ts",
     "declaration": "RefinementChecker.linear",
-    "offset": 762,
+    "offset": 891,
     "text": "operand === undefined ||\n        unaryOperatorOf(tree, inner)?.operator !== \"-\"",
     "operator": "logical",
     "class": "equivalent",

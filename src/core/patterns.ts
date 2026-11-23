@@ -3,7 +3,7 @@
 // match must cover. The functions here are pure. The body checker walks the
 // arms and reports the diagnostics.
 
-import { DURATION_ID, type ErrorId, type TypeId } from "./ir.ts";
+import { DURATION_ID, type ErrorId, INSTANT_ID, type TypeId } from "./ir.ts";
 import {
   flattenUnion,
   MAX_DEPTH,
@@ -47,8 +47,8 @@ export type Domain =
   | {
     readonly kind: "open";
     readonly primitive: "string" | "int" | "number";
-    /** The subject is `Duration`: only a duration literal pattern fits. */
-    readonly duration?: true;
+    /** The subject is a closed unit: `Duration` admits duration literals, `Instant` admits no bare literal. */
+    readonly closedUnit?: "duration" | "instant";
   }
   /** The subject has the error type. The checker reports nothing about it. */
   | { readonly kind: "error" }
@@ -180,11 +180,15 @@ export function domainOf(table: TypeTable, subject: TypeRef): Domain {
       (only.name === "string" || only.name === "int" ||
         only.name === "number")
     ) {
-      const isDuration = named.length === 1 && named[0].kind === "named" &&
-        named[0].id === DURATION_ID;
-      return isDuration
-        ? { kind: "open", primitive: only.name, duration: true }
-        : { kind: "open", primitive: only.name };
+      if (named.length === 1 && named[0].kind === "named") {
+        if (named[0].id === DURATION_ID) {
+          return { kind: "open", primitive: only.name, closedUnit: "duration" };
+        }
+        if (named[0].id === INSTANT_ID) {
+          return { kind: "open", primitive: only.name, closedUnit: "instant" };
+        }
+      }
+      return { kind: "open", primitive: only.name };
     }
   }
   return { kind: "unsupported" };

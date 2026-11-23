@@ -386,7 +386,8 @@ export function pattern(
       text !== undefined && isDurationText(text) &&
       typeof value === "number"
     ) {
-      const fitsDuration = domain.kind === "open" && domain.duration;
+      const fitsDuration = domain.kind === "open" &&
+        domain.closedUnit === "duration";
       if (fitsDuration) {
         c = reach(c, node, state, `L:${JSON.stringify(value)}`).context;
       } else {
@@ -403,7 +404,7 @@ export function pattern(
       fits = value === null;
     } else if (domain.kind === "literals") {
       fits = domain.values.includes(value);
-    } else if (domain.kind === "open" && !domain.duration) {
+    } else if (domain.kind === "open" && domain.closedUnit === undefined) {
       fits = literalFitsPrimitive(value, domain.primitive);
     }
     if (fits) {
@@ -586,7 +587,9 @@ function describeDomain(table: TypeTable, domain: Domain): string {
     return `the values ${domain.values.map(describeLiteral).join(" | ")}`;
   }
   if (domain.kind === "open") {
-    return domain.duration ? "a Duration" : `a ${domain.primitive}`;
+    if (domain.closedUnit === "duration") return "a Duration";
+    if (domain.closedUnit === "instant") return "an Instant";
+    return `a ${domain.primitive}`;
   }
   return "an unsupported type";
 }
