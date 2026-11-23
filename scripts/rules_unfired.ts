@@ -24,10 +24,10 @@ const ADD_OPEN = /\.add\($/;
 export function parseLcovUncovered(lcov: string): Record<string, number[]> {
   const result: Record<string, number[]> = {};
   let current: number[] | undefined;
-  for (const line of lcov.split("\n")) {
+  for (const line of lcov.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
       current = [];
-      result[line.slice(3)] = current;
+      result[line.slice(3).replaceAll("\\", "/")] = current;
     } else if (line.startsWith("DA:") && current !== undefined) {
       const [number, count] = line.slice(3).split(",");
       if (Number(count) === 0) current.push(Number(number));
@@ -42,7 +42,7 @@ export function parseLcovUncovered(lcov: string): Record<string, number[]> {
 /** The 1-based lines of the source that start a report call. */
 export function rejectionLines(source: string): number[] {
   const found: number[] = [];
-  source.split("\n").forEach((text, index) => {
+  source.split(/\r?\n/).forEach((text, index) => {
     const trimmed = text.trimStart();
     if (trimmed.startsWith("//") || trimmed.startsWith("*")) return;
     if (DEPTH_CALL.test(text) || ADD_CALL.test(text) || ADD_OPEN.test(text)) {
@@ -64,7 +64,7 @@ export function formatUnfired(
   for (const path of Object.keys(uncovered).sort()) {
     const source = sources[path];
     if (source === undefined) continue;
-    const text = source.split("\n");
+    const text = source.split(/\r?\n/);
     const sites = new Set(rejectionLines(source));
     const lines = [...new Set(uncovered[path])].sort((a, b) => a - b);
     for (const line of lines) {
@@ -120,7 +120,7 @@ async function main(): Promise<number> {
       const path = relative(
         ROOT,
         file.startsWith("file://") ? fromFileUrl(file) : file,
-      );
+      ).replaceAll("\\", "/");
       if (!path.startsWith(VALIDATE_DIR)) continue;
       uncovered[path] = lines;
       sources[path] = await Deno.readTextFile(join(ROOT, path));

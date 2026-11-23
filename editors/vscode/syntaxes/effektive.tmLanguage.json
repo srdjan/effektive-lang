@@ -102,12 +102,24 @@
           "match": "\\bsealed\\b(?=\\s+type\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*=)"
         },
         {
-          "name": "keyword.other.clause.effektive",
-          "match": "\\b(?:fails|with|provides|from)\\b"
+          "name": "storage.modifier.effektive",
+          "match": "\\bopaque\\b(?=\\s+type\\s+[A-Za-z_$][A-Za-z0-9_$]*)"
         },
         {
           "name": "storage.modifier.effektive",
-          "match": "\\bpure\\b(?=\\s*\\([^\\n]*\\)\\s*=>)"
+          "match": "\\bborrow\\b(?=\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*:)"
+        },
+        {
+          "name": "keyword.other.clause.effektive",
+          "match": "\\b(?:fails|with|provides)\\b"
+        },
+        {
+          "name": "keyword.other.clause.effektive",
+          "match": "\\bfrom\\b(?=\\s*\")"
+        },
+        {
+          "name": "storage.modifier.effektive",
+          "match": "\\bpure\\b(?=\\s*\\((?:[^()\\n]|\\([^()\\n]*\\))*(?:\\)\\s*=>|\\n|$))"
         },
         {
           "name": "keyword.control.effektive",

@@ -70,6 +70,43 @@ export interface LspClientOptions {
   readonly timeoutMs: number;
 }
 
+const DISPOSE_GRACE_MS = 2000;
+
+/**
+ * Ends a child process with SIGTERM, escalating to SIGKILL if it does not exit
+ * within `graceMs`. Always clears the timer before returning.
+ */
+export async function terminateProcess(
+  process: {
+    kill(signal?: Deno.Signal): void;
+    readonly status: Promise<Deno.CommandStatus>;
+  },
+  graceMs: number = DISPOSE_GRACE_MS,
+): Promise<void> {
+  try {
+    process.kill("SIGTERM");
+  } catch {
+    // The process already ended.
+  }
+  let timer: Timer | undefined;
+  const limit = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), graceMs);
+  });
+  try {
+    const outcome = await Promise.race([process.status, limit]);
+    if (outcome === "timeout") {
+      try {
+        process.kill("SIGKILL");
+      } catch {
+        // The process ended just before SIGKILL.
+      }
+      await process.status;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** A running server with a continuous reader on its stdout and stderr. */
 export class LspClient {
   /** The frames of stdout that did not decode. Empty on a healthy run. */
@@ -362,12 +399,7 @@ export class LspClient {
 
   /** Ends the process if it still runs, and waits for its resources. */
   async dispose(): Promise<void> {
-    try {
-      this.#process.kill();
-    } catch {
-      // The process already ended.
-    }
-    await this.#process.status;
+    await terminateProcess(this.#process);
     await this.#settle();
   }
 }

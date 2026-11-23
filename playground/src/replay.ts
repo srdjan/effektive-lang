@@ -20,14 +20,19 @@ export type ReplayStep =
     readonly waitMs: number;
   };
 
+function isOffset(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
 /** The changes of a `pg.edit` event, or undefined when `data` has another shape. */
 export function editChangesOf(data: unknown): EditChange[] | undefined {
   if (!isRecord(data) || !Array.isArray(data.changes)) return undefined;
   const changes: EditChange[] = [];
   for (const change of data.changes) {
     if (
-      !isRecord(change) || typeof change.from !== "number" ||
-      typeof change.to !== "number" || typeof change.insert !== "string"
+      !isRecord(change) || !isOffset(change.from) ||
+      !isOffset(change.to) || change.from > change.to ||
+      typeof change.insert !== "string"
     ) return undefined;
     changes.push({ from: change.from, to: change.to, insert: change.insert });
   }
@@ -67,6 +72,7 @@ export function stepsOf(text: string): ReplayStep[] {
     }
     if (
       !isRecord(event) || typeof event.ms !== "number" ||
+      !Number.isFinite(event.ms) || event.ms < 0 ||
       !isRecord(event.data) || typeof event.data.path !== "string"
     ) continue;
     const waitMs = Math.min(MAX_WAIT_MS, Math.max(0, event.ms - previous));

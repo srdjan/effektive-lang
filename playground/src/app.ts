@@ -315,10 +315,11 @@ async function main(): Promise<void> {
         });
         emit(sink, "pg.edit", editData(active, changes, text.length));
         applyResult(session.update(active, text));
-      } else if (update.selectionSet) {
-        scheduleCursorLine();
       }
-      if (update.docChanged || update.selectionSet) renderCursorPosition();
+      if (update.docChanged || update.selectionSet) {
+        scheduleCursorLine();
+        renderCursorPosition();
+      }
     },
   });
   for (const path of paths) {
@@ -491,6 +492,9 @@ async function main(): Promise<void> {
   function applyResult(result: CompileResult): void {
     if (!result.ok) {
       showError(result.error.tag, errorText(result.error));
+      latest = { ...latest, diagnostics: {} };
+      renderFileTabs();
+      renderProblems();
       showDiagnostics(sourceView, []);
       return;
     }
@@ -514,12 +518,12 @@ async function main(): Promise<void> {
 
   function selectFile(path: string, by: "click" | "key" | "hash"): void {
     if (path === active) return;
+    const state = states.get(path);
+    if (state === undefined) throw new Error(`no state for ${path}`);
     emit(sink, "pg.select", selectData(path, by));
     clearTimeout(cursorTimer);
     states.set(active, sourceView.state);
     active = path;
-    const state = states.get(path);
-    if (state === undefined) throw new Error(`no state for ${path}`);
     sourceView.setState(state);
     renderFileTabs();
     renderFileNames();

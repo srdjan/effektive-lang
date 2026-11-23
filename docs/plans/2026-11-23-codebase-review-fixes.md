@@ -50,6 +50,6 @@ Executors run on `flash` (cheaper model) with strict file ownership and no git c
 | `CRU9` | `2e53f66a` | `fmt`, `lint`, `check`, `test` (3545/0), `emit_slow_test` (6/6), `hasSchemaMetadata` `mutate` (5/5 killed, 0 stale) |
 | `CRU10` | `32bcb64d` | `fmt`, `lint`, `check`, `test` (3553/0), `sort_property_slow_test`, `mutate` (11/11 `isSubset`, 0 stale) |
 | `CRU11` | `b1948185` | `fmt`, `lint`, `check`, `test` (3570/0), `workspace_slow_test` + `watch_host_slow_test` (5/5) |
-| `CRU12` | pending | |
+| `CRU12` | `330671ba` | `fmt`, `lint`, `check`, `test` (3585/0), `mutate` (9/9 completion, 0 stale); deleted-config open-doc retention kept per `PBD3` / `tests/lsp_server_test.ts:957` |
 | `CRU13` | pending | |
 | `CRU14` | pending | |

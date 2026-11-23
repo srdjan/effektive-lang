@@ -147,10 +147,10 @@ Deno.test("the grammar names the scope and every lexer keyword", () => {
     ...KEYWORDS.keys(),
     ...PRELUDE_NAMES,
     ...BUILTIN_TYPE_NAMES,
-    // Contextual words that the grammar matches as a bare word. The modifiers
-    // and the positional words need a lookahead, so a bare token does not match.
+    // Contextual words that the grammar matches as a bare word. The modifiers,
+    // positional words, and import words (`from`, `imports`) need a lookahead,
+    // so a bare token does not match.
     ...contextualWordsOf(["declaration", "clause"]),
-    "from",
   ];
   const matchers = collectMatches(grammar).map((match) => new RegExp(match));
   for (const token of [...words, "|>", "=>", "%"]) {
@@ -173,7 +173,7 @@ Deno.test("the grammar does not highlight nominal", () => {
   assertEquals(found("const f = (nominal: Int): Int => nominal"), undefined);
 });
 
-Deno.test("the grammar highlights sealed and pure only as modifiers", () => {
+Deno.test("the grammar highlights sealed, opaque, borrow, and pure only as modifiers", () => {
   const matchers = collectMatches(
     readJson("syntaxes/effektive.tmLanguage.json"),
   ).map((match) => new RegExp(match));
@@ -186,8 +186,31 @@ Deno.test("the grammar highlights sealed and pure only as modifiers", () => {
     "sealed",
   );
   assertEquals(found("const sealed = 1", "sealed"), undefined);
+  assertEquals(found("export opaque type Handle", "opaque"), "opaque");
+  assertEquals(found("opaque type Handle", "opaque"), "opaque");
+  assertEquals(found("const opaque = 1", "opaque"), undefined);
+  assertEquals(found("(borrow handle: Handle): Text", "borrow"), "borrow");
+  assertEquals(found("(borrow: Int): Int => borrow", "borrow"), undefined);
+  assertEquals(found("const borrow = 1", "borrow"), undefined);
   assertEquals(found("pure (value: Int) => Int", "pure"), "pure");
+  assertEquals(found("pure (\n  value: Int,\n) => Int", "pure"), "pure");
+  assertEquals(found("type Fn = pure (", "pure"), "pure");
   assertEquals(found("const pure = 1", "pure"), undefined);
+  assertEquals(found("const n = pure(1)", "pure"), undefined);
+});
+
+Deno.test("the grammar highlights from only before a quoted module path", () => {
+  const matchers = collectMatches(
+    readJson("syntaxes/effektive.tmLanguage.json"),
+  ).map((match) => new RegExp(match));
+  const found = (text: string): string | undefined =>
+    matchers.map((matcher) => matcher.exec(text)?.[0]).find((hit) =>
+      hit === "from"
+    );
+  assertEquals(found('import { a } from "./a.eff"'), "from");
+  assertEquals(found('imports Users from "./users.eff"'), "from");
+  assertEquals(found("const from = 1"), undefined);
+  assertEquals(found("from"), undefined);
 });
 
 Deno.test("the grammar highlights imports only in a service header", () => {
@@ -245,9 +268,24 @@ Deno.test("extension.js requires the Deno version of the packager", () => {
   );
 });
 
+interface FakeToken {
+  isCancellationRequested: boolean;
+}
+
+interface ActivateOptions {
+  readonly openLanguageId?: string;
+  readonly startPromise?: () => Promise<void>;
+  readonly sendRequest?: (
+    method: string,
+    params: unknown,
+    token?: FakeToken,
+  ) => Promise<unknown>;
+}
+
 function activateClient(
   settings: Record<string, unknown>,
   denoVersion: string | Error,
+  options: ActivateOptions = {},
 ) {
   const errors: string[] = [];
   const infos: string[] = [];
@@ -256,21 +294,27 @@ function activateClient(
   const commands = new Map<string, () => Promise<void>>();
   const notifications = new Map<string, (params: unknown) => void>();
   const opened: FakeUri[] = [];
+  const shown: { readonly languageId: string; readonly switched?: true }[] = [];
+  const requests: { method: string; params: unknown; token?: FakeToken }[] = [];
   const fired: FakeUri[] = [];
   const textDocuments: { uri: FakeUri }[] = [];
   const stateListeners: ((event: unknown) => void)[] = [];
+  let stopCalls = 0;
   const providers = new Map<string, {
-    provideTextDocumentContent(uri: FakeUri): Promise<string>;
+    provideTextDocumentContent(
+      uri: FakeUri,
+      token?: FakeToken,
+    ): Promise<string>;
   }>();
   const editor: { document?: { languageId: string; uri: FakeUri } } = {};
   class Client {
     constructor(
       _id: string,
       _name: string,
-      options: { command: string; args: string[] },
+      serverOptions: { command: string; args: string[] },
       clientOption: { initializationOptions: unknown },
     ) {
-      launches.push(options);
+      launches.push(serverOptions);
       clientOptions.push(clientOption);
     }
     onNotification(method: string, handler: (params: unknown) => void) {
@@ -281,10 +325,28 @@ function activateClient(
       return { dispose() {} };
     }
     start() {
+      return options.startPromise?.() ?? Promise.resolve();
+    }
+    stop() {
+      stopCalls += 1;
       return Promise.resolve();
     }
+    sendRequest(method: string, params: unknown, token?: FakeToken) {
+      requests.push(
+        token === undefined ? { method, params } : { method, params, token },
+      );
+      if (options.sendRequest !== undefined) {
+        return options.sendRequest(method, params, token);
+      }
+      return Promise.resolve({ text: "export const x = 1;\n", stale: false });
+    }
   }
-  const module = { exports: {} as { activate?: (context: unknown) => void } };
+  const module = {
+    exports: {} as {
+      activate?: (context: unknown) => void;
+      deactivate?: () => Promise<void> | undefined;
+    },
+  };
   const vscode = {
     workspace: {
       getConfiguration: () => ({
@@ -295,7 +357,10 @@ function activateClient(
       registerTextDocumentContentProvider: (
         scheme: string,
         provider: {
-          provideTextDocumentContent(uri: FakeUri): Promise<string>;
+          provideTextDocumentContent(
+            uri: FakeUri,
+            token?: FakeToken,
+          ): Promise<string>;
         },
       ) => {
         providers.set(scheme, provider);
@@ -303,7 +368,9 @@ function activateClient(
       },
       openTextDocument: (uri: FakeUri) => {
         opened.push(uri);
-        return Promise.resolve({ languageId: "typescript" });
+        return Promise.resolve({
+          languageId: options.openLanguageId ?? "typescript",
+        });
       },
       onDidChangeConfiguration: () => ({}),
     },
@@ -313,7 +380,12 @@ function activateClient(
         fakeUri({ scheme: "file", path: text, query: "" }),
     },
     ViewColumn: { Beside: -2 },
-    languages: { setTextDocumentLanguage: () => Promise.resolve() },
+    languages: {
+      setTextDocumentLanguage: (
+        _doc: { languageId: string },
+        languageId: string,
+      ) => Promise.resolve({ languageId, switched: true as const }),
+    },
     window: {
       get activeTextEditor() {
         return editor.document === undefined ? undefined : editor;
@@ -323,7 +395,12 @@ function activateClient(
         infos.push(message);
         return Promise.resolve();
       },
-      showTextDocument: () => Promise.resolve(),
+      showTextDocument: (
+        doc: { readonly languageId: string; readonly switched?: true },
+      ) => {
+        shown.push(doc);
+        return Promise.resolve();
+      },
       createOutputChannel: (_name: string, options: { log?: boolean }) => {
         assertEquals(
           options.log,
@@ -379,10 +456,14 @@ function activateClient(
     commands,
     notifications,
     opened,
+    shown,
+    requests,
     fired,
     editor,
     textDocuments,
     providers,
+    stopCount: () => stopCalls,
+    deactivate: () => module.exports.deactivate!(),
     changeState: (event: unknown) => {
       for (const listener of stateListeners) listener(event);
     },
@@ -560,4 +641,115 @@ Deno.test("the virtual URI of the client matches the generated path of the core"
     "foo/users.ts",
     "foo/host.effi.ts",
   ]);
+});
+
+Deno.test("server.repository is trimmed and whitespace-only uses the bundled server", () => {
+  const blank = activateClient(
+    { "server.repository": "   \t  " },
+    REQUIRED_DENO_VERSION,
+  );
+  assertEquals(blank.errors, []);
+  assertEquals(
+    blank.launches[0].args.at(-1),
+    "/installed/effektive/server/effektive-lsp.js",
+  );
+
+  const padded = activateClient(
+    { "server.repository": "  /work/effektive  " },
+    REQUIRED_DENO_VERSION,
+  );
+  assertEquals(padded.errors, []);
+  assertEquals(
+    padded.launches[0].args.at(-1),
+    "/work/effektive/src/lsp/main.ts",
+  );
+});
+
+Deno.test("Show Generated TypeScript skips non-file URIs and shows the language-switched document", async () => {
+  const client = activateClient({}, REQUIRED_DENO_VERSION, {
+    openLanguageId: "plaintext",
+  });
+  const show = client.commands.get("effektive.showGeneratedTypeScript");
+  assert(show !== undefined);
+
+  client.editor.document = {
+    languageId: "effektive",
+    uri: fakeUri({ scheme: "git", path: "/work/app/users.eff", query: "" }),
+  };
+  await show();
+  assertEquals(client.opened, []);
+  assertEquals(client.infos.length, 1);
+
+  client.editor.document = {
+    languageId: "effektive",
+    uri: fakeUri({ scheme: "file", path: "/work/app/users.eff", query: "" }),
+  };
+  await show();
+  assertEquals(client.opened.length, 1);
+  assertEquals(client.shown.length, 1);
+  assertEquals(client.shown[0], { languageId: "typescript", switched: true });
+});
+
+Deno.test("provideTextDocumentContent respects CancellationToken and passes it to sendRequest", async () => {
+  const startGate = Promise.withResolvers<void>();
+  const client = activateClient({}, REQUIRED_DENO_VERSION, {
+    startPromise: () => startGate.promise,
+    sendRequest: (_method, _params, token) => {
+      if (token !== undefined) token.isCancellationRequested = true;
+      return Promise.resolve({ text: "ignored", stale: false });
+    },
+  });
+  const provider = client.providers.get(GENERATED_SCHEME);
+  assert(provider !== undefined);
+  const virtual = fakeUri({
+    scheme: GENERATED_SCHEME,
+    path: "/work/app/users.ts",
+    query: encodeURIComponent("file:/work/app/users.eff"),
+  });
+
+  // Pre-cancelled token returns empty immediately without waiting on startup.
+  const preCancelled: FakeToken = { isCancellationRequested: true };
+  assertEquals(
+    await provider.provideTextDocumentContent(virtual, preCancelled),
+    "",
+  );
+  assertEquals(client.requests.length, 0);
+
+  // Cancelled while awaiting startup does not send a request.
+  const midStart: FakeToken = { isCancellationRequested: false };
+  const pending = provider.provideTextDocumentContent(virtual, midStart);
+  midStart.isCancellationRequested = true;
+  startGate.resolve();
+  assertEquals(await pending, "");
+  assertEquals(client.requests.length, 0);
+
+  // Token is forwarded to sendRequest and honoured when cancelled during flight.
+  const inFlight: FakeToken = { isCancellationRequested: false };
+  assertEquals(
+    await provider.provideTextDocumentContent(virtual, inFlight),
+    "",
+  );
+  assertEquals(client.requests.length, 1);
+  assertEquals(client.requests[0].token, inFlight);
+});
+
+Deno.test("deactivate resets client and started state cleanly", async () => {
+  const client = activateClient({}, REQUIRED_DENO_VERSION);
+  const provider = client.providers.get(GENERATED_SCHEME);
+  assert(provider !== undefined);
+  const virtual = fakeUri({
+    scheme: GENERATED_SCHEME,
+    path: "/work/app/users.ts",
+    query: encodeURIComponent("file:/work/app/users.eff"),
+  });
+  assertEquals(
+    await provider.provideTextDocumentContent(virtual),
+    "export const x = 1;\n",
+  );
+  await client.deactivate();
+  assertEquals(client.stopCount(), 1);
+  assertEquals(
+    await provider.provideTextDocumentContent(virtual),
+    "// The Effektive language server is not running.",
+  );
 });

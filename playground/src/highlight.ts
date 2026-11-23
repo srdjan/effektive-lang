@@ -147,10 +147,15 @@ function isWhereFunctionSuffix(text: string): boolean {
   return text.slice(index, index + 2) === "=>";
 }
 
+function startsDeclarationAfter(kind: TokenKind | undefined): boolean {
+  return kind === undefined || kind === TokenKind.Newline ||
+    kind === TokenKind.Semicolon || kind === TokenKind.KwExport;
+}
+
 /** The ranges of `text`, sorted by `from`. */
 export function highlightTokens(text: HighlightText): HighlightRange[] {
   const lexed = lex("", text);
-  // Keywords at the start of a line or after `export`.
+  // Keywords at the start of a line, after `;`, or after `export`.
   const declaration = contextualWordsOf(["declaration"]);
   // Keywords wherever they appear as a name: the clause words. The positional
   // words `where` and `using`, the modifiers, `imports`, and `from` have their
@@ -193,15 +198,14 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
     } else if (kind === TokenKind.Ident) {
       const word = text.slice(from, to);
       const previous = i === 0 ? undefined : tokenKind(lexed.kinds[i - 1]);
-      const startsDeclaration = previous === undefined ||
-        previous === TokenKind.Newline || previous === TokenKind.KwExport;
+      const startsDeclaration = startsDeclarationAfter(previous);
       const previousWord = i === 0
         ? ""
         : text.slice(lexed.starts[i - 1], lexed.ends[i - 1]);
-      const beforePrevious = i < 2 ? undefined : lexed.kinds[i - 2];
-      const afterSealed = previousWord === "sealed" &&
-        (beforePrevious === undefined || beforePrevious === TokenKind.Newline ||
-          beforePrevious === TokenKind.KwExport);
+      const beforePrevious = i < 2 ? undefined : tokenKind(lexed.kinds[i - 2]);
+      const afterTypeModifier =
+        (previousWord === "sealed" || previousWord === "opaque") &&
+        startsDeclarationAfter(beforePrevious);
       if (serviceImports.has(i)) result = "keyword";
       else if (
         word === "using" && lexed.kinds[i + 1] === TokenKind.LParen &&
@@ -213,8 +217,12 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       ) result = "keyword";
       else if (clause.has(word)) result = "keyword";
       else if (
-        word === "sealed" && startsDeclaration &&
+        (word === "sealed" || word === "opaque") && startsDeclaration &&
         text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "type"
+      ) result = "keyword";
+      else if (
+        word === "borrow" && lexed.kinds[i + 1] === TokenKind.Ident &&
+        lexed.kinds[i + 2] === TokenKind.Colon
       ) result = "keyword";
       else if (
         word === "where" &&
@@ -232,7 +240,7 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
         if (pureTypeOpeners.has(open)) result = "keyword";
       } else if (
         declaration.has(word) &&
-        (startsDeclaration || (word === "type" && afterSealed))
+        (startsDeclaration || (word === "type" && afterTypeModifier))
       ) {
         result = "keyword";
       } else if (PRELUDE_NAMES.has(word)) result = "builtin";

@@ -56,13 +56,10 @@ async function handleLog(
   logs: string,
   sessions: Sessions,
 ): Promise<Response> {
-  // A DNS-rebinding page is same-origin under another host name.
-  if (request.headers.get("host") !== `${HOSTNAME}:${PORT}`) {
-    return respond(403, "wrong host");
-  }
   if (!isAllowedOrigin(request.headers)) return respond(403, "foreign origin");
   const declared = request.headers.get("Content-Length");
   if (declared === null) return respond(411, "Content-Length required");
+  if (!/^[0-9]+$/.test(declared)) return respond(400, "bad Content-Length");
   if (Number(declared) > MAX_BODY_BYTES) return respond(413, "body too large");
   const checked = checkLogRequest({
     method: request.method,
@@ -98,10 +95,6 @@ async function handleLog(
 
 /** `GET /replay/<file>`: a session file of the logs folder, for `?replay=`. */
 function handleReplay(request: Request, logs: string | undefined): Response {
-  // A DNS-rebinding page is same-origin under another host name.
-  if (request.headers.get("host") !== `${HOSTNAME}:${PORT}`) {
-    return respond(403, "wrong host");
-  }
   const { pathname } = new URL(request.url);
   let name: string;
   try {
@@ -126,6 +119,10 @@ export function route(
   logs: string | undefined,
   sessions: Sessions,
 ): Response | Promise<Response> {
+  // A DNS-rebinding page is same-origin under another host name.
+  if (request.headers.get("host") !== `${HOSTNAME}:${PORT}`) {
+    return respond(403, "wrong host");
+  }
   const { pathname } = new URL(request.url);
   if (request.method === "POST" && pathname === "/log") {
     // With --no-log the answer is 404, so the page stops after its first post.

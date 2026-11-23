@@ -69,7 +69,8 @@ class GeneratedContentProvider {
     this.emitter.dispose();
   }
 
-  async provideTextDocumentContent(virtualUri) {
+  async provideTextDocumentContent(virtualUri, token) {
+    if (token?.isCancellationRequested) return "";
     const running = this.getClient();
     if (running === undefined || started === undefined) {
       return "// The Effektive language server is not running.";
@@ -79,13 +80,18 @@ class GeneratedContentProvider {
     } catch (_error) {
       return "// The Effektive language server did not start. See the Effektive output channel.";
     }
+    if (token?.isCancellationRequested) return "";
     try {
-      const result = await running.sendRequest(GENERATED_TYPESCRIPT_METHOD, {
-        textDocument: { uri: sourceUriStringOf(virtualUri) },
-      });
+      const result = await running.sendRequest(
+        GENERATED_TYPESCRIPT_METHOD,
+        { textDocument: { uri: sourceUriStringOf(virtualUri) } },
+        token,
+      );
+      if (token?.isCancellationRequested) return "";
       if (result === null || result === undefined) return NO_RESULT_TEXT;
       return result.stale ? `${STALE_LINE}\n${result.text}` : result.text;
     } catch (error) {
+      if (token?.isCancellationRequested) return "";
       const message = error instanceof Error ? error.message : String(error);
       return `// The request for generated TypeScript failed: ${message}`;
     }
@@ -95,7 +101,8 @@ class GeneratedContentProvider {
 function serverOptions() {
   const config = vscode.workspace.getConfiguration("effektive");
   const deno = config.get("server.deno", "deno") || "deno";
-  const setting = config.get("server.repository", "");
+  const rawRepository = config.get("server.repository", "");
+  const setting = typeof rawRepository === "string" ? rawRepository.trim() : "";
   const entry = setting
     ? path.join(setting, "src", "lsp", "main.ts")
     : path.join(__dirname, "server", "effektive-lsp.js");
@@ -154,6 +161,7 @@ async function showGeneratedTypeScript() {
   const document = editor && editor.document;
   if (
     !document || document.languageId !== LANGUAGE_ID ||
+    document.uri.scheme !== "file" ||
     !/\.effi?$/.test(document.uri.path)
   ) {
     await vscode.window.showInformationMessage(
@@ -161,11 +169,14 @@ async function showGeneratedTypeScript() {
     );
     return;
   }
-  const virtual = await vscode.workspace.openTextDocument(
+  let virtual = await vscode.workspace.openTextDocument(
     virtualUriOf(document.uri),
   );
   if (virtual.languageId !== "typescript") {
-    await vscode.languages.setTextDocumentLanguage(virtual, "typescript");
+    virtual = await vscode.languages.setTextDocumentLanguage(
+      virtual,
+      "typescript",
+    );
   }
   await vscode.window.showTextDocument(virtual, {
     viewColumn: vscode.ViewColumn.Beside,
@@ -268,6 +279,7 @@ function activate(context) {
 }
 
 function deactivate() {
+  started = undefined;
   if (client === undefined) return undefined;
   const stopping = client.stop();
   client = undefined;

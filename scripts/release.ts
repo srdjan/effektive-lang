@@ -135,6 +135,53 @@ async function failedTask(): Promise<string | undefined> {
   return undefined;
 }
 
+export interface InterruptPorts {
+  readonly addSignal: (listener: () => void) => void;
+  readonly removeSignal: (listener: () => void) => void;
+  readonly onInterrupt: () => void;
+}
+
+const DEFAULT_INTERRUPT_PORTS: InterruptPorts = {
+  addSignal: (listener) => Deno.addSignalListener("SIGINT", listener),
+  removeSignal: (listener) => Deno.removeSignalListener("SIGINT", listener),
+  onInterrupt: () => {
+    console.error(
+      "release: interrupted. CHANGELOG.md and deno.json are restored.",
+    );
+    Deno.exit(130);
+  },
+};
+
+/**
+ * Runs `action` while a `SIGINT` handler stands ready to restore the release
+ * files. Also restores on a thrown error, and always removes the listener.
+ */
+export async function withInterruptRestore<T>(
+  restore: () => void,
+  action: () => Promise<T>,
+  ports: InterruptPorts = DEFAULT_INTERRUPT_PORTS,
+): Promise<T> {
+  let restored = false;
+  const restoreOnce = (): void => {
+    if (restored) return;
+    restored = true;
+    restore();
+  };
+  const listener = (): void => {
+    restoreOnce();
+    ports.onInterrupt();
+  };
+  ports.addSignal(listener);
+  try {
+    return await action();
+  } catch (error) {
+    restoreOnce();
+    throw error;
+  } finally {
+    ports.removeSignal(listener);
+  }
+}
+
 async function main(): Promise<number> {
   const version = Deno.args[0];
   if (version === undefined) {
@@ -157,12 +204,20 @@ async function main(): Promise<number> {
     console.error(describe(texts.error));
     return 1;
   }
-  await Deno.writeTextFile(changelogPath, texts.value.changelog);
-  await Deno.writeTextFile(configPath, texts.value.config);
-  const failed = await failedTask();
+  let restored = false;
+  const restore = (): void => {
+    if (restored) return;
+    restored = true;
+    Deno.writeTextFileSync(changelogPath, changelog);
+    Deno.writeTextFileSync(configPath, config);
+  };
+  const failed = await withInterruptRestore(restore, async () => {
+    await Deno.writeTextFile(changelogPath, texts.value.changelog);
+    await Deno.writeTextFile(configPath, texts.value.config);
+    return await failedTask();
+  });
   if (failed !== undefined) {
-    await Deno.writeTextFile(changelogPath, changelog);
-    await Deno.writeTextFile(configPath, config);
+    restore();
     console.error(
       `release: deno task ${failed} failed. CHANGELOG.md and deno.json are restored.`,
     );

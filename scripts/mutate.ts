@@ -36,7 +36,7 @@
 // the arguments are bad. The stale check uses all sites of each scanned file.
 
 import { join } from "@std/path";
-import ts from "typescript";
+import type tsModule from "typescript";
 import type { Result } from "../src/core/mod.ts";
 import {
   exportRevision,
@@ -73,23 +73,22 @@ export interface Mutant {
   readonly replacement: string;
 }
 
-const SWAPS: ReadonlyMap<ts.SyntaxKind, { to: string; op: Operator }> = new Map(
-  [
-    [ts.SyntaxKind.EqualsEqualsEqualsToken, { to: "!==", op: "comparison" }],
-    [ts.SyntaxKind.ExclamationEqualsEqualsToken, {
-      to: "===",
-      op: "comparison",
-    }],
-    [ts.SyntaxKind.LessThanToken, { to: "<=", op: "comparison" }],
-    [ts.SyntaxKind.LessThanEqualsToken, { to: "<", op: "comparison" }],
-    [ts.SyntaxKind.GreaterThanToken, { to: ">=", op: "comparison" }],
-    [ts.SyntaxKind.GreaterThanEqualsToken, { to: ">", op: "comparison" }],
-    [ts.SyntaxKind.AmpersandAmpersandToken, { to: "||", op: "logical" }],
-    [ts.SyntaxKind.BarBarToken, { to: "&&", op: "logical" }],
-  ],
-);
+type Ts = typeof tsModule;
 
-function isFunctionLike(node: ts.Node): boolean {
+// `typescript` reads environment variables on load; skip loading it when the
+// caller has no env permission so pure register helpers can run in fast tests.
+const tsLoaded: Ts | undefined =
+  Deno.permissions.querySync({ name: "env" }).state === "granted"
+    ? (await import("typescript")).default
+    : undefined;
+
+function loadTs(): Ts {
+  return tsLoaded ?? (() => {
+    throw new Error("mutantsOf requires --allow-env to load typescript");
+  })();
+}
+
+function isFunctionLike(ts: Ts, node: tsModule.Node): boolean {
   return ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) ||
     ts.isConstructorDeclaration(node) || ts.isGetAccessorDeclaration(node) ||
     ts.isSetAccessorDeclaration(node) || ts.isArrowFunction(node) ||
@@ -97,7 +96,11 @@ function isFunctionLike(node: ts.Node): boolean {
 }
 
 /** The name that a declaration node adds to a qualified name, if any. */
-function nameOf(node: ts.Node, sf: ts.SourceFile): string | undefined {
+function nameOf(
+  ts: Ts,
+  node: tsModule.Node,
+  sf: tsModule.SourceFile,
+): string | undefined {
   if (ts.isConstructorDeclaration(node)) return "constructor";
   if (
     ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) ||
@@ -124,20 +127,21 @@ function nameOf(node: ts.Node, sf: ts.SourceFile): string | undefined {
  * `<module>`, which starts at offset 0.
  */
 function declarationOf(
-  node: ts.Node,
-  sf: ts.SourceFile,
+  ts: Ts,
+  node: tsModule.Node,
+  sf: tsModule.SourceFile,
 ): { name: string; start: number } {
-  let boundary: ts.Node | undefined;
-  for (let n: ts.Node | undefined = node.parent; n; n = n.parent) {
-    if (isFunctionLike(n) && nameOf(n, sf) !== undefined) {
+  let boundary: tsModule.Node | undefined;
+  for (let n: tsModule.Node | undefined = node.parent; n; n = n.parent) {
+    if (isFunctionLike(ts, n) && nameOf(ts, n, sf) !== undefined) {
       boundary = n;
       break;
     }
   }
   if (boundary === undefined) return { name: "<module>", start: 0 };
   const chain: string[] = [];
-  for (let n: ts.Node | undefined = boundary; n; n = n.parent) {
-    const name = nameOf(n, sf);
+  for (let n: tsModule.Node | undefined = boundary; n; n = n.parent) {
+    const name = nameOf(ts, n, sf);
     if (name !== undefined) chain.unshift(name);
   }
   return { name: chain.join("."), start: boundary.getStart(sf) };
@@ -145,6 +149,20 @@ function declarationOf(
 
 /** Every mutation site of a source file, in source order. */
 export function mutantsOf(file: string, source: string): Mutant[] {
+  const ts = loadTs();
+  const swaps = new Map<tsModule.SyntaxKind, { to: string; op: Operator }>([
+    [ts.SyntaxKind.EqualsEqualsEqualsToken, { to: "!==", op: "comparison" }],
+    [ts.SyntaxKind.ExclamationEqualsEqualsToken, {
+      to: "===",
+      op: "comparison",
+    }],
+    [ts.SyntaxKind.LessThanToken, { to: "<=", op: "comparison" }],
+    [ts.SyntaxKind.LessThanEqualsToken, { to: "<", op: "comparison" }],
+    [ts.SyntaxKind.GreaterThanToken, { to: ">=", op: "comparison" }],
+    [ts.SyntaxKind.GreaterThanEqualsToken, { to: ">", op: "comparison" }],
+    [ts.SyntaxKind.AmpersandAmpersandToken, { to: "||", op: "logical" }],
+    [ts.SyntaxKind.BarBarToken, { to: "&&", op: "logical" }],
+  ]);
   const sf = ts.createSourceFile(
     file,
     source,
@@ -154,13 +172,13 @@ export function mutantsOf(file: string, source: string): Mutant[] {
   );
   const out: Mutant[] = [];
   const add = (
-    site: ts.Node,
-    range: ts.Node,
+    site: tsModule.Node,
+    range: tsModule.Node,
     operator: Operator,
     replacement: string,
   ) => {
     const start = range.getStart(sf);
-    const decl = declarationOf(site, sf);
+    const decl = declarationOf(ts, site, sf);
     out.push({
       file,
       line: sf.getLineAndCharacterOfPosition(start).line + 1,
@@ -173,10 +191,10 @@ export function mutantsOf(file: string, source: string): Mutant[] {
       replacement,
     });
   };
-  const visit = (node: ts.Node) => {
+  const visit = (node: tsModule.Node) => {
     if (ts.isTypeNode(node)) return;
     if (ts.isBinaryExpression(node)) {
-      const swap = SWAPS.get(node.operatorToken.kind);
+      const swap = swaps.get(node.operatorToken.kind);
       if (swap !== undefined) add(node, node.operatorToken, swap.op, swap.to);
     } else if (ts.isIfStatement(node)) {
       add(
@@ -296,6 +314,7 @@ export function parseRegister(text: string): Result<RegisterRow[], string> {
     return { ok: false, error: "the register must be an array" };
   }
   const rows: RegisterRow[] = [];
+  const seen = new Set<string>();
   for (const [index, raw] of (data as unknown[]).entries()) {
     const where = `row ${index}`;
     if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
@@ -338,7 +357,7 @@ export function parseRegister(text: string): Result<RegisterRow[], string> {
         error: `${where}: "class" must be equivalent or slow-only`,
       };
     }
-    rows.push({
+    const entry: RegisterRow = {
       file: row.file as string,
       declaration: row.declaration as string,
       offset,
@@ -346,7 +365,17 @@ export function parseRegister(text: string): Result<RegisterRow[], string> {
       operator: row.operator as Operator,
       class: row.class,
       reason,
-    });
+    };
+    const siteKey = keyOf(entry);
+    if (seen.has(siteKey)) {
+      return {
+        ok: false,
+        error:
+          `${where}: duplicate register row for ${entry.file} ${entry.declaration} ${entry.offset} ${entry.operator}`,
+      };
+    }
+    seen.add(siteKey);
+    rows.push(entry);
   }
   return { ok: true, value: rows };
 }

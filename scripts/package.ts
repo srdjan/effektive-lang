@@ -51,13 +51,49 @@ interface Entry {
   readonly bytes: Uint8Array;
 }
 
+/** Strict weak ordering comparator for deterministic ZIP entry names. */
+export function compareEntryName(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Prepends the Deno version guard as the first static ESM import so that it
+ * evaluates before any hoisted static `import` statements in the bundle, while
+ * keeping the bundle a single offline-runnable file and preserving
+ * `import.meta.main`.
+ */
+export function guardBundle(
+  bundled: string,
+  requiredVersion: string = REQUIRED_DENO_VERSION,
+): string {
+  const check =
+    `if (Deno.version.deno !== ${JSON.stringify(requiredVersion)}) {\n` +
+    `  console.error("Effektive requires Deno ${requiredVersion}; found " + Deno.version.deno + ".");\n` +
+    `  Deno.exit(2);\n` +
+    `}\n`;
+  const guardImport = `import "data:application/javascript,${
+    encodeURIComponent(check)
+  }";\n`;
+  if (bundled.startsWith("#!")) {
+    const newline = bundled.indexOf("\n");
+    return newline === -1
+      ? `${bundled}\n${guardImport}`
+      : `${bundled.slice(0, newline + 1)}${guardImport}${
+        bundled.slice(newline + 1)
+      }`;
+  }
+  return guardImport + bundled;
+}
+
 /** Uncompressed ZIP: no platform archiver, timestamp, or compression-version dependency. */
 function archive(entries: readonly Entry[]): Uint8Array {
   const local: Uint8Array[] = [];
   const central: Uint8Array[] = [];
   let offset = 0;
   let centralSize = 0;
-  for (const entry of [...entries].sort((a, b) => a.name < b.name ? -1 : 1)) {
+  for (
+    const entry of [...entries].sort((a, b) => compareEntryName(a.name, b.name))
+  ) {
     const name = encoder.encode(entry.name);
     const crc = crc32(entry.bytes);
     const header = new Uint8Array(30 + name.length);
@@ -160,9 +196,7 @@ export async function packageRelease(
       entry,
     ]);
     const bundled = Deno.readTextFileSync(target);
-    const guard =
-      `if (Deno.version.deno !== "${REQUIRED_DENO_VERSION}") {\n  console.error("Effektive requires Deno ${REQUIRED_DENO_VERSION}; found " + Deno.version.deno + ".");\n  Deno.exit(2);\n}\n`;
-    Deno.writeTextFileSync(target, guard + bundled);
+    Deno.writeTextFileSync(target, guardBundle(bundled));
   }
   const version = releaseVersion(
     Deno.readTextFileSync(join(ROOT, "deno.json")),
