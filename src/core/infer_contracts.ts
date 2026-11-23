@@ -1,7 +1,14 @@
+import { isErrorId } from "./ids.ts";
 import { emptyMap, emptySet } from "./runtime.ts";
 import type { LocalId } from "./ir.ts";
 import type { NodeId } from "./syntax.ts";
-import type { TypeRef, TypeTable } from "./types.ts";
+import { childTypes, isContainerKind } from "./type_kinds.ts";
+import {
+  flattenUnion,
+  MAX_DEPTH,
+  type TypeRef,
+  type TypeTable,
+} from "./types.ts";
 type Root = {
   readonly id: LocalId;
   readonly name: string;
@@ -57,6 +64,10 @@ export type InputContractResolver = {
     type: TypeRef | undefined,
     name: string,
   ) => TypeRef | undefined;
+  readonly recordFields: (
+    type: TypeRef | undefined,
+  ) => readonly RecordFieldShape[] | undefined;
+  readonly knownType: (origin: Origin) => TypeRef | undefined;
   readonly demand: (
     origin: Origin | undefined,
     type: TypeRef | undefined,
@@ -77,9 +88,11 @@ export type InputContractResolver = {
 };
 export function InputContractResolver(
   table: TypeTable,
+  module: string,
   roots: readonly Root[],
 ): InputContractResolver {
   const inputContractResolverTable = table;
+  const inputContractResolverModule = module;
   let inputContractResolverOrigins = emptyMap<LocalId, Origin>();
   let inputContractResolverDemands = emptyMap<LocalId, Demand[]>();
   let inputContractResolverDeferredCalls = emptyMap<LocalId, DeferredCall[]>();
@@ -142,9 +155,47 @@ export function InputContractResolver(
     if (!inputContractResolverIsConcrete(type)) {
       return undefined;
     }
-    return inputContractResolverRecordFields(type)?.find((field) =>
-      field.name === name
-    )?.type;
+    const members = flattenUnion(
+      inputContractResolverTable,
+      type,
+      (ref) => inputContractResolverTable.unfold(ref),
+    );
+    const types: TypeRef[] = [];
+    let optional = false;
+    for (const member of members) {
+      const fields = inputContractResolverRecordFields(member);
+      const field = fields?.find((candidate) => candidate.name === name);
+      if (field === undefined) {
+        return undefined;
+      }
+      if (field.optional) {
+        optional = true;
+      }
+      types[types.length] = field.type;
+    }
+    if (types.length === 0) {
+      return undefined;
+    }
+    const joined = inputContractResolverTable.union(types);
+    return optional ? inputContractResolverTable.option(joined) : joined;
+  }
+  function inputContractResolverRecordFieldsOf(
+    type: TypeRef | undefined,
+  ): readonly RecordFieldShape[] | undefined {
+    if (!inputContractResolverIsConcrete(type)) {
+      return undefined;
+    }
+    return inputContractResolverRecordFields(type);
+  }
+  function inputContractResolverKnownType(
+    origin: Origin,
+  ): TypeRef | undefined {
+    const contracts = inputContractResolverContractsFor(origin).filter(
+      (candidate) => inputContractResolverIsConcrete(candidate),
+    );
+    return contracts.length === 0
+      ? undefined
+      : inputContractResolverSelect(contracts);
   }
   function inputContractResolverDemand(
     origin: Origin | undefined,
@@ -361,72 +412,212 @@ export function InputContractResolver(
         candidate !== inputContractResolverTable.unknown
       );
     }
-    if (
-      fields !== undefined &&
-      (candidates.length === 0 ||
-        !inputContractResolverSatisfiesFields(candidates[0], fieldsAtPath))
-    ) {
-      candidates[candidates.length] = fields;
-    }
-    const chosen = candidates[0] ?? inputContractResolverTable.unknown;
-    const canonical = inputContractResolverTable.unfoldTransparent(chosen);
-    if (
-      candidates.some((candidate) =>
-        inputContractResolverTable.unfoldTransparent(candidate) !== canonical
-      )
-    ) {
-      for (const use of demands) {
-        issues[issues.length] = {
-          kind: "conflicting-requirements",
-          rootName: root.name,
-          path: path,
-          candidates: candidates,
-          node: use.node,
-        };
+    let selected = candidates.length > 0
+      ? inputContractResolverSelect(candidates)
+      : undefined;
+    if (fields !== undefined) {
+      if (candidates.length === 0) {
+        candidates[candidates.length] = fields;
+        selected = fields;
+      } else if (
+        !inputContractResolverSatisfiesFields(
+          selected ?? candidates[0],
+          fieldsAtPath,
+          path.length,
+        )
+      ) {
+        candidates[candidates.length] = fields;
+        selected = inputContractResolverSelect(candidates);
       }
     }
-    return chosen;
+    if (candidates.length === 0) {
+      return inputContractResolverTable.unknown;
+    }
+    if (selected !== undefined) {
+      return selected;
+    }
+    for (const use of demands) {
+      issues[issues.length] = {
+        kind: "conflicting-requirements",
+        rootName: root.name,
+        path: path,
+        candidates: candidates,
+        node: use.node,
+      };
+    }
+    return candidates[0];
+  }
+  function inputContractResolverSelect(
+    candidates: readonly TypeRef[],
+  ): TypeRef | undefined {
+    return candidates.find((candidate) =>
+      candidates.every((other) =>
+        inputContractResolverWidensTo(candidate, other, 0)
+      )
+    );
+  }
+  function inputContractResolverWidensTo(
+    source: TypeRef,
+    target: TypeRef,
+    depth: number,
+  ): boolean {
+    if (depth > MAX_DEPTH) {
+      return false;
+    }
+    return inputContractResolverTable.isAssignableIn(
+      inputContractResolverModule,
+      source,
+      target,
+    ) && inputContractResolverNoAdoption(source, target, depth);
+  }
+  function inputContractResolverNoAdoption(
+    source: TypeRef,
+    target: TypeRef,
+    depth: number,
+  ): boolean {
+    if (depth > MAX_DEPTH) {
+      return false;
+    }
+    if (source === target) {
+      return true;
+    }
+    const su = inputContractResolverTable.unfoldTransparent(source);
+    const tu = inputContractResolverTable.unfoldTransparent(target);
+    if (su === tu) {
+      return true;
+    }
+    const sn = inputContractResolverTable.node(su);
+    const tn = inputContractResolverTable.node(tu);
+    if (sn.kind === "error" || tn.kind === "error") {
+      return true;
+    }
+    if (sn.kind === "primitive" && sn.name === "never") {
+      return true;
+    }
+    if (sn.kind === "union") {
+      return sn.members.every((member) =>
+        inputContractResolverWidensTo(member, tu, depth + 1)
+      );
+    }
+    if (tn.kind === "union") {
+      return tn.members.some((member) =>
+        inputContractResolverWidensTo(su, member, depth + 1)
+      );
+    }
+    if (sn.kind === "named") {
+      if (!isErrorId(sn.id) && inputContractResolverTable.isOpaque(sn.id)) {
+        return false;
+      }
+      const body = inputContractResolverTable.nominalBodyOf(sn.id);
+      return body !== undefined &&
+        inputContractResolverWidensTo(body, tu, depth + 1);
+    }
+    if (tn.kind === "named") {
+      return false;
+    }
+    if (
+      tn.kind === "primitive" || tn.kind === "literal" ||
+      tn.kind === "provider"
+    ) {
+      return true;
+    }
+    if (isContainerKind(tn)) {
+      if (!isContainerKind(sn) || sn.kind !== tn.kind) {
+        return false;
+      }
+      const sc = childTypes(sn);
+      const tc = childTypes(tn);
+      return sc.every((child, index) =>
+        inputContractResolverNoAdoption(child, tc[index], depth + 1)
+      );
+    }
+    if (tn.kind === "function") {
+      return sn.kind === "function" &&
+        inputContractResolverNoAdoption(sn.result, tn.result, depth + 1) &&
+        tn.parameters.every((parameter, index) =>
+          inputContractResolverNoAdoption(
+            parameter,
+            sn.parameters[index],
+            depth + 1,
+          )
+        );
+    }
+    if (tn.kind === "effect") {
+      return sn.kind === "effect" &&
+        inputContractResolverNoAdoption(sn.result, tn.result, depth + 1);
+    }
+    if (tn.kind === "stream") {
+      return sn.kind === "stream" &&
+        inputContractResolverNoAdoption(sn.element, tn.element, depth + 1);
+    }
+    if (tn.kind === "sink") {
+      return sn.kind === "sink" &&
+        inputContractResolverNoAdoption(tn.input, sn.input, depth + 1) &&
+        inputContractResolverNoAdoption(sn.result, tn.result, depth + 1) &&
+        inputContractResolverNoAdoption(sn.leftover, tn.leftover, depth + 1);
+    }
+    if (tn.kind === "ref") {
+      return sn.kind === "ref" &&
+        inputContractResolverNoAdoption(sn.element, tn.element, depth + 1) &&
+        inputContractResolverNoAdoption(tn.element, sn.element, depth + 1);
+    }
+    if (tn.kind === "retry-schedule") {
+      return sn.kind === "retry-schedule" &&
+        inputContractResolverNoAdoption(sn.error, tn.error, depth + 1) &&
+        inputContractResolverNoAdoption(tn.error, sn.error, depth + 1);
+    }
+    if (tn.kind === "schema") {
+      const snInput = sn.kind === "schema"
+        ? sn.makeInput ?? sn.decoded
+        : undefined;
+      const tnInput = tn.makeInput ?? tn.decoded;
+      return sn.kind === "schema" &&
+        snInput !== undefined &&
+        inputContractResolverNoAdoption(sn.decoded, tn.decoded, depth + 1) &&
+        inputContractResolverNoAdoption(tn.decoded, sn.decoded, depth + 1) &&
+        inputContractResolverNoAdoption(sn.encoded, tn.encoded, depth + 1) &&
+        inputContractResolverNoAdoption(tn.encoded, sn.encoded, depth + 1) &&
+        inputContractResolverNoAdoption(snInput, tnInput, depth + 1) &&
+        inputContractResolverNoAdoption(tnInput, snInput, depth + 1);
+    }
+    const unreachable: never = tn;
+    return unreachable;
   }
   function inputContractResolverSatisfiesFields(
     type: TypeRef,
     requirements: ReadonlyMap<string, readonly Demand[]>,
+    depth: number,
   ): boolean {
-    const shape = inputContractResolverTable.node(
-      inputContractResolverTable.unfold(type),
-    );
-    if (shape.kind === "union") {
-      return shape.members.every((member) =>
-        inputContractResolverSatisfiesFields(member, requirements)
-      );
-    }
-    const fields = inputContractResolverRecordFields(type);
-    if (fields === undefined) {
-      return false;
-    }
     for (const entry of requirements) {
       const name = entry[0];
       const requirement = entry[1];
-      const field = fields.find((candidate) => candidate.name === name);
-      if (field === undefined) {
+      const fieldType = inputContractResolverFieldType(type, name);
+      if (fieldType === undefined) {
         return false;
       }
-      const direct = requirement.filter((demand) => demand.path.length === 1)
-        .map((demand) => demand.type).filter((candidate) =>
+      const direct = requirement
+        .filter((demand) => demand.path.length === depth + 1)
+        .map((demand) => demand.type)
+        .filter((candidate) =>
           candidate !== inputContractResolverTable.unknown
         );
       if (
         direct.some((candidate) =>
-          inputContractResolverTable.unfoldTransparent(candidate) !==
-            inputContractResolverTable.unfoldTransparent(field.type)
+          !inputContractResolverTable.isAssignableIn(
+            inputContractResolverModule,
+            fieldType,
+            candidate,
+          )
         )
       ) {
         return false;
       }
       if (
-        requirement.some((demand) => demand.path.length > 1) &&
+        requirement.some((demand) => demand.path.length > depth + 1) &&
         !inputContractResolverSatisfiesFields(
-          field.type,
-          inputContractResolverNestedRequirements(requirement),
+          fieldType,
+          inputContractResolverNestedRequirements(requirement, depth),
+          depth + 1,
         )
       ) {
         return false;
@@ -436,19 +627,16 @@ export function InputContractResolver(
   }
   function inputContractResolverNestedRequirements(
     demands: readonly Demand[],
+    depth: number,
   ): ReadonlyMap<string, readonly Demand[]> {
     let nested = emptyMap<string, Demand[]>();
     for (const demand of demands) {
-      const name = demand.path[1];
+      const name = demand.path[depth + 1];
       if (name === undefined) {
         continue;
       }
       const fieldDemands = nested.get(name) ?? [];
-      fieldDemands[fieldDemands.length] = {
-        path: demand.path.slice(1),
-        type: demand.type,
-        node: demand.node,
-      };
+      fieldDemands[fieldDemands.length] = demand;
       nested = nested.set(name, fieldDemands);
     }
     return nested;
@@ -476,6 +664,8 @@ export function InputContractResolver(
     isConcrete: inputContractResolverIsConcrete,
     callableEvidence: inputContractResolverCallableEvidence,
     fieldType: inputContractResolverFieldType,
+    recordFields: inputContractResolverRecordFieldsOf,
+    knownType: inputContractResolverKnownType,
     demand: inputContractResolverDemand,
     defer: inputContractResolverDefer,
     finish: inputContractResolverFinish,

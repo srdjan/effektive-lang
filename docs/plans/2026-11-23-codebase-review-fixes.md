@@ -45,7 +45,7 @@ Executors run on `flash` (cheaper model) with strict file ownership and no git c
 | `CRU4` | `b5a4ddfa` | `fmt`, `lint`, `check`, `test` (3494/0), `emit_slow_test` + `review_emit_slow_test` (11/11); B6.4 unannotated `fold` validator parity deferred to `CRU6` |
 | `CRU5` | `3835b215` | `fmt`, `lint`, `check`, `test` (3502/0), `mutate` (0 stale) |
 | `CRU6` | `26eed33f` | `fmt`, `lint`, `check`, `test` (3521/0), `rules:unfired` (0), `mutate` (0 stale) |
-| `CRU7` | pending | |
+| `CRU7` | `ce4faae1` | `fmt`, `lint`, `check`, `test` (3536/0), `rules:unfired` (0), `mutate` (0 stale) |
 | `CRU8` | pending | |
 | `CRU9` | pending | |
 | `CRU10` | pending | |
