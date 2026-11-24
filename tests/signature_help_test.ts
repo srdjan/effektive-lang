@@ -173,3 +173,24 @@ Deno.test("LSP publishes and serves signature help", () => {
     activeParameter: 1,
   });
 });
+
+Deno.test("PRU5: signatureHelpAt renders error types as unknown (error)", () => {
+  const source = [
+    "const bad = (x: MissingParam): MissingResult => x",
+    "const use = () => bad(1)",
+    "",
+  ].join("\n");
+  const rev = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": source },
+  });
+  assert(rev.ok);
+  const help = signatureHelpAt(
+    rev.value,
+    "m.eff",
+    source.indexOf("bad(1)") + "bad(".length,
+  );
+  assert(help !== undefined);
+  assertEquals(help.parameters, [{ label: "x: unknown (error)" }]);
+  assertEquals(help.label, "bad(x: unknown (error)): unknown (error)");
+  assert(!help.label.includes("<error>"));
+});

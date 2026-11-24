@@ -14,12 +14,22 @@ import {
 } from "../src/core/signatures.ts";
 import { checkModuleDeclarations } from "../src/core/check_declarations.ts";
 import {
+  checkProject,
   type Diagnostic,
+  lowerProject,
   memoryHost,
   normalizeDiagnostics,
   type Result,
 } from "../src/core/frontend.ts";
-import type { Execution, ValueId } from "../src/core/ir.ts";
+import type {
+  CapabilityId,
+  ErrorId,
+  Execution,
+  ModuleIR,
+  ValueId,
+} from "../src/core/ir.ts";
+import { validateModule } from "../src/core/validate/index.ts";
+import { combine, type EffectSet, isQuiet } from "../src/core/effect_set.ts";
 import {
   buildInterface,
   buildTypeGraph,
@@ -33,6 +43,7 @@ import { stripSpans } from "../src/core/interface.ts";
 import { TypeTable } from "../src/core/types.ts";
 import { functionTypeToIr } from "../src/core/type_ir.ts";
 import {
+  assertValidProject,
   checkModule,
   diskHost,
   EXAMPLE_ENTRIES,
@@ -1073,4 +1084,86 @@ const bad: ${word}${gap}<Int> = integer
     assertEquals(messagesOf(word, " /* note */ "), plain, word);
     assertEquals(messagesOf(word, "/* note */"), plain, word);
   }
+});
+
+const EFFECT_FAILURE: ErrorId = "error:m#Boom";
+const EFFECT_CAPABILITY: CapabilityId = "cap:m#S.run";
+
+function effectSetOf(
+  mode: "pure" | "effect",
+  failures: readonly ErrorId[],
+  requirements: readonly CapabilityId[],
+): EffectSet {
+  return { mode, failures, requirements };
+}
+
+Deno.test("combine marks a pure part with a failure as effect", () => {
+  assertEquals(combine([effectSetOf("pure", [EFFECT_FAILURE], [])]), {
+    failures: [EFFECT_FAILURE],
+    requirements: [],
+    mode: "effect",
+  });
+});
+
+Deno.test("combine marks a pure part with a requirement as effect", () => {
+  assertEquals(combine([effectSetOf("pure", [], [EFFECT_CAPABILITY])]), {
+    failures: [],
+    requirements: [EFFECT_CAPABILITY],
+    mode: "effect",
+  });
+});
+
+Deno.test("combine keeps an effect part with empty sets as effect", () => {
+  assertEquals(combine([effectSetOf("effect", [], [])]), {
+    failures: [],
+    requirements: [],
+    mode: "effect",
+  });
+});
+
+Deno.test("combine keeps pure parts with empty sets as pure", () => {
+  assertEquals(
+    combine([effectSetOf("pure", [], []), effectSetOf("pure", [], [])]),
+    {
+      failures: [],
+      requirements: [],
+      mode: "pure",
+    },
+  );
+});
+
+Deno.test("isQuiet is true only for a pure set with no failure and no requirement", () => {
+  assertEquals(isQuiet(effectSetOf("pure", [], [])), true);
+  assertEquals(isQuiet(effectSetOf("effect", [], [])), false);
+  assertEquals(isQuiet(effectSetOf("pure", [EFFECT_FAILURE], [])), false);
+  assertEquals(isQuiet(effectSetOf("pure", [], [EFFECT_CAPABILITY])), false);
+  assertEquals(
+    isQuiet(effectSetOf("effect", [EFFECT_FAILURE], [EFFECT_CAPABILITY])),
+    false,
+  );
+});
+
+Deno.test("PRU3-4: all({}) passes check, lower, and validate cleanly", () => {
+  const source = `
+type Empty = {}
+export const run = (): Empty => all({})
+`;
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", "main.eff": source }),
+    "",
+    ["main.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(
+    checked.value.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [],
+  );
+  assertValidProject(checked.value);
+  const lowered = lowerProject(checked.value).get("main");
+  assert(lowered !== undefined && lowered.ok, JSON.stringify(lowered));
+  const roundTripped: ModuleIR = JSON.parse(JSON.stringify(lowered.value));
+  assertEquals(
+    validateModule(roundTripped, new Map([["main.eff", source]])),
+    [],
+  );
 });

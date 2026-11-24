@@ -2,8 +2,8 @@
 // intentionally read different fields, including when those fields disagree.
 
 import { assert, assertEquals } from "@std/assert";
-import { lowerProject } from "../src/core/mod.ts";
-import type { FunctionType, ModuleIR, Type } from "../src/core/ir.ts";
+import { checkProject, lowerProject, memoryHost } from "../src/core/mod.ts";
+import type { FunctionType, Import, ModuleIR, Type } from "../src/core/ir.ts";
 import { validateModule } from "../src/core/validate/index.ts";
 import { checkModule } from "./helpers.ts";
 
@@ -437,4 +437,273 @@ Deno.test("an updateRef call recorded pure with an effectful callback is rejecte
       "declarations[3].body.execution: expected effect, recorded pure",
     ],
   ]);
+});
+
+const CHECK_FILES: Record<string, string> = {
+  "effektive.json": JSON.stringify({
+    host: { files: { interface: "./host.effi", module: "./host.ts" } },
+  }),
+  "host.effi": `export opaque type Handle
+export type Text = string
+export service Files {
+  open(): Handle
+  read(borrow handle: Handle): Text
+}
+`,
+  "m.eff": `import { Handle, Text, Files } from "host:files"
+type Int = int
+type Box = { count: Int }
+error Failed = { count: Int }
+type Boxed = Box | Failed
+type Jobs = [Effect<Int>, Effect<Int>]
+const jobs: Jobs = [defer(() => 1), defer(() => 2)]
+const doubled = (xs: Int[]): Int[] => map(xs, (n) => n + 1)
+const kept = (xs: Int[]): Int[] => filter(xs, (n) => n > 1)
+const both = (): [Int, Int] => all(jobs)
+`,
+};
+
+const CHECK_INT: Type = { kind: "named", id: "type:m#Int" };
+const CHECK_STRING: Type = { kind: "primitive", name: "string" };
+const CHECK_UNKNOWN: Type = { kind: "primitive", name: "unknown" };
+
+const checkLowered = (() => {
+  const checked = checkProject(memoryHost(CHECK_FILES), "", ["m.eff"]);
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(checked.value.diagnostics, []);
+  const result = lowerProject(checked.value).get("m");
+  assert(result?.ok === true, JSON.stringify(result));
+  return result.value;
+})();
+
+function forgedCheck(change: (ir: ModuleIR) => void): string[] {
+  const ir = structuredClone(checkLowered);
+  change(ir);
+  return validateModule(ir, new Map(Object.entries(CHECK_FILES))).map((d) =>
+    `${d.code} ${d.message}`
+  );
+}
+
+function importOf(ir: ModuleIR, module: string): Import {
+  const found = ir.imports.find((i) => i.module === module);
+  assert(found !== undefined, module);
+  return found;
+}
+
+function builtinOf(ir: ModuleIR, name: string) {
+  const found = importOf(ir, "effektive:prelude").values.find((v) =>
+    v.name.startsWith(`$builtin/${name}/`)
+  );
+  assert(found?.type.kind === "function", name);
+  return found.type;
+}
+
+function declaredInCheck(ir: ModuleIR, name: string) {
+  const found = ir.declarations.find((d) => d.name === name);
+  assert(found !== undefined, name);
+  return found;
+}
+
+Deno.test("the unchanged check program validates", () => {
+  assertEquals(forgedCheck(() => {}), []);
+});
+
+Deno.test("a service borrow parameter of a named type that is not opaque is rejected", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      const method = importOf(ir, "host:files").services[0].methods[1];
+      Object.assign(method.type.parameters, [
+        { kind: "named", id: "type:host#Text" },
+      ]);
+    }),
+    [
+      "validation/002 imports[0].services[0].methods[1].borrows[0]: a borrow parameter needs an opaque type",
+    ],
+  );
+});
+
+Deno.test("an opaque type with an alias definition is rejected", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      Object.assign(importOf(ir, "host:files").types[0], {
+        definition: { kind: "alias", type: CHECK_UNKNOWN },
+      });
+    }),
+    [
+      "validation/002 imports[0].types[0].definition: an opaque type needs an unknown nominal base",
+    ],
+  );
+});
+
+Deno.test("an opaque type with a nominal string base is rejected", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      Object.assign(importOf(ir, "host:files").types[0], {
+        definition: { kind: "nominal", base: CHECK_STRING },
+      });
+    }),
+    [
+      "validation/002 imports[0].types[0].definition: an opaque type needs an unknown nominal base",
+    ],
+  );
+});
+
+Deno.test("the builtin all must carry the failures of its Effects", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      Object.assign(builtinOf(ir, "all").effects, {
+        failures: ["error:m#Failed"],
+      });
+    }),
+    [
+      "validation/002 imports[1].values[0].type: the builtin all must carry the failures and requirements of every Effect",
+      "validation/003 declarations[8].type.effects.failures: an inferred contract equals the body: expected [error:m#Failed], recorded []",
+      "validation/003 declarations[8].body.effects.failures: expected [error:m#Failed], recorded []",
+    ],
+  );
+});
+
+Deno.test("the builtin all must run as an Effect", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      Object.assign(builtinOf(ir, "all"), { execution: "pure" });
+    }),
+    [
+      "validation/002 imports[1].values[0].type: the builtin all must carry the failures and requirements of every Effect",
+      "validation/004 declarations[8].type.execution: expected pure, recorded effect",
+      "validation/004 declarations[8].body.execution: expected pure, recorded effect",
+    ],
+  );
+});
+
+Deno.test("the builtin map rejects a callback with two parameters", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      const callback = builtinOf(ir, "map").parameters[1];
+      assert(callback.kind === "function");
+      Object.assign(callback.parameters, [CHECK_INT, CHECK_INT]);
+    }),
+    [
+      "validation/002 imports[1].values[2].type: the builtin map passes the callback an element that is not the element type",
+      "validation/002 declarations[6].body.arguments[1]: the argument has type (type:m#Int) => type:m#Int [pure], which does not fit the parameter (type:m#Int, type:m#Int) => type:m#Int [pure]",
+    ],
+  );
+});
+
+Deno.test("the builtin map must return an array of the callback result", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      Object.assign(builtinOf(ir, "map"), {
+        result: { kind: "array", element: CHECK_STRING },
+      });
+    }),
+    [
+      "validation/002 imports[1].values[2].type: the builtin map returns an array of the callback result",
+      "validation/002 declarations[6].body.type: expected string[], recorded type:m#Int[]",
+      "validation/002 declarations[6].body: the body type string[] does not fit the declared result type:m#Int[]",
+    ],
+  );
+});
+
+Deno.test("the builtin filter rejects a callback that does not return a boolean", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      const callback = builtinOf(ir, "filter").parameters[1];
+      assert(callback.kind === "function");
+      Object.assign(callback, { result: CHECK_INT });
+    }),
+    [
+      "validation/002 imports[1].values[1].type: the builtin filter returns the array type with a boolean predicate",
+      "validation/002 declarations[7].body.arguments[1]: the argument has type (type:m#Int) => boolean [pure], which does not fit the parameter (type:m#Int) => type:m#Int [pure]",
+    ],
+  );
+});
+
+Deno.test("an import payload id that starts with a colon claims this module's identity", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      Object.assign(importOf(ir, "host:files").types[1], { id: ":m#Text" });
+    }),
+    [
+      "validation/001 imports[0].types[1].id: an import payload cannot claim this module's identity :m#Text",
+      "validation/001 imports[0].services[0].methods[1].type.result: the type type:host#Text is not declared",
+      "validation/001 imports[0].exports[2]: the module host:files exports type:host#Text, which its payload does not declare",
+    ],
+  );
+});
+
+Deno.test("the prelude import with only a binding is rejected", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      const prelude = importOf(ir, "effektive:prelude");
+      const map = prelude.values.find((v) =>
+        v.name.startsWith("$builtin/map/")
+      );
+      assert(map !== undefined);
+      Object.assign(prelude.bindings, [{ name: "x", target: map.id }]);
+    }),
+    [
+      "validation/001 imports[1]: the prelude import has no bindings, types, errors, or services",
+    ],
+  );
+});
+
+function nestedArray(levels: number, leaf: Type): Type {
+  let type = leaf;
+  for (let i = 0; i < levels; i++) type = { kind: "array", element: type };
+  return type;
+}
+
+function deferredFields(type: Type): string[] {
+  return forgedCheck((ir) => {
+    const box = declaredInCheck(ir, "Box");
+    assert(box.kind === "type" && box.definition.kind === "nominal");
+    assert(box.definition.base.kind === "record");
+    Object.assign(box.definition.base.fields[0], { type });
+  }).filter((line) => line.includes("has a function or deferred type"));
+}
+
+const DEFERRED_FIELD_DIAG =
+  "validation/002 declarations[1].definition.base.fields[0].type: the field count has a function or deferred type, which a tagged record or error declaration cannot hold";
+
+Deno.test("a function below the depth bound makes a tagged field deferred", () => {
+  const fn: Type = {
+    kind: "function",
+    execution: "pure",
+    parameters: [],
+    result: { kind: "primitive", name: "int" },
+    effects: { failures: [], requirements: [] },
+  };
+  assertEquals(deferredFields(nestedArray(1537, fn)), [DEFERRED_FIELD_DIAG]);
+});
+
+Deno.test("a data type below the depth bound does not make a tagged field deferred", () => {
+  assertEquals(deferredFields(nestedArray(1538, CHECK_INT)), []);
+});
+
+Deno.test("the builtin filter must return the array type of its input", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      Object.assign(builtinOf(ir, "filter"), {
+        result: { kind: "array", element: CHECK_STRING },
+      });
+    }),
+    [
+      "validation/002 imports[1].values[1].type: the builtin filter returns the array type with a boolean predicate",
+      "validation/002 declarations[7].body.type: expected string[], recorded type:m#Int[]",
+      "validation/002 declarations[7].body: the body type string[] does not fit the declared result type:m#Int[]",
+    ],
+  );
+});
+
+Deno.test("the prelude import with only a service is rejected", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      const service = importOf(ir, "host:files").services[0];
+      Object.assign(importOf(ir, "effektive:prelude").services, [service]);
+    }),
+    [
+      "validation/001 imports[1]: the prelude import has no bindings, types, errors, or services",
+    ],
+  );
 });

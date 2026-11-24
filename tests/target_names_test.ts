@@ -3,7 +3,7 @@
 // so no source declaration or binding may take them.
 
 import { assertEquals } from "@std/assert";
-import { checkModule } from "./helpers.ts";
+import { checkModule, diagnosticsOf } from "./helpers.ts";
 
 function messages(source: string): string[] {
   const result = checkModule(source, "main.eff");
@@ -114,4 +114,16 @@ Deno.test("a field may take a name that the generated TypeScript reserves", () =
     messages("type Row = { Math: int, Error: int, String: int }\n"),
     [],
   );
+});
+
+Deno.test("B5: TypeScript type-position keywords are rejected by TARGET_NAMES", () => {
+  for (const name of ["as", "infer", "keyof", "readonly", "unique"]) {
+    assertEquals(
+      diagnosticsOf(`export type ${name} = int\n`),
+      [
+        `declaration/002 \`${name}\` is reserved because the generated TypeScript needs it`,
+      ],
+      name,
+    );
+  }
 });

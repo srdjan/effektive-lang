@@ -6,10 +6,15 @@
 // `src/core/validate/expr.ts`.
 
 import { assert, assertEquals } from "@std/assert";
-import { checkProject, lowerProject, memoryHost } from "../src/core/mod.ts";
+import {
+  checkProject,
+  type Diagnostic,
+  lowerProject,
+  memoryHost,
+} from "../src/core/mod.ts";
 import type { Expr, ModuleIR, Type } from "../src/core/ir.ts";
 import { validateModule } from "../src/core/validate/index.ts";
-import { forgedModule } from "./helpers.ts";
+import { checkModule, forgedModule, isRecord } from "./helpers.ts";
 
 type BinaryOperator = Extract<Expr, { kind: "binary" }>["operator"];
 
@@ -307,4 +312,191 @@ Deno.test("arithmetic rejects a foreign sealed operand in each operator", () => 
       "validation/002 declarations[7].body: the operator % does not accept operands of type type:lib#Positive and type:main#Int",
     ],
   );
+});
+
+function mutSegments(path: string): (string | number)[] {
+  const out: (string | number)[] = [];
+  for (const m of path.matchAll(/([^.[\]]+)|\[(\d+)\]/g)) {
+    out.push(m[1] !== undefined ? m[1] : Number(m[2]));
+  }
+  return out;
+}
+
+function mutChild(parent: unknown, key: string | number): unknown {
+  if (typeof key === "number") {
+    assert(Array.isArray(parent), `not an array at [${key}]`);
+    return parent[key];
+  }
+  assert(isRecord(parent), `not an object at ${key}`);
+  return parent[key];
+}
+
+function mutAt(root: unknown, path: string): unknown {
+  let current = root;
+  for (const key of mutSegments(path)) current = mutChild(current, key);
+  return current;
+}
+
+function mutSetAt(root: unknown, path: string, value: unknown): void {
+  const parts = mutSegments(path);
+  const last = parts.pop();
+  assert(last !== undefined, "empty path");
+  const parent = parts.reduce(mutChild, root);
+  if (typeof last === "number") {
+    assert(Array.isArray(parent), `not an array before [${last}]`);
+    parent[last] = value;
+  } else {
+    assert(isRecord(parent), `not an object before ${last}`);
+    parent[last] = value;
+  }
+}
+
+const MUT_NONE = { failures: [], requirements: [] };
+
+interface LoweredModule {
+  readonly ir: ModuleIR;
+  readonly sources: ReadonlyMap<string, string>;
+}
+
+function lowerSourceText(text: string): LoweredModule {
+  const checked = checkModule(text);
+  assertEquals(checked.diagnostics.map((d) => d.code), []);
+  const result = lowerProject(checked).get("m");
+  assert(result?.ok === true, JSON.stringify(result));
+  return { ir: result.value, sources: new Map([["m.eff", text]]) };
+}
+
+interface ExpectedMutationDiag {
+  readonly code: string;
+  readonly path: string;
+  readonly fragment: string;
+}
+
+interface IrMutation {
+  readonly label: string;
+  readonly declaration: string;
+  readonly edits: readonly (readonly [
+    path: string,
+    value: (declaration: unknown) => unknown,
+  ])[];
+  readonly expected: readonly ExpectedMutationDiag[];
+}
+
+function showMutationDiags(diagnostics: readonly Diagnostic[]): string {
+  return JSON.stringify(diagnostics.map((d) => [d.code, d.message]), null, 1);
+}
+
+function runIrMutations(
+  lowered: LoweredModule,
+  mutations: readonly IrMutation[],
+): void {
+  assertEquals(
+    validateModule(lowered.ir, lowered.sources),
+    [],
+    "the unchanged IR validates",
+  );
+  for (const mutation of mutations) {
+    const ir = structuredClone(lowered.ir);
+    const index = ir.declarations.findIndex((d) =>
+      d.name === mutation.declaration
+    );
+    assert(index >= 0, `no declaration named ${mutation.declaration}`);
+    const declaration = ir.declarations[index];
+    for (const [path, value] of mutation.edits) {
+      mutSetAt(declaration, path, value(declaration));
+    }
+    const found = validateModule(ir, lowered.sources);
+    for (const expected of mutation.expected) {
+      const prefix = `declarations[${index}]${
+        expected.path === ""
+          ? ""
+          : expected.path.startsWith("[")
+          ? expected.path
+          : `.${expected.path}`
+      }:`;
+      assert(
+        found.some((d) =>
+          d.code === expected.code && d.message.startsWith(`${prefix} `) &&
+          d.message.includes(expected.fragment)
+        ),
+        `${mutation.label}: expected ${expected.code} at ${prefix} with ${
+          JSON.stringify(expected.fragment)
+        }, got ${showMutationDiags(found)}`,
+      );
+    }
+  }
+}
+
+Deno.test("channel erasure: mapEffect loses one failure or requirement and keeps the callback evidence", () => {
+  const lowered = lowerSourceText(`
+type Int = int
+error Stop = {}
+error Other = {}
+service Work { run(): void fails Other; value(key: Int): Int fails Stop }
+const used = (source: Stream<Int, Stop, Work.value>): Stream<Int, Stop | Other, Work.value | Work.run> =>
+ mapEffect(source, (n) => { Work.run(); Work.value(n) })
+`);
+  runIrMutations(lowered, [
+    {
+      label: "mapEffect loses Other",
+      declaration: "used",
+      edits: [["body.type.effects.failures", () => ["error:m#Stop"]]],
+      expected: [{
+        code: "validation/002",
+        path: "body.type",
+        fragment: "expected Stream<",
+      }],
+    },
+    {
+      label: "mapEffect loses Work.run",
+      declaration: "used",
+      edits: [[
+        "body.type.effects.requirements",
+        () => ["cap:m#Work.value"],
+      ]],
+      expected: [{
+        code: "validation/002",
+        path: "body.type",
+        fragment: "expected Stream<",
+      }],
+    },
+  ]);
+});
+
+Deno.test("equality of two nullable operands without a null operand is rejected", () => {
+  const lowered = lowerSourceText(`
+type Int = int
+type Text = string
+type Bool = boolean
+type Nullable = Text | null
+type Count = Int | null
+const same = (x: Nullable, y: Nullable): Bool => x === null
+const different = (x: Nullable, y: Count): Bool => x !== null
+`);
+  const nullable = { kind: "named", id: "type:m#Nullable" };
+  const count = { kind: "named", id: "type:m#Count" };
+  const reference =
+    (name: string, id: string, type: unknown) => (d: unknown) => ({
+      kind: "reference",
+      target: `local:m#${name}/${id}`,
+      type,
+      execution: "pure",
+      effects: MUT_NONE,
+      span: mutChild(mutAt(d, "body.right"), "span"),
+    });
+  const rule = "does not accept operands of type";
+  runIrMutations(lowered, [
+    {
+      label: "x === y with equal nullable unions",
+      declaration: "same",
+      edits: [["body.right", reference("same", "y", nullable)]],
+      expected: [{ code: "validation/002", path: "body", fragment: rule }],
+    },
+    {
+      label: "x !== y with different nullable unions",
+      declaration: "different",
+      edits: [["body.right", reference("different", "y", count)]],
+      expected: [{ code: "validation/002", path: "body", fragment: rule }],
+    },
+  ]);
 });

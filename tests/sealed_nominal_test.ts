@@ -13,6 +13,7 @@ import {
   semanticClassifications,
 } from "../src/core/mod.ts";
 import { parse } from "../src/core/parse.ts";
+import { assertValidProject } from "./helpers.ts";
 
 const CONFIG = { "effektive.json": "{}" };
 
@@ -384,4 +385,92 @@ export const bad = (): Broken => Broken({ name: "x" })
     ),
     ["sealed/001"],
   );
+});
+
+Deno.test("B2: foreign sealed record literal via union expected type reports sealed/001", () => {
+  const lib = `export type Int = int
+export sealed type SecretRec = { a: Int }
+export type MaybeSecret = SecretRec | null
+export const owned = (): MaybeSecret => ({ a: 1 })
+`;
+  const ownerChecked = checkProject(
+    memoryHost({ "effektive.json": "{}", "lib.eff": lib }),
+    "",
+    ["lib.eff"],
+  );
+  assert(ownerChecked.ok, JSON.stringify(ownerChecked));
+  assertValidProject(ownerChecked.value);
+
+  const projectCodes = (
+    files: Readonly<Record<string, string>>,
+    entries: readonly string[],
+  ): string[] => {
+    const result = checkProject(
+      memoryHost({ "effektive.json": "{}", ...files }),
+      "",
+      entries,
+    );
+    assert(result.ok, JSON.stringify(result));
+    return result.value.diagnostics.map((d) => d.code);
+  };
+
+  const foreignUnion = projectCodes({
+    "lib.eff": lib,
+    "main.eff": `import { MaybeSecret } from "./lib.eff"
+export const bad = (): MaybeSecret => ({ a: 1 })
+`,
+  }, ["main.eff"]);
+  assertEquals(foreignUnion, ["sealed/001"]);
+
+  const foreignDirect = projectCodes({
+    "lib.eff": lib,
+    "main.eff": `import { SecretRec } from "./lib.eff"
+export const bad = (): SecretRec => ({ a: 1 })
+`,
+  }, ["main.eff"]);
+  assertEquals(foreignDirect, ["sealed/001"]);
+});
+
+Deno.test("B3: foreign sealed array is rejected by map, filter, fold, and traverse", () => {
+  const lib = `export type Int = int
+export sealed type SecretList = Int[]
+export const ownedMap = (xs: SecretList): Int[] => map(xs, (x) => x + 1)
+export const ownedFilter = (xs: SecretList): Int[] => filter(xs, (x) => x > 0)
+export const ownedFold = (xs: SecretList): Int => fold(xs, 0, (acc, x) => acc + x)
+export const ownedTraverse = (xs: SecretList): Int[] => traverse(xs, (x) => x + 1)
+`;
+  const ownerChecked = checkProject(
+    memoryHost({ "effektive.json": "{}", "lib.eff": lib }),
+    "",
+    ["lib.eff"],
+  );
+  assert(ownerChecked.ok, JSON.stringify(ownerChecked));
+  assertValidProject(ownerChecked.value);
+
+  for (
+    const expr of [
+      "map(xs, (x) => x)",
+      "filter(xs, (x) => true)",
+      "fold(xs, 0, (acc, x) => acc)",
+      "traverse(xs, (x) => x)",
+    ]
+  ) {
+    const result = checkProject(
+      memoryHost({
+        "effektive.json": "{}",
+        "lib.eff": lib,
+        "main.eff": `import { Int, SecretList } from "./lib.eff"
+const bad = (xs: SecretList) => ${expr}
+`,
+      }),
+      "",
+      ["main.eff"],
+    );
+    assert(result.ok, JSON.stringify(result));
+    assertEquals(
+      result.value.diagnostics.map((d) => d.code),
+      ["type-mismatch/010"],
+      expr,
+    );
+  }
 });

@@ -11,6 +11,7 @@ import {
   type ProofCertificate,
   type SolverLimits,
   type Term,
+  termKey,
 } from "../src/core/predicates.ts";
 import { verifyCertificate } from "../src/core/validate/predicates.ts";
 const ZERO: Term = { kind: "zero" };
@@ -983,4 +984,12 @@ Deno.test("generated deep prototype chains report an invalid predicate", () => {
       message: "a not node has no predicate operand",
     },
   });
+});
+
+Deno.test("a field term and a length term of one path have different keys", () => {
+  assertEquals(termKey({ kind: "field", path: ["a"] }), 'f["a"]');
+  assertEquals(
+    termKey({ kind: "length", path: ["a"], unit: "utf16" }),
+    'l["a"]',
+  );
 });

@@ -1,5 +1,14 @@
-import { assertEquals } from "@std/assert";
-import { describe, releaseTexts } from "../scripts/release.ts";
+import { assert, assertEquals, assertRejects } from "@std/assert";
+import {
+  compareEntryName,
+  guardBundle,
+  REQUIRED_DENO_VERSION,
+} from "../scripts/package.ts";
+import {
+  describe,
+  releaseTexts,
+  withInterruptRestore,
+} from "../scripts/release.ts";
 
 const CONFIG = `{
   "name": "@x/y",
@@ -203,4 +212,99 @@ Deno.test("describe writes one text for each release error", () => {
     describe({ tag: "not-rising", version: "0.9.8", current: "0.9.9" }),
     "release: 0.9.8 does not rise above 0.9.9",
   );
+});
+
+Deno.test("compareEntryName satisfies strict weak ordering including equal names", () => {
+  assertEquals(compareEntryName("a.txt", "a.txt"), 0);
+  assertEquals(compareEntryName("a.txt", "b.txt"), -1);
+  assertEquals(compareEntryName("b.txt", "a.txt"), 1);
+  const names = ["b", "a", "b", "c", "a"];
+  assertEquals([...names].sort(compareEntryName), ["a", "a", "b", "b", "c"]);
+});
+
+Deno.test("guardBundle places the Deno version check as the first static import", () => {
+  const sample = 'import { x } from "./dep.js";\nconsole.log(x);\n';
+  const guarded = guardBundle(sample);
+  const firstLine = guarded.split("\n")[0];
+  assert(firstLine.startsWith('import "data:application/javascript,'));
+  assert(firstLine.endsWith('";'));
+  assert(
+    guarded.indexOf('import "data:application/javascript,') <
+      guarded.indexOf('import { x } from "./dep.js";'),
+  );
+  const encoded = firstLine.slice(
+    'import "data:application/javascript,'.length,
+    -2,
+  );
+  const decoded = decodeURIComponent(encoded);
+  assert(
+    decoded.includes(
+      `Deno.version.deno !== ${JSON.stringify(REQUIRED_DENO_VERSION)}`,
+    ),
+  );
+  assert(decoded.includes("Deno.exit(2)"));
+
+  const withShebang = `#!/usr/bin/env -S deno run\n${sample}`;
+  const guardedShebang = guardBundle(withShebang);
+  const lines = guardedShebang.split("\n");
+  assertEquals(lines[0], "#!/usr/bin/env -S deno run");
+  assert(lines[1].startsWith('import "data:application/javascript,'));
+});
+
+Deno.test("withInterruptRestore restores on SIGINT or error and always removes listener", async () => {
+  const trace: string[] = [];
+  let registered: (() => void) | undefined;
+  const ports = {
+    addSignal: (listener: () => void) => {
+      registered = listener;
+      trace.push("add");
+    },
+    removeSignal: (listener: () => void) => {
+      assertEquals(listener, registered);
+      registered = undefined;
+      trace.push("remove");
+    },
+    onInterrupt: () => {
+      trace.push("interrupt");
+    },
+  };
+
+  // Normal completion: listener is removed, no restore occurs.
+  const ok = await withInterruptRestore(
+    () => trace.push("restore"),
+    () => Promise.resolve(42),
+    ports,
+  );
+  assertEquals(ok, 42);
+  assertEquals(trace, ["add", "remove"]);
+  assertEquals(registered, undefined);
+
+  // SIGINT during action: restores once, notifies interrupt, and removes listener.
+  trace.length = 0;
+  await withInterruptRestore(
+    () => trace.push("restore"),
+    () => {
+      registered?.();
+      registered?.();
+      return Promise.resolve();
+    },
+    ports,
+  );
+  assertEquals(trace, ["add", "restore", "interrupt", "interrupt", "remove"]);
+  assertEquals(registered, undefined);
+
+  // Thrown error during action: restores once, rethrows, and removes listener.
+  trace.length = 0;
+  await assertRejects(
+    () =>
+      withInterruptRestore(
+        () => trace.push("restore"),
+        () => Promise.reject(new Error("boom")),
+        ports,
+      ),
+    Error,
+    "boom",
+  );
+  assertEquals(trace, ["add", "restore", "remove"]);
+  assertEquals(registered, undefined);
 });

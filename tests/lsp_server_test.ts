@@ -1,13 +1,27 @@
 // Fast tests of the language server, driven in process through the
 // harness: lifecycle, protocol edge cases, the overlay, diagnostics, scheduling.
 
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertStringIncludes,
+  assertThrows,
+} from "@std/assert";
 import { join as winJoin } from "@std/path/windows";
-import { ErrorCodes, type ResponseMessage } from "../src/lsp/jsonrpc.ts";
+import {
+  ErrorCodes,
+  type OutgoingMessage,
+  type ResponseMessage,
+} from "../src/lsp/jsonrpc.ts";
 import { SERVER_CAPABILITIES } from "../src/lsp/protocol.ts";
 import type { PublishDiagnosticsParams } from "../src/lsp/protocol.ts";
 import type { RequestHandler } from "../src/lsp/handler.ts";
-import { withParams } from "../src/lsp/server.ts";
+import {
+  LanguageServer,
+  type ServerPorts,
+  withParams,
+} from "../src/lsp/server.ts";
+import { memoryIo } from "./cli_helpers.ts";
 import {
   didChangeFull,
   didClose,
@@ -16,6 +30,7 @@ import {
   exampleFilesAt,
   exampleUri,
   type Harness,
+  HARNESS_MEMORY,
   makeHarness,
   notification,
   request,
@@ -1129,4 +1144,408 @@ Deno.test("a new nested effektive.json clears the outer list before the nested p
     [x, 1, 0],
     [y, undefined, 1],
   ]);
+});
+
+function resultOf(message: ResponseMessage | undefined): unknown {
+  assert(message !== undefined && "result" in message, JSON.stringify(message));
+  return message.result;
+}
+
+Deno.test("L3: a throwing ports.send in #handleRequest does not send a second error response", () => {
+  const memory = memoryIo(exampleFilesAt(ROOT));
+  const sent: OutgoingMessage[] = [];
+  const stderr: string[] = [];
+  let failSend = false;
+  const ports: ServerPorts = {
+    send(message) {
+      sent.push(message);
+      if (failSend) throw new Error("broken pipe");
+    },
+    fs: memory.io.fs,
+    schedule: () => () => {},
+    exit: () => {},
+    stderr: (text) => stderr.push(text),
+    memory: () => HARNESS_MEMORY,
+  };
+  const server = new LanguageServer(ports);
+  server.handle({
+    ok: true,
+    value: request(0, "initialize", { capabilities: {} }),
+  });
+  sent.length = 0;
+
+  // Success path: handler succeeds, ports.send throws once and propagates.
+  failSend = true;
+  assertThrows(
+    () =>
+      server.handle({
+        ok: true,
+        value: request(1, "textDocument/hover", {
+          textDocument: { uri: MAIN },
+          position: { line: 0, character: 0 },
+        }),
+      }),
+    Error,
+    "broken pipe",
+  );
+  assertEquals(sent.length, 1);
+  const first = sent[0];
+  assert("result" in first && first.id === 1);
+  assertEquals(stderr, []);
+
+  // Error-result path (-32602): handler returns failure, ports.send throws once.
+  sent.length = 0;
+  assertThrows(
+    () =>
+      server.handle({
+        ok: true,
+        value: request(2, "textDocument/hover", {}),
+      }),
+    Error,
+    "broken pipe",
+  );
+  assertEquals(sent.length, 1);
+  const second = sent[0];
+  assert("error" in second && second.error.code === ErrorCodes.invalidParams);
+  assertEquals(stderr, []);
+});
+
+Deno.test("L3: exit cancels a pending debounce timer without prior shutdown", () => {
+  const h = makeHarness();
+  h.start({ debounceMs: 50 });
+  h.deliver(didOpen(MAIN, 1, MAIN_TEXT));
+  assertEquals(h.timers.map((t) => t.cancelled), [false]);
+  h.deliver(notification("exit"));
+  assertEquals(h.exits, [1]);
+  assertEquals(h.server.shutdownSeen, false);
+  assertEquals(h.timers.map((t) => t.cancelled), [true]);
+  h.runTimers();
+  assertEquals(h.published(), []);
+  h.deliver(request(99, "textDocument/hover", {}));
+  const afterExit = h.responses(99)[0];
+  assert(afterExit !== undefined && "error" in afterExit);
+  assertEquals(afterExit.error.code, ErrorCodes.invalidRequest);
+});
+
+Deno.test("L3: afterBatch cancels a stale debounce timer when no dirty projects remain", () => {
+  // Case 1: a request synchronously flushes the only dirty project.
+  const h = makeHarness();
+  h.start({ debounceMs: 50 });
+  h.deliver(didOpen(MAIN, 1, MAIN_TEXT));
+  assertEquals(h.timers.map((t) => t.cancelled), [false]);
+  h.deliver(
+    request(1, "textDocument/hover", {
+      textDocument: { uri: MAIN },
+      position: { line: 0, character: 0 },
+    }),
+  );
+  assertEquals(h.timers.length, 1);
+  assertEquals(h.timers[0].cancelled, true);
+
+  // Case 2: didClose removes the last dead dirty project.
+  h.files.delete(`${ROOT}/effektive.json`);
+  h.deliver(watched({ uri: uriOf(`${ROOT}/effektive.json`), type: 3 }));
+  assertEquals(h.timers.length, 2);
+  assertEquals(h.timers[1].cancelled, false);
+  h.deliver(didClose(MAIN));
+  assertEquals(h.timers.length, 2);
+  assertEquals(h.timers[1].cancelled, true);
+  h.clearSent();
+  h.runTimers();
+  assertEquals(h.published(), []);
+});
+
+Deno.test("L4: non-canonical open URI is canonicalized for lookup while preserving open.uri in outputs", () => {
+  const root = "/work/my project héllo";
+  const text =
+    "type Count = int\nexport const twice = (n: Count): Count => n + n\n";
+  const dupText =
+    "type Count = int\nexport const twice = (n: Count): Count => n + n\nexport const twice = (n: Count): Count => n\n";
+  const h = makeHarness({
+    files: {
+      [`${root}/effektive.json`]: "{}",
+      [`${root}/main.eff`]: text,
+    },
+  });
+  h.start();
+  const canonical = uriOf(`${root}/main.eff`);
+  const clientUri = canonical.replace("%C3%A9", "%c3%a9").replace(
+    "main.eff",
+    "m%61in.eff",
+  );
+  assert(clientUri !== canonical);
+
+  // Open with non-canonical URI.
+  h.deliver(didOpen(clientUri, 1, text));
+  assertEquals(h.published(), [{
+    uri: clientUri,
+    version: 1,
+    diagnostics: [],
+  }]);
+  assert(h.server.projects.lookup(canonical) !== undefined);
+
+  // Subscribe to generated TypeScript using canonical URI; edit via canonical URI.
+  h.deliver(
+    request(1, "effektive/generatedTypeScript", {
+      textDocument: { uri: canonical },
+    }),
+  );
+  assert(resultOf(h.responses(1)[0]) !== null);
+  h.clearSent();
+
+  // didChange using canonical URI still updates the open document and emits clientUri.
+  const updatedText = text.replace("n + n", "n + n + 0");
+  h.deliver(didChangeFull(canonical, 2, updatedText));
+  assertEquals(h.published(), [
+    { uri: clientUri, version: 2, diagnostics: [] },
+  ]);
+  assertEquals(h.notifications("effektive/generatedChanged"), [
+    { uri: clientUri },
+  ]);
+
+  // Rename / definition / references preserve clientUri and open version.
+  const pos = { line: 1, character: 15 };
+  h.deliver(
+    request(2, "textDocument/definition", {
+      textDocument: { uri: canonical },
+      position: pos,
+    }),
+    request(3, "textDocument/references", {
+      textDocument: { uri: canonical },
+      position: pos,
+      context: { includeDeclaration: true },
+    }),
+    request(4, "textDocument/rename", {
+      textDocument: { uri: canonical },
+      position: pos,
+      newName: "doubled",
+    }),
+  );
+  const def = resultOf(h.responses(2)[0]) as { uri: string };
+  assertEquals(def.uri, clientUri);
+  const refs = resultOf(h.responses(3)[0]) as { uri: string }[];
+  assertEquals(refs.map((r) => r.uri), [clientUri]);
+  const edit = resultOf(h.responses(4)[0]) as {
+    documentChanges: { textDocument: { uri: string; version: number } }[];
+  };
+  assertEquals(edit.documentChanges[0].textDocument, {
+    uri: clientUri,
+    version: 2,
+  });
+
+  // Duplicate declaration publishes relatedInformation with clientUri.
+  h.clearSent();
+  h.deliver(didChangeFull(clientUri, 3, dupText));
+  const [diagPublish] = h.published();
+  assertEquals(diagPublish.uri, clientUri);
+  assertEquals(diagPublish.version, 3);
+  const related = diagPublish.diagnostics.find((d) =>
+    d.relatedInformation !== undefined
+  )?.relatedInformation;
+  assert(related !== undefined && related.length > 0);
+  assertEquals(related[0].location.uri, clientUri);
+
+  // Closing via canonical URI clears diagnostics using clientUri (the URI that received them).
+  h.clearSent();
+  h.deliver(didClose(canonical));
+  assertEquals(h.published(), [{ uri: clientUri, diagnostics: [] }]);
+
+  // Reopening with canonical then replacing with clientUri replaces the document cleanly.
+  h.clearSent();
+  h.deliver(didOpen(canonical, 1, text), didOpen(clientUri, 2, text));
+  assertEquals(h.published(), [{
+    uri: clientUri,
+    version: 2,
+    diagnostics: [],
+  }]);
+});
+
+Deno.test("L4: open effektive.json publishes config diagnostics with its version and open URI", () => {
+  const h = makeHarness();
+  h.start();
+  const configUri = uriOf(`${ROOT}/effektive.json`).replace(
+    "effektive.json",
+    "%65ffektive.json",
+  );
+  const goodConfig = h.files.get(`${ROOT}/effektive.json`) ?? "{}";
+  h.deliver(didOpen(MAIN, 1, MAIN_TEXT), didOpen(configUri, 1, goodConfig));
+  h.clearSent();
+
+  h.deliver(didChangeFull(configUri, 2, "{"));
+  assertEquals(h.published().length, 1);
+  assertEquals(h.published()[0].uri, configUri);
+  assertEquals(h.published()[0].version, 2);
+  assertEquals(h.published()[0].diagnostics.map((d) => d.code), ["config"]);
+
+  // A new version of the broken config republishes with version 3.
+  h.clearSent();
+  h.deliver(didChangeFull(configUri, 3, "{ "));
+  assertEquals(h.published().length, 1);
+  assertEquals(h.published()[0].uri, configUri);
+  assertEquals(h.published()[0].version, 3);
+
+  // An unrelated edit during the config error does not republish configUri.
+  h.clearSent();
+  h.deliver(didChangeFull(MAIN, 2, MAIN_BROKEN));
+  assertEquals(h.published(), []);
+
+  // Repairing the open config clears its diagnostic with version 4.
+  h.clearSent();
+  h.deliver(didChangeFull(configUri, 4, goodConfig));
+  const configClear = h.published().find((p) => p.uri === configUri);
+  assertEquals(configClear, { uri: configUri, version: 4, diagnostics: [] });
+});
+
+Deno.test("L4: deleting effektive.json skips saveRound and emits no type-1 save error", () => {
+  const h = makeHarness();
+  h.start({ writeOnSave: true });
+  h.deliver(didOpen(MAIN, 1, MAIN_TEXT));
+  const project = h.server.projects.lookup(MAIN)?.project;
+  assert(project !== undefined);
+  assertEquals(project.diskSession, undefined);
+
+  // Delete event with config gone from disk skips saveRound.
+  h.clearSent();
+  h.files.delete(`${ROOT}/effektive.json`);
+  h.deliver(watched({ uri: uriOf(`${ROOT}/effektive.json`), type: 3 }));
+  assertEquals(h.logs(), []);
+  assertEquals(project.diskSession, undefined);
+
+  // Changed event arriving after config was deleted from disk also skips saveRound.
+  h.clearSent();
+  h.deliver(watched({ uri: uriOf(`${ROOT}/effektive.json`), type: 2 }));
+  assertEquals(h.logs(), []);
+  assertEquals(project.diskSession, undefined);
+
+  // Delete event while file still exists on disk skips saveRound too.
+  h.files.set(`${ROOT}/effektive.json`, exampleFiles()["effektive.json"]);
+  h.clearSent();
+  h.deliver(watched({ uri: uriOf(`${ROOT}/effektive.json`), type: 3 }));
+  assertEquals(h.logs(), []);
+  assertEquals(project.diskSession, undefined);
+});
+
+Deno.test("L4: published map prunes empty entries after sending [] once", () => {
+  const h = makeHarness();
+  h.start();
+  h.deliver(didOpen(MAIN, 1, MAIN_BROKEN));
+  const project = h.server.projects.lookup(MAIN)?.project;
+  assert(project !== undefined);
+  assertEquals(project.published.has("main.eff"), true);
+
+  // Closing restores clean disk text: clears once and deletes entry from published.
+  h.clearSent();
+  h.deliver(didClose(MAIN));
+  assertEquals(h.published(), [{ uri: MAIN, diagnostics: [] }]);
+  assertEquals(project.published.size, 0);
+
+  // Another flush does not republish [] for the closed clean file.
+  h.clearSent();
+  h.deliver(didOpen(exampleUri("users.eff"), 1, exampleFiles()["users.eff"]));
+  assertEquals(h.published().map((p) => p.uri), [exampleUri("users.eff")]);
+  assertEquals(project.published.size, 0);
+});
+
+Deno.test("L4: #logged and GeneratedTexts.#entries prune when modules disappear or projects are removed", () => {
+  const root = "/work/prune";
+  const good = "type Int = int\nexport const x = (): Int => 1\n";
+  const bad = 'type Int = int\nexport const x = (): Int => "s"\n';
+  const orphanUri = uriOf(`${root}/orphan.eff`);
+  const mainUri = uriOf(`${root}/main.eff`);
+  const tempUri = uriOf(`${root}/temp.eff`);
+
+  const h = makeHarness({
+    files: {
+      [`${root}/orphan.eff`]: good,
+      [`${root}/main.eff`]: good,
+    },
+  });
+  h.start();
+
+  // Open orphan before effektive.json exists -> logged once, then closed.
+  h.deliver(didOpen(orphanUri, 1, good), didClose(orphanUri));
+  assertEquals(h.logs().length, 1);
+
+  // Create project, open main.eff and temp.eff (not on disk), subscribe to both.
+  h.files.set(`${root}/effektive.json`, "{}");
+  h.clearSent();
+  h.deliver(didOpen(mainUri, 1, good), didOpen(tempUri, 1, good));
+  h.deliver(
+    request(1, "effektive/generatedTypeScript", {
+      textDocument: { uri: mainUri },
+    }),
+    request(2, "effektive/generatedTypeScript", {
+      textDocument: { uri: tempUri },
+    }),
+  );
+  assert(resultOf(h.responses(1)[0]) !== null);
+  assert(resultOf(h.responses(2)[0]) !== null);
+
+  // Closing temp.eff (not on disk) makes it disappear -> pruned from GeneratedTexts.
+  h.clearSent();
+  h.deliver(didClose(tempUri));
+  assertEquals(h.notifications("effektive/generatedChanged"), []);
+  // Reopening temp.eff broken must not notify or leak prior lastGood.
+  h.deliver(didOpen(tempUri, 1, bad));
+  assertEquals(h.notifications("effektive/generatedChanged"), []);
+  h.deliver(
+    request(3, "effektive/generatedTypeScript", {
+      textDocument: { uri: tempUri },
+    }),
+  );
+  assertEquals(resultOf(h.responses(3)[0]), null);
+  h.deliver(didClose(tempUri));
+
+  // Delete effektive.json and close main.eff -> project removed -> prunes #logged & GeneratedTexts.
+  h.files.delete(`${root}/effektive.json`);
+  h.deliver(watched({ uri: uriOf(`${root}/effektive.json`), type: 3 }));
+  h.clearSent();
+  h.deliver(didClose(mainUri));
+  assertEquals(h.server.projects.projects(), []);
+
+  // Re-opening orphanUri logs again because #logged was pruned on project removal.
+  h.clearSent();
+  h.deliver(didOpen(orphanUri, 2, good), didClose(orphanUri));
+  assertEquals(h.logs().length, 1);
+  assertStringIncludes(h.logs()[0].message, "not in an Effektive project");
+
+  // Recreating project with broken main.eff does not emit generatedChanged or leak old output.
+  h.files.set(`${root}/effektive.json`, "{}");
+  h.files.set(`${root}/main.eff`, bad);
+  h.clearSent();
+  h.deliver(didOpen(mainUri, 1, bad));
+  assertEquals(h.notifications("effektive/generatedChanged"), []);
+  h.deliver(
+    request(4, "effektive/generatedTypeScript", {
+      textDocument: { uri: mainUri },
+    }),
+  );
+  assertEquals(resultOf(h.responses(4)[0]), null);
+});
+
+Deno.test("L4: removing a nested project preserves GeneratedTexts subscriptions covered by the outer project", () => {
+  const root = "/work/outer";
+  const v1 = "type Int = int\nexport const x = (): Int => 1\n";
+  const v2 = "type Int = int\nexport const x = (): Int => 2\n";
+  const xUri = uriOf(`${root}/sub/x.eff`);
+  const h = makeHarness({
+    files: {
+      [`${root}/effektive.json`]: "{}",
+      [`${root}/sub/effektive.json`]: "{}",
+      [`${root}/sub/x.eff`]: v1,
+    },
+  });
+  h.start();
+  h.deliver(didOpen(xUri, 1, v1));
+  h.deliver(
+    request(1, "effektive/generatedTypeScript", {
+      textDocument: { uri: xUri },
+    }),
+  );
+  assert(resultOf(h.responses(1)[0]) !== null);
+  h.files.delete(`${root}/sub/effektive.json`);
+  h.deliver(watched({ uri: uriOf(`${root}/sub/effektive.json`), type: 3 }));
+  h.clearSent();
+  h.deliver(didChangeFull(xUri, 2, v2));
+  assertEquals(h.notifications("effektive/generatedChanged"), [{ uri: xUri }]);
 });

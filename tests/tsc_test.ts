@@ -341,3 +341,59 @@ Deno.test("the host-boundary manifest names the import span in main.eff", () => 
     assertEquals(spanText(text, span), fixture.expected.text);
   }
 });
+
+Deno.test("H6: parseDenoCheck strips the leading slash on Windows drive file URLs", () => {
+  const stderr = [
+    "TS2322 [ERROR]: Type 'a' is not assignable to type 'b'.",
+    "const x: b = a;",
+    "      ~",
+    "    at file:///C:/proj/main.ts:4:9",
+    "",
+    "TS2304 [ERROR]: Cannot find name 'y'.",
+    "    at file:///D:/other/a%20b.ts:2:3",
+    "",
+    "error: Type checking failed.",
+  ].join("\n");
+
+  const forward = parseDenoCheck(stderr, "C:/proj");
+  assertEquals(forward.other, []);
+  assertEquals(
+    forward.diagnostics.map((d) => [d.file, d.line, d.column, d.code]),
+    [
+      ["main.ts", 4, 9, 2322],
+      ["D:/other/a b.ts", 2, 3, 2304],
+    ],
+  );
+
+  const backslash = parseDenoCheck(stderr, "C:\\proj");
+  assertEquals(backslash.other, []);
+  assertEquals(backslash.diagnostics[0].file, "main.ts");
+
+  const lower = parseDenoCheck(
+    "TS2322 [ERROR]: Bad.\n    at file:///c:/proj/sub/a%20b.ts:1:2\n",
+    "c:\\proj\\",
+  );
+  assertEquals(lower.diagnostics[0].file, "sub/a b.ts");
+
+  const posixLiteralBackslash = parseDenoCheck(
+    "TS2322 [ERROR]: Bad.\n    at file:///project%5Cliteral/main.ts:1:1\n",
+    "/project\\literal",
+  );
+  assertEquals(posixLiteralBackslash.diagnostics[0].file, "main.ts");
+});
+
+Deno.test("H6: parseDenoCheck accepts U+2028 and U+2029 inside TypeScript diagnostic messages", () => {
+  const message =
+    "Type '\"\\u2028\"' (\u2028) is not assignable to type '\"\\u2029\"' (\u2029).";
+  const stderr = [
+    `TS2322 [ERROR]: ${message}`,
+    "    at file:///work/project/main.ts:3:7",
+    "",
+    "error: Type checking failed.",
+  ].join("\n");
+  const parsed = parseDenoCheck(stderr, "/work/project");
+  assertEquals(parsed.other, []);
+  assertEquals(parsed.diagnostics.length, 1);
+  assertEquals(parsed.diagnostics[0].message, message);
+  assertEquals(parsed.diagnostics[0].file, "main.ts");
+});

@@ -108,3 +108,36 @@ Deno.test("unfiredExitCode is 0 when no site is uncovered", () => {
   assertEquals(formatted, ["0 unfired rejection sites"]);
   assertEquals(unfiredExitCode(formatted), 0);
 });
+
+Deno.test("rules_unfired handles CRLF LCOV, backslash paths, and CRLF sources", () => {
+  const lcov = [
+    "TN:",
+    "SF:C:\\repo\\src\\core\\validate\\expr.ts",
+    "DA:10,0",
+    "DA:2,1",
+    "DA:4,0",
+    "end_of_record",
+    "",
+  ].join("\r\n");
+  assertEquals(parseLcovUncovered(lcov), {
+    "C:/repo/src/core/validate/expr.ts": [4, 10],
+  });
+
+  const source = [
+    "const x = 1;",
+    "report.add(",
+    "  AREA.types,",
+    ");",
+  ].join("\r\n");
+  assertEquals(rejectionLines(source), [2]);
+  assertEquals(
+    formatUnfired(
+      { "src/core/validate/expr.ts": [2] },
+      { "src/core/validate/expr.ts": source },
+    ),
+    [
+      "src/core/validate/expr.ts:2: report.add(",
+      "1 unfired rejection sites",
+    ],
+  );
+});

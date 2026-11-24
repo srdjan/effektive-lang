@@ -2,29 +2,112 @@
 
 import { assert, assertEquals } from "@std/assert";
 import { DIAGNOSTIC_CODES } from "../src/core/diagnostics.ts";
-import { registeredCodes } from "../src/core/frontend.ts";
+import {
+  type Diagnostic,
+  type DiagnosticCode,
+  lineStarts,
+  positionOf,
+  registeredCodes,
+} from "../src/core/frontend.ts";
 import { parse } from "../src/core/parse.ts";
 import { buildFixtures } from "../scripts/validate_fixtures.ts";
 import { printTree } from "../src/core/syntax.ts";
 import {
-  actualMarkers,
-  caseActual,
-  caseExpected,
   declSummaries,
-  type DeclSummary,
   diagnosticsOfCase,
-  expectedMarkers,
-  type FixtureFile,
   FIXTURES,
   hostBoundaryManifest,
   listErrorCases,
   listFixtures,
-  modeOfFixture,
-  parseFixture,
-  readMarkers,
-  syntaxCodes,
   treeProblems,
 } from "./helpers.ts";
+
+type FixtureFile = ReturnType<typeof listFixtures>[number];
+type ErrorCase = ReturnType<typeof listErrorCases>[number];
+type DeclSummary = ReturnType<typeof declSummaries>[number];
+
+interface Marker {
+  /** One-based line that the diagnostic span must start on. */
+  readonly line: number;
+  readonly code: string;
+}
+
+const MARKER = /^\s*\/\/ error: (\S+)\s*$/;
+
+/**
+ * Reads error markers. A run of marker lines applies to the first line below
+ * the run. A marker at the end of the file has no line below it and is a test error.
+ */
+function readMarkers(text: string): Marker[] {
+  const lines = text.split(/\r\n|\n|\r/);
+  const markers: Marker[] = [];
+  let pending: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const match = MARKER.exec(lines[i]);
+    if (match) {
+      pending.push(match[1]);
+      continue;
+    }
+    for (const code of pending) markers.push({ line: i + 1, code });
+    pending = [];
+  }
+  if (pending.length > 0) throw new Error("a marker has no line below it");
+  return markers;
+}
+
+/** The line and code of each diagnostic, in `line code` form, sorted. */
+function actualMarkers(
+  text: string,
+  diagnostics: readonly Diagnostic[],
+): string[] {
+  const starts = lineStarts(text);
+  return diagnostics
+    .map((d) => `${positionOf(starts, text, d.span.start).line} ${d.code}`)
+    .sort();
+}
+
+function expectedMarkers(markers: readonly Marker[]): string[] {
+  return markers.map((m) => `${m.line} ${m.code}`).sort();
+}
+
+function modeOfFixture(path: string): "eff" | "effi" {
+  return path.endsWith(".effi") ? "effi" : "eff";
+}
+
+function parseFixture(file: FixtureFile) {
+  return parse(file.path, file.text, modeOfFixture(file.path));
+}
+
+function syntaxCodes(): DiagnosticCode[] {
+  return (Object.keys(DIAGNOSTIC_CODES) as DiagnosticCode[]).filter((c) =>
+    c.startsWith("syntax/")
+  );
+}
+
+/** `path:line code` for each diagnostic, sorted. The path is the diagnostic's source. */
+function caseActual(
+  c: ErrorCase,
+  diagnostics: readonly Diagnostic[],
+): string[] {
+  const texts = new Map(c.files.map((f) => [f.path, f.text]));
+  return diagnostics
+    .map((d) => {
+      const text = texts.get(d.span.source) ?? "";
+      const line = positionOf(lineStarts(text), text, d.span.start).line;
+      return `${d.span.source}:${line} ${d.code}`;
+    })
+    .sort();
+}
+
+function caseExpected(c: ErrorCase): string[] {
+  const result: string[] = [];
+  for (const f of c.files) {
+    for (const m of readMarkers(f.text)) {
+      result.push(`${f.path}:${m.line} ${m.code}`);
+    }
+  }
+  return result.sort();
+}
 
 const VALID = [
   ...listFixtures("examples", /\.effi?$/),

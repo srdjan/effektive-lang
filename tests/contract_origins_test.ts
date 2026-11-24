@@ -410,3 +410,55 @@ Deno.test("census: each contract diagnostic of the error fixtures has a location
   }
   assert(census >= 3, `census found ${census} diagnostics`);
 });
+
+Deno.test("B19: contractOrigins blames the call rather than an uninvoked callback closure", () => {
+  const source = `type Int = int
+error E = {}
+const f = (cb: () => Int fails E): Int fails E => fail(E({}))
+export const g = (): Int fails never => f(() => fail(E({})))
+`;
+  const result = checkProject(
+    memoryHost({ "effektive.json": "{}", "m.eff": source }),
+    "",
+    ["m.eff"],
+  );
+  assert(result.ok, JSON.stringify(result));
+  const diags = result.value.diagnostics;
+  assertEquals(diags.length, 1);
+  assertEquals(diags[0].code, "failure-contract/001");
+  const related = diags[0].related ?? [];
+  assertEquals(related.length, 1);
+  const at = positionOf(lineStarts(source), source, related[0].span.start);
+  assertEquals(at, { line: 4, column: 41 });
+  assertEquals(
+    source.slice(related[0].span.start, related[0].span.end),
+    "f(() => fail(E({})))",
+  );
+});
+
+Deno.test("PRU3-10: deferred-callback builtins do not produce false-positive contractOrigins spans", () => {
+  const source = `type Int = int
+error E = {}
+const f = (xs: Stream<Int>): Int fails never => {
+  const _s = mapEffect(xs, (_x: Int): Int fails E => fail(E({})))
+  fail(E({}))
+}
+`;
+  const result = checkProject(
+    memoryHost({ "effektive.json": "{}", "m.eff": source }),
+    "",
+    ["m.eff"],
+  );
+  assert(result.ok, JSON.stringify(result));
+  const diags = result.value.diagnostics;
+  assertEquals(diags.length, 1);
+  assertEquals(diags[0].code, "failure-contract/001");
+  const related = diags[0].related ?? [];
+  assertEquals(related.length, 1);
+  const pos = positionOf(lineStarts(source), source, related[0].span.start);
+  assertEquals(pos.line, 5);
+  assertEquals(
+    source.slice(related[0].span.start, related[0].span.end),
+    "fail(E({}))",
+  );
+});

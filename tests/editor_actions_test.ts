@@ -401,3 +401,67 @@ Deno.test("fails clause: W20 a broken declaration gives no action", () => {
     "export const f = (n: Int): Int => if f (n > 0) { fail(Stop({})) } else { Clock.now() }\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), []);
 });
+
+Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace precedes =>", () => {
+  const header =
+    "type Count = int\nerror Failed = {}\nerror Other = {}\nservice Clock { now(): Count fails Failed }\n";
+
+  // Missing `with` clause directly before `=>`.
+  const noSpaceWith = `${header}export const read = (): Count=> Clock.now()\n`;
+  const rev1 = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": noSpaceWith },
+  });
+  assert(rev1.ok);
+  const actions1 = contractActionsAt(
+    rev1.value,
+    "m.eff",
+    noSpaceWith.indexOf("export const read"),
+    undefined,
+    undefined,
+  );
+  assertEquals(actions1.length, 1);
+  assertEquals(
+    applySourceEdits(noSpaceWith, actions1[0].edits),
+    `${header}export const read = (): Count with Clock => Clock.now()\n`,
+  );
+
+  // Missing `with` clause directly after `fails Failed=>`.
+  const noSpaceAfterFails =
+    `${header}export const read = (): Count fails Failed=> Clock.now()\n`;
+  const rev2 = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": noSpaceAfterFails },
+  });
+  assert(rev2.ok);
+  const actions2 = contractActionsAt(
+    rev2.value,
+    "m.eff",
+    noSpaceAfterFails.indexOf("export const read"),
+    undefined,
+    undefined,
+  );
+  assertEquals(actions2.length, 1);
+  assertEquals(
+    applySourceEdits(noSpaceAfterFails, actions2[0].edits),
+    `${header}export const read = (): Count fails Failed with Clock => Clock.now()\n`,
+  );
+
+  // Missing both `fails` entry and `with` clause at the same offset (`fails Other=>`).
+  const noSpaceBoth =
+    `${header}export const read = (): Count fails Other=> Clock.now()\n`;
+  const rev3 = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": noSpaceBoth },
+  });
+  assert(rev3.ok);
+  const actions3 = contractActionsAt(
+    rev3.value,
+    "m.eff",
+    noSpaceBoth.indexOf("export const read"),
+    undefined,
+    undefined,
+  );
+  assertEquals(actions3.length, 1);
+  assertEquals(
+    applySourceEdits(noSpaceBoth, actions3[0].edits),
+    `${header}export const read = (): Count fails Other | Failed with Clock => Clock.now()\n`,
+  );
+});

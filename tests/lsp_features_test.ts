@@ -5,9 +5,11 @@ const outputs = new TypeScriptOutputs();
 // TypeScript, save, and stats.
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { Program } from "../src/core/mod.ts";
+import { lineStarts, Program, SEMANTIC_TOKEN_TYPES } from "../src/core/mod.ts";
 import { isWorkspaceInput } from "../src/host/workspace.ts";
-import type { ResponseMessage } from "../src/lsp/jsonrpc.ts";
+import type { OutgoingMessage, ResponseMessage } from "../src/lsp/jsonrpc.ts";
+import { LanguageServer, type ServerPorts } from "../src/lsp/server.ts";
+import { memoryIo } from "./cli_helpers.ts";
 import type {
   DocumentSymbol,
   GeneratedTypeScriptResult,
@@ -791,4 +793,293 @@ Deno.test("stats before the first good revision, and with no project", () => {
   assertEquals(early.delta, { interfaceChanged: [], modeChanged: [] });
   assertEquals(early.memory, HARNESS_MEMORY);
   assertEquals(stats(h, 2, uriOf("/elsewhere/a.eff")), null);
+});
+
+function decodedTokens(
+  data: readonly number[],
+): {
+  readonly line: number;
+  readonly character: number;
+  readonly length: number;
+  readonly type: string;
+}[] {
+  const out: {
+    readonly line: number;
+    readonly character: number;
+    readonly length: number;
+    readonly type: string;
+  }[] = [];
+  let line = 0;
+  let character = 0;
+  for (let i = 0; i < data.length; i += 5) {
+    const deltaLine = data[i];
+    const deltaChar = data[i + 1];
+    line += deltaLine;
+    character = deltaLine === 0 ? character + deltaChar : deltaChar;
+    out.push({
+      line,
+      character,
+      length: data[i + 2],
+      type: SEMANTIC_TOKEN_TYPES[data[i + 3]] ?? "unknown",
+    });
+  }
+  return out;
+}
+
+function lineEndOffset(
+  text: string,
+  starts: Uint32Array,
+  line: number,
+): number {
+  if (line + 1 >= starts.length) return text.length;
+  let end = starts[line + 1];
+  if (text.charCodeAt(end - 1) === 0x0a) end--;
+  if (end > starts[line] && text.charCodeAt(end - 1) === 0x0d) end--;
+  return end;
+}
+
+function assertTokensSingleLine(text: string, data: readonly number[]): {
+  readonly line: number;
+  readonly character: number;
+  readonly length: number;
+  readonly type: string;
+  readonly slice: string;
+}[] {
+  const starts = lineStarts(text);
+  const tokens = decodedTokens(data);
+  return tokens.map((token) => {
+    assert(token.line < starts.length, `line ${token.line} out of range`);
+    const start = starts[token.line] + token.character;
+    const end = start + token.length;
+    const maxEnd = lineEndOffset(text, starts, token.line);
+    assert(
+      end <= maxEnd,
+      `token ${JSON.stringify(token)} crosses line end (${end} > ${maxEnd})`,
+    );
+    const slice = text.slice(start, end);
+    assert(!slice.includes("\r") && !slice.includes("\n"), slice);
+    return { ...token, slice };
+  });
+}
+
+Deno.test("L1: semantic tokens split multi-line block comments on lone CR, CRLF, and LF", () => {
+  const cases: readonly (readonly [string, string, readonly string[]])[] = [
+    [
+      "lone CR",
+      "/* one\rtwo\rthree */\rtype Int = int\rexport const x: Int = 1",
+      ["/* one", "two", "three */"],
+    ],
+    [
+      "CRLF with empty middle line",
+      "/* one\r\n\r\ntwo */\r\ntype Int = int\r\nexport const x: Int = 1",
+      ["/* one", "two */"],
+    ],
+    [
+      "mixed LF, CR, CRLF",
+      "/* a\nb\rc\r\nd */\n/* e\rf\ng */",
+      ["/* a", "b", "c", "d */", "/* e", "f", "g */"],
+    ],
+    [
+      "unterminated comment ending in CR",
+      "type Int = int\r/* tail\r",
+      ["/* tail"],
+    ],
+    [
+      "unterminated comment ending in CRLF",
+      "type Int = int\r\n/* tail\r\n",
+      ["/* tail"],
+    ],
+  ];
+  for (const [label, text, expectedComments] of cases) {
+    const uri = uriOf("/work/cr/m.eff");
+    const h = makeHarness({
+      files: { "/work/cr/effektive.json": "{}", "/work/cr/m.eff": text },
+    });
+    h.start();
+    h.deliver(
+      didOpen(uri, 1, text),
+      request(1, "textDocument/semanticTokens/full", {
+        textDocument: { uri },
+      }),
+    );
+    const data = (result(h.responses(1)[0]) as { data: number[] }).data;
+    const tokens = assertTokensSingleLine(text, data);
+    const comments = tokens.filter((t) => t.type === "comment").map((t) =>
+      t.slice
+    );
+    assertEquals(comments, expectedComments, label);
+  }
+});
+
+Deno.test("PRU5: semantic tokens stay linear on large Unix LF files and cover last-line tokens", () => {
+  const lines = ["type Int = int"];
+  for (let i = 0; i < 1500; i++) {
+    lines.push(`const v${i}: Int = ${i}`);
+  }
+  // Last line has multiple tokens and no trailing newline.
+  lines.push("export const tail = (x: Int): Int => x + 1");
+  const text = lines.join("\n");
+  const uri = uriOf("/work/perf/m.eff");
+  const h = makeHarness({
+    files: { "/work/perf/effektive.json": "{}", "/work/perf/m.eff": text },
+  });
+  h.start();
+  h.deliver(
+    didOpen(uri, 1, text),
+    request(1, "textDocument/semanticTokens/full", { textDocument: { uri } }),
+  );
+  const data = (result(h.responses(1)[0]) as { data: number[] }).data;
+  const tokens = assertTokensSingleLine(text, data);
+  const lastLineTokens = tokens.filter((t) => t.line === lines.length - 1);
+  assertEquals(
+    lastLineTokens.map((t) => t.slice),
+    ["export", "const", "tail", "=", "x", "Int", "Int", "=>", "x", "+", "1"],
+  );
+});
+
+Deno.test("PRU5: codeActionRequest defers freshProject disk reads until candidate actions exist", () => {
+  const baseText = [
+    "type Count = int",
+    "error Failed = {}",
+    "service Clock { now(): Count fails Failed }",
+    "export const ok = (x: Count): Count => x",
+    "export const needsFix = (): Count => Clock.now()",
+    "",
+  ].join("\n");
+  const files: Record<string, string> = {
+    [`${ROOT}/effektive.json`]: "{}",
+    [`${ROOT}/m.eff`]: baseText,
+    [`${ROOT}/other.eff`]: "export type Other = int\n",
+  };
+  const baseFs = memoryIo(files).io.fs;
+  let diskReads = 0;
+  const trackingFs: ServerPorts["fs"] = {
+    ...baseFs,
+    readText: (path) => {
+      diskReads += 1;
+      return baseFs.readText(path);
+    },
+  };
+  const uri = uriOf(`${ROOT}/m.eff`);
+  const sent: OutgoingMessage[] = [];
+  const server = new LanguageServer({
+    send: (message) => {
+      sent.push(message);
+    },
+    fs: trackingFs,
+    schedule: () => () => {},
+    exit: () => {},
+    stderr: () => {},
+    memory: () => HARNESS_MEMORY,
+  });
+  const send = (...messages: readonly unknown[]) => {
+    for (const message of messages) server.handle({ ok: true, value: message });
+    server.afterBatch();
+  };
+  const ask = (id: number, method: string, params: unknown): unknown => {
+    send(request(id, method, params));
+    const reply = sent.find(
+      (m): m is ResponseMessage => "id" in m && m.id === id && !("method" in m),
+    );
+    return result(reply);
+  };
+  send(
+    request(0, "initialize", { capabilities: {}, rootUri: uriOf(ROOT) }),
+    notification("initialized", {}),
+    didOpen(uri, 1, baseText),
+  );
+
+  // 1. `only` excludes both quickfix and refactor.rewrite -> zero disk reads.
+  diskReads = 0;
+  assertEquals(
+    ask(1, "textDocument/codeAction", {
+      textDocument: { uri },
+      range: {
+        start: { line: 4, character: 0 },
+        end: { line: 4, character: 0 },
+      },
+      context: { diagnostics: [], only: ["source.organizeImports"] },
+    }),
+    [],
+  );
+  assertEquals(diskReads, 0);
+
+  // 2. Cursor on a declaration with no quickfix or rewrite -> zero disk reads.
+  diskReads = 0;
+  assertEquals(
+    ask(2, "textDocument/codeAction", {
+      textDocument: { uri },
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: 0 },
+      },
+      context: { diagnostics: [] },
+    }),
+    [],
+  );
+  assertEquals(diskReads, 0);
+
+  // 3. Cursor on `needsFix` with fresh disk -> checks disk and returns action.
+  diskReads = 0;
+  const freshActions = ask(3, "textDocument/codeAction", {
+    textDocument: { uri },
+    range: {
+      start: { line: 4, character: 0 },
+      end: { line: 4, character: 0 },
+    },
+    context: { diagnostics: [], only: ["quickfix"] },
+  }) as readonly unknown[];
+  assert(diskReads > 0);
+  assertEquals(freshActions.length, 1);
+
+  // 4. Stale closed file on disk (no watched notification) -> returns [].
+  const mem = memoryIo(files);
+  mem.files.set(`${ROOT}/other.eff`, "export type Other = string\n");
+  let staleReads = 0;
+  const staleServer = new LanguageServer({
+    send: (message) => {
+      sent.push(message);
+    },
+    fs: {
+      ...mem.io.fs,
+      readText: (path) => {
+        staleReads += 1;
+        return mem.io.fs.readText(path);
+      },
+    },
+    schedule: () => () => {},
+    exit: () => {},
+    stderr: () => {},
+    memory: () => HARNESS_MEMORY,
+  });
+  const deliverStale = (...messages: readonly unknown[]) => {
+    for (const message of messages) {
+      staleServer.handle({ ok: true, value: message });
+    }
+    staleServer.afterBatch();
+  };
+  // Load while other.eff has original text, then mutate disk out of band.
+  mem.files.set(`${ROOT}/other.eff`, "export type Other = int\n");
+  deliverStale(
+    request(10, "initialize", { capabilities: {}, rootUri: uriOf(ROOT) }),
+    notification("initialized", {}),
+    didOpen(uri, 1, baseText),
+  );
+  mem.files.set(`${ROOT}/other.eff`, "export type Other = string\n");
+  staleReads = 0;
+  deliverStale(
+    request(11, "textDocument/codeAction", {
+      textDocument: { uri },
+      range: {
+        start: { line: 4, character: 0 },
+        end: { line: 4, character: 0 },
+      },
+      context: { diagnostics: [], only: ["quickfix"] },
+    }),
+  );
+  const staleReply = sent.find(
+    (m): m is ResponseMessage => "id" in m && m.id === 11 && !("method" in m),
+  );
+  assert(staleReads > 0);
+  assertEquals(result(staleReply), []);
 });

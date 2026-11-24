@@ -504,15 +504,6 @@
     "reason": "carries runs only on the root, which is the checked body node, and on the nodes that stand returns. stand yields a child only when ownSet(child) is defined, or the body of an arrow. The checker finishes every arrow body, so body.info holds a set for it. No node reaches the undefined branch, and an instrumented run of the whole fast suite never entered it."
   },
   {
-    "file": "src/core/resolve.ts",
-    "declaration": "Resolver.resolverExpr",
-    "offset": 995,
-    "text": "first !== undefined &&\n          kindOf(resolverTree, first) === SyntaxKind.NameExpr",
-    "operator": "logical",
-    "class": "equivalent",
-    "reason": "Name arguments and missing arguments take the same branch under both guards. A non-name expression cannot match an identifier binding. The extra lookup finds no binding or prelude name, then resolves the same expression without changing outerUses."
-  },
-  {
     "file": "src/core/project_config.ts",
     "declaration": "modulePatternMatches.matches",
     "offset": 433,
@@ -631,15 +622,6 @@
   },
   {
     "file": "src/core/resolve.ts",
-    "declaration": "Resolver.resolverResolveDecl",
-    "offset": 1644,
-    "text": "init !== undefined && !isTypeKind(kindOf(resolverTree, init))",
-    "operator": "logical",
-    "class": "equivalent",
-    "reason": "The guard only decides whether to call expr on the last child of a top-level const. For an undefined node or a type kind, expr takes its default branch and does nothing, because kindOf gives undefined for an undefined node and no type kind is an expression kind. With || the extra calls reach only those nodes. The probe analyzed 19169 inputs: each fixtures file whole, at every 11th prefix, and with each line deleted. A copy that logs each time the two forms differ saw 2046 such cases. The output of the mutant copy matched the source copy in all of them."
-  },
-  {
-    "file": "src/core/resolve.ts",
     "declaration": "Resolver.resolverExpr",
     "offset": 528,
     "text": "kids.length > 0",
@@ -650,7 +632,7 @@
   {
     "file": "src/core/resolve.ts",
     "declaration": "Resolver.resolverExpr",
-    "offset": 1904,
+    "offset": 1762,
     "text": "kids.length > 0",
     "operator": "comparison",
     "class": "equivalent",
@@ -659,7 +641,7 @@
   {
     "file": "src/core/resolve.ts",
     "declaration": "Resolver.resolverExpr",
-    "offset": 2495,
+    "offset": 2353,
     "text": "kids.length > 0",
     "operator": "comparison",
     "class": "equivalent",
@@ -682,15 +664,6 @@
     "operator": "comparison",
     "class": "equivalent",
     "reason": "A CtorPattern always has a first Name. The parser builds it at one site, and it calls parseName for the constructor before it builds the node. So names is never empty and the >= form never runs on an empty list. The log copy saw no empty list in 19169 inputs. No forced probe applies: ctorRef on an undefined node reads an unrelated node, so the empty case is unreachable, not harmless."
-  },
-  {
-    "file": "src/core/editor_tokens.ts",
-    "declaration": "semanticClassifications.lexicalType",
-    "offset": 446,
-    "text": "i + 1 < lexed.count",
-    "operator": "comparison",
-    "class": "equivalent",
-    "reason": "The comparison guards the read of the next token kind for the keyword check of an identifier. The lexer always ends the token list with an Eof token, so the last token never has kind Ident, and the guard is never evaluated at the last token. With <=, the guard would differ only there. A copy that logs the case counted 2,077,973 evaluations in 12214 inputs (each fixture whole, with each third line deleted, and at every 17th prefix) and 0 evaluations at the last token. The mutant copy gave output identical to the source on all 12214 inputs."
   },
   {
     "file": "scripts/rules_unfired.ts",

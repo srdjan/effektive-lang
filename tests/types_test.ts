@@ -8,6 +8,7 @@ import {
   assertStrictEquals,
 } from "@std/assert";
 import {
+  type CapabilityId,
   DURATION_ID,
   type ErrorId,
   INSTANT_ID,
@@ -17,10 +18,18 @@ import {
   type Type,
   type TypeId,
 } from "../src/core/ir.ts";
+import {
+  fits,
+  INT as VALIDATOR_INT,
+  same,
+  STRING as VALIDATOR_STRING,
+  type TypeEnv,
+} from "../src/core/validate/typing.ts";
 import type { Predicate } from "../src/core/predicates.ts";
 import {
   containsDeferredType,
   containsUnknownPredicateInput,
+  MAX_DEPTH,
   TypeTable,
 } from "../src/core/types.ts";
 import type { TypeRef } from "../src/core/frontend.ts";
@@ -1421,4 +1430,300 @@ Deno.test("loadGraph keeps forged nonboolean nominal flags disabled", () => {
   assertEquals(table.isSealed(USER), false);
   assertEquals(table.taggedRecordOf(USER), undefined);
   assertEquals(table.identityBaseOf(USER), table.int);
+});
+
+function optionAtDepth(table: TypeTable, n: number): TypeRef {
+  const id = (k: number) => `type:m#A${k}` as const;
+  for (let k = 0; k <= n + 1; k++) {
+    const target = k === n + 1 ? table.int : table.union([
+      table.named(id(k + 1)),
+      k === n ? table.option(table.string) : table.int,
+    ]);
+    table.defineAlias(id(k), target, false);
+  }
+  return table.named(id(0));
+}
+
+Deno.test("optionElementOf finds an option in a union at the last visited depth", () => {
+  const table = TypeTable();
+  const root = optionAtDepth(table, MAX_DEPTH - 1);
+  assertEquals(table.optionElementOf(root), table.string);
+});
+
+Deno.test("optionElementOf does not expand a union at the depth bound", () => {
+  const table = TypeTable();
+  const root = optionAtDepth(table, MAX_DEPTH);
+  assertEquals(table.optionElementOf(root), undefined);
+});
+
+const MEMO_ALIAS_ID = "type:m#Alias" as TypeId;
+const MEMO_A1_ID = "type:m#A1" as TypeId;
+const MEMO_A2_ID = "type:m#A2" as TypeId;
+
+function tableNestedSchema(
+  table: TypeTable,
+  depth: number,
+  leaf: TypeRef,
+): TypeRef {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) {
+    current = table.schema(current, current, [], [], {});
+  }
+  return current;
+}
+
+function tableNestedRef(
+  table: TypeTable,
+  depth: number,
+  leaf: TypeRef,
+): TypeRef {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) {
+    current = table.ref(current);
+  }
+  return current;
+}
+
+function tableNestedArray(
+  table: TypeTable,
+  depth: number,
+  leaf: TypeRef,
+): TypeRef {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) {
+    current = table.array(current);
+  }
+  return current;
+}
+
+Deno.test("TypeTable: depth-15 Schema and depth-30 Ref assignability (matching and mismatching)", () => {
+  const table = TypeTable();
+  table.defineAlias(MEMO_ALIAS_ID, table.int, false);
+  const alias = table.named(MEMO_ALIAS_ID);
+
+  const schemaInt = tableNestedSchema(table, 15, table.int);
+  const schemaAlias = tableNestedSchema(table, 15, alias);
+  const schemaString = tableNestedSchema(table, 15, table.string);
+  const schemaNumber = tableNestedSchema(table, 15, table.number);
+
+  assertEquals(table.isAssignable(schemaInt, schemaAlias), true);
+  assertEquals(table.isAssignableIn("m", schemaAlias, schemaInt), true);
+  assertEquals(table.isAssignable(schemaInt, schemaString), false);
+  assertEquals(table.isAssignableIn("m", schemaString, schemaInt), false);
+  assertEquals(table.isAssignable(schemaInt, schemaNumber), false);
+
+  const refInt = tableNestedRef(table, 30, table.int);
+  const refAlias = tableNestedRef(table, 30, alias);
+  const refString = tableNestedRef(table, 30, table.string);
+  const refNumber = tableNestedRef(table, 30, table.number);
+
+  assertEquals(table.isAssignable(refInt, refAlias), true);
+  assertEquals(table.isAssignableIn("m", refAlias, refInt), true);
+  assertEquals(table.isAssignable(refInt, refString), false);
+  assertEquals(table.isAssignableIn("m", refString, refInt), false);
+  assertEquals(table.isAssignable(refInt, refNumber), false);
+});
+
+Deno.test("TypeTable: memoization preserves exact MAX_DEPTH boundaries and asymmetric DAG soundness", () => {
+  const table = TypeTable();
+  table.defineAlias(MEMO_ALIAS_ID, table.int, false);
+  const alias = table.named(MEMO_ALIAS_ID);
+
+  const p = tableNestedArray(table, 2, table.int);
+  const q = tableNestedArray(table, 2, alias);
+
+  const deepP = tableNestedArray(table, MAX_DEPTH - 4, p);
+  const deepQ = tableNestedArray(table, MAX_DEPTH - 4, q);
+  const source = table.record([
+    { name: "a", type: deepP, optional: false },
+    { name: "b", type: p, optional: false },
+  ]);
+  table.defineAlias(
+    MEMO_A1_ID,
+    table.record([
+      { name: "a", type: deepQ, optional: false },
+      { name: "b", type: q, optional: false },
+    ]),
+    false,
+  );
+  table.defineAlias(
+    MEMO_A2_ID,
+    table.record([
+      { name: "a", type: deepP, optional: false },
+      { name: "b", type: q, optional: false },
+    ]),
+    false,
+  );
+  assertEquals(
+    table.isAssignable(
+      source,
+      table.union([table.named(MEMO_A1_ID), table.named(MEMO_A2_ID)]),
+    ),
+    true,
+  );
+
+  const exactFitSource = table.record([
+    { name: "a", type: p, optional: false },
+    {
+      name: "b",
+      type: tableNestedArray(table, MAX_DEPTH - 3, p),
+      optional: false,
+    },
+  ]);
+  const exactFitTarget = table.record([
+    { name: "a", type: q, optional: false },
+    {
+      name: "b",
+      type: tableNestedArray(table, MAX_DEPTH - 3, q),
+      optional: false,
+    },
+  ]);
+  assertEquals(table.isAssignable(exactFitSource, exactFitTarget), true);
+
+  const tooDeepSource = table.record([
+    { name: "a", type: p, optional: false },
+    {
+      name: "b",
+      type: tableNestedArray(table, MAX_DEPTH - 2, p),
+      optional: false,
+    },
+  ]);
+  const tooDeepTarget = table.record([
+    { name: "a", type: q, optional: false },
+    {
+      name: "b",
+      type: tableNestedArray(table, MAX_DEPTH - 2, q),
+      optional: false,
+    },
+  ]);
+  assertEquals(table.isAssignable(tooDeepSource, tooDeepTarget), false);
+
+  const deepSchemaInt = tableNestedSchema(table, 15, table.int);
+  const deepSchemaAlias = tableNestedSchema(table, 15, alias);
+  assertEquals(
+    table.isAssignable(
+      tableNestedArray(table, MAX_DEPTH - 15, deepSchemaInt),
+      tableNestedArray(table, MAX_DEPTH - 15, deepSchemaAlias),
+    ),
+    true,
+  );
+  assertEquals(
+    table.isAssignable(
+      tableNestedArray(table, MAX_DEPTH - 14, deepSchemaInt),
+      tableNestedArray(table, MAX_DEPTH - 14, deepSchemaAlias),
+    ),
+    false,
+  );
+
+  const badSource = table.record([
+    { name: "a", type: table.array(table.int), optional: false },
+    { name: "b", type: table.string, optional: false },
+  ]);
+  const badArm1 = table.record([
+    { name: "a", type: table.array(table.boolean), optional: false },
+    { name: "b", type: table.int, optional: false },
+  ]);
+  const badArm2 = table.record([
+    { name: "a", type: table.array(table.boolean), optional: false },
+    { name: "b", type: table.string, optional: false },
+  ]);
+  assertEquals(
+    table.isAssignable(badSource, table.union([badArm1, badArm2])),
+    false,
+  );
+});
+
+Deno.test("TypeTable: two-pointer isSubset handles all set relations", () => {
+  const table = TypeTable();
+  const err = (name: string) => `error:m#${name}` as ErrorId;
+  const cap = (name: string) => `cap:m#${name}` as CapabilityId;
+  const eff = (errs: readonly string[], caps: readonly string[] = []) =>
+    table.effect(table.int, errs.map(err), caps.map(cap));
+
+  assertEquals(table.isAssignable(eff([]), eff([])), true);
+  assertEquals(table.isAssignable(eff([]), eff(["A", "B"])), true);
+  assertEquals(table.isAssignable(eff(["A"]), eff([])), false);
+
+  assertEquals(table.isAssignable(eff(["A", "B"]), eff(["A", "B"])), true);
+  assertEquals(
+    table.isAssignable(eff(["B", "A", "B"]), eff(["C", "B", "A"])),
+    true,
+  );
+
+  assertEquals(
+    table.isAssignable(eff(["A", "D"]), eff(["A", "B", "C", "D", "E"])),
+    true,
+  );
+  assertEquals(
+    table.isAssignable(eff(["E"]), eff(["A", "B", "C", "D", "E"])),
+    true,
+  );
+
+  assertEquals(table.isAssignable(eff(["A", "B"]), eff(["A", "C"])), false);
+  assertEquals(table.isAssignable(eff(["A", "Z"]), eff(["A", "C"])), false);
+  assertEquals(
+    table.isAssignable(eff(["A", "B", "C"]), eff(["A", "B"])),
+    false,
+  );
+  assertEquals(table.isAssignable(eff(["A", "B"]), eff(["C", "D"])), false);
+  assertEquals(table.isAssignable(eff(["C", "D"]), eff(["A", "B"])), false);
+
+  assertEquals(
+    table.isAssignable(eff([], ["Db", "Log"]), eff([], ["Auth", "Db", "Log"])),
+    true,
+  );
+  assertEquals(
+    table.isAssignable(eff([], ["Db", "Mail"]), eff([], ["Auth", "Db", "Log"])),
+    false,
+  );
+});
+
+Deno.test("PRU3-7: subtyping memoization keeps definitive false distinct from depthHit", () => {
+  let table = TypeTable();
+  const strRef = table.string;
+  const intRef = table.int;
+  const recA = table.record([
+    { name: "a", type: strRef, optional: false },
+    { name: "b", type: strRef, optional: false },
+  ]);
+  const recB = table.record([
+    { name: "a", type: intRef, optional: false },
+    { name: "b", type: intRef, optional: false },
+  ]);
+  assertEquals(table.isAssignable(recA, recB), false);
+
+  const aliases = new Map<string, Type>();
+  let prevTable = table.int;
+  let prevIr: Type = VALIDATOR_INT;
+  for (let i = 0; i < 70; i = i + 1) {
+    const id = `type:m#A${i}` as const;
+    table = table.defineAlias(id, prevTable, false);
+    prevTable = table.named(id);
+    aliases.set(id, prevIr);
+    prevIr = { kind: "named", id: id };
+  }
+  const env: TypeEnv = {
+    module: "m",
+    aliases: aliases,
+    identities: new Set(),
+    opaqueBases: new Map(),
+    taggedRecords: new Map(),
+    errors: new Map(),
+    opaque: new Set(),
+    sealed: new Set(),
+    refined: new Set(),
+    predicates: new Map(),
+  };
+  assertEquals(table.isAssignable(prevTable, table.string), false);
+  assertEquals(fits(env, prevIr, VALIDATOR_STRING), false);
+  assertEquals(same(env, prevIr, VALIDATOR_STRING), false);
+  const unionTarget = table.union([table.string, table.int]);
+  assertEquals(table.isAssignable(table.int, unionTarget), true);
+  assertEquals(
+    fits(env, VALIDATOR_INT, {
+      kind: "union",
+      members: [VALIDATOR_STRING, VALIDATOR_INT],
+    }),
+    true,
+  );
 });

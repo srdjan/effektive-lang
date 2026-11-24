@@ -4,8 +4,9 @@
 // builds Type values by hand and checks both directions of `fits`, and `same`.
 
 import { assert, assertEquals } from "@std/assert";
-import type { Field, Type } from "../src/core/ir.ts";
+import type { Field, Type, TypeId } from "../src/core/ir.ts";
 import type { Predicate, Term } from "../src/core/predicates.ts";
+import { MAX_DEPTH as VALIDATOR_MAX_DEPTH } from "../src/core/validate/type_children.ts";
 import {
   comparisonClassAtDepth,
   containsRefinement,
@@ -957,4 +958,294 @@ Deno.test("show wraps the element of an array in parentheses only for a union or
   assertEquals(show(array(INT)), "int[]");
   assertEquals(show(array(union)), "(string | int)[]");
   assertEquals(show(array(fn)), "(() => int [pure])[]");
+});
+
+const MEMO_ALIAS_ID = "type:m#Alias" as TypeId;
+const DEEP_SCHEMA_ID = "type:m#DeepSchema" as TypeId;
+const MEMO_A1_ID = "type:m#A1" as TypeId;
+const MEMO_A2_ID = "type:m#A2" as TypeId;
+const MEMO_INT: Type = { kind: "primitive", name: "int" };
+const MEMO_NUMBER: Type = { kind: "primitive", name: "number" };
+const MEMO_STRING: Type = { kind: "primitive", name: "string" };
+const MEMO_BOOLEAN: Type = { kind: "primitive", name: "boolean" };
+const MEMO_ALIAS: Type = { kind: "named", id: MEMO_ALIAS_ID };
+
+function memoBaseEnv(
+  extraAliases: readonly (readonly [string, Type])[] = [],
+): TypeEnv {
+  return {
+    module: "m",
+    aliases: new Map<string, Type>([
+      [MEMO_ALIAS_ID, MEMO_INT],
+      ...extraAliases,
+    ]),
+    identities: new Set<string>(),
+    opaqueBases: new Map<string, Type>(),
+    taggedRecords: new Map(),
+    errors: new Map<string, readonly Field[]>(),
+    opaque: new Set<string>(),
+    sealed: new Set<string>(),
+  };
+}
+
+function irNestedSchema(depth: number, leaf: Type): Type {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) {
+    current = {
+      kind: "schema",
+      decoded: current,
+      encoded: current,
+      decodeRequirements: [],
+      encodeRequirements: [],
+    };
+  }
+  return current;
+}
+
+function irNestedRef(depth: number, leaf: Type): Type {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) {
+    current = { kind: "ref", element: current };
+  }
+  return current;
+}
+
+function irNestedArray(depth: number, leaf: Type): Type {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) {
+    current = { kind: "array", element: current };
+  }
+  return current;
+}
+
+function irNestedUnion(depth: number, leaf: Type): Type {
+  let current = leaf;
+  for (let i = 0; i < depth; i++) {
+    current = { kind: "union", members: [current] };
+  }
+  return current;
+}
+
+Deno.test("validate/typing: depth-15 Schema and depth-30 Ref in fits and same (matching and mismatching)", () => {
+  const schemaInt = irNestedSchema(15, MEMO_INT);
+  const schemaAlias = irNestedSchema(15, MEMO_ALIAS);
+  const schemaString = irNestedSchema(15, MEMO_STRING);
+  const schemaNumber = irNestedSchema(15, MEMO_NUMBER);
+  const env = memoBaseEnv([[DEEP_SCHEMA_ID, schemaInt]]);
+
+  assertEquals(fits(env, schemaInt, schemaAlias), true);
+  assertEquals(fits(env, schemaAlias, schemaInt), true);
+  assertEquals(fits(env, schemaInt, schemaString), false);
+  assertEquals(fits(env, schemaString, schemaInt), false);
+  assertEquals(fits(env, schemaInt, schemaNumber), false);
+
+  assertEquals(same(env, schemaInt, schemaAlias), true);
+  assertEquals(same(env, schemaAlias, schemaInt), true);
+  assertEquals(same(env, schemaInt, schemaString), false);
+  assertEquals(same(env, schemaInt, schemaNumber), false);
+
+  const deepNamed: Type = { kind: "named", id: DEEP_SCHEMA_ID };
+  assertEquals(same(env, deepNamed, deepNamed), true);
+
+  const refInt = irNestedRef(30, MEMO_INT);
+  const refAlias = irNestedRef(30, MEMO_ALIAS);
+  const refString = irNestedRef(30, MEMO_STRING);
+  const refNumber = irNestedRef(30, MEMO_NUMBER);
+
+  assertEquals(fits(env, refInt, refAlias), true);
+  assertEquals(fits(env, refAlias, refInt), true);
+  assertEquals(fits(env, refInt, refString), false);
+  assertEquals(fits(env, refString, refInt), false);
+  assertEquals(fits(env, refInt, refNumber), false);
+
+  assertEquals(same(env, refInt, refAlias), true);
+  assertEquals(same(env, refInt, refString), false);
+  assertEquals(same(env, refInt, refNumber), false);
+});
+
+Deno.test("validate/typing: memoization preserves exact MAX_DEPTH boundaries and asymmetric DAG soundness", () => {
+  const p = irNestedArray(2, MEMO_INT);
+  const q = irNestedArray(2, MEMO_ALIAS);
+  const deepP = irNestedArray(VALIDATOR_MAX_DEPTH - 5, p);
+  const deepQ = irNestedArray(VALIDATOR_MAX_DEPTH - 5, q);
+
+  const a1Body: Type = {
+    kind: "record",
+    fields: [
+      { name: "a", type: deepQ, optional: false },
+      { name: "b", type: q, optional: false },
+    ],
+  };
+  const a2Body: Type = {
+    kind: "record",
+    fields: [
+      { name: "a", type: deepP, optional: false },
+      { name: "b", type: q, optional: false },
+    ],
+  };
+  const env = memoBaseEnv([
+    [MEMO_A1_ID, a1Body],
+    [MEMO_A2_ID, a2Body],
+  ]);
+
+  const source: Type = {
+    kind: "record",
+    fields: [
+      { name: "a", type: deepP, optional: false },
+      { name: "b", type: p, optional: false },
+    ],
+  };
+  const targetUnion: Type = {
+    kind: "union",
+    members: [
+      { kind: "named", id: MEMO_A1_ID },
+      { kind: "named", id: MEMO_A2_ID },
+    ],
+  };
+  assertEquals(fits(env, source, targetUnion), true);
+
+  const exactLeft: Type = {
+    kind: "record",
+    fields: [
+      { name: "a", type: p, optional: false },
+      {
+        name: "b",
+        type: irNestedArray(VALIDATOR_MAX_DEPTH - 4, p),
+        optional: false,
+      },
+    ],
+  };
+  const exactRight: Type = {
+    kind: "record",
+    fields: [
+      { name: "a", type: q, optional: false },
+      {
+        name: "b",
+        type: irNestedArray(VALIDATOR_MAX_DEPTH - 4, q),
+        optional: false,
+      },
+    ],
+  };
+  assertEquals(fits(env, exactLeft, exactRight), true);
+  assertEquals(same(env, exactLeft, exactRight), true);
+
+  const overLeft: Type = {
+    kind: "record",
+    fields: [
+      { name: "a", type: p, optional: false },
+      {
+        name: "b",
+        type: irNestedArray(VALIDATOR_MAX_DEPTH - 3, p),
+        optional: false,
+      },
+    ],
+  };
+  const overRight: Type = {
+    kind: "record",
+    fields: [
+      { name: "a", type: q, optional: false },
+      {
+        name: "b",
+        type: irNestedArray(VALIDATOR_MAX_DEPTH - 3, q),
+        optional: false,
+      },
+    ],
+  };
+  assertEquals(fits(env, overLeft, overRight), false);
+  assertEquals(same(env, overLeft, overRight), false);
+
+  const deepSchemaInt = irNestedSchema(15, MEMO_INT);
+  const deepSchemaAlias = irNestedSchema(15, MEMO_ALIAS);
+  assertEquals(
+    fits(
+      env,
+      irNestedArray(VALIDATOR_MAX_DEPTH - 16, deepSchemaInt),
+      irNestedArray(VALIDATOR_MAX_DEPTH - 16, deepSchemaAlias),
+    ),
+    true,
+  );
+  assertEquals(
+    fits(
+      env,
+      irNestedArray(VALIDATOR_MAX_DEPTH - 15, deepSchemaInt),
+      irNestedArray(VALIDATOR_MAX_DEPTH - 15, deepSchemaAlias),
+    ),
+    false,
+  );
+  assertEquals(
+    same(
+      env,
+      irNestedArray(VALIDATOR_MAX_DEPTH - 16, deepSchemaInt),
+      irNestedArray(VALIDATOR_MAX_DEPTH - 16, deepSchemaAlias),
+    ),
+    true,
+  );
+  assertEquals(
+    same(
+      env,
+      irNestedArray(VALIDATOR_MAX_DEPTH - 15, deepSchemaInt),
+      irNestedArray(VALIDATOR_MAX_DEPTH - 15, deepSchemaAlias),
+    ),
+    false,
+  );
+
+  const badLeft: Type = { kind: "array", element: MEMO_INT };
+  const badRight: Type = { kind: "array", element: MEMO_BOOLEAN };
+  assertEquals(
+    fits(
+      env,
+      {
+        kind: "record",
+        fields: [
+          { name: "a", type: badLeft, optional: false },
+          { name: "b", type: MEMO_STRING, optional: false },
+        ],
+      },
+      {
+        kind: "union",
+        members: [
+          {
+            kind: "record",
+            fields: [
+              { name: "a", type: badRight, optional: false },
+              { name: "b", type: MEMO_INT, optional: false },
+            ],
+          },
+          {
+            kind: "record",
+            fields: [
+              { name: "a", type: badRight, optional: false },
+              { name: "b", type: MEMO_STRING, optional: false },
+            ],
+          },
+        ],
+      },
+    ),
+    false,
+  );
+  assertEquals(
+    same(
+      env,
+      { kind: "union", members: [badLeft, MEMO_STRING] },
+      { kind: "union", members: [badRight, MEMO_STRING] },
+    ),
+    false,
+  );
+
+  assertEquals(
+    same(
+      env,
+      irNestedUnion(VALIDATOR_MAX_DEPTH, MEMO_INT),
+      irNestedUnion(VALIDATOR_MAX_DEPTH, MEMO_INT),
+    ),
+    true,
+  );
+  assertEquals(
+    same(
+      env,
+      irNestedUnion(VALIDATOR_MAX_DEPTH + 1, MEMO_INT),
+      irNestedUnion(VALIDATOR_MAX_DEPTH + 1, MEMO_INT),
+    ),
+    false,
+  );
 });

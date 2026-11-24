@@ -1,6 +1,7 @@
 // Tests for the declaration index and the content hash.
 
 import { assert, assertEquals } from "@std/assert";
+import { documentSymbols, Program } from "../src/core/frontend.ts";
 import { fnv1a64 } from "../src/core/interface.ts";
 import { buildIndex, type DeclEntry } from "../src/core/declaration_index.ts";
 import { parse } from "../src/core/parse.ts";
@@ -122,4 +123,16 @@ Deno.test("a repeated name keeps the first entry in byName and both in decls", (
   const index = indexOf("const a = (): int => 1\nconst a = (): int => 2\n");
   assertEquals(index.decls.length, 2);
   assertEquals(index.byName.get("a")!.node, index.decls[0].node);
+});
+
+Deno.test("document symbols mark an arrow on the line after = as a function", () => {
+  const text = "type Int = int\nexport const f =\n  (x: Int): Int => x\n";
+  const loaded = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": text },
+  });
+  assert(loaded.ok);
+  assertEquals(
+    documentSymbols(loaded.value, "m.eff", text).map((s) => [s.name, s.kind]),
+    [["Int", "type"], ["f", "function"]],
+  );
 });

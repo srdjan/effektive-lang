@@ -4,12 +4,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { EXAMPLE_FILES } from "../playground/build.ts";
 
-import { DIAGNOSTIC_CODES } from "../src/core/diagnostics.ts";
-import type {
-  Diagnostic,
-  DiagnosticCode,
-  Project,
-} from "../src/core/frontend.ts";
+import type { Diagnostic, Project } from "../src/core/frontend.ts";
 import { parse } from "../src/core/parse.ts";
 import { analyzeProject } from "../src/core/analyze.ts";
 import { checkAnalysis } from "../src/core/check_project.ts";
@@ -24,14 +19,11 @@ import {
   type CheckedProject,
   checkProject,
   errorMessage,
-  lineStarts,
   lowerProject,
   memoryHost,
-  positionOf,
   Program,
   serializeModule,
   type SourceHost,
-  TokenKind,
 } from "../src/core/frontend.ts";
 import type { ModeMap, SolvedLookup } from "../src/core/signatures.ts";
 import type {
@@ -94,7 +86,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export const FIXTURES = new URL("../fixtures/", import.meta.url);
 
-export interface FixtureFile {
+interface FixtureFile {
   /** Path relative to the fixtures directory, with `/` separators. */
   readonly path: string;
   readonly text: string;
@@ -122,64 +114,6 @@ export function listFixtures(dir: string, pattern: RegExp): FixtureFile[] {
     a,
     b,
   ) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-}
-
-interface Marker {
-  /** One-based line that the diagnostic span must start on. */
-  readonly line: number;
-  readonly code: string;
-}
-
-const MARKER = /^\s*\/\/ error: (\S+)\s*$/;
-
-/**
- * Reads error markers. A run of marker lines applies to the first line below
- * the run. A marker at the end of the file has no line below it and is a test error.
- */
-export function readMarkers(text: string): Marker[] {
-  const lines = text.split(/\r\n|\n|\r/);
-  const markers: Marker[] = [];
-  let pending: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const match = MARKER.exec(lines[i]);
-    if (match) {
-      pending.push(match[1]);
-      continue;
-    }
-    for (const code of pending) markers.push({ line: i + 1, code });
-    pending = [];
-  }
-  if (pending.length > 0) throw new Error("a marker has no line below it");
-  return markers;
-}
-
-/** The line and code of each diagnostic, in `line code` form, sorted. */
-export function actualMarkers(
-  text: string,
-  diagnostics: readonly Diagnostic[],
-): string[] {
-  const starts = lineStarts(text);
-  return diagnostics
-    .map((d) => `${positionOf(starts, text, d.span.start).line} ${d.code}`)
-    .sort();
-}
-
-export function expectedMarkers(markers: readonly Marker[]): string[] {
-  return markers.map((m) => `${m.line} ${m.code}`).sort();
-}
-
-export function modeOfFixture(path: string): "eff" | "effi" {
-  return path.endsWith(".effi") ? "effi" : "eff";
-}
-
-export function parseFixture(file: FixtureFile) {
-  return parse(file.path, file.text, modeOfFixture(file.path));
-}
-
-export function syntaxCodes(): DiagnosticCode[] {
-  return (Object.keys(DIAGNOSTIC_CODES) as DiagnosticCode[]).filter((c) =>
-    c.startsWith("syntax/")
-  );
 }
 
 /**
@@ -260,7 +194,7 @@ export function treeProblems(tree: SyntaxTree): string[] {
   return problems;
 }
 
-export interface DeclSummary {
+interface DeclSummary {
   readonly kind: string;
   /** The text of the declaration's first Name child, or "" when absent. */
   readonly name: string;
@@ -287,92 +221,6 @@ export function declSummaries(tree: SyntaxTree): DeclSummary[] {
     });
   }
   return result;
-}
-
-/** Child nodes of `node` that are not tokens or Missing nodes. */
-export function nodeChildren(tree: SyntaxTree, node: NodeId): NodeId[] {
-  return [...childrenOf(tree, node)].filter((c) => {
-    const kind = kindOf(tree, c);
-    return kind !== SyntaxKind.Token && kind !== SyntaxKind.Missing;
-  });
-}
-
-/** A compact bracketed form of an expression: shows grouping and operators. */
-export function sexp(tree: SyntaxTree, node: NodeId): string {
-  const kind = kindOf(tree, node);
-  const kids = nodeChildren(tree, node);
-  switch (kind) {
-    case SyntaxKind.NameExpr:
-    case SyntaxKind.LiteralExpr:
-    case SyntaxKind.Name:
-    case SyntaxKind.QualifiedName:
-      return nodeText(tree, node);
-    case SyntaxKind.ParenExpr:
-      return sexp(tree, kids[0]);
-    case SyntaxKind.BinaryExpr: {
-      const op = [...childrenOf(tree, node)].find((c) =>
-        kindOf(tree, c) === SyntaxKind.Token &&
-        tree.lexed.kinds[tree.tokens[c]] !== TokenKind.Newline
-      );
-      return `(${sexp(tree, kids[0])} ${nodeText(tree, op!)} ${
-        sexp(tree, kids[1])
-      })`;
-    }
-    case SyntaxKind.UnaryExpr: {
-      const op = [...childrenOf(tree, node)].find((c) =>
-        kindOf(tree, c) === SyntaxKind.Token &&
-        tree.lexed.kinds[tree.tokens[c]] !== TokenKind.Newline
-      );
-      return `(${nodeText(tree, op!)}${sexp(tree, kids[0])})`;
-    }
-    case SyntaxKind.PipeExpr:
-      return `(${sexp(tree, kids[0])} |> ${sexp(tree, kids[1])})`;
-    case SyntaxKind.PipeStage:
-      return kids.map((k) => sexp(tree, k)).join("");
-    case SyntaxKind.CallExpr:
-      return `${sexp(tree, kids[0])}${sexp(tree, kids[1])}`;
-    case SyntaxKind.ArgList:
-      return `(${kids.map((k) => sexp(tree, k)).join(", ")})`;
-    case SyntaxKind.FieldExpr:
-      return `${sexp(tree, kids[0])}.${sexp(tree, kids[1])}`;
-    default:
-      return `<${kindName(kind)}>`;
-  }
-}
-
-/** Finds the first node of `kind` in pre-order. */
-export function findFirst(
-  tree: SyntaxTree,
-  kind: SyntaxKind,
-): NodeId | undefined {
-  const stack: NodeId[] = [tree.root];
-  while (stack.length > 0) {
-    const n = stack.pop()!;
-    if (kindOf(tree, n) === kind) return n;
-    const kids = childrenOf(tree, n);
-    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
-  }
-  return undefined;
-}
-
-/** Finds the initializer expression of a top-level `const name = ...` declaration. */
-export function constInitializer(tree: SyntaxTree, name: string): NodeId {
-  for (const decl of childrenOf(tree, tree.root)) {
-    if (kindOf(tree, decl) !== SyntaxKind.ConstDecl) continue;
-    const kids = [...childrenOf(tree, decl)];
-    const nameNode = kids.find((k) => kindOf(tree, k) === SyntaxKind.Name);
-    if (nameNode === undefined || nodeText(tree, nameNode) !== name) continue;
-    const initializer = kids.filter((k) => {
-      const kind = kindOf(tree, k);
-      return kind !== SyntaxKind.Token && kind !== SyntaxKind.Name &&
-        kind !== SyntaxKind.Missing;
-    }).pop();
-    if (initializer === undefined) {
-      throw new Error(`const ${name} has no initializer`);
-    }
-    return initializer;
-  }
-  throw new Error(`no const named ${name}`);
 }
 
 /**
@@ -458,7 +306,15 @@ export function listErrorCases(): ErrorCase[] {
  */
 export function diagnosticsOfCase(c: ErrorCase): Diagnostic[] {
   if (c.kind === "file" && c.name.startsWith("syntax-")) {
-    return [...parseFixture(c.files[0]).diagnostics];
+    const file = c.files[0];
+    return [
+      ...parse(
+        file.path,
+        file.text,
+        file.path.endsWith(".effi") ? "effi" : "eff",
+      )
+        .diagnostics,
+    ];
   }
   if (c.kind === "file") {
     const file = c.files[0];
@@ -473,31 +329,6 @@ export function diagnosticsOfCase(c: ErrorCase): Diagnostic[] {
   const result = analyzeProject(diskHost(), c.path, entries, undefined);
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return [...checkAnalysis(result.value).diagnostics];
-}
-
-/** `path:line code` for each diagnostic, sorted. The path is the diagnostic's source. */
-export function caseActual(
-  c: ErrorCase,
-  diagnostics: readonly Diagnostic[],
-): string[] {
-  const texts = new Map(c.files.map((f) => [f.path, f.text]));
-  return diagnostics
-    .map((d) => {
-      const text = texts.get(d.span.source) ?? "";
-      const line = positionOf(lineStarts(text), text, d.span.start).line;
-      return `${d.span.source}:${line} ${d.code}`;
-    })
-    .sort();
-}
-
-export function caseExpected(c: ErrorCase): string[] {
-  const result: string[] = [];
-  for (const f of c.files) {
-    for (const m of readMarkers(f.text)) {
-      result.push(`${f.path}:${m.line} ${m.code}`);
-    }
-  }
-  return result.sort();
 }
 
 /** Copies the directory tree at `from` into `to`, skipping local `.effektive` logs/state. */

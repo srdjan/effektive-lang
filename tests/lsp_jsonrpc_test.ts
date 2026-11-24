@@ -11,6 +11,7 @@ import {
   successResponse,
 } from "../src/lsp/jsonrpc.ts";
 import type { Result } from "../src/core/frontend.ts";
+import { frameOf } from "./lsp_helpers.ts";
 
 const encoder = new TextEncoder();
 
@@ -391,4 +392,103 @@ Deno.test("classify: each invalid value gives its reason", () => {
       reason: "error must hold a numeric code and a string message",
     },
   );
+});
+
+Deno.test("L2: FrameDecoder rejects duplicate Content-Length headers and recovers", () => {
+  const decoder = new FrameDecoder();
+  const duplicate = encoder.encode(
+    'Content-Length: 2\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\ncontent-length: 7\r\n\r\n{"a":1}',
+  );
+  const results = decoder.push(duplicate);
+  assertEquals(results.length, 2);
+  assertEquals(results[0], {
+    ok: false,
+    error: { tag: "bad-header", message: "duplicate Content-Length header" },
+  });
+  assertEquals(results[1], { ok: true, value: { a: 1 } });
+});
+
+Deno.test("L2: FrameDecoder decodes 1,000+ small chunks linearly without mutating on reused input buffers", () => {
+  const payload = { jsonrpc: "2.0", id: 42, result: "x".repeat(90_000) };
+  const full = frameOf(payload);
+  const decoder = new FrameDecoder();
+  const decoded: unknown[] = [];
+  const chunkSize = Math.max(1, Math.floor(full.length / 1_200));
+  // Reuse a single scratch buffer across pushes to prove the decoder copies bytes.
+  const scratch = new Uint8Array(chunkSize);
+  let chunks = 0;
+  for (let i = 0; i < full.length; i += chunkSize) {
+    const slice = full.subarray(i, Math.min(i + chunkSize, full.length));
+    scratch.set(slice, 0);
+    const view = scratch.subarray(0, slice.length);
+    for (const r of decoder.push(view)) {
+      assert(r.ok);
+      decoded.push(r.value);
+    }
+    // Overwrite scratch immediately after push.
+    scratch.fill(0xff);
+    chunks++;
+  }
+  assert(chunks > 1_000, `expected > 1000 chunks, got ${chunks}`);
+  assertEquals(decoded, [payload]);
+  // Follow with empty chunk, sliding-window compaction, and large garbage skip.
+  assertEquals(decoder.push(new Uint8Array(0)), []);
+  const small = frameOf({ jsonrpc: "2.0", id: 1, result: "a".repeat(200) });
+  // Push frames with partial tails so #head advances past half the buffer and compacts.
+  for (let i = 0; i < 8; i++) {
+    const first = decoder.push(small.subarray(0, 150));
+    const second = decoder.push(small.subarray(150));
+    assertEquals(
+      [...first, ...second].map((r) => (r.ok ? r.value : r.error)),
+      [{ jsonrpc: "2.0", id: 1, result: "a".repeat(200) }],
+    );
+  }
+  // Oversized garbage (> 64 KiB) triggers #keepTail buffer shrinking and recovers.
+  const bad = encoder.encode(`Garbage\r\n\r\n${"z".repeat(70_000)}`);
+  const skipped = decoder.push(bad);
+  assertEquals(skipped.length, 1);
+  assert(!skipped[0].ok && skipped[0].error.tag === "bad-header");
+  const after = decoder.push(frameOf({ ok: true }));
+  assertEquals(after, [{ ok: true, value: { ok: true } }]);
+});
+
+Deno.test("L2: FrameDecoder compacts when head passes half capacity and grows when needed exceeds capacity", () => {
+  // Compaction path: #tail + chunk > 1024, needed <= 1024, #head * 2 >= 1024.
+  const compactDecoder = new FrameDecoder();
+  const f1 = frameOf({ a: "1".repeat(600) });
+  const f2 = frameOf({ b: "2".repeat(450) });
+  const chunk1 = new Uint8Array(f1.length + 300);
+  chunk1.set(f1, 0);
+  chunk1.set(f2.subarray(0, 300), f1.length);
+  assertEquals(compactDecoder.push(chunk1), [
+    { ok: true, value: { a: "1".repeat(600) } },
+  ]);
+  assertEquals(compactDecoder.push(f2.subarray(300)), [
+    { ok: true, value: { b: "2".repeat(450) } },
+  ]);
+
+  // Growth path with #head * 2 >= 1024 but needed > 1024 (must grow, not compact).
+  const growOverHalfDecoder = new FrameDecoder();
+  const f3 = frameOf({ c: "3".repeat(900) });
+  const chunk2 = new Uint8Array(f1.length + 300);
+  chunk2.set(f1, 0);
+  chunk2.set(f3.subarray(0, 300), f1.length);
+  assertEquals(growOverHalfDecoder.push(chunk2), [
+    { ok: true, value: { a: "1".repeat(600) } },
+  ]);
+  assertEquals(growOverHalfDecoder.push(f3.subarray(300)), [
+    { ok: true, value: { c: "3".repeat(900) } },
+  ]);
+
+  // Growth path with #head * 2 < 1024 (small consumed prefix, large remaining).
+  const decoder = new FrameDecoder();
+  const first = frameOf({ a: 1 });
+  const second = frameOf({ b: "y".repeat(1_000) });
+  const combined = new Uint8Array(first.length + 900);
+  combined.set(first, 0);
+  combined.set(second.subarray(0, 900), first.length);
+  const out1 = decoder.push(combined);
+  assertEquals(out1, [{ ok: true, value: { a: 1 } }]);
+  const out2 = decoder.push(second.subarray(900));
+  assertEquals(out2, [{ ok: true, value: { b: "y".repeat(1_000) } }]);
 });

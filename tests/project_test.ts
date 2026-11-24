@@ -1,14 +1,22 @@
 // Tests for the project file, module identity, the module graph, and cycles.
 
 import { assert, assertEquals } from "@std/assert";
+import { type Analysis, analyzeProject } from "../src/core/analyze.ts";
+import { checkAnalysis } from "../src/core/check_project.ts";
 import {
+  checkProject,
   describeConfigError,
   joinPath,
+  lowerProject,
   memoryHost,
+  Program,
   type Project,
+  type ProjectConfig,
 } from "../src/core/frontend.ts";
+import { main } from "../src/cli/main.ts";
+import { memoryIo } from "./cli_helpers.ts";
 import { loadProject } from "../src/core/project.ts";
-import { parseConfig } from "../src/core/project_config.ts";
+import { importAllowed, parseConfig } from "../src/core/project_config.ts";
 import { moduleNameOf, normalizeRelative } from "../src/core/paths.ts";
 import { diskHost, listEffFiles } from "./helpers.ts";
 
@@ -384,4 +392,188 @@ Deno.test("a host module outside the project root is a module diagnostic", () =>
       key: '"module"',
     }],
   );
+});
+
+function configOf(text: string): ProjectConfig {
+  const result = parseConfig(text);
+  assert(result.ok, text);
+  return result.value.config;
+}
+
+function fromPatternError(pattern: string): unknown {
+  const result = parseConfig(
+    JSON.stringify({ imports: [{ from: pattern, allow: [] }] }),
+  );
+  return result.ok ? "accepted" : result.error;
+}
+
+function invalidFromPattern(pattern: string) {
+  return {
+    tag: "invalid-shape",
+    path: "effektive.json",
+    message: `imports entry 1 has an invalid \`from\` pattern \`${pattern}\``,
+  };
+}
+
+Deno.test("an empty from pattern is invalid", () => {
+  assertEquals(fromPatternError(""), invalidFromPattern(""));
+});
+
+Deno.test("a from pattern with a dot part is invalid", () => {
+  assertEquals(fromPatternError("./a"), invalidFromPattern("./a"));
+});
+
+Deno.test("a from pattern with a dot-dot part is invalid", () => {
+  assertEquals(fromPatternError("../a"), invalidFromPattern("../a"));
+});
+
+Deno.test("a from pattern with a part outside the name characters is invalid", () => {
+  assertEquals(fromPatternError("a@b"), invalidFromPattern("a@b"));
+});
+
+Deno.test("a double-star pattern does not match a module that its tail cannot reach", () => {
+  const config = configOf(
+    '{"imports":[{"from":"**/x","allow":["only"]}]}',
+  );
+  assertEquals(importAllowed(config, "y", "other"), true);
+  assertEquals(importAllowed(config, "y/x", "other"), false);
+  assertEquals(importAllowed(config, "y/x", "only"), true);
+});
+
+function checkedMessagesOf(files: Record<string, string>): string[] {
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", ...files }),
+    "",
+    Object.keys(files),
+  );
+  if (!checked.ok) throw new Error(JSON.stringify(checked.error));
+  return checked.value.diagnostics.map((d) => `${d.code} ${d.message}`);
+}
+
+function analysisOf(files: Record<string, string>): Analysis {
+  const analyzed = analyzeProject(
+    memoryHost({ "effektive.json": "{}", ...files }),
+    "",
+    Object.keys(files),
+    undefined,
+  );
+  if (!analyzed.ok) throw new Error(JSON.stringify(analyzed.error));
+  return analyzed.value;
+}
+
+const TWO_DRIVER_MODULES = {
+  "a.eff": "const one = 1\n",
+  "b.eff": "const two = 2\n",
+};
+
+Deno.test("a recursive function without a result annotation has an error type for its callers", () => {
+  assertEquals(
+    checkedMessagesOf({
+      "m.eff": `type Int = int
+const countdown = (n: Int) => {
+  const rest = countdown(n - 1)
+  "done"
+}
+const g = (): Int => countdown(1)
+`,
+    }),
+    [
+      "execution-mode/003 `countdown` is recursive, so it needs explicit parameter and result annotations",
+    ],
+  );
+});
+
+Deno.test("the driver skips a module that has no resolution", () => {
+  const analysis = analysisOf(TWO_DRIVER_MODULES);
+  const forged: Analysis = {
+    ...analysis,
+    resolutions: new Map(
+      [...analysis.resolutions].filter(([name]) => name !== "b"),
+    ),
+  };
+  assertEquals([...checkAnalysis(forged).modules.keys()], ["a"]);
+});
+
+Deno.test("the driver skips a module that has no module record", () => {
+  const analysis = analysisOf(TWO_DRIVER_MODULES);
+  const forged: Analysis = {
+    ...analysis,
+    project: {
+      ...analysis.project,
+      modules: new Map(
+        [...analysis.project.modules].filter(([name]) => name !== "b"),
+      ),
+    },
+  };
+  assertEquals([...checkAnalysis(forged).modules.keys()], ["a"]);
+});
+
+Deno.test("B16: every module in an import cycle is blocked from lowering", () => {
+  const files = {
+    "effektive.json": "{}",
+    "b.eff":
+      'import { c } from "./c.eff"\nexport type I = int\nexport const b = (): I => 1\n',
+    "c.eff": 'import { b, I } from "./b.eff"\nexport const c = (): I => b()\n',
+  };
+  const checked = checkProject(memoryHost(files), "", ["b.eff", "c.eff"]);
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(
+    checked.value.diagnostics.map((d) => d.code),
+    ["module/003"],
+  );
+  assert(checked.value.blocked.has("b"), "b should be blocked");
+  assert(checked.value.blocked.has("c"), "c should be blocked");
+
+  const lowered = lowerProject(checked.value);
+  assertEquals(lowered.get("b")?.ok, false);
+  assertEquals(lowered.get("c")?.ok, false);
+
+  const updated = Program("").update({ set: new Map(Object.entries(files)) });
+  assert(updated.ok);
+  assertEquals(updated.value.lowered("b")?.ok, false);
+  assertEquals(updated.value.lowered("c")?.ok, false);
+});
+
+Deno.test("B16: 3-module cycle and self-cycle block all cycle members while healthy modules lower", async () => {
+  const files = {
+    "effektive.json": "{}",
+    "a.eff":
+      'import { b } from "./b.eff"\nexport type I = int\nexport const a = (): I => 1\n',
+    "b.eff":
+      'import { c } from "./c.eff"\nexport type I = int\nexport const b = (): I => 1\n',
+    "c.eff": 'import { a, I } from "./a.eff"\nexport const c = (): I => a()\n',
+    "self.eff":
+      'import { x } from "./self.eff"\ntype I = int\nexport const x = (): I => 1\n',
+    "ok.eff": "type I = int\nexport const ok = (): I => 1\n",
+  };
+  const checked = checkProject(
+    memoryHost(files),
+    "",
+    ["a.eff", "b.eff", "c.eff", "self.eff", "ok.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  for (const name of ["a", "b", "c", "self"]) {
+    assert(checked.value.blocked.has(name), `${name} should be blocked`);
+  }
+  assert(!checked.value.blocked.has("ok"), "ok should not be blocked");
+
+  const lowered = lowerProject(checked.value);
+  for (const name of ["a", "b", "c", "self"]) {
+    assertEquals(lowered.get(name)?.ok, false, name);
+  }
+  assertEquals(lowered.get("ok")?.ok, true);
+
+  const root = "/proj";
+  const m = memoryIo(
+    Object.fromEntries(
+      Object.entries(files).map(([path, text]) => [`${root}/${path}`, text]),
+    ),
+  );
+  const code = await main(["build", root], m.io);
+  assertEquals(code, 1);
+  const outputs = [...m.files.keys()]
+    .map((path) => path.slice(root.length + 1))
+    .filter((path) => path.endsWith(".ts") || path.endsWith(".ts.map"))
+    .sort();
+  assertEquals(outputs, ["ok.ts", "ok.ts.map"]);
 });

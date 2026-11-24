@@ -897,3 +897,84 @@ Deno.test("PRU5: builtin-types rule highlights Layer and TimeoutError", () => {
     assertEquals(matcher.exec(name)?.[0], name);
   }
 });
+
+const GRAMMAR_URL = new URL(
+  "../editors/vscode/syntaxes/effektive.tmLanguage.json",
+  import.meta.url,
+);
+
+function grammarMatchers(): RegExp[] {
+  const parsed: unknown = JSON.parse(Deno.readTextFileSync(GRAMMAR_URL));
+  const collect = (value: unknown): string[] => {
+    if (Array.isArray(value)) return value.flatMap(collect);
+    if (!isRecord(value)) return [];
+    const own = typeof value.match === "string" ? [value.match] : [];
+    return own.concat(Object.values(value).flatMap(collect));
+  };
+  return collect(parsed).map((pattern) => new RegExp(pattern, "g"));
+}
+
+function grammarHits(text: string, word: string): number[] {
+  const offsets = new Set<number>();
+  for (const matcher of grammarMatchers()) {
+    matcher.lastIndex = 0;
+    for (
+      let hit = matcher.exec(text);
+      hit !== null;
+      hit = matcher.exec(text)
+    ) {
+      if (hit[0] === word) offsets.add(hit.index);
+      if (hit[0].length === 0) matcher.lastIndex += 1;
+    }
+  }
+  return [...offsets].sort((a, b) => a - b);
+}
+
+Deno.test("tmLanguage highlights opaque and borrow modifiers contextually", () => {
+  assertEquals(grammarHits("export opaque type Handle", "opaque"), [7]);
+  assertEquals(grammarHits("opaque type Handle", "opaque"), [0]);
+  assertEquals(grammarHits("const opaque = 1", "opaque"), []);
+  assertEquals(grammarHits("opaque = 1", "opaque"), []);
+
+  assertEquals(grammarHits("read(borrow handle: Handle): Text", "borrow"), [
+    5,
+  ]);
+  assertEquals(
+    grammarHits("const f = (a: Int, borrow h: Handle): Text => a", "borrow"),
+    [19],
+  );
+  assertEquals(
+    grammarHits("const f = (borrow: Int): Int => borrow", "borrow"),
+    [],
+  );
+  assertEquals(grammarHits("const borrow = 1", "borrow"), []);
+});
+
+Deno.test("tmLanguage highlights from only before a quoted module path", () => {
+  assertEquals(grammarHits('import { a } from "./a.eff"', "from"), [13]);
+  assertEquals(grammarHits('imports Users from "./users.eff"', "from"), [14]);
+  assertEquals(grammarHits("const from = 1", "from"), []);
+  assertEquals(grammarHits("const x = record.from", "from"), []);
+  assertEquals(grammarHits("from", "from"), []);
+});
+
+Deno.test("tmLanguage highlights single-line, nested, and multi-line pure types", () => {
+  const nested = "type F = pure (cb: pure (x: Int) => Int) => Int";
+  assertEquals(grammarHits(nested, "pure"), [
+    nested.indexOf("pure"),
+    nested.lastIndexOf("pure"),
+  ]);
+  assertEquals(grammarHits("type F = pure (", "pure"), [9]);
+  assertEquals(grammarHits("type F = pure (a: Int,", "pure"), [9]);
+  assertEquals(
+    grammarHits("type F = pure (\n  a: Int,\n  b: Int,\n) => Int", "pure"),
+    [9],
+  );
+  assertEquals(grammarHits("const pure = 1", "pure"), []);
+  assertEquals(grammarHits("const n = pure(1)", "pure"), []);
+  assertEquals(grammarHits("const n = pure(f(x))", "pure"), []);
+  assertEquals(
+    grammarHits("const n = pure(1) + ((x: Int) => x)(1)", "pure"),
+    [],
+  );
+});

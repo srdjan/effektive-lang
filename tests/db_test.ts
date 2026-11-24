@@ -9,6 +9,7 @@ const outputs = new TypeScriptOutputs();
 // Tests for the program: the memo, the module cutoff, and the
 // differential check against a run from scratch.
 
+import { loadProject } from "../src/core/project.ts";
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import {
   checkProject,
@@ -623,4 +624,111 @@ Deno.test("revisionDelta: a new function adds a mode entry, so the module counts
     interfaceChanged: ["m"],
     modeChanged: ["m"],
   });
+});
+
+Deno.test("Program.update: pre-grouped analysis diagnostics match fresh checks across multi-file edits", () => {
+  const files: Record<string, string> = {
+    "effektive.json": "{}",
+    "a.eff":
+      'import { missing1 } from "./nope1"\nimport { missing2 } from "./nope2"\ntype Int = int\nexport const ok: Int = 1\n',
+    "b.eff":
+      'import { ghost } from "./missing"\nexport type Int = int\nexport const value: Int = 1\n',
+    "c.eff":
+      'import { Int, value } from "./b.eff"\nexport const use = (): Int => value\n',
+    "d.eff": "type Int = int\nexport const clean: Int = 42\n",
+  };
+  const program = Program("");
+
+  const checkEqual = (set: Readonly<Record<string, string>>) => {
+    Object.assign(files, set);
+    const updated = program.update({ set });
+    assert(updated.ok, JSON.stringify(updated));
+    const entries = Object.keys(files).filter((p) => p.endsWith(".eff")).sort();
+    const fresh = checkProject(memoryHost(files), "", entries);
+    assert(fresh.ok, JSON.stringify(fresh));
+    assertEquals(updated.value.diagnostics, fresh.value.diagnostics);
+    return updated.value;
+  };
+
+  const rev0 = checkEqual(files);
+  assertEquals(
+    rev0.diagnostics.map((d) => d.span.source),
+    ["a.eff", "a.eff", "b.eff"],
+  );
+
+  const rev1 = checkEqual({
+    "a.eff":
+      'import { missing1 } from "./nope1"\ntype Int = int\nexport const ok: Int = 1\n',
+  });
+  assertEquals(rev1.rechecked, ["a"]);
+  assertEquals(
+    rev1.diagnostics.map((d) => d.span.source),
+    ["a.eff", "b.eff"],
+  );
+
+  const rev2 = checkEqual({
+    "b.eff": "export type Int = int\nexport const value: Int = 7\n",
+  });
+  assertEquals(rev2.rechecked, ["b"]);
+  assertEquals(rev2.diagnostics.map((d) => d.span.source), ["a.eff"]);
+
+  const rev3 = checkEqual({
+    "b.eff": "export type Int = number\nexport const value: Int = 7\n",
+  });
+  assertEquals([...rev3.rechecked].sort(), ["b", "c"]);
+  assertEquals(rev3.diagnostics.map((d) => d.span.source), ["a.eff"]);
+});
+
+Deno.test("PRU3-2: Program invalidates cached lowered() when import cycles are introduced and removed", () => {
+  const program = Program("");
+  const rev1 = program.update({
+    set: {
+      "effektive.json": "{}",
+      "a.eff": "export type Int = int\nexport const x: Int = 1\n",
+      "b.eff": 'import { Int, x } from "./a.eff"\nexport const y: Int = x\n',
+    },
+  });
+  assert(rev1.ok, JSON.stringify(rev1));
+  const lowered1 = rev1.value.lowered("b");
+  assert(lowered1 !== undefined && lowered1.ok, JSON.stringify(lowered1));
+
+  const rev2 = program.update({
+    set: {
+      "a.eff":
+        'import { y } from "./b.eff"\nexport type Int = int\nexport const x: Int = 1\nconst _keep = () => y\n',
+    },
+  });
+  assert(rev2.ok, JSON.stringify(rev2));
+  const lowered2 = rev2.value.lowered("b");
+  assert(
+    lowered2 !== undefined && !lowered2.ok,
+    "b must be blocked from lowering once part of a cycle",
+  );
+
+  const rev3 = program.update({
+    set: {
+      "a.eff": "export type Int = int\nexport const x: Int = 1\n",
+    },
+  });
+  assert(rev3.ok, JSON.stringify(rev3));
+  const lowered3 = rev3.value.lowered("b");
+  assert(
+    lowered3 !== undefined && lowered3.ok,
+    "b must lower again once the cycle is removed",
+  );
+
+  const loaded = loadProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "a.eff": 'import { y } from "./b.eff"\nexport const x = 1\n',
+      "b.eff": 'import { x } from "./a.eff"\nexport const y = 2\n',
+      "self.eff": 'import { z } from "./self.eff"\nexport const z = 3\n',
+      "clean.eff": "export const ok = 4\n",
+    }),
+    "",
+    ["a.eff", "b.eff", "self.eff", "clean.eff"],
+    undefined,
+  );
+  assert(loaded.ok, JSON.stringify(loaded));
+  assertEquals([...loaded.value.cyclic].sort(), ["a", "b", "self"]);
 });

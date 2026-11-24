@@ -147,10 +147,7 @@ export function semanticClassifications(
     if (
       kind === TokenKind.Ident &&
       (serviceImports.has(span.start) && word === "imports" ||
-        isFromKeyword(
-          word,
-          i + 1 < lexed.count ? tokenKind(lexed.kinds[i + 1]) : undefined,
-        ))
+        isFromKeyword(word, tokenKind(lexed.kinds[i + 1])))
     ) return "keyword";
     if (
       isKeywordKind(kind) ||

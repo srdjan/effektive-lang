@@ -5,10 +5,18 @@
 // validator lowers an accepted seed source and forges the rejected shape.
 
 import { assert, assertEquals } from "@std/assert";
-import { lowerProject } from "../src/core/frontend.ts";
-import type { Field, ModuleIR, Type } from "../src/core/ir.ts";
+import {
+  checkProject,
+  lowerProject,
+  memoryHost,
+} from "../src/core/frontend.ts";
+import type { Field, ModuleIR, Type, TypeDecl } from "../src/core/ir.ts";
+import { containsNamed } from "../src/core/recursion_guard.ts";
 import { validateModule } from "../src/core/validate/index.ts";
-import { checkModule } from "./helpers.ts";
+import { checkRecursion } from "../src/core/validate/recursion_checks.ts";
+import { createReport } from "../src/core/validate/report.ts";
+import { buildWorld } from "../src/core/validate/world_table.ts";
+import { checkModule, diagnosticsOf } from "./helpers.ts";
 
 /** Replaces one value inside a type declaration of the seed module. */
 interface Forge {
@@ -216,4 +224,333 @@ Deno.test("the validator accepts guarded recursion only for distinct literal tag
     for (const forge of c.forge) applyForge(ir, forge);
     assertEquals(validationCodes(ir, c.seed), ["validation/002"], c.name);
   }
+});
+
+Deno.test("a record with an optional self field is a guarded recursion", () => {
+  const text =
+    `type Node = { value: int, next?: Node }\ntype Leaf = { x: int }\ntype Shape = Node | Leaf`;
+  const checked = checkModule(text);
+  assert(lowerProject(checked).get("m") !== undefined, text);
+  assertEquals(
+    checked.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [],
+  );
+});
+
+const TARGET_ID = "type:m#T";
+const TARGET_NAMED: Type = { kind: "named", id: TARGET_ID };
+const INT_TYPE: Type = { kind: "primitive", name: "int" };
+
+Deno.test("containsNamed finds the id under an array", () => {
+  assertEquals(
+    containsNamed({ kind: "array", element: TARGET_NAMED }, TARGET_ID),
+    true,
+  );
+});
+
+Deno.test("containsNamed returns false for an array without the id", () => {
+  assertEquals(
+    containsNamed({ kind: "array", element: INT_TYPE }, TARGET_ID),
+    false,
+  );
+});
+
+Deno.test("containsNamed finds the id under an option", () => {
+  assertEquals(
+    containsNamed({ kind: "option", element: TARGET_NAMED }, TARGET_ID),
+    true,
+  );
+});
+
+Deno.test("containsNamed returns false for an option without the id", () => {
+  assertEquals(
+    containsNamed({ kind: "option", element: INT_TYPE }, TARGET_ID),
+    false,
+  );
+});
+
+Deno.test("containsNamed does not look through a tuple", () => {
+  assertEquals(
+    containsNamed(
+      { kind: "tuple", elements: [TARGET_NAMED, INT_TYPE] },
+      TARGET_ID,
+    ),
+    false,
+  );
+});
+
+type RecDefinition = TypeDecl["definition"];
+
+const recNamed = (id: `type:${string}` | `error:${string}`): Type => ({
+  kind: "named",
+  id,
+});
+const recArray = (element: Type): Type => ({ kind: "array", element });
+const recField = (name: string, type: Type, optional = false): Field => ({
+  name,
+  type,
+  optional,
+});
+const recRecord = (...fields: Field[]): Type => ({ kind: "record", fields });
+const recUnion = (...members: Type[]): Type => ({ kind: "union", members });
+const recAlias = (type: Type): RecDefinition => ({ kind: "alias", type });
+const recTagged = (base: Type): RecDefinition => ({
+  kind: "nominal",
+  base,
+  tagged: true,
+});
+const recIdentity = (base: Type): RecDefinition => ({ kind: "nominal", base });
+
+function recArrays(levels: number, leaf: Type): Type {
+  let type = leaf;
+  for (let i = 0; i < levels; i++) type = recArray(type);
+  return type;
+}
+
+function recRecords(levels: number, leaf: Type): Type {
+  let type = leaf;
+  for (let i = 0; i < levels; i++) type = recRecord(recField("x", type));
+  return type;
+}
+
+function lowerRecFiles(
+  files: Readonly<Record<string, string>>,
+  name = "m",
+): ModuleIR {
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", ...files }),
+    "",
+    ["m.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(checked.value.diagnostics, []);
+  const lowered = lowerProject(checked.value).get(name);
+  assert(lowered?.ok === true, name);
+  return structuredClone(lowered.value);
+}
+
+function redefineType(
+  ir: ModuleIR,
+  name: string,
+  definition: RecDefinition,
+  opaque = false,
+): ModuleIR {
+  const found = ir.declarations.find((d) => d.name === name);
+  assert(found?.kind === "type", name);
+  return {
+    ...ir,
+    declarations: ir.declarations.map((d) =>
+      d === found ? { ...found, definition, ...(opaque ? { opaque } : {}) } : d
+    ),
+  };
+}
+
+function recursionReports(ir: ModuleIR): string[] {
+  const report = createReport();
+  checkRecursion({ world: buildWorld(ir), report }, ir);
+  return report.items().map((d) => `${d.code} ${d.message}`);
+}
+
+const refersToSelf = (index: number, id: string) =>
+  `validation/002 declarations[${index}]: the type ${id} refers to itself; version 0 has no recursive types`;
+const tooDeep = (index: number) =>
+  `validation/002 declarations[${index}]: type nesting exceeds 1536 levels`;
+
+const TAG_SEED = `type A = "a"
+type B = "b"
+type T = { tag: A, next: T[] } | { tag: B }`;
+
+const LEAF_SEED = `type Leaf = { v: int }
+type Node = { left: Tree }
+type Tree = Node | Leaf`;
+
+const OPTIONAL_SEED = `type Node = { left?: Tree }
+type Other = { right?: Tree }
+type Tree = Node | Other`;
+
+Deno.test("a guarded tagged union passes, and an option beside the guard makes it recur", () => {
+  const seed = lowerRecFiles({ "m.eff": TAG_SEED });
+  assertEquals(recursionReports(seed), []);
+  const forged = redefineType(
+    seed,
+    "T",
+    recAlias(recUnion(
+      recRecord(
+        recField("tag", recNamed("type:m#A")),
+        recField("next", recArray(recNamed("type:m#T"))),
+      ),
+      recRecord(
+        recField("tag", recNamed("type:m#B")),
+        recField("opt", { kind: "option", element: INT_TYPE }),
+      ),
+    )),
+  );
+  assertEquals(recursionReports(forged), [refersToSelf(2, "type:m#T")]);
+});
+
+Deno.test("a union whose members all reach the group gives no base case", () => {
+  const seed = lowerRecFiles({ "m.eff": OPTIONAL_SEED });
+  assertEquals(recursionReports(seed), []);
+  const required = (name: string) =>
+    recTagged(recRecord(recField(name, recNamed("type:m#Tree"))));
+  const forged = redefineType(
+    redefineType(seed, "Node", required("left")),
+    "Other",
+    required("right"),
+  );
+  assertEquals(recursionReports(forged), [
+    refersToSelf(0, "type:m#Node"),
+    refersToSelf(2, "type:m#Tree"),
+  ]);
+});
+
+Deno.test("a union member that is no name and no mention of the group is a base case", () => {
+  const seed = lowerRecFiles({ "m.eff": LEAF_SEED });
+  assertEquals(recursionReports(seed), []);
+  const forged = redefineType(
+    seed,
+    "Tree",
+    recAlias(recUnion(recNamed("type:m#Node"), INT_TYPE)),
+  );
+  assertEquals(recursionReports(forged), []);
+});
+
+Deno.test("optional fields and plain fields guard a union of records that all reach the group", () => {
+  const ir = lowerRecFiles({
+    "m.eff": `type Node = { next?: Tree, v: int }
+type Other = { next?: Tree }
+type Tree = Node | Other`,
+  });
+  assertEquals(recursionReports(ir), []);
+});
+
+Deno.test("a mention nested 1536 levels deep still counts as a mention", () => {
+  const seed = lowerRecFiles({ "m.eff": LEAF_SEED });
+  const forged = (levels: number) =>
+    redefineType(
+      seed,
+      "Tree",
+      recAlias(
+        recUnion(
+          recNamed("type:m#Node"),
+          recArrays(levels, recNamed("type:m#Node")),
+        ),
+      ),
+    );
+  assertEquals(recursionReports(forged(1535)), [
+    refersToSelf(1, "type:m#Node"),
+  ]);
+  assertEquals(recursionReports(forged(1536)), [
+    refersToSelf(1, "type:m#Node"),
+    tooDeep(2),
+  ]);
+});
+
+Deno.test("a required edge at depth 1536 closes the cycle, and one at 1537 does not", () => {
+  const seed = lowerRecFiles({ "m.eff": LEAF_SEED });
+  const forged = (levels: number) =>
+    redefineType(
+      redefineType(seed, "Tree", recAlias(recNamed("type:m#Node"))),
+      "Node",
+      recTagged(recRecords(levels, recNamed("type:m#Tree"))),
+    );
+  assertEquals(recursionReports(forged(1535)), [
+    refersToSelf(1, "type:m#Node"),
+  ]);
+  assertEquals(recursionReports(forged(1536)), [
+    refersToSelf(1, "type:m#Node"),
+  ]);
+  assertEquals(recursionReports(forged(1537)), []);
+});
+
+Deno.test("a guarded edge at depth 1536 still joins the data group", () => {
+  const seed = lowerRecFiles({
+    "m.eff": `type Leaf = { v: int }
+type Node = { left: A }
+type A = Node[]
+type Tree = Node | Leaf`,
+  });
+  assertEquals(recursionReports(seed), []);
+  const forged = (levels: number) =>
+    redefineType(
+      seed,
+      "A",
+      recIdentity(recArrays(levels, recNamed("type:m#Node"))),
+    );
+  assertEquals(recursionReports(forged(1535)), []);
+  assertEquals(recursionReports(forged(1536)), []);
+  assertEquals(recursionReports(forged(1537)), [tooDeep(2)]);
+});
+
+Deno.test("a cycle through an error is reported at the error", () => {
+  const seed = lowerRecFiles({
+    "m.eff": `error E = { t: T }\ntype T = { n: int }`,
+  });
+  assertEquals(recursionReports(seed), []);
+  const forged = redefineType(
+    seed,
+    "T",
+    recIdentity(recRecord(recField("e", recNamed("error:m#E")))),
+  );
+  assertEquals(recursionReports(forged), [refersToSelf(0, "error:m#E")]);
+});
+
+Deno.test("an opaque type that holds itself under an array is still a cycle", () => {
+  const seed = lowerRecFiles({ "m.eff": "type H = { n: int }" });
+  assertEquals(recursionReports(seed), []);
+  const body = recRecord(recField("kids", recArray(recNamed("type:m#H"))));
+  assertEquals(
+    recursionReports(redefineType(seed, "H", recIdentity(body))),
+    [],
+  );
+  assertEquals(
+    recursionReports(redefineType(seed, "H", recIdentity(body), true)),
+    [refersToSelf(0, "type:m#H")],
+  );
+});
+
+Deno.test("a cycle among imported types is left to the module that declares it", () => {
+  const seed = lowerRecFiles({
+    "lib.eff": "export type I = int\n",
+    "m.eff": 'import { I } from "./lib.eff"\nexport type T = I\n',
+  });
+  assertEquals(recursionReports(seed), []);
+  const [lib] = seed.imports;
+  const [imported] = lib.types;
+  const forged: ModuleIR = {
+    ...seed,
+    imports: [{
+      ...lib,
+      types: [{
+        ...imported,
+        definition: recIdentity(recNamed("type:lib#I")),
+      }],
+    }],
+  };
+  assertEquals(recursionReports(forged), []);
+});
+
+Deno.test("a type that holds itself in two fields gives one report", () => {
+  const seed = lowerRecFiles({ "m.eff": "type T = { n: int }" });
+  const forged = redefineType(
+    seed,
+    "T",
+    recIdentity(recRecord(
+      recField("a", recNamed("type:m#T")),
+      recField("b", recNamed("type:m#T")),
+    )),
+  );
+  assertEquals(recursionReports(forged), [refersToSelf(0, "type:m#T")]);
+});
+
+Deno.test("PRU3-5: recursive tagged data group with unknown field is rejected by checker", () => {
+  const diags = diagnosticsOf(`
+type Leaf = { value: int }
+type Branch = { children: Tree[], raw: unknown }
+type Tree = Leaf | Branch
+`);
+  assert(
+    diags.some((d) => d.startsWith("declaration/007")),
+    `expected declaration/007, got ${JSON.stringify(diags)}`,
+  );
 });

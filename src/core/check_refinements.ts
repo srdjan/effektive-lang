@@ -18,7 +18,7 @@ import {
   type Term,
   termKey,
 } from "./predicates.ts";
-import { flattenMembers } from "./patterns.ts";
+import { flattenMembers, isIntegerType } from "./patterns.ts";
 import type { Target } from "./resolve.ts";
 import { kindOf, type NodeId, SyntaxKind, type SyntaxTree } from "./syntax.ts";
 import {
@@ -358,7 +358,7 @@ export function RefinementChecker(
       target.kind === "type" && !isClosedUnitId(target.id) &&
       table.nominalBodyOf(target.id) !== undefined
     ) {
-      if (requireInteger && !integerTypeRef(table, table.named(target.id))) {
+      if (requireInteger && !isIntegerType(table, table.named(target.id))) {
         return undefined;
       }
       return args[0];
@@ -548,7 +548,7 @@ export function RefinementChecker(
       types = next;
     }
     return types.length > 0 &&
-      types.every((type) => integerTypeRef(table, type));
+      types.every((type) => isIntegerType(table, type));
   }
   function recordField(node: NodeId, name: string): NodeId | undefined {
     if (kindOf(tree, node) !== SyntaxKind.RecordExpr) {
@@ -584,15 +584,6 @@ export function RefinementChecker(
     proveIdentity: proveIdentity,
   };
   return self;
-}
-function integerTypeRef(table: TypeTable, type: TypeRef): boolean {
-  return flattenMembers(table, type).every((member) => {
-    const node = table.node(member);
-    return node.kind === "primitive"
-      ? node.name === "int"
-      : node.kind === "literal" && typeof node.value === "number" &&
-        Number.isSafeInteger(node.value);
-  });
 }
 function typeAssumptionsAt(
   table: TypeTable,

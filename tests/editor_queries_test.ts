@@ -681,3 +681,181 @@ export const r = (): Int => randomInt(1, 2)
     { ok: false, error: "The rename would capture another name." },
   );
 });
+
+Deno.test("classification marks an arrow const as a function and a plain const as a variable in one module", () => {
+  const text = `type Int = int
+const f = (x: Int): Int => x
+const v: Int = 1
+const g = (): Int => f(v)
+`;
+  const loaded = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": text },
+  });
+  assert(loaded.ok);
+  assertEquals(loaded.value.diagnostics, []);
+  const classes = semanticClassifications(loaded.value, "m.eff", text).map((
+    c,
+  ) => `${text.slice(c.span.start, c.span.end)}:${c.type}`);
+  assertEquals(classes, [
+    "type:keyword",
+    "Int:type",
+    "=:operator",
+    "int:type",
+    "const:keyword",
+    "f:function",
+    "=:operator",
+    "x:parameter",
+    "Int:type",
+    "Int:type",
+    "=>:operator",
+    "x:parameter",
+    "const:keyword",
+    "v:variable",
+    "Int:type",
+    "=:operator",
+    "1:number",
+    "const:keyword",
+    "g:function",
+    "=:operator",
+    "Int:type",
+    "=>:operator",
+    "f:function",
+    "v:variable",
+  ]);
+});
+
+Deno.test("references at a builtin type name, a field name, and a blank offset are empty", () => {
+  const text = `type Int = int
+type R = { a: Int }
+const r: R = { a: 1 }
+const g = (): Int => r.a
+`;
+  const loaded = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": text },
+  });
+  assert(loaded.ok);
+  assertEquals(loaded.value.diagnostics, []);
+  assertEquals(
+    referencesAt(loaded.value, "m.eff", text.indexOf("= int") + 2, undefined),
+    [],
+  );
+  assertEquals(
+    referencesAt(loaded.value, "m.eff", text.indexOf("a: Int"), undefined),
+    [],
+  );
+  assertEquals(
+    referencesAt(loaded.value, "m.eff", text.indexOf("const r") + 5, undefined),
+    [],
+  );
+});
+
+function labelsAt(text: string, offset: number): string[] {
+  const updated = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": text },
+  });
+  assert(updated.ok, JSON.stringify(updated));
+  return completionsAt(updated.value, "m.eff", offset).map((c) => c.label);
+}
+
+Deno.test("E1: completions are allowed immediately after a closed string literal and suppressed inside or at end of unterminated strings", () => {
+  const base =
+    "type Text = string\nconst helper = (a: Text, b: Text): Text => a\n";
+
+  // Immediately after a closed string literal `"abc"|`.
+  const closed = `${base}const x = "abc"\n`;
+  const afterClosed = closed.indexOf('"abc"') + '"abc"'.length;
+  assert(labelsAt(closed, afterClosed).includes("helper"));
+  // Inside `"ab|c"` and `"abc|"` are suppressed.
+  assertEquals(labelsAt(closed, closed.indexOf('"abc"') + 1), []);
+  assertEquals(labelsAt(closed, closed.indexOf('"abc"') + 4), []);
+
+  // Immediately after empty closed string `""|`.
+  const empty = `${base}const x = ""\n`;
+  assert(labelsAt(empty, empty.indexOf('""') + 2).includes("helper"));
+  assertEquals(labelsAt(empty, empty.indexOf('""') + 1), []);
+
+  // Immediately after closed string ending in escaped backslash `"abc\\"|`.
+  const escapedBackslash = `${base}const x = "abc\\\\"\n`;
+  const escEnd = escapedBackslash.indexOf('"abc\\\\"') + '"abc\\\\"'.length;
+  assert(labelsAt(escapedBackslash, escEnd).includes("helper"));
+
+  // Immediately after closed string inside call argument `helper("abc"|)` and `helper("abc", |)`.
+  const inCall = `${base}const x = helper("abc", )\n`;
+  assert(
+    labelsAt(inCall, inCall.indexOf('"abc"') + '"abc"'.length).includes(
+      "helper",
+    ),
+  );
+  assert(labelsAt(inCall, inCall.indexOf('"abc", ') + 7).includes("helper"));
+
+  // At end of unterminated string `"abc|` -> suppressed.
+  const unterminated = `${base}const x = "abc`;
+  assertEquals(labelsAt(unterminated, unterminated.length), []);
+
+  // Single opening quote `"` -> suppressed at end.
+  const singleQuote = `${base}const x = "`;
+  assertEquals(labelsAt(singleQuote, singleQuote.length), []);
+
+  // Unterminated string ending in escaped quote `"abc\"|` -> suppressed.
+  const escapedQuote = `${base}const x = "abc\\"`;
+  assertEquals(labelsAt(escapedQuote, escapedQuote.length), []);
+
+  // Unterminated string ending in three backslashes + quote `"abc\\\"|` -> suppressed.
+  const tripleBackslash = `${base}const x = "abc\\\\\\"`;
+  assertEquals(labelsAt(tripleBackslash, tripleBackslash.length), []);
+});
+
+Deno.test("E2: recordBindingCompletions returns no field names after `:` in alias position", () => {
+  const header =
+    "type Int = int\ntype Rec = { alpha: Int, beta: Int, gamma: Int }\n";
+
+  // Alias position with prefix: `const { alpha: x, beta: b| } = r`.
+  const aliasWithPrefix =
+    `${header}const f = (r: Rec): Int => { const { alpha: x, beta: b } = r; x }\n`;
+  assertEquals(
+    labelsAt(aliasWithPrefix, aliasWithPrefix.indexOf("beta: b") + 7),
+    [],
+  );
+
+  // Alias position right after `: `: `const { alpha: | } = r`.
+  const aliasBlank =
+    `${header}const f = (r: Rec): Int => { const { alpha:  } = r; 1 }\n`;
+  assertEquals(labelsAt(aliasBlank, aliasBlank.lastIndexOf("alpha: ") + 7), []);
+
+  // Multi-line alias position after `:`: `const { alpha:\n  b| } = r`.
+  const aliasMultiline =
+    `${header}const f = (r: Rec): Int => { const { alpha:\n  b } = r; 1 }\n`;
+  assertEquals(
+    labelsAt(aliasMultiline, aliasMultiline.lastIndexOf("  b") + 3),
+    [],
+  );
+
+  // Field positions still suggest remaining record fields.
+  const emptyPattern =
+    `${header}const f = (r: Rec): Int => { const {  } = r; 1 }\n`;
+  assertEquals(
+    labelsAt(emptyPattern, emptyPattern.lastIndexOf("{  }") + 2),
+    ["alpha", "beta", "gamma"],
+  );
+
+  const afterShorthand =
+    `${header}const f = (r: Rec): Int => { const { alpha,  } = r; alpha }\n`;
+  assertEquals(
+    labelsAt(afterShorthand, afterShorthand.lastIndexOf("alpha, ") + 7),
+    ["beta", "gamma"],
+  );
+
+  const afterAliasComma =
+    `${header}const f = (r: Rec): Int => { const { alpha: x,  } = r; x }\n`;
+  assertEquals(
+    labelsAt(afterAliasComma, afterAliasComma.lastIndexOf("alpha: x, ") + 10),
+    ["beta", "gamma"],
+  );
+
+  const fieldBeforeColon =
+    `${header}const f = (r: Rec): Int => { const { be: x } = r; x }\n`;
+  assertEquals(
+    labelsAt(fieldBeforeColon, fieldBeforeColon.lastIndexOf("be: x") + 2),
+    ["beta"],
+  );
+});

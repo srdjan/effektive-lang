@@ -96,7 +96,7 @@ const HOST_KEYS: readonly string[] = ["interface", "module"];
 const IMPORT_RULE_KEYS: readonly string[] = ["from", "allow"];
 const MODULE_SEGMENT_CHARACTERS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-";
-function validModuleSegment(part: string): boolean {
+export function validModuleSegment(part: string): boolean {
   for (const character of part) {
     if (!MODULE_SEGMENT_CHARACTERS.includes(character)) {
       return false;

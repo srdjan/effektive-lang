@@ -1,5 +1,11 @@
-import { assertEquals } from "@std/assert";
-import type { Diagnostic } from "../src/core/frontend.ts";
+import { assert, assertEquals } from "@std/assert";
+import {
+  checkProject,
+  type Diagnostic,
+  memoryHost,
+  Program,
+  TokenKind,
+} from "../src/core/frontend.ts";
 import { parse } from "../src/core/parse.ts";
 import { fileModeOf } from "../src/core/paths.ts";
 import {
@@ -15,14 +21,104 @@ import {
   walk,
 } from "../src/core/syntax.ts";
 import {
-  constInitializer,
+  checkModule,
   declSummaries,
-  findFirst,
-  nodeChildren,
-  sexp,
+  diagnosticsOf,
+  emittedText,
+  loweredModule,
   treeProblems,
 } from "./helpers.ts";
-import { unparen } from "../src/core/syntax_queries.ts";
+import {
+  isArithmeticOperator,
+  memberAccessParts,
+  unparen,
+} from "../src/core/syntax_queries.ts";
+
+/** Child nodes of `node` that are not tokens or Missing nodes. */
+function nodeChildren(tree: SyntaxTree, node: NodeId): NodeId[] {
+  return [...childrenOf(tree, node)].filter((c) => {
+    const kind = kindOf(tree, c);
+    return kind !== SyntaxKind.Token && kind !== SyntaxKind.Missing;
+  });
+}
+
+/** A compact bracketed form of an expression: shows grouping and operators. */
+function sexp(tree: SyntaxTree, node: NodeId): string {
+  const kind = kindOf(tree, node);
+  const kids = nodeChildren(tree, node);
+  switch (kind) {
+    case SyntaxKind.NameExpr:
+    case SyntaxKind.LiteralExpr:
+    case SyntaxKind.Name:
+    case SyntaxKind.QualifiedName:
+      return nodeText(tree, node);
+    case SyntaxKind.ParenExpr:
+      return sexp(tree, kids[0]);
+    case SyntaxKind.BinaryExpr: {
+      const op = [...childrenOf(tree, node)].find((c) =>
+        kindOf(tree, c) === SyntaxKind.Token &&
+        tree.lexed.kinds[tree.tokens[c]] !== TokenKind.Newline
+      );
+      return `(${sexp(tree, kids[0])} ${nodeText(tree, op!)} ${
+        sexp(tree, kids[1])
+      })`;
+    }
+    case SyntaxKind.UnaryExpr: {
+      const op = [...childrenOf(tree, node)].find((c) =>
+        kindOf(tree, c) === SyntaxKind.Token &&
+        tree.lexed.kinds[tree.tokens[c]] !== TokenKind.Newline
+      );
+      return `(${nodeText(tree, op!)}${sexp(tree, kids[0])})`;
+    }
+    case SyntaxKind.PipeExpr:
+      return `(${sexp(tree, kids[0])} |> ${sexp(tree, kids[1])})`;
+    case SyntaxKind.PipeStage:
+      return kids.map((k) => sexp(tree, k)).join("");
+    case SyntaxKind.CallExpr:
+      return `${sexp(tree, kids[0])}${sexp(tree, kids[1])}`;
+    case SyntaxKind.ArgList:
+      return `(${kids.map((k) => sexp(tree, k)).join(", ")})`;
+    case SyntaxKind.FieldExpr:
+      return `${sexp(tree, kids[0])}.${sexp(tree, kids[1])}`;
+    default:
+      return `<${kindName(kind)}>`;
+  }
+}
+
+/** Finds the first node of `kind` in pre-order. */
+function findFirst(
+  tree: SyntaxTree,
+  kind: SyntaxKind,
+): NodeId | undefined {
+  const stack: NodeId[] = [tree.root];
+  while (stack.length > 0) {
+    const n = stack.pop()!;
+    if (kindOf(tree, n) === kind) return n;
+    const kids = childrenOf(tree, n);
+    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+  }
+  return undefined;
+}
+
+/** Finds the initializer expression of a top-level `const name = ...` declaration. */
+function constInitializer(tree: SyntaxTree, name: string): NodeId {
+  for (const decl of childrenOf(tree, tree.root)) {
+    if (kindOf(tree, decl) !== SyntaxKind.ConstDecl) continue;
+    const kids = [...childrenOf(tree, decl)];
+    const nameNode = kids.find((k) => kindOf(tree, k) === SyntaxKind.Name);
+    if (nameNode === undefined || nodeText(tree, nameNode) !== name) continue;
+    const initializer = kids.filter((k) => {
+      const kind = kindOf(tree, k);
+      return kind !== SyntaxKind.Token && kind !== SyntaxKind.Name &&
+        kind !== SyntaxKind.Missing;
+    }).pop();
+    if (initializer === undefined) {
+      throw new Error(`const ${name} has no initializer`);
+    }
+    return initializer;
+  }
+  throw new Error(`no const named ${name}`);
+}
 
 /** Parses text, checks the invariants that hold for every input, and returns the result. */
 function parseChecked(text: string, mode: "eff" | "effi" = "eff") {
@@ -784,4 +880,282 @@ Deno.test("a list literal holds a spread at any position, and several spreads", 
   }
   const broken = parseChecked("const a = [...]\n");
   assertEquals(broken.diagnostics.map((d) => d.code), ["syntax/008"]);
+});
+
+Deno.test("isArithmeticOperator accepts the four arithmetic operators only", () => {
+  assertEquals(isArithmeticOperator("+"), true);
+  assertEquals(isArithmeticOperator("-"), true);
+  assertEquals(isArithmeticOperator("*"), true);
+  assertEquals(isArithmeticOperator("/"), true);
+  assertEquals(isArithmeticOperator("<"), false);
+  assertEquals(isArithmeticOperator("&&"), false);
+  assertEquals(isArithmeticOperator(undefined), false);
+});
+
+Deno.test("memberAccessParts returns the base and the member of a field access", () => {
+  const result = parse("t.eff", "const x = a.b\n", "eff");
+  const node = findFirst(result.tree, SyntaxKind.FieldExpr);
+  assertEquals(node === undefined, false);
+  const parts = memberAccessParts(result.tree, node!);
+  assertEquals(nodeText(result.tree, parts.base!), "a");
+  assertEquals(nodeText(result.tree, parts.member!), "b");
+});
+
+function fieldExprs(tree: SyntaxTree): NodeId[] {
+  const found: NodeId[] = [];
+  const stack = [tree.root];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (kindOf(tree, node) === SyntaxKind.FieldExpr) found.push(node);
+    stack.push(...childrenOf(tree, node));
+  }
+  return found;
+}
+
+Deno.test("memberAccessParts returns no member when the only Name child is the base", () => {
+  const result = parse("t.eff", "const v = a . ( .\n", "eff");
+  const nodes = fieldExprs(result.tree);
+  assertEquals(nodes.length, 2);
+  const parts = memberAccessParts(result.tree, nodes[0]);
+  assertEquals(nodeText(result.tree, parts.base!), "");
+  assertEquals(parts.member, undefined);
+});
+
+Deno.test("printTree prints the tokens and trivia of the tree, not the stored text", () => {
+  const { tree } = parse("t.eff", "const a = 1\n", "eff");
+  assertEquals(printTree(tree), "const a = 1\n");
+  assertEquals(
+    printTree({ ...tree, text: tree.text + "tail" }),
+    "const a = 1\n",
+  );
+});
+
+function checkedCodesOf(source: string): string[] {
+  return checkModule(source).diagnostics.map((d) => d.code);
+}
+
+Deno.test("B4: while and void in NamePattern are rejected with syntax/007", () => {
+  const header = "type Int = int\ntype MaybeInt = Int | null\n";
+  const whileSource =
+    `${header}const f = (x: MaybeInt): Int => match x { null => 0, while => 1 }\n`;
+  const voidSource =
+    `${header}const f = (x: MaybeInt): Int => match x { null => 0, void => 1 }\n`;
+  assertEquals(checkedCodesOf(whileSource), ["syntax/007"]);
+  assertEquals(checkedCodesOf(voidSource), ["syntax/007"]);
+});
+
+Deno.test("B4: RecordBinding allows while/void as field label with colon, rejects shorthand", () => {
+  const okSingle = `type Int = int
+export const f = (opts: { while: Int, void: Int }): Int => {
+  const { while: cond, void: empty } = opts
+  cond + empty
+}
+`;
+  assertEquals(diagnosticsOf(okSingle), []);
+  loweredModule(okSingle);
+  assert(emittedText(okSingle).includes(".while"));
+
+  const okMultiline = `type Int = int
+export const f = (opts: { while: Int }): Int => {
+  const {
+    while
+    : cond
+  } = opts
+  cond
+}
+`;
+  assertEquals(diagnosticsOf(okMultiline), []);
+  loweredModule(okMultiline);
+
+  const shorthandWhile = `type Int = int
+const f = (opts: { while: Int }): Int => {
+  const { while } = opts
+  1
+}
+`;
+  assertEquals(checkedCodesOf(shorthandWhile), ["syntax/007"]);
+
+  const shorthandVoid = `type Int = int
+const f = (opts: { void: Int }): Int => {
+  const { void } = opts
+  1
+}
+`;
+  assertEquals(checkedCodesOf(shorthandVoid), ["syntax/007"]);
+
+  const renamedToWhile = `type Int = int
+const f = (opts: { while: Int }): Int => {
+  const { while: while } = opts
+  1
+}
+`;
+  assertEquals(checkedCodesOf(renamedToWhile), ["syntax/007"]);
+});
+
+Deno.test("B20: multi-line CtorPattern parses and checks cleanly", () => {
+  const source = `type Int = int
+export const f = (x: Option<Int>): Int => match x {
+  Some(
+    v
+  ) => v,
+  None => 0
+}
+`;
+  assertEquals(diagnosticsOf(source), []);
+  loweredModule(source);
+});
+
+Deno.test("B20: multi-line builtin typeWord < is allowed inside (), {}, [] and strict at top-level", () => {
+  const insideContainers = `type Int = int
+error Boom = {}
+service Svc { ping(): Int }
+type RecordHolder = {
+  eff: Effect<
+    Int,
+    Boom
+  >,
+  effSplit: Effect
+    <Int, Boom>,
+  sc: Schema
+    <Int>,
+  sk: Sink
+    <Int, Int, Boom, never, never>,
+}
+type TupleHolder = [
+  Layer
+    <Svc, Boom, never>,
+]
+export const f = (
+  s: Stream
+    <Int, Boom, Svc>,
+): Int => 1
+`;
+  assertEquals(diagnosticsOf(insideContainers), []);
+
+  const topLevelSig = `type Bad = Effect
+  <int>
+`;
+  assert(checkedCodesOf(topLevelSig).includes("syntax/009"));
+});
+
+Deno.test("B20: parserSkipNl stops before service imports declaration", () => {
+  const broken = `type Int = int
+const x =
+imports Svc from "./svc.eff"
+export const y: Int = 1
+`;
+  const program = Program(undefined).update({
+    set: {
+      "effektive.json": "{}",
+      "svc.eff": "type Int = int\nexport service Svc { ping(): Int }\n",
+      "m.eff": broken,
+    },
+  });
+  assert(program.ok);
+  const mDiags = program.value.diagnostics.filter((d) =>
+    d.span.source === "m.eff"
+  );
+  assertEquals(
+    mDiags.map((d) => `${d.code} ${d.message}`),
+    [
+      "syntax/008 expected an expression, found end of line",
+      "syntax/008 a service import must precede ordinary imports and declarations",
+    ],
+  );
+});
+
+Deno.test("B20: with and fails allow newline continuation before their name set", () => {
+  const source = `type Int = int
+error Err = {}
+service Logger { log(n: Int): void }
+service S {
+  a(): Int
+    fails
+      Err
+}
+type Callback = () => Int
+  fails
+    Err
+  with
+    Logger.log
+export const f = (): Int
+  fails
+    Err
+  with
+    Logger.log
+  => {
+    Logger.log(1)
+    1
+  }
+`;
+  assertEquals(diagnosticsOf(source), []);
+
+  const effi = Program(undefined).update({
+    set: {
+      "effektive.json": "{}",
+      "dep.eff": `type Int = int
+export error Err = {}
+export service Logger { log(): void }
+export service S { op(): Int fails Err }
+`,
+      "host.effi": `import { Err, Logger, S } from "./dep.eff"
+export provider P provides S
+  fails
+    Err
+  with
+    Logger.log
+`,
+    },
+  });
+  assert(effi.ok);
+  assertEquals(effi.value.diagnostics, []);
+});
+
+Deno.test("syntax: hoisted kindName returns the exact name for every SyntaxKind and fallback for unknown", () => {
+  const entries = Object.entries(SyntaxKind);
+  assertEquals(entries.length, 74);
+  for (const [name, value] of entries) {
+    assertEquals(kindName(value), name);
+  }
+  assertEquals(kindName(999 as SyntaxKind), "Kind999");
+  assertEquals(kindName(-1 as SyntaxKind), "Kind-1");
+});
+
+Deno.test("PRU3-8: multiline record literals with newline before colon parse and check cleanly", () => {
+  loweredModule(`
+type Int = int
+export const a = (): { a: Int, while: Int } => ({
+  a
+  : 1,
+  while
+  : 2
+})
+`);
+});
+
+Deno.test("PRU3-9: malformed [...] spread reports diagnostics without inserting undefined into bodyTable.info", () => {
+  const cases = [
+    `const f = () => [...]\n`,
+    `type Int = int\nconst g = (): [Int] => [...]\n`,
+    `const h = () => schemaUnion([...])\n`,
+  ];
+  for (const source of cases) {
+    const checked = checkProject(
+      memoryHost({ "effektive.json": "{}", "m.eff": source }),
+      "",
+      ["m.eff"],
+    );
+    assert(checked.ok, JSON.stringify(checked));
+    assert(checked.value.diagnostics.length > 0, source);
+    const mod = checked.value.modules.get("m");
+    assert(mod !== undefined);
+    for (const fn of mod.functions.values()) {
+      for (const key of fn.table.info.keys()) {
+        assert(
+          key !== undefined,
+          `bodyTable.info contained undefined key for:\n${source}`,
+        );
+      }
+    }
+  }
 });

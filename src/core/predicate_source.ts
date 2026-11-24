@@ -2,6 +2,7 @@ import type { Span } from "./ir.ts";
 import { addLinear, differenceShape, type Linear } from "./linear.ts";
 import type { Result } from "./source.ts";
 import { bigInteger, emptyMap, mapFrom } from "./runtime.ts";
+import { isIntegerType } from "./patterns.ts";
 import {
   and,
   comparison,
@@ -269,7 +270,7 @@ function compileTerm(
   if (!type.ok) {
     return type;
   }
-  if (!isInteger(context.table, type.value)) {
+  if (!isIntegerType(context.table, type.value)) {
     return fail(context.tree, node, "a compared value must have type `int`");
   }
   return {
@@ -368,17 +369,6 @@ function typeAtPath(
     current = field.type;
   }
   return { ok: true, value: current };
-}
-function isInteger(table: TypeTable, ref: TypeRef): boolean {
-  const node = table.node(table.unfold(ref));
-  if (node.kind === "primitive") {
-    return node.name === "int";
-  }
-  if (node.kind === "literal") {
-    return typeof node.value === "number" && Number.isSafeInteger(node.value);
-  }
-  return node.kind === "union" &&
-    node.members.every((member) => isInteger(table, member));
 }
 function hasLength(table: TypeTable, ref: TypeRef): boolean {
   const node = table.node(table.unfold(ref));

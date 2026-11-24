@@ -855,3 +855,183 @@ export const f = (xs: Ints, ys: Ints): Ints =>
     ["$p1", "$p2"],
   );
 });
+
+type CheckedModule = NonNullable<
+  ReturnType<CheckedProject["modules"]["get"]>
+>;
+type CheckedBody = NonNullable<ReturnType<CheckedModule["functions"]["get"]>>;
+type CheckerFacts = CheckedBody["table"]["facts"];
+type CheckerFact = NonNullable<ReturnType<CheckerFacts["get"]>>;
+
+function forgedFacts(
+  facts: CheckerFacts,
+  select: (fact: CheckerFact) => boolean,
+  change: Record<string, unknown>,
+): CheckerFacts {
+  let done = false;
+  return new Map(
+    [...facts].map(([node, fact]) => {
+      if (done || !select(fact)) return [node, fact];
+      done = true;
+      return [node, Object.assign(structuredClone(fact), change)];
+    }),
+  );
+}
+
+function forgedCheckerProject(
+  text: string,
+  select: (fact: CheckerFact) => boolean,
+  change: Record<string, unknown>,
+): CheckedProject {
+  const checked = checkText(text);
+  assertEquals(checked.diagnostics, []);
+  const module = checked.modules.get("m");
+  assert(module !== undefined);
+  let done = false;
+  const functions = new Map(
+    [...module.functions].map(([id, body]) => {
+      const facts = forgedFacts(body.table.facts, select, change);
+      const changed = !done &&
+        [...facts].some(([node, fact]) => fact !== body.table.facts.get(node));
+      done = done || changed;
+      return [id, { ...body, table: { ...body.table, facts: facts } }];
+    }),
+  );
+  assert(done, "no selected fact");
+  return {
+    ...checked,
+    modules: new Map([...checked.modules, ["m", { ...module, functions }]]),
+  };
+}
+
+function loweredOk(result: ReturnType<typeof lowerModule>) {
+  assert(result.ok, JSON.stringify(result));
+  return result.value;
+}
+
+Deno.test("a call whose fact is no call gives an internal error that names the fact", () => {
+  const callSource = `type Int = int
+const g = (n: Int): Int => n
+const f = (n: Int): Int => g(n)
+`;
+  const kinds = [
+    "none",
+    "list",
+    "field",
+    "arrow",
+    "binding",
+    "pattern",
+    "handler",
+    "finalizer",
+    "option-fallback",
+    "record-binding",
+  ];
+  assertEquals<unknown>(
+    kinds.map((kind) => {
+      const result = lowerModule(
+        forgedCheckerProject(callSource, (f) => f.kind === "call", { kind }),
+        "m",
+      );
+      assert(!result.ok);
+      return result.error;
+    }),
+    [
+      "the fact none is no call at m.eff:71-75",
+      "the fact list is no call at m.eff:71-75",
+      "the fact field is no call at m.eff:71-75",
+      "the fact arrow is no call at m.eff:71-75",
+      "the fact binding is no call at m.eff:71-75",
+      "the fact pattern is no call at m.eff:71-75",
+      "the fact handler is no call at m.eff:71-75",
+      "the fact finalizer is no call at m.eff:71-75",
+      "the fact option-fallback is no call at m.eff:71-75",
+      "the fact record-binding is no call at m.eff:71-75",
+    ].map((message) => ({ tag: "internal", module: "m", message })),
+  );
+});
+
+Deno.test("a log call with options takes no fields when its fact has none", () => {
+  const logSource = `type Text = string
+export const f = (msg: Text): void => log(msg, { level: "warn", fields: { a: 1 } })
+`;
+  const [call] = allExprs(
+    loweredOk(
+      lowerModule(
+        forgedCheckerProject(logSource, (f) => f.kind === "log", {
+          fields: false,
+        }),
+        "m",
+      ),
+    ),
+    "log",
+  );
+  assertEquals(call.fields, null);
+});
+
+Deno.test("a log call without options takes no fields when its fact has fields", () => {
+  const logPlain = `type Text = string
+export const f = (msg: Text): void => log(msg)
+`;
+  const [call] = allExprs(
+    loweredOk(
+      lowerModule(
+        forgedCheckerProject(logPlain, (f) => f.kind === "log", {
+          fields: true,
+        }),
+        "m",
+      ),
+    ),
+    "log",
+  );
+  assertEquals(call.fields, null);
+});
+
+const LOWER_SCHEMA_TYPES = `type Text = string
+type Nil = null
+type Nullable = Text | Nil
+type Encoded = { name?: Nullable }
+type Decoded = { name: Text }
+const text: Schema<Text> = schema()
+`;
+
+Deno.test("a default key keeps the option on when its fact has no options", () => {
+  const project = forgedCheckerProject(
+    LOWER_SCHEMA_TYPES +
+      `const make = (): Schema<Decoded, Encoded> => schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada", { on: "null" }) })\n`,
+    (f) => f.kind === "schema" && f.op === "default-null-key",
+    { options: false },
+  );
+  const [call] = allExprs(loweredOk(lowerModule(project, "m")), "schema")
+    .filter((e) => e.op === "default-null-key");
+  assertEquals(call.arguments.length, 3);
+});
+
+Deno.test("a default key without options stays at two arguments when its fact has options", () => {
+  const project = forgedCheckerProject(
+    LOWER_SCHEMA_TYPES +
+      `type Optional = { name?: Text }\nconst make = (): Schema<Decoded, Optional> => schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada") })\n`,
+    (f) => f.kind === "schema" && f.op === "default-key",
+    { options: true },
+  );
+  const [call] = allExprs(loweredOk(lowerModule(project, "m")), "schema")
+    .filter((e) => e.op === "default-key");
+  assertEquals(call.arguments.length, 2);
+});
+
+Deno.test("a pattern whose fact is invalid gives an internal error", () => {
+  const matchSource = `type Int = int
+const f = (t: Int): Int => match t { 1 => 2, _ => 3 }
+`;
+  const result = lowerModule(
+    forgedCheckerProject(matchSource, (f) => f.kind === "pattern", {
+      pattern: { kind: "invalid" },
+    }),
+    "m",
+  );
+  assert(!result.ok);
+  assertEquals(result.error, {
+    tag: "internal",
+    module: "m",
+    message: "an invalid pattern at m.eff:52-53",
+  });
+});

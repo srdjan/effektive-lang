@@ -4,7 +4,14 @@
 // gives a program and the number of reports of the check's message. Every test runs through the public entry `checkProject`.
 
 import { assert, assertEquals } from "@std/assert";
-import { checkProject, memoryHost } from "../src/core/frontend.ts";
+import {
+  checkProject,
+  lowerProject,
+  memoryHost,
+} from "../src/core/frontend.ts";
+import type { ModuleIR } from "../src/core/ir.ts";
+import { validateModule } from "../src/core/validate/index.ts";
+import { assertValidProject } from "./helpers.ts";
 
 const RECORD =
   "a scoped operation record may only be used as the direct receiver of an operation call";
@@ -193,3 +200,69 @@ for (const row of PARAMETER_ROWS) {
     );
   });
 }
+
+Deno.test("PRU3-6: binding-typed borrow arrow preserves borrow flag in checkBindingFits", () => {
+  const files = {
+    "effektive.json": JSON.stringify({
+      host: { h: { interface: "./h.effi", module: "./h.ts" } },
+    }),
+    "h.effi": "export opaque type Handle\n",
+    "main.eff": `
+import { Handle } from "host:h"
+type Fn = (borrow h: Handle) => void
+export const f: Fn = (borrow h: Handle): void => {}
+`,
+  };
+  const checked = checkProject(memoryHost(files), "", ["main.eff"]);
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(
+    checked.value.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [],
+  );
+  assertValidProject(checked.value);
+  const lowered = lowerProject(checked.value).get("main");
+  assert(lowered !== undefined && lowered.ok, JSON.stringify(lowered));
+  const roundTripped: ModuleIR = JSON.parse(JSON.stringify(lowered.value));
+  assertEquals(
+    validateModule(roundTripped, new Map(Object.entries(files))),
+    [],
+  );
+});
+
+Deno.test("V9: borrowedReferences unfolds transparent function aliases", () => {
+  const checked = checkProject(
+    memoryHost({
+      "effektive.json": JSON.stringify({
+        host: { files: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `export opaque type Handle
+export type Text = string
+export service Files {
+  open(): Handle
+  read(borrow handle: Handle): Text
+  close(borrow handle: Handle): void
+}
+`,
+      "main.eff": `import { Handle, Files, Text } from "host:files"
+
+type BorrowFn = (borrow handle: Handle) => Text with Files.read
+
+const impl = (borrow handle: Handle): Text with Files.read =>
+  Files.read(handle)
+
+const callBorrow: BorrowFn = impl
+
+export const run = (): Text with Files.open | Files.read | Files.close =>
+  using (h = Files.open()) { callBorrow(h) } finally { Files.close(h) }
+`,
+    }),
+    "",
+    ["main.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(
+    checked.value.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [],
+  );
+  assertValidProject(checked.value);
+});

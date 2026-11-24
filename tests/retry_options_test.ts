@@ -251,3 +251,40 @@ for (const [name, change, expected] of FORGES) {
     assertEquals(forged(change), expected);
   });
 }
+
+Deno.test("B10: retrySchedule checks the attempt parameter contravariantly", () => {
+  const head = `type Int = int
+type Num = number
+type Pos = int where n => n > 0
+error E = {}
+`;
+  const narrowed = sharedDiagnosticsOf(
+    `${head}const s = retrySchedule((e: E, attempt: Pos) => None)\n`,
+  );
+  assertEquals(narrowed.map((d) => d.split(" ")[0]), ["type-mismatch/003"]);
+
+  const narrowedHinted = sharedDiagnosticsOf(
+    `${head}const s: RetrySchedule<E> = retrySchedule((e: E, attempt: Pos) => None)\n`,
+  );
+  assertEquals(
+    narrowedHinted.map((d) => d.split(" ")[0]),
+    ["type-mismatch/003"],
+  );
+
+  loweredModule(
+    `${head}const s = retrySchedule((e: E, attempt: Num): Option<Duration> => None)
+export const get = (): RetrySchedule<E> => s\n`,
+  );
+  loweredModule(
+    `${head}export const s: RetrySchedule<E> = retrySchedule((e: E, attempt: Num) => None)\n`,
+  );
+
+  const missingParamType = sharedDiagnosticsOf(
+    `${head}const s = retrySchedule((e: E, attempt: MissingType): Option<Duration> => None)\n`,
+  );
+  assertEquals(
+    missingParamType.every((d) => !d.startsWith("type-mismatch/")),
+    true,
+    JSON.stringify(missingParamType),
+  );
+});

@@ -236,3 +236,20 @@ Deno.test("a sinkForEach in a branch retains its unknown callback input", () => 
     ["type-mismatch/003"],
   );
 });
+
+Deno.test("a parenthesized choice between named sinks keeps the unhinted check", () => {
+  const project = checked(
+    `${PRELUDE}export const named = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick =>
+  runStream(s, (if (flag) { a } else { b }))
+`,
+  );
+  assertEquals(project.diagnostics, []);
+});
+
+Deno.test("a parenthesized takeSink gets the hint of its stream", () => {
+  const project = checked(
+    `${PRELUDE}export const firstTwo = (s: Stream<Int>): Int[] => runStream(s, (takeSink(2)))
+`,
+  );
+  assertEquals(project.diagnostics, []);
+});

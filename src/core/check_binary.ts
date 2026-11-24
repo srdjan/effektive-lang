@@ -4,7 +4,7 @@
 // and records the node.
 import { isErrorId, isTypeId, type ModuleName } from "./ids.ts";
 import { DURATION_ID, INSTANT_ID, isClosedUnitId, type TypeId } from "./ir.ts";
-import { flattenIdentityMembers } from "./patterns.ts";
+import { flattenIdentityMembers, isNull } from "./patterns.ts";
 import {
   type ArithmeticOperator,
   type BinaryOperator,
@@ -15,11 +15,6 @@ import { indices } from "./runtime.ts";
 type TypeMatch = boolean;
 function isError(table: TypeTable, ref: TypeRef): boolean {
   return table.node(ref).kind === "error";
-}
-
-function isNull(table: TypeTable, ref: TypeRef): boolean {
-  const type = table.node(table.unfold(ref));
-  return type.kind === "literal" && type.value === null;
 }
 /**
  * The identity id when the type, after transparent aliases, is an identity

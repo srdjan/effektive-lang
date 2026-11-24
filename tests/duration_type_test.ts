@@ -4,10 +4,21 @@
 // duration_type_slow_test.ts.
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
-import { DURATION_ID, type Expr, type ModuleIR } from "../src/core/ir.ts";
+import {
+  checkProject,
+  lowerProject,
+  memoryHost,
+} from "../src/core/frontend.ts";
+import {
+  DURATION_ID,
+  type Expr,
+  INSTANT_ID,
+  type ModuleIR,
+} from "../src/core/ir.ts";
 import { validateModule } from "../src/core/validate/index.ts";
 import {
   allExprs,
+  assertValidProject,
   diagnosticsOf,
   emitFiles,
   loweredModule,
@@ -416,4 +427,190 @@ Deno.test("the validator rejects a forged duration pattern with a fractional val
     message:
       "a duration pattern needs a safe integer of milliseconds, found 1.5",
   }]);
+});
+
+function checkAndValidateDuration(source: string): ModuleIR {
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", "main.eff": source }),
+    "",
+    ["main.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(
+    checked.value.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [],
+  );
+  assertValidProject(checked.value);
+  const lowered = lowerProject(checked.value).get("main");
+  assert(lowered !== undefined && lowered.ok, JSON.stringify(lowered));
+  const roundTripped: ModuleIR = JSON.parse(JSON.stringify(lowered.value));
+  assertEquals(
+    validateModule(roundTripped, new Map([["main.eff", source]])),
+    [],
+  );
+  return roundTripped;
+}
+
+Deno.test("B12.1: data builtins reject unions containing Duration or Instant", () => {
+  const head = `type Int = int
+type Text = string
+type DurOrInt = Duration | Int
+type InstOrInt = Instant | Int
+type DurAlias = Duration
+type NestedDur = DurAlias | Int
+`;
+  const rejected = [
+    `${head}export const f = (d: DurOrInt): Int => div(d, 2)\n`,
+    `${head}export const f = (d: DurOrInt): Int => div(2, d)\n`,
+    `${head}export const f = (d: DurOrInt): Int => trunc(d)\n`,
+    `${head}export const f = (d: DurOrInt): Int => floor(d)\n`,
+    `${head}export const f = (d: DurOrInt): Int => round(d)\n`,
+    `${head}export const f = (d: DurOrInt): Int => ceil(d)\n`,
+    `${head}export const f = (d: DurOrInt): Text => text(d)\n`,
+    `${head}export const f = (xs: Int[], d: DurOrInt): Option<Int> => at(xs, d)\n`,
+    `${head}export const f = (t: InstOrInt): Int => div(t, 2)\n`,
+    `${head}export const f = (t: InstOrInt): Text => text(t)\n`,
+    `${head}export const f = (xs: Int[], t: InstOrInt): Option<Int> => at(xs, t)\n`,
+    `${head}export const f = (d: NestedDur): Int => div(d, 2)\n`,
+  ];
+  for (const source of rejected) {
+    const diags = diagnosticsOf(source);
+    assert(
+      diags.length > 0 && diags.every((d) => d.startsWith("type-mismatch/003")),
+      `expected type-mismatch/003 for:\n${source}\ngot: ${
+        JSON.stringify(diags)
+      }`,
+    );
+  }
+
+  // An array of Durations with a plain int index remains valid.
+  checkAndValidateDuration(`type Int = int
+export const firstDur = (xs: Duration[]): Option<Duration> => at(xs, 0)
+`);
+});
+
+Deno.test("B12.1 validator: forged IR passing a closed-unit union to div, text, or at is rejected", () => {
+  const source = `type Int = int
+type Text = string
+export const f = (x: Int): Int => div(x, 2)
+export const g = (x: Int): Text => text(x)
+export const h = (xs: Int[], x: Int): Option<Int> => at(xs, x)
+`;
+  const base = loweredModule(source);
+
+  for (const unitId of [DURATION_ID, INSTANT_ID]) {
+    const unionType = {
+      kind: "union" as const,
+      members: [
+        { kind: "named" as const, id: unitId },
+        { kind: "primitive" as const, name: "int" as const },
+      ],
+    };
+    const forged: ModuleIR = JSON.parse(JSON.stringify(base));
+    for (const decl of forged.declarations) {
+      if (decl.kind !== "function") continue;
+      const lastIndex = decl.parameters.length - 1;
+      const param = decl.parameters[lastIndex];
+      const newParams = decl.parameters.map((p, i) =>
+        i === lastIndex ? { ...p, type: unionType } : p
+      );
+      const newTypeParams = decl.type.parameters.map((t, i) =>
+        i === lastIndex ? unionType : t
+      );
+      const call = decl.body;
+      assert(call.kind === "call");
+      const newArgs = call.arguments.map((arg) =>
+        arg.kind === "reference" && arg.target === param.id
+          ? { ...arg, type: unionType }
+          : arg
+      );
+      Object.assign(decl, {
+        parameters: newParams,
+        type: { ...decl.type, parameters: newTypeParams },
+        body: { ...call, arguments: newArgs },
+      });
+    }
+    const msgs = validateModule(forged, new Map([["m.eff", source]])).map(
+      (d) => `${d.code} ${d.message}`,
+    );
+    assert(
+      msgs.some((m) => m.includes("div does not take a closed unit argument")),
+      JSON.stringify(msgs),
+    );
+    assert(
+      msgs.some((m) => m.includes("text does not take a closed unit argument")),
+      JSON.stringify(msgs),
+    );
+    assert(
+      msgs.some((m) => m.includes("at does not take a closed unit argument")),
+      JSON.stringify(msgs),
+    );
+  }
+});
+
+Deno.test("B12.2: checked entry Duration parameter rejects bare int and nested raw int", () => {
+  const bare = diagnosticsOf(`
+export const wait = (d): Duration => d + 1ms
+export const bad = (): Duration fails SchemaError => wait(5)
+`);
+  assert(
+    bare.some((d) =>
+      d.startsWith("type-mismatch/003") && d.includes("Duration is expected")
+    ),
+    JSON.stringify(bare),
+  );
+
+  const nested = diagnosticsOf(`
+export const waitRec = (c): Duration => c.d + 1ms
+export const bad = (): Duration fails SchemaError => waitRec({ d: 5 })
+`);
+  assert(
+    nested.some((d) =>
+      d.startsWith("type-mismatch/003") && d.includes("Duration is expected")
+    ),
+    JSON.stringify(nested),
+  );
+
+  // Duration and unknown still fit a checked Duration entry.
+  checkAndValidateDuration(`
+export const wait = (d): Duration => d + 1ms
+export const okDur = (): Duration fails SchemaError => wait(5s)
+export const okUnknown = (raw: unknown): Duration fails SchemaError => wait(raw)
+export const waitRec = (c): Duration => c.d + 1ms
+export const okRecUnknown = (raw: unknown): Duration fails SchemaError => waitRec({ d: raw })
+`);
+});
+
+Deno.test("B12.2 validator: forged IR calling checked Duration entry with bare int is rejected", () => {
+  const source = `export const wait = (d): Duration => d + 1ms
+export const caller = (raw: unknown): Duration fails SchemaError => wait(raw)
+`;
+  const forged: ModuleIR = JSON.parse(JSON.stringify(loweredModule(source)));
+  const caller = forged.declarations.find(
+    (d) => d.kind === "function" && d.name === "caller",
+  );
+  assert(caller !== undefined && caller.kind === "function");
+  assert(caller.body.kind === "call");
+  const argSpan = caller.body.arguments[0].span;
+  Object.assign(caller.body, {
+    arguments: [
+      {
+        kind: "literal",
+        value: 5,
+        type: { kind: "primitive", name: "int" },
+        execution: "pure",
+        effects: { failures: [], requirements: [] },
+        span: argSpan,
+      },
+    ],
+  });
+  const msgs = validateModule(forged, new Map([["m.eff", source]])).map(
+    (d) => `${d.code} ${d.message}`,
+  );
+  assert(
+    msgs.some((m) =>
+      m.startsWith("validation/002") && m.includes("does not fit the parameter")
+    ),
+    JSON.stringify(msgs),
+  );
 });

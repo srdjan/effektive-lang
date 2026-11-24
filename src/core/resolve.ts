@@ -17,6 +17,7 @@ import {
 } from "./diagnostics.ts";
 import type { DeclEntry, MethodEntry } from "./declaration_index.ts";
 import {
+  initOf,
   isPatternKind,
   isTypeKind,
   kidsOf,
@@ -1219,16 +1220,13 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       }
     } else {
       // The type annotation and the initializer of a top-level const.
-      const rest = kidsOf(resolverTree, node).filter((kid) =>
-        kid !== decl.nameNode
-      );
-      for (const kid of rest) {
+      for (const kid of kidsOf(resolverTree, node)) {
         if (isTypeKind(kindOf(resolverTree, kid))) {
           resolverSelf = resolverResolveType(kid);
         }
       }
-      const init = rest[rest.length - 1];
-      if (init !== undefined && !isTypeKind(kindOf(resolverTree, init))) {
+      const init = initOf(resolverTree, node, decl.nameNode);
+      if (init !== undefined) {
         resolverSelf = resolverExpr(init, "value");
       }
     }
@@ -1264,18 +1262,13 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       ) {
         const args = kidsOf(resolverTree, kids[1]);
         const first = args[0];
-        if (
-          first !== undefined &&
-          kindOf(resolverTree, first) === SyntaxKind.NameExpr
-        ) {
-          const service = resolverServiceBinding(first);
-          if (service !== undefined) {
-            resolverSelf = resolverSet(first, service.target);
-          } else {
-            resolverSelf = resolverExpr(first, "value");
-          }
-        } else if (first !== undefined) {
-          resolverSelf = resolverExpr(first, "value");
+        if (first !== undefined) {
+          const service = kindOf(resolverTree, first) === SyntaxKind.NameExpr
+            ? resolverServiceBinding(first)
+            : undefined;
+          resolverSelf = service !== undefined
+            ? resolverSet(first, service.target)
+            : resolverExpr(first, "value");
         }
         for (const arg of args.slice(1)) {
           resolverSelf = resolverExpr(arg, "value");
@@ -1543,12 +1536,14 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
           }
         }
       }
-      for (const part of kids.filter((k) => k !== record)) {
+      for (const part of kids) {
         if (isTypeKind(kindOf(resolverTree, part))) {
           resolverSelf = resolverResolveType(part);
-        } else {
-          resolverSelf = resolverExpr(part, "value");
         }
+      }
+      const init = initOf(resolverTree, node, record);
+      if (init !== undefined) {
+        resolverSelf = resolverExpr(init, "value");
       }
       for (const binding of bindings) {
         resolverPending = resolverPending.set(binding.id, false);
@@ -1561,14 +1556,13 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     if (nameNode === undefined) {
       return resolverSelf;
     }
-    const rest = kids.filter((k) => k !== nameNode);
-    const init = rest.find((k) => !isTypeKind(kindOf(resolverTree, k)));
+    const init = initOf(resolverTree, node, nameNode);
     const isArrow = init !== undefined &&
       kindOf(resolverTree, init) === SyntaxKind.ArrowExpr;
     const declared = resolverDeclareLocal(nameNode, !isArrow);
     resolverSelf = declared.owner;
     const binding = declared.binding;
-    for (const kid of rest) {
+    for (const kid of kids) {
       if (isTypeKind(kindOf(resolverTree, kid))) {
         resolverSelf = resolverResolveType(kid);
       }

@@ -551,6 +551,106 @@ Deno.test("a recursive type with a function field gives an internal emission err
   });
 });
 
+// ------------------------------------------------------------------ emission: forged source layers
+
+const LAYER_SOURCE = `type Int = int
+service Calc { inc(n: Int): Int }
+const pureInc = (n: Int): Int => n + 1
+const live = layer(Calc, () => ({ inc: pureInc }))
+export const run = (): Int => provide(live, () => Calc.inc(1))
+`;
+
+const LAYER_FAILURE = "a source layer needs a checked service implementation";
+
+/** The lowered layer module, a forged copy, and the layer expression in that copy. */
+function forgedLayer(): {
+  readonly forged: ModuleIR;
+  readonly layer: Extract<Expr, { kind: "layer" }>;
+} {
+  const { ir } = lowerOk(LAYER_SOURCE);
+  const forged = structuredClone(ir);
+  const layer = find(rootOf(forged, "live"), (e) => e.kind === "layer");
+  assert(layer.kind === "layer");
+  return { forged, layer };
+}
+
+/** The record result type of the acquire function of a forged layer. */
+function implementationOf(
+  layer: Extract<Expr, { kind: "layer" }>,
+): Extract<Type, { kind: "record" }> {
+  const acquire = layer.acquire.type;
+  assert(acquire.kind === "function" && acquire.result.kind === "record");
+  return acquire.result;
+}
+
+Deno.test("a source layer that is not over a checked service implementation gives an internal emission error", () => {
+  // The checker only accepts layer(Service, acquire) where acquire returns a
+  // record implementation of a declared service (check_builtins).
+  const forges: readonly ((
+    layer: Extract<Expr, { kind: "layer" }>,
+  ) => void)[] = [
+    (layer) => assign(layer.acquire, { type: INT }),
+    (layer) => assign(layer, { service: "type:main#Int" }),
+    (layer) => {
+      const acquire = layer.acquire.type;
+      assert(acquire.kind === "function");
+      Object.assign(acquire, { result: INT });
+    },
+  ];
+  for (const forge of forges) {
+    const { forged, layer } = forgedLayer();
+    forge(layer);
+    assertEquals(emitError(forged), {
+      tag: "internal",
+      module: "main",
+      message: LAYER_FAILURE,
+    });
+  }
+});
+
+Deno.test("a source layer method that is missing or not a function gives an internal emission error", () => {
+  const forges: readonly ((
+    implementation: Extract<Type, { kind: "record" }>,
+  ) => void)[] = [
+    (implementation) => Object.assign(implementation, { fields: [] }),
+    (implementation) => Object.assign(implementation.fields[0], { type: INT }),
+  ];
+  for (const forge of forges) {
+    const { forged, layer } = forgedLayer();
+    forge(implementationOf(layer));
+    assertEquals(emitError(forged), {
+      tag: "internal",
+      module: "main",
+      message: "the layer method inc is not a function",
+    });
+  }
+});
+
+Deno.test("a source layer wraps a pure method implementation in Effect.succeed", () => {
+  // The lowering lifts each pure implementation to an effect function, so a
+  // pure method type only reaches the emitter from another IR producer.
+  const { ir } = lowerOk(LAYER_SOURCE);
+  const lifted = emitModule(ir, NO_CONFIG);
+  assert(lifted.ok, JSON.stringify(lifted));
+  assert(
+    lifted.value.text.includes(
+      "($t0) => ({ inc: ($t1: Int) => $t0.inc($t1) })",
+    ),
+  );
+  const { forged, layer } = forgedLayer();
+  const method = implementationOf(layer).fields[0].type;
+  assert(method.kind === "function");
+  Object.assign(method, { execution: "pure" });
+  const result = emitModule(forged, NO_CONFIG);
+  assert(result.ok, JSON.stringify(result));
+  assert(
+    result.value.text.includes(
+      "($t0) => ({ inc: ($t1: Int) => Effect.succeed($t0.inc($t1)) })",
+    ),
+    result.value.text,
+  );
+});
+
 // ------------------------------------------------------------------ emission: the throw-to-Result conversion
 
 Deno.test("emitModule converts an internal failure and rethrows a foreign error", () => {

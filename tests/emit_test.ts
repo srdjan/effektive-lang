@@ -7,13 +7,22 @@ import {
   lowerProject,
   memoryHost,
 } from "../src/core/frontend.ts";
-import { emitModule, emitProject } from "../src/core/typescript.ts";
+import {
+  type EmitContext,
+  emitModule,
+  emitProject,
+} from "../src/core/typescript.ts";
+import type { ModuleIR, Type } from "../src/core/ir.ts";
 import { relativeSpecifier } from "../src/core/paths.ts";
 import {
+  allExprs,
+  assertValidProject,
   COMPANION_FILES,
   emitExamples,
   emitFiles,
+  emittedText,
   FIXTURES,
+  loweredModule,
   projectFiles,
 } from "./helpers.ts";
 
@@ -2025,5 +2034,960 @@ export const f = (s: Shape): Int =>
   assertStringIncludes(
     output,
     '(($t0: Shape) =>\n    "discriminatorFieldWithLongName" in $t0 &&\n      $t0.discriminatorFieldWithLongName === "alphaVariantWithLongValue"\n      ? ((c) => c.n)($t0)\n      : "discriminatorFieldWithLongName" in $t0 &&\n          $t0.discriminatorFieldWithLongName === "betaVariantWithLongValue"\n      ? ((c) => c.n)($t0)\n      : 0)(s);',
+  );
+});
+
+const NO_EMIT_CONFIG: EmitContext = { config: { host: new Map() } };
+
+function emittedModuleText(
+  ir: ModuleIR,
+  context: EmitContext = NO_EMIT_CONFIG,
+): string {
+  const result = emitModule(ir, context);
+  assert(result.ok, JSON.stringify(result));
+  return result.value.text;
+}
+
+Deno.test("repeat without options runs forever and repeat with options repeats", () => {
+  const text = emittedText(`type Int = int
+export service Jobs { next(): Int }
+export const times = (): Int with Jobs.next =>
+  repeat(() => Jobs.next(), { times: 2 })
+export const forever = (): never with Jobs.next =>
+  repeat(() => Jobs.next())
+`);
+  assertStringIncludes(
+    text,
+    `export const times = (): Effect.Effect<Int, never, Jobs> =>
+  Effect.repeat(Effect.suspend(() => Jobs.use(($s) => $s.next())), {
+    times: 2,
+  });`,
+  );
+  assertStringIncludes(
+    text,
+    `export const forever = (): Effect.Effect<never, never, Jobs> =>
+  Effect.forever(Effect.suspend(() => Jobs.use(($s) => $s.next())));`,
+  );
+});
+
+Deno.test("defer rejects a job whose type is not a function type", () => {
+  const ir = loweredModule(`type Int = int
+export const a = (): Effect<Int> => defer(() => 1)
+`);
+  const [defer] = allExprs(ir, "defer");
+  Object.assign(defer.job, { type: { kind: "primitive", name: "int" } });
+
+  assertEquals(emitModule(ir, NO_EMIT_CONFIG), {
+    ok: false,
+    error: {
+      tag: "internal",
+      module: "m",
+      message: "a closure node has a type that is not a function type",
+    },
+  });
+});
+
+Deno.test("an error literal passes the type of each declared field to its value", () => {
+  const text = emittedText(`type Int = int
+type Code = "a" | "b"
+export error Bad = { code: Code, n: Int }
+export const mk = (): Bad => Bad({ code: "a", n: 1 })
+`);
+  assertStringIncludes(
+    text,
+    `export const mk = (): Bad => new Bad({ code: "a" as const, n: 1 });`,
+  );
+});
+
+Deno.test("a service call passes the parameter types of its own method to its arguments", () => {
+  const text = emittedText(`type Int = int
+type Code = "x" | "y"
+export service Svc {
+  a(code: Code): Int
+  b(n: Int): Int
+}
+export const f = (): Int with Svc.a | Svc.b => Svc.a("x")
+export const g = (): Int with Svc.a | Svc.b => Svc.b(1)
+`);
+  assertStringIncludes(text, `Svc.use(($s) => $s.a("x" as const));`);
+  assertStringIncludes(
+    text,
+    `export const g = (): Effect.Effect<Int, never, Svc> => Svc.use(($s) => $s.b(1));`,
+  );
+});
+
+Deno.test("an effectful filter without an array parameter is an internal error", () => {
+  const ir = loweredModule(`type Int = int
+type Flag = boolean
+service Probe { keep(n: Int): Flag }
+export const f = (xs: Int[]): Int[] with Probe.keep => filter(xs, (n) => Probe.keep(n))
+`);
+  const [call] = allExprs(ir, "call");
+  assert(call.callee.type.kind === "function");
+  Object.assign(call.callee.type.parameters, [{
+    kind: "primitive",
+    name: "int",
+  }]);
+
+  assertEquals(emitModule(ir, NO_EMIT_CONFIG), {
+    ok: false,
+    error: {
+      tag: "internal",
+      module: "m",
+      message: "filter has no array parameter",
+    },
+  });
+});
+
+Deno.test("a catch with only a SchemaIssue handler adds no fallback for tagged errors", () => {
+  const text = emittedText(`type Int = int
+export const one = (issue: SchemaIssue): Int =>
+  try { fail(issue) } catch { SchemaIssue(value) => 1 }
+`);
+  assertStringIncludes(
+    text,
+    `  }).pipe(
+    Effect.catchIf(
+      ($t0): $t0 is typeof $t0 & SchemaIssue.Issue => SchemaIssue.isIssue($t0),
+      (value) => Effect.succeed(1),
+    ),
+  );`,
+  );
+});
+
+Deno.test("a catch with a SchemaIssue handler and a tagged handler falls back to the tagged table", () => {
+  const text = emittedText(`type Int = int
+type Bool = boolean
+export error Other = {}
+export const two = (raise: Bool, issue: SchemaIssue): Int fails Other =>
+  try { if (raise) { fail(issue) } else { fail(Other({})) } } catch {
+    SchemaIssue(value) => fail(Other({})),
+    Other(value) => 2
+  }
+`);
+  assertStringIncludes(
+    text,
+    `  }).pipe(
+    Effect.catchIf(
+      ($t1): $t1 is typeof $t1 & SchemaIssue.Issue => SchemaIssue.isIssue($t1),
+      (value) => Effect.fail(new Other({})),
+      ($t0) =>
+        Effect.fail($t0).pipe(
+          Effect.catchTags({ "m#Other": (value) => Effect.succeed(2) }),
+        ),
+    ),
+  );`,
+  );
+});
+
+const SCHEMA_DEFAULTS_SOURCE = `type Text = string
+type Nil = null
+type Nullable = Text | Nil
+type Encoded = { name?: Nullable }
+type Decoded = { name: Text }
+type Missing = { name?: Text }
+const text: Schema<Text> = schema()
+const pure: Schema<Decoded, Encoded> = schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada", { on: "null" }) })
+const failing: Schema<Decoded, Encoded> = schemaStruct({ name: schemaDefaultKey(text, (): Text fails SchemaError => schemaDecode(text, "x"), { on: "null" }) })
+const omitted: Schema<Decoded, Encoded> = schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada", { on: "null", encodingStrategy: "omit" }) })
+`;
+const SCHEMA_MISSING_KEY =
+  `const missing: Schema<Decoded, Missing> = schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada") })
+`;
+const SCHEMA_ENCODED_KEY =
+  `const encoded: Schema<Decoded, Missing> = schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada", { on: "encoded" }) })
+`;
+
+Deno.test("a null default maps a SchemaError of its callback and passes the encoding through unless it omits", () => {
+  const text = emittedText(SCHEMA_DEFAULTS_SOURCE);
+  assertStringIncludes(
+    text,
+    `Effect.map(Effect.sync(() => (() =>
+    "Ada")()), Option.some); }), encode: SchemaGetter.passthrough() })))(text).ast),`,
+  );
+  assertStringIncludes(
+    text,
+    `Effect.map(Effect.mapError(Effect.suspend(() => (() =>
+    Schema.decodeUnknownEffect(text)("x"))()), ($t0) => $t0.issue), Option.some); }), encode: SchemaGetter.passthrough() })))(text).ast),`,
+  );
+  assertStringIncludes(
+    text,
+    `Effect.map(Effect.sync(() => (() =>
+    "Ada")()), Option.some); }), encode: SchemaGetter.omit() })))(text).ast),`,
+  );
+});
+
+Deno.test("a missing-key default uses the type-key Schema default", () => {
+  assertStringIncludes(
+    emittedText(SCHEMA_DEFAULTS_SOURCE + SCHEMA_MISSING_KEY),
+    `(text.pipe(Schema.withDecodingDefaultTypeKey(Effect.sync(() => (() =>
+    "Ada")()))).ast),`,
+  );
+});
+
+Deno.test("an encoded-key default uses the key Schema default", () => {
+  assertStringIncludes(
+    emittedText(SCHEMA_DEFAULTS_SOURCE + SCHEMA_ENCODED_KEY),
+    `(text.pipe(Schema.withDecodingDefaultKey(Effect.sync(() => (() =>
+    "Ada")()))).ast),`,
+  );
+});
+
+Deno.test("schemaDecode and schemaEncode adapt their input to the encoded and the decoded type", () => {
+  const text = emittedText(`type Text = string
+type Proto = { __proto__: Text }
+const text: Schema<Text> = schema()
+const proto: Schema<Proto> = schemaStruct({ __proto__: text })
+const wire: Schema<Text, Proto> = schemaTransform(
+  proto,
+  text,
+  (value: Proto): Option<Text> => Some(value.__proto__),
+  (value: Text): Option<Proto> => Some({ __proto__: value })
+)
+const model: Schema<Proto, Text> = schemaTransform(
+  text,
+  proto,
+  (value: Text): Option<Proto> => Some({ __proto__: value }),
+  (value: Proto): Option<Text> => Some(value.__proto__)
+)
+export const dec = (input: unknown): Text fails SchemaError => schemaDecode(wire, input)
+export const enc = (input: Text): Proto fails SchemaError => schemaEncode(wire, input)
+export const dec2 = (input: unknown): Proto fails SchemaError => schemaDecode(model, input)
+export const enc2 = (input: Proto): Text fails SchemaError => schemaEncode(model, input)
+`);
+  assertStringIncludes(
+    text,
+    `Schema.decodeUnknownEffect(wire)($fields(input));`,
+  );
+  assertStringIncludes(text, `Schema.encodeEffect(wire)(input);`);
+  assertStringIncludes(text, `Schema.decodeUnknownEffect(model)(input);`);
+  assertStringIncludes(
+    text,
+    `Schema.encodeEffect(model)($record<Proto>(input, $fields));`,
+  );
+});
+
+Deno.test("a schema type states the optionality of the decoded and encoded keys", () => {
+  const text = emittedText(`type Text = string
+type Exact = SchemaOptional<Text>
+type EncodedOnly = SchemaEncodedOptional<Option<Text>, Text>
+type DecodedOnly = SchemaDecodedOptional<Text>
+`);
+  assertStringIncludes(
+    text,
+    `type Exact = (Schema.Codec<
+  Text,
+  Text,
+  never,
+  never
+> & { readonly "~type.make.in": Text; readonly "~type.optionality": "optional"; readonly "~encoded.optionality": "optional"; readonly "~type.constructor.default": "no-default" });`,
+  );
+  assertStringIncludes(
+    text,
+    `type EncodedOnly = (Schema.Codec<
+  Option.Option<Text>,
+  Text,
+  never,
+  never
+> & { readonly "~type.make.in": Option.Option<Text>; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "optional"; readonly "~type.constructor.default": "no-default" });`,
+  );
+  assertStringIncludes(
+    text,
+    `type DecodedOnly = (Schema.Codec<
+  Text,
+  Text,
+  never,
+  never
+> & { readonly "~type.make.in": Text; readonly "~type.optionality": "optional"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "no-default" });`,
+  );
+});
+
+Deno.test("hasSchemaMetadata emits metadata for make-input-only and default-only schemas, and omits it for plain schemas", () => {
+  const text = emittedText(`type Text = string
+type Row = { name: Text }
+type RowInput = { name?: Text }
+type Plain = Schema<Text>
+type MakeOnly = Schema<Row, Row, never, never, RowInput>
+type DefaultOnly = SchemaConstructorDefault<Text>
+`);
+  assertStringIncludes(
+    text,
+    "type Plain = Schema.Codec<Text, Text, never, never>;",
+  );
+  assertStringIncludes(
+    text,
+    `type MakeOnly = (Schema.Codec<
+  Row,
+  Row,
+  never,
+  never
+> & { readonly "~type.make.in": RowInput; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "no-default" });`,
+  );
+  assertStringIncludes(
+    text,
+    `type DefaultOnly = (Schema.Codec<
+  Text,
+  Text,
+  never,
+  never
+> & { readonly "~type.make.in": Text; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "with-default" });`,
+  );
+});
+
+Deno.test("an error record with __proto__ uses the safe record helper", () => {
+  const text = emittedModuleText(loweredModule(`type Text = string
+export error Stop = { __proto__: { value: Text } }
+export const stop = (): Stop => Stop({ __proto__: { value: "p" } })
+`));
+
+  assertStringIncludes(
+    text,
+    `new Stop(
+    $record<{ readonly __proto__: { readonly value: Text } }>({
+      ["__proto__"]: { value: "p" },
+    }),
+  )`,
+  );
+});
+
+Deno.test("schemaDefaultKey on null emits the null-default path", () => {
+  const text = emittedModuleText(loweredModule(`type Text = string
+const text: Schema<Text> = schema()
+const value = schemaDefaultKey(text, (): Text => "Ada", { on: "null" })
+`));
+
+  assertStringIncludes(
+    text,
+    "Schema.optionalKey(Schema.NullOr($t1)).pipe(Schema.decodeTo(Schema.toType($t1), { decode: SchemaGetter.transformOptionalEffect",
+  );
+});
+
+Deno.test("with-resource rejects a forged nonclosure use callback", () => {
+  const ir = loweredModule(`type Int = int
+export const run = (): Int =>
+  using (resource = ({ close: () => {} })) { 1 } finally { resource.close() }
+`);
+  const run = ir.declarations.find((declaration) => declaration.name === "run");
+  assert(run?.kind === "function" && run.body.kind === "with-resource");
+  Object.assign(run.body, { use: run.body.use.body });
+
+  assertEquals(emitModule(ir, NO_EMIT_CONFIG), {
+    ok: false,
+    error: {
+      tag: "internal",
+      module: "m",
+      message: "with-resource requires three closures",
+    },
+  });
+});
+
+Deno.test("a forged host schema field emits no field adapter", () => {
+  const files = {
+    "effektive.json": JSON.stringify({
+      host: { p: { interface: "./host.effi", module: "./adapter.ts" } },
+    }),
+    "host.effi": [
+      "export type Row = { count: int }",
+      "export type Empty = { reason: string }",
+      "export type Outcome = Row | Empty",
+      "export service Rows { get(): Row }",
+      "export provider RowsLive provides Rows",
+      "",
+    ].join("\n"),
+    "main.eff": [
+      'import { Row, Rows, RowsLive } from "host:p"',
+      "export const load = (): Row => provide(RowsLive, () => Rows.get())",
+      "",
+    ].join("\n"),
+  };
+  const checked = checkProject(memoryHost(files), "", ["main.eff"]);
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(checked.value.diagnostics, []);
+  const lowered = lowerProject(checked.value).get("main");
+  assert(lowered?.ok, JSON.stringify(lowered));
+  const row = lowered.value.imports.flatMap((imported) => imported.types).find(
+    (declaration) => declaration.name === "Row",
+  );
+  assert(
+    row?.kind === "type" && row.definition.kind === "nominal" &&
+      row.definition.base.kind === "record",
+  );
+  const integer: Type = { kind: "primitive", name: "int" };
+  const schema: Type = {
+    kind: "schema",
+    decoded: integer,
+    encoded: integer,
+    decodeRequirements: [],
+    encodeRequirements: [],
+  };
+  Object.assign(row.definition.base.fields[0], { type: schema });
+
+  const text = emittedModuleText(lowered.value, {
+    config: checked.value.analysis.project.config,
+  });
+  assertStringIncludes(
+    text,
+    'const RowsLive$get = $hostCheck(Row, "Rows.get");',
+  );
+  assertEquals(text.includes("function $fields"), false);
+});
+
+function emitValidated(source: string): string {
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", "m.eff": source }),
+    "",
+    ["m.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  const lowered = assertValidProject(checked.value);
+  const emitted = emitProject(lowered, {
+    config: checked.value.analysis.project.config,
+  });
+  const module = emitted.get("m");
+  assert(module !== undefined && module.ok, JSON.stringify(module));
+  return module.value.text;
+}
+
+function emitValidatedProject(
+  files: Readonly<Record<string, string>>,
+  entry: string,
+  moduleName: string,
+): string {
+  const checked = checkProject(memoryHost(files), "", [entry]);
+  assert(checked.ok, JSON.stringify(checked));
+  const lowered = assertValidProject(checked.value);
+  const emitted = emitProject(lowered, {
+    config: checked.value.analysis.project.config,
+  });
+  const module = emitted.get(moduleName);
+  assert(module !== undefined && module.ok, JSON.stringify(module));
+  return module.value.text;
+}
+
+const LIFT_HEAD = `type Int = int
+type Text = string
+service Clock { tick(n: Int): Int }
+type PureFn = pure () => Int
+type EffFn = () => Int with Clock.tick
+const pureFn = (): Int => 1
+const effFn = (): Int with Clock.tick => Clock.tick(0)
+const makePure = (): PureFn => pureFn
+const getPureEff = (): PureFn with Clock.tick => { Clock.tick(1); pureFn }
+const nextFn = (_: EffFn): PureFn => pureFn
+const nextFnEff = (_: EffFn): PureFn with Clock.tick => { Clock.tick(2); pureFn }
+const getNextFn = (): (pure (f: EffFn) => PureFn) with Clock.tick => {
+  Clock.tick(3)
+  (_) => pureFn
+}
+`;
+
+Deno.test("B6.1: setRef lifts pure functions, closures, calls, and effectful producers", () => {
+  const output = emitValidated(
+    `${LIFT_HEAD}
+export const refName = (): void => {
+  const r = makeRef(effFn)
+  setRef(r, pureFn)
+}
+export const refClosure = (): void => {
+  const r = makeRef(effFn)
+  setRef(r, () => 2)
+}
+export const refCall = (): void => {
+  const r = makeRef(effFn)
+  setRef(r, makePure())
+}
+export const refEff = (): void with Clock.tick => {
+  const r = makeRef(effFn)
+  setRef(r, getPureEff())
+}
+`,
+  );
+  assertStringIncludes(
+    output,
+    "SynchronizedRef.set(r, () => Effect.succeed(pureFn()))",
+  );
+  assertStringIncludes(
+    output,
+    "SynchronizedRef.set(r, () => Effect.succeed(2))",
+  );
+  assertStringIncludes(
+    output,
+    "(($t0) => () => Effect.succeed($t0()))(makePure())",
+  );
+  assertStringIncludes(
+    output,
+    "(($t1) => () =>\n        Effect.succeed($t1()))(yield* getPureEff())",
+  );
+});
+
+Deno.test("B6.2: updateRef lifts pure function results from closures and function values", () => {
+  const output = emitValidated(
+    `${LIFT_HEAD}
+export const updClosure = (): void => {
+  const r = makeRef(effFn)
+  updateRef(r, (_) => pureFn)
+}
+export const updBlock = (): void => {
+  const r = makeRef(effFn)
+  updateRef(r, (_) => { const n: Int = 2; () => n })
+}
+export const updEffClosure = (): void with Clock.tick => {
+  const r = makeRef(effFn)
+  updateRef(r, (_) => { Clock.tick(4); pureFn })
+}
+export const updNamed = (): void => {
+  const r = makeRef(effFn)
+  updateRef(r, nextFn)
+}
+export const updNamedEff = (): void with Clock.tick => {
+  const r = makeRef(effFn)
+  updateRef(r, nextFnEff)
+}
+export const updProducer = (): void with Clock.tick => {
+  const r = makeRef(effFn)
+  updateRef(r, getNextFn())
+}
+`,
+  );
+  assertStringIncludes(
+    output,
+    "(_: () => Effect.Effect<Int, never, Clock>) => () =>\n        Effect.succeed(pureFn())",
+  );
+  assertStringIncludes(
+    output,
+    "return () => Effect.succeed(n);",
+  );
+  assertStringIncludes(
+    output,
+    "return () => Effect.succeed(pureFn());",
+  );
+  assertStringIncludes(
+    output,
+    "const $t1 = nextFn($t0);\n      return () => Effect.succeed($t1());",
+  );
+  assertStringIncludes(
+    output,
+    "return Effect.map(nextFnEff($t0), ($t1) => () => Effect.succeed($t1()));",
+  );
+  assertStringIncludes(
+    output,
+    "const $t3 = $t1($t2);\n          return () => Effect.succeed($t3());",
+  );
+});
+
+Deno.test("B6.3: fold lifts a pure initial value to an effect function accumulator", () => {
+  const output = emitValidated(
+    `${LIFT_HEAD}
+export const pureFold = (): EffFn => fold([effFn], pureFn, (acc, _) => effFn)
+export const effFold = (): EffFn with Clock.tick =>
+  fold([effFn], pureFn, (acc, _) => { Clock.tick(1); effFn })
+`,
+  );
+  assertStringIncludes(
+    output,
+    "[effFn].reduce<EffFn>((acc, _) => effFn, () => Effect.succeed(pureFn()))",
+  );
+  assertStringIncludes(
+    output,
+    "Effect.reduce([effFn], () => () => Effect.succeed(pureFn()),",
+  );
+});
+
+Deno.test("B6.4: fold lifts a pure callback return value to an effect function accumulator", () => {
+  const annotated = emitValidated(
+    `${LIFT_HEAD}
+export const foldAnn = (): EffFn =>
+  fold([effFn], effFn, (acc, _): EffFn => pureFn)
+export const foldEffAnn = (): EffFn with Clock.tick =>
+  fold([effFn], effFn, (acc, _): EffFn => { Clock.tick(1); pureFn })
+`,
+  );
+  assertStringIncludes(
+    annotated,
+    "[effFn].reduce<EffFn>((acc, _) => () => Effect.succeed(pureFn()), effFn)",
+  );
+  assertStringIncludes(
+    annotated,
+    "return () => Effect.succeed(pureFn());",
+  );
+
+  const unannotated = emitValidated(
+    `${LIFT_HEAD}
+const stepFn = (_acc: EffFn, _x: EffFn): pure () => Int => pureFn
+export const foldUnann = (): EffFn =>
+  fold([effFn], effFn, (acc, _) => pureFn)
+export const foldEffUnann = (): EffFn with Clock.tick =>
+  fold([effFn], effFn, (acc, _) => { Clock.tick(1); pureFn })
+export const foldNamed = (): EffFn =>
+  fold([effFn], effFn, stepFn)
+`,
+  );
+  assertStringIncludes(
+    unannotated,
+    "[effFn].reduce<EffFn>((acc, _) => () => Effect.succeed(pureFn()), effFn)",
+  );
+  assertStringIncludes(
+    unannotated,
+    "return () => Effect.succeed(pureFn());",
+  );
+  assertStringIncludes(
+    unannotated,
+    "const $t2 = stepFn($t0, $t1);\n      return () => Effect.succeed($t2());",
+  );
+});
+
+Deno.test("B6.5: unfold lifts a pure next-state function in the step tuple", () => {
+  const output = emitValidated(
+    `${LIFT_HEAD}
+type ParamPure = pure (n: Int) => Int
+type ParamEff = (n: Int) => Int with Clock.tick
+const paramPure = (n: Int): Int => n + 1
+const paramEff = (n: Int): Int with Clock.tick => Clock.tick(n)
+
+export const stream0 = (): Stream<Int> => unfold(effFn, (s) => {
+  const p: [Int, PureFn] = [1, pureFn]
+  Some(p)
+})
+export const streamParam = (): Stream<Int, never, Clock.tick> => unfold(paramEff, (s) => {
+  const x = s(1)
+  const p: [Int, ParamPure] = [x, paramPure]
+  Some(p)
+})
+export const streamUnlifted = (): Stream<Int> => unfold(0, (n) => {
+  const p: [Int, Int] = [n, n + 1]
+  Some(p)
+})
+`,
+  );
+  assertStringIncludes(
+    output,
+    "Option.map(\n              $t1,\n              ($t2) => [$t2[0], () => Effect.succeed($t2[1]())] as const,",
+  );
+  assertStringIncludes(
+    output,
+    "[$t2[0], ($t3: Int) => Effect.succeed($t2[1]($t3))] as const,",
+  );
+  assertStringIncludes(output, "Option.getOrUndefined,\n      ),");
+});
+
+Deno.test("B7: fold hoists non-trivial operands in source order and keeps trivial folds inline", () => {
+  const output = emitValidated(
+    `type Int = int
+type Text = string
+service Log { log(msg: Text): void }
+const getXs = (): Int[] with Log.log => { Log.log("xs"); [1, 2] }
+const getInit = (): Int with Log.log => { Log.log("init"); 0 }
+const getStep = (): (pure (acc: Int, x: Int) => Int) with Log.log => {
+  Log.log("step")
+  (acc, x) => acc + x
+}
+const makeStep = (): pure (acc: Int, x: Int) => Int => (acc, x) => acc + x
+
+export const effOrder = (xs: Int[]): Int with Log.log =>
+  fold(xs, getInit(), getStep())
+export const effAllThree = (): Int with Log.log =>
+  fold(getXs(), getInit(), getStep())
+export const pureOrder = (xs: Int[]): Int =>
+  fold(xs, div(10, 2), makeStep())
+export const trivialInline = (xs: Int[]): Int =>
+  fold(xs, 0, (acc, x) => acc + x)
+`,
+  );
+  assertStringIncludes(
+    output,
+    "const $t0: Int = yield* getInit();\n      const $t1: (a: Int, b: Int) => Int = yield* getStep();\n      return xs.reduce<Int>($t1, $t0);",
+  );
+  assertStringIncludes(
+    output,
+    "const $t0: ReadonlyArray<Int> = yield* getXs();\n      const $t1: Int = yield* getInit();\n      const $t2: (a: Int, b: Int) => Int = yield* getStep();\n      return $t0.reduce<Int>($t2, $t1);",
+  );
+  assertStringIncludes(
+    output,
+    "(() => {\n    const $t0: Int = $div(10, 2);\n    const $t1: (a: Int, b: Int) => Int = makeStep();\n    return xs.reduce<Int>($t1, $t0);\n  })()",
+  );
+  assertStringIncludes(
+    output,
+    "export const trivialInline = (xs: ReadonlyArray<Int>): Int =>\n  xs.reduce<Int>((acc, x) => $int(acc + x), 0);",
+  );
+});
+
+Deno.test("B8: checked entry adapts prototype-sensitive parameters and leaves plain entries untouched", () => {
+  const sensitive = emitValidated(
+    `type Text = string
+type HasToString = { toString?: Text }
+const readOpt = (r: HasToString): Option<Text> => r.toString
+export const readEntry = (input): Option<Text> fails SchemaError => readOpt(input)
+`,
+  );
+  assertStringIncludes(sensitive, "function $fields(value: unknown): unknown");
+  assertStringIncludes(
+    sensitive,
+    `Schema.decodeUnknownEffect(Schema.toType(HasToString), {
+      onExcessProperty: "error",
+    })($fields(input))`,
+  );
+
+  const plain = emitValidated(
+    `type Int = int
+const consume = (n: Int): Int => n
+export const plainEntry = (input): Int fails SchemaError => consume(input.amount)
+`,
+  );
+  assert(!plain.includes("$fields"), "plain entry should not emit $fields");
+  assert(!plain.includes("$record"), "plain entry should not emit $record");
+});
+
+Deno.test("B21: Duration / int uses $div and $int normalizes -0", () => {
+  const output = emitValidated(
+    `type Int = int
+type Num = number
+export const split = (d: Duration, n: Int): Duration => d / n
+export const ratio = (a: Duration, b: Duration): Num => a / b
+export const mul = (a: Int, b: Int): Int => a * b
+`,
+  );
+  assertStringIncludes(
+    output,
+    'const $int = (value: number): number => {\n  if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");\n  return value + 0;\n};',
+  );
+  assertStringIncludes(
+    output,
+    'const $div = (left: number, right: number): number => {\n  if (right === 0) throw new RangeError("division by zero");\n  return Number(BigInt(left) / BigInt(right));\n};',
+  );
+  assertStringIncludes(
+    output,
+    "export const split = (d: number, n: Int): number => $div(d, n);",
+  );
+  assertStringIncludes(
+    output,
+    "export const ratio = (a: number, b: number): Num => a / b;",
+  );
+  assert(
+    !output.includes("Math.trunc"),
+    "Duration / int should not emit Math.trunc",
+  );
+});
+
+Deno.test("PRU4.1: shorthand record and update fields lift pure local functions", () => {
+  const output = emitValidated(
+    `type Int = int
+service Clock { tick(n: Int): Int }
+type Handler = { run: () => Int with Clock.tick }
+type ParamHandler = { run: (n: Int) => Int with Clock.tick }
+
+export const fromShorthand = (run: pure () => Int): Handler => ({ run })
+export const fromExplicit = (run: pure () => Int): Handler => ({ run: run })
+export const fromLocal = (): Handler => {
+  const run = (): Int => 1
+  ({ run })
+}
+export const fromUpdate = (h: Handler, run: pure () => Int): Handler => ({ ...h, run })
+export const fromParam = (run: pure (n: Int) => Int): ParamHandler => ({ run })
+export const alreadyEffect = (run: () => Int with Clock.tick): Handler => ({ run })
+`,
+  );
+  assertStringIncludes(
+    output,
+    "export const fromShorthand = (run: () => Int): Handler => ({\n  run: () => Effect.succeed(run()),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "export const fromExplicit = (run: () => Int): Handler => ({\n  run: () => Effect.succeed(run()),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "return { run: () => Effect.succeed(run()) };",
+  );
+  assertStringIncludes(
+    output,
+    "export const fromUpdate = (h: Handler, run: () => Int): Handler => ({\n  ...h,\n  run: () => Effect.succeed(run()),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "export const fromParam = (run: (a: Int) => Int): ParamHandler => ({\n  run: ($t0: Int) => Effect.succeed(run($t0)),\n});",
+  );
+  assertStringIncludes(
+    output,
+    "export const alreadyEffect = (\n  run: () => Effect.Effect<Int, never, Clock>,\n): Handler => ({ run });",
+  );
+});
+
+Deno.test("PRU4.2: host providers returning tagged data paired with Instant or Duration emit $hostCheck", () => {
+  const output = emitValidatedProject(
+    {
+      "effektive.json": JSON.stringify({
+        host: { feed: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `export type Text = string
+export type Ev = { label: Text }
+export type Other = { label: Text }
+export type EventUnion = Ev | Other
+export service Feed {
+  atInstant(): { ev: Ev, at: Instant }
+  withDuration(): { ev: Ev, d: Duration }
+}
+export provider FeedLive provides Feed
+`,
+      "main.eff": `import { Ev, Feed, FeedLive } from "host:feed"
+export const getAt = (): { ev: Ev, at: Instant } =>
+  provide(FeedLive, () => Feed.atInstant())
+export const getDur = (): { ev: Ev, d: Duration } =>
+  provide(FeedLive, () => Feed.withDuration())
+`,
+    },
+    "main.eff",
+    "main",
+  );
+  assertStringIncludes(output, "const $hostCheck = ");
+  assertStringIncludes(
+    output,
+    'const FeedLive$atInstant = $hostCheck(\n  Schema.Struct({ ev: Ev, at: $Int }),\n  "Feed.atInstant",\n);',
+  );
+  assertStringIncludes(
+    output,
+    'const FeedLive$withDuration = $hostCheck(\n  Schema.Struct({ ev: Ev, d: $Int }),\n  "Feed.withDuration",\n);',
+  );
+});
+
+Deno.test("PRU4.3: coalesce optimization skips void | null, unknown | null, and opaque nullable unions", () => {
+  const output = emitValidatedProject(
+    {
+      "effektive.json": JSON.stringify({
+        host: { h: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `export opaque type Handle
+`,
+      "main.eff": `import { Handle } from "host:h"
+type Int = int
+type Nil = null
+type Unit = void
+type AnyVal = unknown
+type VoidOrNull = void | Nil
+type UnknownOrNull = unknown | Nil
+type UnitOrNull = Unit | Nil
+type HandleOrNull = Handle | Nil
+type IntOrNull = Int | Nil
+type IntOrVoid = Int | void
+type IntOrUnknown = Int | unknown
+type IntOrUnit = Int | Unit
+
+export const matchVoid = (x: VoidOrNull): IntOrVoid =>
+  match x { null => 1, v => v }
+export const matchUnknown = (x: UnknownOrNull): IntOrUnknown =>
+  match x { null => 1, v => v }
+export const matchUnitNominal = (x: UnitOrNull): IntOrUnit =>
+  match x { null => 1, v => v }
+export const matchAnyNominal = (x: AnyVal | Nil): Int | AnyVal =>
+  match x { null => 1, v => v }
+export const matchOpaque = (x: HandleOrNull, fallback: Handle): Handle =>
+  match x { null => fallback, v => v }
+export const matchInt = (x: IntOrNull): Int =>
+  match x { null => 1, v => v }
+`,
+    },
+    "main.eff",
+    "main",
+  );
+  assertEquals(output.split("??").length - 1, 1, output);
+  assertStringIncludes(
+    output,
+    "export const matchInt = (x: IntOrNull): Int => x ?? 1;",
+  );
+  assertEquals(output.split("$t0 === null").length - 1, 5, output);
+});
+
+Deno.test("PRU4.4: fieldAdapter deduplicates emitted $fields helpers across decode, encode, and make", () => {
+  const output = emitValidated(
+    `type Text = string
+type HasToString = { toString?: Text }
+const text: Schema<Text> = schema()
+const namedSchema: Schema<HasToString> = schemaStruct({ toString: schemaOptionalKey(text) })
+const inlineSchema: Schema<{ toString?: Text }> = schemaStruct({ toString: schemaOptionalKey(text) })
+
+export const decNamed = (input: unknown): HasToString fails SchemaError =>
+  schemaDecode(namedSchema, input)
+export const encNamed = (input: HasToString): HasToString fails SchemaError =>
+  schemaEncode(namedSchema, input)
+export const makeNamed = (): HasToString fails SchemaIssue =>
+  schemaMake(namedSchema, {})
+export const decInline = (input: unknown): { toString?: Text } fails SchemaError =>
+  schemaDecode(inlineSchema, input)
+export const encInline = (input: { toString?: Text }): { toString?: Text } fails SchemaError =>
+  schemaEncode(inlineSchema, input)
+export const makeInline = (): { toString?: Text } fails SchemaIssue =>
+  schemaMake(inlineSchema, {})
+`,
+  );
+  const adapterHeaders = output.match(/function \$fields(?:\$\d+)?\(/g) ?? [];
+  assertEquals(adapterHeaders, [
+    "function $fields(",
+    "function $fields$1(",
+  ], output);
+  assertStringIncludes(
+    output,
+    "Schema.decodeUnknownEffect(namedSchema)($fields(input))",
+  );
+  assertStringIncludes(
+    output,
+    "Schema.encodeEffect(namedSchema)($record<HasToString>(input, $fields))",
+  );
+  assertStringIncludes(
+    output,
+    "Schema.decodeUnknownEffect(inlineSchema)($fields$1(input))",
+  );
+  assertStringIncludes(
+    output,
+    "Schema.encodeEffect(inlineSchema)($record<{ readonly toString?: Text }>(\n    input,\n    $fields$1,\n  ));",
+  );
+});
+
+Deno.test("emit: $sort uses Schwartzian transform with fast path for plain sort", () => {
+  const source = `type Int = int
+type Text = string
+type Ints = Int[]
+type Row = { k: Int, tag: Text }
+type Rows = Row[]
+export const plain = (xs: Ints): Ints => sort(xs)
+export const keyed = (rows: Rows): Rows => sort(rows, (r) => r.k)
+`;
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", "sort.eff": source }),
+    "",
+    ["sort.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(checked.value.diagnostics, []);
+  const lowered = lowerProject(checked.value);
+  const emitted = emitProject(lowered, {
+    config: checked.value.analysis.project.config,
+  });
+  const out = emitted.get("sort");
+  assert(out !== undefined && out.ok, JSON.stringify(out));
+  const expectedHelper =
+    `function $sort<T extends number | string>(xs: ReadonlyArray<T>): T[];
+function $sort<T, K extends number | string>(
+  xs: ReadonlyArray<T>,
+  key: (x: T) => K,
+): T[];
+function $sort<T, K extends number | string>(
+  xs: ReadonlyArray<T>,
+  key?: (x: T) => K,
+): T[] {
+  const compare = (x: K, y: K): number => {
+    if (x < y) return -1;
+    if (x > y) return 1;
+    if (x === y || (x !== x && y !== y)) return 0;
+    return x !== x ? 1 : -1;
+  };
+  if (key === undefined) {
+    return [...xs].sort(compare as unknown as (a: T, b: T) => number);
+  }
+  const pairs = xs.map((value) => [value, key(value)] as const);
+  pairs.sort((a, b) => compare(a[1], b[1]));
+  return pairs.map((pair) => pair[0]);
+}`;
+  assert(
+    out.value.text.includes(expectedHelper),
+    `emitted text did not contain expected $sort helper:\n${out.value.text}`,
   );
 });

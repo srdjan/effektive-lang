@@ -12,12 +12,23 @@ import {
   registeredCodes,
 } from "../src/core/frontend.ts";
 import { validateProject } from "../src/core/validate_project.ts";
-import type { Execution, Field, ModuleIR, Type } from "../src/core/ir.ts";
+import type { Execution, Expr, Field, ModuleIR, Type } from "../src/core/ir.ts";
 import { SCHEMA_ERROR_ID } from "../src/core/ir.ts";
 import { validateModule } from "../src/core/validate/index.ts";
+import { isSubset, minus, sortedUnique } from "../src/core/validate/sets.ts";
 import { fits, same, show, type TypeEnv } from "../src/core/validate/typing.ts";
 import { buildFixtures } from "../scripts/validate_fixtures.ts";
-import { checkModule, diskHost, EXAMPLE_ENTRIES, FIXTURES } from "./helpers.ts";
+import {
+  allExprs,
+  assertValidProject,
+  checkModule,
+  diagnosticsOf,
+  diskHost,
+  EXAMPLE_ENTRIES,
+  FIXTURES,
+  forgedModule,
+  loweredModule,
+} from "./helpers.ts";
 
 // ------------------------------------------------------------------ helpers
 
@@ -2336,4 +2347,400 @@ const run = (): Int with Jobs.open => using (job = Jobs.open()) { job.read() } f
     setAt(wrong, `declarations[${index}].body.${path}`, value);
     assert(codesOf(wrong, sources).includes(code), path);
   }
+});
+
+Deno.test("the validator widens a literal boolean Ref seed to boolean", () => {
+  assertEquals(
+    forgedModule(
+      `const update = (): void => {
+  const ref = makeRef(false)
+  setRef(ref, true)
+}
+`,
+      (ir) => {
+        const [makeRef] = allExprs(ir, "make-ref");
+        assert(makeRef !== undefined);
+        Object.assign(makeRef.value, {
+          type: { kind: "literal", value: false },
+        });
+      },
+    ),
+    [],
+  );
+});
+
+Deno.test("the validator rejects a refinement proof over an empty union", () => {
+  assertEquals(
+    forgedModule(
+      `type Int = int
+type Input = { value: Int }
+type Positive = int where n => n > 0
+const guarded = (input: Input): Positive =>
+  if (input.value > 0 && input.value < 1) { 0 } else { 1 }
+`,
+      (ir) => {
+        const input = ir.declarations[1];
+        assert(input?.kind === "type");
+        assert(input.definition.kind === "nominal");
+        Object.assign(input.definition, {
+          base: { kind: "union", members: [] },
+        });
+      },
+    ),
+    [
+      "validation/002 declarations[3].body.condition.left.left.type: expected never, recorded type:m#Int",
+      "validation/002 declarations[3].body.condition.left: the operator > does not accept operands of type never and int",
+      "validation/002 declarations[3].body.condition.right.left.type: expected never, recorded type:m#Int",
+      "validation/002 declarations[3].body.condition.right: the operator < does not accept operands of type never and int",
+      "validation/002 declarations[3].body.then.result.proofs: the proof certificate is invalid: invalid-certificate",
+    ],
+  );
+});
+
+function checkAndValidateFiles(
+  files: Readonly<Record<string, string>>,
+  entries: readonly string[] = ["main.eff"],
+): ModuleIR {
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", ...files }),
+    "",
+    entries,
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(
+    checked.value.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [],
+  );
+  assertValidProject(checked.value);
+  const name = entries[0].replace(/\.(eff|effi)$/, "");
+  const lowered = lowerProject(checked.value).get(name);
+  assert(lowered !== undefined && lowered.ok, JSON.stringify(lowered));
+  const roundTripped: ModuleIR = JSON.parse(JSON.stringify(lowered.value));
+  const sources = new Map(Object.entries(files));
+  assertEquals(validateModule(roundTripped, sources), []);
+  return roundTripped;
+}
+
+function cloneValidateIr<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function validateFnBody(ir: ModuleIR, name: string): Expr {
+  const decl = ir.declarations.find(
+    (d) => d.kind === "function" && d.name === name,
+  );
+  assert(decl !== undefined && decl.kind === "function", `missing fn ${name}`);
+  return decl.body;
+}
+
+Deno.test("PRU3-12: host interface service borrow parameter via transparent alias passes checker and validator", () => {
+  checkAndValidateFiles(
+    {
+      "effektive.json": JSON.stringify({
+        host: { h: { interface: "./h.effi", module: "./h.ts" } },
+      }),
+      "h.effi": `
+export opaque type Handle
+export type HandleAlias = Handle
+export type Text = string
+export service Files {
+  open(): Handle
+  read(borrow h: HandleAlias): Text
+  close(borrow h: HandleAlias): void
+}
+`,
+      "main.eff": `
+import { Files, Text } from "host:h"
+export const run = (): Text with Files.open | Files.read | Files.close => using (h = Files.open()) { Files.read(h) } finally { Files.close(h) }
+`,
+    },
+    ["main.eff"],
+  );
+});
+
+Deno.test("PRU3-12 validator: rejects non-boolean m.borrows entries and unfolds aliased Some type", () => {
+  const ir = cloneValidateIr(
+    checkAndValidateFiles(
+      {
+        "effektive.json": JSON.stringify({
+          host: { h: { interface: "./h.effi", module: "./h.ts" } },
+        }),
+        "h.effi": `
+export opaque type Handle
+export service Files {
+  read(borrow h: Handle): void
+}
+`,
+        "main.eff": `
+import { Files, Handle } from "host:h"
+export const use = (borrow h: Handle): void with Files.read => Files.read(h)
+`,
+      },
+      ["main.eff"],
+    ),
+  );
+  const hostImport = ir.imports.find((imp) => imp.module === "host:h");
+  assert(hostImport !== undefined);
+  Object.assign(hostImport.services[0].methods[0], {
+    borrows: [1 as unknown as boolean],
+  });
+  const findings = validateModule(ir, new Map());
+  assert(
+    findings.some((f) =>
+      f.message.includes("borrow flags must match method parameters")
+    ),
+    JSON.stringify(findings),
+  );
+
+  // Some with transparent alias Option type validates cleanly and rejects mismatched value.
+  const someSource = `
+type Int = int
+type MaybeInt = Option<Int>
+export const good = (): MaybeInt => Some(1)
+`;
+  const someIr = cloneValidateIr(loweredModule(someSource));
+  assertEquals(validateModule(someIr, new Map([["m.eff", someSource]])), []);
+  const goodBody = validateFnBody(someIr, "good");
+  assert(goodBody.kind === "some");
+  Object.assign(goodBody, {
+    type: { kind: "named", id: "type:m#MaybeInt" },
+    value: { ...goodBody.value, kind: "literal", value: "oops", type: STRING },
+  });
+  const badSomeFindings = validateModule(
+    someIr,
+    new Map([["m.eff", someSource]]),
+  );
+  assert(
+    badSomeFindings.some((f) => f.message.includes("Some value")),
+    JSON.stringify(badSomeFindings),
+  );
+
+  // sets.ts fast paths match semantics across 0, 1, and 2+ lengths.
+  assertEquals(sortedUnique([]), []);
+  assertEquals(sortedUnique(["a"]), ["a"]);
+  assertEquals(sortedUnique(["b", "a", "b"]), ["a", "b"]);
+  assertEquals(isSubset([], []), true);
+  assertEquals(isSubset(["a"], []), false);
+  assertEquals(isSubset(["a"], ["b", "a"]), true);
+  assertEquals(isSubset(["a", "a"], ["a"]), true);
+  assertEquals(isSubset(["a", "b"], ["a"]), false);
+  assertEquals(isSubset(["a", "b"], ["c", "b", "a"]), true);
+  assertEquals(minus([], ["a"]), []);
+  assertEquals(minus(["a", "b"], []), ["a", "b"]);
+  assertEquals(minus(["a", "b", "a"], ["a"]), ["b"]);
+  assertEquals(minus(["a", "b", "c"], ["a", "c"]), ["b"]);
+});
+
+Deno.test("REC2-1 validator: forged record update on a named error or alias to error is rejected", () => {
+  const source = `
+type Int = int
+error Boom = { code: Int }
+type BoomAlias = Boom
+type Box = { code: Int }
+export const f = (b: Box): Box => ({ ...b, code: 2 })
+export const useErr = (e: Boom): Boom => e
+export const useAlias = (e: BoomAlias): BoomAlias => e
+`;
+  const baseIr = checkAndValidateFiles({ "main.eff": source });
+  const sources = new Map([["main.eff", source]]);
+
+  for (
+    const [fnName, expectedType] of [
+      ["useErr", "error:main#Boom"],
+      ["useAlias", "type:main#BoomAlias"],
+    ] as const
+  ) {
+    const forged = cloneValidateIr(baseIr);
+    const updateDecl = forged.declarations.find(
+      (d) => d.kind === "function" && d.name === "f",
+    );
+    const targetDecl = forged.declarations.find(
+      (d) => d.kind === "function" && d.name === fnName,
+    );
+    assert(
+      updateDecl?.kind === "function" && updateDecl.body.kind === "update",
+    );
+    assert(
+      targetDecl?.kind === "function" && targetDecl.body.kind === "reference",
+    );
+    const errRef = cloneValidateIr(targetDecl.body);
+    const forgedUpdate: Expr = {
+      ...cloneValidateIr(updateDecl.body),
+      record: errRef,
+      type: errRef.type,
+    };
+    Object.assign(targetDecl, { body: forgedUpdate });
+    const findings = validateModule(forged, sources);
+    assert(
+      findings.some((d) =>
+        d.code === "validation/002" &&
+        d.message.includes(
+          `a record update needs a record, but the base has type ${expectedType}`,
+        )
+      ),
+      `${fnName}: ${JSON.stringify(findings)}`,
+    );
+  }
+});
+
+Deno.test("V7 & V8: makeRef and unfold match checker widening on inline literal unions and literal identities", () => {
+  checkAndValidateFiles({
+    "main.eff": `type Text = string
+type OptText = string | null
+type Box = { mode: "a" | "b" }
+type OptBox = { mode: "a" | "b" | null }
+type Tag = "a"
+type Mode = "a" | "b"
+
+export const refInlineUnion = (b: Box): Ref<Text> => makeRef(b.mode)
+export const refNullableUnion = (b: OptBox): Ref<OptText> => makeRef(b.mode)
+export const refIdentityLit = (t: Tag): Ref<Tag> => makeRef(t)
+export const refAliasUnion = (m: Mode): Ref<Mode> => makeRef(m)
+
+export const unfoldInlineUnion = (b: Box): Stream<Text> =>
+  unfold(b.mode, (s): Option<[Text, Text]> =>
+    if (s === "a") { Some([s, "b"]) } else { None }
+  )
+
+export const unfoldIdentityLit = (t: Tag): Stream<Tag> =>
+  unfold(t, (s: Tag): Option<[Tag, Tag]> =>
+    if (s === "a") { None } else { Some([s, s]) }
+  )
+
+export const unfoldAliasUnion = (m: Mode): Stream<Mode> =>
+  unfold(m, (s: Mode): Option<[Mode, Mode]> =>
+    if (s === "a") { None } else { Some([s, s]) }
+  )
+`,
+  });
+});
+
+Deno.test("V10: schemaRecursive rejects if/match/pipe around self in checker and accepts parens", () => {
+  const head = `type Int = int
+type Node = { value: Int, next?: Node }
+const intSchema: Schema<Int> = schema()
+`;
+  const withIf = diagnosticsOf(`${head}
+export const badIf: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<Node> =>
+  schemaStruct({
+    value: intSchema,
+    next: schemaOptionalKey(if (true) { self } else { self }),
+  })
+)
+`);
+  assert(
+    withIf.some((d) =>
+      d.startsWith("type-mismatch/010") &&
+      d.includes("recursive schema self")
+    ),
+    JSON.stringify(withIf),
+  );
+
+  const withMatch = diagnosticsOf(`${head}
+export const badMatch: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<Node> =>
+  schemaStruct({
+    value: intSchema,
+    next: schemaOptionalKey(match true { true => self, false => self }),
+  })
+)
+`);
+  assert(
+    withMatch.some((d) =>
+      d.startsWith("type-mismatch/010") &&
+      d.includes("recursive schema self")
+    ),
+    JSON.stringify(withMatch),
+  );
+
+  const withPipe = diagnosticsOf(`${head}
+export const badPipe: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<Node> =>
+  schemaStruct({
+    value: intSchema,
+    next: self |> schemaOptionalKey,
+  })
+)
+`);
+  assert(
+    withPipe.some((d) =>
+      d.startsWith("type-mismatch/010") &&
+      d.includes("recursive schema self")
+    ),
+    JSON.stringify(withPipe),
+  );
+
+  // Parentheses around self or around the body remain accepted in both checker and validator.
+  checkAndValidateFiles({
+    "main.eff": `${head}
+export const okParens: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<Node> =>
+  (schemaStruct({
+    value: intSchema,
+    next: schemaOptionalKey((self)),
+  }))
+)
+`,
+  });
+});
+
+Deno.test("B6.4: unannotated and named fold callbacks lifting PureFn to EffFn pass validation", () => {
+  checkAndValidateFiles({
+    "main.eff": `type Int = int
+service Clock {
+  tick(n: Int): Int
+}
+
+type EffFn = () => Int with Clock.tick
+
+const pureFn = (): Int => 1
+const effFn = (): Int with Clock.tick => Clock.tick(0)
+const stepFn = (_acc: EffFn, _x: EffFn): pure () => Int => pureFn
+
+export const foldUnann = (): EffFn =>
+  fold([effFn], effFn, (acc, _) => pureFn)
+
+export const foldEffUnann = (): EffFn with Clock.tick =>
+  fold([effFn], effFn, (acc, _) => { Clock.tick(1); pureFn })
+
+export const foldNamed = (): EffFn =>
+  fold([effFn], effFn, stepFn)
+`,
+  });
+});
+
+Deno.test("B6.4 validator: forged fold callback with incompatible return type is still rejected", () => {
+  const source = `type Int = int
+type PureFn = pure () => Int
+type EffFn = () => Int
+const pureFn: PureFn = () => 1
+const effFn: EffFn = () => 1
+export const f = (): EffFn => fold([effFn], effFn, (acc, _) => pureFn)
+`;
+  const forged = cloneValidateIr(loweredModule(source));
+  const body = validateFnBody(forged, "f");
+  assert(body.kind === "call");
+  const cb = body.arguments[2];
+  assert(cb.kind === "closure");
+  assert(cb.type.kind === "function");
+  Object.assign(cb, {
+    body: {
+      kind: "literal",
+      value: 42,
+      type: { kind: "primitive", name: "int" },
+      execution: "pure",
+      effects: { failures: [], requirements: [] },
+      span: cb.body.span,
+    },
+    type: {
+      ...cb.type,
+      result: { kind: "primitive", name: "int" },
+    },
+  });
+  const msgs = validateModule(forged, new Map([["m.eff", source]])).map(
+    (d) => `${d.code} ${d.message}`,
+  );
+  assert(
+    msgs.some((m) =>
+      m.startsWith("validation/002") && m.includes("does not fit the parameter")
+    ),
+    JSON.stringify(msgs),
+  );
 });

@@ -700,3 +700,25 @@ Deno.test("parseArgs reads a lone dash as the root", () => {
     value: { kind: "check", root: "-", fix: false },
   });
 });
+
+Deno.test("H5: build --tsc succeeds without invoking deno check on an empty project", async () => {
+  const m = memoryIo({
+    [`${ROOT}/effektive.json`]: "{}",
+  });
+  const code = await main(["build", ROOT, "--tsc"], m.io);
+  assertEquals(code, 0);
+  assertEquals(m.checks.length, 0);
+  assertEquals(m.out.join(""), "");
+  assertEquals(m.err.join(""), "0 modules, 0 diagnostics\n");
+});
+
+Deno.test("H5: build --tsc succeeds without invoking deno check when all modules are owned by nested projects", async () => {
+  const m = memoryIo({
+    [`${ROOT}/effektive.json`]: "{}",
+    [`${ROOT}/inner/effektive.json`]: "{}",
+    [`${ROOT}/inner/m.eff`]: "type I = int\nexport const m: I = 1\n",
+  });
+  const code = await main(["build", ROOT, "--tsc"], m.io);
+  assertEquals(code, 0);
+  assertEquals(m.checks.length, 0);
+});

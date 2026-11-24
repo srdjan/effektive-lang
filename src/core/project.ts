@@ -30,6 +30,7 @@ import {
   importAllowed,
   type ProjectConfig,
   readConfig,
+  validModuleSegment,
 } from "./project_config.ts";
 import type { SyntaxTree } from "./syntax.ts";
 import { compareText } from "./util.ts";
@@ -141,14 +142,7 @@ type LoadFailure =
  * emitted error tags, so a name may not contain `#` or other special characters.
  */
 function isModuleName(name: string): boolean {
-  for (const character of name) {
-    const allowed = character >= "A" && character <= "Z" ||
-      character >= "a" && character <= "z" ||
-      character >= "0" && character <= "9" ||
-      "_./-".includes(character);
-    if (!allowed) return false;
-  }
-  return name.length > 0;
+  return name.split("/").every(validModuleSegment);
 }
 
 function emptySpan(source: string): Span {

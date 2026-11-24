@@ -93,9 +93,19 @@ function unique(values: readonly LiteralValue[]): LiteralValue[] {
   return [...setFrom(values)];
 }
 
-function isNull(table: TypeTable, ref: TypeRef): boolean {
+export function isNull(table: TypeTable, ref: TypeRef): boolean {
   const node = table.node(table.unfold(ref));
   return node.kind === "literal" && node.value === null;
+}
+
+export function isIntegerType(table: TypeTable, ref: TypeRef): boolean {
+  return flattenMembers(table, ref).every((member) => {
+    const node = table.node(member);
+    return node.kind === "primitive"
+      ? node.name === "int"
+      : node.kind === "literal" && typeof node.value === "number" &&
+        Number.isSafeInteger(node.value);
+  });
 }
 
 /**

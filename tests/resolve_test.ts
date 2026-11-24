@@ -11,7 +11,13 @@ import {
   walk,
 } from "../src/core/syntax.ts";
 import { type Target, targetText } from "../src/core/resolve.ts";
-import { diskHost, listEffFiles } from "./helpers.ts";
+import {
+  checkModule,
+  diagnosticsOf,
+  diskHost,
+  listEffFiles,
+  loweredModule,
+} from "./helpers.ts";
 
 function analyzeDisk(root: string, entries: readonly string[]): Analysis {
   const result = analyzeProject(diskHost(), root, entries, undefined);
@@ -568,4 +574,158 @@ Deno.test("locals holds the span of the name that binds a parameter and a block 
     end: text.indexOf("total") + 5,
   });
   assertEquals(locals.size, 2);
+});
+
+function analyzeInMemory(files: Record<string, string>): Analysis {
+  const result = analyzeProject(
+    memoryHost({ "effektive.json": "{}", ...files }),
+    "",
+    ["m.eff"],
+    undefined,
+  );
+  assert(result.ok, JSON.stringify(result));
+  return result.value;
+}
+
+function analyzeSingleService(text: string): Analysis {
+  return analyzeInMemory({
+    "m.eff": `type Int = int\nservice First { one(): Int }\n${text}`,
+  });
+}
+
+function analysisMessages(analysis: Analysis): string[] {
+  return analysis.diagnostics.map((d) => `${d.code} ${d.message}`);
+}
+
+function nameExprTargets(analysis: Analysis, text: string): string[] {
+  const tree = analysis.project.modules.get("m")!.tree;
+  const table = analysis.resolutions.get("m")!.targets;
+  const found: NodeId[] = [];
+  walk(tree, tree.root, (n) => {
+    if (kindOf(tree, n) === SyntaxKind.NameExpr && nodeText(tree, n) === text) {
+      found.push(n);
+    }
+  });
+  return found.map((n) => {
+    const target = table.get(n);
+    return target === undefined ? "none" : targetText(target);
+  });
+}
+
+Deno.test("a service name passed to a user function is a value error", () => {
+  const analysis = analyzeSingleService(
+    "const f = (x: Int): Int => x\nconst a = f(First)\n",
+  );
+  assertEquals(analysisMessages(analysis), [
+    "unknown-name/004 `First` is a service, not a value",
+  ]);
+  assertEquals(nameExprTargets(analysis, "First"), ["unresolved:First"]);
+});
+
+Deno.test("a service name passed to a method call is a value error", () => {
+  const analysis = analyzeSingleService(
+    "const f = (x: Int): Int => x\nconst a = f.g(First)\n",
+  );
+  assertEquals(analysisMessages(analysis), [
+    "unknown-name/004 `First` is a service, not a value",
+  ]);
+});
+
+Deno.test("a service name as the first argument of layer resolves to the service", () => {
+  const analysis = analyzeSingleService(
+    "const a = layer(First, () => ({ one: () => 1 }))\n",
+  );
+  assertEquals(analysisMessages(analysis), []);
+  assertEquals(nameExprTargets(analysis, "First"), ["service:m#First"]);
+});
+
+Deno.test("a non-name first argument of layer still resolves its names", () => {
+  const analysis = analyzeSingleService(
+    "const a = layer(nope.x, () => ({ one: () => 1 }))\n",
+  );
+  assertEquals(analysisMessages(analysis), [
+    "unknown-name/001 unknown name `nope`",
+  ]);
+});
+
+Deno.test("a service member access without a method name reports only the syntax error", () => {
+  const analysis = analyzeSingleService("const a = First.\n");
+  assertEquals(analysisMessages(analysis), [
+    "syntax/008 expected a name, found end of line",
+  ]);
+});
+
+Deno.test("provides with a method name checks the method", () => {
+  const analysis = analyzeInMemory({
+    "effektive.json":
+      '{"host": {"h": {"interface": "./h.effi", "module": "./h.ts"}}}',
+    "m.eff": 'import { P } from "host:h"\nconst x = (): int => 1\n',
+    "h.effi":
+      'import { S } from "./s.eff"\nexport provider P provides S | S.nope\n',
+    "s.eff": "export service S { get(): int }\n",
+  });
+  assertEquals(analysisMessages(analysis), [
+    "declaration/003 a provider provides whole services; a method name is not allowed here",
+    "unknown-name/003 service `S` has no method named `nope`",
+  ]);
+});
+
+Deno.test("a constructor pattern with no binding name adds no stray target", () => {
+  const analysis = analyzeSingleService(
+    "const f = (x: Option<Int>): Int =>\n  match x {\n    Some() => 1\n    None => 2\n  }\n",
+  );
+  assertEquals(analysisMessages(analysis), [
+    "syntax/008 expected a name, found `)`",
+    "syntax/008 expected `,`, found `None`",
+  ]);
+  const locals = [...analysis.resolutions.get("m")!.targets.values()].filter((
+    t,
+  ) => t.kind === "local");
+  assertEquals(locals.map(targetText), ["local:m#f/x", "local:m#f/x"]);
+});
+
+Deno.test("B20: finally and using share binder scopes appropriately", () => {
+  const codesOf = (source: string) =>
+    checkModule(source).diagnostics.map((d) => d.code);
+  const header = `type Int = int
+service Logger { log(): void }
+service Jobs { open(): { read: () => Int, close: () => void } }
+`;
+
+  assertEquals(
+    codesOf(
+      `${header}const f = (): Int with Logger.log => try { 1 } finally (o) { const o = 2; Logger.log() }\n`,
+    ),
+    ["declaration/001"],
+  );
+  assertEquals(
+    codesOf(
+      `${header}const f = (): Int with Jobs.open => using (r = Jobs.open()) { const r = 2; 1 } finally { r.close() }\n`,
+    ),
+    ["declaration/001"],
+  );
+  assertEquals(
+    codesOf(
+      `${header}const f = (): Int with Jobs.open | Logger.log => using (r = Jobs.open()) { r.read() } finally (r) { Logger.log() }\n`,
+    ),
+    ["declaration/001"],
+  );
+  assertEquals(
+    codesOf(
+      `${header}const f = (): Int with Jobs.open | Logger.log => using (r = Jobs.open()) { r.read() } finally (o) { const r = 1; const o = 2; Logger.log() }\n`,
+    ),
+    ["declaration/001", "declaration/001"],
+  );
+
+  const independent = `${header}export const f = (): Int with Jobs.open =>
+  using (r = Jobs.open()) {
+    const x = r.read()
+    x
+  } finally (o) {
+    const x = 2
+    r.close()
+  }
+`;
+  assertEquals(diagnosticsOf(independent), []);
+  loweredModule(independent);
 });

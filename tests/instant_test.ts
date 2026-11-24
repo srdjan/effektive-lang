@@ -4,6 +4,11 @@
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import {
+  checkProject,
+  lowerProject,
+  memoryHost,
+} from "../src/core/frontend.ts";
+import {
   DURATION_ID,
   type Expr,
   INSTANT_ID,
@@ -12,6 +17,7 @@ import {
 import { validateModule } from "../src/core/validate/index.ts";
 import {
   allExprs,
+  assertValidProject,
   diagnosticsOf,
   emitFiles,
   loweredModule,
@@ -327,5 +333,76 @@ export const d = (x: Duration): Duration => x
         "the operator === does not accept operands of type Instant and Duration"
     ),
     JSON.stringify(found),
+  );
+});
+
+Deno.test("B12.3: Instant match rejects bare int and duration literal patterns, allows wildcard", () => {
+  const intPat = diagnosticsOf(`type Int = int
+export const f = (t: Instant): Int => match t { 0 => 1, _ => 2 }
+`);
+  assertEquals(intPat, [
+    "pattern/003 0 does not belong to the subject (an Instant)",
+  ]);
+
+  const durPat = diagnosticsOf(`type Int = int
+export const f = (t: Instant): Int => match t { 1s => 1, _ => 2 }
+`);
+  assertEquals(durPat, [
+    "pattern/003 1s does not belong to the subject (an Instant)",
+  ]);
+
+  const source = `type Int = int
+export const f = (t: Instant): Int => match t { _ => 2 }
+`;
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", "main.eff": source }),
+    "",
+    ["main.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(
+    checked.value.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [],
+  );
+  assertValidProject(checked.value);
+  const lowered = lowerProject(checked.value).get("main");
+  assert(lowered !== undefined && lowered.ok, JSON.stringify(lowered));
+  const roundTripped: ModuleIR = JSON.parse(JSON.stringify(lowered.value));
+  assertEquals(
+    validateModule(roundTripped, new Map([["main.eff", source]])),
+    [],
+  );
+});
+
+Deno.test("B12.3 validator: forged IR matching Instant with bare int literal is rejected", () => {
+  const source = `type Int = int
+export const f = (t: Instant): Int => match t { _ => 2 }
+`;
+  const forged: ModuleIR = JSON.parse(JSON.stringify(loweredModule(source)));
+  const decl = forged.declarations.find(
+    (d) => d.kind === "function" && d.name === "f",
+  );
+  assert(decl !== undefined && decl.kind === "function");
+  const body = decl.body;
+  assert(body.kind === "match");
+  const wildArm = body.arms[0];
+  Object.assign(body, {
+    arms: [
+      {
+        pattern: { kind: "literal", value: 0, span: wildArm.pattern.span },
+        body: wildArm.body,
+      },
+      wildArm,
+    ],
+  });
+  const msgs = validateModule(forged, new Map([["m.eff", source]])).map(
+    (d) => `${d.code} ${d.message}`,
+  );
+  assert(
+    msgs.some((m) =>
+      m.startsWith("validation/002") &&
+      m.includes("the literal 0 does not belong to the subject")
+    ),
+    JSON.stringify(msgs),
   );
 });

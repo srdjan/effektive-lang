@@ -4,7 +4,7 @@
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join, toFileUrl } from "@std/path";
-import { LspClient } from "./support/lsp_client.ts";
+import { LspClient, terminateProcess } from "./support/lsp_client.ts";
 import { copyDirectory, FIXTURES } from "./helpers.ts";
 
 const TIMEOUT_MS = 20_000;
@@ -85,4 +85,40 @@ Deno.test("end of stdin without shutdown exits 1", async () => {
     await client?.dispose();
     Deno.removeSync(dir, { recursive: true });
   }
+});
+
+Deno.test("terminateProcess uses SIGTERM for prompt exit and escalates to SIGKILL on timeout", async () => {
+  // Prompt exit after SIGTERM: no SIGKILL sent.
+  const signals1: (Deno.Signal | undefined)[] = [];
+  const status1 = Promise.withResolvers<Deno.CommandStatus>();
+  await terminateProcess({
+    kill(signal) {
+      signals1.push(signal);
+      status1.resolve({ success: true, code: 0, signal: null });
+    },
+    status: status1.promise,
+  }, 500);
+  assertEquals(signals1, ["SIGTERM"]);
+
+  // Hanging process: escalates to SIGKILL after grace period.
+  const signals2: (Deno.Signal | undefined)[] = [];
+  const status2 = Promise.withResolvers<Deno.CommandStatus>();
+  await terminateProcess({
+    kill(signal) {
+      signals2.push(signal);
+      if (signal === "SIGKILL") {
+        status2.resolve({ success: false, code: 137, signal: "SIGKILL" });
+      }
+    },
+    status: status2.promise,
+  }, 10);
+  assertEquals(signals2, ["SIGTERM", "SIGKILL"]);
+
+  // Already-exited process: kill throwing does not prevent settling.
+  await terminateProcess({
+    kill() {
+      throw new Deno.errors.NotFound("already exited");
+    },
+    status: Promise.resolve({ success: true, code: 0, signal: null }),
+  }, 500);
 });

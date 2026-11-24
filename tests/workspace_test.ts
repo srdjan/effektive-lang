@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import type { ReadError, Result } from "../src/core/frontend.ts";
 import type { DirectoryEntry, HostFs } from "../src/host/io.ts";
 import type { FileFailure } from "../src/host/ports.ts";
@@ -299,4 +299,85 @@ Deno.test("target watching excludes hidden and dependency directories", () => {
     ),
     [true, true, false, false],
   );
+});
+
+Deno.test("H3: readWorkspace visits real directories before alphabetically earlier symlink directories", () => {
+  const fs = linkedFs(
+    {
+      "/p/effektive.json": "{}",
+      "/p/realdir/b.eff": "b",
+    },
+    {
+      "/p/a_link": "/p/realdir",
+    },
+  );
+  const read = readWorkspace(fs, "/p");
+  assert(read.ok);
+  assertEquals([...read.value.keys()], ["effektive.json", "realdir/b.eff"]);
+});
+
+Deno.test("H3: readWorkspace prevents cross-directory symlinks from shadowing later real directories", () => {
+  const fs = linkedFs(
+    {
+      "/p/effektive.json": "{}",
+      "/p/a/first.eff": "first",
+      "/p/z/real/target.eff": "target",
+    },
+    {
+      "/p/a/link": "/p/z/real",
+    },
+  );
+  const read = readWorkspace(fs, "/p");
+  assert(read.ok);
+  assertEquals([...read.value.keys()], [
+    "a/first.eff",
+    "effektive.json",
+    "z/real/target.eff",
+  ]);
+});
+
+Deno.test("H3: readWorkspace still visits a symlink pointing to an unvisited hidden directory inside root", () => {
+  const fs = linkedFs(
+    {
+      "/p/effektive.json": "{}",
+      "/p/.hidden/mod.eff": "mod",
+    },
+    {
+      "/p/source": "/p/.hidden",
+    },
+  );
+  const read = readWorkspace(fs, "/p");
+  assert(read.ok);
+  assertEquals([...read.value.keys()], ["effektive.json", "source/mod.eff"]);
+});
+
+Deno.test("H3: readWorkspace fails closed when entryKind fails on a directory", () => {
+  const base = memoryIo({
+    "/p/effektive.json": "{}",
+    "/p/sub/a.eff": "a",
+  }).io.fs;
+  const read = readWorkspace(
+    {
+      ...base,
+      entryKind: (path) =>
+        path === "/p/sub"
+          ? { ok: false, error: { message: "denied" } }
+          : base.entryKind(path),
+    },
+    "/p",
+  );
+  assertEquals(read, { ok: false, error: "sub: denied" });
+});
+
+Deno.test("PRU5: isTargetPath excludes effektive.json and matches deno.lock", () => {
+  assertEquals(isTargetPath("effektive.json"), false);
+  assertEquals(isTargetPath("deno.lock"), true);
+  assertEquals(isTargetPath("sub/deno.lock"), true);
+  assertEquals(isTargetPath("deno.json"), true);
+  assertEquals(isTargetPath("deno.jsonc"), true);
+  assertEquals(isTargetPath("tsconfig.json"), true);
+  assertEquals(isTargetPath("host.ts"), true);
+  assertEquals(isTargetPath(".hidden/deno.lock"), false);
+  assertEquals(isTargetPath("node_modules/deno.lock"), false);
+  assertEquals(isTargetPath("README.md"), false);
 });

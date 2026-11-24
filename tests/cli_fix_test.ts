@@ -211,3 +211,24 @@ Deno.test("check --fix reports a fixed file that cannot be written and exits 1",
       "1 module, 1 diagnostic, fixed 1 function in 0 files\n",
   );
 });
+
+Deno.test("PRU5: check --fix skips redundant second sync when no files are edited", async () => {
+  const m = memoryIo({
+    [`${ROOT}/effektive.json`]: "{}",
+    [`${ROOT}/m.eff`]: "export type Int = int\n",
+  });
+  let reads = 0;
+  const countingIo = {
+    ...m.io,
+    fs: {
+      ...m.io.fs,
+      readText: (path: string) => {
+        reads += 1;
+        return m.io.fs.readText(path);
+      },
+    },
+  };
+  assertEquals(await main(["check", ROOT, "--fix"], countingIo), 0);
+  // One read for effektive.json + one read for m.eff (no second workspace read).
+  assertEquals(reads, 2);
+});
