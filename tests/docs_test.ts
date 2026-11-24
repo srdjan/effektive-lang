@@ -52,7 +52,6 @@ Deno.test("every relative link in a live Markdown file resolves", async () => {
   const files = await walk(
     "",
     (path) => path.endsWith(".md"),
-    (path) => path === "docs/archive",
   );
   assert(files.length > 0);
   const link = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;

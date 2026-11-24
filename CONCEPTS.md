@@ -137,13 +137,6 @@ _Avoid: interface module, host types module_
 
 ## Verification
 
-### Behavior comparison
-
-The refactor oracle that runs one named corpus through the public entry points of two revisions and compares the full canonical results.
-
-The corpus holds the fixture projects of the head tree, the forged IR of `buildFixtures()` in `scripts/validate_fixtures.ts`, and four edit sequences of `Program.update`. It records results of eight kinds: check, program, program-error, lower, lower-error, emit, emit-error, and validate. The command names each changed or missing record. It does not depend on the test suite, so moving or rewriting tests does not change its records. The corpus sees only fixture inputs, so it does not cover inline test programs or command-line or language server output. The surface snapshot covers that output.
-_Avoid: behavior capture, snapshot, golden run_
-
 ### Surface snapshot
 
 The refactor oracle for command-line and language server output. `fixtures/surface/cli.json` records the exit code and the ordered events of each command-line case. `fixtures/surface/lsp.json` records each message that the server sends in one scripted session.
@@ -177,13 +170,6 @@ A test that generates its inputs from a literal table of seeds and asserts one l
 
 The test also asserts literal counts of each outcome, so it cannot pass with no effective input. `docs/testing.md` lists each property test and what it can miss.
 _Avoid: fuzz test_
-
-### Noise floor
-
-The bound on timing noise of one bench row: the 90th percentile of `|A/B - 1|` over alternating pairs of two sides of the same build.
-
-A difference inside the floor of its row counts as null. The floor covers only the noise inside one run. Load that changes between runs makes a wider spread, so a comparison of two commits alternates base and head runs and records the load. A bisect step has its own floor, which two trees with the same code measure.
-_Avoid: error bar, noise level_
 
 ## Function contracts
 

@@ -24,8 +24,7 @@ Status: `scheduleCron` and `src/core/cron.ts` were removed on 2026-11-02 by the 
 
 Paths that start with `dist/` are inside the pinned `effect@4.0.5` package, not in this repository.
 
-The unit EL3 of the
-[effect surface leftovers plan](../../archive/plans/2026-10-27-effect-surface-leftovers.md)
+The unit EL3 of the 2026-10-27 effect surface leftovers plan (in git history)
 added `scheduleCron(expression, zone?)`. The user chose string literals and a
 compile-time check, so the schedule has no failures. Effect checks a cron
 expression only at run time, with `Cron.parse`. The compiler does not import

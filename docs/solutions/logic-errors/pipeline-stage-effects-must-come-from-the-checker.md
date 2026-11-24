@@ -16,8 +16,6 @@ tags: [checker, lowering, validator, pipeline, effect-sets, scoped, fork-scoped,
 
 # Pipeline stage effect sets must come from the checker, not from a second copy in lowering
 
-Status: `deno task behavior:capture` was replaced on 2026-11-02 by `deno task behavior:compare` (SR10). The rule stays valid.
-
 ## Problem
 
 Lowering rewrites `x |> s(a)` into a block that binds `x` first. Then the block calls `s` with a pure reference. So the IR call of the stage must carry the stage's own effect set, without the effects of `x`. Lowering computed that set with its own copy of the checker's rules, one switch arm for each stage kind. The copy had no arm for `scoped` and `forkScoped`. So a valid program lowered to IR that the independent validator rejected.
@@ -88,4 +86,4 @@ The method has one precondition: no stage handler may read the effect sets or th
 ## Related Issues
 
 - [The checker must not take a builtin result type from the expected hint](checker-result-type-from-expected-hint.md): the checker and the validator also disagreed there about a valid program.
-- The plan and its evidence: `docs/archive/plans/2026-10-22-decoupling-review.md`, items IC1a and IC1b.
+- Historical plan and evidence: 2026-10-22 decoupling-review plan (items IC1a and IC1b, in git history).

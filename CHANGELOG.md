@@ -423,16 +423,16 @@ Tools:
   has than its generated Effect-TS.
 - The command-line tool, the language server, and the playground write a
   local session log. `deno task logs:report` summarizes the logs, and
-  `deno task logs:replay` runs a session again as a regression check. See
-  [docs/logging.md](docs/logging.md).
+  `deno task logs:replay` runs a session again as a regression check.
+  (The logging guide from that release is preserved in git history.)
 
 Breaking changes:
 
 - The IR moves to version 7. It adds the expression kinds `timeout`, `sleep`,
   `repeat`, `uninterruptible`, `ensure`, `race-all`, `schedule-exponential`,
   and `schedule-jittered`. The `catch` node has an optional `defect` handler.
-  A `with-resource` release closure has one or two parameters. See
-  [docs/archive/api-migrations.md](docs/archive/api-migrations.md#ir-version-7).
+  A `with-resource` release closure has one or two parameters.
+  (The IR version 7 migration notes from that release are preserved in git history.)
 - `Duration` and `Instant` are closed. A bare `int` does not fit them. A
   module cannot declare a type named `Duration`, `Instant`, `Map`, or `Set`.
 - Millisecond arguments became `Duration` values: `scheduleSpaced`,

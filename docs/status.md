@@ -3,12 +3,12 @@
 This file is the one place for the current project status. It holds the
 application stopping rule, the application dispositions, the language and
 compiler state, the remaining and deferred gaps, and the open items. Other
-documents link here and do not restate these facts. History is in
-[archive/](archive/README.md).
+documents link here and do not restate these facts. Historical plans and
+evidence are preserved in git history.
 
 The compiler target and application fixtures pin Effect 4.1.2. The dependency update adds no source form.
 
-The completed [local reset](archive/plans/2026-11-05-codebase-reset-plan.md) repaired workspace snapshots, composite input provenance, coverage ownership, and portable project discovery.
+The completed 2026-11-05 local reset (in git history) repaired workspace snapshots, composite input provenance, coverage ownership, and portable project discovery.
 Local public API, process, coverage, mutation, behavior, installation, and browser checks pass.
 The optional editor-action refactor was rejected after measurement.
 Native Windows behavior remains unverified outside the reset's accepted scope.
@@ -47,11 +47,11 @@ the build and run commands.
 
 | Application                                                             | Gate result                                                                                                                                                                                                                                                                | Limits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Service workflow](../fixtures/applications/service-workflow/README.md) | Passes with a registered atomic SQL adapter and fifteen compiled runtime cases. Source owns validation, catalog use, retry selection, and the exported contract. The adapter owns one atomic save and its connection lifecycle.                                            | Separate [HTTP/SQLite checks](integration.md) cover local persistence, rollback, cancellation and cleanup. Source-authored transaction callbacks, idempotency and exactly-once submission remain outside the witness. An ambiguous commit stays Permanent, because a retry could duplicate a committed write. The simulated COMMIT error proves no retry, not real ambiguous-commit behavior. Plan: [service workflow](archive/plans/2026-10-19-service-workflow-application.md#disposition-and-limits). |
-| [Scheduled worker](../fixtures/applications/scheduled-worker/README.md) | Passes with ten compiled runtime cases. A source-authored concrete policy owns repetition, transient retry, and resource release. The runtime entry point owns whole-worker interruption.                                                                                  | General opaque Schedule consumers remain an API gap. The native reference comparison covers the selected fixed policy, timing, and results only. A future application that needs opaque policies, richer scheduling, or an in-source shutdown protocol must supply its own blocker witness. Plan: [scheduled worker](archive/plans/2026-10-19-scheduled-worker-application.md#disposition-and-limits).                                                                                                   |
-| [Stream processor](../fixtures/applications/stream-processor/README.md) | Passes with ordered concurrent mapping, backpressure, selective fallback, and thirteen compiled runtime cases. Source owns the whole pipeline and the session lifetime.                                                                                                    | The application promises no rollback, no exactly-once delivery, no recovery of arbitrary mixed causes, and no global memory bound from one queue capacity. Native `catchTags` can hide an accompanying defect. Plan: [stream processor](archive/plans/2026-10-19-stream-processor-application.md#disposition-and-limits).                                                                                                                                                                                |
-| [Order lifecycle](../fixtures/applications/order-lifecycle/README.md)   | A witness for types with identity and tagged records, not a gate application. Passes with eleven compiled runtime cases. Four tagged record states cross a module boundary. A `match` by name covers each state. A recursive pricing rule tree uses a tagged record, and its `Percent` rule rounds with `round`. Decoding keeps the module-qualified `_tag`. | The application has no service, no driver, and no concurrency. The percent rule is `round(base * Cents(p.percent) / 100)`, and `round` rounds half away from zero. Plan: [nominal examples](archive/plans/2026-10-23-nominal-examples.md), written before the type identity plan.                                                                                                                                                                                                                                                                                                              |
-| [Portable publisher](../fixtures/applications/portable-publisher/README.md) | An exploratory portability witness, not a gate application. Source owns publication, conflict policy, grants, and serial batching. Memory and SQLite pass one shared KV suite. | The checks cover local storage in one process, finite batch completion, interruption, and cleanup. A committed write with a simulated lost acknowledgement returns uncertainty without retry. No crash recovery, exactly-once delivery, or HTTP admission protocol is promised. [Plan](archive/plans/2026-10-23-portable-applications.md); [gap assessment](archive/plans/portable-applications-gaps.md). |
+| [Service workflow](../fixtures/applications/service-workflow/README.md) | Passes with a registered atomic SQL adapter and fifteen compiled runtime cases. Source owns validation, catalog use, retry selection, and the exported contract. The adapter owns one atomic save and its connection lifecycle.                                            | Separate [HTTP/SQLite checks](integration.md) cover local persistence, rollback, cancellation and cleanup. Source-authored transaction callbacks, idempotency and exactly-once submission remain outside the witness. An ambiguous commit stays Permanent, because a retry could duplicate a committed write. The simulated COMMIT error proves no retry, not real ambiguous-commit behavior. Historical witness plan (2026-10-19) in git history. |
+| [Scheduled worker](../fixtures/applications/scheduled-worker/README.md) | Passes with ten compiled runtime cases. A source-authored concrete policy owns repetition, transient retry, and resource release. The runtime entry point owns whole-worker interruption.                                                                                  | General opaque Schedule consumers remain an API gap. The native reference comparison covers the selected fixed policy, timing, and results only. A future application that needs opaque policies, richer scheduling, or an in-source shutdown protocol must supply its own blocker witness. Historical witness plan (2026-10-19) in git history.                                                                                                   |
+| [Stream processor](../fixtures/applications/stream-processor/README.md) | Passes with ordered concurrent mapping, backpressure, selective fallback, and thirteen compiled runtime cases. Source owns the whole pipeline and the session lifetime.                                                                                                    | The application promises no rollback, no exactly-once delivery, no recovery of arbitrary mixed causes, and no global memory bound from one queue capacity. Native `catchTags` can hide an accompanying defect. Historical witness plan (2026-10-19) in git history.                                                                                                                                                                                |
+| [Order lifecycle](../fixtures/applications/order-lifecycle/README.md)   | A witness for types with identity and tagged records, not a gate application. Passes with eleven compiled runtime cases. Four tagged record states cross a module boundary. A `match` by name covers each state. A recursive pricing rule tree uses a tagged record, and its `Percent` rule rounds with `round`. Decoding keeps the module-qualified `_tag`. | The application has no service, no driver, and no concurrency. The percent rule is `round(base * Cents(p.percent) / 100)`, and `round` rounds half away from zero. Historical witness plan (2026-10-23 nominal examples, written before the type identity plan) in git history.                                                                                                                                                                                                                                                                                                              |
+| [Portable publisher](../fixtures/applications/portable-publisher/README.md) | An exploratory portability witness, not a gate application. Source owns publication, conflict policy, grants, and serial batching. Memory and SQLite pass one shared KV suite. | The checks cover local storage in one process, finite batch completion, interruption, and cleanup. A committed write with a simulated lost acknowledgement returns uncertainty without retry. No crash recovery, exactly-once delivery, or HTTP admission protocol is promised. Historical portable-applications plan and gap assessment (2026-10-23) in git history. |
 
 ## Language and compiler state
 
@@ -65,9 +65,9 @@ Each row gives the state of one area, with one link to its rule.
 | Type identity | A `type` declaration has identity by name. The `nominal` declaration word, the `data` declaration, and `Brand<T>` are deleted. The editor, the TextMate grammar, and the playground highlighter do not know the word `nominal`. The website and the canonical specification describe type identity from draft 0.64. | [Declarations and types](language-rules.md#declarations-and-types) |
 | Host interfaces | Each `.effi` file has a generated companion module, so the compiler owns every tag string. A tagged record value from unsound host code fails loudly at run time. The table below gives the measured cost of these checks. | [Emission](language-rules.md#emission) |
 | Portable extensions | Sealed types, pure function types, and optional import rules are complete. The sibling website has paired source and TypeScript panels and a runnable project for all three controls. These changes do not expand the three-application stopping rule. Named platforms continue to use existing services and Layers. | [Declarations and types](language-rules.md#declarations-and-types) |
-| Inferred inputs and refinements | The compiler infers closed input requirements, and types with identity support concrete integer and length predicates. Generics and abstract predicates remain deferred. Host mutation through retained aliases remains an evidence limit. [Measurements](archive/refinement-measurements.md) record the bounded solver and the compiler-update checks. | [Inferred inputs and refinements](language-rules.md#inferred-inputs-and-refinements) |
-| Test strength | `deno task coverage` enforces floors of 97% lines, 95% branches, and 99% functions over production modules from both suites. The ownership manifest lists the exceptions, and every other production module needs a complete LCOV record. The historical sample at seed 20261031 covered 1,364 sites: 1,338 kills, 25 registered survivors, and one timeout. That sample does not establish current mutation acceptance. The archived reset authority records its directed runs and dispositions. The two `hasSchemaMetadata` (`src/core/emit/types.ts`) survivors found on 2026-11-09 are now covered by `tests/emit_types_mutation_test.ts`. | [testing.md](testing.md) |
-| Emitted layout | `tests/emit_slow_test.ts` checks that `deno fmt` keeps the emitted forms, refined types, checked entries, and sensitive-field helpers unchanged, as design record D12 requires. Three known shapes still differ, in layout only: a long type argument of a generic call such as `Option.some<...>(...)` (PH23), a binding name longer than the line (PH24), and a result type that is a function type with parameters or a long record (N2 of the [completeness review](archive/plans/2026-11-10-completeness-review.md)). | [pruning list](archive/plans/2026-11-09-prune-harden.md) |
+| Inferred inputs and refinements | The compiler infers closed input requirements, and types with identity support concrete integer and length predicates. Generics and abstract predicates remain deferred. Host mutation through retained aliases remains an evidence limit. Refinement measurement notes in git history record the bounded solver and the compiler-update checks. | [Inferred inputs and refinements](language-rules.md#inferred-inputs-and-refinements) |
+| Test strength | `deno task coverage` enforces floors of 97% lines, 95% branches, and 99% functions over production modules from both suites. The ownership manifest lists the exceptions, and every other production module needs a complete LCOV record. The historical sample at seed 20261031 covered 1,364 sites: 1,338 kills, 25 registered survivors, and one timeout. That sample does not establish current mutation acceptance. The 2026-11-05 codebase reset plan (in git history) records its directed runs and dispositions. The two `hasSchemaMetadata` (`src/core/emit/types.ts`) survivors found on 2026-11-09 are now covered by `tests/emit_types_mutation_test.ts`. | [testing.md](testing.md) |
+| Emitted layout | `tests/emit_slow_test.ts` checks that `deno fmt` keeps the emitted forms, refined types, checked entries, and sensitive-field helpers unchanged, as design record D12 requires. Three known shapes still differ, in layout only: a long type argument of a generic call such as `Option.some<...>(...)` (PH23), a binding name longer than the line (PH24), and a result type that is a function type with parameters or a long record (N2 of the 2026-11-10 completeness review). | [architecture.md](architecture.md#decision-record) |
 
 The table gives the measured cost of host checks on emitted code, with an in-memory host. The
 machine was an Apple M4 Pro with Deno 2.9.8 and Effect 4.0.5. The cost in an
@@ -91,26 +91,25 @@ They are a record of gaps, not an implementation queue.
 
 | Area                                | Remaining boundary                                                                                                                                                                                                                                              | Existing support and evidence                                                                                                                                                                                                                                          |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| General Effect and concurrency APIs | Other first-class combinators and coordination primitives lack general source forms.                                                                                                                                                 | Effect values, collections, racing, timeout, repetition, defect recovery, outcome-aware cleanup, supervised fibers and scope-bound children cover the selected subset. See the [coverage map](archive/effect-4-gap-audit.md#coverage-map).                                                                                          |
-| Full Scope parity                   | Supplied close Exits, exit-aware scope finalizers, parallel finalization strategies, mandatory closure and static dependency-cycle detection remain outside the selected contract.                                                                                     | `scoped` closes its scope after the job ends, and `forkScoped` ties a child to that scope. The source has no explicit scope handle. See the [ownership contract](archive/plans/2026-10-18-scope-ownership-contract.md).                                                                                          |
-| General Stream and Sink APIs        | Other operators, arbitrary source Sink constructors, chunk-cost throttling and unrestricted nested group streams need additional source and lifetime rules.                                                                                                     | Leftovers and transduction are implemented. Aggregation and keyed groups were removed on 2026-11-02 by the simplification rebase. Selected external interruption has a source composition. See the [investigation](archive/plans/2026-10-18-general-stream-schedule-design.md).                                    |
+| General Effect and concurrency APIs | Other first-class combinators and coordination primitives lack general source forms.                                                                                                                                                 | Effect values, collections, racing, timeout, repetition, defect recovery, outcome-aware cleanup, supervised fibers and scope-bound children cover the selected subset. (The Effect 4 gap audit coverage map is in git history.)                                                                                          |
+| Full Scope parity                   | Supplied close Exits, exit-aware scope finalizers, parallel finalization strategies, mandatory closure and static dependency-cycle detection remain outside the selected contract.                                                                                     | `scoped` closes its scope after the job ends, and `forkScoped` ties a child to that scope. The source has no explicit scope handle. See [Scopes and resources](language-rules.md#scopes-and-resources).                                                                                          |
+| General Stream and Sink APIs        | Other operators, arbitrary source Sink constructors, chunk-cost throttling and unrestricted nested group streams need additional source and lifetime rules.                                                                                                     | Leftovers and transduction are implemented. Aggregation and keyed groups were removed on 2026-11-02 by the simplification rebase. Selected external interruption has a source composition. (The 2026-10-18 stream and schedule investigation is in git history.)                                    |
 | Time control                        | `now()` reads the runtime clock (SL1). A source API that controls time, such as a test clock, remains a candidate without a demonstrated application blocker.                                                                                                                                                     | Primitive clock services and native virtual-time checks cover the selected applications. See the [accepted rule](plans/2026-10-19-application-acceptance-rule.md#feature-selection).                                                                                   |
-| Schema and recursion                | Recursive Option data in an alias, mutual recursion of aliases, arbitrary self-bearing transformations and general Schema AST construction remain unsupported. Tagged records support guarded and mutual recursion (see [Tagged record recursion](language-rules.md#declarations-and-types)). | Guarded recursion preserves separate decoded, encoded and make-input types through selected adapters. See the [recursive field contract](archive/plans/2026-10-19-schema-recursive-adapters-contract.md).                                                              |
+| Schema and recursion                | Recursive Option data in an alias, mutual recursion of aliases, arbitrary self-bearing transformations and general Schema AST construction remain unsupported. Tagged records support guarded and mutual recursion (see [Tagged record recursion](language-rules.md#declarations-and-types)). | Guarded recursion preserves separate decoded, encoded and make-input types through selected adapters. (The 2026-10-19 recursive field contract is in git history.)                                                              |
 | General language extensions         | User-defined generics, effect-row polymorphism, source purity assertions, macros and early returns remain deferred language extensions.                                                                                                                         | Builtin generic types and concrete source compositions cover the accepted applications. The [specification](../../effektive/public/effektive-spec.html#examples) retains the broader language boundary.                                                                |
 
 Reopen an item only for a demonstrated application blocker or an explicit change
 to the accepted target. On 2026-10-24 the user accepted one such change: a
 compiler or syntax change that makes source more terse and elegant needs no
-application blocker. The
-[terse source plan](archive/plans/2026-10-24-terse-source.md) records the first
-such changes: open contracts on local functions, named error sets, union joins of
-tagged records, expected types in builtin callbacks, and inlay hints. On
-2026-11-03 the user accepted a second terse change: an exported function infers
-its failure set and states its services with `with`. The
-[export failures plan](archive/plans/2026-11-03-inferred-export-failures.md) records it.
-On 2026-11-04 the user accepted a third terse change. A module with service headers
-infers each export's requirements within an explicit external service bound.
-On 2026-11-10 the user accepted a change of the target for core data operations: decision FCD5 of the [completeness review](archive/plans/2026-11-10-completeness-review.md). The [selection plan](archive/plans/2026-11-10-core-data-operations.md) lists the candidates. Phase 1 is done (CO1 to CO5): unary `-` and `!`, negative number patterns, the remainder operator `%`, the builtins `div`, `trunc`, `floor`, `round`, and `ceil`, and the builtins `text` and `len`. The order lifecycle witness uses `round` in a percent rule. The [phase 1 execution plan](archive/plans/2026-11-10-core-data-operations.md) records the units. Phase 2 is done (CO6 and CO7): the builtin `at` in `ebc2fec`, the list spread `[...xs, x]` in `865e6a7`, and the builtin `sort` in `6a35c93`. The stream processor witness counts a batch with `len`. Tuple reads (CO8) are deferred by decision CPD4, because the record form of `all` covers the named case. Phase 3 is done (CO9): a `match` on a nullable union takes a `null` arm and then a binding arm in `d13707c`, and `??` accepts the same unions in `1c404b3`. The IR has version 10. Flow narrowing after `x === null` in `if` stays out of scope.
+application blocker. The 2026-10-24 terse source plan (in git history) records
+the first such changes: open contracts on local functions, named error sets,
+union joins of tagged records, expected types in builtin callbacks, and inlay
+hints. On 2026-11-03 the user accepted a second terse change: an exported
+function infers its failure set and states its services with `with` (2026-11-03
+inferred export failures plan, in git history). On 2026-11-04 the user accepted
+a third terse change. A module with service headers infers each export's
+requirements within an explicit external service bound.
+On 2026-11-10 the user accepted a change of the target for core data operations (decision FCD5 of the 2026-11-10 completeness review, with candidates in the 2026-11-10 core data operations selection plan in git history). Phase 1 is done (CO1 to CO5): unary `-` and `!`, negative number patterns, the remainder operator `%`, the builtins `div`, `trunc`, `floor`, `round`, and `ceil`, and the builtins `text` and `len`. The order lifecycle witness uses `round` in a percent rule. Phase 2 is done (CO6 and CO7): the builtin `at` in `ebc2fec`, the list spread `[...xs, x]` in `865e6a7`, and the builtin `sort` in `6a35c93`. The stream processor witness counts a batch with `len`. Tuple reads (CO8) are deferred by decision CPD4, because the record form of `all` covers the named case. Phase 3 is done (CO9): a `match` on a nullable union takes a `null` arm and then a binding arm in `d13707c`, and `??` accepts the same unions in `1c404b3`. The IR has version 10. Flow narrowing after `x === null` in `if` stays out of scope.
 First check equivalent existing source compositions. Record a minimal witness, intended
 contract, observed diagnostic or behavior, and the required failure,
 cancellation, and cleanup semantics. No item has an automatic priority or
@@ -124,29 +123,24 @@ feature carries user intent that the compiler cannot infer. The transpiler uses
 the other features in the emitted TypeScript only.
 
 Items 1 to 8, items 18 to 21, and the logging half of item 16 are done.
-[language-rules.md](language-rules.md) holds their rules. The
-[effect surface plan](archive/plans/2026-10-27-effect-surface.md), the
-[effect surface leftovers plan](archive/plans/2026-10-27-effect-surface-leftovers.md),
-and the [second selection plan](archive/plans/2026-10-27-second-effect-selection.md)
+[language-rules.md](language-rules.md) holds their rules. The 2026-10-27 effect
+surface plans (effect surface, leftovers, and second selection, in git history)
 hold their history. Those source forms hide `Duration`, `Clock`, `Schedule`,
 `Exit`, `Cause`, the interruption masks, `Logger`, `LogLevel`, `Random`,
 `Effect.forEach`, `Effect.filter`, `Effect.reduce`, `SynchronizedRef`, and
 `Effect.raceAll`.
 Item 22, the Map and Set types, was done and then removed on 2026-11-02 by the
-[simplification rebase](archive/plans/2026-11-02-simplification-rebase.md), because no
-application used it.
+simplification rebase (in git history), because no application used it.
 The general Schedule forms were done and then removed on 2026-11-02 by the
-[simplification rebase](archive/plans/2026-11-02-simplification-rebase.md), because no
-application used them. They were `scheduleCron`, `scheduleExponential`,
-`scheduleJittered`, the other seven `schedule` names, `aggregateWithinStream`,
-and the `schedule` option of `repeat`. `RetrySchedule` and the `schedule`
-option of `retry` stay.
+simplification rebase, because no application used them. They were
+`scheduleCron`, `scheduleExponential`, `scheduleJittered`, the other seven
+`schedule` names, `aggregateWithinStream`, and the `schedule` option of
+`repeat`. `RetrySchedule` and the `schedule` option of `retry` stay.
 The explicit scope handles were done and then removed on 2026-11-02 by the
-[simplification rebase](archive/plans/2026-11-02-simplification-rebase.md), because no
-application used them. They were `makeScope`, `provideScope`,
-`addScopeFinalizer`, `closeScope`, and the `CloseableScope` type. `scoped`,
-`forkScoped`, and the `using` block stay. The prelude name `withResource`
-was removed on 2026-11-09.
+simplification rebase, because no application used them. They were `makeScope`,
+`provideScope`, `addScopeFinalizer`, `closeScope`, and the `CloseableScope`
+type. `scoped`, `forkScoped`, and the `using` block stay. The prelude name
+`withResource` was removed on 2026-11-09.
 
 The table lists the open items. Each item keeps its first number. The open items
 have no implementation commitment, and their forms are candidates, not accepted
@@ -181,9 +175,8 @@ This covers arbitrary external package imports, external values and
 constructors, and package-specific API objects or builders authored directly in
 source. Direct source composition of HTTP, SQL, RPC, AI and observability
 builders belongs to this deferral. The registered typed host interface remains
-available for concrete adapters. The
-[adapter investigation](archive/plans/2026-10-18-schema-ecosystem-design.md)
-records the supported route and its limits.
+available for concrete adapters. The 2026-10-18 schema ecosystem adapter
+investigation (in git history) records the supported route and its limits.
 
 A new application blocker does not revoke the explicit deferral of item 9. The
 user must change that instruction before broader interoperability work starts.
@@ -200,8 +193,8 @@ reopens the work. Broader package interoperability remains deferred separately.
 
 ### Deferred imports in `check --fix`
 
-Deferred by the user on 2026-11-02, decision XCD5 of the
-[contract review](archive/plans/2026-11-02-inferred-export-contracts-review.md#decision-xcd5-imports-in-the-fix).
+Deferred by the user on 2026-11-02 (decision XCD5 of the 2026-11-02 inferred
+export contracts review, in git history).
 `effektive check --fix` writes only the names that a module can see, and it adds
 no import. A demonstrated application blocker reopens the work.
 
@@ -219,10 +212,8 @@ complete Effect API parity nor external integration coverage.
 | Delivery guarantees             | The applications promise neither exactly-once delivery nor rollback of earlier successful batches.                                                                                              |
 | External services               | Seven [loopback HTTP and file-backed SQLite checks](integration.md) cover the service workflow. Remote services, RPC, AI and telemetry acceptance remain outside that coverage.                 |
 
-The
-[service workflow](archive/plans/2026-10-19-service-workflow-application.md#disposition-and-limits)
-and
-[stream processor](archive/plans/2026-10-19-stream-processor-application.md#disposition-and-limits)
+The [service workflow](../fixtures/applications/service-workflow/README.md) and
+[stream processor](../fixtures/applications/stream-processor/README.md) fixtures
 record these boundaries with compiled checks.
 
 ### Release acceptance
@@ -230,13 +221,10 @@ record these boundaries with compiled checks.
 Editor behavior, packaging, performance and external integration acceptance are
 tracked separately from the application gates. The selected automated release
 checks pass. The manual editor and playground acceptance by the user remains
-pending (see the open items). The
-[editor and release plan](archive/plans/2026-10-21-editor-release.md) selects the
-editor capabilities, local installation, HTTP/SQLite integration, and automated
-release checks. It selects no new language forms. The
-[save-round measurements](archive/release-measurements.md#save-rounds) record the M7 and
-M4 results of the
-[save-transpilation plan](archive/plans/2026-10-21-save-transpilation.md).
+pending (see the open items). The 2026-10-21 editor-release and
+save-transpilation plans and their release measurement notes (in git history)
+selected the editor capabilities, local installation, HTTP/SQLite integration,
+and automated release checks without adding new language forms.
 
 ## Open items
 
@@ -244,5 +232,5 @@ The list gives the items that still need a person.
 
 | Item | State | Owner |
 | --- | --- | --- |
-| Hand test of the VS Code client | The installed VSIX passed automated references, rename, completion, semantic tokens, contract quick fixes, generated output, save, error recovery and restart on 2026-10-21; [installation evidence](installation.md). User acceptance check 5 of the [language server plan](archive/plans/2026-10-16-lsp.md) remains pending.                                                                                           | User  |
-| Playground acceptance           | The user has not accepted the page (acceptance check 5 of the [playground plan](archive/plans/2026-10-16-playground.md)). An [automated browser review on 2026-10-21](archive/playground-review-2026-10-21.md) passed at 375, 720 and 1280 pixels, including keyboard navigation, type/syntax error recovery and screenshot inspection. It does not replace the user’s manual acceptance.                                        | User  |
+| Hand test of the VS Code client | The installed VSIX passed automated references, rename, completion, semantic tokens, contract quick fixes, generated output, save, error recovery and restart on 2026-10-21; [installation evidence](installation.md). Manual user acceptance (check 5 of the 2026-10-16 language server plan in git history) remains pending. | User |
+| Playground acceptance | The user has not manually accepted the page (check 5 of the 2026-10-16 playground plan in git history). An automated browser review on 2026-10-21 (in git history) passed at 375, 720 and 1280 pixels, including keyboard navigation, type/syntax error recovery and screenshot inspection. It does not replace the user’s manual acceptance. | User |

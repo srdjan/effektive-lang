@@ -210,7 +210,7 @@ bench/         The measurement harnesses of parts A8 and L5. They are not part o
   m7.ts          M7: the time of a save round through the real language server.
   pairs.ts       The A/B alternation of the paired measurements.
   stats.ts       Quantiles, the noise floor, the checksum, and plain text tables.
-docs/          Design, plans, and rejected.md, the ledger of rejected ideas.
+docs/          Architecture, language rules, API reference, guides, and live plans.
 ```
 
 [Development, Layout](development.md#layout) states the rule for file access
@@ -390,9 +390,8 @@ the node, for example `declarations[2].body.arguments[0]`.
 `lowerProject` returns. It reads the source texts from the parse trees of the
 project. A module that did not lower has no entry in the result. The validator
 is a test oracle. No entry point (`frontend.ts`, `typescript.ts`, or `mod.ts`)
-exports `validateProject`, and no product path loads it. Tests,
-`bench/m2.ts`, and `scripts/behavior_corpus.ts` import it from
-`src/core/validate_project.ts`. The commands
+exports `validateProject`, and no product path loads it. Tests and internal
+verification scripts import it from `src/core/validate_project.ts`. The commands
 `check`, `build`, and `watch`, the language server, and the playground do not
 run it. The test `tests/core_boundary_slow_test.ts` checks this with the module
 graph of each product entry point.
@@ -453,15 +452,13 @@ context with no host entry for that file, the emission gives an `internal`
 error value. The emitter checks provider imports against the registry:
 `const UsersLive$host: Layer.Layer<Users> = UsersLive`. When a provided service
 method returns a tagged record value, the constant wraps the host Layer with run-time
-checks ([host boundary checks](archive/plans/2026-10-23-host-boundary-checks.md)).
-The wrapped constant keeps the same declared type.
+checks. The wrapped constant keeps the same declared type.
 
 The emitter also emits a companion module for each `.effi` file, such as
 `host.effi.ts`. It holds the types, types with identity, errors, and services of the
 interface, all exported, with the tags of the interface module. The TypeScript
 host module imports these from the companion module. It supplies only the
-opaque types and the providers
-([companion module](archive/plans/2026-10-23-host-interface-companion.md)).
+opaque types and the providers.
 
 The emitter adds `export` to each declaration that the source exports and to
 each declaration that an exported interface reaches. It never renames a source
@@ -728,7 +725,6 @@ self-ignoring `.effektive/.gitignore`. The log holds one JSON object per line,
 and the source texts in `blobs/`. The tool deletes entries older than seven days.
 The log changes no output, no exit code, and no file outside `.effektive/`.
 `--no-log` turns it off. The log is local and the tool never sends it.
-[docs/logging.md](logging.md) describes the logs, the report, and the replay.
 
 The `fixtures/host-adapter-files/` project shows a typed `host:` adapter for
 `effect/FileSystem`. `files.eff` declares the `Files.read` operation and the
@@ -951,8 +947,8 @@ text return `null`. Document symbols parse the file on its own, and
 ### Known limits
 
 - The server has no cancellation inside the core. `Program.update` runs as one
-  synchronous call, and the server handles one message at a time. Section 3 of
-  the [language server plan](archive/plans/2026-10-16-lsp.md) explains the reason. Measurement M1 measures the stall.
+  synchronous call, and the server handles one message at a time (the 2026-10-16
+  language server plan in git history records the rationale).
 - Nested projects have partial support. Each open document belongs to its
   nearest project, and only the owning project publishes the diagnostics of a
   closed file. The disk walk of an outer project also reads the files of an
@@ -1026,17 +1022,17 @@ log off. The log is a self-ignoring folder, so git ignores it.
 Fast tests cover the compile facade, the highlighter, and the page model without
 a browser. The slow test `tests/playground_build_slow_test.ts` runs the build.
 No automated test covers the page in a browser. On 2026-10-16, a manual browser
-review at 375 and 1280 pixels passed the checks in
-`docs/archive/plans/2026-10-16-playground.md`, section 7. Three later commits
-changed the page: the 720 pixel threshold, the hover feedback, and the wrap
-indent. An automated browser review on 2026-10-21 passed at 375, 720, and 1280
-pixels after them (`docs/archive/playground-review-2026-10-21.md`). The
-workbench layout passed an automated browser review at 375, 800, and 1280
-pixels on 2026-10-26 (`docs/archive/plans/2026-10-26-playground-workbench.md`).
-These reviews do not replace a manual review.
+review at 375 and 1280 pixels passed the playground acceptance checks (in git
+history). Three later commits changed the page: the 720 pixel threshold, the
+hover feedback, and the wrap indent. An automated browser review on 2026-10-21
+passed at 375, 720, and 1280 pixels after them, and the workbench layout passed
+an automated browser review at 375, 800, and 1280 pixels on 2026-10-26 (both
+recorded in git history). These reviews do not replace a manual review.
 
 The [builtin-change checklist](builtin-changes.md) traces recognition, source
 checking, facts, lowering, independent validation, emission and verification for
 one builtin change.
 
-The [API migration notes](archive/api-migrations.md) record the changes between versions of the frontend, TypeScript, and IR APIs.
+Historical API migration notes between earlier versions of the frontend,
+TypeScript, and IR APIs are preserved in git history (see also
+[CHANGELOG.md](../CHANGELOG.md)).

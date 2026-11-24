@@ -23,7 +23,7 @@ A scan of the hot paths for sequential awaits found that `runStrictTarget` in `t
 
 The slow suite already runs in parallel. `scripts/test_slow.ts:29` passes `--parallel` to `deno test`, and `scripts/test_slow.ts:13` gives each suite run a fresh, empty `DENO_DIR`. All files run in one process, so they also share its process ID: see [Slow test files share one process](slow-test-files-share-one-process.md). In this session, the suite ran 58 files on 14 cores.
 
-An earlier change used the other lever: it split `tests/emit_slow_test.ts` into five files. That file summed 51.6 s, and the next file summed 19.3 s, so it was the critical path of the suite. The SB8 row of [the stable-base plan](../../archive/plans/2026-10-30-stable-base-reset.md) measured the suite at 72, 83, and 72 s before the split, and at 40, 41, and 41 s after it (session history).
+An earlier change used the other lever: it split `tests/emit_slow_test.ts` into five files. That file summed 51.6 s, and the next file summed 19.3 s, so it was the critical path of the suite. The SB8 row of the 2026-10-30 stable-base reset plan (in git history) measured the suite at 72, 83, and 72 s before the split, and at 40, 41, and 41 s after it (session history).
 
 ## Guidance
 
@@ -71,7 +71,7 @@ The kept code in `tests/target_helpers.ts`:
 
 ```ts
 // The commands run in order on purpose. At the same time, they made the
-// slow suite slower: see docs/archive/plans/2026-11-03-concurrent-awaits.md.
+// slow suite slower (2026-11-03 concurrent-awaits plan in git history).
 for (const command of ["check", "run"]) {
 ```
 
@@ -84,4 +84,4 @@ for side in B A A B; do
 done
 ```
 
-The full ledger of the scan, with each kept and rejected site, is in [the concurrent-awaits plan](../../archive/plans/2026-11-03-concurrent-awaits.md).
+The full ledger of the scan, with each kept and rejected site, is in the 2026-11-03 concurrent-awaits plan (in git history).

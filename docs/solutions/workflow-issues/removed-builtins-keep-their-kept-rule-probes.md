@@ -34,7 +34,7 @@ Prove that the rebuilt test guards the rule. Break the rule in the source and ru
 
 Pin the removal itself. Add a `tests/removed_<family>_names_test.ts` that asserts the exact unknown-name diagnostic for each removed name, and a test that a module can declare those names again. Six such files exist, one for each group except G1.
 
-After each group, search the live docs for every removed name. The live docs are everything outside `docs/archive/` and the dated draft notes of the website spec. Do not accept a handback's claim that the docs are current.
+After each group, search the live docs for every removed name. The live docs are the Markdown files in the repository (outside the dated draft notes of the website spec). Do not accept a handback's claim that the docs are current.
 
 ## Why This Matters
 
@@ -59,4 +59,4 @@ The G7 executor deleted the `mergeStreams` tests. The rebuilt test "a buffered s
 ## Related
 
 - [Test an equivalent mutation row against a mutated copy](mutation-equivalent-rows-need-a-differential-probe.md)
-- [The archived rebase plan and its ledger](../../archive/plans/2026-11-02-simplification-rebase.md)
+- The 2026-11-02 simplification rebase plan and its ledger (in git history)

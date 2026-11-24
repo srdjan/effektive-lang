@@ -17,15 +17,11 @@ Run every command from the repository root.
 | `deno task surface:update`    | Writes `fixtures/surface/cli.json` and `fixtures/surface/lsp.json` again from the current build: the command-line output and the language server replies that `tests/surface_test.ts` compares. Run it only after a deliberate change of that output. |
 | `deno task lex:update`        | Writes `fixtures/lex/snapshot.json` again from the current lexer. Run it only after a deliberate change of the lexer output.                            |
 | `deno task site:ir`           | Writes `../effektive/public/typed-ir.ts` from `src/core/ir.ts` and the type declarations of `src/core/predicates.ts` that it needs. Give a path to write to another file. Run it after a change of `ir.ts`. |
-| `deno task behavior:compare`  | Runs the named corpus through the public entry points of two revisions: `<base> [<head>] [--out <dir>] [--only <prefix>]...`. With one revision, it writes the records of that revision and exits 0. Exit 0 for no change, 1 for a change or a missing record, 2 for a usage error or a failed run. See the comparison note below. Use it for refactors. |
-| `deno task logs:report`        | Prints a Markdown report of the session logs: `[--since <N>(m|h|d)] [folder ...]`. The default window is 24h and the default folder is `playground/.effektive/logs/`. |
-| `deno task logs:replay`        | Runs a logged session again on the current build: `<session.jsonl>`. Exit 0 when the outcomes match, 1 at the first difference, 2 for a usage error or an unsupported session. It skips `--tsc`, and it does not replay watch sessions. |
 | `deno task rules:unfired`      | Runs the fast suite with coverage and prints `path:line: text` for each validator rejection site in `src/core/validate/` that no fast test fires, then the count. Exit 1 when the list has a site, and exit 0 when the count is 0. |
 | `deno task coverage`           | Checks production ownership, then runs both suites with child-process coverage. Rejects an incomplete or invalid LCOV report. Prints directory percentages and the 20 lowest files. Exits 1 for a failed suite, report, or floor. The floors in `deno.json` remain lines 97, branches 95, functions 99. |
 | `deno task mutate`             | Flips one source site at a time and runs the tests: `[--seed N] [--sample <n\|all>] [--workers N] [--tests <file>] [--only <path:line>]... <module>...`. It tests the committed HEAD in temporary copies. It prints the sites, killed, survived, and timeout counts for each module, and each survivor with its register row. Exit 0 when each survivor has a row in `fixtures/mutation/survivors.json` and no row is stale, 1 when not, 2 for a failed clean run, an infrastructure error, a bad register, or bad arguments. |
 | `deno task effektive`         | Runs the command-line tool. See [Using the command line](api.md#using-the-command-line).                                                                |
 | `deno task lsp`               | Runs the language server over standard input and output. See [Language server](api.md#language-server).                                                 |
-| `deno task bench`             | Runs the measurement harnesses. See [Measurements](measurements.md).                                                                                    |
 | `deno task playground:build`  | Writes the playground page to `playground/dist/`. See [Playground](api.md#playground).                                                                  |
 | `deno task playground:serve`  | Builds the playground page, then serves it on `http://127.0.0.1:8790/`.                                                                                 |
 | `deno task package`           | Builds standalone CLI/server bundles and the complete local VSIX. See [installation](installation.md).                                                  |
@@ -35,25 +31,9 @@ Run every command from the repository root.
 | `deno task fmt`               | Formats the source files.                                                                                                                               |
 | `deno task lint`              | Runs the linter.                                                                                                                                        |
 
-The comparison runs one named corpus through the public entry points of two
-revisions. The corpus holds the fixture projects of the head tree, the forged IR
-that the head tree builds with `scripts/validate_fixtures.ts`, and four edit
-sequences of `Program.update`. The
-forged IR goes to `validateModule` in `src/core/validate/index.ts`, because no
-public entry point validates one IR module. It records the full canonical result
-of eight kinds: check, program, program-error, lower, lower-error, emit,
-emit-error, and validate. It names each changed or missing record, and it writes
-the base and head text of each difference to the output directory. On 2026-11-02
-it gave 454 records, and a full comparison of two revisions took 0.78 s wall
-time.
-The corpus sees only fixture inputs. Inline test programs and command-line or
-language server output are outside it, and the surface snapshot covers that
-output. The comparison does not depend on the test suite, so moving or rewriting
-tests does not change its records.
-
 [testing.md](testing.md) describes the test layers, each oracle, the coverage floors, and the mutation register.
 
-After a logic change, the verification order is the full gate, a local commit, directed mutation, coverage, and behavior comparison.
+After a logic change, the verification order is the full gate, a local commit, directed mutation, and coverage.
 Mutation reads committed `HEAD`, so an uncommitted correction does not repair a mutation result.
 
 ### Portable and optional native LSP checks
@@ -70,10 +50,10 @@ The process command must pass on POSIX from a checkout path that contains a spac
 You can also run this command on native Windows as optional validation.
 
 ```sh
-deno test --allow-all tests/lsp_slow_test.ts tests/bench_lsp_slow_test.ts
+deno test --allow-all tests/lsp_slow_test.ts
 ```
 
-The [archived reset authority](archive/plans/2026-11-05-codebase-reset-plan.md) records the required portable results.
+The 2026-11-05 codebase reset plan (in git history) records the required portable results.
 Native Windows process behavior remains unverified.
 
 ## Layout
@@ -86,16 +66,15 @@ layering rules. The file-level map of `src/` is in
 | Directory         | Content                                                                                                                                                                                                                                                                |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/core/`       | The core library. It is synchronous and does no I/O. `Program` memoizes frontend queries; `TypeScriptOutputs` separately caches generated text and maps. The `validate/` subdirectory holds the independent IR validator, and `emit/` holds the Effect-TS emitter. `emit/families/` holds one file for each builtin family of the emitter. |
-| `src/cli/`        | The command-line tool. Deno APIs stay here, in `src/host/`, `src/lsp/main.ts`, `bench/`, `playground/build.ts`, `playground/serve.ts`, `scripts/`, and `tests/`.                                                                                                       |
+| `src/cli/`        | The command-line tool. Deno APIs stay here, in `src/host/`, `src/lsp/main.ts`, `playground/build.ts`, `playground/serve.ts`, `scripts/`, and `tests/`.                                                                                                       |
 | `src/host/`       | The host adapters that the command-line tool and the language server share.                                                                                                                                                                                            |
 | `src/lsp/`        | The language server.                                                                                                                                                                                                                                                   |
 | `editors/vscode/` | The VS Code client. It is plain JavaScript with no build step.                                                                                                                                                                                                         |
 | `playground/`     | The browser playground. The page is in `src/`, the build in `build.ts`.                                                                                                                                                                                                |
-| `scripts/`        | The scripts that the tasks run: golden files, the surface and lexer snapshots, behavior comparison, mutation, coverage, the log tools, the release, packaging, and the VS Code smoke test.                                                                                                     |
+| `scripts/`        | The scripts that the tasks run: golden files, the surface and lexer snapshots, mutation, coverage, the release, packaging, and the VS Code smoke test.                                                                                                     |
 | `tests/`          | Deno tests and test helpers.                                                                                                                                                                                                                                           |
-| `bench/`          | The measurement harnesses. They are not part of the core.                                                                                                                                                                                           |
 | `fixtures/`       | Input files for the tests.                                                                                                                                                                                                                                             |
-| `docs/`           | [Architecture](architecture.md), rules, status, API, measurements, and the archive of finished plans.                                                                                                                                                                 |
+| `docs/`           | [Architecture](architecture.md), rules, status, API, testing, and live plans. Finished plans live in git history.                                                                                                                                                                 |
 
 Within `src/core/`, `infer_inputs.ts` drives syntax traversal and source diagnostics.
 The adjacent `infer_contracts.ts` resolves demands and deferred calls with a finite worklist.
@@ -120,7 +99,6 @@ The directories of `fixtures/` are these.
 | `surface/`            | `cli.json` and `lsp.json`: the command-line records and the language server records that `tests/surface_test.ts` compares. `deno task surface:update` writes them. |
 | `mutation/`           | `survivors.json`: the register of the mutants that survive the fast tests, with a class and a reason for each mutant. `deno task mutate` reads it. |
 | `coverage/`           | `ownership.json` lists the production TypeScript files that the type check or browser acceptance owns. Every other file needs runtime coverage. |
-| `logs/`               | Small hand-written session logs (`*.jsonl`), one or more for each surface, for the tests of `logs:report`.                                                                                                |
 | `website-examples.json` | The manifest of `tests/website_examples_slow_test.ts`. Each unit names a project directory or a single file of `../effektive/public/effektive-examples/`, its configuration, its companion files, and its expected `check` diagnostics. A new website example needs a unit. |
 
 ## Error fixture convention

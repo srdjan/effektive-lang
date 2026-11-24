@@ -2,7 +2,7 @@
 title: The pathname of a file URL is not a file system path
 date: 2026-11-16
 category: logic-errors
-module: bench/lsp_script.ts
+module: scripts and tests
 problem_type: logic_error
 component: testing_framework
 symptoms:
@@ -11,19 +11,19 @@ symptoms:
 root_cause: wrong_api
 resolution_type: code_fix
 severity: low
-tags: [file-url, pathname, fromfileurl, import-meta-url, percent-encoding, bench, tests]
+tags: [file-url, pathname, fromfileurl, import-meta-url, percent-encoding, tests]
 ---
 
 # The pathname of a file URL is not a file system path
 
 ## Problem
 
-A cleanup unit of the second fresh-eyes review changed `loadInput` in `bench/lsp_script.ts`. The new code read the examples folder through `new URL("../fixtures/examples", import.meta.url).pathname`. `URL.pathname` keeps the percent-encoding of the URL. So in a checkout whose path has a space or another escaped character, the bench reads a folder that does not exist.
+A cleanup unit of the second fresh-eyes review changed an LSP helper's `loadInput` function. The new code read the examples folder through `new URL("../fixtures/examples", import.meta.url).pathname`. `URL.pathname` keeps the percent-encoding of the URL. So in a checkout whose path has a space or another escaped character, the helper reads a folder that does not exist.
 
 ## Symptoms
 
 - A probe on Deno 2.9.8 made a temporary folder whose name starts with `a b`. For `examples` in that folder, `URL.pathname` gave `.../a%20b.../examples`, and `Deno.readDirSync` of that path threw `NotFound`. `fromFileUrl` gave `.../a b.../examples`, and the same read succeeded.
-- The fast gate and the bench slow tests passed with the defect.
+- The fast gate and slow tests passed with the defect.
 
 ## What Didn't Work
 
@@ -33,7 +33,7 @@ A test for the fix needs a repository path with a space, so the fix has no test.
 
 ## Solution
 
-The commit "Read the bench examples through fromFileUrl" converts the URL with `fromFileUrl` from `@std/path`:
+The fix converted the URL with `fromFileUrl` from `@std/path`:
 
 ```ts
 // Before: keeps %20 for a space.
@@ -51,9 +51,9 @@ fromFileUrl(new URL("../fixtures/examples", import.meta.url)),
 ## Prevention
 
 - To get a file system path from a module URL, use `fromFileUrl(new URL(relative, import.meta.url))`. Use `.pathname` only for a URL path, such as the request path of a server.
-- All former `.pathname` filesystem sites in `bench/` and `tests/` have been migrated to `fromFileUrl`; watch for regressions whenever adding a new test or script that resolves paths from `import.meta.url`.
+- All former `.pathname` filesystem sites in `tests/` and `scripts/` have been migrated to `fromFileUrl`; watch for regressions whenever adding a new test or script that resolves paths from `import.meta.url`.
 - In a review, look for `.pathname` on a URL that comes from `import.meta.url`.
 
 ## Related Issues
 
-- [Second fresh-eyes review](../../archive/plans/2026-11-16-fresh-eyes-review.md), unit FZU15, records the regression and the fix.
+- Second fresh-eyes review (2026-11-16, unit FZU15, in git history) records the regression and the fix.

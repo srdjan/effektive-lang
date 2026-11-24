@@ -74,8 +74,7 @@ own operator table that runs before NI25 adoption.
 
 ### A second closed unit type
 
-The unit SL1 of the
-[second selection plan](../../archive/plans/2026-10-27-second-effect-selection.md)
+The unit SL1 of the 2026-10-27 second selection plan (in git history)
 added `Instant`, which combines with `Duration`. A plan validation found that
 the existing rules gave wrong results for it:
 
@@ -108,6 +107,6 @@ an identity, so a closed builtin type does not fit a user alias over `int`
 implicitly. The constructor converts it: `Ms(d)` with `type Ms = int`, and
 `n * 1ms` converts back. An earlier version of this note said that no
 conversion existed; that was wrong
-([leftovers plan](../../archive/plans/2026-10-27-effect-surface-leftovers.md)).
+(2026-10-27 effect surface leftovers plan, in git history).
 The general identity rules are in
 [type-identity-is-a-flag-on-an-alias.md](type-identity-is-a-flag-on-an-alias.md).

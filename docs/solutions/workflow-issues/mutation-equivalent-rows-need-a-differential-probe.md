@@ -75,5 +75,5 @@ Apply this to each `equivalent` row, and most of all to a row from a subagent or
 ## Related
 
 - [`docs/testing.md`](../../testing.md): the mutation tool and the register rule.
-- [`docs/archive/plans/2026-11-01-mutation-survivors.md`](../../archive/plans/2026-11-01-mutation-survivors.md): the plan, finding MUF1, and the ledger.
-- [`docs/archive/plans/2026-11-07-project-rebinding.md`](../../archive/plans/2026-11-07-project-rebinding.md): the plan whose PBU3 probe needed the reach count.
+- 2026-11-01 mutation-survivors plan (in git history): finding MUF1 and the ledger.
+- 2026-11-07 project-rebinding plan (in git history): the PBU3 probe that needed the reach count.

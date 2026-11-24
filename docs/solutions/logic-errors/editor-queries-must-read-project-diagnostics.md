@@ -28,7 +28,7 @@ The inlay hint and the contract actions must skip a function that has a diagnost
 
 ## What Didn't Work
 
-Plan WF (`docs/archive/plans/2026-11-04-write-inferred-fails.md`) told the new `failsClauseActionsAt` to skip a function "as for the inlay hint". The orchestrator, a Fable plan validator, and the original hint code all assumed that the list of the checked module is complete. Nobody checked which diagnostics it holds.
+Plan WF (2026-11-04 write-inferred-fails plan, in git history) told the new `failsClauseActionsAt` to skip a function "as for the inlay hint". The orchestrator, a Fable plan validator, and the original hint code all assumed that the list of the checked module is complete. Nobody checked which diagnostics it holds.
 
 The gap became visible only through a test. Case W10 of the plan gives a function an unknown name in its body and expects no action. While the new query read the module list, W10 still got a `fails never` action (finding WFF9 of the plan).
 

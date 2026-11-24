@@ -89,7 +89,7 @@ A record literal that fits several union members takes a member with no predicat
 Otherwise it needs the proof of the member that it takes, as for a direct result.
 Two branches that establish the same `||` fact in a different operand order or grouping agree at the join.
 The solver returns `proved`, `disproved`, or `unknown`. Exhaustion returns `unknown` and rejects the affected obligation.
-The [measurement report](archive/refinement-measurements.md) records query and compiler-update limits.
+Historical refinement measurement notes in git history record the selected query and compiler-update limits.
 
 ## Compiler and editor contracts
 

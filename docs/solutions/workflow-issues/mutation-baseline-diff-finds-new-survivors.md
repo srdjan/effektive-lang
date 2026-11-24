@@ -17,7 +17,7 @@ tags: [mutation, survivor-register, baseline, weakened-test, worktree]
 
 ## Context
 
-Plan EI (`docs/archive/plans/2026-11-03-inferred-export-failures.md`) changed the language semantics. An exported function stopped closing its `fails` set. Unit EIU6 ran `deno task mutate` with `--only` on the changed lines. Each changed line was then killed or registered.
+Plan EI (2026-11-03 inferred-export-failures plan, in git history) changed the language semantics. An exported function stopped closing its `fails` set. Unit EIU6 ran `deno task mutate` with `--only` on the changed lines. Each changed line was then killed or registered.
 
 Whole-module runs told a different story. Several changed modules listed unregistered survivors, for example 15 in `src/core/check_declarations.ts`. The executor could not tell old survivors from new ones. It ran out of its turn budget before it knew.
 

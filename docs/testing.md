@@ -34,15 +34,11 @@ The independent validator is a test oracle. No product path runs it, and no entr
 | Surface snapshot in `fixtures/surface/` | `deno task surface:update` | The command-line and language server records | The records run in memory, so process and file behavior stay outside |
 | IR snapshot in `fixtures/ir/` | `deno task golden:update` | The IR, emitted text, source map, and interface hash of the examples and two more cases | It reaches only part of the expression kinds |
 | Lexer snapshot in `fixtures/lex/` | `deno task lex:update` | The tokens of a seeded random corpus of strings | Input that the corpus does not hold |
-| Behavior comparison | `deno task behavior:compare` | Two revisions give equal full results of each record kind for the named corpus: the fixture projects, the forged IR files, and four edit sequences | It sees only fixture inputs. Inline test programs and command-line or language server output are outside it. |
 | Unfired rejection sites | None | A fast test fires each direct validator rejection | The match is textual, so a rejection through another helper is not listed |
-| Log replay | None | A logged session gives equal results on the current build | It skips `--tsc` sessions and watch sessions |
 | Website IR in `tests/ir_site_slow_test.ts` | `scripts/site_ir.ts` | The sibling `typed-ir.ts` equals the generated text byte for byte, and passes `deno check` alone. The sibling `log.ir.json` equals `fixtures/ir/example/log.ir.json` byte for byte | A `git archive` export has no sibling, so the test is ignored there |
 | Website examples in `tests/website_examples_slow_test.ts` | `fixtures/website-examples.json` | Each website example gives its listed diagnostics, and it builds with `--tsc` | A snippet in an HTML page is not checked. A `git archive` export has no sibling, so the test is ignored there |
 
 An update task writes what the current code gives. So an update can hide a defect. The reviewer must read each fixture diff, and a change needs a reason in the commit.
-
-A comparison exits 0 when no record changed and none is missing. It exits 1 for a change or a missing record, and 2 for a usage error or a failed run.
 
 `tests/sourcemap_test.ts` exercises the public VLQ encoder of
 `src/core/typescript.ts` against the independent decoder in
@@ -56,7 +52,7 @@ source-map positions. These tests cover only their listed inputs.
 
 The strict target check is `deno task effektive build --tsc`. It runs `deno check` on the emitted code with strict mode. The table below states, for each defect class, whether this check catches the defect and which other kept oracle can catch it.
 
-The evidence is the fault injections of the validation of the simplification rebase, in [the plan](archive/plans/2026-11-02-simplification-rebase.md), Section 6, decision SRD2. Fable injected faults into the checker. Astra injected faults into the IR.
+The evidence is the fault injections of the 2026-11-02 simplification rebase validation (decision SRD2, in git history). Fable injected faults into the checker. Astra injected faults into the IR.
 
 | Defect | Strict target check | Other kept oracle |
 | --- | --- | --- |
@@ -170,7 +166,7 @@ The [mutation review note](solutions/workflow-issues/mutation-equivalent-rows-ne
 Portable path tests do not establish native Windows process behavior.
 Native Windows validation is outside this reset's acceptance scope and remains unverified.
 The POSIX LSP process checks must pass from a checkout path that contains spaces.
-The [archived reset authority](archive/plans/2026-11-05-codebase-reset-plan.md) records the portable checks and their limits.
+The 2026-11-05 codebase reset plan (in git history) records the portable checks and their limits.
 
 The public playground facade checks last-good output, stale output, and recovery after an invalid edit.
 A real browser session must also check source selection, output selection, and hover.

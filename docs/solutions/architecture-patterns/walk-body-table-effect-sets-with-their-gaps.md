@@ -22,7 +22,7 @@ tags: [checker, body-table, effect-sets, contract-origins, related-locations, pi
 
 ## Context
 
-Plan PV (`docs/archive/plans/2026-11-04-contract-provenance.md`) added related locations to `failure-contract/001` and `requirement-contract/001`. `contractOrigins` in `src/core/contract_origins.ts` walks the checker's `BodyTable` from the body root. At each node it selects the children that carry the missing entry. A node with no such child is a location.
+Plan PV (2026-11-04 contract-provenance plan, in git history) added related locations to `failure-contract/001` and `requirement-contract/001`. `contractOrigins` in `src/core/contract_origins.ts` walks the checker's `BodyTable` from the body root. At each node it selects the children that carry the missing entry. A node with no such child is a location.
 
 The first plan assumed that each syntax node has an `info` entry, and that the `info` of a node holds only the effects of its own subtree. Both assumptions are wrong. The orchestrator, a fresh-eyes critic, and the plan validator each missed or misread a different gap. The critic said that a pipeline stage loses origins. The code shows the opposite: a naive walk reports the stage as a false origin.
 

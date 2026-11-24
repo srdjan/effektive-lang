@@ -4,7 +4,7 @@ This codebase is yours to maintain: how it's built is your call, and you'll keep
 
 ## Project Structure & Module Organization
 
-The core library is in `src/core/`, the command-line tool in `src/cli/`, the host adapters that the command-line tool and the language server share in `src/host/`, and the language server in `src/lsp/`. The VS Code client is in `editors/vscode/`, the browser playground in `playground/`, the measurement harnesses in `bench/`, and the task scripts in `scripts/`. Tests and test helpers are in `tests/`. Test inputs are in `fixtures/`. Design, rules, status, and live plans are in `docs/`. Finished plans and ledgers are in `docs/archive/`. The project status and the application stopping rule are in `docs/status.md`. `docs/development.md` describes each directory and the fixture conventions. Solved problems are recorded in `docs/solutions/<category>/`, with YAML frontmatter (`module`, `problem_type`, `tags`). Shared terms are in `CONCEPTS.md`. Search both before you change a documented area.
+The core library is in `src/core/`, the command-line tool in `src/cli/`, the host adapters that the command-line tool and the language server share in `src/host/`, and the language server in `src/lsp/`. The VS Code client is in `editors/vscode/`, the browser playground in `playground/`, and the task scripts in `scripts/`. Tests and test helpers are in `tests/`. Test inputs are in `fixtures/`. Design, rules, status, and live plans are in `docs/`. Finished plans live in git history. The project status and the application stopping rule are in `docs/status.md`. `docs/development.md` describes each directory and the fixture conventions. Solved problems are recorded in `docs/solutions/<category>/`, with YAML frontmatter (`module`, `problem_type`, `tags`). Shared terms are in `CONCEPTS.md`. Search both before you change a documented area.
 
 ## Build, Test, and Development Commands
 
@@ -24,7 +24,7 @@ The history uses one commit for each complete unit of work on local `main`. Use 
 
 Each ledger or plan uses its own ID prefix. The registry is [docs/plans/README.md](docs/plans/README.md). Pick a new prefix, and add it to the registry.
 
-When a plan is complete, the commit that completes it moves the plan and its evidence to `docs/archive/plans/`, updates the links, and updates the registry path.
+When a plan is complete, the commit that completes it deletes the plan and its evidence and updates the registry; git history preserves finished plans.
 
 ## Agent Orchestration
 
@@ -40,15 +40,13 @@ Each model request reads the full context again, so a long context costs more on
 
 ## Feature Selection & Completion
 
-The self-improvement loop is in [docs/logging.md](docs/logging.md): run `deno task logs:report`, rank the findings in a ledger, and prove each fix with `deno task logs:replay`.
-
 Follow the accepted [application acceptance rule](docs/plans/2026-10-19-application-acceptance-rule.md) when selecting gap work. The stopping rule, the application dispositions, and the open items are in [docs/status.md](docs/status.md). Keep application orchestration in `.eff`. Add features only for demonstrated application blockers after checking existing source compositions.
 
 Exception, accepted 2026-10-24: a compiler or syntax change can make source more terse and elegant without an application blocker. It must keep source easy to read and keep contracts closed. Each export must keep its result type. Change accepted 2026-11-03: the compiler infers an export's failure set.
 
 Change accepted 2026-11-04: a module with service headers infers an export's omitted `with` clause. Each service header bounds the module's external service dependencies. A written `with` clause remains an optional checked bound.
 
-Change accepted 2026-11-10: a core data operation can be selected without an application blocker. Core data operations are integer arithmetic, text, arrays, tuples, nullable unions, and unary operators. The [selection plan](docs/archive/plans/2026-11-10-core-data-operations.md) lists the candidates. Implementation needs a user approval of each selection.
+Change accepted 2026-11-10: a core data operation can be selected without an application blocker. Core data operations are integer arithmetic, text, arrays, tuples, nullable unions, and unary operators. The 2026-11-10 core data operations selection plan (in git history) lists the candidates. Implementation needs a user approval of each selection.
 
 Exception, accepted 2026-10-27: Effektive hides the verbosity of Effect. Expose an Effect feature in source only when it carries user intent that the compiler cannot infer. Use every other Effect feature inside the transpiler only. Prefer to extend an existing source form over adding a builtin name. The candidate list is in [docs/status.md](docs/status.md#effect-4-features-to-surface-in-source).
 

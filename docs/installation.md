@@ -60,4 +60,4 @@ For installed VS Code acceptance, run `deno task test:vscode`. The default execu
 
 Automated acceptance on 2026-10-21 used Deno 2.9.7, Node 24.21.0 and VS Code 1.143.0 on macOS arm64. The portable offline installation test passed, including reproducible archive bytes. The full installed editor run passed references, applied rename, completion, semantic tokens, both missing-effect quick fixes, generated output, save, error recovery and a new-process restart. These are automated results; the user's manual release acceptance remains separate.
 
-The final rerun and local artifact SHA-256 hashes are recorded in [machine-readable installed-editor evidence](archive/release-assets/installed-vscode-review.json). The installed VSIX matches the final artifact byte for byte.
+The final rerun and local artifact SHA-256 hashes are preserved in git history (`installed-vscode-review.json`). The installed VSIX matched the final artifact byte for byte.

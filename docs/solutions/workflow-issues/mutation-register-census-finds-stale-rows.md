@@ -22,7 +22,7 @@ A row of `fixtures/mutation/survivors.json` identifies its mutant by file, decla
 
 `deno task mutate` checks staleness only for the files that the run scans (`scripts/mutate.ts:418-419`). A row of a file that nobody mutates again can thus stay stale for a long time.
 
-Plan KN (`docs/archive/plans/2026-11-07-untangle-knots.md`) refactored 13 knots. After each refactor, two questions came up. Did the refactor move a register row? Did a stale row that a run printed exist before the change? A whole-module mutation run answers these questions for one file only, and it takes minutes.
+Plan KN (2026-11-07 untangle-knots plan, in git history) refactored 13 knots. After each refactor, two questions came up. Did the refactor move a register row? Did a stale row that a run printed exist before the change? A whole-module mutation run answers these questions for one file only, and it takes minutes.
 
 ## Guidance
 
@@ -52,7 +52,7 @@ Run the census at the base commit and at the head. Use a detached worktree for t
 
 Without the census, an agent can blame its change for old stale rows. It can also miss a row that its change moved. On 2026-11-07, the census found both cases on branch `untangle-knots`:
 
-- Main had 51 stale rows in 7 files: 20 in `scripts/mutate.ts`, 17 in `src/core/editor_actions.ts`, 6 in `src/core/types.ts`, 4 in `scripts/behavior_compare.ts`, 2 in `src/core/check_builtins/schema.ts`, 1 in `src/core/resolve.ts`, and 1 in `src/core/check_binary.ts`.
+- Main had 51 stale rows in 7 files: 20 in `scripts/mutate.ts`, 17 in `src/core/editor_actions.ts`, 6 in `src/core/types.ts`, 4 in a removed comparison script, 2 in `src/core/check_builtins/schema.ts`, 1 in `src/core/resolve.ts`, and 1 in `src/core/check_binary.ts`.
 - A `deno task mutate` run of `src/core/editor_actions.ts` reported the same 17 stale rows as the census.
 - Knot KN8 replaced a cycle test in `scheduleRuns` (`src/core/check_project.ts`) with a call to `isCycle`. The code before the row got 45 characters shorter, so the row offset moved from 2797 to 2752. Main had no stale row there, so the branch caused this one.
 
@@ -60,7 +60,7 @@ The census read 26 files and 130 rows in 3.5 s of wall time. That time includes 
 
 ## Prevention
 
-On 2026-11-07, the remaining follow-ups plan (`docs/archive/plans/2026-11-07-remaining-follow-ups.md`) moved or deleted all 50 stale rows. The test "each row of the survivor register matches exactly one current site" in `tests/mutate_slow_test.ts` now runs this census in the slow suite. It takes about 130 ms. It is a slow test only because `scripts/mutate.ts` loads the TypeScript compiler, which needs env access. When the test fails, its diff shows each stale row. Move the row to its new site, or delete it, and check its reason again.
+On 2026-11-07, the remaining follow-ups plan (in git history) moved or deleted all 50 stale rows. The test "each row of the survivor register matches exactly one current site" in `tests/mutate_slow_test.ts` now runs this census in the slow suite. It takes about 130 ms. It is a slow test only because `scripts/mutate.ts` loads the TypeScript compiler, which needs env access. When the test fails, its diff shows each stale row. Move the row to its new site, or delete it, and check its reason again.
 
 ## When to Apply
 

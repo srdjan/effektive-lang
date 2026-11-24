@@ -70,4 +70,4 @@ An earlier fix used a different tool for the same widening. The `some` case emit
 
 - [The checker must not take a builtin result type from the expected hint](checker-result-type-from-expected-hint.md): the same failure class, where the checker accepts a program and a later stage rejects it.
 - [An expected type passed to argInfo is enforced on branches](checker-expected-type-is-enforced-not-a-hint.md): expected types in `if` and `match` results on the checker side.
-- Found during the nominal examples plan (`docs/archive/plans/2026-10-23-nominal-examples.md`, item EX3).
+- Found during the 2026-10-23 nominal-examples plan (item EX3, in git history).

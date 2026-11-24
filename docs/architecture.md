@@ -4,8 +4,8 @@ This document describes the pipeline, the layering rules, the invariants, and
 the decision record of the Effektive compiler. [api.md](api.md#source-file-map) holds
 the source file map and the public interfaces. [language-rules.md](language-rules.md) holds
 the language rules. [testing.md](testing.md) holds the test layers and what each
-oracle proves. The original design discussion of 2026-10-16 is in
-[archive/transpiler-design.md](archive/transpiler-design.md). It is history.
+oracle proves. The original design discussion of 2026-10-16 is preserved in git
+history.
 
 ## Pipeline
 
@@ -177,28 +177,27 @@ Decided by the user on 2026-10-16 and 2026-10-17. Each entry took the recommende
 | D23 Long selector tests (2026-10-17) | The printer breaks a long selector test after `===`, as `deno fmt` does. In a later arm, it joins the earlier links on the first line when `deno fmt` does. |
 | D24 CI (2026-10-17, revised the same day) | The project has no hosted CI. In this document, CI is the gate `deno task check`, which runs before each commit (D5). |
 | D25 Book targets (2026-10-17) | The five examples are the golden outputs. The eight book targets are not, because they use short tags (D7) and source order (section 5.4). |
-| D26 Names for primitives (2026-10-17) | (a) R1: a primitive type outside a type, nominal, or error body is rejected. Any type declaration, alias or nominal type, gives the name. See `docs/archive/raw-types-and-nominal-records.md`. |
+| D26 Names for primitives (2026-10-17) | (a) R1: a primitive type outside a type, nominal, or error body is rejected. Any type declaration, alias or nominal type, gives the name. (The 2026-10-17 raw-types and nominal-records design note is in git history.) |
 | D27 R1 positions (2026-10-17) | (a) Every position outside type and error bodies, local annotations included. |
 | D28 R1 in host files (2026-10-17) | (a) `.effi` files follow the same rule. |
 | D29 R1 rollout (2026-10-17) | (a) Always on. One plan migrates the examples, fixtures, tests, bench generator, and golden files. |
 | D30 R1 code (2026-10-17) | (a) `declaration/013`. |
 | D31 Other type forms (2026-10-17) | (a) R1 checks only primitive leaves. `Effect<A>`, inline records, and inline unions with named parts stay legal. |
 | D32 Brand operators (2026-10-17) | (c2) `<`, `<=`, `>`, `>=`, `+`, and `-` accept two values of one numeric brand (base `int` or `number`). `+` and `-` give that brand. `*`, `/`, and string brands keep needing `unbrand`. Update, 2026-10-23: the nominal keyword plan replaced this rule with comparison classes and widening (see `docs/language-rules.md`, "Identity operators"). `unbrand` is removed. |
-| TI Type identity (2026-10-24) | A `type` declaration has identity by name, with no new syntax (NI4). The `nominal` keyword is gone. A union with a non-literal member and a bare name give a transparent alias. A record identity is tagged when a union alias of its module lists it. An unnamed operand adopts the class of a named operand in `+`, `-`, and `*` (NI25 a). Primitive names are types with identity (NI22 a). A string `+` gives the unnamed `string` (TI0). See [the plan](archive/plans/2026-10-24-type-identity.md). |
+| TI Type identity (2026-10-24) | A `type` declaration has identity by name, with no new syntax (NI4). The `nominal` keyword is gone. A union with a non-literal member and a bare name give a transparent alias. A record identity is tagged when a union alias of its module lists it. An unnamed operand adopts the class of a named operand in `+`, `-`, and `*` (NI25 a). Primitive names are types with identity (NI22 a). A string `+` gives the unnamed `string` (TI0). (The 2026-10-24 type-identity plan is in git history.) |
 
 Open: none.
 
-Evidence for the D9 budget: one run of `deno task bench m1 --full` on
-2026-10-17, at commit `fc00ef7`, after rule R1. Each row had 200 samples from two
-server processes. On the large synthetic size, a body edit had a p90 of 11.9 ms
-(floor 12.7%). A header, alias, or mode-flip edit had a p90 of 53 to 59 ms
-(floors 5.0% to 9.6%). The maximum of those rows was 56 to 92 ms.
+Evidence for the D9 budget (historical measurement from 2026-10-17, at commit
+`fc00ef7`, after rule R1): 200 samples per row from two server processes. On the
+large synthetic size, a body edit had a p90 of 11.9 ms (floor 12.7%). A header,
+alias, or mode-flip edit had a p90 of 53 to 59 ms (floors 5.0% to 9.6%). The
+maximum of those rows was 56 to 92 ms.
 
 The quick run of 2026-10-16 gave a p90 of 47 to 49 ms for those three edits.
 Since then, every generated module declares the aliases `Int`, `Num`, and `Text`,
-and the checker has new rules. So the two runs do not compare directly, and the
-cause of the difference is not measured. Measure again with `--full` when the
-core changes.
+and the checker has new rules. So the two runs did not compare directly, and the
+cause of the difference was not measured.
 
 The user also accepted the suggested answers in section 9 for Q1, Q5, Q8, Q9,
 and Q10. Q2, Q3, Q4, Q6, and Q7 follow from D7, D10, D13, D14, and D6.

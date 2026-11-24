@@ -91,11 +91,11 @@ The emitted TypeScript said `x: A | B` and not the written `x: B | A`. Both form
 
 Commit ac9db59 fixed it. `functionOfBinding` uses `binding.ir` when it is a function type. It calls `toIr(ref)` only after it unfolds an alias. The fast test `tests/function_alias_binding_test.ts` pins the source order.
 
-The rederive review, section 9 (`docs/archive/plans/2026-10-20-rederive-review.md:426`), records that `Lowered.ir` differs from `toIr(ref)` in 70 of 3620 lowerings. 65 differ in source order. 5 keep a schema `makeInput`. The two forms are not redundant.
+The 2026-10-20 rederive review (section 9, in git history) records that `Lowered.ir` differs from `toIr(ref)` in 70 of 3620 lowerings. 65 differ in source order. 5 keep a schema `makeInput`. The two forms are not redundant.
 
 ## Related Issues
 
 - `docs/solutions/logic-errors/checker-expected-type-is-enforced-not-a-hint.md` also covers a checker choice that depends on how the expected type is used.
 - `docs/solutions/logic-errors/checker-result-type-from-expected-hint.md` touches `TypeTable.union` for result types, not for member order.
-- The rule row "Contextual record unions" in `docs/language-rules.md` states the selection order. The [completed audit fix plan](../../archive/plans/2026-10-21-audit-fixes.md) (items AU1, AU2, AU4) holds the probes and measurements.
+- The rule row "Contextual record unions" in `docs/language-rules.md` states the selection order. The 2026-10-21 audit-fixes plan (items AU1, AU2, AU4, in git history) holds the probes and measurements.
 - Commits d3a1633, 8a0abf2, and ac9db59 are on main.

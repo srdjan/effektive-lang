@@ -47,5 +47,4 @@ They also price the sample rule from source and one rule that TypeScript builds
 with `make`. Two cases price the percent rule, one of them with a half that rounds up. They decode valid and invalid input, check that the encoded form
 keeps `_tag`, and check the rejected decode of a wrong `_tag`.
 
-See [the plan](../../../docs/archive/plans/2026-10-23-nominal-examples.md) for the
-design.
+The original 2026-10-23 nominal-examples design plan is preserved in git history.

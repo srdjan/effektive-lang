@@ -1,40 +1,37 @@
 ---
-title: A changed record of an extended fixture can hide a regression
+title: Extending a fixture alongside an emitter change can hide a layout regression
 date: 2026-11-09
 category: workflow-issues
-module: scripts/behavior_compare.ts
+module: src/core/emit/expr.ts
 problem_type: workflow_issue
 component: testing_framework
 severity: medium
 applies_when:
   - "A change adds declarations to a fixture and also changes the compiler"
-  - "behavior:compare reports one changed record, and that record is the extended fixture"
   - "An emitter change adds new layout cases to fixtures/emit/forms/forms.eff"
-tags: [behavior-compare, fixture, emitter, layout, regression, oracle]
+tags: [fixture, emitter, layout, regression, oracle]
 ---
 
-# A changed record of an extended fixture can hide a regression
+# Extending a fixture alongside an emitter change can hide a layout regression
 
 ## Context
 
-`deno task behavior:compare <base> <head>` gives one record for each fixture
-program. When a change adds declarations to a fixture, the record of that
-fixture changes. This change is expected. But the same record also changes when
-the compiler changes the output of an old declaration. One "changed" line
-cannot show which of the two occurred.
+When a change adds declarations to a fixture file and also modifies the emitter,
+an expected change in the emitted fixture output can hide an unintended layout
+change on an older declaration in the same file.
 
 On 2026-11-09, unit PHU2 added five local curried closures to
 `fixtures/emit/forms/forms.eff` and changed the layout code in
-`src/core/emit/expr.ts` (`5a6879c`). The comparison reported only
-`changed: emit emit/forms#forms`. The change also put the type annotation of
-the old `adder` binding in `wideLocalChain` on seven lines instead of one. Both
-layouts pass `deno fmt --check`, so the fixed-point test in
-`tests/emit_slow_test.ts` did not fail.
+`src/core/emit/expr.ts` (`5a6879c`). Because the fixture itself grew, an
+unexpected layout change went unnoticed at first: the change put the type
+annotation of the old `adder` binding in `wideLocalChain` on seven lines
+instead of one. Both layouts pass `deno fmt --check`, so the fixed-point test
+in `tests/emit_slow_test.ts` did not fail.
 
 ## Guidance
 
-When the changed record is a fixture that the change extended, build the base
-version of that fixture with both compilers, and compare the outputs:
+When a change extends an emitter fixture, build the base version of that
+fixture with both the base and head compilers, and compare the outputs:
 
 ```sh
 S=~/.claude/scratch/formscheck
@@ -42,12 +39,12 @@ mkdir -p $S/base $S/in-base $S/in-head
 git archive <base> | tar -x -C $S/base
 git archive <base> fixtures/emit/forms | tar -x -C $S/in-base
 git archive <base> fixtures/emit/forms | tar -x -C $S/in-head
-(cd $S/base && deno run -A src/cli/main.ts build $S/in-base/fixtures/emit/forms --no-log)
-deno run -A src/cli/main.ts build $S/in-head/fixtures/emit/forms --no-log
+(cd $S/base && deno run -A src/cli/main.ts build $S/in-base/fixtures/emit/forms)
+deno run -A src/cli/main.ts build $S/in-head/fixtures/emit/forms
 command diff -r -q $S/in-base $S/in-head
 ```
 
-Equal outputs show that the changed record comes only from the added
+Equal outputs show that the output difference comes only from the added
 declarations. A difference names the old declaration that the change moved.
 Then pin its old layout with a test that fails first, and fix the compiler.
 
@@ -55,12 +52,11 @@ Then pin its old layout with a test that fails first, and fix the compiler.
 
 A layout change of an old declaration is a regression even when `deno fmt`
 accepts it. The emitter must keep every other output the same. Without this
-check, the reviewer reads the changed record as the effect of the new cases.
+check, the reviewer reads the changed output as the effect of the new cases.
 
 ## When to Apply
 
-- A unit changes the compiler and adds cases to the fixture that tests it.
-- `behavior:compare` reports a changed record for that fixture and nothing else.
+- A unit changes the emitter and adds cases to the fixture that tests it.
 
 ## Examples
 
@@ -76,4 +72,4 @@ needs a change to `scripts/golden_update.ts`, so it was not added.
 
 ## Related
 
-- `docs/archive/plans/2026-11-09-prune-harden.md`, Section 11, records the finding.
+- The 2026-11-09 prune-and-harden plan (Section 11, in git history) records the finding.
