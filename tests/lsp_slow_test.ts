@@ -4,7 +4,7 @@
 
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join, toFileUrl } from "@std/path";
-import { LspClient } from "../bench/lsp_client.ts";
+import { LspClient } from "./support/lsp_client.ts";
 import { copyDirectory, FIXTURES } from "./helpers.ts";
 
 const TIMEOUT_MS = 20_000;

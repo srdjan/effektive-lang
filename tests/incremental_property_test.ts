@@ -14,7 +14,7 @@ import {
   applyModeFlipEdit,
   type GeneratedProject,
   generateProject,
-} from "../bench/generate.ts";
+} from "./support/generate.ts";
 import { makeRandom } from "../scripts/lib.ts";
 import {
   checkProject,

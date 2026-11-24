@@ -1,9 +1,6 @@
 // Shared mechanics of the task scripts: the repository root, one process
 // runner, a temporary directory helper, the fixture JSON writer, the revision
 // export, the base arguments of the fast test suite, and the seeded generator.
-//
-// `scripts/behavior_corpus.ts` must not import this module. The comparison
-// copies that file into old source trees, where this module does not exist.
 
 import { dirname, fromFileUrl, resolve } from "@std/path";
 import type { Result } from "../src/core/mod.ts";

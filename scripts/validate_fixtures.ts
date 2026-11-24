@@ -578,26 +578,3 @@ export function buildFixtures(): readonly ValidationFixture[] {
   }
   return fixtures;
 }
-
-/**
- * Writes the forged files and `manifest.json` into the directory in the first
- * argument. `scripts/behavior_compare.ts` runs this file in the exported head
- * tree, so the corpus reads the forged IR of the head revision.
- */
-if (import.meta.main) {
-  const directory = Deno.args[0];
-  if (directory === undefined) {
-    console.error("usage: validate_fixtures.ts <directory>");
-    Deno.exit(2);
-  }
-  Deno.mkdirSync(directory, { recursive: true });
-  const fixtures = buildFixtures();
-  const manifest = fixtures.map(({ ir: _ir, ...entry }) => entry);
-  for (const { file, ir } of fixtures) {
-    Deno.writeTextFileSync(`${directory}/${file}`, canonical(ir) + "\n");
-  }
-  Deno.writeTextFileSync(
-    `${directory}/manifest.json`,
-    canonical({ fixtures: manifest }) + "\n",
-  );
-}

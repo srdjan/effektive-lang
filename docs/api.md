@@ -178,8 +178,6 @@ scripts/       Scripts that the tasks run.
                surface_update.ts writes the command-line and language server records in fixtures/surface/.
                test_slow.ts runs the slow tests with a fresh DENO_DIR.
                validate_fixtures.ts builds the forged IR fixtures in memory.
-               behavior_corpus.ts runs the named corpus of compiler behavior in one source tree and writes its records.
-               behavior_compare.ts compares the corpus records of two git revisions.
                lex_snapshot.ts writes the lexer snapshot of a random corpus in fixtures/lex.
                site_ir.ts writes the standalone typed IR for the website from ir.ts and predicates.ts.
                logs_report.ts prints a Markdown report of the session logs: sessions, broken behavior, latency, friction, and outcomes.
@@ -193,23 +191,6 @@ scripts/       Scripts that the tasks run.
                package_vscode_smoke.ts tests the installed VSIX in isolated editor directories.
 tests/         Deno tests and test helpers.
 fixtures/      Input files for the tests. The Layout section of development.md lists each directory.
-bench/         The measurement harnesses of parts A8 and L5. They are not part of the core.
-  main.ts        The entry: arguments, profiles, and the report.
-  profile.ts     The scale of --quick and --full.
-  generate.ts    The synthetic module generator and the edit scripts.
-  m1.ts          M1: edit latency through the language server.
-  m3.ts          M3: work per edit, from the stats of the server.
-  m4.ts          M4: three open documents, distinct edits, and RSS/heap/type-table growth.
-  lsp_client.ts  A client over a spawned server process.
-  lsp_script.ts  The inputs, the edit script, and the server session of M1, M3, and M4.
-  m2.ts          M2: time per stage and the incremental path, with the checksum gate.
-  m5.ts          M5: cold deno check over the emitted code.
-  m5_target.ts   The inputs of M5: the emitted examples and synthetic projects.
-  m5_variants.ts The optional M5 variants: tsc, ts.LanguageService, and tsgo.
-  m6.ts          M6: the noise floor report.
-  m7.ts          M7: the time of a save round through the real language server.
-  pairs.ts       The A/B alternation of the paired measurements.
-  stats.ts       Quantiles, the noise floor, the checksum, and plain text tables.
 docs/          Architecture, language rules, API reference, guides, and live plans.
 ```
 
@@ -390,8 +371,8 @@ the node, for example `declarations[2].body.arguments[0]`.
 `lowerProject` returns. It reads the source texts from the parse trees of the
 project. A module that did not lower has no entry in the result. The validator
 is a test oracle. No entry point (`frontend.ts`, `typescript.ts`, or `mod.ts`)
-exports `validateProject`, and no product path loads it. Tests and internal
-verification scripts import it from `src/core/validate_project.ts`. The commands
+exports `validateProject`, and no product path loads it. Tests import it from
+`src/core/validate_project.ts`. The commands
 `check`, `build`, and `watch`, the language server, and the playground do not
 run it. The test `tests/core_boundary_slow_test.ts` checks this with the module
 graph of each product entry point.
@@ -844,7 +825,7 @@ request.
 | ------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `effektive/generatedTypeScript` | Request      | `{ text, stale }` or `null`. The text is the emitted module. When the module has errors, the text is the last good output and `stale` is true. The result is `null` if it never emitted.                     |
 | `effektive/generatedChanged`    | Notification | The params are `{ uri }`, the URI of the `.eff` source or `.effi` host interface file (for its companion `.effi.ts` output). The first `effektive/generatedTypeScript` request for a module subscribes it. The server sends this message when its text or its stale flag changes. |
-| `effektive/stats`               | Request      | `{ revision, rechecked, counts, delta, typeTableSize, memory }`, or `null` for a document with no project. The measurements M3 and M4 use it.                                                                |
+| `effektive/stats`               | Request      | `{ revision, rechecked, counts, delta, typeTableSize, memory }`, or `null` for a document with no project. |
 
 In the `effektive/stats` result, `rechecked` lists the modules that the last
 compile checked again. The `counts` value holds the cumulative query counts

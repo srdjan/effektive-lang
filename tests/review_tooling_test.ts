@@ -1,9 +1,9 @@
 // Fast regression tests for CRU13: VS Code grammar, browser playground
-// highlighter/replay/server, scripts, and bench process disposal.
+// highlighter/replay/server, scripts, and LSP client process disposal.
 
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import * as winPath from "@std/path/windows";
-import { terminateProcess } from "../bench/lsp_client.ts";
+import { terminateProcess } from "./support/lsp_client.ts";
 import { isUnsafe, unsafeLocation } from "../playground/build.ts";
 import { ALLOWED_ORIGIN } from "../playground/log_endpoint.ts";
 import { route } from "../playground/serve.ts";
@@ -480,7 +480,7 @@ Deno.test("withInterruptRestore restores on SIGINT or error and always removes l
   assertEquals(registered, undefined);
 });
 
-// ---- bench/lsp_client.ts
+// ---- tests/support/lsp_client.ts
 
 Deno.test("terminateProcess uses SIGTERM for prompt exit and escalates to SIGKILL on timeout", async () => {
   // Prompt exit after SIGTERM: no SIGKILL sent.

@@ -1,5 +1,5 @@
 // @light-fp adapter
-// The synthetic module generator for the measurements M2, M5, and M6.
+// The synthetic module generator and edit scripts for property tests.
 //
 // `generateProject` is a pure function. It returns the text of a valid
 // Effektive project: `effektive.json`, one `base.eff` module, a chain of
@@ -13,7 +13,7 @@
 // contracts, `match`, `try` and `catch`, `retry`, `provide`, pipelines with
 // `map`, `filter`, and `fold`, records with spread, and options.
 
-import { makeRandom } from "../scripts/lib.ts";
+import { makeRandom } from "../../scripts/lib.ts";
 
 /** The number of feature declarations for each named size. */
 export const SIZES = {
@@ -552,25 +552,4 @@ export function readTree(root: string): Map<string, string> {
   };
   walk("");
   return files;
-}
-
-/** Writes a generated project to a directory: `deno run bench/generate.ts <size> <dir>`. */
-if (import.meta.main) {
-  const [sizeArg, directory] = Deno.args;
-  const size = SIZE_NAMES.find((name) => name === sizeArg);
-  if (size === undefined || directory === undefined) {
-    console.error(
-      `usage: deno run --allow-write bench/generate.ts <${
-        SIZE_NAMES.join("|")
-      }> <directory>`,
-    );
-    Deno.exit(2);
-  }
-  const project = generateSize(size);
-  writeFiles(directory, allFiles(project));
-  console.log(
-    `wrote ${
-      project.sources.size + project.hostModules.size
-    } files to ${directory}`,
-  );
 }

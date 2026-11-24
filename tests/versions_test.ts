@@ -5,9 +5,10 @@
 
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { REQUIRED_DENO_VERSION } from "../scripts/package.ts";
-import { TYPESCRIPT_VERSION } from "../bench/m5_variants.ts";
 import { EFFECT_VERSION } from "../src/cli/tsc.ts";
 import { VERSION } from "../src/host/version.ts";
+
+const TYPESCRIPT_VERSION = "5.9.3";
 
 const ROOT = new URL("../", import.meta.url);
 

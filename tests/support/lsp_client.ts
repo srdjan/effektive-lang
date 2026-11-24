@@ -1,6 +1,6 @@
 // @light-fp adapter
-// A client over a spawned language server process, for the measurements M1, M3,
-// and M4. It spawns PATH’s `deno`, or the `executable` option,
+// A client over a spawned language server process, for LSP subprocess tests.
+// It spawns PATH’s `deno`, or the `executable` option,
 // with the arguments of the VS Code client. The client reads stdout from the start into a
 // `FrameDecoder` and keeps reading while it sends. Otherwise a large response
 // could fill the pipe and block the synchronous server. It drains stderr too.
@@ -8,17 +8,17 @@
 // Requests, waits, and the exit all have a timeout. A failure rejects with an
 // `LspClientError`, a tagged error with a clear message.
 
-import { errorMessage, isRecord } from "../src/core/mod.ts";
+import { errorMessage, isRecord } from "../../src/core/mod.ts";
 import { join } from "@std/path";
-import { ROOT } from "../scripts/lib.ts";
+import { ROOT } from "../../scripts/lib.ts";
 import {
   encodeMessage,
   FrameDecoder,
   type FrameError,
   type OutgoingMessage,
   type RequestId,
-} from "../src/lsp/jsonrpc.ts";
-import { pathToUri } from "../src/lsp/positions.ts";
+} from "../../src/lsp/jsonrpc.ts";
+import { pathToUri } from "../../src/lsp/positions.ts";
 
 type Timer = ReturnType<typeof setTimeout>;
 

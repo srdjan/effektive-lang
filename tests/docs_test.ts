@@ -110,7 +110,7 @@ Deno.test("the source file map in docs/api.md names every source file", async ()
   const api = await Deno.readTextFile(new URL("docs/api.md", ROOT));
   const { named, leaves } = mapPaths(api);
   const sources: string[] = [];
-  for (const dir of ["src", "bench", "scripts", "playground"]) {
+  for (const dir of ["src", "scripts", "playground"]) {
     sources.push(
       ...await walk(
         dir,
