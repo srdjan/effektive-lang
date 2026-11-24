@@ -19,7 +19,6 @@ async function build(dir: string, bytes: Uint8Array) {
     "src/cli/main.ts",
     "build",
     dir,
-    "--no-log",
   ]);
 }
 

@@ -18,7 +18,6 @@ import type {
   HostFs,
   HostIo,
 } from "./io.ts";
-import { type LogEntry, type LogFs, noLog, openFileLog } from "./log.ts";
 import type { FileFailure } from "./ports.ts";
 import { isTargetPath, isWorkspaceInput } from "./workspace.ts";
 
@@ -121,41 +120,6 @@ export const denoFs: HostFs = {
   absolute(path: string): string {
     return Deno.realPathSync(path);
   },
-};
-
-export const denoLogFs: LogFs = {
-  mkdir: (path) => attempt(() => Deno.mkdirSync(path, { recursive: true })),
-  readText: (path) => attempt(() => Deno.readTextFileSync(path)),
-  writeText: (path, text) => attempt(() => Deno.writeTextFileSync(path, text)),
-  appendText: (path, text) =>
-    attempt(() => Deno.writeTextFileSync(path, text, { append: true })),
-  exists: (path) => denoFs.kind(path) !== "missing",
-  list(path: string): Result<readonly LogEntry[], FileFailure> {
-    const listed = caught(() => [...Deno.readDirSync(path)]);
-    if (!listed.ok) {
-      return { ok: false, error: { message: errorMessage(listed.error) } };
-    }
-    const entries: LogEntry[] = [];
-    for (const entry of listed.value) {
-      if (!entry.isFile) continue;
-      const stat = caught(() => Deno.statSync(join(path, entry.name)));
-      if (!stat.ok) {
-        if (stat.error instanceof Deno.errors.NotFound) continue;
-        return { ok: false, error: { message: errorMessage(stat.error) } };
-      }
-      entries.push({
-        name: entry.name,
-        mtimeMs: stat.value.mtime?.getTime() ?? 0,
-      });
-    }
-    return { ok: true, value: entries };
-  },
-  touch: (path) =>
-    attempt(() => {
-      const now = new Date();
-      Deno.utimeSync(path, now, now);
-    }),
-  remove: (path) => denoFs.remove(path),
 };
 
 function attempt<T>(run: () => T): Result<T, FileFailure> {
@@ -351,13 +315,5 @@ export function denoIo(): HostIo {
     fs: denoFs,
     denoCheck,
     watch: (root) => debounceBatches(sourceEvents(root), WATCH_DEBOUNCE_MS),
-    openLog: (root, surface) => {
-      const opened = openFileLog({
-        fs: denoLogFs,
-        projectDir: root,
-        surface,
-      });
-      return opened.ok ? opened.value : noLog;
-    },
   };
 }

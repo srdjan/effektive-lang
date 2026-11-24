@@ -14,8 +14,7 @@ import { withTempDir } from "../scripts/lib.ts";
 const REPOSITORY = fromFileUrl(new URL("../", import.meta.url));
 
 function effektive(args: readonly string[]): Promise<Run> {
-  // Runs on a folder of this repository, so it writes no session log there.
-  return deno(REPOSITORY, ["task", "effektive", ...args, "--no-log"]);
+  return deno(REPOSITORY, ["task", "effektive", ...args]);
 }
 
 function withTemporary<T>(body: (dir: string) => Promise<T>): Promise<T> {

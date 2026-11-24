@@ -24,9 +24,6 @@ import type { BuildOptions, BuildOutcome } from "./build.ts";
 import { denoIo } from "../host/deno_io.ts";
 import { containedProjectPath } from "../host/workspace.ts";
 import type { HostIo } from "../host/io.ts";
-import { noLog } from "../host/log.ts";
-import { emit } from "../host/log_schema.ts";
-import type { EventLog } from "../host/ports.ts";
 import { Session, type SyncResult } from "./session.ts";
 
 const EXIT_OK = 0;
@@ -81,7 +78,6 @@ async function watchLoop(
   first: SyncResult,
   events: AsyncIterable<readonly string[]>,
   options: BuildOptions,
-  log: EventLog,
 ): Promise<void> {
   // The modules of the last revision that loaded. A round with a configuration
   // error keeps it, so that the next revision still finds the modules that left.
@@ -95,12 +91,10 @@ async function watchLoop(
       case "read-error":
         if (synced.message === lastReadError) return;
         lastReadError = synced.message;
-        emit(log, "cli.error", { message: synced.message });
         io.stderr(`error: ${synced.message}\n`);
         return;
       case "config-error":
         lastReadError = undefined;
-        emit(log, "cli.error", { message: synced.message });
         io.stderr(`error: ${synced.message}\n`);
         return;
       case "host-change": {
@@ -146,9 +140,6 @@ async function watchLoop(
         done = true;
         return;
       }
-      if (event.value.length > 0) {
-        emit(log, "cli.change", { paths: event.value });
-      }
       await round(session.sync());
       next = iterator.next();
     }
@@ -171,11 +162,9 @@ export function main(
   args: readonly string[],
   io: HostIo,
 ): Promise<number> {
-  const opened: { log?: EventLog } = {};
-  return execute(args, io, opened).catch((error: unknown) => {
+  return execute(args, io).catch((error: unknown) => {
     const message = errorMessage(error);
     io.stderr(`effektive: internal error: ${message}\n`);
-    if (opened.log !== undefined) emit(opened.log, "cli.error", { message });
     return EXIT_INTERNAL;
   });
 }
@@ -183,7 +172,6 @@ export function main(
 async function execute(
   args: readonly string[],
   io: HostIo,
-  opened: { log?: EventLog },
 ): Promise<number> {
   const parsed = parseArgs(args);
   if (!parsed.ok) {
@@ -200,22 +188,11 @@ async function execute(
     io.stderr(`effektive: the root directory ${root} does not exist\n`);
     return EXIT_USAGE;
   }
-  const started = performance.now();
-  const log = command.log ? io.openLog(root, "cli") : noLog;
-  opened.log = log;
-  emit(log, "cli.start", {
-    args,
-    command: command.kind,
-    root: io.fs.absolute(root),
-  });
-  const code = await runProject(io, command, log);
-  emit(log, "cli.end", { code, ms: performance.now() - started });
-  return code;
+  return await runProject(io, command);
 }
 
-/** Logs and prints a project that cannot start, and returns its exit code. */
-function usageFailure(io: HostIo, log: EventLog, message: string): number {
-  emit(log, "cli.error", { message });
+/** Prints a project that cannot start, and returns its exit code. */
+function usageFailure(io: HostIo, message: string): number {
   io.stderr(`effektive: ${message}\n`);
   return EXIT_USAGE;
 }
@@ -223,14 +200,12 @@ function usageFailure(io: HostIo, log: EventLog, message: string): number {
 async function runProject(
   io: HostIo,
   command: ProjectCommand,
-  log: EventLog,
 ): Promise<number> {
   const root = command.root;
   const session = new Session(
     io,
     root,
     command.kind === "watch" && command.tsc,
-    log,
   );
   const options: BuildOptions = command.kind === "check"
     ? { write: false, tsc: false }
@@ -238,10 +213,10 @@ async function runProject(
   // A project that cannot start is a configuration error. A later break in watch mode only prints.
   const synced = session.sync();
   if (isSyncFailure(synced)) {
-    return usageFailure(io, log, synced.message);
+    return usageFailure(io, synced.message);
   }
   if (command.kind === "watch") {
-    await watchLoop(io, session, synced, io.watch(root), options, log);
+    await watchLoop(io, session, synced, io.watch(root), options);
     return EXIT_OK;
   }
   if (synced.tag === "unchanged") return EXIT_OK;
@@ -254,7 +229,7 @@ async function runProject(
     ? synced
     : session.sync();
   if (isSyncFailure(again)) {
-    return usageFailure(io, log, again.message);
+    return usageFailure(io, again.message);
   }
   const revision = "revision" in again ? again.revision : synced.revision;
   const outcome = await session.build(revision, options, []);

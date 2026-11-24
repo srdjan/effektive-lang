@@ -101,14 +101,11 @@ export interface InitializationOptions {
   readonly debounceMs: number;
   /** Write each generated file and its map on save. */
   readonly writeOnSave: boolean;
-  /** Write the session log to `.effektive/logs/` of the workspace. */
-  readonly log: boolean;
 }
 
 export const DEFAULT_INITIALIZATION_OPTIONS: InitializationOptions = {
   debounceMs: 0,
   writeOnSave: true,
-  log: true,
 };
 
 interface ServerCapabilities {
@@ -418,8 +415,7 @@ function narrowOptions(value: unknown): {
     defaults.writeOnSave,
     warnings,
   );
-  const log = booleanOption(value, "log", defaults.log, warnings);
-  return { options: { debounceMs, writeOnSave, log }, warnings };
+  return { options: { debounceMs, writeOnSave }, warnings };
 }
 
 interface InitializeParams {

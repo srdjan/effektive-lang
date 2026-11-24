@@ -25,7 +25,7 @@ const SERVICE = [
 ].join("\n");
 
 Deno.test("check --fix adds a missing requirement and leaves the inferred failure open", async () => {
-  const r = await run(["check", ROOT, "--fix", "--no-log"], {
+  const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": SERVICE +
       "export const load = (id: Id): Id => Store.find(id)\n",
@@ -44,7 +44,7 @@ Deno.test("check --fix adds a missing requirement and leaves the inferred failur
 });
 
 Deno.test("check --fix adds a missing failure to a written fails clause", async () => {
-  const r = await run(["check", ROOT, "--fix", "--no-log"], {
+  const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": SERVICE + "export error Other = { id: Id }\n" +
       "export const load = (id: Id): Id fails Other with Store => Store.find(id)\n",
@@ -60,7 +60,7 @@ Deno.test("check --fix adds a missing failure to a written fails clause", async 
 Deno.test("check --fix writes no failure clause for an export that infers its failures", async () => {
   const text = SERVICE +
     "export const load = (id: Id): Id with Store => Store.find(id)\n";
-  const r = await run(["check", ROOT, "--fix", "--no-log"], {
+  const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": text,
   });
@@ -82,7 +82,7 @@ Deno.test("check --fix fixes a closed caller in a second module in a later round
     "export const g = (id: Id): Id fails Other => f(id)",
     "",
   ].join("\n");
-  const r = await run(["check", ROOT, "--fix", "--no-log"], {
+  const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": a,
     "b.eff": b,
@@ -116,14 +116,14 @@ Deno.test("check --fix writes no file when nothing needs a fix", async () => {
   const files = under(ROOT, exampleFiles());
   const m = memoryIo(files);
   const before = new Map(m.files);
-  const code = await main(["check", ROOT, "--fix", "--no-log"], m.io);
+  const code = await main(["check", ROOT, "--fix"], m.io);
   assertEquals(code, 0, m.err.join(""));
   assertEquals(m.files, before);
   assertEquals(m.err.join(""), "7 modules, 0 diagnostics\n");
 });
 
 Deno.test("check --fix keeps an unrelated error and still fixes a function", async () => {
-  const r = await run(["check", ROOT, "--fix", "--no-log"], {
+  const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": SERVICE +
       "export const load = (id: Id): Id => Store.find(id)\n" +
@@ -170,7 +170,7 @@ Deno.test("check --fix writes requirements when the users module removes its ser
     'imports Users from "./users-service.eff"\nimport {\n',
     "import {\n  Users,\n",
   );
-  const r = await run(["check", ROOT, "--fix", "--no-log"], {
+  const r = await run(["check", ROOT, "--fix"], {
     ...files,
     "users.eff": closed,
   });
@@ -198,7 +198,7 @@ Deno.test("check --fix reports a fixed file that cannot be written and exits 1",
       "export const load = (id: Id): Id => Store.find(id)\n",
   }));
   m.unwritable.add(`${ROOT}/a.eff`);
-  const code = await main(["check", ROOT, "--fix", "--no-log"], m.io);
+  const code = await main(["check", ROOT, "--fix"], m.io);
   assertEquals(code, 1);
   assertEquals(
     m.out.join(""),

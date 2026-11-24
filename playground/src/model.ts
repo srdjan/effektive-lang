@@ -160,7 +160,7 @@ export function savingLabel(
 }
 
 /**
- * The saving label that the page shows for a file, and the replay expects.
+ * The saving label that the page shows for a file.
  * Stale output belongs to older source, and the companion module of an
  * interface is a check module, not its translation, so neither compares.
  */

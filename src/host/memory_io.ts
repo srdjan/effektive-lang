@@ -13,7 +13,6 @@ import type {
 } from "./io.ts";
 import type { FileFailure } from "./ports.ts";
 import type { ReadError, Result } from "../core/mod.ts";
-import { memoryLog } from "./log.ts";
 
 export interface MemoryIo {
   readonly io: HostIo;
@@ -23,8 +22,6 @@ export interface MemoryIo {
   readonly out: string[];
   readonly err: string[];
   readonly checks: DenoCheckRequest[];
-  /** The logs that `io.openLog` opened, in order. */
-  readonly logs: ReturnType<typeof memoryLog>[];
   /** Paths whose write fails. */
   readonly unwritable: Set<string>;
   /** Batches that `io.watch` yields. A batch may be a function that changes `files` first. */
@@ -114,7 +111,6 @@ export function memoryIo(
     out: [],
     err: [],
     checks: [],
-    logs: [],
     unwritable: new Set(),
     script: [],
     denoCheckStderr: options.stderr ?? "",
@@ -143,11 +139,6 @@ export function memoryIo(
           yield batch ?? [];
         }
       })();
-    },
-    openLog() {
-      const log = memoryLog("cli");
-      state.logs.push(log);
-      return log;
     },
   };
   return Object.assign(state, { io });

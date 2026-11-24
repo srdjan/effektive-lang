@@ -37,7 +37,7 @@ function examplesExist(): boolean {
 }
 
 function effektive(args: readonly string[]): Promise<Run> {
-  return deno(REPOSITORY, ["task", "effektive", ...args, "--no-log"]);
+  return deno(REPOSITORY, ["task", "effektive", ...args]);
 }
 
 /** The diagnostic lines of a run: every line that holds ` error ` or ` warning `. */

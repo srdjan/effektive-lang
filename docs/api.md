@@ -137,15 +137,13 @@ src/cli/       The command-line tool. The Layout section of development.md says 
 src/host/      The host adapters that the command-line tool and the language server share.
   generation.ts  A tagged generation result over the revision's four lazy queries; the narrow source port of file writing.
   io.ts          The ports: file system, deno check runner, and watch source.
-  deno_io.ts     The real ports: Deno file system, log file system, subprocess, and Deno.watchFs with the debouncing of its events.
+  deno_io.ts     The real ports: Deno file system, subprocess, and Deno.watchFs with the debouncing of its events.
   memory_io.ts   The in-memory ports: a file system in a map, a recorded deno check runner, and a scripted watch source; the shared fake of the HostIo contract.
   workspace.ts   Source/configuration walks and separate local target-check inputs.
   disk_program.ts DiskProgram: the program of the files on disk; one read, one diff, one update for the CLI session and the language server.
   outputs.ts     writeGenerated: the write of the .ts and .ts.map files, shared by build and the language server.
   save_round.ts  runSaveRound: the removal of stale outputs and the write, with the removal rule of each caller.
-  ports.ts       The port types that io.ts and log.ts share: FileFailure and EventLog.
-  log.ts         The event log: LogFs port, file adapter with SHA-256 blobs and seven-day rotation, memory adapter.
-  log_schema.ts  The log schema: envelope, the data type of each record kind, session file name, envelope parsing. Data and pure code only.
+  ports.ts       The shared failure port type: FileFailure.
   version.ts     The release version constant, kept in sync with deno.json.
 src/lsp/       The language server. See "Language server".
   main.ts        The stdio entry: reads frames, writes frames, and ends the process.
@@ -157,21 +155,16 @@ src/lsp/       The language server. See "Language server".
   jsonrpc.ts     Content-Length frames and the message shapes.
   protocol.ts    The subset of the protocol: types, the narrowing of incoming params, and the names of the custom methods, shared with the client.
   positions.ts   Positions, ranges, and the conversion between URIs and paths.
-  wire_log.ts    WireLog: the session log of messages, disk calls, and timings, wrapped around the ports.
 editors/vscode/ The VS Code client. See "VS Code client". Plain JavaScript client; release packaging bundles the server.
 playground/    The browser playground. See "Playground". The page is in src/, the build in build.ts.
   build.ts       build(outDir): bundles the page, copies the static files, and writes examples.json.
-  serve.ts       Builds the playground, serves the output on 127.0.0.1:8790, writes the session log of POST /log, and serves GET /replay/<file>.
-  log_endpoint.ts checkLogRequest: the pure check of a POST /log request. isReplayName: the check of a replay file name.
+  serve.ts       Builds the playground and serves the output on 127.0.0.1:8790.
   src/           The page script and its parts.
     app.ts         The page: file tabs, regions, Problems list, TypeScript pane, and URL hash.
     compile.ts     The compile facade: one Program across edits, turned into plain data for the page.
     editor.ts      The CodeMirror extensions of the source editor and of the TypeScript pane.
-    events.ts      The data of each pg.* log event, and layoutOf.
-    log_client.ts  createPageLog: batches the events and posts them to /log.
     highlight.ts   Syntax highlighting ranges from the core lexer.
     model.ts       The page logic without a DOM: tabs, Problems, error counts, and hover texts.
-    replay.ts      The pure parts of ?replay=: the steps of a session file, edit application, and the timed player.
 scripts/       Scripts that the tasks run.
                lib.ts holds the repository root, the process runner, the temporary directory helper, the fixture JSON writer, the revision export, and the fast suite arguments that the scripts share.
                golden_update.ts writes the golden files.
@@ -180,8 +173,6 @@ scripts/       Scripts that the tasks run.
                validate_fixtures.ts builds the forged IR fixtures in memory.
                lex_snapshot.ts writes the lexer snapshot of a random corpus in fixtures/lex.
                site_ir.ts writes the standalone typed IR for the website from ir.ts and predicates.ts.
-               logs_report.ts prints a Markdown report of the session logs: sessions, broken behavior, latency, friction, and outcomes.
-               logs_replay.ts runs a logged session again on the current build and prints the first difference.
                rules_unfired.ts runs the fast suite with coverage and prints each validator rejection site that no fast test fires. It exits 1 when the list has a site.
                coverage.ts runs both suites with coverage, prints the line and branch percent by directory, and exits 1 when a floor in deno.json fails.
                mutate.ts flips one source site at a time in copies of HEAD, runs the tests, and reports which changes no test detects.
@@ -609,7 +600,6 @@ task runs in the repository directory, so pass an explicit root, for example
 | `deno task effektive build [root]`            | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks, and `<name>.effi.ts` for each imported `.effi` file. |
 | `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files and the host modules, and maps each error to the source.    |
 | `deno task effektive watch [root] [--tsc]`    | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
-| `deno task effektive <command> [root] --no-log` | Writes no session log. Every project command accepts it.                                                |
 
 The root is the project directory with `effektive.json`. The modules are the
 `.eff` files under the root, found by a recursive walk. The walk skips
@@ -700,12 +690,6 @@ that lockfile, so the transitive packages stay at fixed versions. The project
 directory gets no new file. A host module can import another npm package. A host
 import whose range overlaps the pinned packages resolves to the pin. The lockfile
 covers only this check, so a project needs its own lockfile for its own `deno run`.
-
-Each project command writes a session log to `<root>/.effektive/logs/`, and a
-self-ignoring `.effektive/.gitignore`. The log holds one JSON object per line,
-and the source texts in `blobs/`. The tool deletes entries older than seven days.
-The log changes no output, no exit code, and no file outside `.effektive/`.
-`--no-log` turns it off. The log is local and the tool never sends it.
 
 The `fixtures/host-adapter-files/` project shows a typed `host:` adapter for
 `effect/FileSystem`. `files.eff` declares the `Files.read` operation and the
@@ -837,24 +821,17 @@ establishes a memory bound.
 
 ### Options
 
-The client passes `initializationOptions` with the `initialize` request. All
-three options are optional.
+The client passes `initializationOptions` with the `initialize` request. Both
+options are optional.
 
 | Option        | Default | Meaning                                                                                            |
 | ------------- | ------- | -------------------------------------------------------------------------------------------------- |
 | `debounceMs`  | `0`     | A finite number of at least 0. The delay in milliseconds before the server compiles after an edit. |
 | `writeOnSave` | `true`  | A boolean. When true, a save writes the `.ts` and `.ts.map` files that `build` would write.        |
-| `log`         | `true`  | A boolean. When false, the server writes no session log.                                           |
 
 A missing or invalid value takes the default. The server logs an invalid value.
 A request on a project with unsaved changes compiles first, so an answer never
 comes from an old revision.
-
-Unless `log` is false, the server writes a wire log to
-`<workspace>/.effektive/logs/`: each incoming and outgoing message, each disk
-call, each flush, and the time of each response. The workspace is the first
-workspace folder, or else `rootUri`, of `initialize`. With neither, the server
-writes no log. The log changes no message and no file outside `.effektive/`.
 
 ### Projects, save, and configuration errors
 
@@ -995,10 +972,6 @@ them. From 720 pixels, the source and the TypeScript sit side by side above
 the problems. From 1024 pixels, the file tabs become an explorer in a left
 sidebar. The URL hash holds the active file, for example
 `#host/providers.effi`.
-
-The page sends a session log to `serve.ts`, which writes it into
-`playground/.effektive/logs/`. `deno task playground:serve --no-log` turns the
-log off. The log is a self-ignoring folder, so git ignores it.
 
 Fast tests cover the compile facade, the highlighter, and the page model without
 a browser. The slow test `tests/playground_build_slow_test.ts` runs the build.

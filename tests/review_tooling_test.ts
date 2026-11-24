@@ -1,17 +1,15 @@
 // Fast regression tests for CRU13: VS Code grammar, browser playground
-// highlighter/replay/server, scripts, and LSP client process disposal.
+// highlighter/server, scripts, and LSP client process disposal.
 
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import * as winPath from "@std/path/windows";
 import { terminateProcess } from "./support/lsp_client.ts";
 import { isUnsafe, unsafeLocation } from "../playground/build.ts";
-import { ALLOWED_ORIGIN } from "../playground/log_endpoint.ts";
 import { route } from "../playground/serve.ts";
 import {
   type HighlightKind,
   highlightTokens,
 } from "../playground/src/highlight.ts";
-import { editChangesOf, stepsOf } from "../playground/src/replay.ts";
 import { parseRegister, type RegisterRow } from "../scripts/mutate.ts";
 import {
   compareEntryName,
@@ -191,108 +189,9 @@ Deno.test("playground highlighter handles opaque, borrow, and semicolon declarat
   ]);
 });
 
-// ---- Playground replay offset validation
-
-Deno.test("editChangesOf rejects NaN, Infinity, non-integer, negative, and inverted offsets", () => {
-  const bad = [
-    { from: Number.NaN, to: 0, insert: "" },
-    { from: 0, to: Number.NaN, insert: "" },
-    { from: Number.POSITIVE_INFINITY, to: 1, insert: "" },
-    { from: 0, to: Number.POSITIVE_INFINITY, insert: "" },
-    { from: Number.NEGATIVE_INFINITY, to: 0, insert: "" },
-    { from: 0, to: Number.NEGATIVE_INFINITY, insert: "" },
-    { from: 1.5, to: 2, insert: "" },
-    { from: 1, to: 2.5, insert: "" },
-    { from: -1, to: 0, insert: "" },
-    { from: 0, to: -1, insert: "" },
-    { from: 3, to: 1, insert: "" },
-  ];
-  for (const change of bad) {
-    assertEquals(
-      editChangesOf({ changes: [change] }),
-      undefined,
-      JSON.stringify(change),
-    );
-  }
-  assertEquals(editChangesOf({ changes: [{ from: 0, to: 3, insert: "ab" }] }), [
-    { from: 0, to: 3, insert: "ab" },
-  ]);
-});
-
-Deno.test("stepsOf skips edits with invalid offsets and events with invalid timestamps", () => {
-  const text = [
-    '{"ms":-5,"kind":"pg.select","data":{"path":"bad-neg.eff"}}',
-    '{"ms":1e309,"kind":"pg.select","data":{"path":"bad-inf.eff"}}',
-    '{"ms":-1e309,"kind":"pg.select","data":{"path":"bad-ninf.eff"}}',
-    '{"ms":1.5,"kind":"pg.select","data":{"path":"main.eff"}}',
-    '{"ms":5,"kind":"pg.edit","data":{"path":"main.eff","changes":[{"from":-1,"to":0,"insert":"a"}]}}',
-    '{"ms":6,"kind":"pg.edit","data":{"path":"main.eff","changes":[{"from":0,"to":1.5,"insert":"a"}]}}',
-    '{"ms":7,"kind":"pg.edit","data":{"path":"main.eff","changes":[{"from":0,"to":1e309,"insert":"a"}]}}',
-    '{"ms":8,"kind":"pg.edit","data":{"path":"main.eff","changes":[{"from":4,"to":2,"insert":"a"}]}}',
-    '{"ms":11.5,"kind":"pg.edit","data":{"path":"main.eff","changes":[{"from":0,"to":0,"insert":"ok"}]}}',
-  ].join("\n");
-  assertEquals(stepsOf(text), [
-    { tag: "select", path: "main.eff", waitMs: 1.5 },
-    {
-      tag: "edit",
-      path: "main.eff",
-      changes: [{ from: 0, to: 0, insert: "ok" }],
-      waitMs: 10,
-    },
-  ]);
-});
-
 // ---- Playground serve.ts validation
 
 const HOST = "127.0.0.1:8790";
-
-function streamingPost(
-  headers: Record<string, string>,
-  body: string,
-  pulled: { bytes: number },
-): Request {
-  const bytes = new TextEncoder().encode(body);
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      pulled.bytes += bytes.length;
-      controller.enqueue(bytes);
-      controller.close();
-    },
-  }, { highWaterMark: 0 });
-  return new Request(`http://${HOST}/log`, {
-    method: "POST",
-    headers: {
-      Host: HOST,
-      Origin: ALLOWED_ORIGIN,
-      "Content-Type": "application/json",
-      ...headers,
-    },
-    body: stream,
-    // @ts-expect-error `duplex` is missing from the DOM `RequestInit` type.
-    duplex: "half",
-  });
-}
-
-Deno.test("serve.ts rejects malformed Content-Length before reading the body", async () => {
-  for (const bad of ["NaN", "-1", "1.5", "", "+10", "10bytes"]) {
-    const pulled = { bytes: 0 };
-    const response = await route(
-      streamingPost({ "Content-Length": bad }, "[]", pulled),
-      "/nonexistent-log-folder",
-      new Map(),
-    );
-    assertEquals([response.status, pulled.bytes], [400, 0], bad);
-  }
-  for (const big of ["999999", `1${"0".repeat(400)}`]) {
-    const pulled = { bytes: 0 };
-    const response = await route(
-      streamingPost({ "Content-Length": big }, "[]", pulled),
-      "/nonexistent-log-folder",
-      new Map(),
-    );
-    assertEquals([response.status, pulled.bytes], [413, 0], big);
-  }
-});
 
 Deno.test("serve.ts rejects foreign or missing Host on static routes", async () => {
   for (const headers of [{ Host: "evil.example:8790" }, {}]) {
@@ -300,7 +199,7 @@ Deno.test("serve.ts rejects foreign or missing Host on static routes", async () 
       method: "GET",
       headers,
     });
-    const response = await route(request, undefined, new Map());
+    const response = await route(request);
     assertEquals(response.status, 403);
     assertEquals(await response.text(), "wrong host");
   }

@@ -119,7 +119,6 @@ Deno.test("package.json contributes the command and the five settings", () => {
   assert(isRecord(properties));
   assertEquals(Object.keys(properties).sort(), [
     "effektive.debounceMs",
-    "effektive.log",
     "effektive.server.deno",
     "effektive.server.repository",
     "effektive.writeOnSave",
@@ -132,7 +131,6 @@ Deno.test("package.json contributes the command and the five settings", () => {
   assertEquals(field(properties["effektive.writeOnSave"], "default"), true);
   assertEquals(field(properties["effektive.debounceMs"], "default"), 0);
   assertEquals(field(properties["effektive.debounceMs"], "minimum"), 0);
-  assertEquals(field(properties["effektive.log"], "default"), true);
 });
 
 Deno.test("package.json activates on the language and the command", () => {
@@ -685,7 +683,6 @@ Deno.test("the setting defaults of package.json equal the server defaults", () =
     {
       debounceMs: field(field(properties, "effektive.debounceMs"), "default"),
       writeOnSave: field(field(properties, "effektive.writeOnSave"), "default"),
-      log: field(field(properties, "effektive.log"), "default"),
     },
     DEFAULT_INITIALIZATION_OPTIONS,
   );

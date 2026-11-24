@@ -2,7 +2,7 @@
 // in-memory doubles of cli_helpers.ts. Nothing touches the file system.
 
 import { assert, assertEquals } from "@std/assert";
-import { parseArgs, replayArguments } from "../src/cli/args.ts";
+import { parseArgs } from "../src/cli/args.ts";
 import { debounceBatches } from "../src/host/deno_io.ts";
 import { formatDiagnostics } from "../src/cli/format.ts";
 import { main } from "../src/cli/main.ts";
@@ -31,37 +31,23 @@ function errorFixture(name: string): string {
 
 // ------------------------------------------------------------------ arguments
 
-Deno.test("replayArguments drops the tsc and no-log flags and keeps the rest", () => {
-  assertEquals(
-    replayArguments(["build", "app", "--tsc", "--no-log"]),
-    ["build", "app"],
-  );
-});
-
 Deno.test("parseArgs reads the commands, the root, and the flags", () => {
   assertEquals(parseArgs(["check"]), {
     ok: true,
-    value: { kind: "check", root: ".", fix: false, log: true },
+    value: { kind: "check", root: ".", fix: false },
   });
   assertEquals(parseArgs(["check", "p"]), {
     ok: true,
-    value: { kind: "check", root: "p", fix: false, log: true },
+    value: { kind: "check", root: "p", fix: false },
   });
   assertEquals(parseArgs(["build", "--tsc", "p"]), {
     ok: true,
-    value: { kind: "build", root: "p", tsc: true, log: true },
+    value: { kind: "build", root: "p", tsc: true },
   });
   assertEquals(parseArgs(["watch", "--tsc"]), {
     ok: true,
-    value: { kind: "watch", root: ".", tsc: true, log: true },
+    value: { kind: "watch", root: ".", tsc: true },
   });
-});
-
-Deno.test("parseArgs accepts --no-log for every project command", () => {
-  for (const name of ["check", "build", "watch"]) {
-    const parsed = parseArgs([name, "--no-log", "p"]);
-    assert(parsed.ok && parsed.value.kind !== "help" && !parsed.value.log);
-  }
 });
 
 Deno.test("parseArgs rejects an unknown command, an unknown flag, and extra arguments", () => {
@@ -70,6 +56,7 @@ Deno.test("parseArgs rejects an unknown command, an unknown flag, and extra argu
       [],
       ["nope"],
       ["check", "--tsc"],
+      ["check", "--no-log"],
       ["build", "--validate"],
       ["watch", "--validate"],
       ["build", "--nope"],
@@ -710,6 +697,6 @@ Deno.test("parseArgs reads help from each of its three spellings", () => {
 Deno.test("parseArgs reads a lone dash as the root", () => {
   assertEquals(parseArgs(["check", "-"]), {
     ok: true,
-    value: { kind: "check", root: "-", fix: false, log: true },
+    value: { kind: "check", root: "-", fix: false },
   });
 });

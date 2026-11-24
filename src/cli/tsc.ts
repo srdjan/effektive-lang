@@ -10,8 +10,6 @@ import {
   type SpanTable,
 } from "../core/mod.ts";
 import type { HostIo } from "../host/io.ts";
-import { emit } from "../host/log_schema.ts";
-import type { EventLog } from "../host/ports.ts";
 import { formatTscMappings, type TextOf } from "./format.ts";
 import targetLock from "./target_lock.json" with { type: "json" };
 
@@ -59,7 +57,6 @@ export interface TscContext {
   readonly io: HostIo;
   readonly root: string;
   readonly textOf: TextOf;
-  readonly log: EventLog;
 }
 
 /**
@@ -67,7 +64,7 @@ export interface TscContext {
  * modules of the configuration. `tables` maps each generated path to its span table.
  */
 export async function runTsc(
-  { io, root, textOf, log }: TscContext,
+  { io, root, textOf }: TscContext,
   config: ProjectConfig,
   generated: readonly string[],
   tables: ReadonlyMap<string, SpanTable>,
@@ -78,7 +75,6 @@ export async function runTsc(
     return { lines: [], notes: [], failed: false };
   }
   const absolute = io.fs.absolute(root);
-  const started = performance.now();
   const run = await io.denoCheck({
     cwd: absolute,
     config: tscConfig(),
@@ -86,19 +82,12 @@ export async function runTsc(
     files,
   });
   if (!run.ok) {
-    emit(log, "cli.error", {
-      message: `cannot run deno check: ${run.error.message}`,
-    });
     return {
       lines: [],
       notes: [`error: cannot run deno check: ${run.error.message}`],
       failed: true,
     };
   }
-  emit(log, "cli.tsc", {
-    code: run.value.code,
-    ms: performance.now() - started,
-  });
   const output = parseDenoCheck(run.value.stderr, absolute);
   const mappings = output.diagnostics.map((d) =>
     mapTscDiagnostic(d, tables, hosts)

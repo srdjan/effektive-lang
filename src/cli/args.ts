@@ -8,19 +8,16 @@ export type ProjectCommand =
     readonly kind: "check";
     readonly root: string;
     readonly fix: boolean;
-    readonly log: boolean;
   }
   | {
     readonly kind: "build";
     readonly root: string;
     readonly tsc: boolean;
-    readonly log: boolean;
   }
   | {
     readonly kind: "watch";
     readonly root: string;
     readonly tsc: boolean;
-    readonly log: boolean;
   };
 
 export type Command = { readonly kind: "help" } | ProjectCommand;
@@ -33,32 +30,19 @@ export const USAGE = [
   "  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map",
   "  watch [root] [--tsc]                  build, then rebuild when a source changes",
   "",
-  "flags:",
-  "  --no-log                              write no session log to <root>/.effektive/logs/",
-  "",
   "root is the project directory with effektive.json. The default is the current directory.",
   "exit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error",
   "",
 ].join("\n");
 
-const NO_LOG_FLAG = "--no-log";
-
 /** The flag that adds the `deno check` stage to `build` and `watch`. */
-export const TSC_FLAG = "--tsc";
+const TSC_FLAG = "--tsc";
 
 const FLAGS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--fix", NO_LOG_FLAG],
-  build: [TSC_FLAG, NO_LOG_FLAG],
-  watch: [TSC_FLAG, NO_LOG_FLAG],
+  check: ["--fix"],
+  build: [TSC_FLAG],
+  watch: [TSC_FLAG],
 };
-
-/**
- * The logged arguments of a session without the flags that a replay cannot
- * keep: the replay supplies its own log and skips the `deno check` stage.
- */
-export function replayArguments(args: readonly string[]): string[] {
-  return args.filter((arg) => arg !== TSC_FLAG && arg !== NO_LOG_FLAG);
-}
 
 /** Parses the arguments. An error value holds the message for the user. */
 export function parseArgs(args: readonly string[]): Result<Command, string> {
@@ -91,18 +75,17 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
     return fail(`too many arguments: \`${positional.join(" ")}\``);
   }
   const root = positional[0] ?? ".";
-  const log = !flags.has(NO_LOG_FLAG);
   switch (name) {
     case "check":
       return {
         ok: true,
-        value: { kind: "check", root, fix: flags.has("--fix"), log },
+        value: { kind: "check", root, fix: flags.has("--fix") },
       };
     case "build":
     case "watch":
       return {
         ok: true,
-        value: { kind: name, root, tsc: flags.has(TSC_FLAG), log },
+        value: { kind: name, root, tsc: flags.has(TSC_FLAG) },
       };
   }
 }

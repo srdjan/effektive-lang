@@ -12,7 +12,6 @@ import {
   type Span,
   type TscMapping,
 } from "../core/mod.ts";
-import type { LoggedDiagnostic } from "../host/log_schema.ts";
 
 /** The text of a file by its root-relative path, or undefined. */
 export type TextOf = (path: string) => string | undefined;
@@ -156,20 +155,4 @@ export function formatTscMappings(
     }
   });
   return located.sort(compareLocated).flatMap(lines);
-}
-
-/** The log items of Effektive diagnostics, in the order given. */
-export function loggedDiagnostics(
-  diagnostics: readonly Diagnostic[],
-  textOf: TextOf,
-): LoggedDiagnostic[] {
-  const positions = new Positions(textOf);
-  return diagnostics.map((d) => ({
-    source: "effektive",
-    code: d.code,
-    path: d.span.source,
-    start: positions.of(d.span.source, d.span.start),
-    end: positions.of(d.span.source, d.span.end),
-    message: d.message,
-  }));
 }

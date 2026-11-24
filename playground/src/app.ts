@@ -15,12 +15,6 @@ import {
   isInterfacePath,
   type Result,
 } from "../../src/core/mod.ts";
-import { BUILD } from "../../src/host/log.ts";
-import {
-  type EditChange,
-  emit,
-  type Layout,
-} from "../../src/host/log_schema.ts";
 import {
   createPlayground,
   type PlaygroundError,
@@ -32,21 +26,6 @@ import {
   sourceExtensions,
 } from "./editor.ts";
 import {
-  compileData,
-  editData,
-  endData,
-  errorData,
-  EXPLORER_FROM,
-  hoverData,
-  layoutData,
-  problemData,
-  selectData,
-  startData,
-  viewData,
-  WIDE_FROM,
-} from "./events.ts";
-import { createPageLog, type PageLog } from "./log_client.ts";
-import {
   DEFAULT_TAB,
   hoverLines,
   outputSaving,
@@ -56,16 +35,15 @@ import {
   tabCounts,
   tabFromHash,
 } from "./model.ts";
-import { play, stepsOf } from "./replay.ts";
 
 /** The pause before the cursor line changes, in milliseconds. */
 const CURSOR_PAUSE_MS = 300;
 
 /** The width at which the wide layout starts. `app.css` uses the same value. */
-const WIDE_QUERY = `(min-width: ${WIDE_FROM}px)`;
+const WIDE_QUERY = "(min-width: 720px)";
 
 /** The width at which the file tabs become a vertical explorer. */
-const EXPLORER_QUERY = `(min-width: ${EXPLORER_FROM}px)`;
+const EXPLORER_QUERY = "(min-width: 1024px)";
 
 type ViewName = "source" | "problems" | "output";
 
@@ -147,7 +125,7 @@ function markSelected(list: HTMLElement, selected: HTMLElement): void {
  */
 function wireTablist(
   list: HTMLElement,
-  activate: (tab: HTMLButtonElement, by: "click" | "key") => void,
+  activate: (tab: HTMLButtonElement) => void,
 ): void {
   const tabFrom = (
     target: EventTarget | null,
@@ -158,7 +136,7 @@ function wireTablist(
   };
   list.addEventListener("click", (event) => {
     const tab = tabFrom(event.target);
-    if (tab !== undefined) activate(tab, "click");
+    if (tab !== undefined) activate(tab);
   });
   list.addEventListener("focusin", (event) => {
     tabFrom(event.target)?.scrollIntoView({
@@ -194,7 +172,7 @@ function wireTablist(
     event.preventDefault();
     const target = tabs[next];
     target.focus();
-    activate(target, "key");
+    activate(target);
   });
 }
 
@@ -254,14 +232,6 @@ async function main(): Promise<void> {
     return;
   }
   const files = examples.value;
-  // A replay page writes no new session.
-  const replayName = new URLSearchParams(location.search).get("replay");
-  const log: PageLog = replayName !== null
-    ? { event: () => {}, flush: () => {} }
-    : createPageLog({ fetch: (url, init) => fetch(url, init) });
-  const sink = {
-    append: (kind: string, data: unknown) => log.event(kind, data) ?? undefined,
-  };
   const paths = Object.keys(files).filter((path) => path !== CONFIG_FILE);
   const session = createPlayground(files, { now: () => performance.now() });
   const first = session.start();
@@ -285,8 +255,7 @@ async function main(): Promise<void> {
   const viewTabs = new Map<ViewName, HTMLButtonElement>();
   let problemCount = 0;
 
-  function showError(tag: string, message: string): void {
-    emit(sink, "pg.error", errorData(tag, message));
+  function showError(message: string): void {
     failureMessage.textContent = message;
     reload.hidden = true;
     errorRegion.hidden = false;
@@ -303,20 +272,13 @@ async function main(): Promise<void> {
   const extensions = sourceExtensions({
     hover: (offset) => {
       if (isInterfacePath(active)) return undefined;
-      const hit = session.hover(active, offset);
-      emit(sink, "pg.hover", hoverData(offset, hit, "pointer"));
-      return hit;
+      return session.hover(active, offset);
     },
     onUpdate: (update: ViewUpdate) => {
       if (update.docChanged) {
         clearTimeout(cursorTimer);
         const text = update.state.doc.toString();
         texts[active] = text;
-        const changes: EditChange[] = [];
-        update.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
-          changes.push({ from, to, insert: inserted.toString() });
-        });
-        emit(sink, "pg.edit", editData(active, changes, text.length));
         applyResult(session.update(active, text));
       }
       if (update.docChanged || update.selectionSet) {
@@ -356,7 +318,6 @@ async function main(): Promise<void> {
     if (!isInterfacePath(active)) {
       const offset = sourceView.state.selection.main.head;
       const hit = session.hover(active, offset);
-      emit(sink, "pg.hover", hoverData(offset, hit, "cursor"));
       text = hoverLines(hit).cursor;
     }
     if (text !== cursorLine.textContent) cursorLine.textContent = text;
@@ -378,9 +339,9 @@ async function main(): Promise<void> {
     fileButtons.set(path, tab);
     badges.set(path, badge);
   }
-  wireTablist(fileTabs, (tab, by) => {
+  wireTablist(fileTabs, (tab) => {
     const path = tab.dataset.path;
-    if (path !== undefined) goTo(path, by);
+    if (path !== undefined) goTo(path);
   });
 
   function renderFileTabs(): void {
@@ -441,8 +402,7 @@ async function main(): Promise<void> {
   }
 
   function openProblem(item: ProblemItem): void {
-    emit(sink, "pg.problem", problemData(item));
-    goTo(item.path, "click");
+    goTo(item.path);
     if (narrow) setView("source");
     const length = sourceView.state.doc.length;
     sourceView.dispatch({
@@ -497,7 +457,7 @@ async function main(): Promise<void> {
 
   function applyResult(result: CompileResult): void {
     if (!result.ok) {
-      showError(result.error.tag, errorText(result.error));
+      showError(errorText(result.error));
       saving.textContent = "";
       saving.hidden = true;
       status.textContent = "";
@@ -514,22 +474,12 @@ async function main(): Promise<void> {
     renderProblems();
     renderOutput();
     showDiagnostics(sourceView, latest.diagnostics[active] ?? []);
-    logCompile();
   }
 
-  function logCompile(): void {
-    emit(
-      sink,
-      "pg.compile",
-      compileData(active, latest, saving.textContent ?? ""),
-    );
-  }
-
-  function selectFile(path: string, by: "click" | "key" | "hash"): void {
+  function selectFile(path: string): void {
     if (path === active) return;
     const state = states.get(path);
     if (state === undefined) throw new Error(`no state for ${path}`);
-    emit(sink, "pg.select", selectData(path, by));
     clearTimeout(cursorTimer);
     cursorLine.textContent = "";
     states.set(active, sourceView.state);
@@ -545,13 +495,13 @@ async function main(): Promise<void> {
   }
 
   /** Opens `path` through the hash, so the Back button moves between tabs. */
-  function goTo(path: string, by: "click" | "key"): void {
+  function goTo(path: string): void {
     if (location.hash !== `#${path}`) location.hash = path;
-    selectFile(path, by);
+    selectFile(path);
   }
 
   globalThis.addEventListener("hashchange", () => {
-    selectFile(tabFromHash(location.hash, paths), "hash");
+    selectFile(tabFromHash(location.hash, paths));
   });
 
   // The narrow layout: a switch between the three regions.
@@ -603,7 +553,6 @@ async function main(): Promise<void> {
     wireTablist(list, (tab) => {
       const name = VIEW_NAMES.find((view) => `view-tab-${view}` === tab.id);
       if (name === undefined) return;
-      emit(sink, "pg.view", viewData(name));
       setView(name);
     });
     viewsNav.replaceChildren(list);
@@ -630,27 +579,13 @@ async function main(): Promise<void> {
   const wideQuery = globalThis.matchMedia(WIDE_QUERY);
   const explorerQuery = globalThis.matchMedia(EXPLORER_QUERY);
 
-  function currentLayout(): Layout {
-    if (explorerQuery.matches) return "explorer";
-    if (wideQuery.matches) return "wide";
-    return "narrow";
-  }
-
   function applyMode(): void {
     if (wideQuery.matches) enterWide();
     else enterNarrow();
   }
-  let layout: Layout = currentLayout();
-  function noteLayout(): void {
-    const mode = currentLayout();
-    if (mode === layout) return;
-    layout = mode;
-    emit(sink, "pg.layout", layoutData(mode));
-  }
   wideQuery.addEventListener("change", () => {
     applyMode();
     revealActiveTab();
-    noteLayout();
   });
 
   function applyOrientation(): void {
@@ -662,11 +597,6 @@ async function main(): Promise<void> {
   explorerQuery.addEventListener("change", () => {
     applyOrientation();
     revealActiveTab();
-    noteLayout();
-  });
-  globalThis.addEventListener("pagehide", () => {
-    emit(sink, "pg.end", endData());
-    log.flush();
   });
 
   status.textContent = `compiled in ${latest.elapsedMs.toFixed(1)} ms`;
@@ -685,39 +615,6 @@ async function main(): Promise<void> {
   sourceView.requestMeasure();
   outputView.requestMeasure();
   scheduleCursorLine();
-  emit(
-    sink,
-    "pg.start",
-    startData({
-      build: BUILD,
-      width: globalThis.innerWidth,
-      height: globalThis.innerHeight,
-      files,
-      loadMs: performance.now(),
-      layout,
-    }),
-  );
-  emit(sink, "pg.select", selectData(active, "start"));
-  logCompile();
-  if (replayName !== null) await playReplay(replayName);
-
-  async function playReplay(name: string): Promise<void> {
-    const failReplay = (message: string) =>
-      showError("replay", `Replay ${name}: ${message}`);
-    try {
-      const response = await fetch(`replay/${encodeURIComponent(name)}`);
-      if (!response.ok) {
-        failReplay(`${response.status} ${response.statusText}`);
-        return;
-      }
-      await play(stepsOf(await response.text()), (step) => {
-        selectFile(step.path, "click");
-        if (step.tag === "edit") sourceView.dispatch({ changes: step.changes });
-      });
-    } catch (error) {
-      failReplay(errorMessage(error));
-    }
-  }
 }
 
 await main();

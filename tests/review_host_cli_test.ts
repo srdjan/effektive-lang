@@ -10,11 +10,6 @@ import {
   writeAll,
 } from "../src/host/deno_io.ts";
 import type { DirectoryEntry, HostFs } from "../src/host/io.ts";
-import {
-  type LogEntry,
-  type LogFs,
-  prepareLogFolder,
-} from "../src/host/log.ts";
 import { removeStaleOutputs } from "../src/host/outputs.ts";
 import type { FileFailure } from "../src/host/ports.ts";
 import { ownedByRoot, runSaveRound } from "../src/host/save_round.ts";
@@ -556,14 +551,6 @@ Deno.test("H4: watch deduplicates consecutive identical read errors and resets o
     "error: a.eff cannot be read: i/o timeout\n",
     "error: a.eff cannot be read: i/o timeout\n",
   ]);
-  const loggedErrors = m.logs[0].events
-    .filter((event) => event.kind === "cli.error")
-    .map((event) => (event.data as { message: string }).message);
-  assertEquals(loggedErrors, [
-    "a.eff cannot be read: disk glitch",
-    "a.eff cannot be read: i/o timeout",
-    "a.eff cannot be read: i/o timeout",
-  ]);
 });
 
 // ------------------------------------------------------------------ H5
@@ -648,138 +635,7 @@ Deno.test("H6: parseDenoCheck accepts U+2028 and U+2029 inside TypeScript diagno
   assertEquals(parsed.diagnostics[0].file, "main.ts");
 });
 
-// ------------------------------------------------------------------ Log GC throttle
-
-const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const NOW = Date.UTC(2026, 9, 26, 12, 0, 0);
-
-function trackedLogFs(now: () => number): LogFs & {
-  files: Map<string, { text: string; mtimeMs: number }>;
-  sessionReads: number;
-  blobLists: number;
-} {
-  const files = new Map<string, { text: string; mtimeMs: number }>();
-  const state = {
-    files,
-    sessionReads: 0,
-    blobLists: 0,
-    mkdir: () => ({ ok: true as const, value: undefined }),
-    readText(path: string) {
-      if (path.endsWith(".jsonl")) state.sessionReads += 1;
-      const file = files.get(path);
-      return file === undefined
-        ? { ok: false as const, error: { message: "not found" } }
-        : { ok: true as const, value: file.text };
-    },
-    writeText(path: string, text: string) {
-      files.set(path, { text, mtimeMs: now() });
-      return { ok: true as const, value: undefined };
-    },
-    appendText(path: string, text: string) {
-      const old = files.get(path);
-      files.set(path, { text: (old?.text ?? "") + text, mtimeMs: now() });
-      return { ok: true as const, value: undefined };
-    },
-    exists: (path: string) => files.has(path),
-    list(path: string) {
-      if (path.endsWith("/blobs")) state.blobLists += 1;
-      const entries: LogEntry[] = [];
-      for (const [name, file] of files) {
-        const rest = name.startsWith(`${path}/`)
-          ? name.slice(path.length + 1)
-          : "";
-        if (rest !== "" && !rest.includes("/")) {
-          entries.push({ name: rest, mtimeMs: file.mtimeMs });
-        }
-      }
-      return { ok: true as const, value: entries };
-    },
-    touch(path: string) {
-      const file = files.get(path);
-      if (file) file.mtimeMs = now();
-      return { ok: true as const, value: undefined };
-    },
-    remove(path: string) {
-      files.delete(path);
-      return { ok: true as const, value: undefined };
-    },
-  };
-  return state;
-}
-
-Deno.test("Log GC: prepareLogFolder throttles repeated startup scans while old blobs remain and clears the stamp once clean", () => {
-  let clock = NOW;
-  const fs = trackedLogFs(() => clock);
-  const retainedSession = "/p/.effektive/logs/cli-recent.jsonl";
-  const retainedBlob = "/p/.effektive/logs/blobs/keephash.txt";
-  const orphanBlob = "/p/.effektive/logs/blobs/orphanhash.txt";
-  const stamp = "/p/.effektive/logs/.gc";
-
-  fs.files.set(retainedSession, {
-    text: JSON.stringify({ data: { hash: "keephash" } }) + "\n",
-    mtimeMs: NOW,
-  });
-  fs.files.set(retainedBlob, { text: "keep", mtimeMs: NOW - 8 * DAY });
-  fs.files.set(orphanBlob, { text: "orphan", mtimeMs: NOW - 8 * DAY });
-
-  // First startup sweeps: removes orphan, keeps referenced blob, writes stamp.
-  assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
-  assertEquals(fs.files.has(orphanBlob), false);
-  assertEquals(fs.files.has(retainedBlob), true);
-  assertEquals(fs.files.has(stamp), true);
-  assertEquals(fs.sessionReads, 1);
-  assertEquals(fs.blobLists, 1);
-
-  // Within 1 hour: throttled (no blob list, no session read).
-  clock += 10 * MINUTE;
-  assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
-  assertEquals(fs.sessionReads, 1);
-  assertEquals(fs.blobLists, 1);
-
-  // After 1 hour: sweeps again.
-  clock += 51 * MINUTE;
-  assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
-  assertEquals(fs.sessionReads, 2);
-  assertEquals(fs.blobLists, 2);
-
-  // After the session expires: sweeps, removes retained blob and removes stamp.
-  clock += 8 * DAY;
-  assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
-  assertEquals(fs.files.has(retainedSession), false);
-  assertEquals(fs.files.has(retainedBlob), false);
-  assertEquals(fs.files.has(stamp), false);
-});
-
-Deno.test("Log GC: prepareLogFolder throttles after damaged sessions, falls back to stamp mtime, and handles clock skew", () => {
-  let clock = NOW;
-  const fs = trackedLogFs(() => clock);
-  const brokenSession = "/p/.effektive/logs/cli-broken.jsonl";
-  const oldBlob = "/p/.effektive/logs/blobs/oldhash.txt";
-  const stamp = "/p/.effektive/logs/.gc";
-
-  fs.files.set(brokenSession, { text: "{broken\n", mtimeMs: NOW });
-  fs.files.set(oldBlob, { text: "old", mtimeMs: NOW - 8 * DAY });
-
-  assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
-  assertEquals(fs.sessionReads, 1);
-  assertEquals(fs.files.has(oldBlob), true);
-  assertEquals(fs.files.has(stamp), true);
-
-  // Corrupt stamp text falls back to stamp mtimeMs and still throttles.
-  fs.files.set(stamp, { text: "not-a-number", mtimeMs: clock });
-  clock += 5 * MINUTE;
-  assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
-  assertEquals(fs.sessionReads, 1);
-
-  // Clock moving backwards before the stamp does not freeze GC.
-  clock -= 10 * MINUTE;
-  assert(prepareLogFolder(fs, "/p", new Date(clock)).ok);
-  assertEquals(fs.sessionReads, 2);
-});
-
-// ---- PRU5: isTargetPath, watch --tsc logging, check --fix sync, writeAll,
+// ---- PRU5: isTargetPath, check --fix sync, writeAll,
 //      Windows watch path normalization, deduplicated removeStaleOutputs
 
 Deno.test("PRU5: isTargetPath excludes effektive.json and matches deno.lock", () => {
@@ -793,23 +649,6 @@ Deno.test("PRU5: isTargetPath excludes effektive.json and matches deno.lock", ()
   assertEquals(isTargetPath(".hidden/deno.lock"), false);
   assertEquals(isTargetPath("node_modules/deno.lock"), false);
   assertEquals(isTargetPath("README.md"), false);
-});
-
-Deno.test("PRU5: watch --tsc logs effektive.json once (not duplicated as a target input)", async () => {
-  const m = memoryIo({
-    [`${ROOT}/effektive.json`]: "{}",
-    [`${ROOT}/m.eff`]: "export type Int = int\n",
-    [`${ROOT}/host.ts`]: "export const n = 1;\n",
-  });
-  m.script = [];
-  assertEquals(await main(["watch", ROOT, "--tsc"], m.io), 0);
-  const configInputs = m.logs[0].events.filter(
-    (e) =>
-      e.kind === "cli.input" &&
-      (e.data as { path?: string }).path === "effektive.json",
-  );
-  assertEquals(configInputs.length, 1);
-  assertEquals((configInputs[0].data as { target?: true }).target, undefined);
 });
 
 Deno.test("PRU5: check --fix skips redundant second sync when no files are edited", async () => {

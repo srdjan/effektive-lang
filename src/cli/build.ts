@@ -4,8 +4,7 @@
 
 import type { TypeScriptOutputs } from "../core/typescript.ts";
 import type { Revision, SpanTable } from "../core/mod.ts";
-import { formatDiagnostics, loggedDiagnostics } from "./format.ts";
-import type { LoggedDiagnostic } from "../host/log_schema.ts";
+import { formatDiagnostics } from "./format.ts";
 import {
   type ModuleRemoval,
   ownedByRoot,
@@ -36,14 +35,10 @@ export interface BuildOutcome {
   readonly failed: boolean;
   /** The root-relative paths of the files that changed on disk. */
   readonly written: readonly string[];
-  /** The written text of each path in `written`, in write order. */
-  readonly writtenTexts: ReadonlyMap<string, string>;
   /** The modules of the revision. Pass them as `previous` to the next build. */
   readonly modules: readonly string[];
   /** The removed outputs of each module that left, for the caller to print. They are not in `notes`. */
   readonly removals: readonly ModuleRemoval[];
-  /** The diagnostics in structured form, for the session log. */
-  readonly items: readonly LoggedDiagnostic[];
 }
 
 /**
@@ -63,15 +58,10 @@ export async function buildRevision(
   const diagnostics = revision.diagnostics;
   let failed = false;
   const written: string[] = [];
-  let writtenTexts: ReadonlyMap<string, string> = new Map();
   const lines: string[] = [];
   let removals: readonly ModuleRemoval[] = [];
 
   const names = revision.moduleNames();
-  const items: LoggedDiagnostic[] = loggedDiagnostics(
-    revision.diagnostics,
-    textOf,
-  );
 
   let generated: string[] = [];
   let tables = new Map<string, SpanTable>();
@@ -88,7 +78,6 @@ export async function buildRevision(
     const outputs = round.outputs;
     removals = round.removals;
     written.push(...outputs.written);
-    writtenTexts = outputs.writtenTexts;
     notes.push(...outputs.notes);
     if (outputs.failed) failed = true;
     generated = outputs.generated;
@@ -112,7 +101,6 @@ export async function buildRevision(
       );
       for (const message of outcome.lines) {
         lines.push(message);
-        items.push({ source: "tsc", message });
       }
       notes.push(...outcome.notes);
       count += outcome.lines.length;
@@ -125,9 +113,7 @@ export async function buildRevision(
     diagnosticCount: count,
     failed,
     written,
-    writtenTexts,
     modules: names,
     removals,
-    items,
   };
 }

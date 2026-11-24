@@ -125,7 +125,7 @@ const FIXED = [
 
 async function checkFix(root: string): Promise<Deno.CommandOutput> {
   return await new Deno.Command(Deno.execPath(), {
-    args: ["task", "effektive", "check", root, "--fix", "--no-log"],
+    args: ["task", "effektive", "check", root, "--fix"],
     cwd: REPOSITORY,
     env: { NO_COLOR: "1" },
     stdout: "piped",
