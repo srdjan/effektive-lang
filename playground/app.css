@@ -351,6 +351,7 @@ main {
 }
 
 .pane {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -362,6 +363,31 @@ main {
 .pane .cm-editor {
   flex: 1 1 0;
   min-height: 0;
+}
+
+/* Chromium matches :focus-visible on pointer clicks inside contenteditable.
+   CodeMirror toggles .keyboard-focus explicitly for keyboard entry instead.
+   A positioned ::after overlay paints above .cm-editor and .cm-gutters, which
+   otherwise cover an inset outline on .pane, while staying under tooltips. */
+.pane .cm-content:focus-visible {
+  outline: none;
+}
+
+.pane.keyboard-focus::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+#source-pane .cm-tooltip,
+#source-pane .cm-tooltip-hover {
+  width: max-content;
+  max-width: min(36rem, calc(100% - 16px));
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 #problems-region {
@@ -559,6 +585,18 @@ main[hidden] + .statusbar {
     text-transform: uppercase;
   }
 
+  /* On tablet, #files sits right above #source-region showing the active file,
+     so #source-title displays "Source" while keeping the full name for AT. */
+  #source-file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .statusbar {
     flex-wrap: nowrap;
     block-size: 28px;
@@ -618,6 +656,26 @@ main[hidden] + .statusbar {
 
   #file-tabs .badge {
     margin-inline-start: auto;
+  }
+
+  #source-title > .source-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #source-file {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
   }
 }
 

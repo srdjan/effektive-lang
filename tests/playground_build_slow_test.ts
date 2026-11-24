@@ -1,9 +1,16 @@
 // Slow test of the playground build. It runs `build` into a temporary
 // directory, which starts `deno bundle` as a subprocess.
 
+import { EditorState } from "@codemirror/state";
 import { assert, assertEquals } from "@std/assert";
 import { fromFileUrl, toFileUrl } from "@std/path";
 import { build } from "../playground/build.ts";
+import {
+  type FocusKeyEvent,
+  modalityAfterKeydown,
+  outputExtensions,
+  sourceExtensions,
+} from "../playground/src/editor.ts";
 import { Program } from "../src/core/frontend.ts";
 import { withTempDir } from "../scripts/lib.ts";
 
@@ -98,4 +105,87 @@ Deno.test("build refuses repository targets reached through symbolic links", asy
       assertEquals(Deno.readTextFileSync(sentinel), "keep");
     }
   });
+});
+
+function keyEvent(overrides: Partial<FocusKeyEvent> = {}): FocusKeyEvent {
+  return {
+    key: "Tab",
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    inEditor: false,
+    ...overrides,
+  };
+}
+
+Deno.test("editor keyboard focus modality tracks Tab and outside keys without triggering on typing or shortcuts", () => {
+  assertEquals(
+    modalityAfterKeydown("pointer", keyEvent({ key: "Tab", inEditor: false })),
+    "keyboard",
+  );
+  assertEquals(
+    modalityAfterKeydown("pointer", keyEvent({ key: "Tab", inEditor: true })),
+    "keyboard",
+  );
+  for (const key of ["a", " ", "Enter", "Backspace", "ArrowRight", "Escape"]) {
+    assertEquals(
+      modalityAfterKeydown("pointer", keyEvent({ key, inEditor: true })),
+      "pointer",
+      key,
+    );
+    assertEquals(
+      modalityAfterKeydown("keyboard", keyEvent({ key, inEditor: true })),
+      "keyboard",
+      key,
+    );
+  }
+  for (const key of ["Enter", " ", "ArrowDown", "Home", "End"]) {
+    assertEquals(
+      modalityAfterKeydown("pointer", keyEvent({ key, inEditor: false })),
+      "keyboard",
+      key,
+    );
+  }
+  for (const key of ["Shift", "Control", "Alt", "Meta"]) {
+    assertEquals(
+      modalityAfterKeydown("pointer", keyEvent({ key, inEditor: false })),
+      "pointer",
+      key,
+    );
+    assertEquals(
+      modalityAfterKeydown("keyboard", keyEvent({ key, inEditor: false })),
+      "keyboard",
+      key,
+    );
+  }
+  assertEquals(
+    modalityAfterKeydown("pointer", keyEvent({ key: "Tab", metaKey: true })),
+    "pointer",
+  );
+  assertEquals(
+    modalityAfterKeydown("pointer", keyEvent({ key: "Tab", ctrlKey: true })),
+    "pointer",
+  );
+  assertEquals(
+    modalityAfterKeydown("pointer", keyEvent({ key: "Enter", altKey: true })),
+    "pointer",
+  );
+});
+
+Deno.test("sourceExtensions and outputExtensions create valid CodeMirror states", () => {
+  const sourceState = EditorState.create({
+    doc: "const x = 1\n",
+    extensions: sourceExtensions({
+      hover: () => undefined,
+      onUpdate: () => {},
+    }),
+  });
+  assertEquals(sourceState.doc.toString(), "const x = 1\n");
+
+  const outputState = EditorState.create({
+    doc: "export const x = 1;\n",
+    extensions: outputExtensions(),
+  });
+  assertEquals(outputState.doc.toString(), "export const x = 1;\n");
+  assertEquals(outputState.readOnly, true);
 });

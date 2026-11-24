@@ -26,6 +26,7 @@ import {
   keymap,
   lineNumbers,
   type Tooltip,
+  tooltips,
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
@@ -160,6 +161,164 @@ function hoverExtension(source: HoverSource): Extension {
 }
 
 /**
+ * Clamps source-pane tooltips to the `#source-pane` editor box so hover and
+ * diagnostic tooltips never bleed horizontally over `#output-pane`.
+ */
+const sourceTooltips: Extension = tooltips({
+  position: "absolute",
+  tooltipSpace: (view) => view.dom.getBoundingClientRect(),
+});
+
+export type FocusModality = "keyboard" | "pointer";
+
+export interface FocusKeyEvent {
+  readonly key: string;
+  readonly altKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly inEditor: boolean;
+}
+
+/**
+ * Updates the focus modality after a `keydown` event. Shortcuts and pure
+ * modifier keys leave modality unchanged. `Tab` always marks keyboard
+ * navigation, even when leaving an editor; other keys mark keyboard navigation
+ * only outside an editor so typing after a pointer click stays in pointer mode.
+ */
+export function modalityAfterKeydown(
+  current: FocusModality,
+  event: FocusKeyEvent,
+): FocusModality {
+  if (event.metaKey || event.ctrlKey || event.altKey) return current;
+  if (
+    event.key === "Shift" ||
+    event.key === "Control" ||
+    event.key === "Alt" ||
+    event.key === "Meta"
+  ) {
+    return current;
+  }
+  if (event.key === "Tab") return "keyboard";
+  if (event.inEditor) return current;
+  return "keyboard";
+}
+
+const KEYBOARD_FOCUS_CLASS = "keyboard-focus";
+
+interface DocumentModality {
+  modality: FocusModality;
+  refs: number;
+  readonly onKeydown: (event: KeyboardEvent) => void;
+  readonly onPointer: () => void;
+}
+
+const documentModalities = new WeakMap<Document, DocumentModality>();
+
+function acquireModality(doc: Document): DocumentModality {
+  const existing = documentModalities.get(doc);
+  if (existing !== undefined) {
+    existing.refs += 1;
+    return existing;
+  }
+  const tracker: DocumentModality = {
+    modality: "pointer",
+    refs: 1,
+    onKeydown(event: KeyboardEvent): void {
+      const target = event.target;
+      const inEditor = target instanceof Element &&
+        target.closest(".cm-editor") !== null;
+      tracker.modality = modalityAfterKeydown(tracker.modality, {
+        key: event.key,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        inEditor,
+      });
+    },
+    onPointer(): void {
+      tracker.modality = "pointer";
+    },
+  };
+  doc.addEventListener("keydown", tracker.onKeydown, true);
+  doc.addEventListener("pointerdown", tracker.onPointer, true);
+  doc.addEventListener("mousedown", tracker.onPointer, true);
+  documentModalities.set(doc, tracker);
+  return tracker;
+}
+
+function releaseModality(doc: Document, tracker: DocumentModality): void {
+  tracker.refs -= 1;
+  if (tracker.refs > 0) return;
+  doc.removeEventListener("keydown", tracker.onKeydown, true);
+  doc.removeEventListener("pointerdown", tracker.onPointer, true);
+  doc.removeEventListener("mousedown", tracker.onPointer, true);
+  documentModalities.delete(doc);
+}
+
+function focusHostOf(view: EditorView): HTMLElement {
+  return view.dom.closest<HTMLElement>(".pane") ?? view.dom;
+}
+
+/**
+ * Tracks keyboard vs pointer focus for CodeMirror panes. Chromium matches
+ * `:focus-visible` on pointer clicks inside `contenteditable`, so the pane
+ * toggles `.keyboard-focus` explicitly on keyboard focus entry instead.
+ */
+const keyboardFocusPlugin = ViewPlugin.fromClass(
+  class {
+    private readonly doc: Document;
+    private readonly tracker: DocumentModality;
+    private readonly host: HTMLElement;
+    private readonly onPointerDown: () => void;
+    private readonly onFocusIn: (event: FocusEvent) => void;
+    private readonly onFocusOut: (event: FocusEvent) => void;
+
+    constructor(private readonly view: EditorView) {
+      this.doc = view.dom.ownerDocument;
+      this.tracker = acquireModality(this.doc);
+      this.host = focusHostOf(view);
+      this.onPointerDown = () => {
+        this.tracker.modality = "pointer";
+        this.host.classList.remove(KEYBOARD_FOCUS_CLASS);
+      };
+      this.onFocusIn = (event: FocusEvent) => {
+        const from = event.relatedTarget;
+        if (from instanceof Node && this.view.dom.contains(from)) return;
+        this.host.classList.toggle(
+          KEYBOARD_FOCUS_CLASS,
+          this.tracker.modality === "keyboard",
+        );
+      };
+      this.onFocusOut = (event: FocusEvent) => {
+        const to = event.relatedTarget;
+        if (to instanceof Node && this.view.dom.contains(to)) return;
+        this.host.classList.remove(KEYBOARD_FOCUS_CLASS);
+      };
+      view.dom.addEventListener("pointerdown", this.onPointerDown, true);
+      view.dom.addEventListener("mousedown", this.onPointerDown, true);
+      view.dom.addEventListener("focusin", this.onFocusIn);
+      view.dom.addEventListener("focusout", this.onFocusOut);
+      if (view.hasFocus && this.tracker.modality === "keyboard") {
+        this.host.classList.add(KEYBOARD_FOCUS_CLASS);
+      }
+    }
+
+    destroy(): void {
+      this.view.dom.removeEventListener(
+        "pointerdown",
+        this.onPointerDown,
+        true,
+      );
+      this.view.dom.removeEventListener("mousedown", this.onPointerDown, true);
+      this.view.dom.removeEventListener("focusin", this.onFocusIn);
+      this.view.dom.removeEventListener("focusout", this.onFocusOut);
+      this.host.classList.remove(KEYBOARD_FOCUS_CLASS);
+      releaseModality(this.doc, this.tracker);
+    }
+  },
+);
+
+/**
  * The theme of both panes. Every color is a custom property of `app.css`, so
  * the page owns the palette. The pane fills its host. `.cm-scroller` scrolls,
  * and the page does not.
@@ -174,10 +333,6 @@ const theme: Extension = EditorView.theme({
   "&.cm-focused": {
     outline: "none",
   },
-  "&.cm-focused:has(.cm-content:focus-visible)": {
-    outline: "2px solid var(--accent)",
-    outlineOffset: "-2px",
-  },
   ".cm-scroller": {
     overflow: "auto",
     fontFamily: "var(--font-code)",
@@ -186,6 +341,7 @@ const theme: Extension = EditorView.theme({
   ".cm-content": {
     caretColor: "var(--code-ink)",
     padding: "0.5rem 0",
+    outline: "none",
   },
   // A hanging indent: the first part of a line keeps the 6px start of the base
   // theme, and each wrapped part starts `--wrap-indent` further right.
@@ -254,7 +410,7 @@ const theme: Extension = EditorView.theme({
   ".pg-number": { color: "var(--code-number)" },
   ".pg-comment": { color: "var(--code-comment)" },
   ".pg-operator": { color: "var(--code-operator)" },
-  ".pg-hover": { padding: "0.5rem 0.75rem", maxWidth: "min(36rem, 90vw)" },
+  ".pg-hover": { padding: "0.5rem 0.75rem", maxWidth: "100%" },
   ".pg-hover-block + .pg-hover-block": { marginTop: "0.5rem" },
   ".pg-hover-label": {
     fontFamily: "var(--font)",
@@ -267,6 +423,7 @@ const theme: Extension = EditorView.theme({
     fontSize: "0.875rem",
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
+    wordBreak: "break-word",
   },
 }, { dark: true });
 
@@ -305,7 +462,9 @@ export function sourceExtensions(options: SourceOptions): Extension[] {
     wrapIndentPlugin,
     EditorView.contentAttributes.of({ "aria-label": "Source code" }),
     highlightPlugin,
+    sourceTooltips,
     hoverExtension(options.hover),
+    keyboardFocusPlugin,
     theme,
     EditorView.updateListener.of(options.onUpdate),
   ];
@@ -325,6 +484,7 @@ export function outputExtensions(): Extension[] {
       "aria-readonly": "true",
       tabindex: "0",
     }),
+    keyboardFocusPlugin,
     theme,
   ];
 }
