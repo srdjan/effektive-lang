@@ -414,6 +414,7 @@ async function main(): Promise<void> {
   function renderProblems(): void {
     const items = problemItems(latest, texts);
     problemsTitle.textContent = `Problems (${items.length})`;
+    regions.problems.dataset.empty = String(items.length === 0);
     noProblems.hidden = items.length > 0;
     problemsList.hidden = items.length === 0;
     problemsList.replaceChildren(...items.map(problemElement));

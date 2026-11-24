@@ -433,7 +433,7 @@ main {
   color: var(--code-ink);
 }
 
-/* Status bar: an orange line with no control. The contract wraps on a phone. */
+/* Status bar: a quiet chrome line reserving orange for active signals. */
 
 .statusbar {
   display: flex;
@@ -441,9 +441,10 @@ main {
   flex-wrap: wrap;
   align-items: center;
   gap: 0 1rem;
-  padding: 0.25rem 1rem;
-  background: var(--accent);
-  color: var(--accent-ink);
+  padding: 0.25rem 0.75rem;
+  border-block-start: 1px solid var(--rule);
+  background: var(--deck);
+  color: var(--deck-muted);
   font-size: 0.8125rem;
   line-height: 1.25rem;
 }
@@ -462,9 +463,14 @@ main[hidden] + .statusbar {
   white-space: nowrap;
 }
 
+#saving {
+  display: none;
+}
+
 .cursor-line {
   flex: 1 1 12rem;
   min-width: 0;
+  color: var(--deck-ink);
   font-family: var(--font-code);
   overflow-wrap: anywhere;
 }
@@ -512,6 +518,10 @@ main[hidden] + .statusbar {
     grid-row: 2;
   }
 
+  #problems-region[data-empty="true"] {
+    display: none;
+  }
+
   .problems {
     max-block-size: 11rem;
   }
@@ -520,52 +530,44 @@ main[hidden] + .statusbar {
     padding-block: 0.5rem;
   }
 
-  /* The header row is one editor tab: a code surface under an orange line. */
+  /* Quiet pane title bars; the file list owns the orange active mark. */
   .region > h2 {
     position: relative;
     display: flex;
     flex: none;
     align-items: center;
-    align-self: flex-start;
+    align-self: stretch;
     width: auto;
-    height: 36px;
+    height: 30px;
     margin: 0;
     padding-inline: 1rem;
     overflow: visible;
     clip-path: none;
-    background: var(--code-bg);
-    color: var(--deck-ink);
-    font-size: 0.875rem;
+    border-block-end: 1px solid var(--rule);
+    background: var(--well);
+    color: var(--deck-muted);
+    font-size: 0.8125rem;
     font-weight: 500;
   }
 
-  .region > h2::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    inset-block-start: 0;
-    block-size: 2px;
-    background: var(--accent);
-  }
-
   #problems-region > h2 {
-    align-self: stretch;
     border-block-start: 1px solid var(--rule);
     background: var(--deck);
-    font-size: 0.8125rem;
+    color: var(--deck-ink);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
 
-  #problems-region > h2::before {
-    content: none;
-  }
-
   .statusbar {
     flex-wrap: nowrap;
     block-size: 28px;
+    padding-inline: 1rem;
     padding-block: 0;
+  }
+
+  #saving {
+    display: block;
   }
 
   .cursor-line {
@@ -580,7 +582,7 @@ main[hidden] + .statusbar {
 
 @media (min-width: 1024px) {
   body {
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-columns: 12.5rem minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       "title title" "loading loading" "error error" "files main"

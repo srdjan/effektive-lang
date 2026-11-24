@@ -172,8 +172,11 @@ const theme: Extension = EditorView.theme({
     fontSize: "var(--code-size)",
   },
   "&.cm-focused": {
-    outline: "3px solid var(--accent)",
-    outlineOffset: "-3px",
+    outline: "none",
+  },
+  "&.cm-focused:has(.cm-content:focus-visible)": {
+    outline: "2px solid var(--accent)",
+    outlineOffset: "-2px",
   },
   ".cm-scroller": {
     overflow: "auto",
