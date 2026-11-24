@@ -67,6 +67,6 @@ Deno.test("validateProject ignores a malformed declaration owner", () => {
 Deno.test("builtinInfo rejects a line terminator in the module", () => {
   assertEquals(builtinInfo("value:m\nx#$builtin/map/a", "x/map"), {
     identity: undefined,
-    call: { parsed: true, name: "map" },
+    call: "map",
   });
 });

@@ -2,7 +2,7 @@
 import type { TypeEnv } from "../signatures.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { serviceOfCapability } from "../ids.ts";
-import type { ServiceId, ValueId } from "../ir.ts";
+import type { ServiceId } from "../ir.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
 import {
   combine,
@@ -47,26 +47,14 @@ function provideCall(
 ): NodeInfo {
   const providerInfo = c.argInfo(args[0], undefined);
   const job = c.argInfo(args[1], undefined);
-  const providerNode = kindOf(c.tree, args[0].node) === SyntaxKind.NameExpr
-    ? args[0].node
-    : undefined;
-  const target = providerNode === undefined
-    ? undefined
-    : c.targets.get(providerNode);
   const providerType = c.table.node(c.table.unfold(providerInfo.type));
-  let provider: ValueId | undefined;
-  if (target?.kind === "provider" && providerType.kind === "provider") {
-    provider = target.id;
-  } else if (
-    providerType.kind !== "provider" && !c.isError(providerInfo.type)
-  ) {
+  if (providerType.kind !== "provider" && !c.isError(providerInfo.type)) {
     c = c.report(
       "type-mismatch/010",
       "`provide` needs a Layer value",
       args[0].node,
     );
   }
-  c = c.fact(node, { kind: "provide", provider: provider });
   const fn = c.jobFunction("provide", args[1], job);
   const construction = combine([providerInfo, job]);
   const supplied = providerType.kind === "provider"
@@ -227,7 +215,7 @@ export function layerRows(): Pick<
   return {
     provide: {
       prologue: piped(2, "effect", {
-        bailFact: { kind: "provide", provider: undefined },
+        fact: { kind: "provide" },
       }),
       handle: (c, node, _name, args) => provideCall(c, node, args),
     },

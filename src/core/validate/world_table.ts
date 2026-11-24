@@ -37,7 +37,7 @@ export type World = {
   readonly values: ReadonlyMap<string, Type>;
   /** The builtin ids of the prelude import. */
   readonly builtins: ReadonlyMap<string, string>;
-  /** Cached identity and call classifications; raw names retain malformed-IR behavior. */
+  /** Cached identity and call classifications. */
   readonly builtinInfo: ReadonlyMap<string, BuiltinInfo>;
 };
 

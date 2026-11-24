@@ -97,7 +97,7 @@ export type NodeFact =
   | { readonly kind: "none" }
   | { readonly kind: "fail" }
   | { readonly kind: "retry"; readonly times: number | undefined }
-  | { readonly kind: "provide"; readonly provider: ValueId | undefined }
+  | { readonly kind: "provide" }
   | { readonly kind: "defer" }
   | { readonly kind: "timeout" }
   | { readonly kind: "repeat"; readonly options: boolean }
@@ -160,11 +160,10 @@ export type NodeFact =
     readonly name: BuiltinInstanceName;
     readonly ir: FunctionType;
   }
-  /** A field read. `optional` is true when the field is optional and the read is `Option<T>`. */
+  /** A field read. */
   | {
     readonly kind: "field";
     readonly name: string;
-    readonly optional: boolean;
   }
   | {
     readonly kind: "arrow";

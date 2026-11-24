@@ -18,11 +18,9 @@ import {
   hasProperty,
   setFrom,
 } from "../runtime.ts";
-import { panic } from "../source.ts";
 import {
   type BuiltinCallName,
   CALLBACK_SHAPES,
-  classifyBuiltinCall,
   isCallbackBuiltin,
   isConcurrencyOption,
 } from "./builtins.ts";
@@ -1481,7 +1479,8 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       );
     }
     const unfolded = unfold(env, base.type);
-    const fields = unfolded.kind === "union"
+    const fields = unfolded.kind === "union" ||
+        (unfolded.kind === "named" && env.errors.has(unfolded.id))
       ? undefined
       : fieldsOf(env, unfolded);
     if (fields === undefined) {
@@ -1789,23 +1788,9 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       );
       return checkedResult(combine([callee, ...outs]));
     }
-    const metadata = e.callee.kind === "reference"
-      ? ctx.world.builtinInfo.get(e.callee.target)
+    const builtin = e.callee.kind === "reference"
+      ? ctx.world.builtinInfo.get(e.callee.target)?.call
       : undefined;
-    // Keep malformed names on the original guarded expression path.
-    let builtin: BuiltinCallName | undefined;
-    if (metadata?.call.parsed) builtin = metadata.call.name;
-    else if (e.callee.kind === "reference") {
-      const recordedName = ctx.world.builtins.get(e.callee.target);
-      if (recordedName !== undefined && typeof recordedName !== "string") {
-        return panic(
-          "this.ctx.world.builtins.get(...)?.split is not a function",
-        );
-      }
-      builtin = classifyBuiltinCall(
-        recordedName?.split("/")[1],
-      );
-    }
     ctx = checkArguments(
       e.arguments,
       outs,

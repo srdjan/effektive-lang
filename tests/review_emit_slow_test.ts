@@ -762,3 +762,124 @@ console.log(JSON.stringify({
     madeHasToString: false,
   });
 });
+
+Deno.test("REC2-2: selector match on narrowed block constants of nominal, tagged-record, and error unions passes deno fmt --check, strict check, and runtime", async () => {
+  const source = `
+type Int = int
+type Text = string
+export type A = { n: Int }
+export type B = { s: Text }
+export type AB = A | B
+export type TagA = { kind: "a", n: Int }
+export type TagB = { kind: "b", s: Text }
+export type TagRec = { kind: "a", n: Int } | { kind: "b", s: Text }
+export error E1 = { code: Int }
+export error E2 = { msg: Text }
+
+export const nominalNarrowed = (): Int => {
+  const x: AB = A({ n: 1 })
+  match x {
+    A(a) => a.n,
+    B(b) => len(b.s)
+  }
+}
+
+export const nominalNarrowedB = (): Int => {
+  const x: AB = B({ s: "hello" })
+  match x {
+    A(a) => a.n,
+    B(b) => len(b.s)
+  }
+}
+
+export const taggedRecordNarrowed = (): Int => {
+  const x: TagRec = { kind: "a", n: 2 }
+  match x {
+    { kind: "a", ...a } => a.n,
+    { kind: "b", ...b } => len(b.s)
+  }
+}
+
+export const inlineTaggedRecordNarrowed = (): Int => {
+  const x: TagA | TagB = { kind: "b", s: "abc" }
+  match x {
+    { kind: "a", ...a } => a.n,
+    { kind: "b", ...b } => len(b.s)
+  }
+}
+
+export const errorUnionNarrowed = (): Int => {
+  const x: E1 | E2 = E1({ code: 7 })
+  match x {
+    E1(e) => e.code,
+    E2(e) => len(e.msg)
+  }
+}
+
+export const errorUnionNarrowed2 = (): Int => {
+  const x: E1 | E2 = E2({ msg: "boom" })
+  match x {
+    E1(e) => e.code,
+    E2(e) => len(e.msg)
+  }
+}
+`;
+  const checked = checkProject(
+    memoryHost({ "effektive.json": "{}", "main.eff": source }),
+    "",
+    ["main.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(checked.value.diagnostics, []);
+  const lowered = lowerProject(checked.value);
+  const emitted = emitProject(lowered, {
+    config: checked.value.analysis.project.config,
+  });
+  const mod = emitted.get("main");
+  assert(mod !== undefined && mod.ok, JSON.stringify(mod));
+  await withTempDir("effektive-review-rec2-fmt-", async (dir) => {
+    const file = `${dir}/main.ts`;
+    Deno.writeTextFileSync(file, mod.value.text);
+    const run = await new Deno.Command(Deno.execPath(), {
+      args: ["fmt", "--check", file],
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    assertEquals(
+      run.code,
+      0,
+      new TextDecoder().decode(run.stderr) + "\n" + mod.value.text,
+    );
+  });
+  const output = await runStrictTarget(
+    emitted,
+    `
+import {
+  nominalNarrowed,
+  nominalNarrowedB,
+  taggedRecordNarrowed,
+  inlineTaggedRecordNarrowed,
+  errorUnionNarrowed,
+  errorUnionNarrowed2,
+} from "./main.ts";
+
+console.log(JSON.stringify({
+  nominalNarrowed: nominalNarrowed(),
+  nominalNarrowedB: nominalNarrowedB(),
+  taggedRecordNarrowed: taggedRecordNarrowed(),
+  inlineTaggedRecordNarrowed: inlineTaggedRecordNarrowed(),
+  errorUnionNarrowed: errorUnionNarrowed(),
+  errorUnionNarrowed2: errorUnionNarrowed2(),
+}));
+`,
+    "effektive-review-rec2-2-",
+  );
+  assertEquals(JSON.parse(output), {
+    nominalNarrowed: 1,
+    nominalNarrowedB: 5,
+    taggedRecordNarrowed: 2,
+    inlineTaggedRecordNarrowed: 3,
+    errorUnionNarrowed: 7,
+    errorUnionNarrowed2: 4,
+  });
+});

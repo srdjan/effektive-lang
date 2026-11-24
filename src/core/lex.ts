@@ -180,6 +180,7 @@ const OPERATOR_KIND_VALUES: readonly TokenKind[] = [
   TokenKind.Slash,
   TokenKind.Percent,
   TokenKind.Bang,
+  TokenKind.DotDotDot,
 ];
 
 function hasOperatorKind(kind: TokenKind): LexerStatus {

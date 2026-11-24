@@ -512,7 +512,7 @@ export const radius = (shape: Shape): Text =>
     _ => "other"
   }
 `);
-  assertStringIncludes(text, ': "other")(shape)');
+  assertStringIncludes(text, ': "other")(\n    shape,\n  )');
   assertEquals(text.includes("$unmatched"), false);
 });
 
@@ -1915,7 +1915,7 @@ export const fromBlock = (): Int => {
 };
 
 const measure = (s: Shape): Int =>
-  (($t0) =>
+  (($t0: Shape) =>
     $t0._tag === "nullable#Circle"
       ? ((c) => c.radius)($t0)
       : $t0._tag === "nullable#Square"
@@ -1930,27 +1930,28 @@ export const shapedNested = (s: MaybeShape): Int =>
     $t0 === null
       ? 0
       : ((n) =>
-        (($t1) =>
+        (($t1: Circle | Square) =>
           $t1._tag === "nullable#Circle"
             ? ((c) => c.radius)($t1)
             : $t1._tag === "nullable#Square"
             ? ((q) => q.side)($t1)
             : $unmatched($t1))(n))($t0))(s);
 
-export const wild = (x: MaybeInt): Int => (($t0) => $t0 === null ? 0 : 1)(x);
+export const wild = (x: MaybeInt): Int =>
+  (($t0: MaybeInt) => $t0 === null ? 0 : 1)(x);
 
 export const flag = (b: MaybeBool): Int =>
-  (($t0) =>
+  (($t0: MaybeBool) =>
     $t0 === null ? 0 : $t0 === true ? 1 : $t0 === false ? 2 : $unmatched($t0))(
       b,
     );
 
 export const mode = (m: MaybeM2): Int =>
-  (($t0) =>
+  (($t0: MaybeM2) =>
     $t0 === null ? 0 : $t0 === "a" ? 1 : $t0 === "b" ? 2 : $unmatched($t0))(m);
 
 export const modeNil = (m: M2OrNil): Int =>
-  (($t0) =>
+  (($t0: M2OrNil) =>
     $t0 === null ? 0 : $t0 === "a" ? 1 : $t0 === "b" ? 2 : $unmatched($t0))(m);
 
 export const longName = (
@@ -2006,7 +2007,7 @@ export const f = (s: Shape): Int =>
 `);
   assertStringIncludes(
     output,
-    '(($t0) => "kind" in $t0 && $t0.kind === "a" ? ((c) => c.n)($t0) : 0)(s);',
+    '(($t0: Shape) => "kind" in $t0 && $t0.kind === "a" ? ((c) => c.n)($t0) : 0)(\n    s,\n  );',
   );
 });
 
@@ -2023,6 +2024,6 @@ export const f = (s: Shape): Int =>
 `);
   assertStringIncludes(
     output,
-    '(($t0) =>\n    "discriminatorFieldWithLongName" in $t0 &&\n      $t0.discriminatorFieldWithLongName === "alphaVariantWithLongValue"\n      ? ((c) => c.n)($t0)\n      : "discriminatorFieldWithLongName" in $t0 &&\n          $t0.discriminatorFieldWithLongName === "betaVariantWithLongValue"\n      ? ((c) => c.n)($t0)\n      : 0)(s);',
+    '(($t0: Shape) =>\n    "discriminatorFieldWithLongName" in $t0 &&\n      $t0.discriminatorFieldWithLongName === "alphaVariantWithLongValue"\n      ? ((c) => c.n)($t0)\n      : "discriminatorFieldWithLongName" in $t0 &&\n          $t0.discriminatorFieldWithLongName === "betaVariantWithLongValue"\n      ? ((c) => c.n)($t0)\n      : 0)(s);',
   );
 });

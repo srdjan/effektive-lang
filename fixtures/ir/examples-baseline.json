@@ -9451,7 +9451,7 @@
         "emitted": {
           "module": "tagged",
           "path": "tagged.ts",
-          "text": "// Generated from tagged.eff by the Effektive compiler. Do not edit.\n\nimport { Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $unmatched = (_value: never): never => {\n  throw new TypeError(\"a match received a value outside its type\");\n};\n\nexport const Cents = $Int;\nexport type Cents = typeof Cents.Type;\n\nexport const Fixed = Schema.TaggedStruct(\"tagged#Fixed\", { amount: Cents });\nexport type Fixed = typeof Fixed.Type;\n\nexport const Times = Schema.TaggedStruct(\"tagged#Times\", { factor: Cents });\nexport type Times = typeof Times.Type;\n\nexport const Rule = Schema.Union([Fixed, Times]);\nexport type Rule = typeof Rule.Type;\n\nexport const fixed = (): Fixed => Fixed.make({ amount: 50 });\n\nexport const amountOf = (rule: Rule): Cents =>\n  (($t0) =>\n    $t0._tag === \"tagged#Fixed\"\n      ? ((f) => f.amount)($t0)\n      : $t0._tag === \"tagged#Times\"\n      ? ((t) => t.factor)($t0)\n      : $unmatched($t0))(rule);\n//# sourceMappingURL=tagged.ts.map\n",
+          "text": "// Generated from tagged.eff by the Effektive compiler. Do not edit.\n\nimport { Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $unmatched = (_value: never): never => {\n  throw new TypeError(\"a match received a value outside its type\");\n};\n\nexport const Cents = $Int;\nexport type Cents = typeof Cents.Type;\n\nexport const Fixed = Schema.TaggedStruct(\"tagged#Fixed\", { amount: Cents });\nexport type Fixed = typeof Fixed.Type;\n\nexport const Times = Schema.TaggedStruct(\"tagged#Times\", { factor: Cents });\nexport type Times = typeof Times.Type;\n\nexport const Rule = Schema.Union([Fixed, Times]);\nexport type Rule = typeof Rule.Type;\n\nexport const fixed = (): Fixed => Fixed.make({ amount: 50 });\n\nexport const amountOf = (rule: Rule): Cents =>\n  (($t0: Rule) =>\n    $t0._tag === \"tagged#Fixed\"\n      ? ((f) => f.amount)($t0)\n      : $t0._tag === \"tagged#Times\"\n      ? ((t) => t.factor)($t0)\n      : $unmatched($t0))(rule);\n//# sourceMappingURL=tagged.ts.map\n",
           "spans": [
             {
               "start": 360,
@@ -9526,8 +9526,8 @@
               }
             },
             {
-              "start": 919,
-              "end": 920,
+              "start": 925,
+              "end": 926,
               "span": {
                 "source": "tagged.eff",
                 "start": 234,
@@ -9535,8 +9535,8 @@
               }
             },
             {
-              "start": 919,
-              "end": 927,
+              "start": 925,
+              "end": 933,
               "span": {
                 "source": "tagged.eff",
                 "start": 234,
@@ -9544,8 +9544,8 @@
               }
             },
             {
-              "start": 986,
-              "end": 987,
+              "start": 992,
+              "end": 993,
               "span": {
                 "source": "tagged.eff",
                 "start": 260,
@@ -9553,8 +9553,8 @@
               }
             },
             {
-              "start": 986,
-              "end": 994,
+              "start": 992,
+              "end": 1000,
               "span": {
                 "source": "tagged.eff",
                 "start": 260,
@@ -9562,8 +9562,8 @@
               }
             },
             {
-              "start": 1026,
-              "end": 1030,
+              "start": 1032,
+              "end": 1036,
               "span": {
                 "source": "tagged.eff",
                 "start": 211,
@@ -9572,7 +9572,7 @@
             },
             {
               "start": 861,
-              "end": 1031,
+              "end": 1037,
               "span": {
                 "source": "tagged.eff",
                 "start": 205,
@@ -9581,7 +9581,7 @@
             },
             {
               "start": 812,
-              "end": 1032,
+              "end": 1038,
               "span": {
                 "source": "tagged.eff",
                 "start": 156,

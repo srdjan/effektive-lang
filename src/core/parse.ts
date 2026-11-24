@@ -1045,7 +1045,10 @@ function createParser(
     const k = parserKind();
     if (k === TokenKind.Ident) {
       const word = parserParserCheckedWordAt(parserPos);
-      if (role === "binding" && word !== undefined) {
+      if (
+        (role === "binding" && word !== undefined) ||
+        (role === "type" && word === "while")
+      ) {
         owner = parserReportAtToken(
           "syntax/007",
           `\`${word}\` is a reserved word and cannot be a name`,

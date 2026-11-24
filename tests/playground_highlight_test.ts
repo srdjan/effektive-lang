@@ -207,6 +207,10 @@ Deno.test("operators include the pipe and the arrow", () => {
     ["%", "operator"],
     ["!", "operator"],
   ]);
+  assertEquals(slices("{ ...x, a: 1 }"), [
+    ["...", "operator"],
+    ["1", "number"],
+  ]);
 });
 
 Deno.test("names, punctuation, newlines, whitespace, and unknown characters give no range", () => {

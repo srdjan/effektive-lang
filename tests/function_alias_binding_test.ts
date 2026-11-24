@@ -64,3 +64,27 @@ export const g: (x: B | A) => A fails SchemaError = (x) => 2
   assertStringIncludes(module.text, "(x: B | A)");
   assertStringIncludes(module.text, "decodeUnknownEffect");
 });
+
+Deno.test("a binding type with an explicit arrow return type inherits omitted fails and with clauses", () => {
+  assertEquals(
+    messages(`export type User = { id: Count }
+export type Handler = (u: User) => User fails Boom
+export const f: Handler = (u: User): User => fail(Boom({ code: 1 }))
+export type SvcHandler = (x: Count) => Count fails Boom with Svc.m
+export const g: SvcHandler = (x: Count): Count => Svc.m(x)
+export const h: SvcHandler = (x: Count): Count fails Boom => Svc.m(x)
+export const k: SvcHandler = (x: Count): Count with Svc.m => Svc.m(x)
+`),
+    [],
+  );
+  assertEquals(
+    messages(`error Other = {}
+export type User = { id: Count }
+export type Handler = (u: User) => User fails Boom
+export const bad: Handler = (u: User): User => fail(Other({}))
+`),
+    [
+      "failure-contract/001 the body can fail with Other, which the `fails` clause does not list",
+    ],
+  );
+});

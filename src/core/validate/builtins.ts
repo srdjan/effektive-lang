@@ -29,9 +29,7 @@ export type BuiltinInfo = {
     readonly module: string;
     readonly name: BuiltinName;
   } | undefined;
-  readonly call:
-    | { readonly parsed: true; readonly name: BuiltinCallName | undefined }
-    | { readonly parsed: false };
+  readonly call: BuiltinCallName | undefined;
 };
 
 type ParsedBuiltinId = {
@@ -70,7 +68,7 @@ function parseBuiltinId(id: string): ParsedBuiltinId | undefined {
 }
 
 /** Unknown name segments still trigger the existing callback purity rule. */
-export function classifyBuiltinCall(
+function classifyBuiltinCall(
   name: ValidationText | undefined,
 ): BuiltinCallName | undefined {
   return name === undefined
@@ -112,10 +110,7 @@ export function builtinInfo(
     identity: parsed !== undefined && known !== undefined
       ? { module: parsed.module, name: known }
       : undefined,
-    // Malformed non-string names are evaluated in the guarded call phase.
-    call: typeof name === "string"
-      ? { parsed: true, name: classifyBuiltinCall(name.split("/")[1]) }
-      : { parsed: false },
+    call: classifyBuiltinCall(name.split("/")[1]),
   };
 }
 

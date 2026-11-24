@@ -404,6 +404,19 @@ Deno.test("void is valid as a type and reserved as a name", () => {
   ]);
 });
 
+Deno.test("while is rejected in type position and allowed as a record label", () => {
+  assertEquals(parseChecked("type T = while").diagnostics.map((d) => d.code), [
+    "syntax/007",
+  ]);
+  assertEquals(
+    parseChecked("const f = (x: while): int => 1").diagnostics.map((d) =>
+      d.code
+    ),
+    ["syntax/007"],
+  );
+  parseClean("const r = { while: 1 }");
+});
+
 Deno.test("CRLF input gives the same tree as LF input", () => {
   const lf =
     "const a = (x: int): int\n  fails E\n  => {\n  x\n}\nconst b = a\n  |> f\n";

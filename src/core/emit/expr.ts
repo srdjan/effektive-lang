@@ -1932,9 +1932,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     // When the body of the selector moves down, `deno fmt` also indents the
     // arguments of the call by one more level.
     const bodyGroup: GroupId = {};
-    // A binding arm reads the narrowed selector, so the parameter has the type of
-    // the subject: a narrowed block constant would make the binding `never`.
-    const parameter: Doc = arms.some((a) => a.pattern.kind === "bind")
+    // A binding arm or a union match reads the narrowed selector, so the
+    // parameter has the type of the subject: a narrowed block constant would
+    // make non-matching branches or bindings `never`.
+    const parameter: Doc = arms.some((a) => a.pattern.kind === "bind") ||
+        exprEmitterScope.resolve(subjectType).kind === "union"
       ? bracketed("(", ")", [
         property(selector, typeDoc(exprEmitterScope, subjectType, undefined)),
       ], false)

@@ -120,7 +120,13 @@ import {
 import { arityMessage, sortedUnique } from "./util.ts";
 import { showType, showTypes } from "./type_show.ts";
 import { functionTypeToIr } from "./type_ir.ts";
-import { bodyLocalId, isReservedErrorId, isTypeId, shortName } from "./ids.ts";
+import {
+  bodyLocalId,
+  isErrorId,
+  isReservedErrorId,
+  isTypeId,
+  shortName,
+} from "./ids.ts";
 import {
   type Arg,
   type BuiltinContext,
@@ -1672,13 +1678,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (member === undefined || name === undefined) {
       return finish(node, table.error, baseInfo);
     }
-    const read = readField(baseInfo.type, name, member);
-    checker = recordFact(node, {
-      kind: "field",
-      name: name,
-      optional: read.optional,
-    });
-    return finish(node, read.type, baseInfo);
+    const fieldType = readField(baseInfo.type, name, member);
+    checker = recordFact(node, { kind: "field", name: name });
+    return finish(node, fieldType, baseInfo);
   }
 
   /** True for a type or an error whose body did not parse. */
@@ -1707,9 +1709,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     ref: TypeRef,
     name: string,
     nameNode: NodeId,
-  ): { readonly type: TypeRef; readonly optional: boolean } {
-    const failed = { type: table.error, optional: false };
-    if (isError(ref)) return failed;
+  ): TypeRef {
+    if (isError(ref)) return table.error;
     const members = flattenMembers(table, ref);
     const types: TypeRef[] = [];
     let optional = false;
@@ -1717,7 +1718,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       const fields = recordFields(member);
       const field = fields?.find((f) => f.name === name);
       if (field === undefined) {
-        if (hasErrorRecord(member)) return failed;
+        if (hasErrorRecord(member)) return table.error;
         checker = report(
           "type-mismatch/006",
           fields === undefined
@@ -1725,13 +1726,13 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
             : `the type ${show(member)} has no field \`${name}\``,
           nameNode,
         );
-        return failed;
+        return table.error;
       }
       if (field.optional) optional = true;
       types[types.length] = field.type;
     }
     const type = table.union(types);
-    return { type: optional ? table.option(type) : type, optional: optional };
+    return optional ? table.option(type) : type;
   }
 
   function recordExpr(node: NodeId, expected: TypeRef | undefined): NodeInfo {
@@ -2248,7 +2249,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         node,
       );
     }
-    const baseFields = isError(base.type) ? undefined : recordFields(base.type);
+    const unfoldedBase = table.node(table.unfold(base.type));
+    const isErrorBase = unfoldedBase.kind === "named" &&
+      isErrorId(unfoldedBase.id);
+    const baseFields = isError(base.type) || isErrorBase
+      ? undefined
+      : recordFields(base.type);
     if (baseFields === undefined && !isError(base.type)) {
       checker = report(
         "type-mismatch/005",
@@ -2695,25 +2701,25 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         );
       }
       seen = seen.add(name);
-      const read = readField(type, name, label);
+      const fieldType = readField(type, name, label);
       const target = targets.get(local);
       const id = target?.kind === "local" ? target.id : undefined;
       if (id !== undefined) {
-        bodyBuilder = bodyBuilder.recordLocal(id, read.type);
+        bodyBuilder = bodyBuilder.recordLocal(id, fieldType);
       }
       if (id !== undefined) {
         refinements = refinements.addFieldLocal(
           id,
-          read.type,
+          fieldType,
           captured.id,
           name,
         );
       }
-      checker = recordInfo(label, read.type, PURE_EFFECTS);
-      checker = recordInfo(local, read.type, PURE_EFFECTS);
+      checker = recordInfo(label, fieldType, PURE_EFFECTS);
+      checker = recordInfo(local, fieldType, PURE_EFFECTS);
       fields[fields.length] = {
         name: name,
-        binding: { id: id, name: bindingName, type: read.type },
+        binding: { id: id, name: bindingName, type: fieldType },
         label: label,
         local: local,
       };

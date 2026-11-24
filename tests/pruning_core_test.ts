@@ -637,3 +637,55 @@ export const good = (): MaybeInt => Some(1)
   assertEquals(minus(["a", "b", "a"], ["a"]), ["b"]);
   assertEquals(minus(["a", "b", "c"], ["a", "c"]), ["b"]);
 });
+
+Deno.test("REC2-1 validator: forged record update on a named error or alias to error is rejected", () => {
+  const source = `
+type Int = int
+error Boom = { code: Int }
+type BoomAlias = Boom
+type Box = { code: Int }
+export const f = (b: Box): Box => ({ ...b, code: 2 })
+export const useErr = (e: Boom): Boom => e
+export const useAlias = (e: BoomAlias): BoomAlias => e
+`;
+  const baseIr = checkAndValidate({ "main.eff": source });
+  const sources = new Map([["main.eff", source]]);
+
+  for (
+    const [fnName, expectedType] of [
+      ["useErr", "error:main#Boom"],
+      ["useAlias", "type:main#BoomAlias"],
+    ] as const
+  ) {
+    const forged = cloneIr(baseIr);
+    const updateDecl = forged.declarations.find(
+      (d) => d.kind === "function" && d.name === "f",
+    );
+    const targetDecl = forged.declarations.find(
+      (d) => d.kind === "function" && d.name === fnName,
+    );
+    assert(
+      updateDecl?.kind === "function" && updateDecl.body.kind === "update",
+    );
+    assert(
+      targetDecl?.kind === "function" && targetDecl.body.kind === "reference",
+    );
+    const errRef = cloneIr(targetDecl.body);
+    const forgedUpdate: Expr = {
+      ...cloneIr(updateDecl.body),
+      record: errRef,
+      type: errRef.type,
+    };
+    Object.assign(targetDecl, { body: forgedUpdate });
+    const findings = validateModule(forged, sources);
+    assert(
+      findings.some((d) =>
+        d.code === "validation/002" &&
+        d.message.includes(
+          `a record update needs a record, but the base has type ${expectedType}`,
+        )
+      ),
+      `${fnName}: ${JSON.stringify(findings)}`,
+    );
+  }
+});

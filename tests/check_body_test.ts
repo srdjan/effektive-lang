@@ -807,7 +807,6 @@ Deno.test("call facts tell performs, constructions, fail, and retry apart", () =
     f.kind === "provide"
   );
   assert(provide !== undefined && provide.kind === "provide");
-  assertEquals(provide.provider, "value:host/providers#UsersLive");
   const perform = factsOf(project, "log", "log")[0];
   assert(perform.kind === "perform");
   assertEquals(perform.capability, "cap:log#Console.print");
@@ -840,7 +839,6 @@ Deno.test("field reads and block bindings are recorded", () => {
   assertEquals(fields.length, 1);
   assert(fields[0].kind === "field");
   assertEquals(fields[0].name, "totalCents");
-  assertEquals(fields[0].optional, false);
   const bindings = factsOf(project, "users", "rename").filter((f) =>
     f.kind === "binding"
   );
@@ -1644,7 +1642,7 @@ type Text = string
 `);
   assertEquals(codes(project), ["type-mismatch/003"]);
   const facts = factsOf(project, "m", "a").filter((f) => f.kind === "field");
-  assert(facts[0].kind === "field" && facts[0].optional);
+  assert(facts[0].kind === "field" && facts[0].name === "nick");
 });
 
 Deno.test("a field of a named error value reads through the error record", () => {
@@ -1655,6 +1653,20 @@ const g = (e: E): Text => e.other
 type Text = string
 `);
   assertEquals(codes(project), ["type-mismatch/006"]);
+});
+
+Deno.test("record update rejects a named error value and an alias to an error", () => {
+  const project = checkText(`
+error Boom = { code: int }
+type Alias = Boom
+export const f = (e: Boom): Boom => ({ ...e, code: 2 })
+export const g = (e: Alias): Alias => ({ ...e, code: 2 })
+`);
+  assertEquals(codes(project), ["type-mismatch/005", "type-mismatch/005"]);
+  assertEquals(messages(project), [
+    "type-mismatch/005 a record update needs a record, but the base has type Boom",
+    "type-mismatch/005 a record update needs a record, but the base has type Alias",
+  ]);
 });
 
 Deno.test("brand construction follows the nominal rules, and unbrand is an unknown name", () => {

@@ -72,3 +72,19 @@ Deno.test("lexical classification marks from as a keyword before a module path a
     "1:number",
   ]);
 });
+
+Deno.test("lexical classification marks ... as an operator", () => {
+  const text = "const y = { ...x, a: 1 }";
+  const classes = semanticClassifications(undefined, "m.eff", text).map((c) =>
+    `${text.slice(c.span.start, c.span.end)}:${c.type}`
+  );
+  assertEquals(classes, [
+    "const:keyword",
+    "y:variable",
+    "=:operator",
+    "...:operator",
+    "x:variable",
+    "a:variable",
+    "1:number",
+  ]);
+});

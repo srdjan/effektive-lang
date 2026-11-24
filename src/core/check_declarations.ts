@@ -1049,10 +1049,22 @@ function createModuleChecker(
           (entry.exported && !infersExportedRequirements),
       };
       if (closedParts.fails) {
-        failures = lowerer.failures(failsNode);
+        if (failsNode !== undefined) {
+          failures = lowerer.failures(failsNode);
+        } else if (bindingFn !== undefined) {
+          failures = [...bindingFn.ir.effects.failures];
+        } else {
+          failures = [];
+        }
       }
       if (closedParts.uses) {
-        requirements = lowerer.requirements(usesNode);
+        if (usesNode !== undefined) {
+          requirements = lowerer.requirements(usesNode);
+        } else if (bindingFn !== undefined) {
+          requirements = [...bindingFn.ir.effects.requirements];
+        } else {
+          requirements = [];
+        }
       }
     }
     if (!entry.broken && binding !== undefined) {
