@@ -4,9 +4,58 @@
 // conversion is needed. Line ends follow `lineStarts`: `\n`, `\r\n`, or a lone
 // `\r`. A position inside a surrogate pair is not corrected.
 
-import { fromFileUrl, isAbsolute, toFileUrl } from "@std/path";
+import * as posix from "@std/path/posix";
+import * as windows from "@std/path/windows";
 import { caught, lineIndexOf, lineStarts, type Span } from "../core/mod.ts";
 import type { Position, Range, TextChange } from "./protocol.ts";
+
+export type PathPlatform = "posix" | "windows";
+
+export const DEFAULT_PATH_PLATFORM: PathPlatform = Deno.build.os === "windows"
+  ? "windows"
+  : "posix";
+
+export interface PathOps {
+  readonly platform: PathPlatform;
+  readonly separator: "/" | "\\";
+  readonly basename: (path: string) => string;
+  readonly dirname: (path: string) => string;
+  readonly isAbsolute: (path: string) => boolean;
+  readonly join: (...paths: string[]) => string;
+  readonly relative: (from: string, to: string) => string;
+  readonly fromFileUrl: (url: URL | string) => string;
+  readonly toFileUrl: (path: string) => URL;
+}
+
+const POSIX_PATH_OPS: PathOps = {
+  platform: "posix",
+  separator: "/",
+  basename: posix.basename,
+  dirname: posix.dirname,
+  isAbsolute: posix.isAbsolute,
+  join: posix.join,
+  relative: posix.relative,
+  fromFileUrl: posix.fromFileUrl,
+  toFileUrl: posix.toFileUrl,
+};
+
+const WINDOWS_PATH_OPS: PathOps = {
+  platform: "windows",
+  separator: "\\",
+  basename: windows.basename,
+  dirname: windows.dirname,
+  isAbsolute: windows.isAbsolute,
+  join: windows.join,
+  relative: windows.relative,
+  fromFileUrl: windows.fromFileUrl,
+  toFileUrl: windows.toFileUrl,
+};
+
+export function pathOpsFor(
+  platform: PathPlatform = DEFAULT_PATH_PLATFORM,
+): PathOps {
+  return platform === "windows" ? WINDOWS_PATH_OPS : POSIX_PATH_OPS;
+}
 
 /** Offset of the end of line `line`, before its terminator. */
 export function lineEnd(
@@ -106,15 +155,23 @@ export function applyContentChanges(
 }
 
 /** The file path of a `file:` URI, or undefined for any other URI or a malformed one. */
-export function uriToPath(uri: string): string | undefined {
+export function uriToPath(
+  uri: string,
+  platform: PathPlatform = DEFAULT_PATH_PLATFORM,
+): string | undefined {
+  const ops = pathOpsFor(platform);
   const path = caught(() => {
     const url = new URL(uri);
-    return url.protocol === "file:" ? fromFileUrl(url) : undefined;
+    return url.protocol === "file:" ? ops.fromFileUrl(url) : undefined;
   });
   return path.ok ? path.value : undefined;
 }
 
 /** The `file:` URI of an absolute path, or undefined for a relative path. */
-export function pathToUri(path: string): string | undefined {
-  return isAbsolute(path) ? toFileUrl(path).href : undefined;
+export function pathToUri(
+  path: string,
+  platform: PathPlatform = DEFAULT_PATH_PLATFORM,
+): string | undefined {
+  const ops = pathOpsFor(platform);
+  return ops.isAbsolute(path) ? ops.toFileUrl(path).href : undefined;
 }

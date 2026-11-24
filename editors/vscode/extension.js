@@ -4,7 +4,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { execFile } = require("child_process");
 const REQUIRED_DENO_VERSION = "2.9.8";
 const vscode = require("vscode");
 const { LanguageClient, State } = require("vscode-languageclient/node");
@@ -12,6 +12,7 @@ const { LanguageClient, State } = require("vscode-languageclient/node");
 // These values must equal the exports of src/lsp/protocol.ts.
 const GENERATED_TYPESCRIPT_METHOD = "effektive/generatedTypeScript";
 const GENERATED_CHANGED_METHOD = "effektive/generatedChanged";
+const CLOSE_GENERATED_METHOD = "effektive/closeGenerated";
 const GENERATED_SCHEME = "effektive-generated";
 
 const LANGUAGE_ID = "effektive";
@@ -33,6 +34,8 @@ const STALE_LINE =
 let client;
 /** @type {Promise<void> | undefined} */
 let started;
+/** Monotonic token so a deactivate during async startup cancels launching the server. */
+let activationId = 0;
 
 /**
  * The virtual URI of a source `foo/users.eff` is `effektive-generated:foo/users.ts?<source URI>`.
@@ -134,26 +137,39 @@ function serverOptions() {
 
 /** Check before spawning so missing executables and version mismatches are actionable. */
 function checkDeno(executable) {
-  let version;
-  try {
-    const output = execFileSync(executable, ["--version"], {
-      encoding: "utf8",
-      timeout: 5000,
-      windowsHide: true,
-    });
-    version = /^deno (\S+)/m.exec(output)?.[1];
-  } catch (error) {
-    throw new Error(
-      `Cannot run Deno at "${executable}": ${error.message}. Install Deno ${REQUIRED_DENO_VERSION} and set effektive.server.deno to its executable.`,
+  return new Promise((resolve, reject) => {
+    execFile(
+      executable,
+      ["--version"],
+      {
+        encoding: "utf8",
+        timeout: 5000,
+        windowsHide: true,
+      },
+      (error, stdout) => {
+        if (error) {
+          reject(
+            new Error(
+              `Cannot run Deno at "${executable}": ${error.message}. Install Deno ${REQUIRED_DENO_VERSION} and set effektive.server.deno to its executable.`,
+            ),
+          );
+          return;
+        }
+        const version = /^deno (\S+)/m.exec(stdout)?.[1];
+        if (version !== REQUIRED_DENO_VERSION) {
+          reject(
+            new Error(
+              `Deno ${REQUIRED_DENO_VERSION} is required; "${executable}" reports ${
+                version || "an unknown version"
+              }. Set effektive.server.deno to Deno ${REQUIRED_DENO_VERSION}.`,
+            ),
+          );
+          return;
+        }
+        resolve();
+      },
     );
-  }
-  if (version !== REQUIRED_DENO_VERSION) {
-    throw new Error(
-      `Deno ${REQUIRED_DENO_VERSION} is required; "${executable}" reports ${
-        version || "an unknown version"
-      }. Set effektive.server.deno to Deno ${REQUIRED_DENO_VERSION}.`,
-    );
-  }
+  });
 }
 
 async function showGeneratedTypeScript() {
@@ -184,7 +200,8 @@ async function showGeneratedTypeScript() {
   });
 }
 
-function activate(context) {
+async function activate(context) {
+  const generation = ++activationId;
   const config = vscode.workspace.getConfiguration("effektive");
   const { entry, options } = serverOptions();
   // The command and the view exist on every path, so an early stop shows a clear text.
@@ -205,11 +222,14 @@ function activate(context) {
     return;
   }
   try {
-    checkDeno(options.command);
+    await checkDeno(options.command);
   } catch (error) {
-    vscode.window.showErrorMessage(`Effektive: ${error.message}`);
+    if (generation === activationId) {
+      vscode.window.showErrorMessage(`Effektive: ${error.message}`);
+    }
     return;
   }
+  if (generation !== activationId) return;
 
   const outputChannel = vscode.window.createOutputChannel("Effektive", {
     log: true,
@@ -246,6 +266,20 @@ function activate(context) {
   context.subscriptions.push(
     outputChannel,
     ...fileWatchers,
+    vscode.workspace.onDidCloseTextDocument((document) => {
+      if (document.uri.scheme !== GENERATED_SCHEME) return;
+      const running = client;
+      if (running === undefined || started === undefined) return;
+      const uri = sourceUriStringOf(document.uri);
+      if (!uri) return;
+      started
+        .then(() => {
+          if (client === running) {
+            return running.sendNotification(CLOSE_GENERATED_METHOD, { uri });
+          }
+        })
+        .catch(() => undefined);
+    }),
     // A restarted server has no subscriptions. Fetching each open view subscribes it again.
     client.onDidChangeState((event) => {
       if (event.newState !== State.Running) return;
@@ -281,6 +315,7 @@ function activate(context) {
 }
 
 function deactivate() {
+  activationId += 1;
   started = undefined;
   if (client === undefined) return undefined;
   const stopping = client.stop();

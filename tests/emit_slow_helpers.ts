@@ -3,7 +3,11 @@
 // helper file runs again in each file that imports the helper.
 
 import { assert, assertEquals } from "@std/assert";
-import { TARGET_COMPILER_OPTIONS, TARGET_IMPORTS } from "../src/cli/tsc.ts";
+import {
+  TARGET_COMPILER_OPTIONS,
+  TARGET_IMPORTS,
+  tscLock,
+} from "../src/cli/tsc.ts";
 import { checkProject, lowerProject } from "../src/core/frontend.ts";
 import type { Project, SourceHost } from "../src/core/frontend.ts";
 import { emitProject, type EmittedModule } from "../src/core/typescript.ts";
@@ -73,6 +77,7 @@ export function buildProject(root: string, entries: readonly string[]): Built {
     modules.set(name, module.value);
   }
   Deno.writeTextFileSync(`${root}/deno.json`, DENO_CONFIG);
+  Deno.writeTextFileSync(`${root}/deno.lock`, tscLock());
   return {
     paths,
     project: checked.value.analysis.project,

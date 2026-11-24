@@ -36,6 +36,8 @@ export interface BuildOutcome {
   readonly failed: boolean;
   /** The root-relative paths of the files that changed on disk. */
   readonly written: readonly string[];
+  /** The written text of each path in `written`, in write order. */
+  readonly writtenTexts: ReadonlyMap<string, string>;
   /** The modules of the revision. Pass them as `previous` to the next build. */
   readonly modules: readonly string[];
   /** The removed outputs of each module that left, for the caller to print. They are not in `notes`. */
@@ -61,6 +63,7 @@ export async function buildRevision(
   const diagnostics = revision.diagnostics;
   let failed = false;
   const written: string[] = [];
+  let writtenTexts: ReadonlyMap<string, string> = new Map();
   const lines: string[] = [];
   let removals: readonly ModuleRemoval[] = [];
 
@@ -85,6 +88,7 @@ export async function buildRevision(
     const outputs = round.outputs;
     removals = round.removals;
     written.push(...outputs.written);
+    writtenTexts = outputs.writtenTexts;
     notes.push(...outputs.notes);
     if (outputs.failed) failed = true;
     generated = outputs.generated;
@@ -121,6 +125,7 @@ export async function buildRevision(
     diagnosticCount: count,
     failed,
     written,
+    writtenTexts,
     modules: names,
     removals,
     items,

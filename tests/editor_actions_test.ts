@@ -65,6 +65,14 @@ Deno.test("contract actions: a function without a written result has none", () =
     ),
     [],
   );
+  assertEquals(
+    actionsAt(
+      PRELUDE + "export const f: () => Int = (): Int => fail(Stop({}))\n",
+      0,
+      500,
+    ),
+    [],
+  );
 });
 
 Deno.test("contract actions: the title names the kinds of the missing entries", () => {

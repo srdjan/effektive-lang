@@ -22,6 +22,8 @@ import { containedProjectPath, realPath } from "./workspace.ts";
 export interface GeneratedOutputs {
   /** The root-relative paths of the files that changed on disk. */
   readonly written: string[];
+  /** The written text of each path in `written`, in write order. */
+  readonly writtenTexts: ReadonlyMap<string, string>;
   /** The root-relative paths of the generated modules, in the order of `names`. */
   readonly generated: string[];
   /** The span table of each generated path. */
@@ -155,6 +157,7 @@ export function writeGenerated(
   names: readonly string[],
 ): GeneratedOutputs {
   const written: string[] = [];
+  const writtenTexts = new Map<string, string>();
   const generated: string[] = [];
   const tables = new Map<string, SpanTable>();
   const notes: string[] = [];
@@ -232,6 +235,7 @@ export function writeGenerated(
       const result = fs.writeText(full, text);
       if (result.ok) {
         written.push(path);
+        writtenTexts.set(path, text);
       } else {
         notes.push(`error: cannot write ${path}: ${result.error.message}`);
       }
@@ -239,7 +243,14 @@ export function writeGenerated(
     generated.push(emitted.path);
     tables.set(emitted.path, table);
   }
-  return { written, generated, tables, notes, failed: notes.length > 0 };
+  return {
+    written,
+    writtenTexts,
+    generated,
+    tables,
+    notes,
+    failed: notes.length > 0,
+  };
 }
 
 /**

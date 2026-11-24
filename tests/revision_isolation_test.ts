@@ -380,3 +380,47 @@ Deno.test("rotating independent modules retain at most one table per cached modu
     assertEquals(snapshot(current), snapshot(fresh(files)));
   }
 });
+
+Deno.test("pruning deleted declarations removes them from new revisions while preserving earlier revisions", () => {
+  const program = Program(undefined);
+  const first = update(program, {
+    "effektive.json": "{}",
+    "dep.eff": "export type DepOnly = int\nexport error DepErr = {}\n",
+    "main.eff":
+      'type OldType = int\ntype KeptType = string\nerror OldErr = { code: OldType }\nexport const x: KeptType = "a"\n',
+  });
+  assertEquals(first.types.isDefined("type:main#OldType"), true);
+  assertEquals(first.types.isDefined("type:main#KeptType"), true);
+  assertEquals(first.types.isDefined("error:main#OldErr"), true);
+  assertEquals(first.types.isDefined("type:dep#DepOnly"), true);
+  assertEquals(first.types.isDefined("error:dep#DepErr"), true);
+
+  // Deleting declarations from a rechecked module and removing another module
+  // prunes both from the new revision without mutating the retained revision.
+  const second = update(
+    program,
+    {
+      "main.eff": 'type KeptType = string\nexport const x: KeptType = "a"\n',
+    },
+    ["dep.eff"],
+  );
+  assertEquals(second.types.isDefined("type:main#OldType"), false);
+  assertEquals(second.types.isDefined("error:main#OldErr"), false);
+  assertEquals(second.types.isDefined("type:main#KeptType"), true);
+  assertEquals(second.types.isDefined("type:dep#DepOnly"), false);
+  assertEquals(second.types.isDefined("error:dep#DepErr"), false);
+
+  // Earlier revision stays intact.
+  assertEquals(first.types.isDefined("type:main#OldType"), true);
+  assertEquals(first.types.isDefined("error:main#OldErr"), true);
+  assertEquals(first.types.isDefined("type:dep#DepOnly"), true);
+  assertEquals(first.types.isDefined("error:dep#DepErr"), true);
+  assertEquals(
+    snapshot(first),
+    snapshot(fresh({
+      "dep.eff": "export type DepOnly = int\nexport error DepErr = {}\n",
+      "main.eff":
+        'type OldType = int\ntype KeptType = string\nerror OldErr = { code: OldType }\nexport const x: KeptType = "a"\n',
+    })),
+  );
+});

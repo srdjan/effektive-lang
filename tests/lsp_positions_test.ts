@@ -197,9 +197,9 @@ Deno.test("changes: a range past the end clamps and a reversed range is empty", 
 
 Deno.test("uri: round trip with a space and a non-ASCII character", () => {
   const path = "/tmp/my project/héllo/main.eff";
-  const uri = pathToUri(path);
+  const uri = pathToUri(path, "posix");
   assertEquals(uri, "file:///tmp/my%20project/h%C3%A9llo/main.eff");
-  assertEquals(uriToPath(uri!), path);
+  assertEquals(uriToPath(uri!, "posix"), path);
 });
 
 Deno.test("uri: a non-file or malformed URI gives undefined", () => {
@@ -211,19 +211,15 @@ Deno.test("uri: a non-file or malformed URI gives undefined", () => {
   assertEquals(pathToUri("relative/path.eff"), undefined);
 });
 
-Deno.test({
-  name: "uri: Windows drive and UNC paths round trip",
-  ignore: Deno.build.os !== "windows",
-  fn() {
-    for (
-      const path of [
-        String.raw`C:\work\my project\main.eff`,
-        String.raw`\\server\share\my project\main.eff`,
-      ]
-    ) {
-      const uri = pathToUri(path);
-      assert(uri !== undefined);
-      assertEquals(uriToPath(uri), path);
-    }
-  },
+Deno.test("uri: Windows drive and UNC paths round trip", () => {
+  for (
+    const path of [
+      String.raw`C:\work\my project\main.eff`,
+      String.raw`\\server\share\my project\main.eff`,
+    ]
+  ) {
+    const uri = pathToUri(path, "windows");
+    assert(uri !== undefined);
+    assertEquals(uriToPath(uri, "windows"), path);
+  }
 });

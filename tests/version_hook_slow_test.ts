@@ -168,3 +168,22 @@ Deno.test("an aborted version commit does not reset CHANGELOG.md on the next com
     assertEquals(await committed(dir, "CHANGELOG.md"), edited);
     assertEquals((await git(dir, ["status", "--porcelain"])).stdout, "");
   }));
+
+Deno.test("a bare version commit keeps src/host/version.ts in sync when tracked", () =>
+  withTempDir("version-hook-", async (dir) => {
+    Deno.mkdirSync(`${dir}/src/host`, { recursive: true });
+    Deno.writeTextFileSync(
+      `${dir}/src/host/version.ts`,
+      '// The release version, kept in sync with `deno.json` by `scripts/release.ts`.\nexport const VERSION = "0.1.0";\n',
+    );
+    await repository(dir, CHANGELOG);
+    Deno.writeTextFileSync(`${dir}/deno.json`, BUMPED_CONFIG);
+    const commit = await git(dir, ["commit", "-q", "-am", "v0.2.0"]);
+    assertEquals(commit.code, 0, commit.stderr);
+    assertEquals(await committed(dir, "CHANGELOG.md"), RELEASED_CHANGELOG);
+    assertEquals(
+      await committed(dir, "src/host/version.ts"),
+      '// The release version, kept in sync with `deno.json` by `scripts/release.ts`.\nexport const VERSION = "0.2.0";\n',
+    );
+    assertEquals((await git(dir, ["status", "--porcelain"])).stdout, "");
+  }));

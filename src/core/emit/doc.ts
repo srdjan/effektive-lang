@@ -427,104 +427,119 @@ export function render(
   let openSpans = emptyMap<GroupId, number>();
   const stack: Cmd[] = [{ indent: 0, mode: "break", doc: doc }];
   function fits(next: Cmd, rest: readonly Cmd[], room: number): boolean {
-    const cmds: Cmd[] = [...rest, next];
+    const cmds: Cmd[] = [next];
     let left = room;
-    for (const cmd of stackValues(cmds)) {
-      if (left < 0) return false;
-      const d = cmd.doc;
-      if (isText(d)) {
-        left = left - d.length;
-      } else if (isList(d)) {
-        for (const i of reverseIndices(d.length)) {
-          cmds[cmds.length] = child(cmd, d[i]);
-        }
-      } else {
-        if (d.k === "line") {
-          if (d.through && cmd.mode === "flat") {
-            left = width - cmd.indent;
+    function drain(): boolean | undefined {
+      for (const cmd of stackValues(cmds)) {
+        if (left < 0) return false;
+        const d = cmd.doc;
+        if (isText(d)) {
+          left = left - d.length;
+        } else if (isList(d)) {
+          for (const i of reverseIndices(d.length)) {
+            cmds[cmds.length] = child(cmd, d[i]);
+          }
+        } else {
+          if (d.k === "line") {
+            if (d.through && cmd.mode === "flat") {
+              left = width - cmd.indent;
+              continue;
+            }
+            if (cmd.mode === "break" || d.hard) {
+              return true;
+            }
+            if (!d.soft) {
+              left = left - 1;
+            }
             continue;
           }
-          if (cmd.mode === "break" || d.hard) {
-            return true;
+          if (d.k === "group") {
+            const mode: Mode = d.brk || hasHard(d.d) ? "break" : cmd.mode;
+            cmds[cmds.length] = childIn(cmd, mode, d.d);
+            continue;
           }
-          if (!d.soft) {
-            left = left - 1;
-          }
-          continue;
-        }
-        if (d.k === "group") {
-          const mode: Mode = d.brk || hasHard(d.d) ? "break" : cmd.mode;
-          cmds[cmds.length] = childIn(cmd, mode, d.d);
-          continue;
-        }
-        if (d.k === "indent") {
-          cmds[cmds.length] = {
-            indent: cmd.indent + INDENT_WIDTH,
-            mode: cmd.mode,
-            doc: d.d,
-          };
-          continue;
-        }
-        if (d.k === "span" || d.k === "mark") {
-          cmds[cmds.length] = child(cmd, d.d);
-          continue;
-        }
-        if (d.k === "fill") {
-          for (const i of reverseIndices(d.parts.length)) {
+          if (d.k === "indent") {
             cmds[cmds.length] = {
-              indent: i === 0 ? cmd.indent : cmd.indent + INDENT_WIDTH * d.tail,
+              indent: cmd.indent + INDENT_WIDTH,
               mode: cmd.mode,
-              doc: d.parts[i],
+              doc: d.d,
             };
+            continue;
           }
-          continue;
-        }
-        if (d.k === "fillstep") {
-          if (d.i < d.fill.parts.length) {
-            return true;
+          if (d.k === "span" || d.k === "mark") {
+            cmds[cmds.length] = child(cmd, d.d);
+            continue;
           }
-          continue;
-        }
-        if (d.k === "spanopen" || d.k === "spanclose") {
-          continue;
-        }
-        if (d.k === "ifbroke") {
-          cmds[cmds.length] = child(cmd, broke.has(d.id) ? d.broken : d.flat);
-          continue;
-        }
-        if (d.k === "ifbreak") {
-          cmds[cmds.length] = child(
-            cmd,
-            cmd.mode === "break" ? d.broken : d.flat,
-          );
-          continue;
-        }
-        if (d.k === "alt") {
-          cmds[cmds.length] = child(
-            cmd,
-            cmd.mode === "break"
-              ? d.options[d.options.length - 1]
-              : d.options[0],
-          );
-          continue;
-        }
-        if (d.k === "iffits") {
-          cmds[cmds.length] = child(
-            cmd,
-            fits(
-                childIn(cmd, "flat", d.probe),
-                [],
-                left,
-              )
-              ? d.whenFits
-              : d.otherwise,
-          );
-          continue;
-        }
-        if (d.k === "endspan" || d.k === "endmark") {
-          continue;
+          if (d.k === "fill") {
+            for (const i of reverseIndices(d.parts.length)) {
+              cmds[cmds.length] = {
+                indent: i === 0
+                  ? cmd.indent
+                  : cmd.indent + INDENT_WIDTH * d.tail,
+                mode: cmd.mode,
+                doc: d.parts[i],
+              };
+            }
+            continue;
+          }
+          if (d.k === "fillstep") {
+            if (d.i < d.fill.parts.length) {
+              return true;
+            }
+            continue;
+          }
+          if (d.k === "spanopen" || d.k === "spanclose") {
+            continue;
+          }
+          if (d.k === "ifbroke") {
+            cmds[cmds.length] = child(
+              cmd,
+              broke.has(d.id) ? d.broken : d.flat,
+            );
+            continue;
+          }
+          if (d.k === "ifbreak") {
+            cmds[cmds.length] = child(
+              cmd,
+              cmd.mode === "break" ? d.broken : d.flat,
+            );
+            continue;
+          }
+          if (d.k === "alt") {
+            cmds[cmds.length] = child(
+              cmd,
+              cmd.mode === "break"
+                ? d.options[d.options.length - 1]
+                : d.options[0],
+            );
+            continue;
+          }
+          if (d.k === "iffits") {
+            cmds[cmds.length] = child(
+              cmd,
+              fits(
+                  childIn(cmd, "flat", d.probe),
+                  [],
+                  left,
+                )
+                ? d.whenFits
+                : d.otherwise,
+            );
+            continue;
+          }
+          if (d.k === "endspan" || d.k === "endmark") {
+            continue;
+          }
         }
       }
+      return undefined;
+    }
+    const first = drain();
+    if (first !== undefined) return first;
+    for (const i of reverseIndices(rest.length)) {
+      cmds[cmds.length] = rest[i];
+      const step = drain();
+      if (step !== undefined) return step;
     }
     return left >= 0;
   }

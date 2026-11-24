@@ -39,6 +39,7 @@ import {
   statsRequest,
 } from "./features.ts";
 import { GeneratedTexts } from "./generated_texts.ts";
+import { DEFAULT_PATH_PLATFORM, type PathPlatform } from "./positions.ts";
 import {
   classifyMessage,
   ErrorCodes,
@@ -51,9 +52,11 @@ import {
   successResponse,
 } from "./jsonrpc.ts";
 import {
+  CLOSE_GENERATED_METHOD,
   DEFAULT_INITIALIZATION_OPTIONS,
   GENERATED_TYPESCRIPT_METHOD,
   type InitializationOptions,
+  narrowCloseGeneratedParams,
   narrowCodeActionParams,
   narrowDidChange,
   narrowDidChangeWatchedFiles,
@@ -211,6 +214,13 @@ const NOTIFICATION_HANDLERS: ReadonlyMap<string, NotificationHandler> = new Map<
       (params, ctx) => ctx.projects.didChangeWatchedFiles(params.changes),
     ),
   ],
+  [
+    CLOSE_GENERATED_METHOD,
+    withNotificationParams(
+      narrowCloseGeneratedParams,
+      (params, ctx) => ctx.generated.unsubscribe(params.uri),
+    ),
+  ],
 ]);
 
 type Phase = "uninitialized" | "running" | "shutdown" | "exited";
@@ -224,6 +234,8 @@ function describeError(error: unknown): string {
 interface ServerOptions {
   /** Request handlers added to the table. A test hook. */
   readonly extraRequests?: ReadonlyMap<string, RequestHandler>;
+  /** Path platform override for cross-platform URI/path tests. */
+  readonly platform?: PathPlatform;
 }
 
 export class LanguageServer {
@@ -239,12 +251,14 @@ export class LanguageServer {
     private readonly ports: ServerPorts,
     serverOptions: ServerOptions = {},
   ) {
+    const platform = serverOptions.platform ?? DEFAULT_PATH_PLATFORM;
     this.#requests = new Map([
       ...REQUEST_HANDLERS,
       ...(serverOptions.extraRequests ?? []),
     ]);
     this.#projects = new ProjectSet({
       fs: ports.fs,
+      platform,
       publish: (params: PublishDiagnosticsParams) =>
         this.#notify("textDocument/publishDiagnostics", params),
       log: (type, message) => this.#log(type, message),
@@ -253,7 +267,10 @@ export class LanguageServer {
       flushed: (project, revision) => this.#flushed(project, revision),
       removed: (root) => this.#generated.projectRemoved(root),
     });
-    this.#generated = new GeneratedTexts((uri) => this.#projects.lookup(uri));
+    this.#generated = new GeneratedTexts(
+      (uri) => this.#projects.lookup(uri),
+      platform,
+    );
     this.#context = {
       projects: this.#projects,
       fs: ports.fs,

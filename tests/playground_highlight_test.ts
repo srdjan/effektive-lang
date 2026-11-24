@@ -245,3 +245,79 @@ Deno.test("from is a keyword before a module path and a name elsewhere", () => {
     ["1", "number"],
   ]);
 });
+
+Deno.test("where highlights only before a refinement lambda suffix", () => {
+  assertEquals(slices("type Pos = int where n => n > 0"), [
+    ["type", "keyword"],
+    ["Pos", "type"],
+    ["=", "operator"],
+    ["int", "type"],
+    ["where", "keyword"],
+    ["=>", "operator"],
+    [">", "operator"],
+    ["0", "number"],
+  ]);
+  assertEquals(slices("type Pos = int where (n_1) => n_1 > 0"), [
+    ["type", "keyword"],
+    ["Pos", "type"],
+    ["=", "operator"],
+    ["int", "type"],
+    ["where", "keyword"],
+    ["=>", "operator"],
+    [">", "operator"],
+    ["0", "number"],
+  ]);
+  assertEquals(slices("type Pos = int where $x => $x > 0")[4], [
+    "where",
+    "keyword",
+  ]);
+  assertEquals(slices("type Pos = int where A1 => A1 > 0")[4], [
+    "where",
+    "keyword",
+  ]);
+  for (
+    const nonKeyword of [
+      "const where = 1",
+      "where.x",
+      "where   ",
+      "where n",
+      "where () => 1",
+      "where (n + 1) => 1",
+      "where (n) 1",
+    ]
+  ) {
+    assert(
+      !slices(nonKeyword).some(([word, kind]) =>
+        word === "where" && kind === "keyword"
+      ),
+      nonKeyword,
+    );
+  }
+});
+
+Deno.test("using, opaque, borrow, and pure positional rules highlight only in keyword positions", () => {
+  assertEquals(slices("using (db = open()) { db } finally { close() }")[0], [
+    "using",
+    "keyword",
+  ]);
+  assert(!slices("const using = 1").some(([word]) => word === "using"));
+
+  assertEquals(slices("export opaque type Handle\n").slice(0, 3), [
+    ["export", "keyword"],
+    ["opaque", "keyword"],
+    ["type", "keyword"],
+  ]);
+  assert(!slices("const opaque = 1").some(([word]) => word === "opaque"));
+
+  assertEquals(slices("(borrow h: Handle): void => h")[0], [
+    "borrow",
+    "keyword",
+  ]);
+  assert(!slices("const borrow = 1").some(([word]) => word === "borrow"));
+
+  assert(
+    !slices("pure").some(([word, kind]) =>
+      word === "pure" && kind === "keyword"
+    ),
+  );
+});

@@ -608,3 +608,157 @@ const conflict = (x): StrBox => { takeSecret(x); ({ s: x }) }
     ["type-mismatch/014", "type-mismatch/014"],
   );
 });
+
+Deno.test("tuple, option, unit arithmetic, and control-flow inference branches", () => {
+  const project = assertCleanAndValid(`
+type Int = int
+type Num = number
+type Text = string
+type Flag = boolean
+type Pos = int where n => n > 0
+type MaybeInt = Int | null
+error Boom = { code: Int }
+service Db {
+  open(): { query: (sql: Text) => Int }
+  close(): void
+  log(text: Text): void
+}
+const risky = (value: Int): Int fails Boom => value
+const useDur = (value: Duration): Duration => value
+export const makeTuple = (a, b): [Int, Text] => [a, b]
+export const wrapSome = (x): Option<Int> => Some(x)
+const wrapSomeUnannotated = (x: Int) => Some(x)
+export const maybeNull = (flag: Flag, x): MaybeInt => if (flag) { x } else { null }
+export const floatLit = (x): Num => x + 1.5
+export const addFromDur = (d: Duration, t): Instant => d + t
+export const subDurBoth = (a: Duration, b): Duration => a - b
+export const mulPosCall = (x, d: Duration): Duration => d * Pos(x)
+export const mulPosPipe = (x, d: Duration): Duration => d * (x |> Pos)
+export const fieldKnownDur = (box: { d: Duration }, n): Duration => box.d * n
+export const fieldOriginDur = (box, n): Duration => {
+  useDur(box.d)
+  box.d * n
+}
+export const callKnownDur = (box: { get: () => Duration }, n): Duration =>
+  box.get() * n
+export const ifKnownDur = (flag: Flag, n): Duration =>
+  (if (flag) { 1s } else { 2s }) * n
+export const matchBranch = (o: Option<Int>, fallback): Int =>
+  match (o) {
+    Some(v) => v,
+    None => fallback,
+  }
+const matchUnannotated = (o: Option<Int>, fallback: Int, x) => {
+  const k: Int = x
+  match (o) {
+    Some(v) => v + k,
+    None => fallback,
+  }
+}
+const instantArithUnannotated = (t: Instant, d: Duration, n: Int, x) => {
+  const a = d + t
+  const b = t - 5s
+  const c = n * d
+  const k: Int = x
+  if (a > b) { c * k } else { c }
+}
+const ifUnannotated = (flag, x: Int) => if (flag) { x } else { 1 }
+const tryFinallyNamed = (a) =>
+  try { risky(a) } catch { Boom(e) => e.code } finally (out) { Db.log("ok") }
+const usingUnannotated = (sql) =>
+  using (db = Db.open()) { db.query(sql) } finally { Db.close() }
+const listUnannotated = (x) => {
+  const n: Int = x
+  [n, 1]
+}
+`);
+  assertEquals(parameterTypes(project, "m", "makeTuple"), ["Int", "Text"]);
+  assertEquals(parameterTypes(project, "m", "wrapSome"), ["Int"]);
+  assertEquals(parameterTypes(project, "m", "maybeNull"), [
+    "Flag",
+    "MaybeInt",
+  ]);
+  assertEquals(parameterTypes(project, "m", "floatLit"), ["Num"]);
+  assertEquals(parameterTypes(project, "m", "addFromDur"), [
+    "Duration",
+    "Instant",
+  ]);
+  assertEquals(parameterTypes(project, "m", "subDurBoth"), [
+    "Duration",
+    "Duration",
+  ]);
+  assertEquals(parameterTypes(project, "m", "mulPosCall"), ["Pos", "Duration"]);
+  assertEquals(parameterTypes(project, "m", "mulPosPipe"), ["Pos", "Duration"]);
+  assertEquals(parameterTypes(project, "m", "fieldKnownDur"), [
+    "{ d: Duration }",
+    "int",
+  ]);
+  assertEquals(parameterTypes(project, "m", "fieldOriginDur"), [
+    "{ d: Duration }",
+    "int",
+  ]);
+  assertEquals(parameterTypes(project, "m", "matchBranch"), [
+    "Option<Int>",
+    "Int",
+  ]);
+  assertEquals(parameterTypes(project, "m", "matchUnannotated"), [
+    "Option<Int>",
+    "Int",
+    "Int",
+  ]);
+  assertEquals(parameterTypes(project, "m", "callKnownDur"), [
+    "{ get: () => Duration }",
+    "int",
+  ]);
+  assertEquals(parameterTypes(project, "m", "ifKnownDur"), ["Flag", "int"]);
+  assertEquals(parameterTypes(project, "m", "ifUnannotated"), [
+    "boolean",
+    "Int",
+  ]);
+  assertEquals(parameterTypes(project, "m", "tryFinallyNamed"), ["Int"]);
+  assertEquals(parameterTypes(project, "m", "usingUnannotated"), ["Text"]);
+  assertEquals(parameterTypes(project, "m", "listUnannotated"), ["Int"]);
+  assertEquals(
+    parameterTypes(project, "m", "instantArithUnannotated")[3],
+    "Int",
+  );
+  assertEquals(parameterTypes(project, "m", "wrapSomeUnannotated"), ["Int"]);
+
+  // Edge/error paths: ambiguous unit arithmetic, invalid unit ops, foreign
+  // sealed array spread, extra constructor args, extra record fields, and
+  // syntax recovery inside inferred bodies.
+  const edge = checkFiles({
+    "dep.eff": "export sealed type SecretList = int[]\n",
+    "main.eff": `import { SecretList } from "./dep.eff"
+type Int = int
+type Pos = int where n => n > 0
+error Boom = { code: Int }
+const ambInstantAdd = (a, b): Instant => a + b
+const ambInstantSub = (t: Instant, x) => t - x
+const badInstantMul = (t: Instant, x) => t * x
+const ambDurSub = (a, b): Duration => a - b
+const unannDurSub = (a: Duration, b) => a - b
+const badDurMod = (a: Duration, b): Duration => a % b
+const badDurMul = (d: Duration, x) => { const z = d * d; x }
+const badInstantRes = (t: Instant, x) => { const z = t * 2; x }
+const badNonArithOperand = (a, b): Int => (a === b) + 1
+const badForeignSpread = (xs): SecretList => [...xs, 1]
+const badCtorArgs = (x, y) => Pos(x, y)
+const badErrorArgs = (x, y) => Boom({ code: x }, y)
+const badFallback = (a: Int, b) => a ?? b
+const badRecordExtra = (x): { a: Int } => ({ a: 1, extra: x })
+const brokenBinary = (x): Int => x +
+const brokenRecovery = (x): Int => { ; x }
+`,
+  }, ["main.eff"]);
+  assert(codes(edge).length > 0);
+  assertEquals(parameterTypes(edge, "main", "badForeignSpread"), ["int[]"]);
+  assertEquals(parameterTypes(edge, "main", "badCtorArgs"), [
+    "Pos",
+    "unknown",
+  ]);
+  assertEquals(parameterTypes(edge, "main", "badErrorArgs"), [
+    "Int",
+    "unknown",
+  ]);
+});

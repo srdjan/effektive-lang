@@ -65,11 +65,10 @@ export async function compileAndRun(
 
 /**
  * Writes the emitted modules and `run` as `run.ts` into a temporary directory
- * with the strict target configuration, then runs `deno check` and `deno run`
- * on `run.ts`. `extraFiles` are written beside them, such as a host module.
- * Both commands must exit with code 0. Returns the standard
- * output of the last command. Callers parse it. The directory is removed on
- * return and on failure.
+ * with the strict target configuration, then runs `deno run --check` on
+ * `run.ts`. `extraFiles` are written beside them, such as a host module.
+ * The command must exit with code 0. Returns its standard output. Callers parse
+ * it. The directory is removed on return and on failure.
  */
 export async function runStrictTarget(
   emitted: ReadonlyMap<string, Result<EmittedModule, EmitProjectError>>,
@@ -95,23 +94,17 @@ export async function runStrictTarget(
     Deno.writeTextFileSync(`${dir}/run.ts`, run);
     Deno.writeTextFileSync(`${dir}/deno.lock`, tscLock());
     const decoder = new TextDecoder();
-    let stdout = "";
-    // The commands run in order on purpose. At the same time, they made the
-    // slow suite slower: see docs/archive/plans/2026-11-03-concurrent-awaits.md.
-    for (const command of ["check", "run"]) {
-      const result = await new Deno.Command(Deno.execPath(), {
-        args: [command, "--lock=deno.lock", "run.ts"],
-        cwd: dir,
-        stdout: "piped",
-        stderr: "piped",
-      }).output();
-      assertEquals(
-        result.code,
-        0,
-        decoder.decode(result.stderr) + decoder.decode(result.stdout),
-      );
-      stdout = decoder.decode(result.stdout);
-    }
-    return stdout;
+    const result = await new Deno.Command(Deno.execPath(), {
+      args: ["run", "--check", "--lock=deno.lock", "run.ts"],
+      cwd: dir,
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    assertEquals(
+      result.code,
+      0,
+      decoder.decode(result.stderr) + decoder.decode(result.stdout),
+    );
+    return decoder.decode(result.stdout);
   });
 }

@@ -14,6 +14,8 @@ export interface GeneratedSource {
     uri: string,
     found: DocumentRef | undefined,
   ): GeneratedTypeScriptResult | null;
+  /** Drops the subscription for `uri`. */
+  unsubscribe(uri: string): void;
 }
 
 /** What a handler can read and do. */

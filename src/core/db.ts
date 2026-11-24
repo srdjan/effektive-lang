@@ -422,8 +422,13 @@ export function Program(root: ProgramRoot | undefined): Program {
 
   /** The same project driver as `checkAnalysis`, with the memo deciding modules. */
   function check(analysis: Analysis): Revision {
-    const nextTable = table.fork();
+    let nextTable = table.fork();
     const project = analysis.project;
+    for (const previousModule of entries.keys()) {
+      if (!project.modules.has(previousModule)) {
+        nextTable = nextTable.pruneModule(previousModule);
+      }
+    }
     const config = configKey(project.config);
     let signatures = emptyMap<string, string>();
     let payloads = emptyMap<string, string>();
@@ -456,6 +461,7 @@ export function Program(root: ProgramRoot | undefined): Program {
           entry === undefined || entry.text !== info.tree.text ||
           entry.rest !== keys.rest
         ) {
+          nextTable = nextTable.pruneModule(name);
           return { kind: "check", keys: keys };
         }
         return {

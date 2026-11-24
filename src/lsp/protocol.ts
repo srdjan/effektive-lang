@@ -22,6 +22,9 @@ export const GENERATED_TYPESCRIPT_METHOD = "effektive/generatedTypeScript";
 /** Notification: the generated text or the stale flag of a subscribed module changed. */
 export const GENERATED_CHANGED_METHOD = "effektive/generatedChanged";
 
+/** Notification: the client closed the generated TypeScript view of a module. */
+export const CLOSE_GENERATED_METHOD = "effektive/closeGenerated";
+
 /** Request: revision, query counts, and memory use for the measurements. */
 export const STATS_METHOD = "effektive/stats";
 
@@ -520,6 +523,14 @@ export interface CodeActionParams extends TextDocumentParams {
 export interface InlayHintParams extends TextDocumentParams {
   readonly range: Range;
 }
+
+export interface CloseGeneratedParams {
+  readonly uri: string;
+}
+
+export const narrowCloseGeneratedParams: (
+  value: unknown,
+) => Narrowed<CloseGeneratedParams> = params(CLOSE_GENERATED_METHOD, { uri });
 
 const narrowDocumentVersion = params("request", {
   textDocument: object({ version: optional(integer) }),

@@ -3,8 +3,8 @@
 // directory, and runs `deno check` and `deno run` on its script there. The
 // project must have no diagnostics, and both commands must exit with code 0.
 
-import { assertEquals } from "@std/assert";
-import { compileStrictTarget } from "./target_helpers.ts";
+import { assertEquals, assertRejects } from "@std/assert";
+import { compileStrictTarget, runStrictTarget } from "./target_helpers.ts";
 
 function emitFixture(name: string): string {
   return Deno.readTextFileSync(
@@ -1314,3 +1314,16 @@ for (const c of CASES) {
     c.verify?.(output);
   });
 }
+
+Deno.test("runStrictTarget enforces strict compilerOptions with deno run --check", async () => {
+  await assertRejects(
+    () =>
+      runStrictTarget(
+        new Map(),
+        "const value: { readonly a?: number } = { a: undefined };\nvoid value;\n",
+        "effektive-strict-check-",
+      ),
+    Error,
+    "exactOptionalPropertyTypes",
+  );
+});

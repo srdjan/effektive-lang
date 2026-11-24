@@ -11,7 +11,12 @@
 // the UTC date of today, or the value of EFFEKTIVE_HOOK_DATE (a test seam).
 
 import type { Result } from "../src/core/mod.ts";
-import { describe, releaseTexts } from "./release.ts";
+import {
+  describe,
+  releaseTexts,
+  VERSION_MODULE_PATH,
+  versionModuleText,
+} from "./release.ts";
 import { runProcess } from "./lib.ts";
 
 const VERSIONED_HEADING = /^## (\d+\.\d+\.\d+) - /m;
@@ -39,36 +44,65 @@ async function complete(): Promise<Result<string | undefined, string>> {
   if (version === undefined) {
     return { ok: false, error: "version hook: no version in staged deno.json" };
   }
-  if (VERSIONED_HEADING.exec(staged.value)?.[1] === version) {
+  const changelogNeedsUpdate =
+    VERSIONED_HEADING.exec(staged.value)?.[1] !== version;
+  const stagedVersion = await git(["show", `:${VERSION_MODULE_PATH}`]);
+  const expectedVersion = versionModuleText(version);
+  const versionNeedsUpdate = stagedVersion.ok &&
+    stagedVersion.value !== expectedVersion;
+  if (!changelogNeedsUpdate && !versionNeedsUpdate) {
     return { ok: true, value: undefined };
   }
-  const working = await Deno.readTextFile("CHANGELOG.md");
-  if (working !== staged.value) {
-    return {
-      ok: false,
-      error:
-        "version hook: CHANGELOG.md has edits that are not staged. Stage or stash the changelog edits first.",
-    };
+  let nextChangelog: string | undefined;
+  let heading: string | undefined;
+  if (changelogNeedsUpdate) {
+    const working = await Deno.readTextFile("CHANGELOG.md");
+    if (working !== staged.value) {
+      return {
+        ok: false,
+        error:
+          "version hook: CHANGELOG.md has edits that are not staged. Stage or stash the changelog edits first.",
+      };
+    }
+    const date = Deno.env.get("EFFEKTIVE_HOOK_DATE") ??
+      new Date().toISOString().slice(0, 10);
+    const texts = releaseTexts(
+      staged.value,
+      headConfig.value,
+      version,
+      date,
+    );
+    if (!texts.ok) return { ok: false, error: describe(texts.error) };
+    nextChangelog = texts.value.changelog;
+    heading = `## ${version} - ${date}`;
   }
-  const date = Deno.env.get("EFFEKTIVE_HOOK_DATE") ??
-    new Date().toISOString().slice(0, 10);
-  const texts = releaseTexts(
-    staged.value,
-    headConfig.value,
-    version,
-    date,
-  );
-  if (!texts.ok) return { ok: false, error: describe(texts.error) };
-  await Deno.writeTextFile("CHANGELOG.md", texts.value.changelog);
-  const added = await git(["add", "CHANGELOG.md"]);
-  if (!added.ok) return added;
+  if (versionNeedsUpdate) {
+    const workingVersion = await Deno.readTextFile(VERSION_MODULE_PATH);
+    if (workingVersion !== stagedVersion.value) {
+      return {
+        ok: false,
+        error:
+          `version hook: ${VERSION_MODULE_PATH} has edits that are not staged. Stage or stash those edits first.`,
+      };
+    }
+  }
+  if (nextChangelog !== undefined) {
+    await Deno.writeTextFile("CHANGELOG.md", nextChangelog);
+    const added = await git(["add", "CHANGELOG.md"]);
+    if (!added.ok) return added;
+  }
+  if (versionNeedsUpdate) {
+    await Deno.writeTextFile(VERSION_MODULE_PATH, expectedVersion);
+    const added = await git(["add", VERSION_MODULE_PATH]);
+    if (!added.ok) return added;
+  }
   const gitDir = await git(["rev-parse", "--git-dir"]);
   if (!gitDir.ok) return gitDir;
   await Deno.writeTextFile(
     `${gitDir.value.trim()}/version-hook-staged`,
     `${version}\n`,
   );
-  return { ok: true, value: `## ${version} - ${date}` };
+  return { ok: true, value: heading };
 }
 
 async function main(): Promise<number> {

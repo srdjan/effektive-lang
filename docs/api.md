@@ -146,6 +146,7 @@ src/host/      The host adapters that the command-line tool and the language ser
   ports.ts       The port types that io.ts and log.ts share: FileFailure and EventLog.
   log.ts         The event log: LogFs port, file adapter with SHA-256 blobs and seven-day rotation, memory adapter.
   log_schema.ts  The log schema: envelope, the data type of each record kind, session file name, envelope parsing. Data and pure code only.
+  version.ts     The release version constant, kept in sync with deno.json.
 src/lsp/       The language server. See "Language server".
   main.ts        The stdio entry: reads frames, writes frames, and ends the process.
   server.ts      LanguageServer: lifecycle, dispatch, and the flush schedule.

@@ -4,12 +4,12 @@
 // itself off. The core never imports this file.
 
 import { caught, isRecord, type Result, sha256Hex } from "../core/mod.ts";
-import config from "../../deno.json" with { type: "json" };
 import { type Envelope, sessionFileName, type Surface } from "./log_schema.ts";
 import type { EventLog, FileFailure } from "./ports.ts";
+import { VERSION } from "./version.ts";
 
-/** The release version from `deno.json`. */
-export const BUILD: string = config.version;
+/** The release version from `version.ts`. */
+export const BUILD: string = VERSION;
 
 /** A log that records nothing. */
 export const noLog: EventLog = {

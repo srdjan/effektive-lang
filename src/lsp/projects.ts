@@ -10,14 +10,6 @@
 // wrapper is the only exception boundary.
 
 import { TypeScriptOutputs } from "../core/typescript.ts";
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join as joinNativePath,
-  relative,
-  SEPARATOR,
-} from "@std/path";
 import type { HostFs } from "../host/io.ts";
 import { DiskProgram } from "../host/disk_program.ts";
 import { ownedByRoot, runSaveRound } from "../host/save_round.ts";
@@ -38,6 +30,10 @@ import {
 } from "../core/mod.ts";
 import {
   applyContentChanges,
+  DEFAULT_PATH_PLATFORM,
+  type PathOps,
+  pathOpsFor,
+  type PathPlatform,
   pathToUri,
   rangeConverter,
   uriToPath,
@@ -56,15 +52,24 @@ import {
 export type LogType = LogMessageParams["type"];
 
 /** Canonical key for a URI: the canonical `file:` URI for file paths, else the URI itself. */
-export function canonicalUri(uri: string): string {
-  const path = uriToPath(uri);
-  return (path === undefined ? undefined : pathToUri(path)) ?? uri;
+export function canonicalUri(
+  uri: string,
+  platform: PathPlatform = DEFAULT_PATH_PLATFORM,
+): string {
+  const path = uriToPath(uri, platform);
+  return (path === undefined ? undefined : pathToUri(path, platform)) ?? uri;
 }
 
 /** True when `absolute` equals `root` or lies inside `root`. */
-export function isUnderRoot(root: string, absolute: string): boolean {
-  const rel = relative(root, absolute);
-  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${SEPARATOR}`);
+export function isUnderRoot(
+  root: string,
+  absolute: string,
+  platform: PathPlatform = DEFAULT_PATH_PLATFORM,
+): boolean {
+  const ops = pathOpsFor(platform);
+  const rel = ops.relative(root, absolute);
+  return !ops.isAbsolute(rel) && rel !== ".." &&
+    !rel.startsWith(`..${ops.separator}`);
 }
 
 /** One open document of a project. */
@@ -126,7 +131,10 @@ export class ProjectState {
   /** The disk state of the save round. Created on the first round, and only when `writeOnSave` is true. */
   diskSession: DiskSession | undefined;
 
-  constructor(readonly root: string) {
+  constructor(
+    readonly root: string,
+    readonly platform: PathPlatform = DEFAULT_PATH_PLATFORM,
+  ) {
     this.program = Program(root);
   }
 
@@ -174,7 +182,8 @@ export class ProjectState {
 
   /** The client's URI for an open document, else the canonical `file:` URI for `path`. */
   uriFor(path: string): string | undefined {
-    return this.open.get(path)?.uri ?? pathToUri(joinPath(this.root, path));
+    return this.open.get(path)?.uri ??
+      pathToUri(joinPath(this.root, path), this.platform);
   }
 }
 
@@ -188,6 +197,7 @@ export interface DocumentRef {
 /** The ports of the set. */
 interface ProjectSetPorts {
   readonly fs: HostFs;
+  readonly platform?: PathPlatform;
   /** Sends `textDocument/publishDiagnostics`. */
   publish(params: PublishDiagnosticsParams): void;
   /** Sends `window/logMessage`. */
@@ -203,10 +213,14 @@ interface ProjectSetPorts {
 }
 
 /** The root-relative path of the source file `absolute` under `root`, or undefined. */
-function sourcePathUnder(root: string, absolute: string): string | undefined {
-  const path = relative(root, absolute);
-  if (isAbsolute(path)) return undefined;
-  const corePath = SEPARATOR === "\\" ? path.replaceAll("\\", "/") : path;
+function sourcePathUnder(
+  root: string,
+  absolute: string,
+  ops: PathOps,
+): string | undefined {
+  const path = ops.relative(root, absolute);
+  if (ops.isAbsolute(path)) return undefined;
+  const corePath = ops.separator === "\\" ? path.replaceAll("\\", "/") : path;
   return isWorkspaceInput(corePath) ? corePath : undefined;
 }
 
@@ -252,8 +266,13 @@ export class ProjectSet {
   readonly #orphans = new Map<string, OpenDocument>();
   /** URIs whose missing project the set already logged. */
   readonly #logged = new Set<string>();
+  readonly #platform: PathPlatform;
+  readonly #path: PathOps;
 
-  constructor(private readonly ports: ProjectSetPorts) {}
+  constructor(private readonly ports: ProjectSetPorts) {
+    this.#platform = ports.platform ?? DEFAULT_PATH_PLATFORM;
+    this.#path = pathOpsFor(this.#platform);
+  }
 
   /** The projects in the order they opened. */
   projects(): readonly ProjectState[] {
@@ -271,13 +290,13 @@ export class ProjectSet {
    * projects (the longest root wins).
    */
   lookup(uri: string): DocumentRef | undefined {
-    const open = this.#documents.get(canonicalUri(uri));
+    const open = this.#documents.get(canonicalUri(uri, this.#platform));
     if (open !== undefined) return open;
-    const absolute = uriToPath(uri);
+    const absolute = uriToPath(uri, this.#platform);
     if (absolute === undefined) return undefined;
     let best: DocumentRef | undefined;
     for (const project of this.#projects.values()) {
-      const path = sourcePathUnder(project.root, absolute);
+      const path = sourcePathUnder(project.root, absolute, this.#path);
       if (path === undefined) continue;
       if (
         best === undefined || project.root.length > best.project.root.length
@@ -308,7 +327,7 @@ export class ProjectSet {
 
   didOpen(params: DidOpenParams): void {
     const { uri, version, text } = params.textDocument;
-    const key = canonicalUri(uri);
+    const key = canonicalUri(uri, this.#platform);
     const previous = this.#documents.get(key);
     if (previous !== undefined) {
       // A repeated open replaces the document.
@@ -334,7 +353,7 @@ export class ProjectSet {
 
   didChange(params: DidChangeParams): void {
     const { uri } = params.textDocument;
-    const key = canonicalUri(uri);
+    const key = canonicalUri(uri, this.#platform);
     const found = this.#documents.get(key);
     if (found === undefined) {
       const orphan = this.#orphans.get(key);
@@ -358,7 +377,7 @@ export class ProjectSet {
     text: string,
   ): void {
     const { project, path } = found;
-    const key = canonicalUri(uri);
+    const key = canonicalUri(uri, this.#platform);
     project.open.set(path, { uri, version, text });
     project.publishedVersions.delete(path);
     project.dirty = true;
@@ -394,7 +413,7 @@ export class ProjectSet {
   }
 
   didClose(uri: string): void {
-    const key = canonicalUri(uri);
+    const key = canonicalUri(uri, this.#platform);
     const found = this.#documents.get(key);
     if (found === undefined) {
       if (!this.#orphans.delete(key)) {
@@ -432,13 +451,13 @@ export class ProjectSet {
   didChangeWatchedFiles(events: readonly FileEvent[]): void {
     const configEvents = new Map<string, number>();
     for (const event of events) {
-      const absolute = uriToPath(event.uri);
+      const absolute = uriToPath(event.uri, this.#platform);
       if (absolute === undefined) continue;
-      if (basename(absolute) === CONFIG_FILE) {
+      if (this.#path.basename(absolute) === CONFIG_FILE) {
         configEvents.set(absolute, event.type);
       }
       for (const project of this.#projects.values()) {
-        const path = sourcePathUnder(project.root, absolute);
+        const path = sourcePathUnder(project.root, absolute, this.#path);
         if (path === undefined) continue;
         if (project.open.has(path)) continue;
         if (event.type === FileChangeType.Deleted) {
@@ -464,11 +483,12 @@ export class ProjectSet {
     for (const project of [...this.#projects.values()]) {
       const changed = [...configEvents].some(([absolute, type]) =>
         type !== FileChangeType.Deleted &&
-        sourcePathUnder(project.root, absolute) === CONFIG_FILE
+        sourcePathUnder(project.root, absolute, this.#path) === CONFIG_FILE
       );
       if (
         changed &&
-        this.ports.fs.kind(joinNativePath(project.root, CONFIG_FILE)) === "file"
+        this.ports.fs.kind(this.#path.join(project.root, CONFIG_FILE)) ===
+          "file"
       ) {
         this.saveRound(project);
       }
@@ -510,12 +530,14 @@ export class ProjectSet {
     const cleared: string[] = [];
     for (const [root, project] of [...this.#projects]) {
       if (hasDocument.has(project)) continue;
-      const config = joinNativePath(root, CONFIG_FILE);
+      const config = this.#path.join(root, CONFIG_FILE);
       if (this.ports.fs.kind(config) === "file") continue;
       this.#projects.delete(root);
       for (const key of [...this.#logged]) {
-        const absolute = uriToPath(key);
-        if (absolute !== undefined && isUnderRoot(root, absolute)) {
+        const absolute = uriToPath(key, this.#platform);
+        if (
+          absolute !== undefined && isUnderRoot(root, absolute, this.#platform)
+        ) {
           this.#logged.delete(key);
         }
       }
@@ -553,10 +575,10 @@ export class ProjectSet {
    */
   #forgetCleared(uris: readonly string[]): void {
     for (const uri of uris) {
-      const absolute = uriToPath(uri);
+      const absolute = uriToPath(uri, this.#platform);
       if (absolute === undefined) continue;
       for (const project of this.#projects.values()) {
-        const path = sourcePathUnder(project.root, absolute);
+        const path = sourcePathUnder(project.root, absolute, this.#path);
         if (path === undefined) continue;
         project.published.delete(path);
         project.dirty = true;
@@ -647,21 +669,21 @@ export class ProjectSet {
 
   /** Finds or opens the project of a document. */
   #discover(uri: string): DocumentRef | undefined {
-    const absolute = uriToPath(uri);
+    const absolute = uriToPath(uri, this.#platform);
     if (absolute === undefined) return undefined;
     const fs = this.ports.fs;
-    let dir = dirname(absolute);
+    let dir = this.#path.dirname(absolute);
     for (;;) {
-      if (fs.kind(joinNativePath(dir, CONFIG_FILE)) === "file") break;
-      const parent = dirname(dir);
+      if (fs.kind(this.#path.join(dir, CONFIG_FILE)) === "file") break;
+      const parent = this.#path.dirname(dir);
       if (parent === dir) return undefined;
       dir = parent;
     }
-    const path = sourcePathUnder(dir, absolute);
+    const path = sourcePathUnder(dir, absolute, this.#path);
     if (path === undefined) return undefined;
     let project = this.#projects.get(dir);
     if (project === undefined) {
-      project = new ProjectState(dir);
+      project = new ProjectState(dir, this.#platform);
       const read = readWorkspace(fs, dir);
       if (read.ok) project.disk = read.value;
       else {
@@ -774,7 +796,7 @@ export class ProjectSet {
     const previous = project.published.get(path);
     if (open?.force !== true && json === (previous?.json ?? "[]")) return;
     const uri = open?.uri ?? previous?.uri ??
-      pathToUri(joinPath(project.root, path));
+      pathToUri(joinPath(project.root, path), this.#platform);
     if (uri === undefined) return;
     if (list.length === 0) project.published.delete(path);
     else project.published.set(path, { uri, json });

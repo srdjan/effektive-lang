@@ -50,6 +50,15 @@ Deno.test("build writes the page files and the examples", async () => {
     assertEquals(revision.value.diagnostics, []);
     const app = Deno.readFileSync(`${out}/app.js`);
     assert(app.byteLength > 0);
+    const appText = new TextDecoder().decode(app);
+    assert(
+      !appText.includes("light-fp-lint"),
+      "app.js must not bundle deno.json",
+    );
+    assert(
+      !appText.includes(".claude/worktrees"),
+      "app.js must not bundle deno.json",
+    );
     assertEquals(result.value.appBytes, app.byteLength);
     assert(result.value.appGzipBytes > 0);
   });

@@ -94,7 +94,25 @@ Deno.test("build logs one cli.output per written file, with a hash and no blob",
     [`${ROOT}/effektive.json`]: "{}",
     [`${ROOT}/ok.eff`]: "type Cents = int\n",
   });
-  assertEquals(await main(["build", ROOT], m.io), 0);
+  const writtenPaths = new Set<string>();
+  const readAfterWrite: string[] = [];
+  const io = {
+    ...m.io,
+    fs: {
+      ...m.io.fs,
+      writeText(path: string, text: string) {
+        const res = m.io.fs.writeText(path, text);
+        if (res.ok) writtenPaths.add(path);
+        return res;
+      },
+      readText(path: string) {
+        if (writtenPaths.has(path)) readAfterWrite.push(path);
+        return m.io.fs.readText(path);
+      },
+    },
+  };
+  assertEquals(await main(["build", ROOT], io), 0);
+  assertEquals(readAfterWrite, []);
   const log = m.logs[0];
   const outputs = log.events.filter((e) => e.kind === "cli.output").map((e) =>
     e.data as { path: string; bytes: number; hash: string }

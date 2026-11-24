@@ -8,7 +8,6 @@ import { TypeScriptOutputs } from "../core/typescript.ts";
 import {
   describeConfigError,
   diffFiles,
-  joinPath,
   type Revision,
   sha256Hex,
 } from "../core/mod.ts";
@@ -143,13 +142,11 @@ export class Session {
       previous,
     );
     if (this.log !== noLog) {
-      for (const path of outcome.written) {
-        const read = this.io.fs.readText(joinPath(this.root, path));
-        if (!read.ok) continue;
+      for (const [path, text] of outcome.writtenTexts) {
         emit(this.log, "cli.output", {
           path,
-          bytes: encoder.encode(read.value).length,
-          hash: sha256Hex(read.value),
+          bytes: encoder.encode(text).length,
+          hash: sha256Hex(text),
         });
       }
     }

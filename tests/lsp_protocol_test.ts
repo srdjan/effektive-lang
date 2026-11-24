@@ -1,10 +1,12 @@
 import { assert, assertEquals } from "@std/assert";
 import {
+  CLOSE_GENERATED_METHOD,
   DEFAULT_INITIALIZATION_OPTIONS,
   FileChangeType,
   GENERATED_CHANGED_METHOD,
   GENERATED_SCHEME,
   GENERATED_TYPESCRIPT_METHOD,
+  narrowCloseGeneratedParams,
   narrowCodeActionParams,
   narrowDidChange,
   narrowDidChangeWatchedFiles,
@@ -36,7 +38,14 @@ function assertRejected(
 Deno.test("method names and capabilities", () => {
   assertEquals(GENERATED_TYPESCRIPT_METHOD, "effektive/generatedTypeScript");
   assertEquals(GENERATED_CHANGED_METHOD, "effektive/generatedChanged");
+  assertEquals(CLOSE_GENERATED_METHOD, "effektive/closeGenerated");
   assertEquals(STATS_METHOD, "effektive/stats");
+  assertEquals(narrowCloseGeneratedParams({ uri: URI }), {
+    ok: true,
+    value: { uri: URI },
+  });
+  assertRejected(narrowCloseGeneratedParams({ uri: "" }), "uri");
+  assertRejected(narrowCloseGeneratedParams(null), "params");
   assertEquals(GENERATED_SCHEME, "effektive-generated");
   assertEquals(TextDocumentSyncKind.Incremental, 2);
   assertEquals(SERVER_CAPABILITIES.positionEncoding, "utf-16");

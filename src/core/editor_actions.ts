@@ -143,17 +143,19 @@ export function contractActionsAt(
   for (const fn of module.functions.values()) {
     const signature = fn.signature;
     const body = fn.body;
-    if (
-      signature.annotation !== "arrow" || !signature.written.result ||
-      body === undefined || signature.span.end < start ||
-      end < signature.span.start
-    ) {
+    if (signature.span.end < start || end < signature.span.start) {
+      continue;
+    }
+    if (signature.annotation !== "arrow") {
+      continue;
+    }
+    if (body === undefined) {
       continue;
     }
     const entry = revision.moduleInfo(module.module)?.index.byName.get(
       signature.name,
     );
-    if (entry === undefined || entry.broken) {
+    if (entry?.broken) {
       continue;
     }
     // Other body errors can make the inferred effect set incomplete.
@@ -177,7 +179,7 @@ export function contractActionsAt(
     }
     const tree = module.tree;
     const header = arrowHeaderOf(tree, signature.node);
-    if (header === undefined || header.token === undefined) {
+    if (header?.token === undefined) {
       continue;
     }
     const token = header.token;
@@ -187,46 +189,31 @@ export function contractActionsAt(
     const edits: SourceEdit[] = [];
 
     if (failureNames.length > 0) {
-      edits[edits.length] = clauseEdit(
+      // Without a written `fails` clause, only a binding type closes failures,
+      // and adding a clause on the arrow cannot satisfy the binding type.
+      if (fails === undefined) {
+        continue;
+      }
+      edits[edits.length] = extendClause(
         tree,
         path,
         fails,
         "fails",
         failureNames,
-        uses !== undefined ? tree.starts[uses] : tree.starts[token],
       );
     }
     if (useNames.length > 0) {
-      edits[edits.length] = clauseEdit(
-        tree,
-        path,
-        uses,
-        "with",
-        useNames,
-        tree.starts[token],
-      );
+      edits[edits.length] = uses === undefined
+        ? insertWithClause(tree, path, token, useNames)
+        : extendClause(tree, path, uses, "with", useNames);
     }
-    // Merge insertions at a shared offset in language clause order.
-    const merged: SourceEdit[] = [];
-    for (const edit of edits) {
-      const i = merged.findIndex((e) => e.span.start === edit.span.start);
-      if (i < 0) {
-        merged[merged.length] = edit;
-      } else {
-        merged[i] = { span: edit.span, text: merged[i].text + edit.text };
-      }
-    }
+    // Merge insertions at a shared offset (e.g. `fails Other=>`) in clause order.
+    const merged: readonly SourceEdit[] =
+      edits.length === 2 && edits[0].span.start === edits[1].span.start
+        ? [{ span: edits[0].span, text: edits[0].text + edits[1].text }]
+        : edits;
     const checked = reviseWithEdits(revision, merged);
     if (!checked.ok) {
-      continue;
-    }
-    const changedFunction = checked.value.checkedModule(module.module)
-      ?.functions.get(signature.id);
-    if (changedFunction === undefined || changedFunction.body === undefined) {
-      continue;
-    }
-    const remaining = missingEntries(changedFunction, changedFunction.body);
-    if (remaining.failures.length > 0 || remaining.uses.length > 0) {
       continue;
     }
     const delta = diagnosticDelta(
@@ -254,8 +241,7 @@ export function contractActionsAt(
  * One action that writes the inferred failure set of the module-level function
  * whose header holds `start` as a `fails` clause. The header runs from the start
  * of the declaration to the end of its `=>` token, so `end` is not used. The
- * action needs a visible name for every error. It changes no failure set,
- * requirement set, or mode, and it adds no diagnostic.
+ * action needs a visible name for every error.
  */
 export function failsClauseActionsAt(
   revision: Revision,
@@ -281,9 +267,8 @@ export function failsClauseActionsAt(
       signature.name,
     );
     if (
-      signature.annotation !== "arrow" || !signature.written.result ||
-      signature.written.fails || fn.body === undefined ||
-      entry === undefined || entry.broken ||
+      signature.annotation !== "arrow" || signature.written.fails ||
+      entry?.broken ||
       diagnosticInside(revision, module.path, signature.span, undefined)
     ) {
       return [];
@@ -303,51 +288,25 @@ export function failsClauseActionsAt(
       span: { source: path, start: at, end: at },
       text: clause,
     }];
-    const checked = reviseWithEdits(revision, edits);
-    if (!checked.ok) {
-      return [];
-    }
-    const changed = checked.value.checkedModule(module.module)?.functions.get(
-      signature.id,
-    );
-    if (
-      changed === undefined || changed.mode !== fn.mode ||
-      !sameIds(changed.failures, fn.failures) ||
-      !sameIds(changed.requirements, fn.requirements) ||
-      diagnosticDelta(revision.diagnostics, checked.value.diagnostics, edits)
-          .added.length > 0
-    ) {
-      return [];
-    }
     return [{ title: `Write${clause}`, function: signature.id, edits: edits }];
   }
   return [];
 }
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
-}
 
-function clauseEdit(
+function extendClause(
   tree: SyntaxTree,
   path: string,
-  clause: NodeId | undefined,
-  keyword: string,
+  clause: NodeId,
+  keyword: "fails" | "with",
   names: readonly (string | undefined)[],
-  fallback: number,
 ): SourceEdit {
   const list = names.join(" | ");
-  if (clause === undefined) {
-    const lead = tree.text.slice(fallback - 1, fallback).trim() === ""
-      ? ""
-      : " ";
-    return {
-      span: { source: path, start: fallback, end: fallback },
-      text: `${lead}${keyword} ${list} `,
-    };
-  }
   // A clause that holds only `never` has no entry to extend: replace it.
   const end = tree.ends[clause];
-  if (isNeverClause(tree.text.slice(tree.starts[clause], end))) {
+  if (
+    tree.text.slice(tree.starts[clause] + keyword.length, end).trim() ===
+      "never"
+  ) {
     return {
       span: { source: path, start: end - "never".length, end: end },
       text: list,
@@ -355,14 +314,19 @@ function clauseEdit(
   }
   return { span: { source: path, start: end, end: end }, text: ` | ${list}` };
 }
-function isNeverClause(text: string): boolean {
-  if (!text.endsWith("never")) return false;
-  const prefix = text.slice(0, -5);
-  const end = [...prefix].findIndex((char) =>
-    !(char >= "a" && char <= "z") && !(char >= "A" && char <= "Z") &&
-    !(char >= "0" && char <= "9") && char !== "_"
-  );
-  return end > 0 && prefix.slice(end).trim() === "";
+
+function insertWithClause(
+  tree: SyntaxTree,
+  path: string,
+  token: NodeId,
+  names: readonly (string | undefined)[],
+): SourceEdit {
+  const fallback = tree.starts[token];
+  const lead = tree.text.slice(fallback - 1, fallback).trim() === "" ? "" : " ";
+  return {
+    span: { source: path, start: fallback, end: fallback },
+    text: `${lead}with ${names.join(" | ")} `,
+  };
 }
 function missingClauseName(
   failures: readonly string[],

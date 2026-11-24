@@ -8,7 +8,11 @@
 
 import { isModulePath, type Revision } from "../core/mod.ts";
 import { stepOutput, type TypeScriptOutputs } from "../core/typescript.ts";
-import { uriToPath } from "./positions.ts";
+import {
+  DEFAULT_PATH_PLATFORM,
+  type PathPlatform,
+  uriToPath,
+} from "./positions.ts";
 import {
   canonicalUri,
   type DocumentRef,
@@ -42,6 +46,7 @@ export class GeneratedTexts {
 
   constructor(
     private readonly locate: (uri: string) => DocumentRef | undefined,
+    private readonly platform: PathPlatform = DEFAULT_PATH_PLATFORM,
   ) {}
 
   #current(
@@ -67,9 +72,9 @@ export class GeneratedTexts {
     uri: string,
     found: DocumentRef | undefined,
   ): GeneratedTypeScriptResult | null {
-    const path = found?.path ?? uriToPath(uri);
+    const path = found?.path ?? uriToPath(uri, this.platform);
     if (path === undefined || !isModulePath(path)) return null;
-    const key = canonicalUri(uri);
+    const key = canonicalUri(uri, this.platform);
     let entry = this.#entries.get(key);
     if (entry === undefined) {
       entry = { uri, lastGood: undefined, received: undefined };
@@ -123,12 +128,19 @@ export class GeneratedTexts {
     }
   }
 
+  /** Drops the subscription for `uri`. */
+  unsubscribe(uri: string): void {
+    this.#entries.delete(canonicalUri(uri, this.platform));
+  }
+
   /** Drops subscriptions under a removed project that no other project covers. */
   projectRemoved(root: string): void {
     for (const key of [...this.#entries.keys()]) {
       if (this.locate(key) !== undefined) continue;
-      const absolute = uriToPath(key);
-      if (absolute !== undefined && isUnderRoot(root, absolute)) {
+      const absolute = uriToPath(key, this.platform);
+      if (
+        absolute !== undefined && isUnderRoot(root, absolute, this.platform)
+      ) {
         this.#entries.delete(key);
       }
     }

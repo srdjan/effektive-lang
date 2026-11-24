@@ -480,6 +480,21 @@ Deno.test("a subscribed document without a project does not stop generatedChange
   assertEquals(h.notifications("effektive/generatedChanged"), [{ uri: MAIN }]);
 });
 
+Deno.test("effektive/closeGenerated unsubscribes a generated preview", () => {
+  const h = started();
+  h.deliver(didOpen(MAIN, 1, MAIN_TEXT));
+  assert(generated(h, 1, MAIN) !== null);
+  h.clearSent();
+  h.deliver(notification("effektive/closeGenerated", { uri: MAIN }));
+  h.deliver(didChangeFull(MAIN, 2, MAIN_TEXT.replace('"u1"', '"u2"')));
+  assertEquals(h.notifications("effektive/generatedChanged"), []);
+  // Re-subscribing after closing resumes notifications.
+  assert(generated(h, 2, MAIN) !== null);
+  h.clearSent();
+  h.deliver(didChangeFull(MAIN, 3, MAIN_TEXT.replace('"u1"', '"u3"')));
+  assertEquals(h.notifications("effektive/generatedChanged"), [{ uri: MAIN }]);
+});
+
 Deno.test("generated TypeScript of a host interface file is its companion module", () => {
   const h = started();
   h.deliver(didOpen(PROVIDERS, 1, PROVIDERS_TEXT));

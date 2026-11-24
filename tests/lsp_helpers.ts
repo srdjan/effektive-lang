@@ -11,7 +11,7 @@ import {
   type OutgoingMessage,
   type ResponseMessage,
 } from "../src/lsp/jsonrpc.ts";
-import { pathToUri } from "../src/lsp/positions.ts";
+import { type PathPlatform, pathToUri } from "../src/lsp/positions.ts";
 import type {
   LogMessageParams,
   PublishDiagnosticsParams,
@@ -54,8 +54,8 @@ export function exampleFiles(): Readonly<Record<string, string>> {
 }
 
 /** The file URI of an absolute path. */
-export function uriOf(absolute: string): string {
-  const uri = pathToUri(absolute);
+export function uriOf(absolute: string, platform?: PathPlatform): string {
+  const uri = pathToUri(absolute, platform);
   if (uri === undefined) throw new Error(`not absolute: ${absolute}`);
   return uri;
 }
@@ -111,6 +111,7 @@ interface HarnessOptions {
   /** Files by full path. The default is the example project under `ROOT`. */
   readonly files?: Readonly<Record<string, string>>;
   readonly extraRequests?: ReadonlyMap<string, RequestHandler>;
+  readonly platform?: PathPlatform;
 }
 
 const encoder = new TextEncoder();
@@ -183,12 +184,12 @@ export function makeHarness(options: HarnessOptions = {}): Harness {
     },
     memory: () => HARNESS_MEMORY,
   };
-  const server = new LanguageServer(
-    ports,
-    options.extraRequests === undefined
+  const server = new LanguageServer(ports, {
+    ...(options.extraRequests === undefined
       ? {}
-      : { extraRequests: options.extraRequests },
-  );
+      : { extraRequests: options.extraRequests }),
+    ...(options.platform === undefined ? {} : { platform: options.platform }),
+  });
   const harness: Harness = {
     server,
     sent,

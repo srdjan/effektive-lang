@@ -21,7 +21,14 @@ import { isErrorId, isReservedErrorId, isTypeId, moduleOfId } from "./ids.ts";
 import type { Predicate } from "./predicates.ts";
 import { typeToIr } from "./type_ir.ts";
 import { canonicalJson } from "./content_id.ts";
-import { emptyMap, emptySet, indices, mapFrom, setFrom } from "./runtime.ts";
+import {
+  deleteMapEntry,
+  emptyMap,
+  emptySet,
+  indices,
+  mapFrom,
+  setFrom,
+} from "./runtime.ts";
 import { panic } from "./source.ts";
 import { compareText, sortedUnique } from "./util.ts";
 
@@ -238,6 +245,7 @@ export type TypeReader = Pick<
   | "nominalBodyOf"
   | "declaredBodyOf"
   | "optionElementOf"
+  | "isDefined"
   | "isSealed"
   | "error"
   | "size"
@@ -248,6 +256,9 @@ type Lookup<Key, Value> = {
   readonly get: (key: Key) => Value | undefined;
   readonly has: (key: Key) => boolean;
   readonly set: (key: Key, value: Value) => Lookup<Key, Value>;
+  readonly deleteWhere: (
+    predicate: (key: Key) => boolean,
+  ) => Lookup<Key, Value>;
   readonly copy: () => Lookup<Key, Value>;
 };
 
@@ -268,6 +279,14 @@ function createLookup<Key, Value>(
     values = values.set(key, value);
     return lookup;
   }
+  function deleteWhere(predicate: (key: Key) => boolean): Lookup<Key, Value> {
+    for (const key of [...values.keys()]) {
+      if (predicate(key)) {
+        values = deleteMapEntry(values, key).map;
+      }
+    }
+    return lookup;
+  }
   function copy(): Lookup<Key, Value> {
     return createLookup(values);
   }
@@ -276,6 +295,7 @@ function createLookup<Key, Value>(
     get: get,
     has: has,
     set: set,
+    deleteWhere: deleteWhere,
     copy: copy,
   };
   return lookup;
@@ -450,6 +470,7 @@ export type TypeTable = {
   ) => TypeId | undefined;
   readonly containsForeignSealed: (module: string, ref: TypeRef) => boolean;
   readonly defineError: (id: ErrorId, record: TypeRef) => TypeTable;
+  readonly pruneModule: (module: string) => TypeTable;
   readonly aliasOf: (id: TypeId) => TypeRef | undefined;
   readonly identityBaseOf: (id: TypeId) => TypeRef | undefined;
   readonly taggedRecordOf: (id: TypeId) => TypeRef | undefined;
@@ -938,6 +959,17 @@ function createTypeTable(state: TypeTableState): TypeTable {
     return stored === record
       ? table
       : panic(`error definition ${id} was not stored`);
+  }
+
+  /** Removes every type and error definition belonging to `module`. */
+  function pruneModule(module: string): TypeTable {
+    const prunedDefs = defs.deleteWhere((id) => moduleOfId(id) === module);
+    const prunedErrors = errorRecords.deleteWhere((id) =>
+      moduleOfId(id) === module
+    );
+    return prunedDefs === defs && prunedErrors === errorRecords
+      ? table
+      : panic(`module ${module} was not pruned`);
   }
 
   function aliasOf(id: TypeId): TypeRef | undefined {
@@ -1575,6 +1607,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     foreignSealedOf: foreignSealedOf,
     containsForeignSealed: containsForeignSealed,
     defineError: defineError,
+    pruneModule: pruneModule,
     aliasOf: aliasOf,
     identityBaseOf: identityBaseOf,
     taggedRecordOf: taggedRecordOf,
