@@ -33,7 +33,13 @@ import {
 import { tags } from "@lezer/highlight";
 import type { PlaygroundDiagnostic, PlaygroundHover } from "./compile.ts";
 import { type HighlightKind, highlightTokens } from "./highlight.ts";
-import { type HoverBlock, hoverLines, wrapIndent } from "./model.ts";
+import {
+  type FocusModality,
+  type HoverBlock,
+  hoverLines,
+  modalityAfterKeydown,
+  wrapIndent,
+} from "./model.ts";
 
 /** The answer of the facade for a hover at an offset of the active file. */
 type HoverSource = (offset: number) => PlaygroundHover | undefined;
@@ -168,40 +174,6 @@ const sourceTooltips: Extension = tooltips({
   position: "absolute",
   tooltipSpace: (view) => view.dom.getBoundingClientRect(),
 });
-
-export type FocusModality = "keyboard" | "pointer";
-
-export interface FocusKeyEvent {
-  readonly key: string;
-  readonly altKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly inEditor: boolean;
-}
-
-/**
- * Updates the focus modality after a `keydown` event. Shortcuts and pure
- * modifier keys leave modality unchanged. `Tab` always marks keyboard
- * navigation, even when leaving an editor; other keys mark keyboard navigation
- * only outside an editor so typing after a pointer click stays in pointer mode.
- */
-export function modalityAfterKeydown(
-  current: FocusModality,
-  event: FocusKeyEvent,
-): FocusModality {
-  if (event.metaKey || event.ctrlKey || event.altKey) return current;
-  if (
-    event.key === "Shift" ||
-    event.key === "Control" ||
-    event.key === "Alt" ||
-    event.key === "Meta"
-  ) {
-    return current;
-  }
-  if (event.key === "Tab") return "keyboard";
-  if (event.inEditor) return current;
-  return "keyboard";
-}
 
 const KEYBOARD_FOCUS_CLASS = "keyboard-focus";
 

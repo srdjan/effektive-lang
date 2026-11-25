@@ -238,3 +238,37 @@ export function wrapIndent(line: SourceText, tabSize: TabSize): Column {
   }
   return column + WRAP_HANG;
 }
+
+export type FocusModality = "keyboard" | "pointer";
+
+export type FocusKeyEvent = {
+  readonly key: string;
+  readonly altKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly inEditor: boolean;
+};
+
+/**
+ * Updates the focus modality after a `keydown` event. Shortcuts and pure
+ * modifier keys leave modality unchanged. `Tab` always marks keyboard
+ * navigation, even when leaving an editor; other keys mark keyboard navigation
+ * only outside an editor so typing after a pointer click stays in pointer mode.
+ */
+export function modalityAfterKeydown(
+  current: FocusModality,
+  event: FocusKeyEvent,
+): FocusModality {
+  if (event.metaKey || event.ctrlKey || event.altKey) return current;
+  if (
+    event.key === "Shift" ||
+    event.key === "Control" ||
+    event.key === "Alt" ||
+    event.key === "Meta"
+  ) {
+    return current;
+  }
+  if (event.key === "Tab") return "keyboard";
+  if (event.inEditor) return current;
+  return "keyboard";
+}
