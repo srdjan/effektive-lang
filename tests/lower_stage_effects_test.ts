@@ -62,7 +62,7 @@ Deno.test("a retry stage with a schedule adds the job invocation and excludes th
   const { body, stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
-service Jobs { next(): Int fails Stop }
+service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, attempt: Int): Option<Duration> => None)
 const makeJob = () => { Cfg.limit(); (() => Jobs.next()) }
 const probe = () => makeJob() |> retry({ schedule: policy })
@@ -186,7 +186,7 @@ Deno.test("a retry stage with a count adds the job invocation and excludes the l
   const { body, stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
-service Jobs { next(): Int fails Stop }
+service Jobs { readonly next(): Int fails Stop }
 const makeJob = () => { Cfg.limit(); (() => Jobs.next()) }
 const probe = () => makeJob() |> retry({ times: 3 })
 `);

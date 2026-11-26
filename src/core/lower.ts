@@ -1950,7 +1950,7 @@ export function lowerModule(
     ok: true,
     value: {
       format: "light-functional-ir",
-      version: 10,
+      version: 11,
       module: module,
       sources: [checkedModule.path],
       imports: prelude === undefined

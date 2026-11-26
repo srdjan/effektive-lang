@@ -1008,7 +1008,7 @@ const ROWS: readonly Row[] = [
       Object.assign(ir, { format: "other-ir", version: 9 });
     },
     expected: [
-      "validation/008 format: expected the format light-functional-ir version 10, recorded other-ir version 9",
+      "validation/008 format: expected the format light-functional-ir version 11, recorded other-ir version 9",
     ],
   },
   {

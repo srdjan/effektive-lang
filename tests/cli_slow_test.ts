@@ -295,7 +295,7 @@ Deno.test("build --tsc accepts a custom retry schedule", async () => {
       `${dir}/main.eff`,
       [
         "error Stop = {}",
-        "service Jobs { next(): Int fails Stop }",
+        "service Jobs { readonly next(): Int fails Stop }",
         "export const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>",
         "  if (attempt < 2) { Some(0ms) } else { None })",
         "export const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })",

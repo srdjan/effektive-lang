@@ -7,9 +7,13 @@
 
 import type { CheckedModule, FunctionBody } from "./check_project.ts";
 import type { Revision } from "./db.ts";
-import { shortName } from "./ids.ts";
+import { moduleOfId, serviceOfCapability, shortName } from "./ids.ts";
 import type { DeclEntry, FileIndex } from "./declaration_index.ts";
-import { bodyTablesOf, declarationOf } from "./editor_index.ts";
+import {
+  bodyTablesOf,
+  declarationOf,
+  type SymbolOccurrence,
+} from "./editor_index.ts";
 import { parseFileFresh } from "./project.ts";
 import type { Span } from "./source.ts";
 import { type NodeId, nodeSpan, type SyntaxTree } from "./syntax.ts";
@@ -95,6 +99,41 @@ function innermostNode<T>(
   return best;
 }
 
+function methodHover(
+  revision: Revision,
+  module: CheckedModule,
+  occurrence: SymbolOccurrence,
+): SourceHover | undefined {
+  if (occurrence.target.kind !== "cap") return undefined;
+  const capabilityId = occurrence.target.id;
+  const serviceId = serviceOfCapability(capabilityId);
+  if (serviceId === undefined) return undefined;
+  const service = module.declarations.env.services.get(serviceId);
+  const method = service?.methods.find((candidate) =>
+    candidate.id === capabilityId
+  );
+  if (method === undefined) return undefined;
+  const owner = moduleOfId(serviceId);
+  const ownerModule = owner === undefined
+    ? undefined
+    : revision.checkedModule(owner);
+  const methodRef = module.declarations.methodTypes.get(capabilityId) ??
+    ownerModule?.declarations.methodTypes.get(capabilityId);
+  if (methodRef === undefined) return undefined;
+  const prefix = method.replayability === undefined
+    ? ""
+    : `${method.replayability} `;
+  return {
+    span: occurrence.span,
+    contract: cleanErrors(
+      `${prefix}${shortName(method.id)}: ${
+        showType(revision.types, methodRef)
+      }`,
+    ),
+    declaration: undefined,
+  };
+}
+
 function hoverPass(
   revision: Revision,
   module: CheckedModule,
@@ -135,6 +174,14 @@ function hoverPass(
       contract: `service ${name}`,
       declaration: undefined,
     };
+  }
+  for (const occurrence of occurrences) {
+    if (
+      occurrence.target.kind !== "cap" ||
+      !covers(occurrence.span, offset, afterEnd)
+    ) continue;
+    const hover = methodHover(revision, module, occurrence);
+    if (hover !== undefined) return hover;
   }
   for (const occurrence of occurrences) {
     if (

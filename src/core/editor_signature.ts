@@ -5,7 +5,7 @@ import { emptyMap, emptySet, indices, stackValues } from "./runtime.ts";
 import { isSourcePath, type PathText } from "./paths.ts";
 import type { Revision } from "./db.ts";
 import { bodyTablesOf } from "./editor_index.ts";
-import { moduleOfId } from "./ids.ts";
+import { methodOfCapability, moduleOfId, serviceOfCapability } from "./ids.ts";
 import type { LocalId } from "./ir.ts";
 import { TokenKind } from "./lex.ts";
 import {
@@ -63,6 +63,38 @@ function parameterNames(
       break;
     }
     const target = resolution.targets.get(currentNode);
+    if (target?.kind === "cap") {
+      const serviceId = serviceOfCapability(target.id);
+      if (serviceId === undefined) break;
+      const methodName = methodOfCapability(target.id);
+      if (methodName === undefined) break;
+      const owner = moduleOfId(serviceId);
+      const ownerTree = owner === undefined
+        ? undefined
+        : revision.checkedModule(owner)?.tree;
+      if (ownerTree === undefined) break;
+      const methodNode = revision.declEntry(serviceId)?.methods.get(
+        methodName,
+      )?.node;
+      if (methodNode === undefined) break;
+      const paramList = kidsOf(ownerTree, methodNode).find((child) =>
+        kindOf(ownerTree, child) === SyntaxKind.ParamList
+      );
+      if (paramList === undefined) {
+        break;
+      }
+      const names: string[] = [];
+      for (const param of kidsOf(ownerTree, paramList)) {
+        if (kindOf(ownerTree, param) !== SyntaxKind.Param) continue;
+        const nameNode = kidsOf(ownerTree, param).find((child) =>
+          kindOf(ownerTree, child) === SyntaxKind.Name
+        );
+        if (nameNode !== undefined) {
+          names[names.length] = nodeText(ownerTree, nameNode);
+        }
+      }
+      return names;
+    }
     if (
       target === undefined ||
       target.kind !== "local" && target.kind !== "value" ||
@@ -208,6 +240,22 @@ export function signatureHelpAt(
       }
     }
     if (type === undefined) {
+      const target = revision.resolution(module.module)?.targets.get(
+        unparen(tree, callee),
+      );
+      if (target?.kind === "cap") {
+        const serviceId = serviceOfCapability(target.id);
+        const owner = serviceId === undefined
+          ? undefined
+          : moduleOfId(serviceId);
+        const ownerModule = owner === undefined
+          ? undefined
+          : revision.checkedModule(owner);
+        type = module.declarations.methodTypes.get(target.id) ??
+          ownerModule?.declarations.methodTypes.get(target.id);
+      }
+    }
+    if (type === undefined) {
       continue;
     }
     const fn = revision.types.node(revision.types.unfold(type));
@@ -240,8 +288,25 @@ export function signatureHelpAt(
       }`,
     };
   });
+  const calleeTarget = revision.resolution(module.module)?.targets.get(
+    unparen(tree, best.callee),
+  );
+  const capabilityId = calleeTarget?.kind === "cap"
+    ? calleeTarget.id
+    : undefined;
+  const serviceId = capabilityId === undefined
+    ? undefined
+    : serviceOfCapability(capabilityId);
+  const method = serviceId === undefined
+    ? undefined
+    : module.declarations.env.services.get(serviceId)?.methods.find((
+      candidate,
+    ) => candidate.id === capabilityId);
+  const prefix = method?.replayability === undefined
+    ? ""
+    : `${method.replayability} `;
   return {
-    label: `${nodeText(tree, best.callee)}(${
+    label: `${prefix}${nodeText(tree, best.callee)}(${
       parameters.map((parameter) => parameter.label).join(", ")
     }): ${cleanErrors(showType(revision.types, best.fn.result))}${
       effectText(best.fn.failures, best.fn.requirements)

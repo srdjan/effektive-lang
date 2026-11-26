@@ -6,6 +6,8 @@ import {
   DURATION_ID,
   type Expr,
   LOG_LEVELS,
+  SCOPE_CAPABILITY,
+  type Span,
   TIMEOUT_ERROR_ID,
   type Type,
 } from "../../ir.ts";
@@ -35,6 +37,41 @@ import {
 import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult, type Out } from "../results.ts";
 
+function checkRetrySafety(
+  c: ValidatorCore,
+  fn: Extract<Type, { kind: "function" }>,
+  path: ValidationPath,
+  span: Span,
+): ValidatorCore {
+  for (const cap of fn.effects.requirements) {
+    if (cap === SCOPE_CAPABILITY) {
+      c = flagCore(
+        c,
+        AREA.contracts,
+        `${path}.job`,
+        "retry cannot replay unscoped Scope",
+        span,
+      );
+      continue;
+    }
+    const method = c.ctx.world.methods.get(cap);
+    if (
+      method !== undefined &&
+      method.replayability !== "readonly" &&
+      method.replayability !== "idempotent"
+    ) {
+      c = flagCore(
+        c,
+        AREA.contracts,
+        `${path}.job`,
+        `retry cannot replay ${cap}, which is not declared readonly or idempotent`,
+        span,
+      );
+    }
+  }
+  return c;
+}
+
 export function retry(
   c: ValidatorCore,
   e: Extract<Expr, { kind: "retry" }>,
@@ -52,6 +89,7 @@ export function retry(
     );
   }
   if (fn === undefined) return c.poison();
+  c = checkRetrySafety(c, fn, path, e.span);
   return derivedResult(
     fn.result,
     combine([job, invocationOf(fn), EFFECT_ONLY]),
@@ -438,6 +476,7 @@ export function retryWithSchedule(
     })),
   });
   if (fn === undefined) return c.poison();
+  c = checkRetrySafety(c, fn, path, e.span);
   return derivedResult(
     fn.result,
     combine([job, options, invocationOf(fn), EFFECT_ONLY, ...extras]),

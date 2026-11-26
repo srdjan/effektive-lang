@@ -179,6 +179,10 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A module with service headers produces or executes a requirement for a service that no service header declares.",
   },
+  "requirement-contract/003": {
+    description:
+      "A `retry` body requires a capability that is not declared `readonly` or `idempotent`, or requires an unscoped `Scope`.",
+  },
   "execution-mode/001": {
     description:
       "A callback of map, filter, or fold is not pure, or has failures or requirements.",

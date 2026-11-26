@@ -560,7 +560,7 @@ Deno.test("custom retry schedule sees one-based attempts and stops on None", asy
       dir,
       [
         "export error Stop = {}",
-        "export service Jobs { next(): Int fails Stop }",
+        "export service Jobs { readonly next(): Int fails Stop }",
         "const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>",
         "  if (attempt < 3) { Some(0ms) } else { None })",
         "export const main = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })",

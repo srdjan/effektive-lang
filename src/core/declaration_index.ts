@@ -1,6 +1,7 @@
 // The declaration index of one file. It lists each top-level declaration by name
 // with its kind, export flag, spans, and methods.
 import { emptyMap } from "./runtime.ts";
+import type { Replayability } from "./ir.ts";
 import { TokenKind } from "./lex.ts";
 import type { Span } from "./source.ts";
 import {
@@ -23,6 +24,8 @@ import {
 type DeclKind = "type" | "error" | "service" | "provider" | "const";
 export type MethodEntry = {
   readonly name: string;
+  readonly replayability: Replayability | undefined;
+  readonly modifierSpan: Span | undefined;
   /** The ServiceMethod node. */
   readonly node: NodeId;
   readonly nameNode: NodeId;
@@ -120,8 +123,18 @@ function indexMethods(tree: SyntaxTree, service: NodeId): MethodEntry[] {
     if (name === undefined) {
       continue;
     }
+    let replayability: Replayability | undefined;
+    if (hasModifier(tree, child, "readonly")) replayability = "readonly";
+    else if (hasModifier(tree, child, "idempotent")) {
+      replayability = "idempotent";
+    }
+    const modifierSpan = replayability === undefined
+      ? undefined
+      : nodeSpan(tree, childrenOf(tree, child)[0]);
     methods[methods.length] = {
       name: name,
+      replayability: replayability,
+      modifierSpan: modifierSpan,
       node: child,
       nameNode: nameNode,
       nameSpan: nodeSpan(tree, nameNode),

@@ -11,7 +11,7 @@ export error UserMissing = { id: string }
 export error StoreUnavailable = { message: string }
 
 export service Users {
-  find(id: UserId): Option<User> fails StoreUnavailable
-  save(user: User): void fails StoreUnavailable
-  all(): User[] fails StoreUnavailable
+  readonly find(id: UserId): Option<User> fails StoreUnavailable
+  idempotent save(user: User): void fails StoreUnavailable
+  readonly all(): User[] fails StoreUnavailable
 }

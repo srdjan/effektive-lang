@@ -9,7 +9,7 @@ const SOURCE = `type Int = int
 type Bool = boolean
 export error Stop = {}
 export error Other = {}
-export service Jobs { next(): Int fails Stop }
+export service Jobs { readonly next(): Int fails Stop }
 export service Gate { allow(e: Stop): Bool fails Other }
 const limited: RetrySchedule<Stop> = retrySchedule((e: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 3) { Some(attempt * 10ms) } else { None })

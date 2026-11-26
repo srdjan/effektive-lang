@@ -883,13 +883,16 @@ function createModuleChecker(
       const borrowOption = parameters.some((p) => p.borrow)
         ? { borrows: parameters.map((p) => p.borrow) }
         : {};
-      methods[methods.length] = {
+      const methodDecl: MethodDecl = {
         ...borrowOption,
         id: capability,
         name: method.name,
         type: type.ir,
         span: method.span,
       };
+      methods[methods.length] = method.replayability === undefined
+        ? methodDecl
+        : { ...methodDecl, replayability: method.replayability };
     }
     const declaration: ServiceDecl = {
       kind: "service",

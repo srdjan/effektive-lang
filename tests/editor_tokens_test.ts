@@ -1,8 +1,8 @@
 // Tests for the lexical fallback of semantic classification: each keyword
 // token, including the `with` contract keyword, classifies as a keyword.
 
-import { assertEquals } from "@std/assert";
-import { semanticClassifications } from "../src/core/mod.ts";
+import { assert, assertEquals } from "@std/assert";
+import { Program, semanticClassifications } from "../src/core/mod.ts";
 
 Deno.test("lexical classification marks the first and last keyword tokens, with, finally, and contextual words", () => {
   const text = "import null with finally fails uses value";
@@ -87,4 +87,40 @@ Deno.test("lexical classification marks ... as an operator", () => {
     "a:variable",
     "1:number",
   ]);
+});
+
+Deno.test("semantic classification marks readonly and idempotent method modifiers as keywords while preserving method name idempotent", () => {
+  const source = `type Int = int
+service S {
+  readonly read(): Int
+  idempotent write(): void
+  readonly idempotent(): Int
+}
+export const idempotent: Int = 1
+`;
+  const rev = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": source },
+  });
+  assert(rev.ok);
+  const classes = semanticClassifications(rev.value, "m.eff", source).map((c) =>
+    `${source.slice(c.span.start, c.span.end)}:${c.type}`
+  );
+  assert(classes.includes("readonly:keyword"));
+  assert(classes.includes("idempotent:keyword"));
+  assert(classes.includes("read:method"));
+  assert(classes.includes("write:method"));
+  assert(classes.includes("idempotent:method"));
+  assert(classes.includes("idempotent:variable"));
+  // Lexical fallback preserves modifier keyword classification too.
+  const lexClasses = semanticClassifications(undefined, "m.eff", source).map(
+    (c) => `${source.slice(c.span.start, c.span.end)}:${c.type}`,
+  );
+  assertEquals(
+    lexClasses.filter((c) => c === "readonly:keyword").length,
+    2,
+  );
+  assertEquals(
+    lexClasses.filter((c) => c === "idempotent:keyword").length,
+    1,
+  );
 });

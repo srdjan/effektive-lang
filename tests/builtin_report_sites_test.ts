@@ -73,7 +73,7 @@ function streamRow(
 }
 
 const STOP_JOBS = `${INT}error Stop = {}
-service Jobs { next(): Int fails Stop }
+service Jobs { readonly next(): Int fails Stop }
 `;
 
 const LAYER_SERVICE = `${INT}service First { one(): Int }

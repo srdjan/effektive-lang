@@ -1,16 +1,25 @@
 // Effect construction, execution, failure and retry checking.
-import { isErrorId } from "../ids.ts";
-import type { DiagnosticCode } from "../diagnostics.ts";
+import { isErrorId, serviceOfCapability, shortName } from "../ids.ts";
+import type { DiagnosticCode, RelatedSpan } from "../diagnostics.ts";
 import {
   DURATION_ID,
   type ErrorId,
   INSTANT_ID,
   LOG_LEVELS,
   type LogLevel,
+  SCOPE_CAPABILITY,
+  type ServiceDecl,
+  type ServiceId,
   TIMEOUT_ERROR_ID,
 } from "../ir.ts";
+import type { ContractEntry } from "../contract_origins.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
-import { literalOf, recordFieldParts } from "../syntax_queries.ts";
+import {
+  arrowBody,
+  literalOf,
+  recordFieldParts,
+  unparen,
+} from "../syntax_queries.ts";
 import { combine, EFFECT_ONLY, type EffectSet } from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import { dataOnly, type TypeNode, type TypeRef } from "../types.ts";
@@ -48,6 +57,17 @@ export type EffectContext =
       what: string,
     ): EffectContext;
     report(code: DiagnosticCode, message: string, node: NodeId): EffectContext;
+    reportRelated(
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+      related: readonly RelatedSpan[],
+    ): EffectContext;
+    originsOf(
+      root: NodeId,
+      entries: readonly ContractEntry[],
+    ): readonly RelatedSpan[];
+    readonly services: Pick<ReadonlyMap<ServiceId, ServiceDecl>, "get">;
     fact(node: NodeId, fact: NodeFact): EffectContext;
     arity(
       node: NodeId,
@@ -118,6 +138,61 @@ function failCall(
   return c.finish(node, c.table.never, combine([...infos, own]));
 }
 
+function checkRetrySafety(
+  c: EffectContext,
+  node: NodeId,
+  jobArg: Arg,
+  fn: FunctionNode | undefined,
+): EffectContext {
+  if (fn === undefined) return c;
+  const hasScope = fn.requirements.includes(SCOPE_CAPABILITY);
+  const unsafeMethods = fn.requirements.filter((cap) => {
+    if (cap === SCOPE_CAPABILITY) return false;
+    const serviceId = serviceOfCapability(cap);
+    const service = serviceId === undefined
+      ? undefined
+      : c.services.get(serviceId);
+    const method = service?.methods.find((candidate) => candidate.id === cap);
+    return method !== undefined && method.replayability === undefined;
+  });
+  if (unsafeMethods.length === 0 && !hasScope) return c;
+  const unwrapped = unparen(c.tree, jobArg.node);
+  const bodyRoot = kindOf(c.tree, unwrapped) === SyntaxKind.ArrowExpr
+    ? arrowBody(c.tree, unwrapped)
+    : undefined;
+  if (unsafeMethods.length > 0) {
+    const related = bodyRoot === undefined ? [] : c.originsOf(
+      bodyRoot,
+      unsafeMethods.map((capability) => ({
+        kind: "requirement" as const,
+        capability: capability,
+      })),
+    );
+    const verb = unsafeMethods.length === 1 ? "is" : "are";
+    c = c.reportRelated(
+      "requirement-contract/003",
+      `\`retry\` cannot replay ${
+        unsafeMethods.map(shortName).join(", ")
+      }, which ${verb} not declared \`readonly\` or \`idempotent\``,
+      node,
+      related,
+    );
+  }
+  if (hasScope) {
+    const related = bodyRoot === undefined ? [] : c.originsOf(bodyRoot, [{
+      kind: "requirement" as const,
+      capability: SCOPE_CAPABILITY,
+    }]);
+    c = c.reportRelated(
+      "requirement-contract/003",
+      "`retry` cannot replay unscoped `Scope`; wrap `forkScoped` in `scoped(...)` inside the `retry` body",
+      node,
+      related,
+    );
+  }
+  return c;
+}
+
 function retryCall(
   c: EffectContext,
   node: NodeId,
@@ -125,6 +200,7 @@ function retryCall(
 ): NodeInfo {
   const job = c.argInfo(args[0], undefined);
   const fn = c.jobFunction("retry", args[0], job);
+  c = checkRetrySafety(c, node, args[0], fn);
   if (!timesOnlyOption(c, args[1])) {
     const failures = fn?.failures ?? [];
     const options = callOptions(c, args[1], {

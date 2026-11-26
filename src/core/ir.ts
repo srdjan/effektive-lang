@@ -259,10 +259,14 @@ export type ErrorDecl = {
   readonly span: Span;
 };
 
+/** Replayability guarantee of a service method across `retry` boundaries. */
+export type Replayability = "readonly" | "idempotent";
+
 export type MethodDecl = {
   readonly id: CapabilityId;
   readonly name: string;
   readonly type: FunctionType;
+  readonly replayability?: Replayability;
   readonly borrows?: readonly boolean[];
   readonly span: Span;
 };
@@ -322,7 +326,7 @@ export type Import = {
 
 export type ModuleIR = {
   readonly format: "light-functional-ir";
-  readonly version: 10;
+  readonly version: 11;
   readonly module: string;
   /** A validator also receives immutable source texts keyed by these identifiers. */
   readonly sources: readonly string[];

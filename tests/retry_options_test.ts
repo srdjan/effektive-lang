@@ -14,7 +14,7 @@ const HEAD = `type Int = int
 type Bool = boolean
 export error Stop = {}
 export error Other = {}
-export service Jobs { next(): Int fails Stop }
+export service Jobs { readonly next(): Int fails Stop }
 export service Log { note(n: Int): void }
 export service Gate { open(e: Stop): Bool fails Other }
 `;

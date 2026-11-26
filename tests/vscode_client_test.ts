@@ -196,6 +196,14 @@ Deno.test("the grammar highlights sealed, opaque, borrow, and pure only as modif
   assertEquals(found("type Fn = pure (", "pure"), "pure");
   assertEquals(found("const pure = 1", "pure"), undefined);
   assertEquals(found("const n = pure(1)", "pure"), undefined);
+  assertEquals(found("  readonly find(id: Int): Int", "readonly"), "readonly");
+  assertEquals(
+    found("  idempotent save(u: User): void", "idempotent"),
+    "idempotent",
+  );
+  assertEquals(found("  idempotent(): Int", "idempotent"), undefined);
+  assertEquals(found("const idempotent = 1", "idempotent"), undefined);
+  assertEquals(found("readonly = 1", "readonly"), undefined);
 });
 
 Deno.test("the grammar highlights from only before a quoted module path", () => {

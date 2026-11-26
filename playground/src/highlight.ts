@@ -154,6 +154,66 @@ function startsDeclarationAfter(kind: TokenKind | undefined): boolean {
     kind === TokenKind.Semicolon || kind === TokenKind.KwExport;
 }
 
+/** Token indexes of `readonly` / `idempotent` modifiers at the start of service methods. */
+function methodModifierOpeners(
+  text: string,
+  kinds: ArrayLike<number>,
+  starts: ArrayLike<number>,
+  ends: ArrayLike<number>,
+  count: number,
+): ReadonlySet<number> {
+  let openers = emptySet<number>();
+  let inService = false;
+  let braceDepth = 0;
+  let parenDepth = 0;
+  let methodStart = false;
+  for (const i of indices(count)) {
+    const kind = tokenKind(kinds[i]);
+    if (kind === TokenKind.Eof) break;
+    if (kind === TokenKind.Newline || kind === TokenKind.Semicolon) {
+      methodStart = true;
+      continue;
+    }
+    if (kind === TokenKind.LBrace) {
+      if (
+        braceDepth === 0 &&
+        tokenKind(kinds[i - 1]) === TokenKind.Ident &&
+        text.slice(starts[i - 2], ends[i - 2]) === "service" &&
+        startsDeclarationAfter(tokenKind(kinds[i - 3]))
+      ) {
+        inService = true;
+        methodStart = true;
+      } else {
+        methodStart = false;
+      }
+      braceDepth = braceDepth + 1;
+      continue;
+    }
+    if (kind === TokenKind.RBrace) {
+      braceDepth = Math.max(0, braceDepth - 1);
+      if (braceDepth === 0) inService = false;
+      methodStart = false;
+      continue;
+    }
+    if (kind === TokenKind.LParen) parenDepth = parenDepth + 1;
+    else if (kind === TokenKind.RParen) {
+      parenDepth = Math.max(0, parenDepth - 1);
+    }
+    if (inService && braceDepth === 1 && parenDepth === 0 && methodStart) {
+      if (
+        kind === TokenKind.Ident &&
+        tokenKind(kinds[i + 1]) === TokenKind.Ident &&
+        (text.slice(starts[i], ends[i]) === "readonly" ||
+          text.slice(starts[i], ends[i]) === "idempotent")
+      ) {
+        openers = openers.add(i);
+      }
+      methodStart = false;
+    }
+  }
+  return openers;
+}
+
 /** The ranges of `text`, sorted by `from`. */
 export function highlightTokens(text: HighlightText): HighlightRange[] {
   const lexed = lex("", text);
@@ -165,6 +225,13 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
   const clause = contextualWordsOf(["clause"]);
   const pureTypeOpeners = functionTypeOpeners(lexed.kinds, lexed.count);
   const serviceImports = serviceImportOpeners(
+    text,
+    lexed.kinds,
+    lexed.starts,
+    lexed.ends,
+    lexed.count,
+  );
+  const methodModifiers = methodModifierOpeners(
     text,
     lexed.kinds,
     lexed.starts,
@@ -208,7 +275,7 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       const afterTypeModifier =
         (previousWord === "sealed" || previousWord === "opaque") &&
         startsDeclarationAfter(beforePrevious);
-      if (serviceImports.has(i)) result = "keyword";
+      if (serviceImports.has(i) || methodModifiers.has(i)) result = "keyword";
       else if (
         word === "using" && lexed.kinds[i + 1] === TokenKind.LParen &&
         lexed.kinds[i + 2] === TokenKind.Ident &&

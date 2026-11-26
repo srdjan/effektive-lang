@@ -80,13 +80,13 @@ export error NotFound = { id: Id }
 export error Declined = { reason: string }
 
 export service Store {
-  find(id: Id): Option<Item> fails NotFound
+  readonly find(id: Id): Option<Item> fails NotFound
   save(item: Item): void
-  list(): Item[]
+  readonly list(): Item[]
 }
 
 export service Gate {
-  charge(amount: Int): Text fails Declined
+  idempotent charge(amount: Int): Text fails Declined
 }
 
 export type Int = int

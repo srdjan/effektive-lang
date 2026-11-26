@@ -194,3 +194,69 @@ Deno.test("PRU5: signatureHelpAt renders error types as unknown (error)", () => 
   assertEquals(help.label, "bad(x: unknown (error)): unknown (error)");
   assert(!help.label.includes("<error>"));
 });
+
+Deno.test("signatureHelpAt prefixes service method labels with readonly or idempotent", () => {
+  const source = `type Int = int
+error Stop = {}
+service S {
+  readonly read(id: Int): Int fails Stop
+  idempotent write(id: Int): void
+  tick(id: Int): void
+}
+const f = (): Int fails Stop with S.read | S.write | S.tick => {
+  S.write(1)
+  S.tick(1)
+  S.read(1)
+}
+`;
+  const rev = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": source },
+  });
+  assert(rev.ok);
+  assertEquals(
+    signatureHelpAt(
+      rev.value,
+      "m.eff",
+      source.indexOf("S.read(1)") + "S.read(".length,
+    )?.label,
+    "readonly S.read(id: Int): Int fails Stop",
+  );
+  assertEquals(
+    signatureHelpAt(
+      rev.value,
+      "m.eff",
+      source.indexOf("S.write(1)") + "S.write(".length,
+    )?.label,
+    "idempotent S.write(id: Int): void",
+  );
+  assertEquals(
+    signatureHelpAt(
+      rev.value,
+      "m.eff",
+      source.indexOf("S.tick(1)") + "S.tick(".length,
+    )?.label,
+    "S.tick(id: Int): void",
+  );
+
+  // Cross-module service method lookup preserves replayability prefix and parameter names.
+  const cross = Program("").update({
+    set: {
+      "effektive.json": "{}",
+      "svc.eff":
+        "export type Id = string\nexport service Remote { readonly load(userId: Id): Id }\n",
+      "main.eff":
+        'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id => Remote.load(id)\n',
+    },
+  });
+  assert(cross.ok);
+  const crossSource =
+    'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id => Remote.load(id)\n';
+  assertEquals(
+    signatureHelpAt(
+      cross.value,
+      "main.eff",
+      crossSource.indexOf("Remote.load(id)") + "Remote.load(".length,
+    )?.label,
+    "readonly Remote.load(userId: Id): Id",
+  );
+});

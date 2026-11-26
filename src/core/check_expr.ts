@@ -3254,6 +3254,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     kids: children,
     kidsOfKind: childrenOfKind,
     report: report,
+    reportRelated: reportRelated,
+    originsOf: originsOf,
     isError: isError,
     finish: finish,
     checkFit: checkFit,

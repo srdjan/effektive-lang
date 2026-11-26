@@ -1159,3 +1159,57 @@ Deno.test("PRU3-9: malformed [...] spread reports diagnostics without inserting 
     }
   }
 });
+
+Deno.test("service method replayability modifiers parse contextually in .eff and .effi without colliding with idempotent names", () => {
+  const checked = checkProject(
+    memoryHost({
+      "effektive.json": JSON.stringify({
+        host: { files: { interface: "./host.effi", module: "./host.ts" } },
+      }),
+      "host.effi": `export type Int = int
+export service HostSvc {
+  readonly fetch(): Int
+  idempotent commit(): void
+  readonly idempotent(): Int
+}
+`,
+      "main.eff": `import { Int, HostSvc } from "host:files"
+service LocalSvc {
+  readonly read(): Int
+  idempotent write(): void
+  idempotent(): Int
+}
+export const idempotent: Int = 1
+export const use = (): Int with HostSvc.fetch | HostSvc.idempotent | LocalSvc.idempotent =>
+  idempotent + HostSvc.fetch() + HostSvc.idempotent() + LocalSvc.idempotent()
+`,
+    }),
+    "",
+    ["main.eff"],
+  );
+  assert(checked.ok, JSON.stringify(checked));
+  assertEquals(checked.value.diagnostics, []);
+
+  for (
+    const duplicate of [
+      "service S { readonly idempotent m(): Int }\ntype Int = int\n",
+      "service S { idempotent readonly m(): Int }\ntype Int = int\n",
+      "service S { readonly readonly m(): Int }\ntype Int = int\n",
+    ]
+  ) {
+    const parsed = parse("m.eff", duplicate, fileModeOf("m.eff"));
+    assertEquals(parsed.diagnostics.map((d) => d.code), ["syntax/009"]);
+  }
+
+  const effiDup = checkProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "host.effi":
+        "export type Int = int\nexport service S { readonly idempotent m(): Int }\n",
+    }),
+    "",
+    ["host.effi"],
+  );
+  assert(effiDup.ok);
+  assertEquals(effiDup.value.diagnostics.map((d) => d.code), ["syntax/009"]);
+});

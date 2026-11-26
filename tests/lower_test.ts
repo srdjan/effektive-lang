@@ -709,7 +709,7 @@ Deno.test("serialization is canonical JSON with a trailing newline", () => {
   assert(
     text.startsWith('{\n  "declarations": [\n    {\n      "definition": {'),
   );
-  assert(text.endsWith('  "version": 10\n}\n'));
+  assert(text.endsWith('  "version": 11\n}\n'));
   assert(text.includes('"imports": []'));
   // Keys are sorted at every level.
   const reparsed = JSON.parse(text);
@@ -819,7 +819,7 @@ const probe = () => ${name}(source, ${callback}${options})
 Deno.test("retry lowers counted and scheduled policies from the same resolved builtin", () => {
   const text = `type Int = int
 error Stop = {}
-service Jobs { next(): Int fails Stop }
+service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, attempt: Int): Option<Duration> => None)
 const counted = () => retry(() => Jobs.next(), { times: 2 })
 const scheduled = () => retry(() => Jobs.next(), { schedule: policy })

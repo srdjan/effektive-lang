@@ -1,0 +1,9 @@
+service Payments {
+  charge(): Int
+}
+
+export const bad = (): Int with Payments.charge =>
+  // error: requirement-contract/003
+  retry(() => Payments.charge(), { times: 2 })
+
+type Int = int

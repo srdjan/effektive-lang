@@ -4,8 +4,8 @@ export type Report = { completed: Int, last: Option<Int> }
 export error JobFailure = { kind: "Transient" | "Fatal", id: Int }
 export error InvalidPolicy = {}
 export service Jobs {
-  open(): Int fails JobFailure
-  execute(id: Int): Int fails JobFailure
-  close(id: Int): void
+  idempotent open(): Int fails JobFailure
+  idempotent execute(id: Int): Int fails JobFailure
+  idempotent close(id: Int): void
 }
 export service Clock { wait(delay: Duration): void }

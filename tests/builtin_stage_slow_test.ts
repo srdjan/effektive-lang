@@ -51,7 +51,7 @@ Deno.test("retrySchedule runs as a pipeline stage and stops on None", async () =
   const result = await stage(
     `type Int = int
 export error Stop = {}
-export service Jobs { next(): Int fails Stop }
+export service Jobs { readonly next(): Int fails Stop }
 const step = (error: Stop, attempt: Int): Option<Duration> => if (attempt < 3) { Some(0ms) } else { None }
 const policy: RetrySchedule<Stop> = step |> retrySchedule
 export const main = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })

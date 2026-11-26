@@ -394,3 +394,107 @@ Deno.test("playground highlighter handles opaque, borrow, and semicolon declarat
     ["C", "type"],
   ]);
 });
+
+Deno.test("playground highlighter marks service method readonly and idempotent modifiers contextually", () => {
+  const source = [
+    "export service S {",
+    "  readonly read(x: { a: Int }): Int; idempotent write(): void",
+    "  idempotent(): Int",
+    "}",
+    "const block = () => { const idempotent = 1; idempotent }",
+  ].join("\n");
+  const tokens = slices(source);
+  assert(
+    tokens.some(([w, k], i) =>
+      w === "readonly" && k === "keyword" && tokens[i + 1]?.[0] === "Int"
+    ),
+  );
+  assertEquals(
+    tokens.filter(([w, k]) =>
+      (w === "readonly" || w === "idempotent") && k === "keyword"
+    ),
+    [["readonly", "keyword"], ["idempotent", "keyword"]],
+  );
+  // Plain service without export, method with return object type, and normal variable use.
+  assertEquals(
+    slices(
+      "service P {\n  readonly get(): { k: Int }\n}\nconst idempotent = 1",
+    ),
+    [
+      ["service", "keyword"],
+      ["P", "type"],
+      ["readonly", "keyword"],
+      ["Int", "type"],
+      ["const", "keyword"],
+      ["=", "operator"],
+      ["1", "number"],
+    ],
+  );
+
+  // Leading `;`, nested braces/blocks, non-service blocks, and multiline params.
+  assertEquals(
+    slices("; service S {\n  readonly m(): Int\n}"),
+    [
+      ["service", "keyword"],
+      ["S", "type"],
+      ["readonly", "keyword"],
+      ["Int", "type"],
+    ],
+  );
+  assertEquals(
+    slices("const f = () => {\n  readonly x\n  idempotent y\n}"),
+    [
+      ["const", "keyword"],
+      ["=", "operator"],
+      ["=>", "operator"],
+    ],
+  );
+  assertEquals(
+    slices("const f = () => {\n  service S {\n    readonly m(): Int\n  }\n}"),
+    [
+      ["const", "keyword"],
+      ["=", "operator"],
+      ["=>", "operator"],
+      ["service", "keyword"],
+      ["S", "type"],
+      ["Int", "type"],
+    ],
+  );
+  assertEquals(slices("foo bar {\n  readonly x\n}"), []);
+  assertEquals(slices("service 1 {\n  readonly x\n}"), [
+    ["service", "keyword"],
+    ["1", "number"],
+  ]);
+  assertEquals(
+    slices("const x = service S {\n  readonly x\n}"),
+    [
+      ["const", "keyword"],
+      ["=", "operator"],
+      ["S", "type"],
+    ],
+  );
+  assertEquals(
+    slices(
+      "service S {\n  f(\n    readonly x: Int,\n  ): Int\n  readonly g(): Int\n}",
+    ),
+    [
+      ["service", "keyword"],
+      ["S", "type"],
+      ["Int", "type"],
+      ["Int", "type"],
+      ["readonly", "keyword"],
+      ["Int", "type"],
+    ],
+  );
+  assertEquals(
+    slices(
+      "service S {\n  f(x: {\n    readonly y: Int\n  }): Int\n  a readonly b\n}",
+    ),
+    [
+      ["service", "keyword"],
+      ["S", "type"],
+      ["Int", "type"],
+      ["Int", "type"],
+    ],
+  );
+});

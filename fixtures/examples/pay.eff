@@ -12,12 +12,12 @@ error OrderNotFound = { id: OrderId }
 error PaymentDeclined = { reason: string }
 
 service Orders {
-  find(id: OrderId): Option<Order>
-  save(order: Order): void
+  readonly find(id: OrderId): Option<Order>
+  idempotent save(order: Order): void
 }
 
 service Payments {
-  charge(amount: Cents): ChargeId fails PaymentDeclined
+  idempotent charge(amount: Cents): ChargeId fails PaymentDeclined
 }
 
 const findOrder = (id: OrderId) =>

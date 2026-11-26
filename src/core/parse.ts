@@ -956,8 +956,31 @@ function createParser(
     return owner;
   }
 
+  function parserIsMethodModifierAt(p: number): boolean {
+    return parserIsWordAt(p, "readonly") || parserIsWordAt(p, "idempotent");
+  }
+
   function parserParseServiceMethod(): Parser {
     owner = parserBegin();
+    if (
+      parserIsMethodModifierAt(parserPos) &&
+      parserKinds[parserPos + 1] === TokenKind.Ident
+    ) {
+      owner = parserTok();
+      for (const _token of parserKinds) {
+        if (
+          !parserIsMethodModifierAt(parserPos) ||
+          parserKinds[parserPos + 1] !== TokenKind.Ident
+        ) break;
+        owner = parserBegin();
+        owner = parserReportAtToken(
+          "syntax/009",
+          "a service method accepts at most one replayability modifier",
+        );
+        owner = parserTok();
+        owner = parserEnd(SyntaxKind.Error);
+      }
+    }
     owner = parserParseName("member");
     owner = parserParseParamList();
     owner = parserExpectThenNl(TokenKind.Colon, "`:`");

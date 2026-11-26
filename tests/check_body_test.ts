@@ -1915,7 +1915,7 @@ type Int = int
 Deno.test("retry unions the construction sets with the job's invocation sets", () => {
   const project = checkText(`
 error E = { m: string }
-service S { a(): Int fails E }
+service S { readonly a(): Int fails E }
 const f = (): Int fails E with S.a => retry(() => S.a(), { times: 0 })
 type Int = int
 `);
@@ -1926,7 +1926,7 @@ type Int = int
 Deno.test("custom retry schedules keep nominal failure contracts", () => {
   const project = checkText(`
 error Stop = {}
-service Jobs { next(): Int fails Stop }
+service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
 const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })

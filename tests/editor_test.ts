@@ -463,3 +463,55 @@ Deno.test("documentSymbols parses the text of a file that the revision lacks or 
     ["T"],
   );
 });
+
+Deno.test("hover shows replayability on service methods at declaration, with clause, and call site", () => {
+  const source = `type Int = int
+service S {
+  readonly read(): Int
+  idempotent write(n: Int): void
+  tick(): void
+}
+export const run = (): Int with S.read | S.write | S.tick => {
+  S.write(S.read())
+  S.tick()
+  1
+}
+`;
+  const rev = loadModule(source);
+  assertEquals(
+    hoverAt(rev, "m.eff", offsetOf(source, "read():", 1), outputs)?.contract,
+    "readonly S.read: () => Int",
+  );
+  assertEquals(
+    hoverAt(
+      rev,
+      "m.eff",
+      offsetOf(source, "with S.read", "with S.".length + 1),
+      outputs,
+    )
+      ?.contract,
+    "readonly S.read: () => Int",
+  );
+  assertEquals(
+    hoverAt(rev, "m.eff", offsetOf(source, "S.read()", 3), outputs)?.contract,
+    "readonly S.read: () => Int",
+  );
+  assertEquals(
+    hoverAt(rev, "m.eff", offsetOf(source, "write(n", 1), outputs)?.contract,
+    "idempotent S.write: (Int) => void",
+  );
+  assertEquals(
+    hoverAt(rev, "m.eff", offsetOf(source, "S.write(", 3), outputs)?.contract,
+    "idempotent S.write: (Int) => void",
+  );
+  assertEquals(
+    hoverAt(rev, "m.eff", offsetOf(source, "S.tick()", 3), outputs)?.contract,
+    "S.tick: () => void",
+  );
+  // Imported service method hover resolves methodRef via ownerModule.
+  assertEquals(
+    hoverAt(examples, USERS, offsetOf(USERS_TEXT, "Users.find", 6), outputs)
+      ?.contract,
+    "readonly Users.find: (UserId) => Option<User> fails StoreUnavailable",
+  );
+});

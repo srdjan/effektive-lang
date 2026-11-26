@@ -21,8 +21,8 @@ error Empty = {}
 error Other = { why: string }
 
 service Store {
-  find(id: Id): Option<Profile> fails NotFound
-  count(): IntVal
+  readonly find(id: Id): Option<Profile> fails NotFound
+  readonly count(): IntVal
   tick(): void
 }
 

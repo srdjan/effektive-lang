@@ -46,11 +46,11 @@ export function checkSerialization(
 ): Report {
   const fallback: Span = moduleSpan(ir);
   const own = setFrom<string>(ir.sources);
-  if (ir.format !== "light-functional-ir" || ir.version !== 10) {
+  if (ir.format !== "light-functional-ir" || ir.version !== 11) {
     report = report.add(
       AREA.serialization,
       "format",
-      `expected the format light-functional-ir version 10, recorded ${
+      `expected the format light-functional-ir version 11, recorded ${
         String(ir.format)
       } version ${String(ir.version)}`,
       fallback,

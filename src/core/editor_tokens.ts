@@ -68,6 +68,19 @@ function serviceImportKeywordStarts(
   );
 }
 
+/** Starts of `readonly`/`idempotent` modifiers on service methods. */
+function methodModifierStarts(index: FileIndex): ReadonlySet<number> {
+  const starts: number[] = [];
+  for (const entry of index.decls) {
+    for (const method of entry.methodList) {
+      if (method.modifierSpan !== undefined) {
+        starts[starts.length] = method.modifierSpan.start;
+      }
+    }
+  }
+  return setFrom(starts);
+}
+
 function resolvedKind(
   revision: Revision,
   occurrence: SymbolOccurrence,
@@ -119,6 +132,9 @@ export function semanticClassifications(
       fileIndex,
       moduleInfo?.parseDiagnostics ?? parsed?.parsed.diagnostics ?? [],
     );
+  const methodModifiers = fileIndex === undefined
+    ? emptySet<number>()
+    : methodModifierStarts(fileIndex);
   const occurrences = matching === undefined
     ? []
     : matching.symbolIndex().byPath.get(path) ?? [];
@@ -146,7 +162,8 @@ export function semanticClassifications(
     if (kind === TokenKind.Number) return "number";
     if (
       kind === TokenKind.Ident &&
-      (serviceImports.has(span.start) && word === "imports" ||
+      ((serviceImports.has(span.start) && word === "imports") ||
+        methodModifiers.has(span.start) ||
         isFromKeyword(word, tokenKind(lexed.kinds[i + 1])))
     ) return "keyword";
     if (

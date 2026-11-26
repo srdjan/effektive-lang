@@ -13,7 +13,7 @@ import {
 } from "../src/core/frontend.ts";
 import { validateProject } from "../src/core/validate_project.ts";
 import type { Execution, Expr, Field, ModuleIR, Type } from "../src/core/ir.ts";
-import { SCHEMA_ERROR_ID } from "../src/core/ir.ts";
+import { SCHEMA_ERROR_ID, SCOPE_CAPABILITY } from "../src/core/ir.ts";
 import { validateModule } from "../src/core/validate/index.ts";
 import { isSubset, minus, sortedUnique } from "../src/core/validate/sets.ts";
 import { fits, same, show, type TypeEnv } from "../src/core/validate/typing.ts";
@@ -443,7 +443,7 @@ function codesOf(ir: unknown, sources: ReadonlyMap<string, string>): string[] {
   ].sort();
 }
 
-for (const version of [1, 2, 3, 4, 8, 9]) {
+for (const version of [1, 2, 3, 4, 8, 9, 10]) {
   Deno.test(`version ${version} IR is rejected with the required wire version`, () => {
     const lowered = lowerText("type Count = int\nconst one = (): Count => 1");
     const previous = copy(lowered.ir) as unknown as { version: number };
@@ -455,7 +455,7 @@ for (const version of [1, 2, 3, 4, 8, 9]) {
     assert(
       diagnostics.some((diagnostic) =>
         diagnostic.code === "validation/008" &&
-        diagnostic.message.includes("light-functional-ir version 10") &&
+        diagnostic.message.includes("light-functional-ir version 11") &&
         diagnostic.message.includes(`version ${version}`)
       ),
     );
@@ -768,7 +768,7 @@ Deno.test("a retry stage with an effectful left value validates locally", () => 
 Deno.test("retry schedule validates its deferred failure channel", () => {
   const { ir, sources } = lowerText(`
 error Stop = {}
-service Jobs { next(): Int fails Stop }
+service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
 export const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })
@@ -2742,5 +2742,88 @@ export const f = (): EffFn => fold([effFn], effFn, (acc, _) => pureFn)
       m.startsWith("validation/002") && m.includes("does not fit the parameter")
     ),
     JSON.stringify(msgs),
+  );
+});
+
+Deno.test("replayability validator checks method declaration metadata and retry/retry-with-schedule safety", () => {
+  const safeSource = `type Int = int
+error Stop = {}
+export service Jobs { readonly next(): Int fails Stop }
+const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, a: Int): Option<Duration> => None)
+export const runTimes = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { times: 2 })
+export const runSched = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })
+`;
+  const lowered = loweredModule(safeSource);
+  assertEquals(validateModule(lowered, new Map([["m.eff", safeSource]])), []);
+
+  // Invalid replayability value on MethodDecl.
+  const badMeta = cloneValidateIr(lowered);
+  const svc = badMeta.declarations.find((d) => d.kind === "service");
+  assert(svc !== undefined && svc.kind === "service");
+  Object.assign(svc.methods[0], { replayability: "pure" });
+  const metaMsgs = validateModule(badMeta, new Map([["m.eff", safeSource]]))
+    .map((d) => `${d.code} ${d.message}`);
+  assert(
+    metaMsgs.some((m) =>
+      m.startsWith("validation/003") && m.includes("replayability must be")
+    ),
+    JSON.stringify(metaMsgs),
+  );
+
+  // Forged retry & retry-with-schedule referencing an unannotated service method.
+  const noReplay = cloneValidateIr(lowered);
+  const noReplaySvc = noReplay.declarations.find((d) => d.kind === "service");
+  assert(noReplaySvc !== undefined && noReplaySvc.kind === "service");
+  delete (noReplaySvc.methods[0] as { replayability?: string }).replayability;
+  const noReplayMsgs = validateModule(
+    noReplay,
+    new Map([["m.eff", safeSource]]),
+  ).map((d) => `${d.code} ${d.message}`);
+  assert(
+    noReplayMsgs.filter((m) =>
+      m.startsWith("validation/003") &&
+      m.includes("which is not declared readonly or idempotent")
+    ).length === 2,
+    JSON.stringify(noReplayMsgs),
+  );
+
+  // Forged retry & retry-with-schedule referencing unscoped Scope.
+  const unscopedSource = `type Int = int
+export const runTimes = (): void => retry(() => log("x"), { times: 2 })
+const policy: RetrySchedule<TimeoutError> = retrySchedule((e: TimeoutError, a: Int): Option<Duration> => None)
+export const runSched = (): Int fails TimeoutError => timeout(() => retry(() => { log("x"); 1 }, { schedule: policy }), 5ms)
+`;
+  const unscopedIr = cloneValidateIr(loweredModule(unscopedSource));
+  for (const name of ["runTimes", "runSched"]) {
+    const fn = unscopedIr.declarations.find((d) =>
+      d.kind === "function" && d.name === name
+    );
+    assert(fn !== undefined && fn.kind === "function");
+    const retryExpr = name === "runTimes"
+      ? fn.body
+      : fn.body.kind === "timeout" && fn.body.job.kind === "closure"
+      ? fn.body.job.body
+      : undefined;
+    assert(
+      retryExpr !== undefined &&
+        (retryExpr.kind === "retry" ||
+          retryExpr.kind === "retry-with-schedule"),
+    );
+    assert(retryExpr.job.kind === "closure");
+    assert(retryExpr.job.type.kind === "function");
+    (retryExpr.job.type.effects.requirements as string[]).push(
+      SCOPE_CAPABILITY,
+    );
+  }
+  const scopeMsgs = validateModule(
+    unscopedIr,
+    new Map([["m.eff", unscopedSource]]),
+  ).map((d) => `${d.code} ${d.message}`);
+  assert(
+    scopeMsgs.filter((m) =>
+      m.startsWith("validation/003") &&
+      m.includes("retry cannot replay unscoped Scope")
+    ).length === 2,
+    JSON.stringify(scopeMsgs),
   );
 });

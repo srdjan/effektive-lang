@@ -79,6 +79,21 @@ export function checkServiceDecl(
         m.span,
       );
     }
+    if (
+      hasProperty(m, "replayability") &&
+      m.replayability !== "readonly" &&
+      m.replayability !== "idempotent"
+    ) {
+      ctx = flag(
+        ctx,
+        AREA.contracts,
+        `${at}.replayability`,
+        `replayability must be "readonly" or "idempotent", recorded ${
+          String(m.replayability)
+        }`,
+        m.span,
+      );
+    }
     if (m.borrows !== undefined) {
       if (
         m.borrows.length !== m.type.parameters.length ||

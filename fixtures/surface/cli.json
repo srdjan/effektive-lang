@@ -82,7 +82,7 @@
       {
         "kind": "write",
         "path": "/proj/pay.ts",
-        "sha256": "d6ec49c65ccad1070a9123b8dd8a7382343781ab747130004f8f4db2bb84a73b"
+        "sha256": "d1b3d14139fbeee4151b66234789d256f6051b5a870c24120d0e4714bd7d089e"
       },
       {
         "kind": "write",
@@ -1168,6 +1168,48 @@
       {
         "kind": "stdout",
         "text": "requirement-contract-extra-requirement.eff:7:3: note: requires `Clock.now` here\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-requirement-contract-retry-non-idempotent": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "requirement-contract-retry-non-idempotent.eff:7:3: error requirement-contract/003: `retry` cannot replay Payments.charge, which is not declared `readonly` or `idempotent`\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "requirement-contract-retry-non-idempotent.eff:7:15: note: requires `Payments.charge` here\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-requirement-contract-retry-unscoped-scope": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "requirement-contract-retry-unscoped-scope.eff:4:5: error requirement-contract/003: `retry` cannot replay unscoped `Scope`; wrap `forkScoped` in `scoped(...)` inside the `retry` body\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "requirement-contract-retry-unscoped-scope.eff:4:17: note: requires `Scope` here\n"
       },
       {
         "kind": "stderr",

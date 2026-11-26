@@ -202,6 +202,7 @@ export const OPERATOR_KINDS: OperatorKinds = { has: hasOperatorKind };
  *
  * - `declaration`: names the declaration form (`type`, `error`, `service`, `provider`).
  * - `modifier`: marks the declaration or the type that follows (`sealed`, `opaque`, `borrow`, `pure`).
+ * - `method-modifier`: marks a service method replayability contract (`readonly`, `idempotent`).
  * - `clause`: starts a clause of a header (`fails`, `provides`).
  * - `positional`: a keyword only in one syntactic position (`where`, `using`).
  * - `import`: belongs to an import header (`from`, `imports`).
@@ -215,6 +216,8 @@ const CONTEXTUAL_ROLES = {
   opaque: "modifier",
   borrow: "modifier",
   pure: "modifier",
+  readonly: "method-modifier",
+  idempotent: "method-modifier",
   fails: "clause",
   provides: "clause",
   where: "positional",
