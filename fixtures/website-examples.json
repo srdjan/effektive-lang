@@ -104,6 +104,12 @@
       "diagnostics": []
     },
     {
+      "path": "retry-safety.eff",
+      "kind": "file",
+      "configuration": {},
+      "diagnostics": []
+    },
+    {
       "path": "users-service.eff",
       "kind": "file",
       "configuration": {},
