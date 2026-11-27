@@ -181,12 +181,49 @@ type ArgumentAt = (i: number) => Expr;
  * The fact kinds that `invoke` lowers in its own cases: a fact field with
  * logic, a callee, a closure check, or no call at all.
  */
+function thunkExpr(body: Expr, result: Type): Expr {
+  return {
+    kind: "closure",
+    parameters: [],
+    body: body,
+    type: {
+      kind: "function",
+      execution: body.execution,
+      parameters: [],
+      result: result,
+      effects: {
+        failures: [...body.effects.failures],
+        requirements: [...body.effects.requirements],
+      },
+    },
+    execution: "pure",
+    effects: EMPTY_EFFECTS,
+    span: body.span,
+  };
+}
+
+function deferExpr(body: Expr, result: Type): Expr {
+  return {
+    kind: "defer",
+    job: thunkExpr(body, result),
+    type: {
+      kind: "effect",
+      result: result,
+      effects: body.effects,
+    },
+    execution: "pure",
+    effects: EMPTY_EFFECTS,
+    span: body.span,
+  };
+}
+
 type SpecialKind =
   | "call"
   | "perform"
   | "builtin"
   | "error-construction"
   | "identity-construction"
+  | "defer"
   | "retry"
   | "log"
   | "schema"
@@ -203,7 +240,11 @@ type SpecialKind =
   | "handler"
   | "finalizer"
   | "option-fallback"
-  | "record-binding";
+  | "record-binding"
+  | "scoped"
+  | "fork-scoped"
+  | "race"
+  | "race-all";
 /** The fact kinds whose node moves positional arguments into named fields. */
 type PositionalKind = Exclude<FactKind, SpecialKind>;
 type FactOf<K extends FactKind> = NodeFact extends infer F ? F extends {
@@ -236,30 +277,38 @@ const POSITIONAL_BUILDERS: PositionalBuilders = {
   "retry-schedule": (arg) => ({ kind: "retry-schedule", step: arg(0) }),
   "retry-with-schedule": (arg) => ({
     kind: "retry-with-schedule",
-    job: arg(0),
+    job: thunkExpr(arg(0), arg(0).type),
     options: arg(1),
   }),
-  "provide": (arg) => ({ kind: "provide", provider: arg(0), job: arg(1) }),
+  "provide": (arg) => ({
+    kind: "provide",
+    provider: arg(0),
+    job: thunkExpr(arg(1), arg(1).type),
+  }),
   "provide-layer": (arg) => ({
     kind: "provide-layer",
     provider: arg(0),
     target: arg(1),
   }),
-  "defer": (arg) => ({ kind: "defer", job: arg(0) }),
-  "timeout": (arg) => ({ kind: "timeout", job: arg(0), durationMs: arg(1) }),
+  "timeout": (arg) => ({
+    kind: "timeout",
+    job: thunkExpr(arg(0), arg(0).type),
+    durationMs: arg(1),
+  }),
   "repeat": (arg, fact) => ({
     kind: "repeat",
-    job: arg(0),
+    job: thunkExpr(arg(0), arg(0).type),
     options: fact.options ? arg(1) : null,
   }),
-  "uninterruptible": (arg) => ({ kind: "uninterruptible", job: arg(0) }),
+  "uninterruptible": (arg) => ({
+    kind: "uninterruptible",
+    job: thunkExpr(arg(0), arg(0).type),
+  }),
   "sleep": (arg) => ({ kind: "sleep", durationMs: arg(0) }),
   "now": () => ({ kind: "now" }),
   "random": () => ({ kind: "random" }),
   "random-int": (arg) => ({ kind: "random-int", min: arg(0), max: arg(1) }),
   "run": (arg) => ({ kind: "run", value: arg(0) }),
-  "scoped": (arg) => ({ kind: "scoped", value: arg(0) }),
-  "fork-scoped": (arg) => ({ kind: "fork-scoped", job: arg(0) }),
   "unfold": (arg) => ({ kind: "unfold", seed: arg(0), next: arg(1) }),
   "map-effect": (arg, fact) => ({
     kind: "map-effect",
@@ -279,8 +328,6 @@ const POSITIONAL_BUILDERS: PositionalBuilders = {
     sink: arg(1),
   }),
   "run-stream": (arg) => ({ kind: "run-stream", stream: arg(0), sink: arg(1) }),
-  "race-all": (arg) => ({ kind: "race-all", jobs: arg(0) }),
-  "race": (arg) => ({ kind: "race", left: arg(0), right: arg(1) }),
   "make-ref": (arg) => ({ kind: "make-ref", value: arg(0) }),
   "get-ref": (arg) => ({ kind: "get-ref", ref: arg(0) }),
   "set-ref": (arg) => ({ kind: "set-ref", ref: arg(0), value: arg(1) }),
@@ -691,6 +738,278 @@ function BodyLowerer(
     const args = argNodes(bodyLowererCtx.tree, node);
     return bodyLowererInvoke(node, callee, args, undefined);
   }
+  function bodyLowererEffectDataSet(
+    expr: Expr,
+    node: NodeId,
+  ): EffectSet {
+    if (expr.type.kind === "effect") {
+      return {
+        mode: "pure",
+        failures: expr.type.effects.failures,
+        requirements: expr.type.effects.requirements,
+      };
+    }
+    const unfolded = bodyLowererCtx.types.node(
+      bodyLowererCtx.types.unfold(bodyLowererInfo(node).type),
+    );
+    if (unfolded.kind === "effect") {
+      return {
+        mode: "pure",
+        failures: unfolded.failures,
+        requirements: unfolded.requirements,
+      };
+    }
+    return {
+      mode: "pure",
+      failures: expr.effects.failures,
+      requirements: expr.effects.requirements,
+    };
+  }
+  function bodyLowererEnsureEffect(
+    expr: Expr,
+    node: NodeId,
+    targetResult: Type | undefined,
+  ): Expr {
+    const unfolded = bodyLowererCtx.types.node(
+      bodyLowererCtx.types.unfold(bodyLowererInfo(node).type),
+    );
+    if (unfolded.kind === "effect") {
+      return expr;
+    }
+    return deferExpr(expr, targetResult ?? expr.type);
+  }
+  function bodyLowererInvokeAnnotation(node: NodeId): Annotation {
+    const stageSet = bodyLowererBody.stageSets.get(node);
+    return stageSet === undefined
+      ? bodyLowererAnnotation(node)
+      : bodyLowererAnnotationWith(
+        bodyLowererInfo(node).type,
+        stageSet,
+        bodyLowererSpan(node),
+      );
+  }
+  function bodyLowererAllContainer(
+    containerArgNode: NodeId,
+    factIr: Type,
+  ): Expr {
+    const innerKind = kindOf(bodyLowererCtx.tree, containerArgNode);
+    const paramType = factIr.kind === "function"
+      ? factIr.parameters[0]
+      : undefined;
+    if (innerKind === SyntaxKind.ListExpr) {
+      const kids = bodyLowererKids(containerArgNode);
+      if (
+        !kids.some((k) =>
+          kindOf(bodyLowererCtx.tree, k) === SyntaxKind.SpreadElement
+        )
+      ) {
+        const ann = bodyLowererAnnotation(containerArgNode);
+        if (paramType?.kind === "tuple") {
+          const elements = kids.map((k, i) => {
+            const targetEl = paramType.elements[i];
+            const targetResult = targetEl?.kind === "effect"
+              ? targetEl.result
+              : undefined;
+            return bodyLowererEnsureEffect(
+              bodyLowererExpr(k),
+              k,
+              targetResult,
+            );
+          });
+          return { ...ann, kind: "tuple", elements: elements };
+        }
+        const targetResult =
+          paramType?.kind === "array" && paramType.element.kind === "effect"
+            ? paramType.element.result
+            : undefined;
+        const elements = kids.map((k) =>
+          bodyLowererEnsureEffect(bodyLowererExpr(k), k, targetResult)
+        );
+        return { ...ann, kind: "array", elements: elements };
+      }
+    }
+    if (innerKind === SyntaxKind.RecordExpr) {
+      const kids = bodyLowererKids(containerArgNode);
+      if (
+        !kids.some((k) =>
+          kindOf(bodyLowererCtx.tree, k) === SyntaxKind.SpreadField
+        )
+      ) {
+        const ann = bodyLowererAnnotation(containerArgNode);
+        const lowered = bodyLowererExpr(containerArgNode);
+        if (lowered.kind === "record") {
+          const fields = lowered.fields.map((f, i) => {
+            const fNode = kids[i];
+            const parts = recordFieldParts(bodyLowererCtx.tree, fNode);
+            const exprNode = parts?.value ?? fNode;
+            const targetField = paramType?.kind === "record"
+              ? paramType.fields.find((pf) => pf.name === f.name)?.type
+              : undefined;
+            const targetResult = targetField?.kind === "effect"
+              ? targetField.result
+              : undefined;
+            return {
+              name: f.name,
+              value: bodyLowererEnsureEffect(f.value, exprNode, targetResult),
+            };
+          });
+          return { ...ann, kind: "record", fields: fields };
+        }
+        return lowered;
+      }
+    }
+    return bodyLowererExpr(containerArgNode);
+  }
+  function bodyLowererInvokeAll(
+    fact: FactOf<"builtin">,
+    node: NodeId,
+    calleeNode: NodeId,
+    argNodes: readonly NodeId[],
+  ): Expr {
+    const annotation = bodyLowererInvokeAnnotation(node);
+    const id = bodyLowererSpecialize(fact.name, fact.ir);
+    const firstArg = bodyLowererAllContainer(argNodes[0], fact.ir);
+    const restArgs = argNodes.slice(1).map((a) => bodyLowererExpr(a));
+    return {
+      ...annotation,
+      kind: "call",
+      callee: {
+        kind: "reference",
+        target: id,
+        type: fact.ir,
+        execution: "pure",
+        effects: EMPTY_EFFECTS,
+        span: bodyLowererSpan(calleeNode),
+      },
+      arguments: [firstArg, ...restArgs],
+    };
+  }
+  function bodyLowererInvokeRace(
+    node: NodeId,
+    argNodes: readonly NodeId[],
+    pre: Expr | undefined,
+  ): Expr {
+    if (pre !== undefined) {
+      return internal("race does not accept a pipeline input");
+    }
+    const annotation = bodyLowererInvokeAnnotation(node);
+    const leftNode = bodyLowererRequired(argNodes[0], "argument 1", node);
+    const rightNode = bodyLowererRequired(argNodes[1], "argument 2", node);
+    const left = bodyLowererEnsureEffect(
+      bodyLowererExpr(leftNode),
+      leftNode,
+      annotation.type,
+    );
+    const right = bodyLowererEnsureEffect(
+      bodyLowererExpr(rightNode),
+      rightNode,
+      annotation.type,
+    );
+    const outerSet = combine([setOf(left), setOf(right)]);
+    const innerSet = combine([
+      bodyLowererEffectDataSet(left, leftNode),
+      bodyLowererEffectDataSet(right, rightNode),
+    ]);
+    const innerRace: Expr = {
+      kind: "race",
+      left: left,
+      right: right,
+      type: {
+        kind: "effect",
+        result: annotation.type,
+        effects: {
+          failures: innerSet.failures,
+          requirements: innerSet.requirements,
+        },
+      },
+      execution: outerSet.mode,
+      effects: {
+        failures: outerSet.failures,
+        requirements: outerSet.requirements,
+      },
+      span: annotation.span,
+    };
+    return { ...annotation, kind: "run", value: innerRace };
+  }
+  function bodyLowererInvokeRaceAll(
+    node: NodeId,
+    argNodes: readonly NodeId[],
+    pre: Expr | undefined,
+  ): Expr {
+    if (pre !== undefined) {
+      return internal("race does not accept a pipeline input");
+    }
+    const annotation = bodyLowererInvokeAnnotation(node);
+    const listArg = bodyLowererRequired(argNodes[0], "argument 1", node);
+    const kids = bodyLowererKids(listArg);
+    const isPlainList =
+      kindOf(bodyLowererCtx.tree, listArg) === SyntaxKind.ListExpr &&
+      !kids.some((k) =>
+        kindOf(bodyLowererCtx.tree, k) === SyntaxKind.SpreadElement
+      );
+    let jobs: Expr;
+    let jobsInnerEffects: Effects = EMPTY_EFFECTS;
+    if (isPlainList) {
+      const loweredEls = kids.map((k) =>
+        bodyLowererEnsureEffect(bodyLowererExpr(k), k, annotation.type)
+      );
+      const outerSet = combine(loweredEls.map(setOf));
+      const innerSet = combine(
+        loweredEls.map((el, i) => bodyLowererEffectDataSet(el, kids[i])),
+      );
+      jobsInnerEffects = {
+        failures: innerSet.failures,
+        requirements: innerSet.requirements,
+      };
+      jobs = {
+        kind: "array",
+        elements: loweredEls,
+        type: {
+          kind: "array",
+          element: {
+            kind: "effect",
+            result: annotation.type,
+            effects: jobsInnerEffects,
+          },
+        },
+        execution: outerSet.mode,
+        effects: {
+          failures: outerSet.failures,
+          requirements: outerSet.requirements,
+        },
+        span: bodyLowererSpan(listArg),
+      };
+    } else {
+      jobs = bodyLowererExpr(listArg);
+      const listUnfolded = bodyLowererCtx.types.node(
+        bodyLowererCtx.types.unfold(bodyLowererInfo(listArg).type),
+      );
+      if (listUnfolded.kind === "array") {
+        const elemUnfolded = bodyLowererCtx.types.node(
+          bodyLowererCtx.types.unfold(listUnfolded.element),
+        );
+        if (elemUnfolded.kind === "effect") {
+          jobsInnerEffects = {
+            failures: elemUnfolded.failures,
+            requirements: elemUnfolded.requirements,
+          };
+        }
+      }
+    }
+    const innerRaceAll: Expr = {
+      kind: "race-all",
+      jobs: jobs,
+      type: {
+        kind: "effect",
+        result: annotation.type,
+        effects: jobsInnerEffects,
+      },
+      execution: jobs.execution,
+      effects: jobs.effects,
+      span: annotation.span,
+    };
+    return { ...annotation, kind: "run", value: innerRaceAll };
+  }
   function bodyLowererInvoke(
     node: NodeId,
     calleeNode: NodeId,
@@ -708,6 +1027,20 @@ function BodyLowerer(
     if (fact.kind === "merge-layers") {
       return bodyLowererInvokeMergeLayers(node, argNodes, pre);
     }
+    if (fact.kind === "race") {
+      return bodyLowererInvokeRace(node, argNodes, pre);
+    }
+    if (fact.kind === "race-all") {
+      return bodyLowererInvokeRaceAll(node, argNodes, pre);
+    }
+    if (
+      fact.kind === "builtin" &&
+      fact.name === "all" &&
+      pre === undefined &&
+      argNodes.length >= 1
+    ) {
+      return bodyLowererInvokeAll(fact, node, calleeNode, argNodes);
+    }
     const callee: Expr | undefined = fact.kind === "call"
       ? bodyLowererCalleeExpr(calleeNode)
       : undefined;
@@ -717,14 +1050,7 @@ function BodyLowerer(
         args[args.length] = bodyLowererExpr(argNode);
       }
     }
-    const stageSet = bodyLowererBody.stageSets.get(node);
-    const annotation = stageSet === undefined
-      ? bodyLowererAnnotation(node)
-      : bodyLowererAnnotationWith(
-        bodyLowererInfo(node).type,
-        stageSet,
-        bodyLowererSpan(node),
-      );
+    const annotation = bodyLowererInvokeAnnotation(node);
     function arg(i: number): Expr {
       return bodyLowererRequired(args[i], `argument ${i + 1}`, node);
     }
@@ -776,12 +1102,41 @@ function BodyLowerer(
         value: arg(0),
       };
     }
+    if (fact.kind === "defer") {
+      const job = arg(0);
+      const result = annotation.type.kind === "effect"
+        ? annotation.type.result
+        : job.type;
+      return {
+        ...annotation,
+        kind: "defer",
+        job: thunkExpr(job, result),
+      };
+    }
     if (fact.kind === "retry") {
+      const job = arg(0);
       return {
         ...annotation,
         kind: "retry",
-        job: arg(0),
+        job: thunkExpr(job, job.type),
         times: bodyLowererRequired(fact.times, "the retry count", node),
+      };
+    }
+    if (fact.kind === "scoped" || fact.kind === "fork-scoped") {
+      const target = pre === undefined
+        ? bodyLowererEnsureEffect(arg(0), argNodes[0], undefined)
+        : arg(0);
+      if (fact.kind === "scoped") {
+        return {
+          ...annotation,
+          kind: "scoped",
+          value: target,
+        };
+      }
+      return {
+        ...annotation,
+        kind: "fork-scoped",
+        job: target,
       };
     }
     if (fact.kind === "schema") {
@@ -931,12 +1286,19 @@ function BodyLowerer(
     if (pre !== undefined) {
       return internal("layer does not accept a pipeline input");
     }
+    const acquireNode = bodyLowererRequired(
+      argNodes[1],
+      "the layer acquisition",
+      node,
+    );
+    const acquire = bodyLowererExpr(acquireNode);
     return {
       ...bodyLowererAnnotation(node),
       kind: "layer",
       service: bodyLowererRequired(fact.service, "the supplied service", node),
-      acquire: bodyLowererExpr(
-        bodyLowererRequired(argNodes[1], "the layer acquisition", node),
+      acquire: thunkExpr(
+        acquire,
+        bodyLowererIr(bodyLowererInfo(acquireNode).type),
       ),
     };
   }

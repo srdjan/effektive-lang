@@ -18,7 +18,7 @@ export const submit = (input: unknown): Receipt => {
         fail(InvalidOrder({ reason: "price" }))
       } else {
         const order = { sku: request.sku, quantity: request.quantity, total: unitPrice * request.quantity }
-        provide(StoreLive, () => retry(() => Store.save(order), { schedule: storageRetry }))
+        provide(StoreLive, retry(Store.save(order), { schedule: storageRetry }))
       }
     }
   }

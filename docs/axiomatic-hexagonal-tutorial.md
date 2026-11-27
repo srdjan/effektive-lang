@@ -183,9 +183,9 @@ export const saveWithPool = (total: Cents): QuoteId =>
   }
 
 export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
-  layer(QuoteRepoPort, () => ({
+  layer(QuoteRepoPort, {
     save: total => saveWithPool(total),
-  }))
+  })
 
 export const wireQuoteRepo = (
   pool: Layer<DbPool>,
@@ -224,10 +224,10 @@ export const createQuote = (items: LineItem[]): Quote => {
   )
   const total = calcSubtotal(items)
   const quoteId = retry(
-    () => QuoteRepoPort.save(total),
+    QuoteRepoPort.save(total),
     { schedule: persistenceRetry },
   )
-  forkScoped(defer(() => AuditPort.logQuote(quoteId)))
+  forkScoped(AuditPort.logQuote(quoteId))
   { quoteId, total }
 }
 
@@ -238,7 +238,7 @@ export const submitQuote = (input: unknown): Quote =>
 Four architectural guarantees come straight out of these 28 lines:
 
 1. **Bounded dependency matrix (`imports`).** `quote.eff` declares only `InventoryPort`, `QuoteRepoPort`, and `AuditPort`. Notice what is absent: `DbPool`. The use case has no exported `with` clauses to repeat on every function because the `imports` headers act as a module-level upper bound while keeping `createQuote` and `submitQuote` decoupled from storage implementation details.
-2. **Structured concurrency (`map` + `forkScoped`).** `map(..., { concurrency: "unbounded" })` reserves all line items concurrently and cancels sibling fibers immediately if any item fails with `OutOfStockError`. Then `forkScoped(defer(() => AuditPort.logQuote(quoteId)))` binds the audit task to the caller's `Scope` instead of leaking an untracked daemon fiber (note that `Effect.forkDaemon` in an unguarded TS snippet actually detaches from the parent scope!).
+2. **Structured concurrency (`map` + `forkScoped`).** `map(..., { concurrency: "unbounded" })` reserves all line items concurrently and cancels sibling fibers immediately if any item fails with `OutOfStockError`. Then `forkScoped(AuditPort.logQuote(quoteId))` binds the audit task to the caller's `Scope` instead of leaking an untracked daemon fiber (note that `Effect.forkDaemon` in an unguarded TS snippet actually detaches from the parent scope!).
 3. **Checked retry safety (`retry` + `idempotent`).** `retry` retries `QuoteRepoPort.save(total)` on `PersistenceError` up to two retries (`5ms`, then `10ms`) because `QuoteRepoPort.save` is marked `idempotent`.
 4. **Inferred contract closure.** Even though neither exported function writes `fails` or `with`, the compiler infers that `createQuote` fails with `OutOfStockError | PersistenceError` and requires `InventoryPort.reserve`, `QuoteRepoPort.save`, `AuditPort.logQuote`, and `Scope`, while `submitQuote` also adds `SchemaError` at the untrusted `unknown` boundary.
 
@@ -270,7 +270,7 @@ Now verify that the compiler rejects architectural, replay, and purity violation
 
 ### Experiment A: Break the Independence Axiom
 
-Suppose someone tries to bypass the `QuoteRepoPort` abstraction inside `quote.eff` by importing `saveWithPool` from `./storage.eff` and calling `saveWithPool(total)` instead of `retry(() => QuoteRepoPort.save(total), ...)`. Running `deno task effektive check "$quote_dir"` fails at compile time across all three defense lines—the `imports` boundary (`module/005`), the `imports` service header (`requirement-contract/002`), and the `forbidServices` rule in `effektive.json` (`requirement-contract/004`):
+Suppose someone tries to bypass the `QuoteRepoPort` abstraction inside `quote.eff` by importing `saveWithPool` from `./storage.eff` and calling `saveWithPool(total)` instead of `retry(QuoteRepoPort.save(total), ...)`. Running `deno task effektive check "$quote_dir"` fails at compile time across all three defense lines—the `imports` boundary (`module/005`), the `imports` service header (`requirement-contract/002`), and the `forbidServices` rule in `effektive.json` (`requirement-contract/004`):
 
 ```text
 quote.eff:5:30: error module/005: module `quote` cannot import `storage` under the project import rules
@@ -289,11 +289,11 @@ Restore `quote.eff` before the next check.
 
 ### Experiment B: Break Replay Safety
 
-Suppose someone wraps the unannotated `InventoryPort.reserve(item.sku, item.qty)` call inside `retry(() => InventoryPort.reserve(item.sku, item.qty), { times: 2 })`. Running `deno task effektive check "$quote_dir"` rejects the replay:
+Suppose someone wraps the unannotated `InventoryPort.reserve(item.sku, item.qty)` call inside `retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })`. Running `deno task effektive check "$quote_dir"` rejects the replay:
 
 ```text
 quote.eff:15:13: error requirement-contract/003: `retry` cannot replay InventoryPort.reserve, which is not declared `readonly` or `idempotent`
-quote.eff:15:25: note: requires `InventoryPort.reserve` here
+quote.eff:15:19: note: requires `InventoryPort.reserve` here
 4 modules, 1 diagnostic
 ```
 
@@ -301,7 +301,7 @@ Unless the port author explicitly certifies `reserve` as `readonly` or `idempote
 
 ### Experiment C: Break the Pure Domain Rule (Functions and Constants)
 
-Suppose someone adds both an effectful function `export const clockStamp = (): Int => { log("pricing"); 0 }` and an exported effect constant `export const leakedEffect: Effect<Int, PersistenceError> = defer(() => fail(PersistenceError({ reason: "io" })))` to `domain.eff`. Running `deno task effektive check "$quote_dir"` rejects both because `"from": "domain", "pure": true` in `effektive.json` forbids side effects, failures, and service requirements in both functions and exported values:
+Suppose someone adds both an effectful function `export const clockStamp = (): Int => { log("pricing"); 0 }` and an exported effect constant `export const leakedEffect: Effect<Int, PersistenceError> = defer(fail(PersistenceError({ reason: "io" })))` to `domain.eff`. Running `deno task effektive check "$quote_dir"` rejects both because `"from": "domain", "pure": true` in `effektive.json` forbids side effects, failures, and service requirements in both functions and exported values:
 
 ```text
 domain.eff:28:14: error requirement-contract/004: `clockStamp` violates the `architecture` pure rule for `domain`: pure modules cannot perform effects, fail, or require services

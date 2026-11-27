@@ -112,7 +112,7 @@ Deno.test("host configuration changes replace the lowering key and keep old outp
       "clock.effi":
         "export type Int = int\nexport service Clock { now(): Int }\nexport provider Live provides Clock\n",
       "main.eff":
-        'import { Int, Clock, Live } from "host:clock"\nexport const now = (): Int => provide(Live, () => Clock.now())\n',
+        'import { Int, Clock, Live } from "host:clock"\nexport const now = (): Int => provide(Live, Clock.now())\n',
     },
   });
   assert(first.ok);

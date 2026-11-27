@@ -35,7 +35,7 @@ export const typedFailure = (): Int fails Stop with Log.next =>
 export const typedAndDefect = (): Int with Log.next | Log.boom =>
   try { Log.next() } catch { Stop(e) => e.n, Defect(d) => 0 }
 export const interrupted = (): Int fails TimeoutError =>
-  timeout(() => try { sleep(5s)
+  timeout(try { sleep(5s)
  1 } catch { Defect(d) => 2 }, 20ms)
 export const withFinally = (which: Int): Int with Log.boom | Log.seen | Log.defect =>
   try { Log.boom(which) } catch { Defect(d) => 5 } finally (o) { settle(o) }

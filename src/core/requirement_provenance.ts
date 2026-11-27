@@ -428,7 +428,7 @@ export function transferredRequirements(
     ) {
       into = addStreamElement(argsOf(node)[0]);
     } else if (fact.kind === "repeat") {
-      into = addCallbackResult(argsOf(node)[0]);
+      into = addValue(argsOf(node)[0], emptySet<NodeId>(), undefined);
     }
   }
   return into;

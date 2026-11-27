@@ -46,7 +46,7 @@ Deno.test("a diagnostic prints a reserved capability by its short name", () => {
       "m.eff": [
         "type Int = int",
         "const take = (n: Int): Int => n",
-        "const bad = (): Int => take(defer(() => forkScoped(defer(() => 1))))",
+        "const bad = (): Int => take(defer(forkScoped(1)))",
       ].join("\n"),
     }),
     "",

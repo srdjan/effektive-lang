@@ -17,10 +17,10 @@ export const createQuote = (items: LineItem[]): Quote => {
   )
   const total = calcSubtotal(items)
   const quoteId = retry(
-    () => QuoteRepoPort.save(total),
+    QuoteRepoPort.save(total),
     { schedule: persistenceRetry },
   )
-  forkScoped(defer(() => AuditPort.logQuote(quoteId)))
+  forkScoped(AuditPort.logQuote(quoteId))
   { quoteId, total }
 }
 

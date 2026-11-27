@@ -50,7 +50,7 @@ Deno.test("a bare int never fits Duration, but a Duration widens to int", () => 
 Deno.test("timeout and sleep reject an int", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int fails TimeoutError => timeout(() => 1, 5)\n`,
+      `${TYPES}export const a = (): Int fails TimeoutError => timeout(1, 5)\n`,
     ),
     ["type-mismatch/003 the timeout duration has type int, but Duration is expected"],
   );

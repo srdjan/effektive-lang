@@ -21,7 +21,6 @@ import { emptySet, setFrom } from "../runtime.ts";
 import type {
   Arg,
   BuiltinContext,
-  FunctionNode,
   ResolveView,
   SyntaxView,
 } from "./context.ts";
@@ -53,20 +52,20 @@ export type LayerContext =
       recordType: TypeRef,
     ): NodeInfo;
     readonly services: Pick<TypeEnv["services"], "get">;
-    jobFunction(
-      name: string,
-      arg: Arg,
-      info: NodeInfo,
-    ): FunctionNode | undefined;
+    suspendNonProvider(
+      node: NodeId,
+      expected: TypeRef | undefined,
+    ): NodeInfo;
   };
 
 function provideCall(
   c: LayerContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
   const providerInfo = c.argInfo(args[0], undefined);
-  const job = c.argInfo(args[1], undefined);
+  const job = c.suspendNonProvider(args[1].node, expected);
   const providerType = c.table.node(c.table.unfold(providerInfo.type));
   const targetType = c.table.node(c.table.unfold(job.type));
   if (providerType.kind !== "provider" && !c.isError(providerInfo.type)) {
@@ -92,8 +91,6 @@ function provideCall(
     });
     return c.finish(node, type, combine([providerInfo, job]));
   }
-  const fn = c.jobFunction("provide", args[1], job);
-  const construction = combine([providerInfo, job]);
   const supplied = providerType.kind === "provider"
     ? providerType.provides
     : [];
@@ -104,15 +101,15 @@ function provideCall(
       mode: "effect",
     }
     : PURE_EFFECTS;
-  const invocation: EffectSet = fn === undefined ? PURE_EFFECTS : {
-    failures: fn.failures,
-    requirements: without(fn.requirements, supplied),
-    mode: fn.execution,
+  const invocation: EffectSet = {
+    failures: job.failures,
+    requirements: without(job.requirements, supplied),
+    mode: job.mode,
   };
   return c.finish(
     node,
-    fn?.result ?? c.table.error,
-    combine([construction, invocation, acquisition, EFFECT_ONLY]),
+    job.type,
+    combine([providerInfo, invocation, acquisition, EFFECT_ONLY]),
   );
 }
 
@@ -122,15 +119,10 @@ function methodBodyNode(
   acquireNode: NodeId,
   methodName: string,
 ): NodeId | undefined {
-  const arrow = unparen(c.tree, acquireNode);
-  if (kindOf(c.tree, arrow) !== SyntaxKind.ArrowExpr) return undefined;
-  let result = arrowBody(c.tree, arrow);
-  if (result !== undefined) {
-    result = unparen(c.tree, result);
-    if (kindOf(c.tree, result) === SyntaxKind.Block) {
-      result = c.kids(result).at(-1);
-      if (result !== undefined) result = unparen(c.tree, result);
-    }
+  let result: NodeId | undefined = unparen(c.tree, acquireNode);
+  if (kindOf(c.tree, result) === SyntaxKind.Block) {
+    result = c.kids(result).at(-1);
+    if (result !== undefined) result = unparen(c.tree, result);
   }
   if (
     result === undefined || kindOf(c.tree, result) !== SyntaxKind.RecordExpr
@@ -210,13 +202,6 @@ function layerCall(
       args[0].node,
     );
   }
-  if (kindOf(c.tree, args[1].node) !== SyntaxKind.ArrowExpr) {
-    c = c.report(
-      "type-mismatch/010",
-      "`layer` needs an inline acquisition callback",
-      args[1].node,
-    );
-  }
   const declaration = service === undefined
     ? undefined
     : c.services.get(service);
@@ -237,24 +222,14 @@ function layerCall(
       type: typeFromIr(c.table, m.type),
       optional: false,
     })));
-  const acquireExpected = methodRecordType === undefined
-    ? undefined
-    : c.table.function({
-      execution: "effect",
-      parameters: [],
-      result: methodRecordType,
-      failures: [],
-      requirements: [],
-    });
   // The method shapes of the service give the final record its field types,
   // while allowing individual methods to capture external service requirements.
   const acquire = methodRecordType === undefined
-    ? c.argInfo(args[1], acquireExpected)
-    : c.layerAcquireInfo(args[1], acquireExpected, methodRecordType);
-  const fn = c.jobFunction("layer", args[1], acquire);
-  const implementation = fn === undefined
+    ? c.argInfo(args[1], undefined)
+    : c.layerAcquireInfo(args[1], methodRecordType, methodRecordType);
+  const implementation = c.isError(acquire.type)
     ? undefined
-    : c.table.node(c.table.unfold(fn.result));
+    : c.table.node(c.table.unfold(acquire.type));
   const provides = declaration?.methods.map((m) => m.id) ?? [];
   const capturedRequirements: CapabilityId[] = [];
   if (declaration !== undefined && implementation?.kind === "record") {
@@ -345,14 +320,14 @@ function layerCall(
         }
       }
     }
-  } else if (fn !== undefined) {
+  } else if (implementation !== undefined) {
     c = c.report(
       "type-mismatch/010",
       "`layer` acquisition must return a service method record",
       args[1].node,
     );
   }
-  if (fn?.requirements.some((r) => provides.includes(r))) {
+  if (acquire.requirements.some((r) => provides.includes(r))) {
     c = c.report(
       "type-mismatch/010",
       "`layer` acquisition cannot require a method it provides",
@@ -362,13 +337,13 @@ function layerCall(
   const type = c.table.provider({
     provides: provides,
     execution: "effect",
-    failures: fn?.failures ?? [],
+    failures: acquire.failures,
     requirements: [
-      ...without(fn?.requirements ?? [], [SCOPE_CAPABILITY]),
+      ...without(acquire.requirements, [SCOPE_CAPABILITY]),
       ...capturedRequirements,
     ],
   });
-  return c.finish(node, type, acquire);
+  return c.finish(node, type, PURE_EFFECTS);
 }
 
 function mergeLayersCall(
@@ -426,7 +401,8 @@ export function layerRows(): Pick<
       prologue: piped(2, "effect", {
         fact: { kind: "provide" },
       }),
-      handle: (c, node, _name, args) => provideCall(c, node, args),
+      handle: (c, node, _name, args, expected) =>
+        provideCall(c, node, args, expected),
     },
     layer: {
       prologue: direct(2, "pure", {

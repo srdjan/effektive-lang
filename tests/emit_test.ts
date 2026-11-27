@@ -108,10 +108,10 @@ Deno.test("all emits heterogeneous Effect collections", () => {
 type Int = int
 type Text = string
 type Jobs = [Effect<Int>, Effect<Text>]
-const jobs: Jobs = [defer(() => 1), defer(() => "ok")]
+const jobs: Jobs = [defer(1), defer("ok")]
 export const tuple = (): [Int, Text] => all(jobs, { concurrency: "unbounded" })
 export const record = (): { number: Int, text: Text } =>
-  all({ number: defer(() => 1), text: defer(() => "ok") }, { concurrency: 2 })
+  all({ number: 1, text: "ok" }, { concurrency: 2 })
 `);
   assertStringIncludes(
     output,
@@ -125,10 +125,10 @@ export const record = (): { number: Int, text: Text } =>
 Deno.test("scoped emission provides a local scope", () => {
   const output = oneModule(`
 type Int = int
-export const main = (): Int => scoped(defer(() => {
-  forkScoped(defer(() => 1))
+export const main = (): Int => scoped({
+  forkScoped(1)
   2
-}))
+})
 `);
   assertStringIncludes(output, "Effect.scoped(");
   assertStringIncludes(output, "Effect.forkScoped(");
@@ -203,11 +203,11 @@ const mapped = map(source, (n) => Worker.work(n), { concurrency: 2 })
   assertStringIncludes(output, "{ concurrency: 2 }");
 });
 
-Deno.test("a source race emits Effect.race and executes only when run", () => {
+Deno.test("a source race emits Effect.race", () => {
   const output = oneModule(`
 type Int = int
 export const choose = (): Int =>
-  run(race(defer(() => 1), defer(() => 2)))
+  race(1, 2)
 `);
   assertStringIncludes(output, "Effect.race(");
   assertStringIncludes(output, "Effect.suspend(");
@@ -248,10 +248,10 @@ Deno.test("source Layers emit service acquisition and merge", () => {
   const output = oneModule(`
 service First { one(): Int }
 service Second { two(): Int }
-const first = layer(First, () => ({ one: () => 1 }))
-const second = layer(Second, () => ({ two: () => 2 }))
+const first = layer(First, { one: () => 1 })
+const second = layer(Second, { two: () => 2 })
 const both: Layer<First | Second> = mergeLayers(first, second)
-export const main = (): Int => provide(both, () => First.one() + Second.two())
+export const main = (): Int => provide(both, First.one() + Second.two())
 type Int = int
 `);
   assertStringIncludes(output, "Layer.effect(");
@@ -264,7 +264,7 @@ Deno.test("defer stores an Effect and run executes it in an effect function", ()
 error Stop = {}
 service Counter { next(): Int fails Stop }
 export const make = (): Effect<Int, Stop, Counter.next> =>
-  defer(() => Counter.next())
+  defer(Counter.next())
 export const twice = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next => {
   const first = run(stored)
   const second = run(stored)
@@ -283,7 +283,7 @@ export error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
 export const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
-export const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })
+export const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
 type Int = int
 `);
   assertStringIncludes(output, "Schedule.fromStepWithMetadata<");
@@ -716,7 +716,7 @@ Deno.test("imports and host modules are rewritten relative to a nested module", 
     "sub/m.eff": [
       'import { S, Int } from "../s.eff"',
       'import { L } from "host:p"',
-      "export const g = (): Int => provide(L, () => S.f())",
+      "export const g = (): Int => provide(L, S.f())",
       "",
     ].join("\n"),
   }, ["s.eff", "sub/m.eff"]);
@@ -1113,7 +1113,7 @@ Deno.test("emitModule returns an error value for a host module that the project 
       'import { S } from "../s.eff"\nexport provider L provides S\n',
     "s.eff": "export service S { f(): Int }\ntype Int = int\n",
     "m.eff":
-      'import { L } from "host:p"\nexport const g = (): Int => provide(L, () => 1)\ntype Int = int\n',
+      'import { L } from "host:p"\nexport const g = (): Int => provide(L, 1)\ntype Int = int\n',
   };
   const checked = checkProject(memoryHost(files), "", ["s.eff", "m.eff"]);
   assert(checked.ok);
@@ -2052,9 +2052,9 @@ Deno.test("repeat without options runs forever and repeat with options repeats",
   const text = emittedText(`type Int = int
 export service Jobs { next(): Int }
 export const times = (): Int with Jobs.next =>
-  repeat(() => Jobs.next(), { times: 2 })
+  repeat(Jobs.next(), { times: 2 })
 export const forever = (): never with Jobs.next =>
-  repeat(() => Jobs.next())
+  repeat(Jobs.next())
 `);
   assertStringIncludes(
     text,
@@ -2072,7 +2072,7 @@ export const forever = (): never with Jobs.next =>
 
 Deno.test("defer rejects a job whose type is not a function type", () => {
   const ir = loweredModule(`type Int = int
-export const a = (): Effect<Int> => defer(() => 1)
+export const a = (): Effect<Int> => defer(1)
 `);
   const [defer] = allExprs(ir, "defer");
   Object.assign(defer.job, { type: { kind: "primitive", name: "int" } });
@@ -2396,7 +2396,7 @@ Deno.test("a forged host schema field emits no field adapter", () => {
     ].join("\n"),
     "main.eff": [
       'import { Row, Rows, RowsLive } from "host:p"',
-      "export const load = (): Row => provide(RowsLive, () => Rows.get())",
+      "export const load = (): Row => provide(RowsLive, Rows.get())",
       "",
     ].join("\n"),
   };
@@ -2830,9 +2830,9 @@ export provider FeedLive provides Feed
 `,
       "main.eff": `import { Ev, Feed, FeedLive } from "host:feed"
 export const getAt = (): { ev: Ev, at: Instant } =>
-  provide(FeedLive, () => Feed.atInstant())
+  provide(FeedLive, Feed.atInstant())
 export const getDur = (): { ev: Ev, d: Duration } =>
-  provide(FeedLive, () => Feed.withDuration())
+  provide(FeedLive, Feed.withDuration())
 `,
     },
     "main.eff",

@@ -6,10 +6,9 @@ import { assert, assertStringIncludes } from "@std/assert";
 import { emitFiles } from "./helpers.ts";
 
 const HEAD = `type Int = int
-const make = (): () => Int => { sleep(1ms)
-  () => 1 }
-const makeP = (): pure () => Int => { sleep(1ms)
-  () => 1 }
+type Bool = boolean
+const make = (): Int => { sleep(1ms)
+  1 }
 `;
 
 function emit(text: string): string {
@@ -20,37 +19,22 @@ function emit(text: string): string {
   return emitted.text;
 }
 
-Deno.test("an effectful retry job is bound before retry", () => {
+Deno.test("a retry job suspends directly while an effectful while option binds first", () => {
   const output = emit(
     HEAD + `export const main = (): Int => retry(make(), { times: 0 })\n`,
   );
   assertStringIncludes(
     output,
-    "const $t0: () => Effect.Effect<Int> = yield* make();\n" +
-      "    return yield* Effect.retry(Effect.suspend($t0), { times: 0 });",
-  );
-});
-
-Deno.test("an effectful retry job of a pure function type is lifted once", () => {
-  const output = emit(
-    HEAD + `export const main = (): Int => retry(makeP(), { times: 0 })\n`,
-  );
-  assertStringIncludes(
-    output,
-    "const $t0: () => Int = yield* makeP();\n" +
-      "    return yield* Effect.retry(\n" +
-      "      Effect.suspend(() => Effect.succeed($t0())),\n" +
-      "      { times: 0 },\n" +
-      "    );",
+    "Effect.retry(Effect.suspend(() => make()), { times: 0 })",
   );
 });
 
 const SERVICE = `service Clock { now(): Int }
-const live = layer(Clock, () => ({ now: () => 1 }))
+const live = layer(Clock, { now: () => 1 })
 const makeLayer = (): Layer<Clock> => { sleep(1ms)
-  layer(Clock, () => ({ now: () => 1 })) }
-const makeJob = (): () => Int with Clock.now => { sleep(1ms)
-  () => Clock.now() }
+  layer(Clock, { now: () => 1 }) }
+const makeJob = (): Int with Clock.now => { sleep(1ms)
+  Clock.now() }
 `;
 
 const SCHEDULE = `error E = { code: Int }
@@ -61,33 +45,31 @@ const makeStepE = (): pure (error: E, attempt: Int) => Option<Duration> => { sle
   (error: E, attempt: Int) => None }
 `;
 
-Deno.test("an effectful timeout job is bound before timeout", () => {
+Deno.test("a timeout duration is checked before timeout while its job is suspended", () => {
   const output = emit(
     HEAD +
       `export const main = (): Int fails TimeoutError => timeout(make(), 1s)\n`,
   );
   assertStringIncludes(
     output,
-    "const $t0: () => Effect.Effect<Int> = yield* make();\n" +
-      '    return yield* Effect.suspend(() => { const $t1: number = 1000; if ($t1 < 0) throw new RangeError("negative duration"); return Effect.timeout(\n' +
-      "      Effect.suspend($t0),\n" +
-      "      $t1,\n" +
-      "    ); });",
+    'const $t0: number = 1000; if ($t0 < 0) throw new RangeError("negative duration"); return Effect.timeout(\n' +
+      "    Effect.suspend(() => make()),\n" +
+      "    $t0,\n" +
+      "  );",
   );
 });
 
-Deno.test("an effectful uninterruptible job is bound before uninterruptible", () => {
+Deno.test("an uninterruptible job suspends directly inside Effect.uninterruptible", () => {
   const output = emit(
     HEAD + `export const main = (): Int => uninterruptible(make())\n`,
   );
   assertStringIncludes(
     output,
-    "const $t0: () => Effect.Effect<Int> = yield* make();\n" +
-      "    return yield* Effect.uninterruptible(Effect.suspend($t0));",
+    "Effect.uninterruptible(Effect.suspend(() => make()))",
   );
 });
 
-Deno.test("an effectful provide layer and job are bound in source order", () => {
+Deno.test("an effectful provide layer is bound before provide", () => {
   const output = emit(
     HEAD + SERVICE +
       `export const main = (): Int => provide(makeLayer(), makeJob())\n`,
@@ -95,15 +77,14 @@ Deno.test("an effectful provide layer and job are bound in source order", () => 
   assertStringIncludes(
     output,
     "const $t0: Layer.Layer<Clock> = yield* makeLayer();\n" +
-      "    const $t1: () => Effect.Effect<Int, never, Clock> = yield* makeJob();\n" +
-      "    return yield* Effect.provide(Effect.suspend($t1), $t0);",
+      "    return yield* Effect.provide(Effect.suspend(() => makeJob()), $t0);",
   );
 });
 
-Deno.test("an effectful provide layer is bound before provide", () => {
+Deno.test("an effectful provide layer is bound before inline provide job", () => {
   const output = emit(
     HEAD + SERVICE +
-      `export const main = (): Int => provide(makeLayer(), () => Clock.now())\n`,
+      `export const main = (): Int => provide(makeLayer(), Clock.now())\n`,
   );
   assertStringIncludes(
     output,

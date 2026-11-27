@@ -346,6 +346,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
   );
   /** Block-local functions whose bodies are being checked. */
   let pendingLocals = emptySet<LocalId>();
+  /** Implicitly thunked expressions whose locals cannot escape (e.g. defer, retry, all, race, layer). */
+  let deferredNodes = emptySet<NodeId>();
   /** Counts the error nodes made so far. Recovery uses it to hold back cascades. */
   let errorCount = 0;
   let checkedSlots = emptySet<NodeId>();
@@ -819,15 +821,66 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return arg.pre ?? expr(arg.node, expected);
   }
 
+  function suspendMatching(
+    node: NodeId,
+    expected: TypeRef | undefined,
+    shouldSuspend: (type: TypeRef) => boolean,
+  ): NodeInfo {
+    const refinementScope = refinements.snapshot();
+    let info: NodeInfo;
+    if (kindOf(tree, node) === SyntaxKind.ShorthandField) {
+      const parts = recordFieldParts(tree, node);
+      info = parts === undefined
+        ? errorInfo(node)
+        : fieldValue(node, parts, expected);
+    } else {
+      info = expr(node, expected);
+    }
+    refinements = refinements.restore(refinementScope);
+    if (shouldSuspend(info.type)) {
+      deferredNodes = deferredNodes.add(node);
+    }
+    return info;
+  }
+
+  function suspendExpr(node: NodeId, expected: TypeRef | undefined): NodeInfo {
+    return suspendMatching(node, expected, () => true);
+  }
+
+  function suspendNonEffect(
+    node: NodeId,
+    expected: TypeRef | undefined,
+  ): NodeInfo {
+    return suspendMatching(
+      node,
+      expected,
+      (type) => table.node(table.unfold(type)).kind !== "effect",
+    );
+  }
+
+  function suspendNonProvider(
+    node: NodeId,
+    expected: TypeRef | undefined,
+  ): NodeInfo {
+    return suspendMatching(
+      node,
+      expected,
+      (type) => table.node(table.unfold(type)).kind !== "provider",
+    );
+  }
+
   function layerAcquireInfo(
     arg: Arg,
     expected: TypeRef | undefined,
     recordType: TypeRef,
   ): NodeInfo {
+    const refinementScope = refinements.snapshot();
     const previous = layerMethodRecords;
     layerMethodRecords = setFrom(previous).add(recordType);
     const info = argInfo(arg, expected);
+    deferredNodes = deferredNodes.add(arg.node);
     layerMethodRecords = previous;
+    refinements = refinements.restore(refinementScope);
     return info;
   }
 
@@ -1468,35 +1521,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
   }
 
   /** The zero-argument function type of a `retry` or `provide` job, or undefined after a diagnostic. */
-  function jobFunction(
-    name: string,
-    arg: Arg,
-    info: NodeInfo,
-  ): FunctionNode | undefined {
-    const fn = functionOf(info.type);
-    if (fn === undefined) {
-      if (!isError(info.type)) {
-        checker = report(
-          "type-mismatch/010",
-          `\`${name}\` needs a function that takes no arguments, but the job has type ${
-            show(info.type)
-          }`,
-          arg.node,
-        );
-      }
-      return undefined;
-    }
-    if (fn.parameters.length > 0) {
-      checker = report(
-        "type-mismatch/010",
-        `\`${name}\` needs a function that takes no arguments, but the job takes ${fn.parameters.length}`,
-        arg.node,
-      );
-      return undefined;
-    }
-    return fn;
-  }
-
   /**
    * The uses of a local in `body`, in syntax order. Each use has its two nearest
    * ancestors and tells whether an arrow function encloses it. The name in a
@@ -1511,6 +1535,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       nested: boolean,
     ): LocalUse[] {
       const kind = kindOf(tree, node);
+      const isNested = nested || deferredNodes.has(node);
       const target = targets.get(node);
       if (
         (kind === SyntaxKind.NameExpr ||
@@ -1522,7 +1547,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           node: node,
           parent: parent,
           grandparent: grandparent,
-          nested: nested,
+          nested: isNested,
         };
       }
       for (const child of children(node)) {
@@ -1530,7 +1555,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           child,
           node,
           parent,
-          nested || kind === SyntaxKind.ArrowExpr ||
+          isNested || kind === SyntaxKind.ArrowExpr ||
             RESOURCE_PARTS.includes(kind),
         );
       }
@@ -3345,10 +3370,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     checkConstant: checkConstant,
     expr: expr,
     argInfo: argInfo,
+    suspendExpr: suspendExpr,
+    suspendNonEffect: suspendNonEffect,
+    suspendNonProvider: suspendNonProvider,
     layerAcquireInfo: layerAcquireInfo,
     arity: arity,
     literalRecord: literalRecord,
-    jobFunction: jobFunction,
     localUses: localUses,
     noPipeline: noPipeline,
     inlineStreamCallback: inlineStreamCallback,

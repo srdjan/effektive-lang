@@ -476,7 +476,7 @@ Deno.test("a host check accepts a data value with a missing optional prototype-n
       ].join("\n"),
       "main.eff": [
         'import { Tok, Auth, AuthLive } from "host:h"',
-        "export const token = (): Tok => provide(AuthLive, () => Auth.token())",
+        "export const token = (): Tok => provide(AuthLive, Auth.token())",
         "",
       ].join("\n"),
       "h.ts": [

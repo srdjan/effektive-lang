@@ -4,25 +4,25 @@ import { Clock, Lexical } from "./ports.eff"
 import { ArticleJson, articleStoreLive } from "./storage.eff"
 import { PublishReceipt, PublishFailure, publishArticleFeature, publishAllFeature } from "./feature.eff"
 
-const clockLive = layer(Clock, () => {
+const clockLive = layer(Clock, {
   const time = Time.acquire()
-  ({ now: () => time.nowMillis() })
+  { now: () => time.nowMillis() }
 })
 
-const lexicalLive = layer(Lexical, () => {
+const lexicalLive = layer(Lexical, {
   const lexical = TextRules.acquire()
-  ({
+  {
     isBlank: value => lexical.isBlank(value),
     isWellFormed: value => lexical.isWellFormed(value)
-  })
+  }
 })
 
 const applicationLive = mergeLayers(articleStoreLive, mergeLayers(clockLive, lexicalLive))
 
 export const publishArticle = (rawId: Text): PublishReceipt
   with Platform | ArticleJson | TextRules | Time =>
-  provide(applicationLive, () => publishArticleFeature(rawId))
+  provide(applicationLive, publishArticleFeature(rawId))
 
 export const publishAll = (rawIds: Text[]): PublishReceipt[]
   with Platform | ArticleJson | TextRules | Time =>
-  provide(applicationLive, () => publishAllFeature(rawIds))
+  provide(applicationLive, publishAllFeature(rawIds))

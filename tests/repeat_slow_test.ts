@@ -10,17 +10,15 @@ const SOURCE = `type Int = int
 export error Stop = {}
 export service Jobs { next(): Int fails Stop }
 export const times = (): Int fails Stop with Jobs.next =>
-  repeat(() => Jobs.next(), { times: 2 })
+  repeat(Jobs.next(), { times: 2 })
 export const whileSmall = (): Int fails Stop with Jobs.next =>
-  repeat(() => Jobs.next(), { while: (n) => n < 3 })
+  repeat(Jobs.next(), { while: (n) => n < 3 })
 export const untilBig = (): Int fails Stop with Jobs.next =>
-  repeat(() => Jobs.next(), { until: (n) => n >= 4 })
-export const piped = (): Int fails Stop with Jobs.next =>
-  (() => Jobs.next()) |> repeat({ times: 1 })
+  repeat(Jobs.next(), { until: (n) => n >= 4 })
 export const forever = (): never fails Stop with Jobs.next =>
-  repeat(() => Jobs.next())
+  repeat(Jobs.next())
 export const limited = (): never fails TimeoutError | Stop with Jobs.next =>
-  timeout(() => repeat(() => Jobs.next()), 50ms)
+  timeout(repeat(Jobs.next()), 50ms)
 `;
 
 // The job counts its runs and succeeds with the count, or fails at run \`failAt\`.
@@ -59,13 +57,11 @@ Deno.test("times: 2 runs the job three times and returns the last value", async 
     `${HARNESS}
 console.log(JSON.stringify({
   times: await run(M.times()),
-  piped: await run(M.piped()),
 }));
 `,
   );
   assertEquals(result, {
     times: { runs: 3, outcome: { ok: 3 } },
-    piped: { runs: 2, outcome: { ok: 2 } },
   });
 });
 

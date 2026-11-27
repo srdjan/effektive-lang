@@ -1,5 +1,5 @@
 export const bad = (): void =>
-  scoped(defer(() =>
+  scoped(
     // error: requirement-contract/003
-    retry(() => forkScoped(defer(() => 1)), { times: 2 })
-  ))
+    retry(forkScoped(1), { times: 2 })
+  )

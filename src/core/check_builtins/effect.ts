@@ -2,6 +2,7 @@
 import { isErrorId, serviceOfCapability, shortName } from "../ids.ts";
 import type { DiagnosticCode, RelatedSpan } from "../diagnostics.ts";
 import {
+  type CapabilityId,
   DURATION_ID,
   type ErrorId,
   INSTANT_ID,
@@ -14,13 +15,13 @@ import {
 } from "../ir.ts";
 import type { ContractEntry } from "../contract_origins.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
+import { literalOf, recordFieldParts } from "../syntax_queries.ts";
 import {
-  arrowBody,
-  literalOf,
-  recordFieldParts,
-  unparen,
-} from "../syntax_queries.ts";
-import { combine, EFFECT_ONLY, type EffectSet } from "../effect_set.ts";
+  combine,
+  EFFECT_ONLY,
+  type EffectSet,
+  PURE_EFFECTS,
+} from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import { dataOnly, type TypeNode, type TypeRef } from "../types.ts";
 import { showType } from "../type_show.ts";
@@ -28,7 +29,6 @@ import { emptySet } from "../runtime.ts";
 import {
   type Arg,
   type BuiltinContext,
-  type FunctionNode,
   invocationOf,
   isEffectfulFunction,
   literalIntegerOption,
@@ -46,6 +46,7 @@ export type EffectContext =
     | "finish"
     | "functionOf"
     | "isError"
+    | "widen"
   >
   & SyntaxView
   & LiteralRecordView
@@ -76,11 +77,8 @@ export type EffectContext =
       args: readonly Arg[],
       usage: string | undefined,
     ): boolean;
-    jobFunction(
-      name: string,
-      arg: Arg,
-      info: NodeInfo,
-    ): FunctionNode | undefined;
+    suspendExpr(node: NodeId, expected: TypeRef | undefined): NodeInfo;
+    suspendNonEffect(node: NodeId, expected: TypeRef | undefined): NodeInfo;
   };
 
 /**
@@ -141,12 +139,11 @@ function failCall(
 function checkRetrySafety(
   c: EffectContext,
   node: NodeId,
-  jobArg: Arg,
-  fn: FunctionNode | undefined,
+  bodyRoot: NodeId,
+  requirements: readonly CapabilityId[],
 ): EffectContext {
-  if (fn === undefined) return c;
-  const hasScope = fn.requirements.includes(SCOPE_CAPABILITY);
-  const unsafeMethods = fn.requirements.filter((cap) => {
+  const hasScope = requirements.includes(SCOPE_CAPABILITY);
+  const unsafeMethods = requirements.filter((cap) => {
     if (cap === SCOPE_CAPABILITY) return false;
     const serviceId = serviceOfCapability(cap);
     const service = serviceId === undefined
@@ -156,12 +153,8 @@ function checkRetrySafety(
     return method === undefined || method.replayability === undefined;
   });
   if (unsafeMethods.length === 0 && !hasScope) return c;
-  const unwrapped = unparen(c.tree, jobArg.node);
-  const bodyRoot = kindOf(c.tree, unwrapped) === SyntaxKind.ArrowExpr
-    ? arrowBody(c.tree, unwrapped)
-    : undefined;
   if (unsafeMethods.length > 0) {
-    const related = bodyRoot === undefined ? [] : c.originsOf(
+    const related = c.originsOf(
       bodyRoot,
       unsafeMethods.map((capability) => ({
         kind: "requirement" as const,
@@ -179,7 +172,7 @@ function checkRetrySafety(
     );
   }
   if (hasScope) {
-    const related = bodyRoot === undefined ? [] : c.originsOf(bodyRoot, [{
+    const related = c.originsOf(bodyRoot, [{
       kind: "requirement" as const,
       capability: SCOPE_CAPABILITY,
     }]);
@@ -197,12 +190,12 @@ function retryCall(
   c: EffectContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const job = c.argInfo(args[0], undefined);
-  const fn = c.jobFunction("retry", args[0], job);
-  c = checkRetrySafety(c, node, args[0], fn);
+  const job = c.suspendExpr(args[0].node, expected);
+  c = checkRetrySafety(c, node, args[0].node, job.requirements);
   if (!timesOnlyOption(c, args[1])) {
-    const failures = fn?.failures ?? [];
+    const failures = job.failures;
     const options = callOptions(c, args[1], {
       name: "retry",
       inputs: failures.map((f) => ({ label: f, type: c.table.named(f) })),
@@ -211,12 +204,11 @@ function retryCall(
     c = c.fact(node, { kind: "retry-with-schedule" });
     return c.finish(
       node,
-      fn?.result ?? c.table.error,
+      job.type,
       combine([
         job,
         options.info,
         ...options.own,
-        invocationOf(fn),
         EFFECT_ONLY,
       ]),
     );
@@ -229,11 +221,10 @@ function retryCall(
   });
   c = retry.context;
   c = c.fact(node, { kind: "retry", times: retry.value });
-  const invocation: EffectSet = invocationOf(fn);
   return c.finish(
     node,
-    fn?.result ?? c.table.error,
-    combine([job, invocation, retry.info, EFFECT_ONLY]),
+    job.type,
+    combine([job, retry.info, EFFECT_ONLY]),
   );
 }
 
@@ -403,7 +394,7 @@ function callOptions(
             `the ${call} \`${name}\` result`,
           );
           if (call === "retry") {
-            c = checkRetrySafety(c, value, valueArg, cb);
+            c = checkRetrySafety(c, value, value, cb.requirements);
           }
           own[own.length] = invocationOf(cb);
         }
@@ -478,31 +469,32 @@ function repeatCall(
   c: EffectContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const job = c.argInfo(args[0], undefined);
-  const fn = c.jobFunction("repeat", args[0], job);
+  const job = c.suspendExpr(
+    args[0].node,
+    args[1] === undefined ? undefined : expected,
+  );
   c = c.fact(node, { kind: "repeat", options: args.length === 2 });
-  const success = fn?.result ?? c.table.error;
   if (args[1] === undefined) {
     return c.finish(
       node,
       c.table.never,
-      combine([job, invocationOf(fn), EFFECT_ONLY]),
+      combine([job, EFFECT_ONLY]),
     );
   }
   const options = callOptions(c, args[1], {
     name: "repeat",
     inputs: [],
-    element: success,
+    element: job.type,
   });
   return c.finish(
     node,
-    success,
+    job.type,
     combine([
       job,
       options.info,
       ...options.own,
-      invocationOf(fn),
       EFFECT_ONLY,
     ]),
   );
@@ -592,15 +584,20 @@ function deferCall(
   c: EffectContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const job = c.argInfo(args[0], undefined);
-  const fn = c.jobFunction("defer", args[0], job);
+  const expectedEffect = expected === undefined
+    ? undefined
+    : c.table.node(c.table.unfold(expected));
+  const hint = expectedEffect?.kind === "effect"
+    ? expectedEffect.result
+    : undefined;
+  const job = c.suspendExpr(args[0].node, hint);
+  const resultType = hint !== undefined ? job.type : c.widen(job.type);
   return c.finish(
     node,
-    fn === undefined
-      ? c.table.error
-      : c.table.effect(fn.result, fn.failures, fn.requirements),
-    job,
+    c.table.effect(resultType, job.failures, job.requirements),
+    PURE_EFFECTS,
   );
 }
 
@@ -608,9 +605,9 @@ function timeoutCall(
   c: EffectContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const job = c.argInfo(args[0], undefined);
-  const fn = c.jobFunction("timeout", args[0], job);
+  const job = c.suspendExpr(args[0].node, expected);
   const duration = durationInfo(c, args[1], "timeout");
   const own: EffectSet = {
     failures: [TIMEOUT_ERROR_ID],
@@ -619,8 +616,8 @@ function timeoutCall(
   };
   return c.finish(
     node,
-    fn?.result ?? c.table.error,
-    combine([job, duration, invocationOf(fn), own]),
+    job.type,
+    combine([job, duration, own]),
   );
 }
 
@@ -628,13 +625,13 @@ function uninterruptibleCall(
   c: EffectContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const job = c.argInfo(args[0], undefined);
-  const fn = c.jobFunction("uninterruptible", args[0], job);
+  const job = c.suspendExpr(args[0].node, expected);
   return c.finish(
     node,
-    fn?.result ?? c.table.error,
-    combine([job, invocationOf(fn), EFFECT_ONLY]),
+    job.type,
+    combine([job, EFFECT_ONLY]),
   );
 }
 
@@ -804,45 +801,166 @@ function runCall(
   );
 }
 
+function raceListInput(
+  c: EffectContext,
+  arg: Arg,
+  expected: TypeRef | undefined,
+): {
+  readonly listInfo: NodeInfo;
+  readonly result: TypeRef;
+  readonly failures: readonly ErrorId[];
+  readonly requirements: readonly CapabilityId[];
+} | undefined {
+  if (
+    arg.pre !== undefined ||
+    kindOf(c.tree, arg.node) !== SyntaxKind.ListExpr
+  ) {
+    return undefined;
+  }
+  const elements = c.kids(arg.node);
+  if (elements.some((el) => kindOf(c.tree, el) === SyntaxKind.SpreadElement)) {
+    return undefined;
+  }
+  const table = c.table;
+  const eagerInfos: EffectSet[] = [];
+  const results: TypeRef[] = [];
+  const failures: ErrorId[] = [];
+  const requirements: CapabilityId[] = [];
+  for (const element of elements) {
+    const checked = c.suspendNonEffect(element, expected);
+    const unfolded = table.node(table.unfold(checked.type));
+    if (unfolded.kind === "effect") {
+      eagerInfos[eagerInfos.length] = checked;
+      results[results.length] = unfolded.result;
+      for (const f of unfolded.failures) failures[failures.length] = f;
+      for (const r of unfolded.requirements) {
+        requirements[requirements.length] = r;
+      }
+    } else {
+      eagerInfos[eagerInfos.length] = PURE_EFFECTS;
+      results[results.length] = expected !== undefined
+        ? checked.type
+        : c.widen(checked.type);
+      for (const f of checked.failures) failures[failures.length] = f;
+      for (const r of checked.requirements) {
+        requirements[requirements.length] = r;
+      }
+    }
+  }
+  let common: TypeRef | undefined;
+  for (const candidate of results) {
+    if (c.isError(candidate)) {
+      common = table.error;
+      break;
+    }
+    if (common === undefined) {
+      common = candidate;
+    } else if (c.assignable(candidate, common)) {
+      // keep common
+    } else if (c.assignable(common, candidate)) {
+      common = candidate;
+    } else {
+      c = c.report(
+        "type-mismatch/010",
+        "`race` needs compatible success types",
+        arg.node,
+      );
+      common = table.error;
+      break;
+    }
+  }
+  const joined = common ?? table.never;
+  c = c.fact(arg.node, { kind: "list", shape: "array" });
+  const listInfo = c.finish(
+    arg.node,
+    table.array(table.effect(joined, failures, requirements)),
+    combine(eagerInfos),
+  );
+  return {
+    listInfo: listInfo,
+    result: joined,
+    failures: failures,
+    requirements: requirements,
+  };
+}
+
 function raceCall(
   c: EffectContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const left = c.argInfo(args[0], undefined);
   if (args.length === 1) {
+    const inlineList = raceListInput(c, args[0], expected);
+    if (inlineList !== undefined) {
+      return c.finish(
+        node,
+        inlineList.result,
+        combine([
+          inlineList.listInfo,
+          {
+            failures: inlineList.failures,
+            requirements: inlineList.requirements,
+            mode: "effect",
+          },
+        ]),
+      );
+    }
+    const left = c.argInfo(args[0], undefined);
     const member = effectArrayMember(c, left, args[0].node);
     return c.finish(
       node,
-      member === undefined
-        ? c.table.error
-        : c.table.effect(member.result, member.failures, member.requirements),
-      combine([left]),
+      member === undefined ? c.table.error : member.result,
+      combine([
+        left,
+        member === undefined ? EFFECT_ONLY : {
+          failures: member.failures,
+          requirements: member.requirements,
+          mode: "effect",
+        },
+      ]),
     );
   }
-  const right = c.argInfo(args[1], undefined);
-  const a = c.table.node(c.table.unfold(left.type));
-  const b = c.table.node(c.table.unfold(right.type));
-  if (a.kind !== "effect" || b.kind !== "effect") {
-    if (!c.isError(left.type) && !c.isError(right.type)) {
-      c = c.report("type-mismatch/010", "`race` needs two Effect values", node);
-    }
-    return c.finish(node, c.table.error, combine([left, right]));
+  const left = c.suspendNonEffect(args[0].node, expected);
+  const right = c.suspendNonEffect(args[1].node, expected);
+  const aNode = c.table.node(c.table.unfold(left.type));
+  const bNode = c.table.node(c.table.unfold(right.type));
+  const aIsEffect = aNode.kind === "effect";
+  const bIsEffect = bNode.kind === "effect";
+  let aResult = aIsEffect ? aNode.result : left.type;
+  if (!aIsEffect && expected === undefined) {
+    aResult = c.widen(aResult);
   }
-  const aFitsB = c.assignable(a.result, b.result);
-  const bFitsA = c.assignable(b.result, a.result);
-  if (!aFitsB && !bFitsA) {
+  let bResult = bIsEffect ? bNode.result : right.type;
+  if (!bIsEffect && expected === undefined) {
+    bResult = c.widen(bResult);
+  }
+  const aFailures = aIsEffect ? aNode.failures : left.failures;
+  const bFailures = bIsEffect ? bNode.failures : right.failures;
+  const aRequirements = aIsEffect ? aNode.requirements : left.requirements;
+  const bRequirements = bIsEffect ? bNode.requirements : right.requirements;
+  const aFitsB = c.assignable(aResult, bResult);
+  const bFitsA = c.assignable(bResult, aResult);
+  if (!aFitsB && !bFitsA && !c.isError(aResult) && !c.isError(bResult)) {
     c = c.report(
       "type-mismatch/010",
       "`race` needs compatible success types",
       node,
     );
   }
-  const type = c.table.effect(aFitsB ? b.result : a.result, [
-    ...a.failures,
-    ...b.failures,
-  ], [...a.requirements, ...b.requirements]);
-  return c.finish(node, type, combine([left, right]));
+  return c.finish(
+    node,
+    aFitsB ? bResult : aResult,
+    combine([
+      aIsEffect ? left : PURE_EFFECTS,
+      bIsEffect ? right : PURE_EFFECTS,
+      {
+        failures: [...aFailures, ...bFailures],
+        requirements: [...aRequirements, ...bRequirements],
+        mode: "effect",
+      },
+    ]),
+  );
 }
 
 export function effectRows(): Pick<
@@ -868,19 +986,21 @@ export function effectRows(): Pick<
       handle: (c, node, _name, args) => failCall(c, node, args),
     },
     retry: {
-      prologue: piped(2, "effect", {
+      prologue: direct(2, "effect", {
         bailFact: { kind: "retry", times: undefined },
       }),
-      handle: (c, node, _name, args) => retryCall(c, node, args),
+      handle: (c, node, _name, args, expected) =>
+        retryCall(c, node, args, expected),
     },
     repeat: {
       prologue: {
         arity: (_name, args) => args.length === 2 ? 2 : 1,
         bail: "effect",
-        pipeline: "any",
+        pipeline: "direct",
         usage: "`repeat` takes a job and optional options",
       },
-      handle: (c, node, _name, args) => repeatCall(c, node, args),
+      handle: (c, node, _name, args, expected) =>
+        repeatCall(c, node, args, expected),
     },
     retrySchedule: {
       prologue: piped(1, "pure", { fact: { kind: "retry-schedule" } }),
@@ -888,12 +1008,14 @@ export function effectRows(): Pick<
         retryScheduleCall(c, node, args, expected),
     },
     timeout: {
-      prologue: piped(2, "effect", { fact: { kind: "timeout" } }),
-      handle: (c, node, _name, args) => timeoutCall(c, node, args),
+      prologue: direct(2, "effect", { fact: { kind: "timeout" } }),
+      handle: (c, node, _name, args, expected) =>
+        timeoutCall(c, node, args, expected),
     },
     uninterruptible: {
-      prologue: piped(1, "effect", { fact: { kind: "uninterruptible" } }),
-      handle: (c, node, _name, args) => uninterruptibleCall(c, node, args),
+      prologue: direct(1, "effect", { fact: { kind: "uninterruptible" } }),
+      handle: (c, node, _name, args, expected) =>
+        uninterruptibleCall(c, node, args, expected),
     },
     now: {
       prologue: direct(0, "effect", { fact: { kind: "now" } }),
@@ -923,8 +1045,9 @@ export function effectRows(): Pick<
       handle: (c, node, _name, args) => sleepCall(c, node, args),
     },
     defer: {
-      prologue: piped(1, "pure", { fact: { kind: "defer" } }),
-      handle: (c, node, _name, args) => deferCall(c, node, args),
+      prologue: direct(1, "pure", { fact: { kind: "defer" } }),
+      handle: (c, node, _name, args, expected) =>
+        deferCall(c, node, args, expected),
     },
     run: {
       prologue: piped(1, "effect", { fact: { kind: "run" } }),
@@ -933,13 +1056,14 @@ export function effectRows(): Pick<
     race: {
       prologue: {
         arity: (_name, args) => args.length === 1 ? 1 : 2,
-        bail: "pure",
+        bail: "effect",
         pipeline: "direct",
-        usage: "`race` takes an Effect array or two Effect values",
+        usage: "`race` takes an array of tasks or two tasks",
         fact: (_c, _name, args) =>
           args.length === 1 ? { kind: "race-all" } : { kind: "race" },
       },
-      handle: (c, node, _name, args) => raceCall(c, node, args),
+      handle: (c, node, _name, args, expected) =>
+        raceCall(c, node, args, expected),
     },
   };
 }

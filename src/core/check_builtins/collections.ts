@@ -1,12 +1,20 @@
 // Collection checking. Prelude dispatch retains arity and lowering-fact policy.
-import type { NodeId } from "../syntax.ts";
+import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
+import { recordFieldParts } from "../syntax_queries.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
+import type { CapabilityId, ErrorId } from "../ir.ts";
 import { isOrderable } from "../check_binary.ts";
-import { combine, EFFECT_ONLY } from "../effect_set.ts";
+import {
+  combine,
+  EFFECT_ONLY,
+  type EffectSet,
+  PURE_EFFECTS,
+} from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import type { TypeRef } from "../types.ts";
 import { functionTypeToIr } from "../type_ir.ts";
 import { showType } from "../type_show.ts";
+import { emptySet } from "../runtime.ts";
 import {
   type Arg,
   type BuiltinContext,
@@ -14,6 +22,7 @@ import {
   concurrencyParameter,
   isEffectfulFunction,
   type LiteralRecordView,
+  type SyntaxView,
 } from "./context.ts";
 import {
   optionalLast,
@@ -34,6 +43,7 @@ export type CollectionContext =
     | "isError"
     | "widen"
   >
+  & Pick<SyntaxView, "tree" | "kids">
   & LiteralRecordView
   & {
     checkFit(
@@ -49,17 +59,194 @@ export type CollectionContext =
     ): CollectionContext;
     fact(node: NodeId, fact: NodeFact): CollectionContext;
     inlineStreamCallback(name: string, arg: Arg): CollectionContext;
+    suspendNonEffect(
+      node: NodeId,
+      expected: TypeRef | undefined,
+    ): NodeInfo;
   };
 
 /** The collection builtins that take an array first. */
 type CollectionName = "map" | "filter" | "fold" | "traverse";
 
+function allContainerInput(
+  c: CollectionContext,
+  arg: Arg,
+  expected: TypeRef | undefined,
+): NodeInfo {
+  const table = c.table;
+  if (arg.pre !== undefined) {
+    return c.argInfo(arg, undefined);
+  }
+  const expectedNode = expected === undefined
+    ? undefined
+    : table.node(table.unfold(expected));
+  const argKind = kindOf(c.tree, arg.node);
+  if (argKind === SyntaxKind.RecordExpr) {
+    const fields = c.kids(arg.node);
+    if (fields.some((f) => kindOf(c.tree, f) === SyntaxKind.SpreadField)) {
+      return c.argInfo(arg, undefined);
+    }
+    let seen = emptySet<string>();
+    const eagerInfos: EffectSet[] = [];
+    const liftedFields: {
+      readonly name: string;
+      readonly type: TypeRef;
+      readonly optional: boolean;
+    }[] = [];
+    for (const field of fields) {
+      const parts = recordFieldParts(c.tree, field);
+      if (parts === undefined) {
+        return c.argInfo(arg, undefined);
+      }
+      const duplicate = seen.has(parts.label);
+      if (duplicate) {
+        c = c.report(
+          "type-mismatch/005",
+          `the field \`${parts.label}\` appears twice`,
+          parts.labelNode,
+        );
+      }
+      seen = seen.add(parts.label);
+      const valueNode = parts.value ?? field;
+      const expectedField = expectedNode?.kind === "record"
+        ? expectedNode.fields.find((f) => f.name === parts.label)?.type
+        : undefined;
+      const checked = c.suspendNonEffect(valueNode, expectedField);
+      const unfolded = table.node(table.unfold(checked.type));
+      if (unfolded.kind === "effect") {
+        eagerInfos[eagerInfos.length] = checked;
+        if (!duplicate) {
+          liftedFields[liftedFields.length] = {
+            name: parts.label,
+            type: checked.type,
+            optional: false,
+          };
+        }
+      } else {
+        eagerInfos[eagerInfos.length] = PURE_EFFECTS;
+        const resultType = expectedField !== undefined
+          ? checked.type
+          : c.widen(checked.type);
+        if (!duplicate) {
+          liftedFields[liftedFields.length] = {
+            name: parts.label,
+            type: table.effect(
+              resultType,
+              checked.failures,
+              checked.requirements,
+            ),
+            optional: false,
+          };
+        }
+      }
+    }
+    return c.finish(
+      arg.node,
+      table.record(liftedFields),
+      combine(eagerInfos),
+    );
+  }
+  if (argKind === SyntaxKind.ListExpr) {
+    const elements = c.kids(arg.node);
+    if (
+      elements.some((el) => kindOf(c.tree, el) === SyntaxKind.SpreadElement)
+    ) {
+      return c.argInfo(arg, undefined);
+    }
+    const isExpectedTuple = expectedNode?.kind === "tuple" &&
+      expectedNode.elements.length === elements.length;
+    const isExpectedArray = expectedNode?.kind === "array";
+    const eagerInfos: EffectSet[] = [];
+    const perElement: {
+      readonly type: TypeRef;
+      readonly result: TypeRef;
+      readonly failures: readonly ErrorId[];
+      readonly requirements: readonly CapabilityId[];
+    }[] = [];
+    for (const entry of elements.entries()) {
+      const index = entry[0];
+      const element = entry[1];
+      let elementHint: TypeRef | undefined;
+      if (isExpectedTuple) {
+        elementHint = expectedNode.elements[index];
+      } else if (isExpectedArray) {
+        elementHint = expectedNode.element;
+      }
+      const checked = c.suspendNonEffect(element, elementHint);
+      const unfolded = table.node(table.unfold(checked.type));
+      if (unfolded.kind === "effect") {
+        eagerInfos[eagerInfos.length] = checked;
+        perElement[perElement.length] = {
+          type: checked.type,
+          result: unfolded.result,
+          failures: unfolded.failures,
+          requirements: unfolded.requirements,
+        };
+      } else {
+        eagerInfos[eagerInfos.length] = PURE_EFFECTS;
+        const resultType = elementHint !== undefined
+          ? checked.type
+          : c.widen(checked.type);
+        perElement[perElement.length] = {
+          type: table.effect(
+            resultType,
+            checked.failures,
+            checked.requirements,
+          ),
+          result: resultType,
+          failures: checked.failures,
+          requirements: checked.requirements,
+        };
+      }
+    }
+    let common: TypeRef | undefined;
+    let compatible = true;
+    for (const item of perElement) {
+      if (c.isError(item.result)) {
+        common = table.error;
+        break;
+      }
+      if (common === undefined) {
+        common = item.result;
+      } else if (c.assignable(item.result, common)) {
+        // current common already covers this element
+      } else if (c.assignable(common, item.result)) {
+        common = item.result;
+      } else {
+        compatible = false;
+        break;
+      }
+    }
+    if (isExpectedTuple || (!isExpectedArray && !compatible)) {
+      c = c.fact(arg.node, { kind: "list", shape: "tuple" });
+      return c.finish(
+        arg.node,
+        table.tuple(perElement.map((item) => item.type)),
+        combine(eagerInfos),
+      );
+    }
+    c = c.fact(arg.node, { kind: "list", shape: "array" });
+    const elementEffect = table.effect(
+      common ?? table.never,
+      perElement.flatMap((item) => item.failures),
+      perElement.flatMap((item) => item.requirements),
+    );
+    return c.finish(
+      arg.node,
+      table.array(elementEffect),
+      combine(eagerInfos),
+    );
+  }
+  return c.argInfo(arg, undefined);
+}
+
 function allCall(
   c: CollectionContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const input = c.argInfo(args[0], undefined);
+  const input = allContainerInput(c, args[0], expected);
   const table = c.table;
   const shape = table.node(table.unfold(input.type));
   let effectTypes: readonly TypeRef[] | undefined;
@@ -533,7 +720,8 @@ export function collectionRows(): Pick<
         1,
         "`all` takes an Effect collection and an optional concurrency record",
       ),
-      handle: (c, node, _name, args) => allCall(c, node, args),
+      handle: (c, node, _name, args, expected) =>
+        allCall(c, node, args, expected),
     },
     map: {
       prologue: optionalLast(

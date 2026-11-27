@@ -1472,7 +1472,9 @@ function createParser(
       return owner;
     }
     if (k === TokenKind.LBrace) {
-      return parserParseRecordExpr();
+      return parserStartsPrimaryRecord()
+        ? parserParseRecordExpr()
+        : parserParseBlock();
     }
     if (k === TokenKind.LBracket) {
       owner = parserBegin();
@@ -1569,6 +1571,20 @@ function createParser(
     }
 
     return owner;
+  }
+
+  function parserStartsPrimaryRecord(): boolean {
+    const p = parserNextNonNewline(parserPos + 1);
+    if (
+      parserKinds[p] === TokenKind.RBrace ||
+      parserKinds[p] === TokenKind.DotDotDot
+    ) {
+      return true;
+    }
+    if (parserKinds[p] !== TokenKind.Ident) return false;
+    const next = parserKinds[parserNextNonNewline(p + 1)];
+    return next === TokenKind.Colon || next === TokenKind.Comma ||
+      next === TokenKind.RBrace;
   }
 
   function parserStartsRecordLiteral(): boolean {

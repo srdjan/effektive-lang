@@ -619,7 +619,7 @@ Deno.test("stored Effect values run twice after deferred construction", async ()
         "error Stop = {}",
         "export service Counter { next(): Int fails Stop }",
         "export service Factory { produce(): Effect<Int, Stop, Counter.next> }",
-        "export const make = (): Effect<Int, Stop, Counter.next> => defer(() => Counter.next())",
+        "export const make = (): Effect<Int, Stop, Counter.next> => defer(Counter.next())",
         "export const fromHost = (): Int fails Stop with Counter.next | Factory.produce => run(Factory.produce())",
         "export const twice = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next => {",
         "  const first = run(stored)",
@@ -1814,9 +1814,9 @@ export provider FeedLive provides Feed
       "main.eff": `
 import { Ev, Feed, FeedLive, Text } from "host:feed"
 export const getAt = (mode: Text): { ev: Ev, at: Instant } =>
-  provide(FeedLive, () => Feed.atInstant(mode))
+  provide(FeedLive, Feed.atInstant(mode))
 export const getDur = (mode: Text): { ev: Ev, d: Duration } =>
-  provide(FeedLive, () => Feed.withDuration(mode))
+  provide(FeedLive, Feed.withDuration(mode))
 `,
     },
     ["main.eff"],
@@ -2192,11 +2192,11 @@ export const ensureLiteral = (): Tag with Gate.failer | Gate.note =>
   } finally {
     Gate.note("done")
   }
-export const bgLayer: Layer<Bg> = layer(Bg, () => {
-  forkScoped(defer(() => 1))
-  ({ get: () => 42 })
+export const bgLayer: Layer<Bg> = layer(Bg, {
+  forkScoped(1)
+  { get: () => 42 }
 })
-export const useBg = (): Int => provide(bgLayer, () => Bg.get())
+export const useBg = (): Int => provide(bgLayer, Bg.get())
 `,
     },
     ["main.eff"],
@@ -2346,13 +2346,13 @@ export service S1 { v1(): Int }
 export service S2 { v2(): Int }
 export service S3 { v3(): Int }
 
-export const l1: Layer<S1> = layer(S1, () => ({ v1: () => 10 }))
-export const l2: Layer<S2> = layer(S2, () => ({ v2: () => 20 }))
-export const l3: Layer<S3> = layer(S3, () => ({ v3: () => 30 }))
+export const l1: Layer<S1> = layer(S1, { v1: () => 10 })
+export const l2: Layer<S2> = layer(S2, { v2: () => 20 })
+export const l3: Layer<S3> = layer(S3, { v3: () => 30 })
 export const merged: Layer<S1 | S2 | S3> = mergeLayers(l1, l2, l3)
 
 export const sumAll = (): Int =>
-  provide(merged, () => S1.v1() + S2.v2() + S3.v3())
+  provide(merged, S1.v1() + S2.v2() + S3.v3())
 `,
     },
     ["main.eff"],
@@ -2433,5 +2433,100 @@ console.log(JSON.stringify({ a, b, c, d, e }));
     c: [11, 21],
     d: [10, 11, 12],
     e: [1, 2, 3],
+  });
+});
+
+Deno.test("DD4 runtime: thunkless retry, timeout, provide, layer blocks, scoped, forkScoped, all, and direct race", async () => {
+  const output = await compileStrictTarget(
+    {
+      "main.eff": `
+export type Int = int
+export error Boom = {}
+export service Store {
+  readonly next(): Int fails Boom
+}
+export service Audit {
+  mark(n: Int): void
+  wait(): void
+}
+
+const directStore: Layer<Store> = layer(Store, {
+  next: () => 10,
+})
+
+const blockStore: Layer<Store, never, Audit.mark> = layer(Store, {
+  Audit.mark(100)
+  { next: () => 25 }
+})
+
+export const runDd4 = (): {
+  retried: Int,
+  timed: Int,
+  directProvided: Int,
+  blockProvided: Int,
+  scopedSum: Int,
+  allRec: { a: Int, b: Int },
+  allArr: Int[],
+  raced: Int,
+} fails Boom | TimeoutError with Store.next | Audit.mark | Audit.wait => {
+  const retried = retry(Store.next(), { times: 2 })
+  const timed = timeout(Store.next(), 500ms)
+  const directProvided = provide(directStore, Store.next())
+  const blockProvided = provide(blockStore, Store.next())
+  const scopedSum = scoped({
+    forkScoped(Audit.mark(7))
+    Audit.wait()
+    15
+  })
+  const allRec = all({ a: Store.next(), b: 2 })
+  const allArr = all([Store.next(), 3])
+  const raced = race(Store.next(), 99)
+  { retried, timed, directProvided, blockProvided, scopedSum, allRec, allArr, raced }
+}
+`,
+    },
+    ["main.eff"],
+    `
+import { Deferred, Effect, Layer, Ref } from "effect";
+import { Audit, Boom, Store, runDd4 } from "./main.ts";
+
+const marks: number[] = [];
+const attempts = Ref.makeUnsafe(0);
+const childMarked = Deferred.makeUnsafe<void>();
+
+const StoreLive = Layer.succeed(Store)({
+  next: () =>
+    Ref.updateAndGet(attempts, (n) => n + 1).pipe(
+      Effect.flatMap((n) => n === 1 ? Effect.fail(new Boom({})) : Effect.succeed(n)),
+    ),
+});
+const AuditLive = Layer.succeed(Audit)({
+  mark: (n) =>
+    Effect.sync(() => {
+      marks.push(n);
+    }).pipe(Effect.andThen(n === 7 ? Deferred.succeed(childMarked, undefined) : Effect.void)),
+  wait: () => Deferred.await(childMarked),
+});
+
+const result = await Effect.runPromise(
+  runDd4().pipe(Effect.provide(Layer.mergeAll(StoreLive, AuditLive))),
+);
+
+console.log(JSON.stringify({ result, marks }));
+`,
+    "effektive-dd4-runtime-",
+  );
+  assertEquals(JSON.parse(output), {
+    result: {
+      retried: 2,
+      timed: 3,
+      directProvided: 10,
+      blockProvided: 25,
+      scopedSum: 15,
+      allRec: { a: 4, b: 2 },
+      allArr: [5, 3],
+      raced: 6,
+    },
+    marks: [100, 7],
   });
 });

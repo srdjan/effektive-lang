@@ -349,11 +349,11 @@ export service Users { find(): Int }
     "main.eff": `
 imports Config from "./services.eff"
 import { Int, Users } from "./services.eff"
-const live: Layer<Users, never, Config.read> = layer(Users, () => {
+const live: Layer<Users, never, Config.read> = layer(Users, {
   const value = Config.read()
-  ({ find: () => value })
+  { find: () => value }
 })
-export const run = (): Int => provide(live, () => Users.find())
+export const run = (): Int => provide(live, Users.find())
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -370,7 +370,7 @@ Deno.test("a service header preserves diagnostics for an invalid layer key", () 
       "main.eff": `
 imports Users from "./service.eff"
 import { Int } from "./service.eff"
-const live = layer(1, () => ({ find: (): Int => 1 }))
+const live = layer(1, { find: (): Int => 1 })
 `,
     }),
     ["type-mismatch/010", "type-mismatch/010"],
@@ -430,7 +430,7 @@ export service Users { find(): Int }
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 type Job = () => Int with Users.find
-export const make = (): Effect<Int, never, Users.find> => defer(() => Users.find())
+export const make = (): Effect<Int, never, Users.find> => defer(Users.find())
 export const callback = (): () => Int with Users.find => () => Users.find()
 export const aliased = (): Job => () => Users.find()
 export const accept = (job: Effect<Int, never, Users.find>): Int => 1
@@ -511,9 +511,9 @@ export service Allowed {
 `;
   for (
     const body of [
-      `Allowed.publish({ ...input, fresh: defer(() => Users.read()) })`,
+      `Allowed.publish({ ...input, fresh: defer(Users.read()) })`,
       `{
-  const fresh = defer(() => Users.read())
+  const fresh = defer(Users.read())
   Allowed.publish({ inherited: input.inherited, fresh })
 }`,
     ]
@@ -548,7 +548,7 @@ export service Allowed {
   publishPending(input: { pending: Effect<Int, never, Users.read> }): void
   publishList(jobs: Effect<Int, never, Users.read>[]): void
 }
-export const pending: Effect<Int, never, Users.read> = defer(() => Users.read())
+export const pending: Effect<Int, never, Users.read> = defer(Users.read())
 export const replace = (
   previous: Effect<Int, never, Users.read>
 ): Effect<Int, never, Users.read> => pending
@@ -714,7 +714,7 @@ export const forward = (input: { job: Effect<Int, never, Users.read> }): void =>
   Allowed.publish({ job: ${job} })
 `;
   const inherited = source("input.job");
-  const local = source("defer(() => Users.read())");
+  const local = source("defer(Users.read())");
   const program = Program("");
   const initial = program.update({
     set: { ...CONFIG, "services.eff": services, "main.eff": inherited },
@@ -778,7 +778,7 @@ export service Users { read(): Int }
   const body = `
 import { Int } from "./services.eff"
 export const store = (target: Ref<Effect<Int, never, Users.read>>): void =>
-  setRef(target, defer(() => Users.read()))
+  setRef(target, defer(Users.read()))
 `;
   const undeclared = checked({
     "services.eff": services,
@@ -828,7 +828,7 @@ imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const store = (target: Ref<Effect<Int, never, Users.read>>): void => {
-  const job = defer(() => Users.read())
+  const job = defer(Users.read())
   const callbacks = {
     make: (previous: Effect<Int, never, Users.read>): Effect<Int, never, Users.read> => job
   }
@@ -853,7 +853,7 @@ export service Users { read(): Int }
     "main.eff": `
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
-const live: Layer<Users> = layer(Users, () => ({ read: () => 1 }))
+const live: Layer<Users> = layer(Users, { read: () => 1 })
 const ignore = (target: Ref<Effect<Int, never, Users.read>>): void => {}
 const ignoreJob = (job: Effect<Int, never, Users.read>): void => {}
 export const forward = (target: Ref<Effect<Int, never, Users.read>>): void => {
@@ -892,11 +892,11 @@ export const inspect = (target: Ref<Effect<Int, never, Users.read>>): void => {
   const ignored = getRef(target)
 }
 export const store = (target: Ref<Int>): void =>
-  provide(live, () => setRef(target, Users.read()))
+  provide(live, setRef(target, Users.read()))
 export const update = (target: Ref<Int>): void =>
-  provide(live, () => updateRef(target, previous => Users.read()))
+  provide(live, updateRef(target, previous => Users.read()))
 export const storedProvided = (target: Ref<Effect<Int, never, Users.read>>): void =>
-  setRef(target, defer(() => provide(live, () => Users.read())))
+  setRef(target, defer(provide(live, Users.read())))
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -912,12 +912,12 @@ export service Users { read(): Int }
     "main.eff": `
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
-const live: Layer<Users> = layer(Users, () => ({ read: () => 1 }))
+const live: Layer<Users> = layer(Users, { read: () => 1 })
 export const store = (
   target: Ref<{ tag: Int, job: Effect<Int, never, Users.read> }>,
   input: { tag: Int, job: Effect<Int, never, Users.read> }
 ): void =>
-  provide(live, () => setRef(target, { ...input, job: defer(() => Users.read()) }))
+  provide(live, setRef(target, { ...input, job: defer(Users.read()) }))
 `,
   });
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -937,7 +937,7 @@ imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 export const api: { store: (target: Ref<Effect<Int, never, Users.read>>) => void } = {
   store: target => {
-    const payload = { job: defer(() => Users.read()) }
+    const payload = { job: defer(Users.read()) }
     setRef(target, payload.job)
   }
 }
@@ -960,7 +960,7 @@ export service Users { find(): Int }
     "main.eff": `
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
-export const pending: Effect<Int, never, Users.find> = defer(() => Users.find())
+export const pending: Effect<Int, never, Users.find> = defer(Users.find())
 `,
   });
   assertEquals(undeclared.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -976,7 +976,7 @@ export const pending: Effect<Int, never, Users.find> = defer(() => Users.find())
     "main.eff": `
 imports Users from "./services.eff"
 import { Int } from "./services.eff"
-export const pending: Effect<Int, never, Users.find> = defer(() => Users.find())
+export const pending: Effect<Int, never, Users.find> = defer(Users.find())
 `,
   });
   assertEquals(declared.diagnostics, []);
@@ -988,7 +988,7 @@ Deno.test("reserved scope capabilities do not need a service header", () => {
       `export type Int = int\nexport service Users { find(): Int }\n`,
     "main.eff": `
 imports Users from "./service.eff"
-export const spawn = (): void => forkScoped(defer(() => 1))
+export const spawn = (): void => forkScoped(1)
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -1003,7 +1003,7 @@ imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 export const mixed = (): Effect<Int, never, Users.find> with Allowed.read => {
   Users.find()
-  defer(() => Users.find())
+  defer(Users.find())
 }
 `;
   const project = checked({
@@ -1141,7 +1141,7 @@ export service Allowed {
   publishListOption(jobs: Option<Effect<Int, never, Users.read>[]>): void
   publishMaybeRecord(input: { maybe: Option<Effect<Int, never, Users.read>> }): void
 }
-export const pending: Effect<Int, never, Users.read> = defer(() => Users.read())
+export const pending: Effect<Int, never, Users.read> = defer(Users.read())
 export const makeJob = (): Effect<Int, never, Users.read> => pending
 export const replaceAcc = (
   previous: Effect<Int, never, Users.read>,
@@ -1167,7 +1167,7 @@ function provenanceCodes(main: string, extra: Files = {}): string[] {
 Deno.test("record spread name collision does not bypass service bounds", () => {
   const bypassed = [
     `export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void => {
-  const updated = { ...job, job: defer(() => Users.read()) }
+  const updated = { ...job, job: defer(Users.read()) }
   Allowed.publish(updated.job)
 }`,
     `export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void => {
@@ -1180,11 +1180,11 @@ Deno.test("record spread name collision does not bypass service bounds", () => {
   b: { b: Effect<Int, never, Users.read>, other: Int }
 }): void => {
   const b = a.b
-  const updated = { ...a, a: { ...b, b: defer(() => Users.read()) } }
+  const updated = { ...a, a: { ...b, b: defer(Users.read()) } }
   Allowed.publish(updated.a.b)
 }`,
     `export const run = (base: { job: Effect<Int, never, Users.read>, other: Int }): void => {
-  const job = defer(() => Users.read())
+  const job = defer(Users.read())
   const updated = { ...base, job }
   Allowed.publish(updated.job)
 }`,
@@ -1211,7 +1211,7 @@ export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): v
   Allowed.publish(kept)
 }
 export const overrideLocal = (input: { job: Effect<Int, never, Users.read>, other: Int }): void => {
-  const local = { job: defer(() => Users.read()), other: 1 }
+  const local = { job: defer(Users.read()), other: 1 }
   const updated = { ...local, job: input.job }
   Allowed.publish(updated.job)
 }
@@ -1241,41 +1241,41 @@ export const publishJob = (job: Effect<Int, never, Users.read>): void => Allowed
   };
   const cases = [
     `export const run = (): void => {
-  const _ = map([defer(() => Users.read())], (j) => Allowed.publish(j))
+  const _ = map([defer(Users.read())], (j) => Allowed.publish(j))
 }`,
     `export const run = (): void => {
-  const _ = [defer(() => Users.read())] |> map((j) => Allowed.publish(j))
+  const _ = [defer(Users.read())] |> map((j) => Allowed.publish(j))
 }`,
     `export const run = (): void => {
-  const _ = map([defer(() => Users.read())], publishJob)
+  const _ = map([defer(Users.read())], publishJob)
 }`,
     `export const run = (): void => {
-  const _ = filter([defer(() => Users.read())], (j) => { Allowed.publish(j); true })
+  const _ = filter([defer(Users.read())], (j) => { Allowed.publish(j); true })
 }`,
     `export const run = (): void => {
-  const _ = map([defer(() => Users.read())], (j) => Allowed.publish(j), { concurrency: 1 })
+  const _ = map([defer(Users.read())], (j) => Allowed.publish(j), { concurrency: 1 })
 }`,
     `const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const run = (): void => {
-  const _ = sort([defer(() => Users.read())], (j) => { accept(j); 1 })
+  const _ = sort([defer(Users.read())], (j) => { accept(j); 1 })
 }`,
     `export const run = (): void => {
-  const _ = fold([defer(() => Users.read())], 0, (acc, j) => { Allowed.publish(j); acc + 1 })
+  const _ = fold([defer(Users.read())], 0, (acc, j) => { Allowed.publish(j); acc + 1 })
 }`,
     `export const run = (): void => {
-  const _ = fold([1], defer(() => Users.read()), (acc, _x) => { Allowed.publish(acc); acc })
+  const _ = fold([1], defer(Users.read()), (acc, _x) => { Allowed.publish(acc); acc })
 }`,
     `export const run = (xs: Int[], input: Effect<Int, never, Users.read>): void => {
   const _ = fold(xs, input, (acc, _x) => {
     Allowed.publish(acc)
-    defer(() => Users.read())
+    defer(Users.read())
   })
 }`,
     `export const run = (xs: Int[], input: Effect<Int, never, Users.read>): void => {
   const _ = fold(xs, input, replaceAcc)
 }`,
     `export const run = (xs: Int[]): void => {
-  const jobs = map(xs, (_x) => defer(() => Users.read()))
+  const jobs = map(xs, (_x) => defer(Users.read()))
   const _ = map(jobs, (j) => Allowed.publish(j))
 }`,
   ];
@@ -1329,7 +1329,7 @@ Deno.test("stream, ref, and repeat builtins enforce service bounds on local valu
   const cases = [
     `export const run = (): void => {
   const _ = unfold(
-    defer(() => Users.read()),
+    defer(Users.read()),
     (state): Option<[Int, Effect<Int, never, Users.read>]> => {
       Allowed.publish(state)
       None
@@ -1341,33 +1341,33 @@ Deno.test("stream, ref, and repeat builtins enforce service bounds on local valu
     input,
     (state): Option<[Int, Effect<Int, never, Users.read>]> => {
       Allowed.publish(state)
-      if (cond) { Some([1, defer(() => Users.read())]) } else { None }
+      if (cond) { Some([1, defer(Users.read())]) } else { None }
     }
   )
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = map(xs, (_x) => defer(() => Users.read()))
+  const jobs = map(xs, (_x) => defer(Users.read()))
   const _ = map(jobs, (j) => Allowed.publish(j))
 }`,
     `const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const run = (xs: Stream<Int>): void => {
-  const jobs = map(xs, (_x) => defer(() => Users.read()))
+  const jobs = map(xs, (_x) => defer(Users.read()))
   const _ = map(jobs, (j) => accept(j))
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = map(xs, (_x) => defer(() => Users.read()))
+  const jobs = map(xs, (_x) => defer(Users.read()))
   runStream(jobs, sinkForEach((j) => Allowed.publish(j)))
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = map(xs, (_x) => defer(() => Users.read()))
+  const jobs = map(xs, (_x) => defer(Users.read()))
   const _ = transduceStream(jobs, sinkForEach((j) => Allowed.publish(j)))
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = bufferStream(map(xs, (_x) => defer(() => Users.read())), { capacity: 2 })
+  const jobs = bufferStream(map(xs, (_x) => defer(Users.read())), { capacity: 2 })
   runStream(jobs, sinkForEach((j) => Allowed.publish(j)))
 }`,
     `export const run = (): void => {
-  const r = makeRef(defer(() => Users.read()))
+  const r = makeRef(defer(Users.read()))
   updateRef(r, (j) => {
     Allowed.publish(j)
     j
@@ -1375,7 +1375,7 @@ export const run = (xs: Stream<Int>): void => {
 }`,
     `export const run = (): void => {
   const _ = repeat(
-    () => defer(() => Users.read()),
+    defer(Users.read()),
     { while: (j) => { Allowed.publish(j); false } }
   )
 }`,
@@ -1397,7 +1397,7 @@ Deno.test("stream, ref, and repeat builtins keep inputs and provided streams exe
   const found = provenanceCodes(`
 imports Allowed from "./services.eff"
 import { Flag, Int, Users } from "./services.eff"
-const live: Layer<Users> = layer(Users, () => ({ read: () => 1 }))
+const live: Layer<Users> = layer(Users, { read: () => 1 })
 const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const forwardStreams = (
   jobs: Stream<Effect<Int, never, Users.read>>,
@@ -1423,12 +1423,12 @@ export const forwardRefAndRepeat = (input: Effect<Int, never, Users.read>): void
     Allowed.publish(j)
     j
   })
-  const _ = repeat(() => input, { while: (j) => { Allowed.publish(j); false } })
+  const _ = repeat(input, { while: (j) => { Allowed.publish(j); false } })
 }
 export const runProvided = (): Int => {
   const s = unfold(0, (n): Option<[Int, Int]> => if (n < 1) { Some([Users.read(), n + 1]) } else { None })
-  provide(live, () => runStream(s, sinkForEach((_n) => {})))
-  provide(live, () => repeat(() => Users.read(), { until: (n) => n > 0 }))
+  provide(live, runStream(s, sinkForEach((_n) => {})))
+  provide(live, repeat(Users.read(), { until: (n) => n > 0 }))
 }
 `);
   assertEquals(found, []);
@@ -1455,12 +1455,12 @@ export const forward = (job: Effect<Int, never, Users.read>): void => {
   assertEquals(allowed, []);
 
   const rejected = [
-    `export const run = (): void => Allowed.publishOption(Some(defer(() => Users.read())))`,
-    `export const run = (): void => Allowed.publishOption(defer(() => Users.read()) |> Some)`,
+    `export const run = (): void => Allowed.publishOption(Some(defer(Users.read())))`,
+    `export const run = (): void => Allowed.publishOption(defer(Users.read()) |> Some)`,
     `export const run = (job: Effect<Int, never, Users.read>): void =>
-  Allowed.publishPairOption(Some({ inherited: job, fresh: defer(() => Users.read()) }))`,
+  Allowed.publishPairOption(Some({ inherited: job, fresh: defer(Users.read()) }))`,
     `export const run = (job: Effect<Int, never, Users.read>): void =>
-  Allowed.publishListOption(Some([job, defer(() => Users.read())]))`,
+  Allowed.publishListOption(Some([job, defer(Users.read())]))`,
   ];
   for (const decl of rejected) {
     assertEquals(

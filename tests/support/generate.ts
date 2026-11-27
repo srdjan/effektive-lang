@@ -210,7 +210,7 @@ const TEMPLATES: readonly Template[] = [
     `export const charge${n} = (item: Item): Item
   fails Declined
   with Gate.charge => {
-  retry(() => Gate.charge(item.qty), { times: ${pick(rng, 1, 4)} })
+  retry(Gate.charge(item.qty), { times: ${pick(rng, 1, 4)} })
   item
 }`,
   ],
@@ -258,14 +258,14 @@ const TEMPLATES: readonly Template[] = [
   ({ n, names }) => [
     `export const run${n} = (raw: Text): Text
   fails NotFound =>
-  provide(StoreLive, () => ${names.get}(Id(raw)).name)`,
+  provide(StoreLive, ${names.get}(Id(raw)).name)`,
   ],
   // provide with a second provider.
   ({ n, rng }) => [
     `export const pay${n} = (item: Item): Item
   fails Declined =>
-  provide(GateLive, () => {
-    retry(() => Gate.charge(item.qty), { times: ${pick(rng, 1, 3)} })
+  provide(GateLive, {
+    retry(Gate.charge(item.qty), { times: ${pick(rng, 1, 3)} })
     item
   })`,
   ],
@@ -416,7 +416,7 @@ import { get${last}, link${moduleCount - 1} } from "./${last}.eff"
 
 export const main = (raw: Text): Text
   fails NotFound =>
-  provide(StoreLive, () => get${last}(Id(raw)).name)
+  provide(StoreLive, get${last}(Id(raw)).name)
 
 export const total = (n: Int): Int => link${moduleCount - 1}(n)
 `,
@@ -488,17 +488,15 @@ export function applyInterfaceEdit(text: string): string {
 
 /**
  * A mode flip edit: toggles the body of `flip` between `n + 1` and
- * `retry(() => n + 1, { times: 1 })`. Both forms check with no diagnostic. The
+ * `retry(n + 1, { times: 1 })`. Both forms check with no diagnostic. The
  * second has the mode `effect`, so each call changes the mode map and, because
  * the interface payload holds the mode, the interface hash of the module.
  */
 export function applyModeFlipEdit(text: string): string {
   return text.replace(
-    /(export const flip = \(n: Int\): Int => )(n \+ 1|retry\(\(\) => n \+ 1, \{ times: 1 \}\))/,
+    /(export const flip = \(n: Int\): Int => )(n \+ 1|retry\(n \+ 1, \{ times: 1 \}\))/,
     (_match, head: string, body: string) =>
-      `${head}${
-        body === "n + 1" ? "retry(() => n + 1, { times: 1 })" : "n + 1"
-      }`,
+      `${head}${body === "n + 1" ? "retry(n + 1, { times: 1 })" : "n + 1"}`,
   );
 }
 

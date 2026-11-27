@@ -95,22 +95,11 @@ const ROWS: readonly SiteRow[] = [
   },
   {
     builtin: "retry",
-    change: "replace the job function with an int",
-    valid:
-      `${STOP_JOBS}const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { times: 3 })\n`,
-    invalid:
-      `${STOP_JOBS}const run = (): Int fails Stop with Jobs.next => retry(1, { times: 3 })\n`,
-    code: "type-mismatch/010",
-    fragment:
-      "`retry` needs a function that takes no arguments, but the job has type",
-  },
-  {
-    builtin: "retry",
     change: "give the schedule an error type that the job does not fail with",
     valid:
-      `${STOP_JOBS}const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })\n`,
+      `${STOP_JOBS}const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })\n`,
     invalid:
-      `${STOP_JOBS}error Other = {}\nconst policy: RetrySchedule<Other> = retrySchedule((error: Other, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })\n`,
+      `${STOP_JOBS}error Other = {}\nconst policy: RetrySchedule<Other> = retrySchedule((error: Other, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })\n`,
     code: "type-mismatch/003",
     fragment: "the retry schedule does not accept",
   },
@@ -157,18 +146,17 @@ const ROWS: readonly SiteRow[] = [
   // ---- scopes
   {
     builtin: "scoped",
-    change: "replace the job with an int",
-    valid: `${INT}const a = (): Int => scoped(defer(() => 1))\n`,
-    invalid: `${INT}const a = (): Int => scoped(1)\n`,
+    change: "pipe a non-Effect value into scoped",
+    valid: `${INT}const a = (): Int => defer(1) |> scoped\n`,
+    invalid: `${INT}const a = (): Int => 1 |> scoped\n`,
     code: "type-mismatch/010",
     fragment: "`scoped` needs an Effect value",
   },
   {
     builtin: "forkScoped",
-    change: "replace the job with an int",
-    valid:
-      `${INT}const a = (): void => scoped(defer(() => forkScoped(defer(() => 1))))\n`,
-    invalid: `${INT}const a = (): void => scoped(forkScoped(1))\n`,
+    change: "pipe a non-Effect value into forkScoped",
+    valid: `${INT}const a = (): void => scoped(defer(1) |> forkScoped)\n`,
+    invalid: `${INT}const a = (): void => scoped(1 |> forkScoped)\n`,
     code: "type-mismatch/010",
     fragment: "`forkScoped` needs an Effect value",
   },
@@ -211,43 +199,33 @@ const ROWS: readonly SiteRow[] = [
   {
     builtin: "layer",
     change: "replace the service name with an int",
-    valid: `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1 }))\n`,
-    invalid: `${LAYER_SERVICE}const a = layer(1, () => ({ one: () => 1 }))\n`,
+    valid: `${LAYER_SERVICE}const a = layer(First, { one: () => 1 })\n`,
+    invalid: `${LAYER_SERVICE}const a = layer(1, { one: () => 1 })\n`,
     code: "type-mismatch/010",
     fragment: "`layer` needs a declared service name",
   },
   {
     builtin: "layer",
-    change: "pass the acquisition as a named function",
-    valid: `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1 }))\n`,
-    invalid:
-      `${LAYER_SERVICE}const make = () => ({ one: () => 1 })\nconst a = layer(First, make)\n`,
-    code: "type-mismatch/010",
-    fragment: "`layer` needs an inline acquisition callback",
-  },
-  {
-    builtin: "layer",
     change: "add a method that the service does not declare",
-    valid: `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1 }))\n`,
+    valid: `${LAYER_SERVICE}const a = layer(First, { one: () => 1 })\n`,
     invalid:
-      `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1, two: () => 2 }))\n`,
+      `${LAYER_SERVICE}const a = layer(First, { one: () => 1, two: () => 2 })\n`,
     code: "type-mismatch/005",
     fragment: "has no field `two`",
   },
   {
     builtin: "layer",
     change: "return a text from a method that returns an int",
-    valid: `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1 }))\n`,
-    invalid:
-      `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => "x" }))\n`,
+    valid: `${LAYER_SERVICE}const a = layer(First, { one: () => 1 })\n`,
+    invalid: `${LAYER_SERVICE}const a = layer(First, { one: () => "x" })\n`,
     code: "type-mismatch/003",
     fragment: "the field `one` has type",
   },
   {
     builtin: "layer",
     change: "return an int instead of a method record",
-    valid: `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1 }))\n`,
-    invalid: `${LAYER_SERVICE}const a = layer(First, () => 1)\n`,
+    valid: `${LAYER_SERVICE}const a = layer(First, { one: () => 1 })\n`,
+    invalid: `${LAYER_SERVICE}const a = layer(First, 1)\n`,
     code: "type-mismatch/010",
     fragment: "`layer` acquisition must return a service method record",
   },
@@ -255,18 +233,18 @@ const ROWS: readonly SiteRow[] = [
     builtin: "layer",
     change:
       "return a record variable with a method that the service does not declare",
-    valid: `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1 }))\n`,
+    valid: `${LAYER_SERVICE}const a = layer(First, { one: () => 1 })\n`,
     invalid:
-      `${LAYER_SERVICE}const r = { one: () => 1, two: () => 2 }\nconst a = layer(First, () => r)\n`,
+      `${LAYER_SERVICE}const r = { one: () => 1, two: () => 2 }\nconst a = layer(First, r)\n`,
     code: "type-mismatch/010",
     fragment: "`layer` must implement exactly the service methods",
   },
   {
     builtin: "layer",
     change: "call the service method that the layer provides",
-    valid: `${LAYER_SERVICE}const a = layer(First, () => ({ one: () => 1 }))\n`,
+    valid: `${LAYER_SERVICE}const a = layer(First, { one: () => 1 })\n`,
     invalid:
-      `${LAYER_SERVICE}const a = layer(First, () => { First.one(); ({ one: () => 1 }) })\n`,
+      `${LAYER_SERVICE}const a = layer(First, { First.one(); { one: () => 1 } })\n`,
     code: "type-mismatch/010",
     fragment: "`layer` acquisition cannot require a method it provides",
   },
@@ -274,9 +252,9 @@ const ROWS: readonly SiteRow[] = [
     builtin: "mergeLayers",
     change: "replace the second layer with an int",
     valid:
-      `${LAYER_SERVICE}service Second { two(): Int }\nconst first = layer(First, () => ({ one: () => 1 }))\nconst second = layer(Second, () => ({ two: () => 2 }))\nconst both = mergeLayers(first, second)\n`,
+      `${LAYER_SERVICE}service Second { two(): Int }\nconst first = layer(First, { one: () => 1 })\nconst second = layer(Second, { two: () => 2 })\nconst both = mergeLayers(first, second)\n`,
     invalid:
-      `${LAYER_SERVICE}const first = layer(First, () => ({ one: () => 1 }))\nconst both = mergeLayers(first, 2)\n`,
+      `${LAYER_SERVICE}const first = layer(First, { one: () => 1 })\nconst both = mergeLayers(first, 2)\n`,
     code: "type-mismatch/010",
     fragment: "`mergeLayers` needs Layer values",
   },
@@ -284,9 +262,9 @@ const ROWS: readonly SiteRow[] = [
     builtin: "mergeLayers",
     change: "merge a layer with itself",
     valid:
-      `${LAYER_SERVICE}service Second { two(): Int }\nconst first = layer(First, () => ({ one: () => 1 }))\nconst second = layer(Second, () => ({ two: () => 2 }))\nconst both = mergeLayers(first, second)\n`,
+      `${LAYER_SERVICE}service Second { two(): Int }\nconst first = layer(First, { one: () => 1 })\nconst second = layer(Second, { two: () => 2 })\nconst both = mergeLayers(first, second)\n`,
     invalid:
-      `${LAYER_SERVICE}const first = layer(First, () => ({ one: () => 1 }))\nconst both = mergeLayers(first, first)\n`,
+      `${LAYER_SERVICE}const first = layer(First, { one: () => 1 })\nconst both = mergeLayers(first, first)\n`,
     code: "type-mismatch/010",
     fragment: "`mergeLayers` cannot provide one service twice",
   },
@@ -338,18 +316,9 @@ const ROWS: readonly SiteRow[] = [
   },
   {
     builtin: "race",
-    change: "replace the first job with an int",
-    valid: `${INT}const probe = () => race(defer(() => 1), defer(() => 2))\n`,
-    invalid: `${INT}const probe = () => race(1, defer(() => 2))\n`,
-    code: "type-mismatch/010",
-    fragment: "`race` needs two Effect values",
-  },
-  {
-    builtin: "race",
     change: "make the second job return a text",
-    valid: `${INT}const probe = () => race(defer(() => 1), defer(() => 2))\n`,
-    invalid:
-      `${INT}const probe = () => race(defer(() => 1), defer(() => "a"))\n`,
+    valid: `${INT}const probe = () => race(1, 2)\n`,
+    invalid: `${INT}const probe = () => race(1, "a")\n`,
     code: "type-mismatch/010",
     fragment: "`race` needs compatible success types",
   },
@@ -383,8 +352,7 @@ const ROWS: readonly SiteRow[] = [
   {
     builtin: "all",
     change: "replace the collection with an int",
-    valid:
-      `${INT}const probe = () => all({ a: defer(() => 1), b: defer(() => 2) })\n`,
+    valid: `${INT}const probe = () => all({ a: 1, b: 2 })\n`,
     invalid: `${INT}const probe = () => all(1)\n`,
     code: "type-mismatch/010",
     fragment: "`all` needs a tuple, record, or array of Effect values",

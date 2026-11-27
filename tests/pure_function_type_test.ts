@@ -88,8 +88,8 @@ export const bad = (): Int with Clock.now => apply(effectful)
     "main.eff": `
 type Int = int
 service Clock { now(): Int }
-const clock = layer(Clock, () => ({ now: () => 1 }))
-const effectful = (): Int => provide(clock, () => Clock.now())
+const clock = layer(Clock, { now: () => 1 })
+const effectful = (): Int => provide(clock, Clock.now())
 const apply = (callback: pure () => Int): Int => callback()
 export const bad = (): Int => apply(effectful)
 `,
@@ -101,7 +101,7 @@ export const bad = (): Int => apply(effectful)
   const binding = checked({
     "main.eff": `
 type Int = int
-export const bad: pure () => Int = (): Int => run(defer(() => 1))
+export const bad: pure () => Int = (): Int => run(defer(1))
 `,
   }, ["main.eff"]);
   assertEquals(binding.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -128,9 +128,9 @@ Deno.test("run and provide stay effectful while constructing defer stays pure", 
     "main.eff": `
 type Int = int
 service Clock { now(): Int }
-const clock = layer(Clock, () => ({ now: () => 1 }))
-export const ran = (): Int => run(defer(() => 1))
-export const provided = (): Int => provide(clock, () => Clock.now())
+const clock = layer(Clock, { now: () => 1 })
+export const ran = (): Int => run(defer(1))
+export const provided = (): Int => provide(clock, Clock.now())
 `,
   }, ["main.eff"]);
   assertEquals(project.diagnostics, []);

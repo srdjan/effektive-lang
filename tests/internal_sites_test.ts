@@ -429,7 +429,7 @@ const HOST_FILES = {
   "host/p.effi": 'import { S } from "../s.eff"\nexport provider L provides S\n',
   "s.eff": "export service S { f(): Int }\ntype Int = int\n",
   "m.eff":
-    'import { L } from "host:p"\nexport const g = (): Int => provide(L, () => 1)\ntype Int = int\n',
+    'import { L } from "host:p"\nexport const g = (): Int => provide(L, 1)\ntype Int = int\n',
 };
 
 function hostProject() {
@@ -556,8 +556,8 @@ Deno.test("a recursive type with a function field gives an internal emission err
 const LAYER_SOURCE = `type Int = int
 service Calc { inc(n: Int): Int }
 const pureInc = (n: Int): Int => n + 1
-const live = layer(Calc, () => ({ inc: pureInc }))
-export const run = (): Int => provide(live, () => Calc.inc(1))
+const live = layer(Calc, { inc: pureInc })
+export const run = (): Int => provide(live, Calc.inc(1))
 `;
 
 const LAYER_FAILURE = "a source layer needs a checked service implementation";

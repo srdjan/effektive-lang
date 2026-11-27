@@ -25,7 +25,7 @@ const diagnosticsOf = (source: string): string[] =>
 const POLICY =
   "(e: Stop, attempt: Int): Option<Duration> => if (attempt < 3) { Some(100ms) } else { None }";
 
-const RETRY = "retry(() => Jobs.next(), ";
+const RETRY = "retry(Jobs.next(), ";
 const SIG = "(): Int fails Stop with Jobs.next";
 
 function retryWith(options: string, signature = SIG): string[] {

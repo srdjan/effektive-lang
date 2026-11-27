@@ -102,10 +102,10 @@ export service Store {
   save(value: Int, label: Text): Text
   size(): Int
 }
-export const storeLive: Layer<Store> = layer(Store, () => ({
+export const storeLive: Layer<Store> = layer(Store, {
   save: (value, label) => label,
   size: () => 1
-}))
+})
 `,
     },
     entries: ["main.eff"],

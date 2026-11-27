@@ -229,16 +229,16 @@ export service B { b(): Int fails E1 }
 export service C { c(): Int }
 export service D { d(): Int fails E2 }
 
-export const la: Layer<A> = layer(A, () => ({ a: () => 1 }))
-export const lb: Layer<B> = layer(B, () => ({ b: () => 2 }))
-export const lc: Layer<C, never, A.a> = layer(C, () => ({ c: () => A.a() + 3 }))
-export const ld: Layer<D> = layer(D, () => ({ d: () => 4 }))
+export const la: Layer<A> = layer(A, { a: () => 1 })
+export const lb: Layer<B> = layer(B, { b: () => 2 })
+export const lc: Layer<C, never, A.a> = layer(C, { c: () => A.a() + 3 })
+export const ld: Layer<D> = layer(D, { d: () => 4 })
 
 export const three: Layer<A | B | C, never, A.a> = mergeLayers(la, lb, lc)
 export const four: Layer<A | B | C | D, never, A.a> = mergeLayers(la, lb, lc, ld)
 export const useThree = (): Int fails E1 with A.a | B.b | C.c => A.a() + B.b() + C.c()
 export const runAll = (): Int fails E1 | E2 with A.a =>
-  provide(four, () => A.a() + B.b() + C.c() + D.d())
+  provide(four, A.a() + B.b() + C.c() + D.d())
 `,
   });
 
@@ -249,8 +249,8 @@ export const runAll = (): Int fails E1 | E2 with A.a =>
 export type Int = int
 export service A { a(): Int }
 export service B { b(): Int }
-export const la: Layer<A> = layer(A, () => ({ a: () => 1 }))
-export const lb: Layer<B> = layer(B, () => ({ b: () => 2 }))
+export const la: Layer<A> = layer(A, { a: () => 1 })
+export const lb: Layer<B> = layer(B, { b: () => 2 })
 const bad = mergeLayers(la, lb, la)
 `,
   });
@@ -267,8 +267,8 @@ const bad = mergeLayers(la, lb, la)
 export type Int = int
 export service A { a(): Int }
 export service B { b(): Int }
-export const la: Layer<A> = layer(A, () => ({ a: () => 1 }))
-export const lb: Layer<B> = layer(B, () => ({ b: () => 2 }))
+export const la: Layer<A> = layer(A, { a: () => 1 })
+export const lb: Layer<B> = layer(B, { b: () => 2 })
 const bad = mergeLayers(la, lb, 42)
 `,
   });
@@ -316,5 +316,157 @@ const b = (s: Stream<Int>) => mapEffect(s, (n: Int) => n + 1)
     retired.diagnostics.map((d) => d.code),
     ["unknown-name/001", "unknown-name/001"],
     JSON.stringify(retired.diagnostics),
+  );
+});
+
+Deno.test("DD4: thunkless always-deferred builtins, primary blocks, and implicit suspension in concurrency builtins", () => {
+  validateOk({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export type Text = string
+export error Boom = {}
+export service Store {
+  readonly read(): Int fails Boom
+  idempotent write(n: Int): Int
+}
+export service Audit {
+  record(n: Int): void
+}
+
+type ReadEff = Effect<Int, Boom, Store.read>
+
+const sched: RetrySchedule<Boom> = retrySchedule((_e: Boom, attempt: Int): Option<Duration> =>
+  if (attempt < 2) { Some(0ms) } else { None })
+
+export const storeDirect: Layer<Store> = layer(Store, {
+  read: () => 10,
+  write: n => n + 1,
+})
+
+export const storeBlock: Layer<Store, never, Audit.record> = layer(Store, {
+  const base = 5
+  Audit.record(base)
+  {
+    read: () => base,
+    write: n => n + base,
+  }
+})
+
+export const deferred: ReadEff = defer(Store.read())
+export const retriedTimes = (): Int fails Boom with Store.read => retry(Store.read(), { times: 2 })
+export const retriedSched = (): Int fails Boom with Store.read => retry(Store.read(), { schedule: sched })
+export const timed = (): Int fails TimeoutError | Boom with Store.read => timeout(Store.read(), 100ms)
+export const repeated = (): Int fails Boom with Store.read => repeat(Store.read(), { times: 2 })
+export const masked = (): Int fails Boom with Store.read => uninterruptible(Store.read())
+export const provided = (): Int fails Boom => provide(storeDirect, Store.read())
+
+export const blockExpr = (): Int => {
+  const x = {
+    const a = 2
+    const b = 3
+    a + b
+  }
+  x * 2
+}
+
+export const scopedDirect = (): Int with Audit.record => scoped({
+  forkScoped(Audit.record(1))
+  42
+})
+
+export const scopedPiped = (): Int => defer(7) |> scoped
+export const forkPiped = (): void => scoped(defer(log("piped")) |> forkScoped)
+
+export const allInline = (): {
+  arr: Int[],
+  tup: [Int, Text],
+  rec: { a: Int, b: Text },
+  shorthand: { a: Int, c: Int },
+} fails Boom with Store.read => {
+  const a = 1
+  const c = 2
+  {
+    arr: all([Store.read(), 3]),
+    tup: all([Store.read(), "ok"]),
+    rec: all({ a: Store.read(), b: "yes" }),
+    shorthand: all({ a, c }),
+  }
+}
+
+export const raceDirectTwo = (): Int fails Boom with Store.read => race(Store.read(), 9)
+export const raceDirectArr = (): Int fails Boom with Store.read => race([Store.read(), 9])
+export const raceDeferred = (): Effect<Int, Boom, Store.read> => defer(race(Store.read(), 9))
+export const raceAlias = (eff: ReadEff): Int fails Boom with Store.read => race(eff, 11)
+`,
+  });
+});
+
+Deno.test("DD4: rejects duplicate record keys in all, handle/resource escapes across suspended args, and piped direct-only calls", () => {
+  const dup = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+const bad = () => all({ a: 1, a: 2 })
+`,
+  });
+  assertEquals(
+    dup.diagnostics.map((d) => d.code),
+    ["type-mismatch/005"],
+    JSON.stringify(dup.diagnostics),
+  );
+
+  // Borrowed handles and `using` operation records cannot escape into implicitly suspended slots.
+  const hostFiles = {
+    "effektive.json": JSON.stringify({
+      host: { files: { interface: "./host.effi", module: "./files.ts" } },
+    }),
+    "host.effi": `
+export opaque type Handle
+export service Files {
+  open(): Handle
+  use(borrow h: Handle): int
+  close(borrow h: Handle): void
+}
+`,
+    "m.eff": `
+import { Handle, Files } from "host:files"
+
+export const badBorrowDefer = (borrow h: Handle) => defer(Files.use(h))
+export const badBorrowAll = (borrow h: Handle) => all({ a: Files.use(h) })
+export const badBorrowScoped = (borrow h: Handle) => scoped(forkScoped(Files.use(h)))
+export const badUsingDefer = () => using (h = Files.open()) { defer(Files.use(h)) } finally { Files.close(h) }
+export const badUsingShorthandAll = () => using (h = Files.open()) { all({ h }) } finally { Files.close(h) }
+export const badUsingRace = () => using (h = Files.open()) { scoped(forkScoped(race(Files.use(h), 1))) } finally { Files.close(h) }
+`,
+  };
+  const escapeDiags = check(hostFiles);
+  assertEquals(
+    escapeDiags.diagnostics.filter((d) => d.code === "type-mismatch/010")
+      .length >= 6,
+    true,
+    JSON.stringify(escapeDiags.diagnostics),
+  );
+
+  // Pipeline rejection on direct-only builtins
+  const piped = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+service S { read(): int }
+export const d = () => 1 |> defer
+export const r = () => 1 |> retry({ times: 1 })
+export const t = () => 1 |> timeout(5ms)
+export const p = () => 1 |> repeat({ times: 1 })
+export const u = () => 1 |> uninterruptible
+export const l = () => S |> layer({ read: () => 1 })
+export const c = () => 1 |> race(2)
+`,
+  });
+  assertEquals(
+    piped.diagnostics.filter((d) =>
+      d.code === "type-mismatch/010" &&
+      d.message.includes("requires direct call syntax")
+    ).length,
+    7,
+    JSON.stringify(piped.diagnostics),
   );
 });

@@ -113,7 +113,8 @@ export type NodeFact =
   | { readonly kind: "random-int" }
   | { readonly kind: "uninterruptible" }
   | { readonly kind: "run" }
-  | { readonly kind: "scoped" | "fork-scoped" }
+  | { readonly kind: "scoped" }
+  | { readonly kind: "fork-scoped" }
   | { readonly kind: "unfold" }
   | {
     readonly kind: "map-effect";
@@ -125,7 +126,8 @@ export type NodeFact =
   | { readonly kind: "transduce-stream" }
   | { readonly kind: "run-stream" }
   | { readonly kind: "buffer-stream"; readonly capacity: number | undefined }
-  | { readonly kind: "race" | "race-all" }
+  | { readonly kind: "race" }
+  | { readonly kind: "race-all" }
   | { readonly kind: "make-ref" | "get-ref" | "set-ref" | "update-ref" }
   | { readonly kind: "layer"; readonly service: ServiceId | undefined }
   | { readonly kind: "merge-layers" }

@@ -456,7 +456,7 @@ type Box = { count: Int }
 error Failed = { count: Int }
 type Boxed = Box | Failed
 type Jobs = [Effect<Int>, Effect<Int>]
-const jobs: Jobs = [defer(() => 1), defer(() => 2)]
+const jobs: Jobs = [defer(1), defer(2)]
 const doubled = (xs: Int[]): Int[] => map(xs, (n) => n + 1)
 const kept = (xs: Int[]): Int[] => filter(xs, (n) => n > 1)
 const both = (): [Int, Int] => all(jobs)

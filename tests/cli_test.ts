@@ -367,12 +367,12 @@ Deno.test("a file that cannot be written gives a note and exit 1", async () => {
 
 // ------------------------------------------------------------------ build
 
-Deno.test("build accepts a retry pipeline with an effectful left value", async () => {
+Deno.test("build accepts a run pipeline with an effectful left value", async () => {
   const files = {
     [`${ROOT}/effektive.json`]: "{}",
     [`${ROOT}/m.eff`]: [
-      "service S { mk(): () => Int }",
-      "export const f = (): Int with S.mk => S.mk() |> retry({ times: 2 })",
+      "service S { mk(): Effect<Int> }",
+      "export const f = (): Int with S.mk => S.mk() |> run",
       "",
       "type Int = int",
       "",
@@ -464,7 +464,7 @@ Deno.test("build --tsc prints a host-boundary diagnostic at the import and a hos
 
 Deno.test("build --tsc prints a source error at the .eff position and a generated error at the generated position", async () => {
   // Line 11, column 39 of main.ts is the call `displayName("u1")`.
-  // It comes from line 6, column 28 of main.eff.
+  // It comes from line 6, column 22 of main.eff.
   const output = [
     "TS2322 [ERROR]: Type 'a' is not assignable to type 'b'.",
     '  displayName("u1")',
@@ -489,7 +489,7 @@ Deno.test("build --tsc prints a source error at the .eff position and a generate
   );
   assertEquals(r.code, 1);
   assertEquals(r.stdout.trim().split("\n"), [
-    "main.eff:6:28: error TS2322: Type 'a' is not assignable to type 'b'.",
+    "main.eff:6:22: error TS2322: Type 'a' is not assignable to type 'b'.",
     "main.ts:1:1: error TS2304: Cannot find name 'q'.",
   ]);
 });

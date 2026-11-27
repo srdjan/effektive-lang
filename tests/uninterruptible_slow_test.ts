@@ -9,29 +9,25 @@ const SOURCE = `type Int = int
 type Name = string
 export service Log { seen(name: Name): void }
 export const guarded = (): Int fails TimeoutError with Log.seen =>
-  timeout(() => uninterruptible(() => { sleep(40ms)
+  timeout(uninterruptible({ sleep(40ms)
  Log.seen("done")
  1 }), 10ms)
-export const piped = (): Int fails TimeoutError with Log.seen =>
-  timeout(() => (() => { sleep(40ms)
- Log.seen("done")
- 1 }) |> uninterruptible(), 10ms)
 export const open = (): Int fails TimeoutError with Log.seen =>
-  timeout(() => { sleep(40ms)
+  timeout({ sleep(40ms)
  Log.seen("done")
  1 }, 10ms)
 export const raced = (): Int with Log.seen =>
-  run(race(
-    defer(() => uninterruptible(() => { sleep(40ms)
+  race(
+    uninterruptible({ sleep(40ms)
  Log.seen("loser-done")
- 1 })),
-    defer(() => { sleep(5ms)
- 2 })
-  ))
+ 1 }),
+    { sleep(5ms)
+ 2 }
+  )
 `;
 
 const PRELUDE = `import { Effect, Layer } from "effect";
-import { Log, guarded, piped, open, raced } from "./main.ts";
+import { Log, guarded, open, raced } from "./main.ts";
 const events: string[] = [];
 const Live = Layer.succeed(Log)({
   seen: (name) => Effect.sync(() => { events.push(name); }),
@@ -48,17 +44,12 @@ Deno.test("an uninterruptible job finishes before the TimeoutError surfaces", as
     `${PRELUDE}
 const a = await tag(guarded());
 const afterGuarded = [...events];
-events.length = 0;
-const b = await tag(piped());
-const afterPiped = [...events];
-console.log(JSON.stringify({ a, afterGuarded, b, afterPiped }));
+console.log(JSON.stringify({ a, afterGuarded }));
 `,
   );
   assertEquals(result, {
     a: "TimeoutError",
     afterGuarded: ["done"],
-    b: "TimeoutError",
-    afterPiped: ["done"],
   });
 });
 

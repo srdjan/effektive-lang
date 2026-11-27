@@ -20,15 +20,15 @@ const medium = (): Int with Log.seen => {
 const fast = (): Int => { sleep(10ms)
  1 }
 export const firstWins = (): Int with Log.seen =>
-  run(race([defer(() => slow()), defer(() => medium()), defer(() => fast())]))
+  race([slow(), medium(), fast()])
 export const failSlow = (): Int fails Boom => { sleep(30ms)
  fail(Boom({})) }
 export const failFast = (): Int fails Boom => { sleep(5ms)
  fail(Boom({})) }
 export const allFail = (): Int fails Boom =>
-  run(race([defer(() => failSlow()), defer(() => failFast())]))
+  race([failSlow(), failFast()])
 const none = (): Effect<Int, never, never>[] => []
-export const noJobs = (): Int => run(race(none()))
+export const noJobs = (): Int => race(none())
 `;
 
 const PRELUDE = `import { Effect, Layer } from "effect";

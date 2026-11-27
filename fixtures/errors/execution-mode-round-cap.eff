@@ -40,6 +40,6 @@ const f36 = (n: Int): Int => f37(n)
 const f37 = (n: Int): Int => f38(n)
 const f38 = (n: Int): Int => f39(n)
 const f39 = (n: Int): Int => f40(n)
-const f40 = (n: Int): Int => retry(() => f1(n), { times: 1 })
+const f40 = (n: Int): Int => retry(f1(n), { times: 1 })
 
 type Int = int

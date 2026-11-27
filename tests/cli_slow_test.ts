@@ -235,14 +235,15 @@ Deno.test("build --tsc maps a wrong host module to the import in the .eff file",
   });
 });
 
-Deno.test("build --tsc accepts an effectful retry pipeline", async () => {
+Deno.test("build --tsc accepts an effectful retry call with an effectful option", async () => {
   await withTemporary(async (dir) => {
     Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
     Deno.writeTextFileSync(
       `${dir}/main.eff`,
-      "service Jobs { next(): () => Int }\n" +
-        "export const run = (): Int with Jobs.next => Jobs.next() |> retry({ times: 1 })\n" +
-        "\ntype Int = int\n",
+      "error Boom = {}\n" +
+        "service Jobs { readonly next(): Int fails Boom; keep(): pure (e: Boom) => Bool }\n" +
+        "export const run = (): Int fails Boom with Jobs.next | Jobs.keep => retry(Jobs.next(), { while: Jobs.keep() })\n" +
+        "\ntype Int = int\ntype Bool = boolean\n",
     );
     const checked = await effektive(["check", dir]);
     assertEquals(checked.code, 0, checked.stdout);
@@ -298,7 +299,7 @@ Deno.test("build --tsc accepts a custom retry schedule", async () => {
         "service Jobs { readonly next(): Int fails Stop }",
         "export const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>",
         "  if (attempt < 2) { Some(0ms) } else { None })",
-        "export const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })",
+        "export const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })",
         "type Int = int",
       ].join("\n"),
     );
@@ -316,7 +317,7 @@ Deno.test("build --tsc accepts stored Effect values", async () => {
       [
         "error Stop = {}",
         "service Counter { next(): Int fails Stop }",
-        "export const make = (): Effect<Int, Stop, Counter.next> => defer(() => Counter.next())",
+        "export const make = (): Effect<Int, Stop, Counter.next> => defer(Counter.next())",
         "export const use = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next => run(stored)",
         "",
         "type Int = int",

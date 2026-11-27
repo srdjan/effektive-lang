@@ -120,13 +120,13 @@ Deno.test("B22: unresolved arguments do not cascade type-mismatch diagnostics in
     ["all record member", `const f = () => all({ a: missing })\n`],
     ["all array member", `const f = () => all([missing])\n`],
     ["at array", `const f = () => at(missing, 0)\n`],
-    ["race left", `const f = () => race(missing, defer(() => 1))\n`],
-    ["race right", `const f = () => race(defer(() => 1), missing)\n`],
+    ["race left", `const f = () => race(missing, 1)\n`],
+    ["race right", `const f = () => race(1, missing)\n`],
     [
       "mergeLayers left",
       `type Int = int
 service S { get(): Int }
-const l = layer(S, () => ({ get: () => 1 }))
+const l = layer(S, { get: () => 1 })
 const f = () => mergeLayers(missing, l)
 `,
     ],
@@ -134,7 +134,7 @@ const f = () => mergeLayers(missing, l)
       "mergeLayers right",
       `type Int = int
 service S { get(): Int }
-const l = layer(S, () => ({ get: () => 1 }))
+const l = layer(S, { get: () => 1 })
 const f = () => mergeLayers(l, missing)
 `,
     ],
@@ -239,7 +239,7 @@ const f = (): Option<Text> => at(missing, 0)
   const retryDiags = formattedDiagsOf(`
 type Int = int
 error E = {}
-const f = (): Int fails never => retry(() => 1, { times: fail(E({})) })
+const f = (): Int fails never => retry(1, { times: fail(E({})) })
 `);
   assert(
     retryDiags.some((d) => d.startsWith("failure-contract/001")),

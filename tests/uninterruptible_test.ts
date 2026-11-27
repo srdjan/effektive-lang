@@ -11,9 +11,9 @@ Deno.test("uninterruptible keeps the job result, failures and requirements", () 
   const source = `${TYPES}export error Stop = {}
 export service Jobs { next(): Int fails Stop }
 export const a = (): Int fails Stop with Jobs.next =>
-  uninterruptible(() => Jobs.next())
+  uninterruptible(Jobs.next())
 export error Other = {}
-export const missing = (): Int fails Other => uninterruptible(() => Jobs.next())
+export const missing = (): Int fails Other => uninterruptible(Jobs.next())
 `;
   assertEquals(diagnosticsOf(source), [
     "failure-contract/001 the body can fail with Stop, which the `fails` clause does not list",
@@ -24,37 +24,31 @@ export const missing = (): Int fails Other => uninterruptible(() => Jobs.next())
 Deno.test("uninterruptible adds no failure of its own", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int => uninterruptible(() => 1)\n`,
+      `${TYPES}export const a = (): Int => uninterruptible(1)\n`,
     ),
     [],
   );
 });
 
-Deno.test("the pipeline form of uninterruptible passes the job as the left side", () => {
+Deno.test("uninterruptible is direct-only and rejects pipeline form", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int => (() => 1) |> uninterruptible()\n`,
+      `${TYPES}export const a = (): Int => 1 |> uninterruptible()\n`,
     ),
-    [],
+    ["type-mismatch/010 `uninterruptible` requires direct call syntax"],
   );
 });
 
-Deno.test("uninterruptible rejects a wrong count and a non-function job", () => {
+Deno.test("uninterruptible rejects a wrong argument count", () => {
   assertEquals(
     diagnosticsOf(`${TYPES}export const a = (): Int => uninterruptible()\n`),
     ["type-mismatch/004 `uninterruptible` takes 1 argument, but 0 are given"],
   );
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int => uninterruptible(() => 1, 2)\n`,
+      `${TYPES}export const a = (): Int => uninterruptible(1, 2)\n`,
     ),
     ["type-mismatch/004 `uninterruptible` takes 1 argument, but 2 are given"],
-  );
-  assertEquals(
-    diagnosticsOf(`${TYPES}export const a = (): Int => uninterruptible(1)\n`),
-    [
-      "type-mismatch/010 `uninterruptible` needs a function that takes no arguments, but the job has type int",
-    ],
   );
 });
 
@@ -69,7 +63,7 @@ Deno.test("uninterruptible is shadowable, so a local may reuse the name", () => 
 
 // ------------------------------------------------------------------ validator
 
-const SOURCE = `${TYPES}export const a = (): Int => uninterruptible(() => 1)\n`;
+const SOURCE = `${TYPES}export const a = (): Int => uninterruptible(1)\n`;
 
 function find(ir: ModuleIR): Extract<Expr, { kind: "uninterruptible" }> {
   let found: Extract<Expr, { kind: "uninterruptible" }> | undefined;

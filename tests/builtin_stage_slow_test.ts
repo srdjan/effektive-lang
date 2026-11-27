@@ -24,11 +24,11 @@ Deno.test("all runs as a pipeline stage over an array and a record", async () =>
   const result = await stage(
     `type Int = int
 type Pair = { left: Int, right: Int }
-export const array = (): Int[] => [defer(() => 1), defer(() => 2)] |> all
+export const array = (): Int[] => [defer(1), defer(2)] |> all
 export const bounded = (): Int[] =>
-  [defer(() => 3), defer(() => 4)] |> all({ concurrency: "unbounded" })
+  [defer(3), defer(4)] |> all({ concurrency: "unbounded" })
 export const record = (): Pair =>
-  ({ left: defer(() => 5), right: defer(() => 6) }) |> all
+  ({ left: defer(5), right: defer(6) }) |> all
 `,
     `import { Effect } from "effect";
 import { array, bounded, record } from "./main.ts";
@@ -54,7 +54,7 @@ export error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
 const step = (error: Stop, attempt: Int): Option<Duration> => if (attempt < 3) { Some(0ms) } else { None }
 const policy: RetrySchedule<Stop> = step |> retrySchedule
-export const main = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })
+export const main = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
 `,
     `import { Effect, Layer } from "effect";
 import { Jobs, Stop, main } from "./main.ts";
@@ -95,8 +95,8 @@ console.log(JSON.stringify({ observed, active, released }));
 
 Deno.test("scoped runs as a pipeline stage and closes the child with its scope", async () => {
   const result = await stage(
-    `${CHILD_SERVICE}const job = defer(() => {
-  forkScoped(defer(() => Child.run()))
+    `${CHILD_SERVICE}const job = defer({
+  forkScoped(Child.run())
   Child.wait()
   Child.alive()
 })
@@ -110,8 +110,8 @@ export const main = (): Bool with Child.run | Child.wait | Child.alive => job |>
 
 Deno.test("forkScoped runs as a pipeline stage and the child closes with its scope", async () => {
   const result = await stage(
-    `${CHILD_SERVICE}const job = defer(() => {
-  defer(() => Child.run()) |> forkScoped
+    `${CHILD_SERVICE}const job = defer({
+  defer(Child.run()) |> forkScoped
   Child.wait()
   Child.alive()
 })

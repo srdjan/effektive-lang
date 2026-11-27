@@ -117,7 +117,7 @@ export const forward = (input: { job: Effect<Int, never, Users.read> }): void =>
   Allowed.publish({ job: ${job} })
 `;
   const inherited = source("input.job");
-  const local = source("defer(() => Users.read())");
+  const local = source("defer(Users.read())");
   const pg = createPlayground({
     "effektive.json": "{}",
     "services.eff": services,

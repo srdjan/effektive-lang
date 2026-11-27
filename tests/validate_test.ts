@@ -170,7 +170,7 @@ Deno.test("Effect construction and execution validate independently", () => {
 error Stop = {}
 service Counter { next(): Int fails Stop }
 const make = (): Effect<Int, Stop, Counter.next> =>
-  defer(() => Counter.next())
+  defer(Counter.next())
 const use = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next =>
   run(stored)
 type Int = int
@@ -220,14 +220,18 @@ Deno.test("race validates its result and deferred effect channels", () => {
   const lowered = lowerText(`
 error Stop = {}
 service Source { next(): Int fails Stop }
-const choice = race(defer(() => Source.next()), defer(() => 2))
+const choice = (): Int fails Stop with Source.next => race(defer(Source.next()), defer(2))
 type Int = int
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
   const wrong = copy(lowered.ir);
   const choice = wrong.declarations.find((d) => d.name === "choice");
-  assert(choice?.kind === "constant" && choice.value.kind === "race");
-  (choice.value.type as unknown as { effects: { failures: string[] } }).effects
+  assert(
+    choice?.kind === "function" && choice.body.kind === "run" &&
+      choice.body.value.kind === "race",
+  );
+  (choice.body.value.type as unknown as { effects: { failures: string[] } })
+    .effects
     .failures = [];
   assert(codesOf(wrong, lowered.sources).includes("validation/002"));
 });
@@ -248,8 +252,8 @@ Deno.test("source Layers validate acquisition and disjoint service sets", () => 
   const lowered = lowerText(`
 service First { one(): Int }
 service Second { two(): Int }
-const first = layer(First, () => ({ one: () => 1 }))
-const second = layer(Second, () => ({ two: () => 2 }))
+const first = layer(First, { one: () => 1 })
+const second = layer(Second, { two: () => 2 })
 const both: Layer<First | Second> = mergeLayers(first, second)
 type Int = int
 `);
@@ -338,7 +342,7 @@ Deno.test("all validates heterogeneous shape and literal concurrency", () => {
 type Int = int
 type Text = string
 type Jobs = [Effect<Int>, Effect<Text>]
-const jobs: Jobs = [defer(() => 1), defer(() => "ok")]
+const jobs: Jobs = [defer(1), defer("ok")]
 const collect = (): [Int, Text] => all(jobs, { concurrency: "unbounded" })
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
@@ -736,17 +740,17 @@ for (const [title, files] of Object.entries(EXTRA_PROGRAMS)) {
   });
 }
 
-Deno.test("a retry stage with an effectful left value validates locally", () => {
+Deno.test("a stage with an effectful left value validates locally", () => {
   const { ir, sources } = lowerText(
     [
       "service S {",
-      "  mk(): () => Int",
+      "  mk(): Effect<Int>",
       "  n(): Int",
       "}",
       "const plus = (x: Int, y: Int): Int => x + y",
-      "export const f = (): Int with S.mk => S.mk() |> retry({ times: 2 })",
-      "export const g = (): Int with S.mk => retry(S.mk(), { times: 2 })",
-      "export const h = (): Int with S.mk | S.n => S.mk() |> retry({ times: 2 }) |> plus(S.n())",
+      "export const f = (): Int with S.mk => S.mk() |> run",
+      "export const g = (): Int with S.mk => run(S.mk())",
+      "export const h = (): Int with S.mk | S.n => S.mk() |> run |> plus(S.n())",
       "type Int = int",
       "",
     ].join("\n"),
@@ -771,7 +775,7 @@ error Stop = {}
 service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
-export const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })
+export const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
 type Int = int
 `);
   assertEquals(validateModule(ir, sources), []);
@@ -784,7 +788,7 @@ type Int = int
 
 Deno.test("fork-scoped validation checks the reserved scope requirement", () => {
   const { ir, sources } = lowerText(`
-const job = defer(() => forkScoped(defer(() => 1)))
+const job = defer(forkScoped(1))
 export const main = (): void => scoped(job)
 `);
   assertEquals(validateModule(ir, sources), []);
@@ -915,7 +919,7 @@ Deno.test("a provider with acquisition failures validates with zero diagnostics"
     "db.eff":
       "export error Down = { why: string }\nexport service Db { q(): Int fails Down }\nexport type Int = int\n",
     "m.eff":
-      'import { Db, Down, Int } from "./db.eff"\nimport { DbLive } from "host:providers"\nexport const g = (): Int fails Down => provide(DbLive, () => Db.q())\nexport const h = (): Int fails Down => DbLive |> provide(() => Db.q())\n',
+      'import { Db, Down, Int } from "./db.eff"\nimport { DbLive } from "host:providers"\nexport const g = (): Int fails Down => provide(DbLive, Db.q())\nexport const h = (): Int fails Down => DbLive |> provide(Db.q())\n',
   }, ["db.eff", "m.eff"]);
   assertEquals(lowered.modules.size, 3);
   for (const [name, ir] of lowered.modules) {
@@ -938,7 +942,7 @@ Deno.test("a provider from a host module carries the service it provides", () =>
       'import { S } from "../s.eff"\nexport provider L provides S\n',
     "s.eff": "export service S { f(): Int }\ntype Int = int\n",
     "m.eff":
-      'import { L } from "host:p"\nexport const g = (): Int => provide(L, () => 1)\ntype Int = int\n',
+      'import { L } from "host:p"\nexport const g = (): Int => provide(L, 1)\ntype Int = int\n',
   }, ["s.eff", "m.eff"]);
   const m = lowered.modules.get("m");
   assert(m !== undefined);
@@ -2750,8 +2754,8 @@ Deno.test("replayability validator checks method declaration metadata and retry/
 error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, a: Int): Option<Duration> => None)
-export const runTimes = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { times: 2 })
-export const runSched = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })
+export const runTimes = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { times: 2 })
+export const runSched = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
 `;
   const lowered = loweredModule(safeSource);
   assertEquals(validateModule(lowered, new Map([["m.eff", safeSource]])), []);
@@ -2789,9 +2793,9 @@ export const runSched = (): Int fails Stop with Jobs.next => retry(() => Jobs.ne
 
   // Forged retry & retry-with-schedule referencing unscoped Scope.
   const unscopedSource = `type Int = int
-export const runTimes = (): void => retry(() => log("x"), { times: 2 })
+export const runTimes = (): void => retry(log("x"), { times: 2 })
 const policy: RetrySchedule<TimeoutError> = retrySchedule((e: TimeoutError, a: Int): Option<Duration> => None)
-export const runSched = (): Int fails TimeoutError => timeout(() => retry(() => { log("x"); 1 }, { schedule: policy }), 5ms)
+export const runSched = (): Int fails TimeoutError => timeout(retry({ log("x"); 1 }, { schedule: policy }), 5ms)
 `;
   const unscopedIr = cloneValidateIr(loweredModule(unscopedSource));
   for (const name of ["runTimes", "runSched"]) {

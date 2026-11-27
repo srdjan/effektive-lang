@@ -13,9 +13,9 @@ export const scaled = (n: Int): Duration => n * 1ms
 export const sum = (a: Duration, b: Duration): Duration => a + b
 export const ratio = (a: Duration, b: Duration): Num => a / b
 export const half = (a: Duration): Duration => a / 2
-export const limit = (n: Int): Int fails TimeoutError => timeout(() => 1, n * 1ms)
+export const limit = (n: Int): Int fails TimeoutError => timeout(1, n * 1ms)
 export const hang = (): Int fails TimeoutError =>
-  timeout(() => { sleep(5s)
+  timeout({ sleep(5s)
  1 }, 10ms)
 export const nap = (n: Int): void => sleep(n * 1ms)
 `;

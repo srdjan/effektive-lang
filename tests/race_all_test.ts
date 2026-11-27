@@ -13,9 +13,9 @@ export service Jobs { next(): Int fails Stop }
 Deno.test("race over an array has the success, failures and requirements of its jobs", () => {
   const source = `${HEAD}export const jobs = (): Int[] => [1]
 export const a = (): Int fails Stop with Jobs.next =>
-  run(race([defer(() => Jobs.next()), defer(() => 1)]))
+  race([Jobs.next(), 1])
 export error Other = {}
-export const missing = (): Int fails Other => run(race([defer(() => Jobs.next())]))
+export const missing = (): Int fails Other => race([Jobs.next()])
 `;
   assertEquals(diagnosticsOf(source), [
     "failure-contract/001 the body can fail with Stop, which the `fails` clause does not list",
@@ -23,67 +23,65 @@ export const missing = (): Int fails Other => run(race([defer(() => Jobs.next())
   ]);
 });
 
-Deno.test("race over an array is an Effect value that a pure function can return", () => {
+Deno.test("defer(race([..])) produces an Effect value that a pure function can return", () => {
   assertEquals(
     diagnosticsOf(
-      `${HEAD}export const a = (): Effect<Int, never, never> => race([defer(() => 1)])\n`,
+      `${HEAD}export const a = (): Effect<Int, never, never> => defer(race([1]))\n`,
     ),
     [],
   );
 });
 
-Deno.test("race over an array rejects a non-array, non-Effect elements and mixed successes", () => {
+Deno.test("race over an array suspends inline expressions and rejects non-arrays and mixed successes", () => {
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => run(race(1))\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int => race(1)\n`),
     ["type-mismatch/010 `race` needs an array of Effect values"],
   );
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => run(race([1, 2]))\n`),
-    ["type-mismatch/010 `race` needs an array of Effect values"],
+    diagnosticsOf(`${HEAD}export const a = (): Int => race([1, 2])\n`),
+    [],
   );
   assertEquals(
     diagnosticsOf(
-      `${HEAD}export const a = (): Int => run(race([defer(() => 1), defer(() => "x")]))\n`,
+      `${HEAD}export const a = (): Int => race([1, "x"])\n`,
     ),
     [
-      "type-mismatch/010 `race` needs an array of Effect values",
-      "type-mismatch/012 list element 2 has type Effect<string, never, never>, which has no common array element type with Effect<int, never, never>",
+      "type-mismatch/010 `race` needs compatible success types",
     ],
   );
 });
 
-Deno.test("race takes an array or two Effect values and nothing else", () => {
+Deno.test("race takes an array or two tasks and nothing else", () => {
   const message =
-    "type-mismatch/004 `race` takes an Effect array or two Effect values";
+    "type-mismatch/004 `race` takes an array of tasks or two tasks";
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => run(race())\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int => race()\n`),
     [
       message,
     ],
   );
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => run(race(1, 2, 3))\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int => race(1, 2, 3)\n`),
     [message],
   );
 });
 
-Deno.test("race of two Effect values is unchanged", () => {
+Deno.test("race of two tasks returns the winning result directly", () => {
   assertEquals(
     diagnosticsOf(
-      `${HEAD}export const a = (): Int => run(race(defer(() => 1), defer(() => 2)))\n`,
+      `${HEAD}export const a = (): Int => race(1, 2)\n`,
     ),
     [],
   );
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => run(race(1, 2))\n`),
-    ["type-mismatch/010 `race` needs two Effect values"],
+    diagnosticsOf(`${HEAD}export const a = (): Int => race(1, "x")\n`),
+    ["type-mismatch/010 `race` needs compatible success types"],
   );
 });
 
 // ------------------------------------------------------------------ validator
 
-const SOURCE =
-  `${HEAD}export const a = (): Int => run(race([defer(() => 1)]))\n`;
+const SOURCE = `${HEAD}export const a = (): Int => race([defer(1)])\n`;
 
 function find(ir: ModuleIR): Extract<Expr, { kind: "race-all" }> {
   let found: Extract<Expr, { kind: "race-all" }> | undefined;

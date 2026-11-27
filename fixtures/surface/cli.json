@@ -77,7 +77,7 @@
       {
         "kind": "write",
         "path": "/proj/main.ts.map",
-        "sha256": "ed91a2d894ecf389715e627988fa9299be4048a982776f5898eda57c63e67140"
+        "sha256": "79979464de2a3ba5863bc62b529b0f239bebbe934d66fb1e7be1527c5e4180a7"
       },
       {
         "kind": "write",
@@ -87,7 +87,7 @@
       {
         "kind": "write",
         "path": "/proj/pay.ts.map",
-        "sha256": "7207a853491c6529853fab39a1ac1e1de0e784db7a57dcace51250cbaf459117"
+        "sha256": "04ac9539780d402f4db666a739cb75c919fc19e7214df4396fe21c126906190e"
       },
       {
         "kind": "stderr",
@@ -1205,7 +1205,7 @@
       },
       {
         "kind": "stdout",
-        "text": "requirement-contract-retry-non-idempotent.eff:7:15: note: requires `Payments.charge` here\n"
+        "text": "requirement-contract-retry-non-idempotent.eff:7:9: note: requires `Payments.charge` here\n"
       },
       {
         "kind": "stderr",
@@ -1226,7 +1226,7 @@
       },
       {
         "kind": "stdout",
-        "text": "requirement-contract-retry-unscoped-scope.eff:4:17: note: requires `Scope` here\n"
+        "text": "requirement-contract-retry-unscoped-scope.eff:4:11: note: requires `Scope` here\n"
       },
       {
         "kind": "stderr",
@@ -1935,7 +1935,7 @@
       },
       {
         "kind": "stdout",
-        "text": "type-mismatch-layer-method-shape.eff:18:23: error type-mismatch/005: the record is missing the field `save`\n"
+        "text": "type-mismatch-layer-method-shape.eff:18:16: error type-mismatch/005: the record is missing the field `save`\n"
       },
       {
         "kind": "stderr",

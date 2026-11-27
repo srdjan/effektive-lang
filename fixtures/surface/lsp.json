@@ -118,11 +118,11 @@
           "range": {
             "start": {
               "line": 5,
-              "character": 27
+              "character": 21
             },
             "end": {
               "line": 5,
-              "character": 38
+              "character": 32
             }
           }
         }
@@ -176,11 +176,11 @@
             "range": {
               "start": {
                 "line": 5,
-                "character": 27
+                "character": 21
               },
               "end": {
                 "line": 5,
-                "character": 38
+                "character": 32
               }
             }
           },
@@ -211,11 +211,11 @@
           "range": {
             "start": {
               "line": 5,
-              "character": 27
+              "character": 21
             },
             "end": {
               "line": 5,
-              "character": 38
+              "character": 32
             }
           },
           "placeholder": "displayName"
@@ -254,11 +254,11 @@
                   "range": {
                     "start": {
                       "line": 5,
-                      "character": 27
+                      "character": 21
                     },
                     "end": {
                       "line": 5,
-                      "character": 38
+                      "character": 32
                     }
                   },
                   "newText": "shownName"
@@ -307,11 +307,11 @@
                 "range": {
                   "start": {
                     "line": 5,
-                    "character": 27
+                    "character": 21
                   },
                   "end": {
                     "line": 5,
-                    "character": 38
+                    "character": 32
                   }
                 },
                 "newText": "displayName"
@@ -996,7 +996,7 @@
               "pay"
             ]
           },
-          "typeTableSize": 74,
+          "typeTableSize": 72,
           "memory": {
             "rss": 123456,
             "heapUsed": 78901
@@ -1182,11 +1182,11 @@
               "range": {
                 "start": {
                   "line": 5,
-                  "character": 39
+                  "character": 33
                 },
                 "end": {
                   "line": 5,
-                  "character": 40
+                  "character": 34
                 }
               },
               "severity": 1,

@@ -20,8 +20,9 @@ const mk1 = (x: Int): pure (n: Int) => Int => {
   const y = x + 1
   (n: Int) => y + n
 }
+const apply = (cb: () => Int): Int => cb()
 export const lifted = (x: Int): () => Int => make(x)
-export const deferred = (x: Int): Effect<Int> => defer(make(x))
+export const applied = (x: Int): Int => apply(make(x))
 export const traversed = (x: Int, items: Int[]): Int[] => map(items, mk1(x), { concurrency: 1 })
 export const viaMatch = (o: Option<Int>): () => Int => match o {
   Some(n) => {
@@ -34,7 +35,7 @@ export const viaMatch = (o: Option<Int>): () => Int => match o {
 
 const SCRIPT = `
 import { Effect, Option } from "effect";
-import { deferred, lifted, traversed, viaMatch } from "./m.ts";
+import { applied, lifted, traversed, viaMatch } from "./m.ts";
 
 const M = Number.MAX_SAFE_INTEGER;
 const where = (label: string, fn: () => unknown): string => {
@@ -47,7 +48,7 @@ const where = (label: string, fn: () => unknown): string => {
 };
 console.log(JSON.stringify({
   lifted: where("lifted", () => lifted(M)),
-  deferred: where("deferred", () => deferred(M)),
+  applied: where("applied", () => Effect.runSync(applied(M))),
   viaMatch: where("viaMatch", () => viaMatch(Option.some(M))),
   traversed: where("traversed", () => Effect.runSync(traversed(M, []))),
 }));
@@ -84,7 +85,7 @@ Deno.test("a computed pure callback runs at the expression that the source write
     const result = await runScript(dir, SCRIPT);
     assertEquals(result, {
       lifted: "lifted: RangeError: int overflow",
-      deferred: "deferred: RangeError: int overflow",
+      applied: "applied: RangeError: int overflow",
       viaMatch: "viaMatch: RangeError: int overflow",
       traversed: "traversed: RangeError: int overflow",
     });

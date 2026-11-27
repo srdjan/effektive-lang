@@ -35,12 +35,12 @@ export const failure = (): Int fails Stop with Log.next | Log.seen | Log.defect 
 export const defect = (which: Int): Int with Log.boom | Log.seen | Log.defect =>
   try { Log.boom(which) } finally (o) { settle(o) }
 export const interrupted = (): Int fails TimeoutError with Log.seen | Log.defect =>
-  timeout(() => try { sleep(5s)
+  timeout(try { sleep(5s)
  1 } finally (o) { settle(o) }, 20ms)
 export const raced = (): Int with Log.seen | Log.defect =>
-  run(race(defer(() => try { sleep(5s)
- 1 } finally (o) { settle(o) }), defer(() => { sleep(30ms)
- 2 })))
+  race(try { sleep(5s)
+ 1 } finally (o) { settle(o) }, { sleep(30ms)
+ 2 })
 export const onlyFinally = (): Int with Log.seen =>
   try { 5 } finally { Log.seen("plain", 1) }
 export const handled = (): Int with Log.next | Log.seen | Log.defect =>
@@ -54,11 +54,11 @@ export const resourceOk = (): Int with Files.open | Log.seen | Log.defect =>
 export const callForm = (): Int with Files.open | Log.seen | Log.defect =>
   using (f = Files.open()) { f.read() } finally (o) { settle(o) }
 export const maskedBound = (): Int fails TimeoutError with Log.seen =>
-  timeout(() => try { sleep(5s)
+  timeout(try { sleep(5s)
  1 } finally (o) { sleep(30ms)
  Log.seen("finalized", 1) }, 10ms)
 export const maskedPlain = (): Int fails TimeoutError with Log.seen =>
-  timeout(() => try { sleep(5s)
+  timeout(try { sleep(5s)
  1 } finally { sleep(30ms)
  Log.seen("finalized", 2) }, 10ms)
 `;

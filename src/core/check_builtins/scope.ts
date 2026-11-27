@@ -10,7 +10,7 @@ import {
   type ValueId,
 } from "../ir.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
-import { combine, EFFECT_ONLY, without } from "../effect_set.ts";
+import { combine, EFFECT_ONLY, PURE_EFFECTS, without } from "../effect_set.ts";
 import type { NodeInfo } from "../tables.ts";
 import { dataOnly, type TypeRef } from "../types.ts";
 import {
@@ -48,32 +48,57 @@ export type ScopeContext =
     report(code: DiagnosticCode, message: string, node: NodeId): ScopeContext;
     readonly services: Pick<TypeEnv["services"], "get">;
     valueType(id: ValueId): TypeRef;
+    suspendNonEffect(
+      node: NodeId,
+      expected: TypeRef | undefined,
+    ): NodeInfo;
   };
 
 function scopedCall(
   c: ScopeContext,
   node: NodeId,
   args: readonly Arg[],
+  expected: TypeRef | undefined,
 ): NodeInfo {
-  const value = c.argInfo(args[0], undefined);
-  const effect = c.table.node(c.table.unfold(value.type));
-  if (effect.kind !== "effect") {
-    c = c.report(
-      "type-mismatch/010",
-      "`scoped` needs an Effect value",
-      args[0].node,
+  if (args[0].pre !== undefined) {
+    const value = c.argInfo(args[0], undefined);
+    const effect = c.table.node(c.table.unfold(value.type));
+    if (effect.kind !== "effect") {
+      c = c.report(
+        "type-mismatch/010",
+        "`scoped` needs an Effect value",
+        args[0].node,
+      );
+      return c.finish(node, c.table.error, combine([value, EFFECT_ONLY]));
+    }
+    return c.finish(
+      node,
+      effect.result,
+      combine([value, {
+        failures: effect.failures,
+        requirements: without(effect.requirements, [SCOPE_CAPABILITY]),
+        mode: "effect",
+      }]),
     );
-    return c.finish(node, c.table.error, combine([value, EFFECT_ONLY]));
   }
-  return c.finish(
-    node,
-    effect.result,
-    combine([value, {
-      failures: effect.failures,
-      requirements: without(effect.requirements, [SCOPE_CAPABILITY]),
-      mode: "effect",
-    }]),
-  );
+  const value = c.suspendNonEffect(args[0].node, expected);
+  const effect = c.table.node(c.table.unfold(value.type));
+  if (effect.kind === "effect") {
+    return c.finish(
+      node,
+      effect.result,
+      combine([value, {
+        failures: effect.failures,
+        requirements: without(effect.requirements, [SCOPE_CAPABILITY]),
+        mode: "effect",
+      }]),
+    );
+  }
+  return c.finish(node, value.type, {
+    failures: value.failures,
+    requirements: without(value.requirements, [SCOPE_CAPABILITY]),
+    mode: "effect",
+  });
 }
 
 function forkScopedCall(
@@ -81,17 +106,41 @@ function forkScopedCall(
   node: NodeId,
   args: readonly Arg[],
 ): NodeInfo {
-  const job = c.argInfo(args[0], undefined);
-  const effect = c.table.node(c.table.unfold(job.type));
-  if (effect.kind !== "effect") {
-    c = c.report(
-      "type-mismatch/010",
-      "`forkScoped` needs an Effect value",
-      args[0].node,
+  if (args[0].pre !== undefined) {
+    const job = c.argInfo(args[0], undefined);
+    const effect = c.table.node(c.table.unfold(job.type));
+    if (effect.kind !== "effect") {
+      c = c.report(
+        "type-mismatch/010",
+        "`forkScoped` needs an Effect value",
+        args[0].node,
+      );
+      return c.finish(node, c.table.error, combine([job, EFFECT_ONLY]));
+    }
+    if (effect.failures.length > 0) {
+      c = c.report(
+        "type-mismatch/010",
+        "`forkScoped` needs an Effect value without typed failures",
+        args[0].node,
+      );
+    }
+    return c.finish(
+      node,
+      c.table.unit,
+      combine([job, {
+        failures: [],
+        requirements: [...effect.requirements, SCOPE_CAPABILITY],
+        mode: "effect",
+      }]),
     );
-    return c.finish(node, c.table.error, combine([job, EFFECT_ONLY]));
   }
-  if (effect.failures.length > 0) {
+  const job = c.suspendNonEffect(args[0].node, undefined);
+  const effect = c.table.node(c.table.unfold(job.type));
+  const failures = effect.kind === "effect" ? effect.failures : job.failures;
+  const requirements = effect.kind === "effect"
+    ? effect.requirements
+    : job.requirements;
+  if (failures.length > 0) {
     c = c.report(
       "type-mismatch/010",
       "`forkScoped` needs an Effect value without typed failures",
@@ -101,11 +150,14 @@ function forkScopedCall(
   return c.finish(
     node,
     c.table.unit,
-    combine([job, {
-      failures: [],
-      requirements: [...effect.requirements, SCOPE_CAPABILITY],
-      mode: "effect",
-    }]),
+    combine([
+      effect.kind === "effect" ? job : PURE_EFFECTS,
+      {
+        failures: [],
+        requirements: [...requirements, SCOPE_CAPABILITY],
+        mode: "effect",
+      },
+    ]),
   );
 }
 
@@ -373,7 +425,8 @@ export function scopeRows(): Pick<
   return {
     scoped: {
       prologue: piped(1, "effect", { fact: { kind: "scoped" } }),
-      handle: (c, node, _name, args) => scopedCall(c, node, args),
+      handle: (c, node, _name, args, expected) =>
+        scopedCall(c, node, args, expected),
     },
     forkScoped: {
       prologue: piped(1, "effect", { fact: { kind: "fork-scoped" } }),

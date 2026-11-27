@@ -1,6 +1,6 @@
-// Slow test for an effectful operand of retry, repeat, and retrySchedule. The
-// factory call that writes the job or the step runs once. The job then runs on
-// each attempt. A factory that the source binds first gives the same counts.
+// Slow test for an effectful option/job operand of retry and repeat, and a
+// step factory of retrySchedule. Option and step factories run once; a
+// suspended job runs on each attempt.
 
 import { assertEquals } from "@std/assert";
 import { fromFileUrl } from "@std/path";
@@ -11,22 +11,36 @@ import { withTempDir } from "../scripts/lib.ts";
 const CLI = fromFileUrl(new URL("../src/cli/main.ts", import.meta.url));
 
 const PROGRAM = `type Int = int
+type Bool = boolean
 error E = { code: Int }
 
-const makeJob = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): () => Int fails E => {
+const makeJob = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int, E> => {
   updateRef(factoryRuns, (n) => n + 1)
-  () => {
+  defer({
     updateRef(jobRuns, (n) => n + 1)
     const seen = getRef(jobRuns)
     if (seen < 3) { fail(E({ code: seen })) } else { seen }
-  }
+  })
 }
-const makeTick = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): () => Int => {
+const makeTick = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int> => {
   updateRef(factoryRuns, (n) => n + 1)
-  () => {
+  defer({
     updateRef(jobRuns, (n) => n + 1)
     getRef(jobRuns)
-  }
+  })
+}
+const failTwice = (jobRuns: Ref<Int>): Int fails E => {
+  updateRef(jobRuns, (n) => n + 1)
+  const seen = getRef(jobRuns)
+  if (seen < 3) { fail(E({ code: seen })) } else { seen }
+}
+const tickOnce = (jobRuns: Ref<Int>): Int => {
+  updateRef(jobRuns, (n) => n + 1)
+  getRef(jobRuns)
+}
+const whileSmall = (optRuns: Ref<Int>): pure (n: Int) => Bool => {
+  updateRef(optRuns, (n) => n + 1)
+  (n: Int) => n < 3
 }
 
 const makeStep = (stepRuns: Ref<Int>): pure (error: E, attempt: Int) => Option<Duration> => {
@@ -36,23 +50,17 @@ const makeStep = (stepRuns: Ref<Int>): pure (error: E, attempt: Int) => Option<D
 const stepUpTo = (limit: Int): pure (error: E, attempt: Int) => Option<Duration> =>
   (error: E, attempt: Int) => if (attempt <= limit) { Some(0ms) } else { None }
 
-export const retryFactory = (): [Int, Int] fails E => {
-  const factoryRuns = makeRef(0)
+export const retryDirect = (): Int fails E => {
   const jobRuns = makeRef(0)
-  retry(makeJob(factoryRuns, jobRuns), { times: 2 })
-  [getRef(factoryRuns), getRef(jobRuns)]
+  retry(failTwice(jobRuns), { times: 2 })
+  getRef(jobRuns)
 }
 export const retryBound = (): [Int, Int] fails E => {
   const factoryRuns = makeRef(0)
   const jobRuns = makeRef(0)
   const job = makeJob(factoryRuns, jobRuns)
-  retry(job, { times: 2 })
+  retry(run(job), { times: 2 })
   [getRef(factoryRuns), getRef(jobRuns)]
-}
-const failTwice = (jobRuns: Ref<Int>): () => Int fails E => () => {
-  updateRef(jobRuns, (n) => n + 1)
-  const seen = getRef(jobRuns)
-  if (seen < 3) { fail(E({ code: seen })) } else { seen }
 }
 
 export const scheduleFactory = (): [Int, Int] fails E => {
@@ -73,17 +81,17 @@ export const scheduleComputed = (): Int fails E => {
   retry(failTwice(jobRuns), { schedule: retrySchedule(stepUpTo(2)) })
   getRef(jobRuns)
 }
-export const repeatFactory = (): [Int, Int] => {
-  const factoryRuns = makeRef(0)
+export const repeatOptionOnce = (): [Int, Int] => {
+  const optRuns = makeRef(0)
   const jobRuns = makeRef(0)
-  repeat(makeTick(factoryRuns, jobRuns), { times: 2 })
-  [getRef(factoryRuns), getRef(jobRuns)]
+  repeat(tickOnce(jobRuns), { while: whileSmall(optRuns) })
+  [getRef(optRuns), getRef(jobRuns)]
 }
 export const repeatBound = (): [Int, Int] => {
   const factoryRuns = makeRef(0)
   const jobRuns = makeRef(0)
   const job = makeTick(factoryRuns, jobRuns)
-  repeat(job, { times: 2 })
+  repeat(run(job), { times: 2 })
   [getRef(factoryRuns), getRef(jobRuns)]
 }
 `;
@@ -92,18 +100,18 @@ const SCRIPT = `
 import { Effect } from "effect";
 import {
   repeatBound,
-  repeatFactory,
+  repeatOptionOnce,
   retryBound,
-  retryFactory,
+  retryDirect,
   scheduleBound,
   scheduleComputed,
   scheduleFactory,
 } from "./m.ts";
 
 console.log(JSON.stringify({
-  retryFactory: await Effect.runPromise(retryFactory()),
+  retryDirect: await Effect.runPromise(retryDirect()),
   retryBound: await Effect.runPromise(retryBound()),
-  repeatFactory: await Effect.runPromise(repeatFactory()),
+  repeatOptionOnce: await Effect.runPromise(repeatOptionOnce()),
   repeatBound: await Effect.runPromise(repeatBound()),
   scheduleFactory: await Effect.runPromise(scheduleFactory()),
   scheduleBound: await Effect.runPromise(scheduleBound()),
@@ -111,7 +119,7 @@ console.log(JSON.stringify({
 }));
 `;
 
-Deno.test("an effectful job operand of retry and repeat, and a step factory of retrySchedule, run once", async () => {
+Deno.test("suspended retry/repeat jobs run per attempt while option and step factories run once", async () => {
   await withTempDir("effektive-operands-", async (dir) => {
     Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
     Deno.writeTextFileSync(`${dir}/m.eff`, PROGRAM);
@@ -140,12 +148,12 @@ Deno.test("an effectful job operand of retry and repeat, and a step factory of r
       }),
     );
     const result = await runScript(dir, SCRIPT);
-    // Each pair is [factory runs, job runs]. A pure step factory cannot count its
+    // Each pair is [factory/option runs, job runs]. A pure step factory cannot count its
     // runs, so scheduleComputed gives only the job runs.
     assertEquals(result, {
-      retryFactory: [1, 3],
+      retryDirect: 3,
       retryBound: [1, 3],
-      repeatFactory: [1, 3],
+      repeatOptionOnce: [1, 3],
       repeatBound: [1, 3],
       scheduleFactory: [1, 3],
       scheduleBound: [1, 3],

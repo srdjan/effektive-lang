@@ -121,8 +121,8 @@ const callNl = f(
 )
 const parens = (1 + 2) * 3
 const lambdaArg = f((x) => x, (y: int): int => y)
-const retried = (): int => retry(() => work(), { times: 2 })
-const provided = (): int => provide(Live, () => work())
+const retried = (): int => retry(work(), { times: 2 })
+const provided = (): int => provide(Live, work())
 const nested = (): int => {
   const inner = (z: int): int => { z }
   inner(1)

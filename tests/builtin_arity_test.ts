@@ -99,7 +99,7 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...[0, 3].map((count) => ({
     builtin: "race",
     call: `race(${args(count)})`,
-    message: "`race` takes an Effect array or two Effect values",
+    message: "`race` takes an array of tasks or two tasks",
   })),
   ...fixed("makeRef", 1),
   ...fixed("getRef", 1),

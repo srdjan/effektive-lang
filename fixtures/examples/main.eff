@@ -3,4 +3,4 @@ import { Name, StoreUnavailable } from "./users-service.eff"
 import { UsersLive } from "host:providers"
 
 export const main = (): Name =>
-  provide(UsersLive, () => displayName("u1"))
+  provide(UsersLive, displayName("u1"))

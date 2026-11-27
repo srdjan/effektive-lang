@@ -10,9 +10,9 @@ export const saveWithPool = (total: Cents): QuoteId =>
   }
 
 export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
-  layer(QuoteRepoPort, () => ({
+  layer(QuoteRepoPort, {
     save: total => saveWithPool(total),
-  }))
+  })
 
 export const wireQuoteRepo = (
   pool: Layer<DbPool>,

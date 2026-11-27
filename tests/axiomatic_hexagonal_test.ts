@@ -102,7 +102,7 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, C, and D", asy
       'import { calcSubtotal, LineItem, PersistenceError, Quote } from "./domain.eff"\nimport { saveWithPool } from "./storage.eff"',
     )
     .replace(
-      "const quoteId = retry(\n    () => QuoteRepoPort.save(total),\n    { schedule: persistenceRetry },\n  )",
+      "const quoteId = retry(\n    QuoteRepoPort.save(total),\n    { schedule: persistenceRetry },\n  )",
       "const quoteId = saveWithPool(total)",
     );
   assert(brokenA !== quote);
@@ -116,7 +116,7 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, C, and D", asy
 
   const brokenB = quote.replace(
     "item => InventoryPort.reserve(item.sku, item.qty)",
-    "item => retry(() => InventoryPort.reserve(item.sku, item.qty), { times: 2 })",
+    "item => retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })",
   );
   assert(brokenB !== quote);
   const ioB = memoryIo(under("/quote-app", {
@@ -129,7 +129,7 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, C, and D", asy
 
   const brokenC = `${FILES[
     "domain.eff"
-  ]!}\nexport const clockStamp = (): Int => { log("pricing"); 0 }\nexport const leakedEffect: Effect<Int, PersistenceError> = defer(() => fail(PersistenceError({ reason: "io" })))\n`;
+  ]!}\nexport const clockStamp = (): Int => { log("pricing"); 0 }\nexport const leakedEffect: Effect<Int, PersistenceError> = defer(fail(PersistenceError({ reason: "io" })))\n`;
   const ioC = memoryIo(under("/quote-app", {
     ...projectSources(),
     "domain.eff": brokenC,

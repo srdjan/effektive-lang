@@ -7,12 +7,12 @@ service Store {
 }
 
 const make = () =>
-  layer(Store, () => ({
+  layer(Store, {
     // error: type-mismatch/003
     save: (value, label) => value,
     size: () => 1
-  }))
+  })
 
 const missing = () =>
   // error: type-mismatch/005
-  layer(Store, () => ({ size: () => 1 }))
+  layer(Store, { size: () => 1 })

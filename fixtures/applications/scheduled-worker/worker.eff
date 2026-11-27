@@ -27,7 +27,7 @@ const cycle = (policy: Policy, completed: Int, last: Option<Int>): Report =>
   if (completed >= policy.runs) {
     { completed, last }
   } else {
-    const value = retry(() => attempt(), { schedule: retryPolicy(policy) })
+    const value = retry(attempt(), { schedule: retryPolicy(policy) })
     const count = completed + 1
     if (count < policy.runs) { Clock.wait(policy.delayMillis) } else {}
     cycle(policy, count, Some(value))

@@ -87,19 +87,19 @@ export service Repo {
   idempotent save(n: Int): Int
   readonly tag(): Int
 }
-export const PoolLive: Layer<Pool> = layer(Pool, () => ({ query: n => n * 2 }))
-export const ClockLive: Layer<ClockPort> = layer(ClockPort, () => ({ offset: () => 10 }))
+export const PoolLive: Layer<Pool> = layer(Pool, { query: n => n * 2 })
+export const ClockLive: Layer<ClockPort> = layer(ClockPort, { offset: () => 10 })
 export const RepoLive: Layer<Repo, never, Pool | ClockPort> =
-  layer(Repo, () => ({
+  layer(Repo, {
     save: n => Pool.query(n) + ClockPort.offset(),
     tag: () => ClockPort.offset(),
-  }))
+  })
 export const BaseWired: Layer<Repo, never, Pool> =
   provide(ClockLive, RepoLive)
 export const FullWired: Layer<Repo> =
   provide(PoolLive, BaseWired)
 export const runApp = (): Int =>
-  provide(FullWired, () => Repo.save(16) + Repo.tag())
+  provide(FullWired, Repo.save(16) + Repo.tag())
 `,
     );
     await run(["task", "effektive", "build", dir, "--tsc"], root);
@@ -150,15 +150,15 @@ export service B {
 }
 const makeA = (): Layer<A> with Trace => {
   Trace.record("makeA")
-  layer(A, () => ({ get: () => 10 }))
+  layer(A, { get: () => 10 })
 }
 const makeB = (): Layer<B, never, A> with Trace => {
   Trace.record("makeB")
-  layer(B, () => ({ run: () => A.get() + 5 }))
+  layer(B, { run: () => A.get() + 5 })
 }
 export const runOrder = (): Int with Trace => {
   const wired = provide(makeA(), makeB())
-  provide(wired, () => B.run())
+  provide(wired, B.run())
 }
 `,
     );

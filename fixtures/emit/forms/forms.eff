@@ -136,7 +136,7 @@ export const unitF = (): void
 
 export const retried = (): IntVal
   with Store.count =>
-  retry(() => Store.count(), { times: 3 })
+  retry(Store.count(), { times: 3 })
 
 export const fnArg = (xs: IntVal[]): IntVal[] => xs |> map((x) => x * 2)
 export const total = (xs: StrVal[]): IntVal => xs |> fold(0, (acc, x) => acc + 1)
@@ -152,10 +152,10 @@ export const useLiftClosure = (x: IntVal): IntVal => applyTwice((n) => n * 2, x)
 export const mkEmpty = (): StrVal fails Empty => fail(Empty({}))
 export const withNick = (p: Profile): Profile => ({ ...p, nickname: "k" })
 const readCount = (): IntVal with Store.count => Store.count()
-export const retryNamed = (): IntVal with Store.count => retry(readCount, { times: 1 })
+export const retryNamed = (): IntVal with Store.count => retry(readCount(), { times: 1 })
 const two = (): IntVal => 2
-export const retryPure = (): IntVal => retry(() => 2, { times: 1 })
-export const retryPureNamed = (): IntVal => retry(two, { times: 1 })
+export const retryPure = (): IntVal => retry(2, { times: 1 })
+export const retryPureNamed = (): IntVal => retry(two(), { times: 1 })
 export const caught = (id: Id): StrVal
   with Store.find =>
   try { lookup(id).name } catch { NotFound(e) => "missing" }

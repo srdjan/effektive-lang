@@ -58,36 +58,17 @@ const probe = () => makeStep() |> retrySchedule
   assertEquals(stage.effects, { failures: [], requirements: [] });
 });
 
-Deno.test("a retry stage with a schedule adds the job invocation and excludes the left value", () => {
-  const { body, stage } = lowerProbe(`type Int = int
-error Stop = {}
-service Cfg { limit(): Int }
-service Jobs { readonly next(): Int fails Stop }
-const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, attempt: Int): Option<Duration> => None)
-const makeJob = () => { Cfg.limit(); (() => Jobs.next()) }
-const probe = () => makeJob() |> retry({ schedule: policy })
-`);
-  assertEquals(stage.kind, "retry-with-schedule");
-  assertEquals(stage.execution, "effect");
-  assertEquals(stage.effects, {
-    failures: ["error:m#Stop"],
-    requirements: ["cap:m#Jobs.next"],
-  });
-  assertEquals(body.effects, {
-    failures: ["error:m#Stop"],
-    requirements: ["cap:m#Cfg.limit", "cap:m#Jobs.next"],
-  });
-});
-
-Deno.test("a defer stage keeps only its own sets", () => {
-  const { stage } = lowerProbe(`type Int = int
-service Cfg { limit(): Int }
-const makeJob = () => { Cfg.limit(); (() => 1) }
-const probe = () => makeJob() |> defer
-`);
-  assertEquals(stage.kind, "defer");
-  assertEquals(stage.execution, "pure");
-  assertEquals(stage.effects, { failures: [], requirements: [] });
+Deno.test("direct-only effect builtins reject pipeline stages", () => {
+  const text =
+    `type Int = int\nconst probe = () => 1 |> retry({ times: 2 }) |> defer\n`;
+  const checked = checkModule(text);
+  assertEquals(
+    checked.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [
+      "type-mismatch/010 `retry` requires direct call syntax",
+      "type-mismatch/010 `defer` requires direct call syntax",
+    ],
+  );
 });
 
 Deno.test("a run stage adds the invocation of the Effect value", () => {
@@ -95,7 +76,7 @@ Deno.test("a run stage adds the invocation of the Effect value", () => {
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(): Int fails Stop }
-const makeEffect = () => { Cfg.limit(); defer(() => Jobs.next()) }
+const makeEffect = () => { Cfg.limit(); defer(Jobs.next()) }
 const probe = () => makeEffect() |> run
 `);
   assertEquals(stage.kind, "run");
@@ -112,8 +93,8 @@ error Stop = {}
 service Cfg { limit(): Int }
 service Src { next(): Int fails Stop }
 service First { one(): Int }
-const makeLayer = (): Layer<First, Stop, Src.next> with Cfg.limit => { Cfg.limit(); layer(First, () => { const v = Src.next(); ({ one: () => v }) }) }
-const probe = () => makeLayer() |> provide(() => First.one())
+const makeLayer = (): Layer<First, Stop, Src.next> with Cfg.limit => { Cfg.limit(); layer(First, { const v = Src.next(); { one: () => v } }) }
+const probe = () => makeLayer() |> provide(First.one())
 `);
   assertEquals(stage.kind, "provide");
   assertEquals(stage.execution, "effect");
@@ -182,42 +163,6 @@ const probe = () => makeError() |> fail
   assertEquals(stage.effects, { failures: ["error:m#Stop"], requirements: [] });
 });
 
-Deno.test("a retry stage with a count adds the job invocation and excludes the left value", () => {
-  const { body, stage } = lowerProbe(`type Int = int
-error Stop = {}
-service Cfg { limit(): Int }
-service Jobs { readonly next(): Int fails Stop }
-const makeJob = () => { Cfg.limit(); (() => Jobs.next()) }
-const probe = () => makeJob() |> retry({ times: 3 })
-`);
-  assertEquals(stage.kind, "retry");
-  assertEquals(stage.execution, "effect");
-  assertEquals(stage.effects, {
-    failures: ["error:m#Stop"],
-    requirements: ["cap:m#Jobs.next"],
-  });
-  assertEquals(body.effects, {
-    failures: ["error:m#Stop"],
-    requirements: ["cap:m#Cfg.limit", "cap:m#Jobs.next"],
-  });
-});
-
-Deno.test("a builtin stage adds the argument sets and excludes the left value", () => {
-  const { stage } = lowerProbe(`type Int = int
-error Stop = {}
-service Cfg { limit(): Int }
-service Jobs { next(n: Int): Int fails Stop }
-const makeList = (): Int[] with Cfg.limit => { Cfg.limit(); [1, 2] }
-const probe = (): Int[] fails Stop with Cfg.limit | Jobs.next => makeList() |> map((n) => Jobs.next(n))
-`);
-  assertEquals(stage.kind, "call");
-  assertEquals(stage.execution, "effect");
-  assertEquals(stage.effects, {
-    failures: ["error:m#Stop"],
-    requirements: ["cap:m#Jobs.next"],
-  });
-});
-
 // The checker computes the stage set, so `scoped` and `forkScoped` carry the
 // invocation set of the Effect value like every other stage.
 const SCOPED_PROBE = `type Bool = boolean
@@ -225,7 +170,7 @@ service Child { alive(): Bool }
 service Cfg { limit(): Bool }
 const makeJob = (): Effect<Bool, never, Child.alive> with Cfg.limit => {
   Cfg.limit()
-  defer(() => Child.alive())
+  defer(Child.alive())
 }
 `;
 

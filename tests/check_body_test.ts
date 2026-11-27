@@ -313,12 +313,12 @@ service Probe { number(): Int fails Stop; text(): Text }
 type Int = int
 type Text = string
 type Jobs = [Effect<Int, Stop, Probe.number>, Effect<Text, never, Probe.text>]
-const jobs: Jobs = [defer(() => Probe.number()), defer(() => Probe.text())]
+const jobs: Jobs = [defer(Probe.number()), defer(Probe.text())]
 const tuple = (): [Int, Text] fails Stop with Probe.number | Probe.text =>
   all(jobs, { concurrency: "unbounded" })
 const record = (): { number: Int, text: Text } fails Stop with Probe.number | Probe.text =>
-  all({ number: defer(() => Probe.number()), text: defer(() => Probe.text()) })
-const array = (): Int[] => all([defer(() => 1), defer(() => 2)])
+  all({ number: Probe.number(), text: Probe.text() })
+const array = (): Int[] => all([1, 2])
 `);
   assertEquals(codes(project), [], messages(project).join("\n"));
 });
@@ -436,9 +436,9 @@ const bad = ${expression}
 Deno.test("all rejects non-Effect entries and invalid concurrency", () => {
   for (
     const expression of [
-      "all({ count: 1 })",
-      'all({ job: defer(() => 1) }, { concurrency: "infinite" })',
-      "all({ job: defer(() => 1) }, { concurrency: 0 })",
+      "all(1)",
+      'all({ job: 1 }, { concurrency: "infinite" })',
+      "all({ job: 1 }, { concurrency: 0 })",
     ]
   ) {
     const project = checkText(
@@ -449,6 +449,16 @@ Deno.test("all rejects non-Effect entries and invalid concurrency", () => {
       messages(project).join("\n"),
     );
   }
+  const notEffects = checkText(`
+type Int = int
+type NotJobs = { count: Int }
+const entry: NotJobs = { count: 1 }
+const bad = (): NotJobs => all(entry)
+`);
+  assert(
+    codes(notEffects).includes("type-mismatch/010"),
+    messages(notEffects).join("\n"),
+  );
 });
 
 Deno.test("an existing value named all shadows the new prelude builtin", () => {
@@ -466,18 +476,18 @@ service Child { run(): void; wait(): void; alive(): Bool }
 type Int = int
 type Bool = boolean
 const parent = (): Int with Child.run | Child.wait | Child.alive =>
-  scoped(defer(() => {
-    forkScoped(defer(() => Child.run()))
+  scoped({
+    forkScoped(Child.run())
     Child.wait()
     if (Child.alive()) { 1 } else { 0 }
-  }))
+  })
 `);
   assertEquals(codes(project), [], messages(project).join("\n"));
 });
 
 Deno.test("forkScoped needs a scope and a job without typed failures", () => {
   const outside = checkText(
-    `export const outside = (): void => forkScoped(defer(() => 1))`,
+    `export const outside = (): void => forkScoped(1)`,
   );
   assert(
     codes(outside).includes("requirement-contract/001"),
@@ -486,7 +496,7 @@ Deno.test("forkScoped needs a scope and a job without typed failures", () => {
   const failed = checkText(`
 error Stop = {}
 const bad = (): void fails Stop =>
-  scoped(defer(() => forkScoped(defer(() => fail(Stop())))))
+  scoped(forkScoped(fail(Stop())))
 `);
   assert(
     codes(failed).includes("type-mismatch/010"),
@@ -537,7 +547,7 @@ Deno.test("Effect values defer channels until run and preserve them through bind
 error Stop = {}
 service Counter { next(): Int fails Stop }
 const make = (): Effect<Int, Stop, Counter.next> =>
-  defer(() => Counter.next())
+  defer(Counter.next())
 const stored: Effect<Int, Stop, Counter.next> = make()
 const twice = (): Int fails Stop with Counter.next => {
   const first = run(stored)
@@ -566,7 +576,7 @@ Deno.test("run rejects a non-Effect value", () => {
 
 Deno.test("Effect channels accept explicit never and default to empty", () => {
   const project = checkText(`
-const make = (): Effect<Int, never, never> => defer(() => 1)
+const make = (): Effect<Int, never, never> => defer(1)
 const use = (value: Effect<Int>): Int => run(value)
 type Int = int
 `);
@@ -578,7 +588,7 @@ Deno.test("run requires deferred failures and requirements in the caller contrac
 error Stop = {}
 error Other = {}
 service Counter { next(): Int fails Stop }
-const make = (): Effect<Int, Stop, Counter.next> => defer(() => Counter.next())
+const make = (): Effect<Int, Stop, Counter.next> => defer(Counter.next())
 export const missing = (): Int fails Other => run(make())
 type Int = int
 `);
@@ -1109,7 +1119,7 @@ Deno.test("an imported function keeps the mode from its interface", () => {
     "effektive.json": "{}",
     "lib.eff": `
 export const double = (n: Int): Int => n * 2
-export const loud = (n: Int): Int => retry(() => n, { times: 1 })
+export const loud = (n: Int): Int => retry(n, { times: 1 })
 export type Int = int
 `,
     "main.eff": `
@@ -1132,7 +1142,7 @@ const b = (xs: Int[]): Int[] => xs |> map(loud)
 
 Deno.test("two mutually recursive functions where one performs an effect both end up effect", () => {
   const project = checkText(`
-const ping = (n: Int): Int => retry(() => pong(n), { times: 1 })
+const ping = (n: Int): Int => retry(pong(n), { times: 1 })
 const pong = (n: Int): Int => if (n === 0) { 0 } else { ping(n - 1) }
 type Int = int
 `);
@@ -1204,7 +1214,7 @@ Deno.test("the mode solver starts pure, converges, and reports a cap hit", () =>
 
 Deno.test("held diagnostics of a recursive group appear once", () => {
   const project = checkText(`
-const ping = (n: Int): Int => retry(() => pong(n), { times: 1 })
+const ping = (n: Int): Int => retry(pong(n), { times: 1 })
 const pong = (n: Int): Int => if (n === 0) { "zero" } else { ping(n - 1) }
 type Int = int
 `);
@@ -1891,15 +1901,15 @@ type Int = int
 
 // ------------------------------------------------------------------ retry and provide
 
-Deno.test("retry needs a zero-argument job and a literal times", () => {
+Deno.test("retry accepts direct expressions, checks options, and rejects pipeline stages", () => {
   const project = checkText(`
 const job = (): Int => 1
-const a = (): Int => retry(job, { times: 2 })
-const b = (): Int => retry(job, { times: 1.5 })
-const c = (n: Int): Int => retry(job, { times: n })
-const d = (): Int => retry(job, { count: 2 })
-const e = (): Int => retry((n: Int) => n, { times: 2 })
-const f = (): Int => retry(job)
+const a = (): Int => retry(job(), { times: 2 })
+const b = (): Int => retry(job(), { times: 1.5 })
+const c = (n: Int): Int => retry(job(), { times: n })
+const d = (): Int => retry(job(), { count: 2 })
+const e = (): Int => job() |> retry({ times: 2 })
+const f = (): Int => retry(job())
 type Int = int
 `);
   assertEquals(codes(project), [
@@ -1916,7 +1926,7 @@ Deno.test("retry unions the construction sets with the job's invocation sets", (
   const project = checkText(`
 error E = { m: string }
 service S { readonly a(): Int fails E }
-const f = (): Int fails E with S.a => retry(() => S.a(), { times: 0 })
+const f = (): Int fails E with S.a => retry(S.a(), { times: 0 })
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1929,7 +1939,7 @@ error Stop = {}
 service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
-const run = (): Int fails Stop with Jobs.next => retry(() => Jobs.next(), { schedule: policy })
+const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -2008,9 +2018,9 @@ Deno.test("provide with a host provider has the callback's failures and the acqu
 import { Db, Down, Int } from "./svc.eff"
 import { DbLive } from "host:providers"
 export const run = (): Int fails Down =>
-  provide(DbLive, () => Db.read())
+  provide(DbLive, Db.read())
 export const bad = (): Int fails Down with Db.read =>
-  provide(DbLive, () => Db.read())
+  provide(DbLive, Db.read())
 `,
   }, ["main.eff"]);
   assertEquals(messages(project), []);
@@ -2020,20 +2030,20 @@ export const bad = (): Int fails Down with Db.read =>
   assertEquals(fn(project, "main", "bad").mode, "effect");
 });
 
-Deno.test("provide needs a host provider and a zero-argument job", () => {
+Deno.test("provide needs a host provider and checks result types", () => {
   const project = checkFiles({
     ...HOST,
     "main.eff": `
 import { Db, Down, Int } from "./svc.eff"
 import { DbLive } from "host:providers"
-export const a = (n: Int): Int fails Down => provide(n, () => 1)
+export const a = (n: Int): Int fails Down => provide(n, 1)
 export const b = (): Int fails Down => provide(DbLive, (n: Int) => n)
 export const c = (): Int fails Down => provide(DbLive)
 `,
   }, ["main.eff"]);
   assertEquals(codes(project), [
     "type-mismatch/010",
-    "type-mismatch/010",
+    "type-mismatch/003",
     "type-mismatch/004",
   ]);
 });
@@ -2044,8 +2054,8 @@ Deno.test("a provide with empty sets still has effect mode", () => {
     "main.eff": `
 import { Down } from "./svc.eff"
 import { DbLive } from "host:providers"
-export const run = (): Int fails Down => provide(DbLive, () => 1)
-const quiet = (): Int => provide(DbLive, () => 1)
+export const run = (): Int fails Down => provide(DbLive, 1)
+const quiet = (): Int => provide(DbLive, 1)
 type Int = int
 `,
   }, ["main.eff"]);
@@ -2421,7 +2431,7 @@ export const f = (n: Int): Int => n
 type Int = int
 `;
   const effectful = `
-export const f = (n: Int): Int => retry(() => n, { times: 1 })
+export const f = (n: Int): Int => retry(n, { times: 1 })
 type Int = int
 `;
   const a = checkFiles({ "effektive.json": "{}", "m.eff": base }, ["m.eff"]);

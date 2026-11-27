@@ -10,14 +10,14 @@ export const source: Stream<Event> =
     if (done) { None } else { Some([{ kind: "End", value: 0 }, true]) })
 
 export const nested: Effect<Option<Nested>> =
-  defer((): Option<Nested> => Some([Some({ kind: "Value", value: 1 }), [2, "ok"]]))
+  defer(Some([Some({ kind: "Value", value: 1 }), [2, "ok"]]))
 export const record: Effect<Option<Event>> =
-  defer((): Option<Event> => Some({ kind: "End", value: 3 }))
+  defer(Some({ kind: "End", value: 3 }))
 export const array: Effect<Option<Int[]>> =
-  defer((): Option<Int[]> => Some([1, 2, 3]))
+  defer(Some([1, 2, 3]))
 export const tupleArray: Effect<Option<Pair[]>> =
-  defer((): Option<Pair[]> => Some([[{ kind: "Value", value: 4 }, false]]))
-export const emptyTuple: Effect<Option<[]>> = defer((): Option<[]> => Some([]))
+  defer(Some([[{ kind: "Value", value: 4 }, false]]))
+export const emptyTuple: Effect<Option<[]>> = defer(Some([]))
 
 export const selected = (input: Option<Int>): Option<Pair> =>
   match input {

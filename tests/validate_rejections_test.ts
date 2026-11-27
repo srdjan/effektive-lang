@@ -64,15 +64,15 @@ const pair = (): [Int, Int] => [1, 2]
 const some1 = (): Option<Int> => Some(1)
 const boom = (): Int fails Boom => fail(Boom({ code: 1 }))
 const inferred = () => boom()
-const failing = (): Int fails Boom => scoped(defer(() => boom()))
+const failing = (): Int fails Boom => scoped(boom())
 const inc = (n: Int): Int => n + 1
 const piped = (a: Int): Int => a |> inc
 const useHandle = (): Text with Files.open | Files.read | Files.close =>
   using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
 const useRecord = (): Int => using (ops = ({ get: () => 1 })) { ops.get() } finally {  }
 const outcome = (): Int => try { 1 } finally (o) { }
-const sc = (): Int => scoped(defer(() => 1))
-const fk = (): void => scoped(defer(() => forkScoped(defer(() => 1))))
+const sc = (): Int => scoped(1)
+const fk = (): void => scoped(forkScoped(1))
 const mapped = (): Int[] => map([1], (n) => n + 1)
 `;
 
@@ -81,15 +81,15 @@ error Boom = { code: Int }
 service Clock { now(): Int }
 service Tick { now(): Int }
 service Log { write(): void }
-const timed = (): Int fails TimeoutError => timeout(() => 1, 5ms)
+const timed = (): Int fails TimeoutError => timeout(1, 5ms)
 const retryPolicy = retrySchedule((e: Boom, attempt: Int): Option<Duration> => Some(1ms))
-const ran = (): Int => run(defer(() => 1))
-const raced = () => race(defer(() => 1), defer(() => 2))
-const clockLive = layer(Clock, () => ({ now: () => 1 }))
-const logLive = layer(Log, () => ({ write: () => {} }))
-const needy = layer(Clock, () => {
+const ran = (): Int => run(defer(1))
+const raced = () => race(defer(1), defer(2))
+const clockLive = layer(Clock, { now: () => 1 })
+const logLive = layer(Log, { write: () => {} })
+const needy = layer(Clock, {
   Tick.now()
-  ({ now: () => 1 })
+  { now: () => 1 }
 })
 const both = mergeLayers(clockLive, logLive)
 const one = (): Int => 1
@@ -765,7 +765,7 @@ const ROWS: readonly Row[] = [
       find(fn(ir, "raced").body, "race").left = intLiteral(ir, "one");
     },
     expected: [
-      "validation/002 declarations[8].body: race needs two Effect values",
+      "validation/002 declarations[8].body.value: race needs two Effect values",
     ],
   },
   {
@@ -825,7 +825,7 @@ const ROWS: readonly Row[] = [
       Object.assign(right.type, { result: STRING });
     },
     expected: [
-      "validation/002 declarations[8].body: race needs compatible success types",
+      "validation/002 declarations[8].body.value: race needs compatible success types",
     ],
   },
   // ---------------------------------------------------------------- layer.ts
@@ -852,8 +852,8 @@ const ROWS: readonly Row[] = [
       result.fields = [];
     },
     expected: [
-      "validation/002 declarations[9].value.acquire: layer must return exactly the service methods",
       "validation/002 declarations[9].value.acquire.body: the body type { now: () => type:m#Int [effect] } does not fit the closure result {}",
+      "validation/002 declarations[9].value.acquire: layer must return exactly the service methods",
     ],
   },
   {
@@ -867,8 +867,8 @@ const ROWS: readonly Row[] = [
       result.fields[0].type = INT;
     },
     expected: [
-      "validation/002 declarations[9].value.acquire: layer method now does not fit its service contract",
       "validation/002 declarations[9].value.acquire.body: the body type { now: () => type:m#Int [effect] } does not fit the closure result { now: int }",
+      "validation/002 declarations[9].value.acquire: layer method now does not fit its service contract",
     ],
   },
   {

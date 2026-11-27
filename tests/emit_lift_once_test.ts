@@ -32,13 +32,15 @@ Deno.test("a computed pure callback in a function result is bound once", () => {
   );
 });
 
-Deno.test("a computed pure callback in defer is bound once", () => {
+Deno.test("a computed pure callback passed to an effect callback parameter is bound once", () => {
   const output = emit(
-    HEAD + `export const main = (x: Int): Effect<Int> => defer(make(x))\n`,
+    HEAD +
+      `const apply = (cb: () => Int): Int => cb()
+export const main = (x: Int): Int => apply(make(x))\n`,
   );
   assertStringIncludes(
     output,
-    "Effect.suspend((($t0) => () => Effect.succeed($t0()))(make(x)))",
+    "apply((($t0) => () => Effect.succeed($t0()))(make(x)))",
   );
 });
 

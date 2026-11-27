@@ -10,20 +10,19 @@ export service Files {
   open(): { wait: () => Int, close: () => void }
   mark(): Int
 }
-export const fast = (): Int fails TimeoutError => timeout(() => 7, 1s)
-export const piped = (): Int fails TimeoutError => (() => 8) |> timeout(1s)
+export const fast = (): Int fails TimeoutError => timeout(7, 1s)
 export const slow = (): Int with Files.open | Files.mark =>
   try {
     timeout(
-      () => using (file = Files.open()) { file.wait() } finally { file.close() },
+      using (file = Files.open()) { file.wait() } finally { file.close() },
       20ms
     )
   } catch {
     TimeoutError(e) => Files.mark()
   }
-export const limit = (ms: Int): Int fails TimeoutError => timeout(() => 1, ms * 1ms)
+export const limit = (ms: Int): Int fails TimeoutError => timeout(1, ms * 1ms)
 export const hang = (): Int fails TimeoutError =>
-  timeout(() => { sleep(5s)
+  timeout({ sleep(5s)
  1 }, 10ms)
 export const nap = (ms: Int): void => sleep(ms * 1ms)
 `;
@@ -32,7 +31,7 @@ Deno.test("timeout returns the job value, raises TimeoutError, and finalizes bef
   const result = await compileAndRun(
     SOURCE,
     `import { Effect, Layer } from "effect";
-import { Files, fast, piped, slow } from "./main.ts";
+import { Files, fast, slow } from "./main.ts";
 const events: string[] = [];
 const Live = Layer.succeed(Files)({
   open: () => Effect.sync(() => ({
@@ -42,14 +41,12 @@ const Live = Layer.succeed(Files)({
   mark: () => Effect.sync(() => { events.push("handler"); return -1; }),
 });
 const fastValue = await Effect.runPromise(fast());
-const pipedValue = await Effect.runPromise(piped());
 const slowValue = await Effect.runPromise(slow().pipe(Effect.provide(Live)));
-console.log(JSON.stringify({ fastValue, pipedValue, slowValue, events }));
+console.log(JSON.stringify({ fastValue, slowValue, events }));
 `,
   );
   assertEquals(result, {
     fastValue: 7,
-    pipedValue: 8,
     slowValue: -1,
     events: ["release", "handler"],
   });
