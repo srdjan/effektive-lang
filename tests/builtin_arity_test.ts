@@ -91,11 +91,6 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("scoped", 1),
   ...fixed("forkScoped", 1),
   ...fixed("unfold", 2),
-  ...bounded(
-    "mapEffect",
-    2,
-    "`mapEffect` takes a Stream, a callback, and an optional concurrency record",
-  ),
   ...fixed("sinkForEach", 1),
   ...fixed("takeSink", 1),
   ...fixed("transduceStream", 2),
@@ -139,18 +134,17 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("schemaEncode", 2),
   ...fixed("schemaMake", 2),
   ...fixed("Some", 1),
-  ...fixed("map", 2),
+  ...bounded(
+    "map",
+    2,
+    "`map` takes a collection, a callback, and an optional concurrency record",
+  ),
   ...fixed("filter", 2),
   ...fixed("fold", 3),
   ...bounded(
     "all",
     1,
     "`all` takes an Effect collection and an optional concurrency record",
-  ),
-  ...bounded(
-    "traverse",
-    2,
-    "`traverse` takes two arguments and an optional concurrency record",
   ),
   ...fixed("div", 2),
   ...fixed("trunc", 1),
@@ -209,8 +203,7 @@ Deno.test("the wrong-count messages keep their exact wording", () => {
 Deno.test("the optional concurrency record accepts both of its counts", () => {
   const counts: Record<string, readonly number[]> = {
     all: [1, 2],
-    traverse: [2, 3],
-    mapEffect: [2, 3],
+    map: [2, 3],
   };
   for (const [name, accepted] of Object.entries(counts)) {
     for (const count of accepted) {

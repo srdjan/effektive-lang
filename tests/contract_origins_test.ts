@@ -440,7 +440,7 @@ Deno.test("PRU3-10: deferred-callback builtins do not produce false-positive con
   const source = `type Int = int
 error E = {}
 const f = (xs: Stream<Int>): Int fails never => {
-  const _s = mapEffect(xs, (_x: Int): Int fails E => fail(E({})))
+  const _s = map(xs, (_x: Int): Int fails E => fail(E({})))
   fail(E({}))
 }
 `;

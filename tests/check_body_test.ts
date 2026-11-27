@@ -227,12 +227,12 @@ type Text = string
   assertEquals(type.execution, "effect");
 });
 
-Deno.test("bounded traverse keeps callback failure and requirement channels", () => {
+Deno.test("bounded map keeps callback failure and requirement channels", () => {
   const project = checkText(`
 error Stop = {}
 service S { step(n: Int): Int fails Stop }
 const f = (): Int[] fails Stop with S.step =>
-  traverse([1, 2], (n) => S.step(n), { concurrency: 2 })
+  map([1, 2], (n) => S.step(n), { concurrency: 2 })
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -300,7 +300,7 @@ Deno.test("traverse requires a positive bound or the unbounded literal", () => {
     ]
   ) {
     const project = checkText(
-      `const f = (): Int[] => traverse([1], (n) => n, ${option})\ntype Int = int`,
+      `const f = (): Int[] => map([1], (n) => n, ${option})\ntype Int = int`,
     );
     assertEquals(codes(project), [code], `${option}: ${messages(project)}`);
   }
@@ -323,14 +323,14 @@ const array = (): Int[] => all([defer(() => 1), defer(() => 2)])
   assertEquals(codes(project), [], messages(project).join("\n"));
 });
 
-Deno.test("mapEffect with a pure callback changes the element type and preserves deferred channels", () => {
+Deno.test("map on a Stream with a pure callback changes the element type and preserves deferred channels", () => {
   const valid = checkText(`
 type Int = int
 type Bool = boolean
 error Stop = {}
 service Source { next(n: Int): Option<[Int, Int]> fails Stop }
 const source = unfold(0, (n) => Source.next(n))
-const mapped: Stream<Bool, Stop, Source.next> = mapEffect(source, (n) => n < 3)
+const mapped: Stream<Bool, Stop, Source.next> = map(source, (n) => n < 3)
 `);
   assertEquals(codes(valid), [], messages(valid).join("\n"));
 
@@ -338,13 +338,13 @@ const mapped: Stream<Bool, Stop, Source.next> = mapEffect(source, (n) => n < 3)
 type Int = int
 service Probe { next(n: Int): Int }
 const source = unfold(0, (n): Option<[Int, Int]> => None)
-const bad = mapEffect(source, (n) => Probe.next(n))
+const bad = map(source, (n) => Probe.next(n))
 `);
   assertEquals(codes(effectful), [], messages(effectful).join("\n"));
 
   const wrongSource = checkText(`
 type Int = int
-const bad = mapEffect(3, (n) => n + 1)
+const bad = map(3, (n) => n + 1)
 `);
   assert(codes(wrongSource).includes("type-mismatch/010"));
 
@@ -352,7 +352,7 @@ const bad = mapEffect(3, (n) => n + 1)
 type Int = int
 const convert = (n: Int): Int => n + 1
 const source = unfold(0, (n): Option<[Int, Int]> => None)
-const bad = mapEffect(source, convert)
+const bad = map(source, convert)
 `);
   assert(codes(nonInline).includes("type-mismatch/010"));
 });
@@ -363,7 +363,7 @@ type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
 service Worker { inspect(n: Int): void }
 const source = unfold(0, (n) => Source.next(n))
-const tapped = mapEffect(source, (n) => { Worker.inspect(n); n })
+const tapped = map(source, (n) => { Worker.inspect(n); n })
 const each = (): void with Source.next | Worker.inspect => runStream(source, sinkForEach((n: Int) => Worker.inspect(n)))
 const observed = (): Int[] with Source.next | Worker.inspect => runStream(tapped, takeSink(2))
 `);
@@ -410,14 +410,14 @@ type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
 service Worker { work(n: Int): Int }
 const source = unfold(0, (n) => Source.next(n))
-const mapped = mapEffect(source, (n) => Worker.work(n), { concurrency: 2 })
+const mapped = map(source, (n) => Worker.work(n), { concurrency: 2 })
 const main = (): Int[] with Source.next | Worker.work => runStream(mapped, takeSink(2))
 `);
   assertEquals(codes(valid), [], messages(valid).join("\n"));
   for (
     const expression of [
-      "mapEffect(source, (n) => n, { concurrency: 0 })",
-      'mapEffect(source, (n) => n, { concurrency: "infinite" })',
+      "map(source, (n) => n, { concurrency: 0 })",
+      'map(source, (n) => n, { concurrency: "infinite" })',
     ]
   ) {
     const invalid = checkText(`
@@ -1041,9 +1041,9 @@ error Stop = { at: int }
 error Other = { at: int }
 service S { step(n: Int): Int fails Stop }
 const good = (xs: Int[]): Int[] fails Stop with S.step =>
-  traverse(xs, (n) => S.step(n))
+  map(xs, (n) => S.step(n))
 export const missing = (xs: Int[]): Int[] fails Other =>
-  xs |> traverse((n) => S.step(n))
+  xs |> map((n) => S.step(n))
 type Int = int
 `);
   assertEquals(codes(project), [

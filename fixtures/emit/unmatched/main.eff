@@ -41,7 +41,7 @@ export const figureEffect = (f: Figure): Text with Names.label =>
   }
 
 export const shapeStream = (source: Stream<Shape>): Stream<Text> =>
-  mapEffect(source, (s) =>
+  map(source, (s) =>
     match s {
       Circle(c) => c.radius,
       Square(q) => q.side
@@ -49,10 +49,10 @@ export const shapeStream = (source: Stream<Shape>): Stream<Text> =>
   )
 
 export const statusStream = (source: Stream<Status>): Stream<Text> =>
-  mapEffect(source, (s) => match s { "pending" => "p", "paid" => "q" })
+  map(source, (s) => match s { "pending" => "p", "paid" => "q" })
 
 export const figureStream = (source: Stream<Figure>): Stream<Text> =>
-  mapEffect(source, (f) =>
+  map(source, (f) =>
     match f {
       { kind: "circle", ...c } => c.radius,
       { kind: "square", ...q } => q.side

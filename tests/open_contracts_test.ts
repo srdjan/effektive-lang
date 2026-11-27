@@ -176,7 +176,7 @@ const loop = (n: Int) => if (n === 0) { 0 } else { loop(n - 1) }
 Deno.test("recursion through a callback takes the effect of the far end", () => {
   const project = check(`
 const visit = (n: Int): Int =>
-  if (n === 0) { Meter.read() } else { fold(traverse([n - 1], (k) => visit(k)), 0, (a, b) => a + b) }
+  if (n === 0) { Meter.read() } else { fold(map([n - 1], (k) => visit(k)), 0, (a, b) => a + b) }
 export const main = (n: Int): Int with Meter.read => visit(n)
 `);
   assertEquals(messages(project), []);

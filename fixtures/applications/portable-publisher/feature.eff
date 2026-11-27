@@ -54,4 +54,4 @@ export const publishArticleFeature = (rawId: Text): PublishReceipt
 
 export const publishAllFeature = (rawIds: Text[]): PublishReceipt[]
   with Lexical | Clock | ArticleStore =>
-  traverse(rawIds, rawId => publishWithStore(checkedId(rawId)), { concurrency: 1 })
+  map(rawIds, rawId => publishWithStore(checkedId(rawId)), { concurrency: 1 })

@@ -59,7 +59,6 @@ export function createFamilyRows(): Rows<PreludeCallName, FamilyContext> {
   const stream = streamRows();
   return {
     all: collections.all,
-    traverse: collections.traverse,
     map: collections.map,
     sort: collections.sort,
     filter: collections.filter,
@@ -112,7 +111,6 @@ export function createFamilyRows(): Rows<PreludeCallName, FamilyContext> {
     scoped: scope.scoped,
     forkScoped: scope.forkScoped,
     unfold: stream.unfold,
-    mapEffect: stream.mapEffect,
     sinkForEach: stream.sinkForEach,
     takeSink: stream.takeSink,
     transduceStream: stream.transduceStream,

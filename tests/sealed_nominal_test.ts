@@ -437,7 +437,7 @@ export sealed type SecretList = Int[]
 export const ownedMap = (xs: SecretList): Int[] => map(xs, (x) => x + 1)
 export const ownedFilter = (xs: SecretList): Int[] => filter(xs, (x) => x > 0)
 export const ownedFold = (xs: SecretList): Int => fold(xs, 0, (acc, x) => acc + x)
-export const ownedTraverse = (xs: SecretList): Int[] => traverse(xs, (x) => x + 1)
+export const ownedTraverse = (xs: SecretList): Int[] => map(xs, (x) => x + 1, { concurrency: 1 })
 `;
   const ownerChecked = checkProject(
     memoryHost({ "effektive.json": "{}", "lib.eff": lib }),
@@ -452,7 +452,7 @@ export const ownedTraverse = (xs: SecretList): Int[] => traverse(xs, (x) => x + 
       "map(xs, (x) => x)",
       "filter(xs, (x) => true)",
       "fold(xs, 0, (acc, x) => acc)",
-      "traverse(xs, (x) => x)",
+      "map(xs, (x) => x, { concurrency: 1 })",
     ]
   ) {
     const result = checkProject(

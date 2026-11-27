@@ -786,9 +786,9 @@ Deno.test("serialization rejects a number literal that is not finite", () => {
 
 Deno.test("stream builtin names retain callback-dependent lowering kinds", () => {
   const cases = [
-    ["mapEffect", "(n) => n + 1", "", "map-stream"],
-    ["mapEffect", "(n) => Probe.next(n)", "", "map-effect"],
-    ["mapEffect", "(n) => n + 1", ", { concurrency: 1 }", "map-effect"],
+    ["map", "(n) => n + 1", "", "map-stream"],
+    ["map", "(n) => Probe.next(n)", "", "map-effect"],
+    ["map", "(n) => n + 1", ", { concurrency: 1 }", "map-effect"],
   ] as const;
   for (const [name, callback, options, kind] of cases) {
     const text = `type Int = int

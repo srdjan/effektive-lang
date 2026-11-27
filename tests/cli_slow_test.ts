@@ -416,7 +416,7 @@ Deno.test("build --tsc accepts bounded traversal", async () => {
     Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
     Deno.writeTextFileSync(
       `${dir}/main.eff`,
-      "export const f = (): Int[] => traverse([1, 2], (n) => n + 1, { concurrency: 2 })\n" +
+      "export const f = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: 2 })\n" +
         "\ntype Int = int\n",
     );
     const built = await effektive(["build", dir, "--tsc"]);

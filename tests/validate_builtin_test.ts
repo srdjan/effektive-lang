@@ -175,7 +175,7 @@ Deno.test("builtin import payloads pin shape errors for every builtin name", () 
     ],
     [
       "traverse",
-      "traverse([1], (n) => n + 1, { concurrency: 2 })",
+      "map([1], (n) => n + 1, { concurrency: 2 })",
       { ...base, execution: "effect" },
       "validation/003",
       "traverse invokes an effect callback and carries its failures and requirements",
@@ -235,7 +235,7 @@ Deno.test("builtin import payloads pin shape errors for every builtin name", () 
     ],
     [
       "traverse",
-      "traverse([1], (n) => n + 1, { concurrency: 2 })",
+      "map([1], (n) => n + 1, { concurrency: 2 })",
       {
         ...base,
         execution: "effect",

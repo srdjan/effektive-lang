@@ -87,17 +87,17 @@ type Flag = boolean
   assertStringIncludes(output, "xs.map((n) => $int(n + 1))");
 });
 
-Deno.test("bounded traverse passes the concurrency literal to Effect.forEach", () => {
+Deno.test("bounded map passes the concurrency literal to Effect.forEach", () => {
   const output = oneModule(
-    `const f = (): Int[] => traverse([1, 2], (n) => n + 1, { concurrency: 2 })\ntype Int = int`,
+    `const f = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: 2 })\ntype Int = int`,
   );
   assertStringIncludes(output, "Effect.forEach([1, 2]");
   assertStringIncludes(output, "concurrency: 2");
 });
 
-Deno.test("unbounded traverse passes its literal to Effect.forEach", () => {
+Deno.test("unbounded map passes its literal to Effect.forEach", () => {
   const output = oneModule(
-    'const f = (): Int[] => traverse([1, 2], (n) => n + 1, { concurrency: "unbounded" })\ntype Int = int',
+    'const f = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: "unbounded" })\ntype Int = int',
   );
   assertStringIncludes(output, "Effect.forEach([1, 2]");
   assertStringIncludes(output, 'concurrency: "unbounded"');
@@ -139,7 +139,7 @@ Deno.test("stream operations emit the Effect 4 Stream and Sink APIs", () => {
 service Source { next(state: Int): Option<[Int, Int]> }
 service Consumer { accept(value: Int): void }
 const source = unfold(0, (state) => Source.next(state))
-const mapped = mapEffect(source, (value) => value + 1, { concurrency: 2 })
+const mapped = map(source, (value) => value + 1, { concurrency: 2 })
 const sink = sinkForEach((value: Int) => Consumer.accept(value))
 export const main = (): void with Source.next | Consumer.accept => runStream(mapped, sink)
 type Int = int
@@ -151,28 +151,28 @@ type Int = int
   assertStringIncludes(output, "Stream.run(mapped, sink)");
 });
 
-Deno.test("mapEffect with a pure callback emits pure Stream.map with a changed element type", () => {
+Deno.test("map on a Stream with a pure callback emits pure Stream.map with a changed element type", () => {
   const output = oneModule(`
 type Int = int
 type Bool = boolean
 service Source { next(state: Int): Option<[Int, Int]> }
 const source = unfold(0, (state) => Source.next(state))
 export const mapped: Stream<Bool, never, Source.next> =
-  mapEffect(source, (n) => n < 3)
+  map(source, (n) => n < 3)
 `);
   assertStringIncludes(output, "Stream.map(");
   assertStringIncludes(output, ") => n < 3");
   assertStringIncludes(output, "Stream.Stream<Bool, never, Source>");
 });
 
-Deno.test("mapEffect with a pure callback and a concurrency option stays Stream.mapEffect", () => {
+Deno.test("map on a Stream with a pure callback and a concurrency option stays Stream.mapEffect", () => {
   const output = oneModule(`
 type Int = int
 type Bool = boolean
 service Source { next(state: Int): Option<[Int, Int]> }
 const source = unfold(0, (state) => Source.next(state))
 export const mapped: Stream<Bool, never, Source.next> =
-  mapEffect(source, (n) => n < 3, { concurrency: 2 })
+  map(source, (n) => n < 3, { concurrency: 2 })
 `);
   assertStringIncludes(output, "Stream.mapEffect(");
 });
@@ -197,7 +197,7 @@ type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
 service Worker { work(n: Int): Int }
 const source = unfold(0, (n) => Source.next(n))
-const mapped = mapEffect(source, (n) => Worker.work(n), { concurrency: 2 })
+const mapped = map(source, (n) => Worker.work(n), { concurrency: 2 })
 `);
   assertStringIncludes(output, "Stream.mapEffect(");
   assertStringIncludes(output, "{ concurrency: 2 }");

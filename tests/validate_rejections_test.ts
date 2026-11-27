@@ -93,7 +93,7 @@ const needy = layer(Clock, () => {
 })
 const both = mergeLayers(clockLive, logLive)
 const one = (): Int => 1
-const traversed = (): Int[] => traverse([1, 2], (n) => n + 1, { concurrency: 2 })
+const traversed = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: 2 })
 const gathered = () => all([defer(() => 1), defer(() => 2)], { concurrency: 2 })
 type Text = string
 const logged = (message: Text): void => log(message, { fields: { n: 1 } })
@@ -116,7 +116,7 @@ const STREAMS_SOURCE = `type Int = int
 type Pairs = Sink<Int, Int[], never, never, Int>
 const taken: Pairs = takeSink(2)
 const buffered = (source: Stream<Int>): Stream<Int> => bufferStream(source, { capacity: 2 })
-const mapped = (source: Stream<Int>): Stream<Int> => mapEffect(source, (n: Int): Int => n + 1, { concurrency: 2 })
+const mapped = (source: Stream<Int>): Stream<Int> => map(source, (n: Int): Int => n + 1, { concurrency: 2 })
 `;
 
 const PROGRAMS = {
@@ -1071,7 +1071,7 @@ const ROWS: readonly Row[] = [
       Object.assign(fn(ir, "buffered").span, { end: 100000 });
     },
     expected: [
-      "validation/008 declarations[3].span: the span 97..100000 ends after the end of m.eff, which has 305 code units",
+      "validation/008 declarations[3].span: the span 97..100000 ends after the end of m.eff, which has 299 code units",
     ],
   },
   {

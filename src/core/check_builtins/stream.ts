@@ -8,18 +8,12 @@ import type { TypeNode, TypeRef } from "../types.ts";
 import {
   type Arg,
   type BuiltinContext,
-  concurrencyBound,
   literalIntegerOption,
   type LiteralRecordView,
   type ResolveView,
   type SyntaxView,
 } from "./context.ts";
-import {
-  direct,
-  optionalLast,
-  type PreludeCallName,
-  type Rows,
-} from "./rows.ts";
+import { direct, type PreludeCallName, type Rows } from "./rows.ts";
 export type StreamContext =
   & BuiltinContext
   & SyntaxView
@@ -76,54 +70,6 @@ function unfoldCall(
     fn?.requirements ?? [],
   );
   return c.finish(node, type, combine([seed, next.info]));
-}
-
-function mapEffectCall(
-  c: StreamContext,
-  node: NodeId,
-  args: readonly Arg[],
-): NodeInfo {
-  const concurrencyResult = concurrencyBound(c, args[2], "mapEffect");
-  c = concurrencyResult.state;
-  const concurrency = concurrencyResult.bound;
-  c = c.noPipeline("mapEffect", args);
-  c = c.inlineStreamCallback("mapEffect", args[1]);
-  const input = streamArg(c, "mapEffect", args[0]);
-  const stream = input.info;
-  const source = input.source;
-  const element = input.element;
-  const transform = c.callback(
-    "mapEffect",
-    args[1],
-    [element],
-    undefined,
-    true,
-  );
-  const fn = c.functionOf(transform.info.type);
-  // Only a pure callback without options compiles to the pure operation.
-  c = c.fact(
-    node,
-    args[2] === undefined && fn !== undefined && fn.execution === "pure" &&
-      fn.failures.length === 0 && fn.requirements.length === 0
-      ? { kind: "map-stream" }
-      : { kind: "map-effect", concurrency: concurrency },
-  );
-  const type = c.table.stream(transform.result, [
-    ...(source.kind === "stream" ? source.failures : []),
-    ...(fn?.failures ?? []),
-  ], [
-    ...(source.kind === "stream" ? source.requirements : []),
-    ...(fn?.requirements ?? []),
-  ]);
-  return c.finish(
-    node,
-    type,
-    combine([
-      stream,
-      transform.info,
-      ...(args[2] === undefined ? [] : [c.argInfo(args[2], undefined)]),
-    ]),
-  );
 }
 
 function sinkForEachCall(
@@ -441,7 +387,6 @@ function resultsInSink(
 export function streamRows(): Pick<
   Rows<PreludeCallName, StreamContext>,
   | "unfold"
-  | "mapEffect"
   | "sinkForEach"
   | "takeSink"
   | "transduceStream"
@@ -452,13 +397,6 @@ export function streamRows(): Pick<
     unfold: {
       prologue: direct(2, "pure", { fact: { kind: "unfold" } }),
       handle: (c, node, _name, args) => unfoldCall(c, node, args),
-    },
-    mapEffect: {
-      prologue: optionalLast(
-        2,
-        "`mapEffect` takes a Stream, a callback, and an optional concurrency record",
-      ),
-      handle: (c, node, _name, args) => mapEffectCall(c, node, args),
     },
     sinkForEach: {
       prologue: direct(1, "pure", { fact: { kind: "sink-for-each" } }),

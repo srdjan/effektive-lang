@@ -22,7 +22,7 @@ const mk1 = (x: Int): pure (n: Int) => Int => {
 }
 export const lifted = (x: Int): () => Int => make(x)
 export const deferred = (x: Int): Effect<Int> => defer(make(x))
-export const traversed = (x: Int, items: Int[]): Int[] => traverse(items, mk1(x))
+export const traversed = (x: Int, items: Int[]): Int[] => map(items, mk1(x), { concurrency: 1 })
 export const viaMatch = (o: Option<Int>): () => Int => match o {
   Some(n) => {
     const y = n + 1

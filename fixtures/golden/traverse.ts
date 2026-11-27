@@ -33,5 +33,8 @@ export const sequence = (xs: ReadonlyArray<Count>): Effect.Effect<
 
 export const raised = (xs: ReadonlyArray<Count>): Effect.Effect<
   ReadonlyArray<Count>
-> => Effect.forEach(xs, (n: Count) => Effect.succeed($int(n + 1)));
+> =>
+  Effect.forEach(xs, (n: Count) => Effect.succeed($int(n + 1)), {
+    concurrency: 1,
+  });
 //# sourceMappingURL=traverse.ts.map

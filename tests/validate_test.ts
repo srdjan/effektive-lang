@@ -297,9 +297,9 @@ type Text = string
   assert(codesOf(muted, lowered.sources).includes("validation/003"));
 });
 
-Deno.test("bounded traversal validation rejects a mutated concurrency bound", () => {
+Deno.test("bounded map validation rejects a mutated concurrency bound", () => {
   const lowered = lowerText(
-    "const f = (): Int[] => traverse([1, 2], (n) => n, { concurrency: 2 })\ntype Int = int",
+    "const f = (): Int[] => map([1, 2], (n) => n, { concurrency: 2 })\ntype Int = int",
   );
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
   const changed = copy(lowered.ir);
@@ -315,9 +315,9 @@ Deno.test("bounded traversal validation rejects a mutated concurrency bound", ()
   assert(codesOf(changed, lowered.sources).includes("validation/006"));
 });
 
-Deno.test("unbounded traversal validation rejects a different string", () => {
+Deno.test("unbounded map validation rejects a different string", () => {
   const lowered = lowerText(
-    'const f = (): Int[] => traverse([1, 2], (n) => n, { concurrency: "unbounded" })\ntype Int = int',
+    'const f = (): Int[] => map([1, 2], (n) => n, { concurrency: "unbounded" })\ntype Int = int',
   );
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
   const changed = copy(lowered.ir);
@@ -377,7 +377,7 @@ type Bool = boolean
 error Stop = {}
 service Source { next(n: Int): Option<[Int, Int]> fails Stop }
 const source = unfold(0, (n) => Source.next(n))
-const mapped: Stream<Bool, Stop, Source.next> = mapEffect(source, (n) => n < 3)
+const mapped: Stream<Bool, Stop, Source.next> = map(source, (n) => n < 3)
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
 
@@ -399,7 +399,7 @@ Deno.test("concurrent stream mapping validates literal bounds", () => {
 type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
 const source = unfold(0, (n) => Source.next(n))
-const mapped = mapEffect(source, (n) => n, { concurrency: 2 })
+const mapped = map(source, (n) => n, { concurrency: 2 })
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
   const changed = copy(lowered.ir);
@@ -634,7 +634,7 @@ const EXTRA_PROGRAMS: Readonly<Record<string, Record<string, string>>> = {
 service Source { next(state: Int): Option<[Int, Int]> }
 service Consumer { accept(value: Int): void }
 const source = unfold(0, (state) => Source.next(state))
-const mapped = mapEffect(source, (value) => value + 1)
+const mapped = map(source, (value) => value + 1)
 const sink = sinkForEach((value: Int) => Consumer.accept(value))
 export const main = (): void with Source.next | Consumer.accept => runStream(mapped, sink)
 type Int = int
@@ -646,7 +646,7 @@ type Int = int
 error Stop = {}
 service S { step(n: Int): Int fails Stop }
 export const f = (): Int[] fails Stop with S.step =>
-  traverse([1, 2], (n) => S.step(n), { concurrency: 2 })
+  map([1, 2], (n) => S.step(n), { concurrency: 2 })
 type Int = int
 `,
   },
@@ -882,10 +882,10 @@ Deno.test("traverse validates callback effects in direct and pipeline calls", ()
       "  all(): Int[]",
       "  step(n: Int): Int",
       "}",
-      "export const direct = (xs: Int[]): Int[] with S.step => traverse(xs, (n) => S.step(n))",
-      "export const piped = (xs: Int[]): Int[] with S.step => xs |> traverse((n) => S.step(n))",
-      "export const loaded = (): Int[] with S.all | S.step => S.all() |> traverse((n) => S.step(n))",
-      "export const pure = (xs: Int[]): Int[] => traverse(xs, (n) => n + 1)",
+      "export const direct = (xs: Int[]): Int[] with S.step => map(xs, (n) => S.step(n))",
+      "export const piped = (xs: Int[]): Int[] with S.step => xs |> map((n) => S.step(n))",
+      "export const loaded = (): Int[] with S.all | S.step => S.all() |> map((n) => S.step(n))",
+      "export const pure = (xs: Int[]): Int[] => map(xs, (n) => n + 1)",
       "type Int = int",
       "",
     ].join("\n"),

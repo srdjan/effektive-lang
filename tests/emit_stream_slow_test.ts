@@ -16,7 +16,7 @@ Deno.test("concurrent stream mapping bounds work and closes failed siblings", as
         "export service Source { next(n: Int): Option<[Int, Int]> }",
         "export service Worker { work(n: Int): Int fails Stop }",
         "const source = unfold(0, (n) => Source.next(n))",
-        "const mapped = mapEffect(source, (n) => Worker.work(n), { concurrency: 2 })",
+        "const mapped = map(source, (n) => Worker.work(n), { concurrency: 2 })",
         "export const mapMain = (): Int[] fails Stop with Source.next | Worker.work => runStream(mapped, takeSink(10))",
         "",
       ].join("\n"),
@@ -116,7 +116,7 @@ Deno.test("source-authored streams pull incrementally through an effectful sink"
         "export service Transform { double(value: Int): Int fails Stop }",
         "export service Consumer { accept(value: Int): void fails Stop }",
         "const numbers: Stream<Int, Stop, Source.next> = unfold(0, (state) => Source.next(state))",
-        "const doubled: Stream<Int, Stop, Source.next | Transform.double> = mapEffect(numbers, (value) => Transform.double(value))",
+        "const doubled: Stream<Int, Stop, Source.next | Transform.double> = map(numbers, (value) => Transform.double(value))",
         "const consume: Sink<Int, void, Stop, Consumer.accept> = sinkForEach((value: Int) => Consumer.accept(value))",
         "export const main = (): void fails Stop with Source.next | Transform.double | Consumer.accept => runStream(doubled, consume)",
         "type Int = int",
@@ -164,7 +164,7 @@ console.log(JSON.stringify({ before, produced, consumed, maximumAhead, output })
   });
 });
 
-Deno.test("mapEffect with a pure callback changes element type and propagates source failures", async () => {
+Deno.test("map on a Stream with a pure callback changes element type and propagates source failures", async () => {
   await withTemporary(async (dir) => {
     buildMain(
       dir,
@@ -177,7 +177,7 @@ Deno.test("mapEffect with a pure callback changes element type and propagates so
         "const source = unfold(0, (n) => Source.next(n))",
         "const sink = sinkForEach((value: Bool) => Output.accept(value))",
         "export const main = (limit: Int): void fails Stop with Source.next | Output.accept =>",
-        "  runStream(mapEffect(source, (n) => n >= limit), sink)",
+        "  runStream(map(source, (n) => n >= limit), sink)",
         "",
       ].join("\n"),
     );

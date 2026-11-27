@@ -1253,7 +1253,7 @@ export const publishJob = (job: Effect<Int, never, Users.read>): void => Allowed
   const _ = filter([defer(() => Users.read())], (j) => { Allowed.publish(j); true })
 }`,
     `export const run = (): void => {
-  const _ = traverse([defer(() => Users.read())], (j) => Allowed.publish(j))
+  const _ = map([defer(() => Users.read())], (j) => Allowed.publish(j), { concurrency: 1 })
 }`,
     `const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const run = (): void => {
@@ -1310,7 +1310,7 @@ export const forward = (
   const _a = map(jobs, (j) => Allowed.publish(j))
   const _b = jobs |> map((j) => Allowed.publish(j))
   const _c = filter(jobs, (j) => { Allowed.publish(j); true })
-  const _d = traverse(jobs, (j) => Allowed.publish(j))
+  const _d = map(jobs, (j) => Allowed.publish(j), { concurrency: 1 })
   const _e = sort(jobs, (j) => { accept(j); 1 })
   const _f = fold(jobs, input, (acc, j) => {
     Allowed.publish(acc)
@@ -1346,24 +1346,24 @@ Deno.test("stream, ref, and repeat builtins enforce service bounds on local valu
   )
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = mapEffect(xs, (_x) => defer(() => Users.read()))
-  const _ = mapEffect(jobs, (j) => Allowed.publish(j))
+  const jobs = map(xs, (_x) => defer(() => Users.read()))
+  const _ = map(jobs, (j) => Allowed.publish(j))
 }`,
     `const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const run = (xs: Stream<Int>): void => {
-  const jobs = mapEffect(xs, (_x) => defer(() => Users.read()))
-  const _ = mapEffect(jobs, (j) => accept(j))
+  const jobs = map(xs, (_x) => defer(() => Users.read()))
+  const _ = map(jobs, (j) => accept(j))
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = mapEffect(xs, (_x) => defer(() => Users.read()))
+  const jobs = map(xs, (_x) => defer(() => Users.read()))
   runStream(jobs, sinkForEach((j) => Allowed.publish(j)))
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = mapEffect(xs, (_x) => defer(() => Users.read()))
+  const jobs = map(xs, (_x) => defer(() => Users.read()))
   const _ = transduceStream(jobs, sinkForEach((j) => Allowed.publish(j)))
 }`,
     `export const run = (xs: Stream<Int>): void => {
-  const jobs = bufferStream(mapEffect(xs, (_x) => defer(() => Users.read())), { capacity: 2 })
+  const jobs = bufferStream(map(xs, (_x) => defer(() => Users.read())), { capacity: 2 })
   runStream(jobs, sinkForEach((j) => Allowed.publish(j)))
 }`,
     `export const run = (): void => {
@@ -1411,8 +1411,8 @@ export const forwardStreams = (
       if (cond) { Some([1, state]) } else { None }
     }
   )
-  const _b = mapEffect(jobs, (j) => Allowed.publish(j))
-  const _c = mapEffect(jobs, (j) => accept(j))
+  const _b = map(jobs, (j) => Allowed.publish(j))
+  const _c = map(jobs, (j) => accept(j))
   const _d = transduceStream(jobs, sinkForEach((j) => Allowed.publish(j)))
   runStream(jobs, sinkForEach((j) => Allowed.publish(j)))
   runStream(bufferStream(jobs, { capacity: 2 }), sinkForEach((j) => Allowed.publish(j)))

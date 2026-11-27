@@ -13,7 +13,7 @@ The complete runnable project is in [fixtures/axiomatic-hexagonal/](../fixtures/
 | Hexagonal boundaries (`service` ports, `imports` headers, `effektive.json` `architecture` rules) | **Independence Axiom** (decoupled triangular matrix) | `imports` headers bound each module's external operations (`requirement-contract/002`), while project `architecture` rules enforce `pure`, `allowServices`, `forbidServices`, and `forbidScope` across layers (`requirement-contract/004`). | `Context.Service` + `Effect.Effect<A, E, R>` |
 | Refined types, pure core, and explicit errors (`where`, `error`, nominal identity, `pure`) | **Information Axiom** ($I = -\log_2 P$, zero hidden states or throws) | Distinct domain primitives cannot mix implicitly; predicates narrow construction; typed `error` records replace throws; `"pure": true` rejects both effectful functions and exported values/returns holding `Effect`, `Stream`, `Sink`, `Layer`, or impure/fallible closures; `calcSubtotal` lowers as plain sync JS (`R = never`). | `Schema.makeFilter`, `Schema.TaggedError`, plain sync TS |
 | Scoped resources and composable layers (`using ... finally`, `layer(...)`, `provide(...)`) | **Information Axiom** (deterministic system range) | Connection handles cannot escape `using` and clean up on success, failure, defect, and interruption; `layer(...)` captures upstream services cleanly; vertical `provide(depLayer, targetLayer)` wires layers in source order (`provider` before `target`). | `Effect.acquireUseRelease`, `Effect.context`, `Layer.provide` |
-| Structured concurrency (`traverse` + `forkScoped`) | **Independence Axiom** (zero orphan tasks) | Concurrent item reservations run in parallel and interrupt siblings on first failure; `forkScoped` rejects typed failures and binds background work to the caller's `Scope`. | `Effect.forEach(..., { concurrency })`, `Effect.forkScoped`, `Scope.Scope` |
+| Structured concurrency (`map` + `forkScoped`) | **Independence Axiom** (zero orphan tasks) | Concurrent item reservations run in parallel and interrupt siblings on first failure; `forkScoped` rejects typed failures and binds background work to the caller's `Scope`. | `Effect.forEach(..., { concurrency })`, `Effect.forkScoped`, `Scope.Scope` |
 | Replayability in use cases and adapters (`readonly`, `idempotent`, `retry`, `layer(...)`) | **Information Axiom** (eliminates accidental duplicate side effects) | `retry` rejects unannotated port calls (`requirement-contract/003`), and `layer(...)` checks that any method declared `readonly` or `idempotent` calls only compatible (`readonly`/`idempotent`) capabilities. | `Effect.retry`, checked adapter methods |
 | Design matrix analysis (`effektive check --matrix`) | **Independence Axiom** (empirical coupling check) | Inspects the lowered IR of all exports and reports read/idempotent/write/Scope matrix columns and whether independent entry points stay `decoupled` or are `coupled`. | Lowered IR summary |
 
@@ -217,7 +217,7 @@ const persistenceRetry: RetrySchedule<PersistenceError> =
     if (attempt <= 2) { Some(attempt * 5ms) } else { None })
 
 export const createQuote = (items: LineItem[]): Quote => {
-  traverse(
+  map(
     items,
     item => InventoryPort.reserve(item.sku, item.qty),
     { concurrency: "unbounded" },
@@ -238,7 +238,7 @@ export const submitQuote = (input: unknown): Quote =>
 Four architectural guarantees come straight out of these 28 lines:
 
 1. **Bounded dependency matrix (`imports`).** `quote.eff` declares only `InventoryPort`, `QuoteRepoPort`, and `AuditPort`. Notice what is absent: `DbPool`. The use case has no exported `with` clauses to repeat on every function because the `imports` headers act as a module-level upper bound while keeping `createQuote` and `submitQuote` decoupled from storage implementation details.
-2. **Structured concurrency (`traverse` + `forkScoped`).** `traverse(..., { concurrency: "unbounded" })` reserves all line items concurrently and cancels sibling fibers immediately if any item fails with `OutOfStockError`. Then `forkScoped(defer(() => AuditPort.logQuote(quoteId)))` binds the audit task to the caller's `Scope` instead of leaking an untracked daemon fiber (note that `Effect.forkDaemon` in an unguarded TS snippet actually detaches from the parent scope!).
+2. **Structured concurrency (`map` + `forkScoped`).** `map(..., { concurrency: "unbounded" })` reserves all line items concurrently and cancels sibling fibers immediately if any item fails with `OutOfStockError`. Then `forkScoped(defer(() => AuditPort.logQuote(quoteId)))` binds the audit task to the caller's `Scope` instead of leaking an untracked daemon fiber (note that `Effect.forkDaemon` in an unguarded TS snippet actually detaches from the parent scope!).
 3. **Checked retry safety (`retry` + `idempotent`).** `retry` retries `QuoteRepoPort.save(total)` on `PersistenceError` up to two retries (`5ms`, then `10ms`) because `QuoteRepoPort.save` is marked `idempotent`.
 4. **Inferred contract closure.** Even though neither exported function writes `fails` or `with`, the compiler infers that `createQuote` fails with `OutOfStockError | PersistenceError` and requires `InventoryPort.reserve`, `QuoteRepoPort.save`, `AuditPort.logQuote`, and `Scope`, while `submitQuote` also adds `SchemaError` at the untrusted `unknown` boundary.
 

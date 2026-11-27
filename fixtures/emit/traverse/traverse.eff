@@ -5,7 +5,7 @@ service Counter {
 }
 
 export const sequence = (xs: Count[]): Count[] with Counter.next =>
-  xs |> traverse((n) => Counter.next(n))
+  xs |> map((n) => Counter.next(n))
 
 export const raised = (xs: Count[]): Count[] =>
-  traverse(xs, (n) => n + 1)
+  map(xs, (n) => n + 1, { concurrency: 1 })

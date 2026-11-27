@@ -300,7 +300,11 @@ const ROWS: readonly SiteRow[] = [
     code: "type-mismatch/010",
     fragment: "`unfold` callback must return Option<[Element, State]>",
   },
-  streamRow("mapEffect", "mapEffect($S, (n) => n + 1)"),
+  streamRow(
+    "map",
+    "map($S, (n) => n + 1)",
+    "`map` needs an array or Stream as its first argument",
+  ),
   streamRow("bufferStream", "bufferStream($S, { capacity: 2 })"),
   // ---- sinks, races, refs
   {

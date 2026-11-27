@@ -48,6 +48,7 @@ export type CollectionContext =
       node: NodeId,
     ): CollectionContext;
     fact(node: NodeId, fact: NodeFact): CollectionContext;
+    inlineStreamCallback(name: string, arg: Arg): CollectionContext;
   };
 
 /** The collection builtins that take an array first. */
@@ -191,24 +192,100 @@ function finishCollection(
   );
 }
 
-function traverseCall(
+function mapStreamCall(
+  c: CollectionContext,
+  node: NodeId,
+  xs: NodeInfo,
+  source: Extract<ReturnType<CollectionContext["table"]["node"]>, {
+    readonly kind: "stream";
+  }>,
+  args: readonly Arg[],
+): NodeInfo {
+  const concurrencyResult = concurrencyBound(c, args[2], "map");
+  c = concurrencyResult.state;
+  const concurrency = concurrencyResult.bound;
+  c = c.inlineStreamCallback("map", args[1]);
+  const transform = c.callback(
+    "map",
+    args[1],
+    [source.element],
+    undefined,
+    true,
+  );
+  const fn = c.functionOf(transform.info.type);
+  // Only a pure callback without options compiles to the pure operation.
+  c = c.fact(
+    node,
+    args[2] === undefined && fn !== undefined && fn.execution === "pure" &&
+      fn.failures.length === 0 && fn.requirements.length === 0
+      ? { kind: "map-stream" }
+      : { kind: "map-effect", concurrency: concurrency },
+  );
+  const type = c.table.stream(transform.result, [
+    ...source.failures,
+    ...(fn?.failures ?? []),
+  ], [
+    ...source.requirements,
+    ...(fn?.requirements ?? []),
+  ]);
+  return c.finish(
+    node,
+    type,
+    combine([
+      xs,
+      transform.info,
+      ...(args[2] === undefined ? [] : [c.argInfo(args[2], undefined)]),
+    ]),
+  );
+}
+
+function mapCall(
   c: CollectionContext,
   node: NodeId,
   args: readonly Arg[],
 ): NodeInfo {
-  const input = collectionInput(c, "traverse", args);
-  const xs = input.xs;
-  const element = input.element;
+  const xs = c.argInfo(args[0], undefined);
   const table = c.table;
-  const infos: NodeInfo[] = [xs];
-  const cb = c.callback("traverse", args[1], [element], undefined, true);
-  infos[infos.length] = cb.info;
-  const concurrencyResult = concurrencyBound(c, args[2], "traverse");
+  const unfolded = table.unfold(xs.type);
+  const shape = table.node(unfolded);
+  if (shape.kind === "stream" && c.assignable(xs.type, unfolded)) {
+    return mapStreamCall(c, node, xs, shape, args);
+  }
+  let element: TypeRef;
+  if (shape.kind === "array" && c.assignable(xs.type, unfolded)) {
+    element = shape.element;
+  } else {
+    if (!c.isError(xs.type)) {
+      c = c.report(
+        "type-mismatch/010",
+        `\`map\` needs an array or Stream as its first argument, but the value has type ${
+          showType(table, xs.type)
+        }`,
+        args[0].node,
+      );
+    }
+    element = table.error;
+  }
+  const cb = c.callback("map", args[1], [element], undefined, true);
+  const result = table.array(cb.result);
+  if (args[2] === undefined) {
+    const specialized = callbackFunction(
+      c,
+      cb.info,
+      [element],
+      cb.result,
+      (cbType) => [
+        table.array(element),
+        cbType,
+      ],
+      result,
+    );
+    return finishCollection(c, node, "map", [xs, cb.info], result, specialized);
+  }
+  const concurrencyResult = concurrencyBound(c, args[2], "map");
   c = concurrencyResult.state;
   const concurrency = concurrencyResult.bound;
-  if (args[2] !== undefined) {
-    infos[infos.length] = c.argInfo(args[2], undefined);
-  }
+  const opt = c.argInfo(args[2], undefined);
   const fn = c.functionOf(cb.info.type);
   const failures = fn?.failures ?? [];
   const requirements = fn?.requirements ?? [];
@@ -219,46 +296,25 @@ function traverseCall(
     failures: failures,
     requirements: requirements,
   });
-  const result = table.array(cb.result);
   const specialized = table.function({
     execution: "effect",
-    parameters: args.length === 3
-      ? [
-        table.array(element),
-        callbackType,
-        concurrencyParameter(table, concurrency),
-      ]
-      : [table.array(element), callbackType],
+    parameters: [
+      table.array(element),
+      callbackType,
+      concurrencyParameter(table, concurrency),
+    ],
     result: result,
     failures: failures,
     requirements: requirements,
   });
-  return finishCollection(c, node, "traverse", infos, result, specialized);
-}
-
-function mapCall(
-  c: CollectionContext,
-  node: NodeId,
-  args: readonly Arg[],
-): NodeInfo {
-  const input = collectionInput(c, "map", args);
-  const xs = input.xs;
-  const element = input.element;
-  const table = c.table;
-  const cb = c.callback("map", args[1], [element], undefined, true);
-  const result = table.array(cb.result);
-  const specialized = callbackFunction(
+  return finishCollection(
     c,
-    cb.info,
-    [element],
-    cb.result,
-    (cbType) => [
-      table.array(element),
-      cbType,
-    ],
+    node,
+    "traverse",
+    [xs, cb.info, opt],
     result,
+    specialized,
   );
-  return finishCollection(c, node, "map", [xs, cb.info], result, specialized);
 }
 
 function filterCall(
@@ -469,7 +525,7 @@ function callbackFunction(
 
 export function collectionRows(): Pick<
   Rows<PreludeCallName, CollectionContext>,
-  "all" | "traverse" | "map" | "sort" | "filter" | "fold"
+  "all" | "map" | "sort" | "filter" | "fold"
 > {
   return {
     all: {
@@ -479,15 +535,11 @@ export function collectionRows(): Pick<
       ),
       handle: (c, node, _name, args) => allCall(c, node, args),
     },
-    traverse: {
+    map: {
       prologue: optionalLast(
         2,
-        "`traverse` takes two arguments and an optional concurrency record",
+        "`map` takes a collection, a callback, and an optional concurrency record",
       ),
-      handle: (c, node, _name, args) => traverseCall(c, node, args),
-    },
-    map: {
-      prologue: piped(2, "pure", {}),
       handle: (c, node, _name, args) => mapCall(c, node, args),
     },
     sort: {

@@ -411,8 +411,8 @@ const plusOne = (n: Int): Int => n + 1
 const bump = (n: Int): Int fails Stop with Accum.add => Accum.add(n, 1)
 const accept = (value: Int): void fails Stop with Consumer.accept => Consumer.accept(value)
 
-const mapped: Stream<Int, Stop, Source.next> = mapEffect(source, (n) => n + 1)
-const mappedEffect: Stream<Int, Stop, Source.next | Accum.add> = mapEffect(source, (n) => Accum.add(n, 1))
+const mapped: Stream<Int, Stop, Source.next> = map(source, (n) => n + 1)
+const mappedEffect: Stream<Int, Stop, Source.next | Accum.add> = map(source, (n) => Accum.add(n, 1))
 const buffered = bufferStream(source, { capacity: 2 })
 const consumer = sinkForEach((value: Int) => Consumer.accept(value))
 

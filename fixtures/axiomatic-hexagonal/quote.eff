@@ -10,7 +10,7 @@ const persistenceRetry: RetrySchedule<PersistenceError> =
     if (attempt <= 2) { Some(attempt * 5ms) } else { None })
 
 export const createQuote = (items: LineItem[]): Quote => {
-  traverse(
+  map(
     items,
     item => InventoryPort.reserve(item.sku, item.qty),
     { concurrency: "unbounded" },

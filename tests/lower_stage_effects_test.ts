@@ -208,7 +208,7 @@ error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(n: Int): Int fails Stop }
 const makeList = (): Int[] with Cfg.limit => { Cfg.limit(); [1, 2] }
-const probe = (): Int[] fails Stop with Cfg.limit | Jobs.next => makeList() |> traverse((n) => Jobs.next(n))
+const probe = (): Int[] fails Stop with Cfg.limit | Jobs.next => makeList() |> map((n) => Jobs.next(n))
 `);
   assertEquals(stage.kind, "call");
   assertEquals(stage.execution, "effect");

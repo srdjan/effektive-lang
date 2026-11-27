@@ -657,8 +657,8 @@ Deno.test("traverse runs sequentially and stops after a typed callback failure",
       [
         "error Stop = { at: int }",
         "service Probe { step(n: Int): Int fails Stop }",
-        "export const run = (xs: Int[]): Int[] fails Stop with Probe.step => traverse(xs, (n) => Probe.step(n))",
-        "export const pure = (xs: Int[]): Int[] => traverse(xs, (n) => n + 1)",
+        "export const run = (xs: Int[]): Int[] fails Stop with Probe.step => map(xs, (n) => Probe.step(n))",
+        "export const pure = (xs: Int[]): Int[] => map(xs, (n) => n + 1, { concurrency: 1 })",
         "type Int = int",
         "",
       ].join("\n"),
@@ -2379,5 +2379,59 @@ console.log(JSON.stringify({
     badUserFailed: true,
     encoded: { name: "Ada", age: 30 },
     total: 60,
+  });
+});
+
+Deno.test("DD3 runtime: unified map handles pure arrays, concurrent effect arrays, and streams", async () => {
+  const output = await compileStrictTarget(
+    {
+      "main.eff": `
+export type Int = int
+export service Counter {
+  next(n: Int): Int
+}
+export service Source {
+  pull(n: Int): Option<[Int, Int]>
+}
+
+export const pureArr = (xs: Int[]): Int[] => map(xs, (n) => n * 2)
+export const seqArr = (xs: Int[]): Int[] with Counter.next => xs |> map((n) => Counter.next(n))
+export const concArr = (xs: Int[]): Int[] with Counter.next => map(xs, (n) => Counter.next(n), { concurrency: 2 })
+
+const s = unfold(0, (n) => Source.pull(n))
+export const pureStream = (): Int[] with Source.pull =>
+  runStream(s |> map((n) => n + 10), takeSink(3))
+export const concStream = (): Int[] with Source.pull | Counter.next =>
+  runStream(s |> map((n) => Counter.next(n), { concurrency: 2 }), takeSink(3))
+`,
+    },
+    ["main.eff"],
+    `
+import { Effect, Layer, Option } from "effect";
+import { Counter, Source, concArr, concStream, pureArr, pureStream, seqArr } from "./main.ts";
+
+const CounterLive = Layer.succeed(Counter)({
+  next: (n) => Effect.succeed(n + 1),
+});
+const SourceLive = Layer.succeed(Source)({
+  pull: (n) => Effect.succeed(n < 3 ? Option.some([n, n + 1] as const) : Option.none()),
+});
+
+const a = pureArr([1, 2, 3]);
+const b = await Effect.runPromise(seqArr([1, 2, 3]).pipe(Effect.provide(CounterLive)));
+const c = await Effect.runPromise(concArr([10, 20]).pipe(Effect.provide(CounterLive)));
+const d = await Effect.runPromise(pureStream().pipe(Effect.provide(SourceLive)));
+const e = await Effect.runPromise(concStream().pipe(Effect.provide(Layer.mergeAll(SourceLive, CounterLive))));
+
+console.log(JSON.stringify({ a, b, c, d, e }));
+`,
+    "effektive-dd3-runtime-",
+  );
+  assertEquals(JSON.parse(output), {
+    a: [2, 4, 6],
+    b: [2, 3, 4],
+    c: [11, 21],
+    d: [10, 11, 12],
+    e: [1, 2, 3],
   });
 });
