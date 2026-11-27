@@ -2148,3 +2148,107 @@ console.log(JSON.stringify({
     errorUnionNarrowed2: 4,
   });
 });
+
+Deno.test("DD0 runtime: recursive untagged where schema, try/catch literal & pure closure lifting, union $fields discriminator, and layer forkScoped", async () => {
+  const output = await compileStrictTarget(
+    {
+      "main.eff": `
+export type Int = int
+export type Text = string
+export type Tag = "ok" | "err"
+export error Boom = { msg: Text }
+export error Other = { reason: Text }
+export type NonNegNode = { count: Int, children: NonNegNode[] } where n => n.count >= 0
+export const nodeSchema: Schema<NonNegNode> = schema()
+export type ProtoUnion = { a: 1, kind: "x", toString?: Text } | { a: 1, kind: "y", nested: { toString?: Text } }
+export const protoSchema: Schema<ProtoUnion> = schema()
+export const decodeNode = (raw: unknown): NonNegNode => schemaDecode(nodeSchema, raw)
+export const decodeProto = (raw: unknown): ProtoUnion => schemaDecode(protoSchema, raw)
+export service Gate {
+  failer(): Int fails Boom
+  note(ev: Text): void
+}
+export service Bg {
+  idempotent get(): Int
+}
+export const catchLiteral = (): Tag with Gate.failer =>
+  try {
+    Gate.failer()
+    "ok"
+  } catch {
+    Boom(_) => "err"
+  }
+export const catchPureFn = (): ((n: Int) => Int) with Gate.failer =>
+  try {
+    Gate.failer()
+    (n: Int) => n + 1
+  } catch {
+    Boom(_) => (n: Int) => n + 10
+  }
+export const ensureLiteral = (): Tag with Gate.failer | Gate.note =>
+  try {
+    Gate.failer()
+    "ok"
+  } finally {
+    Gate.note("done")
+  }
+export const bgLayer: Layer<Bg> = layer(Bg, () => {
+  forkScoped(defer(() => 1))
+  ({ get: () => 42 })
+})
+export const useBg = (): Int => provide(bgLayer, () => Bg.get())
+`,
+    },
+    ["main.eff"],
+    `
+import { Effect, Exit, Layer } from "effect";
+import {
+  catchLiteral,
+  catchPureFn,
+  decodeNode,
+  decodeProto,
+  ensureLiteral,
+  Gate,
+  Boom,
+  useBg,
+} from "./main.ts";
+
+const notes: string[] = [];
+const GateLive = Layer.succeed(Gate)({
+  failer: () => Effect.fail(new Boom({ msg: "fail" })),
+  note: (ev) => Effect.sync(() => { notes.push(ev); }),
+});
+
+const badNode = await Effect.runPromiseExit(decodeNode({ count: -5, children: [] }));
+const goodNode = await Effect.runPromise(decodeNode({ count: 3, children: [{ count: 0, children: [] }] }));
+const protoY = await Effect.runPromise(decodeProto({ a: 1, kind: "y", nested: {} }));
+const lit = await Effect.runPromise(catchLiteral().pipe(Effect.provide(GateLive)));
+const fn = await Effect.runPromise(catchPureFn().pipe(Effect.provide(GateLive)));
+const fnOut = await Effect.runPromise(fn(5));
+const ensureOut = await Effect.runPromiseExit(ensureLiteral().pipe(Effect.provide(GateLive)));
+const bgOut = await Effect.runPromise(useBg());
+
+console.log(JSON.stringify({
+  badNodeFailed: Exit.isFailure(badNode),
+  goodCount: goodNode.count,
+  protoKind: protoY.kind,
+  lit,
+  fnOut,
+  ensureFailed: Exit.isFailure(ensureOut),
+  notes,
+  bgOut,
+}));
+`,
+    "effektive-dd0-runtime-",
+  );
+  assertEquals(JSON.parse(output), {
+    badNodeFailed: true,
+    goodCount: 3,
+    protoKind: "y",
+    lit: "err",
+    fnOut: 15,
+    ensureFailed: true,
+    notes: ["done"],
+    bgOut: 42,
+  });
+});

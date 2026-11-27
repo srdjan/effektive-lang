@@ -153,7 +153,7 @@ function checkRetrySafety(
       ? undefined
       : c.services.get(serviceId);
     const method = service?.methods.find((candidate) => candidate.id === cap);
-    return method !== undefined && method.replayability === undefined;
+    return method === undefined || method.replayability === undefined;
   });
   if (unsafeMethods.length === 0 && !hasScope) return c;
   const unwrapped = unparen(c.tree, jobArg.node);
@@ -402,6 +402,9 @@ function callOptions(
             c.table.boolean,
             `the ${call} \`${name}\` result`,
           );
+          if (call === "retry") {
+            c = checkRetrySafety(c, value, valueArg, cb);
+          }
           own[own.length] = invocationOf(cb);
         }
         return checked;

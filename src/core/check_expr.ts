@@ -825,7 +825,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     recordType: TypeRef,
   ): NodeInfo {
     const previous = layerMethodRecords;
-    layerMethodRecords = previous.add(recordType);
+    layerMethodRecords = setFrom(previous).add(recordType);
     const info = argInfo(arg, expected);
     layerMethodRecords = previous;
     return info;

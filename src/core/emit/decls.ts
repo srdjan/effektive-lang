@@ -344,7 +344,10 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         "const ",
         d.name,
         `: ${schema}.Codec<${d.name}, ${mirror}> = `,
-        schemaDoc(declarationEmitterScope, d.definition.type, recursive),
+        declarationEmitterRefinedSchema(
+          d,
+          schemaDoc(declarationEmitterScope, d.definition.type, recursive),
+        ),
         ";",
       ];
     }

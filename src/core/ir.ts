@@ -327,7 +327,7 @@ export type Import = {
 
 export type ModuleIR = {
   readonly format: "light-functional-ir";
-  readonly version: 11;
+  readonly version: 12;
   readonly module: string;
   /** A validator also receives immutable source texts keyed by these identifiers. */
   readonly sources: readonly string[];

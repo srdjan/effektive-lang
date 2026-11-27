@@ -220,6 +220,16 @@ function layerCall(
   const declaration = service === undefined
     ? undefined
     : c.services.get(service);
+  if (
+    declaration !== undefined &&
+    declaration.methods.some((m) => m.borrows?.some((b) => b))
+  ) {
+    c = c.report(
+      "type-mismatch/010",
+      `\`layer\` cannot implement ${declaration.name}: service methods with \`borrow\` parameters are host-interface only`,
+      args[0].node,
+    );
+  }
   const methodRecordType = declaration === undefined
     ? undefined
     : c.table.record(declaration.methods.map((m) => ({
@@ -311,7 +321,7 @@ function layerCall(
             const svcId = serviceOfCapability(cap);
             const svc = svcId === undefined ? undefined : c.services.get(svcId);
             const targetMethod = svc?.methods.find((m) => m.id === cap);
-            return targetMethod !== undefined &&
+            return targetMethod === undefined ||
               !replayabilityCompatible(
                 method.replayability,
                 targetMethod.replayability,
@@ -353,7 +363,10 @@ function layerCall(
     provides: provides,
     execution: "effect",
     failures: fn?.failures ?? [],
-    requirements: [...(fn?.requirements ?? []), ...capturedRequirements],
+    requirements: [
+      ...without(fn?.requirements ?? [], [SCOPE_CAPABILITY]),
+      ...capturedRequirements,
+    ],
   });
   return c.finish(node, type, acquire);
 }

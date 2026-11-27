@@ -273,13 +273,20 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     const layerExpr = repoFromPool.value;
     assert(layerExpr.kind === "layer");
     const acq = layerExpr.acquire;
-    assert(acq.kind === "closure");
-    const rec = acq.body;
-    assert(rec.kind === "record");
-    const saveFn = rec.fields[0].value.type;
+    assert(acq.kind === "closure" && acq.type.kind === "function");
+    const resRec = acq.type.result;
+    assert(resRec.kind === "record");
+    const saveFn = resRec.fields[0].type;
     assert(saveFn.kind === "function");
     (saveFn.effects.requirements as string[]).push("cap:effect/Scope");
-    assert(validateModule(ir, sources).length > 0);
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) =>
+        d.code === "validation/006" &&
+        d.message.includes("cannot require Scope")
+      ),
+      JSON.stringify(diags),
+    );
   }
 
   // Forge 2: layer method requires self-provided method
@@ -292,13 +299,20 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     const layerExpr = repoFromPool.value;
     assert(layerExpr.kind === "layer");
     const acq = layerExpr.acquire;
-    assert(acq.kind === "closure");
-    const rec = acq.body;
-    assert(rec.kind === "record");
-    const saveFn = rec.fields[0].value.type;
+    assert(acq.kind === "closure" && acq.type.kind === "function");
+    const resRec = acq.type.result;
+    assert(resRec.kind === "record");
+    const saveFn = resRec.fields[0].type;
     assert(saveFn.kind === "function");
     (saveFn.effects.requirements as string[]).push("cap:m#Repo.save");
-    assert(validateModule(ir, sources).length > 0);
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) =>
+        d.code === "validation/006" &&
+        d.message.includes("cannot require a method it provides")
+      ),
+      JSON.stringify(diags),
+    );
   }
 
   // Forge 3: idempotent layer method calls unannotated capability
@@ -311,13 +325,20 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     const layerExpr = repoFromPool.value;
     assert(layerExpr.kind === "layer");
     const acq = layerExpr.acquire;
-    assert(acq.kind === "closure");
-    const rec = acq.body;
-    assert(rec.kind === "record");
-    const saveFn = rec.fields[0].value.type;
+    assert(acq.kind === "closure" && acq.type.kind === "function");
+    const resRec = acq.type.result;
+    assert(resRec.kind === "record");
+    const saveFn = resRec.fields[0].type;
     assert(saveFn.kind === "function");
     (saveFn.effects.requirements as string[])[0] = "cap:m#Unannotated.fire";
-    assert(validateModule(ir, sources).length > 0);
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) =>
+        d.code === "validation/006" &&
+        d.message.includes("cannot call non-replayable capability")
+      ),
+      JSON.stringify(diags),
+    );
   }
 
   // Forge 4: layer method return type mismatch
@@ -330,43 +351,46 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     const layerExpr = poolLive.value;
     assert(layerExpr.kind === "layer");
     const acq = layerExpr.acquire;
-    assert(acq.kind === "closure");
-    const rec = acq.body;
-    assert(rec.kind === "record");
-    const qFn = rec.fields[0].value.type;
+    assert(acq.kind === "closure" && acq.type.kind === "function");
+    const resRec = acq.type.result;
+    assert(resRec.kind === "record");
+    const qFn = resRec.fields[0].type;
     assert(qFn.kind === "function");
     (qFn as { result: unknown }).result = { kind: "primitive", name: "string" };
-    assert(validateModule(ir, sources).length > 0);
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) =>
+        d.code === "validation/002" &&
+        d.message.includes("does not fit its service contract")
+      ),
+      JSON.stringify(diags),
+    );
+  }
+
+  // Forge 5: layer implementing service with borrow parameter
+  {
+    const ir = clone();
+    const poolDecl = ir.declarations.find((d) =>
+      d.kind === "service" && d.name === "Pool"
+    );
+    assert(poolDecl?.kind === "service");
+    (poolDecl.methods as unknown[])[0] = {
+      ...poolDecl.methods[0]!,
+      borrows: [true],
+    };
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) =>
+        d.code === "validation/002" && d.message.includes("borrow parameters")
+      ),
+      JSON.stringify(diags),
+    );
   }
 
   // Forge 6: readonly layer method calling idempotent capability
   {
     const ir = clone();
-    const poolLive = ir.declarations.find((d) =>
-      d.kind === "service" && d.name === "Pool"
-    );
-    assert(poolLive?.kind === "service");
-    const m0 = poolLive.methods[0];
-    assert(m0 !== undefined);
-    const readonlyMethod = { ...m0, replayability: "readonly" as const };
-    (poolLive.methods as unknown[])[0] = readonlyMethod;
-    const repoFromPool = ir.declarations.find((d) =>
-      d.kind === "constant" && d.name === "RepoFromPool"
-    );
-    const repoDecl = ir.declarations.find((d) =>
-      d.kind === "service" && d.name === "Repo"
-    );
-    assert(repoDecl?.kind === "service");
-    const repoM0 = repoDecl.methods[0];
-    assert(repoM0 !== undefined);
-    (repoDecl.methods as unknown[])[0] = {
-      ...repoM0,
-      replayability: "readonly" as const,
-    };
-    assert(repoFromPool?.kind === "constant");
-    const ir2 = clone();
-    // Forge Repo.save as readonly while Pool.query stays idempotent
-    const rDecl = ir2.declarations.find((d) =>
+    const rDecl = ir.declarations.find((d) =>
       d.kind === "service" && d.name === "Repo"
     );
     assert(rDecl?.kind === "service");
@@ -374,7 +398,14 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
       ...rDecl.methods[0]!,
       replayability: "readonly" as const,
     };
-    assert(validateModule(ir2, sources).length > 0);
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) =>
+        d.code === "validation/006" &&
+        d.message.includes("cannot call non-replayable capability")
+      ),
+      JSON.stringify(diags),
+    );
   }
 
   // Forge 7: provide-layer with non-provider provider or non-provider target
@@ -826,4 +857,233 @@ export const ok = (): Num with S.op => S.op()
   }));
   assertEquals(await main(["check", "/proj", "--matrix"], errIo.io), 1);
   assertEquals(errIo.out.join("").includes("Axiomatic Design Matrix"), false);
+
+  // 6. Equal mutable dependency sets, opposing R/W subsets, and delegation wrappers
+  const equalMutable = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service S1 { w1(): Int }
+export service S2 { w2(): Int }
+export const f1 = (): Int with S1 | S2 => S1.w1() + S2.w2()
+export const f2 = (): Int with S1 | S2 => S1.w1() + S2.w2()
+`,
+  }).architectureMatrix();
+  assertEquals(equalMutable.classification, "coupled");
+  assertEquals(equalMutable.coupled, [{
+    left: "m#f1",
+    right: "m#f2",
+    shared: ["m#S1", "m#S2"],
+  }]);
+
+  const opposingRW = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service A { readonly r(): Int; w(): Int }
+export service B { readonly r(): Int; w(): Int }
+export service C { w(): Int }
+export const left = (): Int with A.r | B.w => A.r() + B.w()
+export const right = (): Int with A.w | B.r | C.w => A.w() + B.r() + C.w()
+`,
+  }).architectureMatrix();
+  assertEquals(opposingRW.classification, "coupled");
+  assertEquals(opposingRW.coupled, [{
+    left: "m#left",
+    right: "m#right",
+    shared: ["m#A", "m#B"],
+  }]);
+
+  const delegated = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service S { w(): Int }
+export const inner = (): Int with S => S.w()
+export const outer = (): Int with S => inner()
+`,
+  }).architectureMatrix();
+  assertEquals(delegated.classification, "decoupled");
+  assertEquals(delegated.coupled, []);
+});
+
+Deno.test("DD0 regressions: layer/retry/lower guards and remaining forged validator rejections", () => {
+  // 1. layerAcquireInfo mutable Set leak no longer pollutes later Sink records
+  const afterLayer = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service S { idempotent get(): Int }
+export service Db { write(): void }
+export const testAfterLayer = (): void => {
+  const _l: Layer<S> = layer(S, () => ({ get: () => 1 }))
+  const _rec: { get: () => Int } = { get: () => { Db.write(); 1 } }
+  log("ok")
+}
+`,
+  });
+  assert(
+    afterLayer.diagnostics.some((d) =>
+      d.code === "type-mismatch/003" && d.message.includes("field `get`")
+    ),
+    JSON.stringify(afterLayer.diagnostics),
+  );
+
+  // 2. layer rejects host-interface service with borrow parameters
+  const borrowLayer = check({
+    "effektive.json": JSON.stringify({
+      host: { files: { interface: "./host.effi", module: "./adapter.ts" } },
+    }),
+    "host.effi": `
+export opaque type Handle
+export type Txt = string
+export service Files { read(borrow h: Handle): Txt }
+`,
+    "m.eff": `
+import { Files } from "host:files"
+export const bad: Layer<Files> = layer(Files, () => ({ read: _h => "ok" }))
+`,
+  });
+  assert(
+    borrowLayer.diagnostics.some((d) =>
+      d.code === "type-mismatch/010" && d.message.includes("borrow")
+    ),
+    JSON.stringify(borrowLayer.diagnostics),
+  );
+
+  // 3. layer acquisition discharges Scope cleanly in checker and validator
+  const scopedLayer = validateOk({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service Note { write(): void }
+export service Bg { idempotent ping(): Int }
+export const bg: Layer<Bg, never, Note.write> = layer(Bg, () => {
+  forkScoped(defer(() => Note.write()))
+  ({ ping: () => 1 })
+})
+`,
+  });
+  assertEquals(scopedLayer.diagnostics, []);
+
+  // 4. retry rejects unannotated capability and Scope inside while/until callbacks
+  const retryPredicates = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export type Bool = boolean
+export error E = {}
+export service S { readonly read(): Int fails E; unsafe(e: E): Bool }
+export const w = (): Int fails E with S.read | S.unsafe =>
+  retry(() => S.read(), { while: e => S.unsafe(e) })
+export const u = (): Int fails E with S.read | Scope =>
+  retry(() => S.read(), { until: _e => { forkScoped(defer(() => 1)); true } })
+`,
+  });
+  const retryCodes = retryPredicates.diagnostics.filter((d) =>
+    d.code === "requirement-contract/003"
+  );
+  assert(retryCodes.length >= 2, JSON.stringify(retryPredicates.diagnostics));
+
+  // 5. positional builtin preserves refinement proofs across lower + validator
+  const proofsPreserved = validateOk({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type AnyInt = int where n => n >= n
+export const f = (): AnyInt => uninterruptible(() => 1)
+`,
+  });
+  assertEquals(proofsPreserved.diagnostics, []);
+
+  // 6. Validator forged-IR checks for retry predicate result, None/Some on non-option, and sort/all prelude shapes
+  const rev = validateOk({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export type Bool = boolean
+export error E = {}
+export service S { readonly next(): Int fails E }
+export const retryWhile = (): Int fails E with S.next =>
+  retry(() => S.next(), { while: (_e: E) => true })
+export const matchOpt = (o: Option<Int>): Int =>
+  match o { Some(x) => x, None => 0 }
+export const sortFn = (xs: Int[]): Int[] => sort(xs)
+export const allFn = (xs: Effect<Int>[]): Int[] => all(xs)
+`,
+  });
+  const baseIr = rev.lowered("m");
+  assert(baseIr !== undefined && baseIr.ok);
+  const sources = rev.sourceTexts();
+  const clone = (): ModuleIR => JSON.parse(JSON.stringify(baseIr.value));
+
+  // 6a. effect.ts:451 (retry while non-boolean result in forged IR)
+  {
+    const ir = clone();
+    const fn = ir.declarations.find((d) =>
+      d.kind === "function" && d.name === "retryWhile"
+    );
+    assert(fn?.kind === "function" && fn.body.kind === "retry-with-schedule");
+    const optType = fn.body.options.type;
+    assert(optType.kind === "record");
+    const whileType = optType.fields[0].type;
+    assert(whileType.kind === "function");
+    (whileType as { result: unknown }).result = {
+      kind: "primitive",
+      name: "int",
+    };
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) => d.message.includes("needs a boolean result")),
+      JSON.stringify(diags),
+    );
+  }
+
+  // 6b. expr.ts:2276,2325 (Some/None patterns against non-option subject)
+  {
+    const ir = clone();
+    const fn = ir.declarations.find((d) =>
+      d.kind === "function" && d.name === "matchOpt"
+    );
+    assert(fn?.kind === "function" && fn.body.kind === "match");
+    (fn.parameters[0] as { type: unknown }).type = {
+      kind: "primitive",
+      name: "int",
+    };
+    (fn.body.subject as { type: unknown }).type = {
+      kind: "primitive",
+      name: "int",
+    };
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) => d.message.includes("Some")) &&
+        diags.some((d) => d.message.includes("None")),
+      JSON.stringify(diags),
+    );
+  }
+
+  // 6c. import_checks.ts:206,236 (sort wrong return type & all invalid param count)
+  {
+    const ir = clone();
+    const prelude = ir.imports.find((i) => i.module === "effektive:prelude");
+    assert(prelude !== undefined);
+    const sortVal = prelude.values.find((v) =>
+      v.name.startsWith("$builtin/sort/")
+    );
+    assert(sortVal !== undefined && sortVal.type.kind === "function");
+    (sortVal.type as { result: unknown }).result = {
+      kind: "primitive",
+      name: "string",
+    };
+    const allVal = prelude.values.find((v) =>
+      v.name.startsWith("$builtin/all/")
+    );
+    assert(allVal !== undefined && allVal.type.kind === "function");
+    (allVal.type as unknown as { parameters: unknown[] }).parameters = [];
+    const diags = validateModule(ir, sources);
+    assert(
+      diags.some((d) => d.message.includes("returns the array type")) &&
+        diags.some((d) => d.message.includes("invalid parameter count")),
+      JSON.stringify(diags),
+    );
+  }
 });

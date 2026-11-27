@@ -577,7 +577,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     return exprEmitterTag(
       e,
       exprEmitterIsLeaf(e)
-        ? exprEmitterLeafEffect(e, true)
+        ? exprEmitterLeafEffect(e, true, expected)
         : exprEmitterStructural(e, "gen", expected),
     );
   }
@@ -2039,7 +2039,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (
       exprEmitterIsLeaf(e) && exprEmitterLiftPlan(e, expected) === undefined
     ) {
-      return exprEmitterLeafEffect(e, false);
+      return exprEmitterLeafEffect(e, false, expected);
     }
     if (e.kind === "block" && e.steps.length > 0) {
       return exprEmitterGenCall(exprEmitterBlockStatements(e, true, expected));
@@ -2120,7 +2120,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return false;
   }
-  function exprEmitterLeafEffect(e: Expr, yielded: boolean): Emitted {
+  function exprEmitterLeafEffect(
+    e: Expr,
+    yielded: boolean,
+    outerExpected: Type | undefined,
+  ): Emitted {
     const children = exprEmitterEvaluatedChildren(e);
     let last = -1;
     for (const childEntry of children.entries()) {
@@ -2135,6 +2139,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       const leaf = exprEmitterLeaf(
         e,
         children.map((c, i) => exprEmitterFit(c, expected[i], "pure")),
+        outerExpected,
       );
       return yielded ? exprEmitterYieldOf(leaf) : leaf;
     }
@@ -2156,13 +2161,19 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     });
     statements[statements.length] = [
       "return ",
-      free(exprEmitterYieldOf(exprEmitterLeaf(e, emittedChildren))),
+      free(
+        exprEmitterYieldOf(exprEmitterLeaf(e, emittedChildren, outerExpected)),
+      ),
       ";",
     ];
     const gen = exprEmitterGenCall(statements);
     return yielded ? exprEmitterYieldOf(gen) : gen;
   }
-  function exprEmitterLeaf(e: Expr, children: readonly Emitted[]): Emitted {
+  function exprEmitterLeaf(
+    e: Expr,
+    children: readonly Emitted[],
+    expected: Type | undefined,
+  ): Emitted {
     const effect = exprEmitterScope.effect("Effect");
     if (e.kind !== "call" && !isLeafExpr(e)) {
       return internal(`${e.kind} is not a leaf`);
@@ -2294,10 +2305,10 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return layerLeaf(exprEmitterSelf, e, children);
     }
     if (e.kind === "catch") {
-      return exprEmitterCatchEffect(e);
+      return exprEmitterCatchEffect(e, expected);
     }
     if (e.kind === "ensure") {
-      return exprEmitterEnsureEffect(e);
+      return exprEmitterEnsureEffect(e, expected);
     }
     if (e.kind === "update-ref") {
       return plainEmitted([
@@ -2355,9 +2366,10 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     e: Extract<Expr, {
       kind: "ensure";
     }>,
+    expected: Type | undefined,
   ): Emitted {
     const effect = exprEmitterScope.effect("Effect");
-    const body = exprEmitterAsEffect(e.body, undefined);
+    const body = exprEmitterAsEffect(e.body, expected ?? e.type);
     if (e.finalizer.parameters.length === 0) {
       return plainEmitted([
         `${effect}.ensuring`,
@@ -2389,14 +2401,16 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     e: Extract<Expr, {
       kind: "catch";
     }>,
+    expected: Type | undefined,
   ): Emitted {
+    const slot = expected ?? e.type;
     const effect = exprEmitterScope.effect("Effect");
     const defect = e.defect === undefined
       ? []
-      : [exprEmitterDefectRecovery(e.defect)];
+      : [exprEmitterDefectRecovery(e.defect, slot)];
     if (e.handlers.length === 0 && e.defect !== undefined) {
       return plainEmitted([
-        at(exprEmitterAsEffect(e.body, undefined), PREC.member),
+        at(exprEmitterAsEffect(e.body, slot), PREC.member),
         ".pipe",
         callArguments(defect),
       ]);
@@ -2407,7 +2421,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       exprEmitterHandlerEntry(
         JSON.stringify(errorTag(h.error)),
         `(${h.binding.name})`,
-        exprEmitterAsEffect(h.body, undefined),
+        exprEmitterAsEffect(h.body, slot),
       )
     );
     const table = emitted(bracketed("{", "}", handlers, true), PREC.member, {
@@ -2433,7 +2447,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ),
         exprEmitterArrowEmitted(`(${issueHandler.binding.name})`, {
           kind: "expr",
-          body: exprEmitterAsEffect(issueHandler.body, undefined),
+          body: exprEmitterAsEffect(issueHandler.body, slot),
         }),
         ...(tagged.length === 0 ? [] : [
           exprEmitterArrowEmitted(`(${rest})`, {
@@ -2447,12 +2461,15 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ]),
     ]);
     return plainEmitted([
-      at(exprEmitterAsEffect(e.body, undefined), PREC.member),
+      at(exprEmitterAsEffect(e.body, slot), PREC.member),
       ".pipe",
       callArguments([recovery, ...defect]),
     ]);
   }
-  function exprEmitterDefectRecovery(h: DefectHandler): Emitted {
+  function exprEmitterDefectRecovery(
+    h: DefectHandler,
+    expected: Type | undefined,
+  ): Emitted {
     const d = exprEmitterScope.temp();
     return plainEmitted([
       `${exprEmitterScope.effect("Effect")}.catchDefect`,
@@ -2461,7 +2478,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           kind: "block",
           statements: [
             `const ${h.binding.name} = { message: ${defectMessage(d)} };`,
-            ["return ", flush(exprEmitterAsEffect(h.body, undefined)), ";"],
+            ["return ", flush(exprEmitterAsEffect(h.body, expected)), ";"],
           ],
         }),
       ]),

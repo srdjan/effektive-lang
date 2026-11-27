@@ -11,8 +11,11 @@ import {
   type Execution,
   type Replayability,
   SCOPE_CAPABILITY,
+  type ValueId,
 } from "./ir.ts";
-import { emptyMap, emptySet } from "./runtime.ts";
+import type { Target } from "./resolve.ts";
+import { emptyMap, emptySet, indices, setFrom } from "./runtime.ts";
+import { type NodeId, type SyntaxTree, walk } from "./syntax.ts";
 import { compareText } from "./util.ts";
 
 export type CapabilityAccess = "R" | "I" | "W" | "S";
@@ -80,14 +83,61 @@ function rowLabel(row: Pick<MatrixRow, "module" | "name">): string {
   return `${row.module}#${row.name}`;
 }
 
-function isSubsetOf(
+function isStrictAccessSubset(
   sub: ReadonlyMap<string, CapabilityAccess>,
   sup: ReadonlyMap<string, CapabilityAccess>,
 ): boolean {
-  for (const key of sub.keys()) {
-    if (!sup.has(key)) return false;
+  let strictlyWeaker = sub.size < sup.size;
+  for (const [key, subAccess] of sub) {
+    const supAccess = sup.get(key);
+    if (supAccess === undefined) return false;
+    const subSev = accessSeverity(subAccess);
+    const supSev = accessSeverity(supAccess);
+    if (subSev > supSev) return false;
+    if (subSev < supSev) strictlyWeaker = true;
   }
-  return true;
+  return strictlyWeaker;
+}
+
+function collectValueCalls(
+  tree: SyntaxTree,
+  targets: ReadonlyMap<NodeId, Target>,
+  root: NodeId | undefined,
+): ReadonlySet<ValueId> {
+  let calls = emptySet<ValueId>();
+  if (root === undefined) return calls;
+  const _walked = walk(tree, root, (node) => {
+    const target = targets.get(node);
+    if (target?.kind === "value") {
+      calls = calls.add(target.id);
+    }
+    return undefined;
+  });
+  return calls;
+}
+
+function transitiveCalls(
+  directCalls: ReadonlyMap<ValueId, ReadonlySet<ValueId>>,
+  start: ValueId,
+): ReadonlySet<ValueId> {
+  const initial = directCalls.get(start);
+  if (initial === undefined || initial.size === 0) return emptySet<ValueId>();
+  let visited = setFrom(initial);
+  const stack: ValueId[] = [...initial];
+  for (const _step of indices(directCalls.size + initial.size + 1)) {
+    const next = stack.pop();
+    if (next === undefined) break;
+    const children = directCalls.get(next);
+    if (children !== undefined) {
+      for (const child of children) {
+        if (!visited.has(child)) {
+          visited = visited.add(child);
+          stack[stack.length] = child;
+        }
+      }
+    }
+  }
+  return visited;
 }
 
 /**
@@ -99,15 +149,25 @@ export function analyzeArchitectureMatrix(
   checked: CheckedProject,
 ): ArchitectureMatrix {
   let replayability = emptyMap<CapabilityId, Replayability | undefined>();
+  let directCalls = emptyMap<ValueId, ReadonlySet<ValueId>>();
   for (const mod of checked.modules.values()) {
     for (const service of mod.declarations.services) {
       for (const method of service.methods) {
         replayability = replayability.set(method.id, method.replayability);
       }
     }
+    const resolution = checked.analysis?.resolutions.get(mod.module);
+    if (resolution !== undefined) {
+      for (const [fnId, fnBody] of mod.functions) {
+        directCalls = directCalls.set(
+          fnId,
+          collectValueCalls(mod.tree, resolution.targets, fnBody.bodyNode),
+        );
+      }
+    }
   }
 
-  const rawRows: MatrixRow[] = [];
+  const rawRows: (MatrixRow & { readonly id: ValueId })[] = [];
   for (const mod of checked.modules.values()) {
     if (mod.tree.mode === "effi") continue;
     for (const entry of mod.declarations.values.values()) {
@@ -125,6 +185,7 @@ export function analyzeArchitectureMatrix(
         deps = deps.set(col, mergeAccess(deps.get(col), access));
       }
       rawRows[rawRows.length] = {
+        id: entry.id,
         module: mod.module,
         name: entry.name,
         execution: execution,
@@ -134,9 +195,20 @@ export function analyzeArchitectureMatrix(
     }
   }
 
-  const rows = [...rawRows].sort((a, b) =>
+  const rowsWithId = [...rawRows].sort((a, b) =>
     (a.deps.size - b.deps.size) || compareText(rowLabel(a), rowLabel(b))
   );
+  const rows: MatrixRow[] = rowsWithId.map((row) => ({
+    module: row.module,
+    name: row.name,
+    execution: row.execution,
+    failures: row.failures,
+    deps: row.deps,
+  }));
+  let callsById = emptyMap<ValueId, ReadonlySet<ValueId>>();
+  for (const row of rowsWithId) {
+    callsById = callsById.set(row.id, transitiveCalls(directCalls, row.id));
+  }
 
   const columns: string[] = [];
   let seenColumns = emptySet<string>();
@@ -150,11 +222,15 @@ export function analyzeArchitectureMatrix(
   }
 
   const coupled: CoupledPair[] = [];
-  for (const i of rows.keys()) {
-    const a = rows[i];
-    for (const j of rows.keys()) {
+  for (const i of rowsWithId.keys()) {
+    const a = rowsWithId[i];
+    for (const j of rowsWithId.keys()) {
       if (j <= i) continue;
-      const b = rows[j];
+      const b = rowsWithId[j];
+      const delegates = Boolean(
+        callsById.get(a.id)?.has(b.id) || callsById.get(b.id)?.has(a.id),
+      );
+      if (delegates) continue;
       const sharedMutable: string[] = [];
       for (const col of a.deps.keys()) {
         const accA = a.deps.get(col);
@@ -165,10 +241,10 @@ export function analyzeArchitectureMatrix(
       }
       if (
         sharedMutable.length > 0 &&
-        !isSubsetOf(a.deps, b.deps) &&
-        !isSubsetOf(b.deps, a.deps)
+        !isStrictAccessSubset(a.deps, b.deps) &&
+        !isStrictAccessSubset(b.deps, a.deps)
       ) {
-        const sortedShared = [...sharedMutable].sort(compareText);
+        const sortedShared = [...setFrom(sharedMutable)].sort(compareText);
         coupled[coupled.length] = {
           left: rowLabel(a),
           right: rowLabel(b),

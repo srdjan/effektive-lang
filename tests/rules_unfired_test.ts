@@ -71,6 +71,23 @@ Deno.test("rejectionLines recognizes a report call on a renamed receiver", () =>
   assertEquals(rejectionLines(source), [1, 2, 3, 6]);
 });
 
+Deno.test("rejectionLines detects flag, reject, wrong, foreign, and fail helpers without false positives", () => {
+  const source = [
+    "export function flagCore(c: C) {", // 1 (decl skipped)
+    "function fail(e: Expr, path: string) {", // 2 (decl skipped)
+    "if (e.kind === 'fail') return fail(e, path);", // 3 (expr fail skipped)
+    "c = flagCore(c, AREA.control, path, 'msg', span);", // 4
+    "ctx = flag(ctx, AREA.types, path, 'msg', span);", // 5
+    "state = reject(state, AREA.types, at, 'bad');", // 6
+    "report = wrong(report, 'bad shape');", // 7
+    "ctx = foreign('None');", // 8
+    "return fail('bad format');", // 9
+    "next = fail(next, at, 'bad type');", // 10
+    "  report = flag(", // 11
+  ].join("\n");
+  assertEquals(rejectionLines(source), [4, 5, 6, 7, 8, 9, 10, 11]);
+});
+
 Deno.test("formatUnfired lists path:line: text sorted, then the count", () => {
   const sources = {
     "src/core/validate/b.ts": "x\n  c.add(AREA.types, p, 'm', s);\nz",

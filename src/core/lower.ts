@@ -823,13 +823,23 @@ function BodyLowerer(
     }
     // Every other fact kind has a row in POSITIONAL_BUILDERS. A kind
     // without a row, or without a case above, fails to compile here.
-    return {
-      ...positionalBody(fact.kind, fact, arg),
-      type: annotation.type,
-      execution: annotation.execution,
-      effects: annotation.effects,
-      span: annotation.span,
-    };
+    const base = positionalBody(fact.kind, fact, arg);
+    return annotation.proofs === undefined
+      ? {
+        ...base,
+        type: annotation.type,
+        execution: annotation.execution,
+        effects: annotation.effects,
+        span: annotation.span,
+      }
+      : {
+        ...base,
+        type: annotation.type,
+        execution: annotation.execution,
+        effects: annotation.effects,
+        proofs: annotation.proofs,
+        span: annotation.span,
+      };
   }
   function bodyLowererInvokeLayer(
     fact: FactOf<"layer">,
@@ -1955,7 +1965,7 @@ export function lowerModule(
     ok: true,
     value: {
       format: "light-functional-ir",
-      version: 11,
+      version: 12,
       module: module,
       sources: [checkedModule.path],
       imports: prelude === undefined

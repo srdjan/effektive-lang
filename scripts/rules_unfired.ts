@@ -19,6 +19,9 @@ const VALIDATE_DIR = "src/core/validate/";
 const DEPTH_CALL = /\.addDepth\(/;
 const ADD_CALL = /\.add\(\s*(?:AREA\.|area,)/;
 const ADD_OPEN = /\.add\($/;
+const HELPER_CALL =
+  /\b(?:flagCore|flag|reject|wrong|foreign)\(\s*$|(?:\bflagCore|\bflag|\breject|\bwrong|\bforeign)\(|(?:=|\breturn)\s+fail\((?!e,\s*path)/;
+const DECL_PREFIX = /^\s*(?:export\s+)?function\b/;
 
 /** Uncovered line numbers (ascending) of each file in the lcov text. */
 export function parseLcovUncovered(lcov: string): Record<string, number[]> {
@@ -45,7 +48,10 @@ export function rejectionLines(source: string): number[] {
   source.split(/\r?\n/).forEach((text, index) => {
     const trimmed = text.trimStart();
     if (trimmed.startsWith("//") || trimmed.startsWith("*")) return;
-    if (DEPTH_CALL.test(text) || ADD_CALL.test(text) || ADD_OPEN.test(text)) {
+    if (
+      DEPTH_CALL.test(text) || ADD_CALL.test(text) || ADD_OPEN.test(text) ||
+      (!DECL_PREFIX.test(text) && HELPER_CALL.test(text))
+    ) {
       found.push(index + 1);
     }
   });

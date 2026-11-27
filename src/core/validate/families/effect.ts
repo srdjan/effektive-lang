@@ -40,6 +40,7 @@ import { type Comp, derivedResult, type Out } from "../results.ts";
 function checkRetrySafety(
   c: ValidatorCore,
   fn: Extract<Type, { kind: "function" }>,
+  _expr: Expr,
   path: ValidationPath,
   span: Span,
 ): ValidatorCore {
@@ -48,7 +49,7 @@ function checkRetrySafety(
       c = flagCore(
         c,
         AREA.contracts,
-        `${path}.job`,
+        path,
         "retry cannot replay unscoped Scope",
         span,
       );
@@ -56,14 +57,14 @@ function checkRetrySafety(
     }
     const method = c.ctx.world.methods.get(cap);
     if (
-      method !== undefined &&
-      method.replayability !== "readonly" &&
-      method.replayability !== "idempotent"
+      method === undefined ||
+      (method.replayability !== "readonly" &&
+        method.replayability !== "idempotent")
     ) {
       c = flagCore(
         c,
         AREA.contracts,
-        `${path}.job`,
+        path,
         `retry cannot replay ${cap}, which is not declared readonly or idempotent`,
         span,
       );
@@ -89,7 +90,7 @@ export function retry(
     );
   }
   if (fn === undefined) return c.poison();
-  c = checkRetrySafety(c, fn, path, e.span);
+  c = checkRetrySafety(c, fn, e.job, `${path}.job`, e.span);
   return derivedResult(
     fn.result,
     combine([job, invocationOf(fn), EFFECT_ONLY]),
@@ -454,6 +455,9 @@ function optionExtras(
           expr.span,
         );
       }
+      if (call === "retry") {
+        c = checkRetrySafety(c, cb, field.value, at, field.value.span);
+      }
       extras[extras.length] = invocationOf(cb);
     }
   }
@@ -476,7 +480,7 @@ export function retryWithSchedule(
     })),
   });
   if (fn === undefined) return c.poison();
-  c = checkRetrySafety(c, fn, path, e.span);
+  c = checkRetrySafety(c, fn, e.job, `${path}.job`, e.span);
   return derivedResult(
     fn.result,
     combine([job, options, invocationOf(fn), EFFECT_ONLY, ...extras]),

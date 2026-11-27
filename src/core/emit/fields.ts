@@ -1,6 +1,7 @@
 import { emptySet, setFrom } from "../runtime.ts";
 // Property semantics at the JavaScript boundary. Adapters follow declared data
 // shapes only: they do not traverse arbitrary host objects or deferred values.
+import { tokenOfId } from "../ids.ts";
 import type { Field, Type, TypeDecl } from "../ir.ts";
 import { isDeferredKind } from "../type_kinds.ts";
 import {
@@ -83,6 +84,44 @@ function needsFieldAdapterIn(
   const unreachable: never = type;
   return unreachable;
 }
+function memberRecordFields(
+  scope: TypeLookup,
+  member: Type,
+): readonly Field[] | undefined {
+  const resolved = scope.resolve(member);
+  if (resolved.kind === "named") {
+    const decl = scope.typeLevelDeclaration(resolved.id);
+    const tagged = decl?.kind === "type" ? taggedFields(decl) : undefined;
+    if (tagged !== undefined && decl?.kind === "type") {
+      return [
+        {
+          name: "_tag",
+          type: { kind: "literal", value: tokenOfId(decl.id) },
+          optional: false,
+        },
+        ...tagged,
+      ];
+    }
+    return undefined;
+  }
+  return resolved.kind === "record" ? resolved.fields : undefined;
+}
+function uniqueLiteralTag(
+  memberFields: readonly (readonly Field[])[],
+  index: number,
+): Field | undefined {
+  return memberFields[index].find((f) => {
+    if (f.optional || f.type.kind !== "literal") return false;
+    const literalValue = f.type.value;
+    return memberFields.every((other, j) => {
+      if (j === index) return true;
+      const candidate = other.find((field) => field.name === f.name);
+      return candidate !== undefined && !candidate.optional &&
+        candidate.type.kind === "literal" &&
+        candidate.type.value !== literalValue;
+    });
+  });
+}
 function adapterBody(scope: ExprScope, type: Type): Doc[] {
   function apply(child: Type, value: Doc): Doc {
     return needsFieldAdapter(scope, child)
@@ -155,41 +194,47 @@ function adapterBody(scope: ExprScope, type: Type): Doc[] {
     ]];
   }
   if (type.kind === "union") {
-    // Discriminated records select their declared branch; other members adapt
-    // only their own fields, so sequential adaptation preserves unrelated data.
-    const branches = type.members.map((member): Doc | undefined => {
-      const resolved = scope.resolve(member);
-      const tag = resolved.kind === "record"
-        ? resolved.fields.find((f) => f.type.kind === "literal")
-        : undefined;
-      if (tag?.type.kind !== "literal") {
-        return undefined;
-      }
-      const tagTest: Doc = group(
-        [
-          `globalThis.Reflect.get(value, ${JSON.stringify(tag.name)}) ===`,
-          indent([line, JSON.stringify(tag.type.value)]),
-        ],
-        undefined,
-        undefined,
-      );
+    // Discriminated records select their unique declared branch; other members
+    // adapt only their own fields, preserving unrelated data sequentially.
+    const resolvedMembers = type.members.map((m) =>
+      memberRecordFields(scope, m)
+    );
+    const branches = resolvedMembers.every((fs): fs is readonly Field[] =>
+        fs !== undefined
+      )
+      ? type.members.map((member, index): Doc | undefined => {
+        const tag = uniqueLiteralTag(resolvedMembers, index);
+        if (tag?.type.kind !== "literal") {
+          return undefined;
+        }
+        const tagTest: Doc = group(
+          [
+            `globalThis.Reflect.get(value, ${JSON.stringify(tag.name)}) ===`,
+            indent([line, JSON.stringify(tag.type.value)]),
+          ],
+          undefined,
+          undefined,
+        );
+        return [
+          "if (",
+          indent([
+            hard,
+            'typeof value === "object" && value !== null &&',
+            hard,
+            tagTest,
+          ]),
+          hard,
+          ") return ",
+          apply(member, "value"),
+          ";",
+        ];
+      })
+      : [];
+    if (branches.length === type.members.length && branches.every(Boolean)) {
       return [
-        "if (",
-        indent([
-          hard,
-          'typeof value === "object" && value !== null &&',
-          hard,
-          tagTest,
-        ]),
-        hard,
-        ") return ",
-        apply(member, "value"),
-        ";",
+        ...branches.filter((b): b is Doc => b !== undefined),
+        "return value;",
       ];
-    });
-    const definedBranches = branches.filter((b): b is Doc => b !== undefined);
-    if (definedBranches.length === branches.length) {
-      return [...definedBranches, "return value;"];
     }
     return [[
       "return ",

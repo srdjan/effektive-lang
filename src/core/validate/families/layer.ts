@@ -57,6 +57,15 @@ export function layer(
     );
     return c.poison();
   }
+  if (service.methods.some((m) => m.borrows?.some((b) => b))) {
+    c = flagCore(
+      c,
+      AREA.types,
+      path,
+      `layer cannot implement ${service.name} with borrow parameters`,
+      e.span,
+    );
+  }
   const implementation = unfold(c.env, fn.result);
   if (
     implementation.kind !== "record" ||
@@ -125,7 +134,7 @@ export function layer(
             : c.ctx.world.services.get(depServiceId);
           const depMethod = depService?.methods.find((m) => m.id === cap);
           if (
-            depMethod !== undefined &&
+            depMethod === undefined ||
             !replayabilityCompatible(
               method.replayability,
               depMethod.replayability,
@@ -165,7 +174,7 @@ export function layer(
       effects: {
         failures: fn.effects.failures,
         requirements: sortedUnique([
-          ...fn.effects.requirements,
+          ...fn.effects.requirements.filter((r) => r !== SCOPE_CAPABILITY),
           ...methodRequirements,
         ]),
       },

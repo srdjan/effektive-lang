@@ -16,7 +16,7 @@ export error Stop = {}
 export error Other = {}
 export service Jobs { readonly next(): Int fails Stop }
 export service Log { note(n: Int): void }
-export service Gate { open(e: Stop): Bool fails Other }
+export service Gate { readonly open(e: Stop): Bool fails Other }
 `;
 
 const diagnosticsOf = (source: string): string[] =>
