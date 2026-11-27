@@ -173,6 +173,10 @@ const SHAPE_ROWS: ShapeTable = {
   "update-ref": { children: (e) => [e.ref, e.transform], leaf: "leaf" },
   layer: { children: (e) => [e.acquire], leaf: "structural" },
   "merge-layers": { children: (e) => [e.left, e.right], leaf: "structural" },
+  "provide-layer": {
+    children: (e) => [e.provider, e.target],
+    leaf: "structural",
+  },
   "retry-schedule": { children: (e) => [e.step], leaf: "structural" },
   "retry-with-schedule": {
     children: (e) => effectful([e.job, e.options]),

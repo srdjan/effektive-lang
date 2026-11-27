@@ -125,7 +125,7 @@ import {
   timeout,
   uninterruptible,
 } from "./families/effect.ts";
-import { layer, mergeLayers, provide } from "./families/layer.ts";
+import { layer, mergeLayers, provide, provideLayer } from "./families/layer.ts";
 import {
   borrowedReferences,
   ensure,
@@ -1159,6 +1159,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     ) return refOperation(validator, e, path);
     if (e.kind === "layer") return layer(validator, e, path);
     if (e.kind === "merge-layers") return mergeLayers(validator, e, path);
+    if (e.kind === "provide-layer") return provideLayer(validator, e, path);
     if (e.kind === "retry-schedule") return retrySchedule(validator, e, path);
     if (e.kind === "retry-with-schedule") {
       return retryWithSchedule(validator, e, path);

@@ -129,6 +129,7 @@ export type NodeFact =
   | { readonly kind: "make-ref" | "get-ref" | "set-ref" | "update-ref" }
   | { readonly kind: "layer"; readonly service: ServiceId | undefined }
   | { readonly kind: "merge-layers" }
+  | { readonly kind: "provide-layer" }
   | { readonly kind: "retry-schedule" | "retry-with-schedule" }
   | {
     readonly kind: "schema";

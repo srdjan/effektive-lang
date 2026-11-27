@@ -1,8 +1,14 @@
-// Validation of the Layer builtins: layer, mergeLayers, and provide.
+// Validation of the Layer builtins: layer, mergeLayers, provide, and provideLayer.
 
 import { AREA, type ValidationPath } from "../report.ts";
 import { setFrom } from "../../runtime.ts";
-import type { Expr } from "../../ir.ts";
+import {
+  type CapabilityId,
+  type Expr,
+  type Replayability,
+  SCOPE_CAPABILITY,
+  type ServiceId,
+} from "../../ir.ts";
 import {
   type Active,
   combine,
@@ -15,6 +21,21 @@ import {
 import { asFunction, fits, show, unfold } from "../typing.ts";
 import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult } from "../results.ts";
+
+function capabilityService(id: CapabilityId): ServiceId | undefined {
+  const dot = id.lastIndexOf(".");
+  if (!id.startsWith("cap:") || dot <= 4) return undefined;
+  return `service:${id.slice(4, dot)}`;
+}
+
+function replayabilityCompatible(
+  expected: Replayability | undefined,
+  actual: Replayability | undefined,
+): boolean {
+  if (expected === undefined) return true;
+  if (expected === "readonly") return actual === "readonly";
+  return actual === "readonly" || actual === "idempotent";
+}
 
 export function layer(
   c: ValidatorCore,
@@ -51,11 +72,23 @@ export function layer(
     );
     return c.poison();
   }
+  const provides = sortedUnique(service.methods.map((m) => m.id));
+  const methodRequirements: CapabilityId[] = [];
   for (const method of service.methods) {
     const field = implementation.fields.find((f) => f.name === method.name);
+    const fieldFn = field === undefined
+      ? undefined
+      : asFunction(c.env, field.type);
+    const relaxedField = fieldFn === undefined ? field?.type : {
+      ...fieldFn,
+      effects: {
+        failures: fieldFn.effects.failures,
+        requirements: [],
+      },
+    };
     if (
-      field === undefined || field.optional ||
-      !fits(c.env, field.type, method.type)
+      field === undefined || field.optional || relaxedField === undefined ||
+      !fits(c.env, relaxedField, method.type)
     ) {
       c = flagCore(
         c,
@@ -65,8 +98,57 @@ export function layer(
         e.acquire.span,
       );
     }
+    if (fieldFn !== undefined) {
+      if (fieldFn.effects.requirements.includes(SCOPE_CAPABILITY)) {
+        c = flagCore(
+          c,
+          AREA.control,
+          `${path}.acquire.${method.name}`,
+          `layer method ${method.name} cannot require Scope`,
+          e.acquire.span,
+        );
+      }
+      if (fieldFn.effects.requirements.some((r) => provides.includes(r))) {
+        c = flagCore(
+          c,
+          AREA.control,
+          `${path}.acquire.${method.name}`,
+          `layer method ${method.name} cannot require a method it provides`,
+          e.acquire.span,
+        );
+      }
+      if (method.replayability !== undefined) {
+        for (const cap of fieldFn.effects.requirements) {
+          if (cap === SCOPE_CAPABILITY || provides.includes(cap)) continue;
+          const depServiceId = capabilityService(cap);
+          const depService = depServiceId === undefined
+            ? undefined
+            : c.ctx.world.services.get(depServiceId);
+          const depMethod = depService?.methods.find((m) => m.id === cap);
+          if (
+            depMethod !== undefined &&
+            !replayabilityCompatible(
+              method.replayability,
+              depMethod.replayability,
+            )
+          ) {
+            c = flagCore(
+              c,
+              AREA.control,
+              `${path}.acquire.${method.name}`,
+              `layer method ${method.name} cannot call non-replayable capability ${cap}`,
+              e.acquire.span,
+            );
+          }
+        }
+      }
+      for (const req of fieldFn.effects.requirements) {
+        if (req !== SCOPE_CAPABILITY && !provides.includes(req)) {
+          methodRequirements[methodRequirements.length] = req;
+        }
+      }
+    }
   }
-  const provides = sortedUnique(service.methods.map((m) => m.id));
   if (fn.effects.requirements.some((r) => provides.includes(r))) {
     c = flagCore(
       c,
@@ -79,7 +161,16 @@ export function layer(
   return derivedResult({
     kind: "provider",
     provides: provides,
-    acquisition: { execution: "effect", effects: fn.effects },
+    acquisition: {
+      execution: "effect",
+      effects: {
+        failures: fn.effects.failures,
+        requirements: sortedUnique([
+          ...fn.effects.requirements,
+          ...methodRequirements,
+        ]),
+      },
+    },
   }, combine([acquire]));
 }
 
@@ -162,4 +253,43 @@ export function provide(
     fn.result,
     combine([provider, job, invocation, acquisition, EFFECT_ONLY]),
   );
+}
+
+export function provideLayer(
+  c: ValidatorCore,
+  e: Extract<Expr, { kind: "provide-layer" }>,
+  path: ValidationPath,
+): Comp {
+  const provider = c.check(e.provider, `${path}.provider`);
+  const target = c.check(e.target, `${path}.target`);
+  const providerType = unfold(c.env, provider.type);
+  const targetType = unfold(c.env, target.type);
+  if (providerType.kind !== "provider" || targetType.kind !== "provider") {
+    c = flagCore(
+      c,
+      AREA.types,
+      path,
+      "provide-layer needs two Layer values",
+      e.span,
+    );
+    return c.poison();
+  }
+  const remainingTarget = {
+    failures: targetType.acquisition.effects.failures,
+    requirements: minus(
+      targetType.acquisition.effects.requirements,
+      providerType.provides,
+    ),
+  };
+  return derivedResult({
+    kind: "provider",
+    provides: targetType.provides,
+    acquisition: {
+      execution: "effect",
+      effects: unionEffects([
+        providerType.acquisition.effects,
+        remainingTarget,
+      ]),
+    },
+  }, combine([provider, target]));
 }

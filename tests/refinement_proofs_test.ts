@@ -176,6 +176,7 @@ const bump = (p: Positive): Positive => p + 1
       TypeTable(),
       reachedModules(analysis.value, "m", new Map(), new Map()),
       budget,
+      undefined,
     );
     assertEquals(
       step.checked.diagnostics.map((diagnostic) => diagnostic.code),

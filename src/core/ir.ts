@@ -199,6 +199,7 @@ export type Expr =
   | Node<{ readonly kind: "update-ref"; readonly ref: Expr; readonly transform: Expr }>
   | Node<{ readonly kind: "layer"; readonly service: ServiceId; readonly acquire: Expr }>
   | Node<{ readonly kind: "merge-layers"; readonly left: Expr; readonly right: Expr }>
+  | Node<{ readonly kind: "provide-layer"; readonly provider: Expr; readonly target: Expr }>
   | Node<{ readonly kind: "retry-schedule"; readonly step: Expr }>
   | Node<{ readonly kind: "retry-with-schedule"; readonly job: Expr; readonly options: Expr }>
   | Node<{ readonly kind: "schema"; readonly op: "identity" | "array" | "struct" | "optional-key" | "null-to-missing-key" | "option-from-optional-key" | "default-key" | "constructor-default" | "default-null-key" | "default-encoded-key" | "optional-transform" | "optional-from-required" | "union" | "transform" | "recursive"; readonly arguments: readonly Expr[] }>

@@ -1,9 +1,12 @@
 // Layer construction, composition and provision checking.
 import type { TypeEnv } from "../signatures.ts";
-import type { DiagnosticCode } from "../diagnostics.ts";
-import { serviceOfCapability } from "../ids.ts";
-import type { ServiceId } from "../ir.ts";
+import type { DiagnosticCode, RelatedSpan } from "../diagnostics.ts";
+import { serviceOfCapability, shortName } from "../ids.ts";
+import type { CapabilityId, Replayability, ServiceId } from "../ir.ts";
+import { SCOPE_CAPABILITY } from "../ir.ts";
+import type { ContractEntry } from "../contract_origins.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
+import { arrowBody, recordFieldParts, unparen } from "../syntax_queries.ts";
 import {
   combine,
   EFFECT_ONLY,
@@ -12,6 +15,9 @@ import {
   without,
 } from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
+import type { TypeRef } from "../types.ts";
+import { typeFromIr } from "../type_ir.ts";
+import { setFrom } from "../runtime.ts";
 import type {
   Arg,
   BuiltinContext,
@@ -20,18 +26,32 @@ import type {
   SyntaxView,
 } from "./context.ts";
 import { direct, piped, type PreludeCallName, type Rows } from "./rows.ts";
-import { typeFromIr } from "../type_ir.ts";
-import { setFrom } from "../runtime.ts";
+
 export type LayerContext =
   & Pick<
     BuiltinContext,
     "table" | "assignable" | "argInfo" | "finish" | "isError"
   >
-  & Pick<SyntaxView, "tree">
+  & Pick<SyntaxView, "tree" | "kids">
   & ResolveView
   & {
-    report(code: DiagnosticCode, message: string, node: NodeId): LayerContext;
     fact(node: NodeId, fact: NodeFact): LayerContext;
+    report(code: DiagnosticCode, message: string, node: NodeId): LayerContext;
+    reportRelated(
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+      related: readonly RelatedSpan[],
+    ): LayerContext;
+    originsOf(
+      root: NodeId,
+      entries: readonly ContractEntry[],
+    ): readonly RelatedSpan[];
+    layerAcquireInfo(
+      arg: Arg,
+      expected: TypeRef | undefined,
+      recordType: TypeRef,
+    ): NodeInfo;
     readonly services: Pick<TypeEnv["services"], "get">;
     jobFunction(
       name: string,
@@ -48,12 +68,29 @@ function provideCall(
   const providerInfo = c.argInfo(args[0], undefined);
   const job = c.argInfo(args[1], undefined);
   const providerType = c.table.node(c.table.unfold(providerInfo.type));
+  const targetType = c.table.node(c.table.unfold(job.type));
   if (providerType.kind !== "provider" && !c.isError(providerInfo.type)) {
     c = c.report(
       "type-mismatch/010",
       "`provide` needs a Layer value",
       args[0].node,
     );
+  }
+  if (targetType.kind === "provider") {
+    c = c.fact(node, { kind: "provide-layer" });
+    if (providerType.kind !== "provider") {
+      return c.finish(node, c.table.error, combine([providerInfo, job]));
+    }
+    const type = c.table.provider({
+      provides: targetType.provides,
+      execution: "effect",
+      failures: [...providerType.failures, ...targetType.failures],
+      requirements: [
+        ...providerType.requirements,
+        ...without(targetType.requirements, providerType.provides),
+      ],
+    });
+    return c.finish(node, type, combine([providerInfo, job]));
   }
   const fn = c.jobFunction("provide", args[1], job);
   const construction = combine([providerInfo, job]);
@@ -76,6 +113,77 @@ function provideCall(
     node,
     fn?.result ?? c.table.error,
     combine([construction, invocation, acquisition, EFFECT_ONLY]),
+  );
+}
+
+/** Finds the field value node for `methodName` in an inline layer acquisition body, if present. */
+function methodBodyNode(
+  c: LayerContext,
+  acquireNode: NodeId,
+  methodName: string,
+): NodeId | undefined {
+  const arrow = unparen(c.tree, acquireNode);
+  if (kindOf(c.tree, arrow) !== SyntaxKind.ArrowExpr) return undefined;
+  let result = arrowBody(c.tree, arrow);
+  if (result !== undefined) {
+    result = unparen(c.tree, result);
+    if (kindOf(c.tree, result) === SyntaxKind.Block) {
+      result = c.kids(result).at(-1);
+      if (result !== undefined) result = unparen(c.tree, result);
+    }
+  }
+  if (
+    result === undefined || kindOf(c.tree, result) !== SyntaxKind.RecordExpr
+  ) {
+    return undefined;
+  }
+  for (const field of c.kids(result)) {
+    const parts = recordFieldParts(c.tree, field);
+    if (parts?.label === methodName) return parts.value ?? field;
+  }
+  return undefined;
+}
+
+function replayabilityCompatible(
+  expected: Replayability | undefined,
+  actual: Replayability | undefined,
+): boolean {
+  if (expected === undefined) return true;
+  if (expected === "readonly") return actual === "readonly";
+  return actual === "readonly" || actual === "idempotent";
+}
+
+function methodReplayabilityError(
+  c: LayerContext,
+  serviceName: string,
+  methodName: string,
+  expected: Replayability,
+  bodyRoot: NodeId,
+  incompatible: readonly CapabilityId[],
+): LayerContext {
+  const related = c.originsOf(
+    bodyRoot,
+    incompatible.map((cap) => ({
+      kind: "requirement" as const,
+      capability: cap,
+    })),
+  );
+  const names = incompatible.map(shortName).join(", ");
+  if (expected === "readonly") {
+    const verb = incompatible.length === 1 ? "is" : "are";
+    return c.reportRelated(
+      "requirement-contract/003",
+      `\`layer\` method ${serviceName}.${methodName} is declared \`readonly\` and cannot call ${names}, which ${verb} not declared \`readonly\``,
+      bodyRoot,
+      related,
+    );
+  }
+  const verb = incompatible.length === 1 ? "is" : "are";
+  return c.reportRelated(
+    "requirement-contract/003",
+    `\`layer\` method ${serviceName}.${methodName} is declared \`idempotent\` and cannot call ${names}, which ${verb} not declared \`readonly\` or \`idempotent\``,
+    bodyRoot,
+    related,
   );
 }
 
@@ -108,25 +216,33 @@ function layerCall(
   const declaration = service === undefined
     ? undefined
     : c.services.get(service);
-  // The method shapes of the service give the final record its field types.
-  const acquire = c.argInfo(
-    args[1],
-    declaration === undefined ? undefined : c.table.function({
+  const methodRecordType = declaration === undefined
+    ? undefined
+    : c.table.record(declaration.methods.map((m) => ({
+      name: m.name,
+      type: typeFromIr(c.table, m.type),
+      optional: false,
+    })));
+  const acquireExpected = methodRecordType === undefined
+    ? undefined
+    : c.table.function({
       execution: "effect",
       parameters: [],
-      result: c.table.record(declaration.methods.map((m) => ({
-        name: m.name,
-        type: typeFromIr(c.table, m.type),
-        optional: false,
-      }))),
+      result: methodRecordType,
       failures: [],
       requirements: [],
-    }),
-  );
+    });
+  // The method shapes of the service give the final record its field types,
+  // while allowing individual methods to capture external service requirements.
+  const acquire = methodRecordType === undefined
+    ? c.argInfo(args[1], acquireExpected)
+    : c.layerAcquireInfo(args[1], acquireExpected, methodRecordType);
   const fn = c.jobFunction("layer", args[1], acquire);
   const implementation = fn === undefined
     ? undefined
     : c.table.node(c.table.unfold(fn.result));
+  const provides = declaration?.methods.map((m) => m.id) ?? [];
+  const capturedRequirements: CapabilityId[] = [];
   if (declaration !== undefined && implementation?.kind === "record") {
     if (implementation.fields.length !== declaration.methods.length) {
       c = c.report(
@@ -137,15 +253,82 @@ function layerCall(
     }
     for (const method of declaration.methods) {
       const field = implementation.fields.find((f) => f.name === method.name);
+      const fieldNode = field === undefined
+        ? undefined
+        : c.table.node(c.table.unfold(field.type));
+      const expectedMethodType = typeFromIr(c.table, method.type);
+      let fitExpected = expectedMethodType;
+      if (fieldNode?.kind === "function") {
+        const spec = {
+          execution: method.type.execution,
+          parameters: method.type.parameters.map((p) => typeFromIr(c.table, p)),
+          result: typeFromIr(c.table, method.type.result),
+          failures: method.type.effects.failures,
+          requirements: fieldNode.requirements,
+        };
+        fitExpected = c.table.function(
+          method.type.borrows === undefined
+            ? spec
+            : { ...spec, borrows: method.type.borrows },
+        );
+      }
       if (
         field === undefined || field.optional ||
-        !c.assignable(field.type, typeFromIr(c.table, method.type))
+        !c.assignable(field.type, fitExpected)
       ) {
         c = c.report(
           "type-mismatch/010",
           `\`layer\` method ${method.name} does not fit its service contract`,
           args[1].node,
         );
+      }
+      if (fieldNode?.kind === "function") {
+        const bodyAt = methodBodyNode(c, args[1].node, method.name) ??
+          args[1].node;
+        if (fieldNode.requirements.includes(SCOPE_CAPABILITY)) {
+          c = c.report(
+            "type-mismatch/010",
+            `\`layer\` method ${method.name} cannot require \`Scope\``,
+            bodyAt,
+          );
+        }
+        if (fieldNode.requirements.some((r) => provides.includes(r))) {
+          c = c.report(
+            "type-mismatch/010",
+            `\`layer\` method ${method.name} cannot require a method it provides`,
+            bodyAt,
+          );
+        }
+        if (method.replayability !== undefined) {
+          const incompatible = fieldNode.requirements.filter((cap) => {
+            if (cap === SCOPE_CAPABILITY || provides.includes(cap)) {
+              return false;
+            }
+            const svcId = serviceOfCapability(cap);
+            const svc = svcId === undefined ? undefined : c.services.get(svcId);
+            const targetMethod = svc?.methods.find((m) => m.id === cap);
+            return targetMethod !== undefined &&
+              !replayabilityCompatible(
+                method.replayability,
+                targetMethod.replayability,
+              );
+          });
+          if (incompatible.length > 0) {
+            c = methodReplayabilityError(
+              c,
+              declaration.name,
+              method.name,
+              method.replayability,
+              bodyAt,
+              incompatible,
+            );
+          }
+        }
+        for (const req of fieldNode.requirements) {
+          if (req !== SCOPE_CAPABILITY && !provides.includes(req)) {
+            capturedRequirements[capturedRequirements.length] = req;
+          }
+        }
       }
     }
   } else if (fn !== undefined) {
@@ -155,7 +338,6 @@ function layerCall(
       args[1].node,
     );
   }
-  const provides = declaration?.methods.map((m) => m.id) ?? [];
   if (fn?.requirements.some((r) => provides.includes(r))) {
     c = c.report(
       "type-mismatch/010",
@@ -167,7 +349,7 @@ function layerCall(
     provides: provides,
     execution: "effect",
     failures: fn?.failures ?? [],
-    requirements: fn?.requirements ?? [],
+    requirements: [...(fn?.requirements ?? []), ...capturedRequirements],
   });
   return c.finish(node, type, acquire);
 }

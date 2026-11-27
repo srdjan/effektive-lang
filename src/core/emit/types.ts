@@ -87,7 +87,7 @@ function failureUnion(
   }
   return unionDoc(failures.map((id) => scope.nameOf(id)));
 }
-function requirementUnion(
+export function requirementUnion(
   scope: EmitNames,
   capabilities: readonly CapabilityId[],
 ): Doc | undefined {

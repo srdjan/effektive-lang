@@ -28,6 +28,17 @@ export { signatureHelpAt } from "./editor_signature.ts";
 // The pipeline functions.
 export { checkProject } from "./check_project.ts";
 export type { CheckedProject } from "./check_project.ts";
+export {
+  analyzeArchitectureMatrix,
+  formatArchitectureMatrix,
+} from "./architecture_matrix.ts";
+export type {
+  ArchitectureMatrix,
+  CapabilityAccess,
+  CoupledPair,
+  MatrixClassification,
+  MatrixRow,
+} from "./architecture_matrix.ts";
 export { lowerModule, lowerProject } from "./lower.ts";
 export type { LowerError } from "./lower.ts";
 export { serializeModule } from "./serialize.ts";

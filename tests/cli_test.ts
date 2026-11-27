@@ -34,11 +34,11 @@ function errorFixture(name: string): string {
 Deno.test("parseArgs reads the commands, the root, and the flags", () => {
   assertEquals(parseArgs(["check"]), {
     ok: true,
-    value: { kind: "check", root: ".", fix: false },
+    value: { kind: "check", root: ".", fix: false, matrix: false },
   });
   assertEquals(parseArgs(["check", "p"]), {
     ok: true,
-    value: { kind: "check", root: "p", fix: false },
+    value: { kind: "check", root: "p", fix: false, matrix: false },
   });
   assertEquals(parseArgs(["build", "--tsc", "p"]), {
     ok: true,
@@ -697,7 +697,7 @@ Deno.test("parseArgs reads help from each of its three spellings", () => {
 Deno.test("parseArgs reads a lone dash as the root", () => {
   assertEquals(parseArgs(["check", "-"]), {
     ok: true,
-    value: { kind: "check", root: "-", fix: false },
+    value: { kind: "check", root: "-", fix: false, matrix: false },
   });
 });
 

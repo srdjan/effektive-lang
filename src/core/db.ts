@@ -48,6 +48,10 @@ import {
   type ModulePolicy,
   type ModuleStep,
 } from "./check_project.ts";
+import {
+  analyzeArchitectureMatrix,
+  type ArchitectureMatrix,
+} from "./architecture_matrix.ts";
 import type { Diagnostic } from "./diagnostics.ts";
 import { moduleOfId, nameOfId } from "./ids.ts";
 import type { DeclEntry } from "./declaration_index.ts";
@@ -240,6 +244,7 @@ export type Revision = {
   readonly lowered: (
     name: string,
   ) => Result<ModuleIR, LowerError> | undefined;
+  readonly architectureMatrix: () => ArchitectureMatrix;
 };
 
 /**
@@ -343,6 +348,10 @@ export function Revision(state: RevisionState): Revision {
     return entry?.lowered(checked, name, state.counter);
   }
 
+  function architectureMatrix(): ArchitectureMatrix {
+    return analyzeArchitectureMatrix(checked);
+  }
+
   const revision: Revision = {
     number: state.number,
     rechecked: state.rechecked,
@@ -365,6 +374,7 @@ export function Revision(state: RevisionState): Revision {
     sourceTexts: sourceTexts,
     inputs: inputs,
     lowered: lowered,
+    architectureMatrix: architectureMatrix,
   };
   return revision;
 }

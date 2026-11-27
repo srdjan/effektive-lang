@@ -9,7 +9,7 @@ import {
 } from "./domain.ts";
 import { AuditPort, DbPool, InventoryPort, QuoteRepoPort } from "./ports.ts";
 import { createQuote, submitQuote } from "./quote.ts";
-import { saveWithPool } from "./storage.ts";
+import { QuoteRepoFromPool } from "./storage.ts";
 
 const poolEvents: string[] = [];
 const auditLog: string[] = [];
@@ -44,9 +44,7 @@ const DbPoolLive = Layer.succeed(DbPool)({
     }),
 });
 
-const QuoteRepoFromPool = Layer.succeed(QuoteRepoPort)({
-  save: (total) => saveWithPool(total).pipe(Effect.provide(DbPoolLive)),
-});
+const QuoteRepoLive = Layer.provide(QuoteRepoFromPool, DbPoolLive);
 
 const program = Effect.gen(function* () {
   const slowStarted = yield* Deferred.make<void>();
@@ -88,7 +86,7 @@ const program = Effect.gen(function* () {
 
   const LiveLayer = Layer.mergeAll(
     InventoryLive,
-    QuoteRepoFromPool,
+    QuoteRepoLive,
     AuditLive,
   );
 

@@ -330,6 +330,12 @@ function syntheticNodes(): Record<Expr["kind"], Expr> {
       left: leaf(),
       right: leaf(),
     },
+    "provide-layer": {
+      ...a,
+      kind: "provide-layer",
+      provider: leaf(),
+      target: leaf(),
+    },
     "retry-schedule": { ...a, kind: "retry-schedule", step: leaf() },
     "retry-with-schedule": {
       ...a,

@@ -183,6 +183,10 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A `retry` body requires a capability that is not declared `readonly` or `idempotent`, or requires an unscoped `Scope`.",
   },
+  "requirement-contract/004": {
+    description:
+      "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, or forbidden Scope).",
+  },
   "execution-mode/001": {
     description:
       "A callback of map, filter, or fold is not pure, or has failures or requirements.",

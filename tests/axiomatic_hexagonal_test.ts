@@ -1,6 +1,7 @@
 // The axiomatic-hexagonal tutorial quotes `fixtures/axiomatic-hexagonal/`.
 // These tests keep every quoted block, the compile-time axiom diagnostics,
-// and the pure lowering guarantees equal to what the project and compiler give.
+// the `--matrix` output, and the pure lowering guarantees equal to what the
+// project and compiler give.
 
 import { assert, assertEquals } from "@std/assert";
 import { Program } from "../src/core/frontend.ts";
@@ -75,6 +76,12 @@ Deno.test("the axiomatic-hexagonal project checks without diagnostics and preser
   assert(quoteRepo !== undefined && quoteRepo.kind === "service");
   assertEquals(quoteRepo.methods[0]?.replayability, "idempotent");
 
+  const dbPool = ports.value.declarations.find(
+    (decl) => decl.kind === "service" && decl.name === "DbPool",
+  );
+  assert(dbPool !== undefined && dbPool.kind === "service");
+  assertEquals(dbPool.methods[0]?.replayability, "idempotent");
+
   const inventory = ports.value.declarations.find(
     (decl) => decl.kind === "service" && decl.name === "InventoryPort",
   );
@@ -82,9 +89,14 @@ Deno.test("the axiomatic-hexagonal project checks without diagnostics and preser
   assertEquals(inventory.methods[0]?.replayability, undefined);
 });
 
-Deno.test("Step 5 Experiment A reproduces the Independence Axiom diagnostic", async () => {
+Deno.test("Step 5 reproduces check --matrix and Experiments A, B, and C", async () => {
+  const matrixIo = memoryIo(under("/quote-app", projectSources()));
+  assertEquals(await main(["check", "/quote-app", "--matrix"], matrixIo.io), 0);
+  const matrixOut = matrixIo.out.join("") + matrixIo.err.join("");
+  assert(TUTORIAL.includes(`\`\`\`text\n${matrixOut}\`\`\``), matrixOut);
+
   const quote = FILES["quote.eff"]!;
-  const broken = quote
+  const brokenA = quote
     .replace(
       'import { calcSubtotal, LineItem, PersistenceError, Quote } from "./domain.eff"',
       'import { calcSubtotal, LineItem, PersistenceError, Quote } from "./domain.eff"\nimport { saveWithPool } from "./storage.eff"',
@@ -93,28 +105,36 @@ Deno.test("Step 5 Experiment A reproduces the Independence Axiom diagnostic", as
       "const quoteId = retry(\n    () => QuoteRepoPort.save(total),\n    { schedule: persistenceRetry },\n  )",
       "const quoteId = saveWithPool(total)",
     );
-  assert(broken !== quote);
-  const io = memoryIo(under("/quote-app", {
+  assert(brokenA !== quote);
+  const ioA = memoryIo(under("/quote-app", {
     ...projectSources(),
-    "quote.eff": broken,
+    "quote.eff": brokenA,
   }));
-  assertEquals(await main(["check", "/quote-app"], io.io), 1);
-  const output = io.out.join("") + io.err.join("");
-  assert(TUTORIAL.includes(`\`\`\`text\n${output}\`\`\``), output);
-});
+  assertEquals(await main(["check", "/quote-app"], ioA.io), 1);
+  const outputA = ioA.out.join("") + ioA.err.join("");
+  assert(TUTORIAL.includes(`\`\`\`text\n${outputA}\`\`\``), outputA);
 
-Deno.test("Step 5 Experiment B reproduces the Retry Safety diagnostic", async () => {
-  const quote = FILES["quote.eff"]!;
-  const broken = quote.replace(
+  const brokenB = quote.replace(
     "item => InventoryPort.reserve(item.sku, item.qty)",
     "item => retry(() => InventoryPort.reserve(item.sku, item.qty), { times: 2 })",
   );
-  assert(broken !== quote);
-  const io = memoryIo(under("/quote-app", {
+  assert(brokenB !== quote);
+  const ioB = memoryIo(under("/quote-app", {
     ...projectSources(),
-    "quote.eff": broken,
+    "quote.eff": brokenB,
   }));
-  assertEquals(await main(["check", "/quote-app"], io.io), 1);
-  const output = io.out.join("") + io.err.join("");
-  assert(TUTORIAL.includes(`\`\`\`text\n${output}\`\`\``), output);
+  assertEquals(await main(["check", "/quote-app"], ioB.io), 1);
+  const outputB = ioB.out.join("") + ioB.err.join("");
+  assert(TUTORIAL.includes(`\`\`\`text\n${outputB}\`\`\``), outputB);
+
+  const brokenC = `${FILES[
+    "domain.eff"
+  ]!}\nexport const clockStamp = (): Int => { log("pricing"); 0 }\n`;
+  const ioC = memoryIo(under("/quote-app", {
+    ...projectSources(),
+    "domain.eff": brokenC,
+  }));
+  assertEquals(await main(["check", "/quote-app"], ioC.io), 1);
+  const outputC = ioC.out.join("") + ioC.err.join("");
+  assert(TUTORIAL.includes(`\`\`\`text\n${outputC}\`\`\``), outputC);
 });

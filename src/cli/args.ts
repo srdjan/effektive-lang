@@ -8,6 +8,7 @@ export type ProjectCommand =
     readonly kind: "check";
     readonly root: string;
     readonly fix: boolean;
+    readonly matrix: boolean;
   }
   | {
     readonly kind: "build";
@@ -26,7 +27,7 @@ export const USAGE = [
   "usage: effektive <command> [root] [flags]",
   "",
   "commands:",
-  "  check [root] [--fix]                  print diagnostics; --fix first writes the missing fails and with entries",
+  "  check [root] [--fix] [--matrix]       print diagnostics; --fix writes missing contracts; --matrix prints the Axiomatic Design matrix",
   "  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map",
   "  watch [root] [--tsc]                  build, then rebuild when a source changes",
   "",
@@ -39,7 +40,7 @@ export const USAGE = [
 const TSC_FLAG = "--tsc";
 
 const FLAGS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--fix"],
+  check: ["--fix", "--matrix"],
   build: [TSC_FLAG],
   watch: [TSC_FLAG],
 };
@@ -79,7 +80,12 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
     case "check":
       return {
         ok: true,
-        value: { kind: "check", root, fix: flags.has("--fix") },
+        value: {
+          kind: "check",
+          root,
+          fix: flags.has("--fix"),
+          matrix: flags.has("--matrix"),
+        },
       };
     case "build":
     case "watch":

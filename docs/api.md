@@ -50,7 +50,8 @@ src/core/      The core library. It is synchronous and does no I/O. Program memo
     scope.ts       Scope operations, resource lifetimes and borrowed parameters through ScopeContext.
     stream.ts      Stream/Sink callbacks and execution through StreamContext.
   check_project.ts Project driver: paired declaration entries and body results, modes, interfaces, the shared per-module step, and one driver for a fresh check and a revision.
-  service_bounds.ts The service-bound policy: requirement-contract/002 for a module with service headers.
+  service_bounds.ts The service-bound and `architecture` policies: requirement-contract/002 for service headers and requirement-contract/004 for effektive.json architectural rules.
+  architecture_matrix.ts analyzeArchitectureMatrix, formatArchitectureMatrix: Axiomatic Design FR x DP coupling analysis over checked contracts.
   requirement_provenance.ts Requirements carried by produced values and locally produced components that cross module bounds.
   effect_set.ts  Effect sets: failures, requirements, mode, their union, and the sorted-set union.
   tables.ts      Side tables of a body: node info and lowering facts.

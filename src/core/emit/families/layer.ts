@@ -1,13 +1,16 @@
 // Emission of the layer builtins: a source layer and provide.
-import { bracketed, type Doc } from "../doc.ts";
-import { callArguments, type Emitted, plainEmitted } from "../emitted.ts";
+import type { CapabilityId } from "../../ir.ts";
+import { braces, bracketed, type Doc } from "../doc.ts";
+import { callArguments, type Emitted, free, plainEmitted } from "../emitted.ts";
 import { fieldKey } from "../fields.ts";
 import { internal } from "../failure.ts";
 import { type ExprOf, hoistedOperands, type LeafOf } from "../shape.ts";
-import { typeDoc } from "../types.ts";
+import { requirementUnion, typeDoc } from "../types.ts";
 import type { ExprCore } from "./context.ts";
+
 type LayerStructuralKind = "layer";
 type LayerLeafKind = LeafOf<"provide">;
+
 export function layerStructural(
   c: ExprCore,
   e: ExprOf<LayerStructuralKind>,
@@ -22,12 +25,34 @@ export function layerStructural(
   }
   const effect = c.scope.effect("Effect");
   const layer = c.scope.effect("Layer");
-  const instance = c.scope.temp();
-  const fields: Doc[] = declaration.methods.map((method) => {
+  const methodSources = declaration.methods.map((method) => {
     const field = implementation.fields.find((f) => f.name === method.name);
     const source = field === undefined
       ? undefined
       : c.scope.resolve(field.type);
+    return { method: method, source: source };
+  });
+  for (const entry of methodSources) {
+    if (entry.source?.kind !== "function") {
+      return internal(
+        `the layer method ${entry.method.name} is not a function`,
+      );
+    }
+  }
+  const methodReqs: CapabilityId[] = [];
+  for (const entry of methodSources) {
+    if (entry.source?.kind !== "function") continue;
+    for (const req of entry.source.effects.requirements) {
+      if (!methodReqs.includes(req)) {
+        methodReqs[methodReqs.length] = req;
+      }
+    }
+  }
+  const ctx = methodReqs.length > 0 ? c.scope.temp() : undefined;
+  const instance = c.scope.temp();
+  const fields: Doc[] = methodSources.map((entry) => {
+    const method = entry.method;
+    const source = entry.source;
     if (source?.kind !== "function") {
       return internal(`the layer method ${method.name} is not a function`);
     }
@@ -53,12 +78,43 @@ export function layerStructural(
         names.map((name) => plainEmitted(name)),
       ),
     ]);
-    const body = source.execution === "pure"
-      ? plainEmitted([`${effect}.succeed`, callArguments([invoke])])
-      : invoke;
+    let body: Emitted;
+    if (source.execution === "pure") {
+      body = plainEmitted([`${effect}.succeed`, callArguments([invoke])]);
+    } else if (ctx !== undefined && source.effects.requirements.length > 0) {
+      body = plainEmitted([
+        `${effect}.provideContext`,
+        callArguments([invoke, plainEmitted(ctx)]),
+      ]);
+    } else {
+      body = invoke;
+    }
     return [fieldKey(method.name), ": ", c.arrow(parameters, body, undefined)];
   });
   const assembled = c.objectLiteral(fields, []);
+  if (ctx !== undefined) {
+    const reqType = requirementUnion(c.scope, methodReqs) ?? "never";
+    const gen = plainEmitted([
+      `${effect}.gen(function* () `,
+      braces([
+        [`const ${ctx} = yield* ${effect}.context<`, reqType, ">();"],
+        [
+          `const ${instance} = yield* `,
+          free(c.suspended(e.acquire, undefined)),
+          ";",
+        ],
+        ["return ", free(assembled), ";"],
+      ]),
+      ")",
+    ]);
+    return plainEmitted([
+      `${layer}.effect`,
+      callArguments([
+        plainEmitted(c.scope.nameOf(e.service)),
+        gen,
+      ]),
+    ]);
+  }
   const mapped = plainEmitted([
     `${effect}.map`,
     callArguments([
@@ -74,6 +130,7 @@ export function layerStructural(
     ]),
   ]);
 }
+
 export function layerLeaf(
   c: ExprCore,
   e: ExprOf<LayerLeafKind>,

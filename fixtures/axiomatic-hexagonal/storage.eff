@@ -1,5 +1,6 @@
 imports DbPool from "./ports.eff"
 import { Cents, QuoteId } from "./domain.eff"
+import { QuoteRepoPort } from "./ports.eff"
 
 export const saveWithPool = (total: Cents): QuoteId =>
   using (conn = DbPool.acquire()) {
@@ -7,3 +8,8 @@ export const saveWithPool = (total: Cents): QuoteId =>
   } finally {
     conn.close()
   }
+
+export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
+  layer(QuoteRepoPort, () => ({
+    save: total => saveWithPool(total),
+  }))

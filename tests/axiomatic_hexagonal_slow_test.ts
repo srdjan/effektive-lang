@@ -1,7 +1,6 @@
 // Runs the axiomatic-hexagonal tutorial commands on a copy of
-// `fixtures/axiomatic-hexagonal/`: build with target checking, validate the
-// lowered IR independently, type-check the host driver, and verify all runtime
-// invariants and printed output match the tutorial.
+// `fixtures/axiomatic-hexagonal/`, plus end-to-end runtime verification of
+// multi-service `layer(...)` context capture and vertical `provide(depLayer, targetLayer)`.
 
 import { assertEquals } from "@std/assert";
 import { tscLock } from "../src/cli/tsc.ts";
@@ -61,5 +60,66 @@ Deno.test("the axiomatic-hexagonal project builds, type-checks, and verifies run
       new URL("../docs/axiomatic-hexagonal-tutorial.md", import.meta.url),
     );
     assertEquals(tutorial.includes(`\`\`\`text\n${output}\`\`\``), true);
+  });
+});
+
+Deno.test("multi-service layer capture and vertical provide-layer pass fmt --check, validation, tsc, and runtime", async () => {
+  await withTempDir("effektive-layer-vertical-", async (dir) => {
+    const root = new URL("../", import.meta.url);
+    Deno.writeTextFileSync(`${dir}/effektive.json`, "{}\n");
+    Deno.writeTextFileSync(
+      `${dir}/deno.json`,
+      Deno.readTextFileSync(
+        new URL("axiomatic-hexagonal/deno.json", FIXTURES),
+      ),
+    );
+    Deno.writeTextFileSync(`${dir}/deno.lock`, tscLock());
+    Deno.writeTextFileSync(
+      `${dir}/app.eff`,
+      `export type Int = int
+export service Pool {
+  idempotent query(n: Int): Int
+}
+export service ClockPort {
+  readonly offset(): Int
+}
+export service Repo {
+  idempotent save(n: Int): Int
+  readonly tag(): Int
+}
+export const PoolLive: Layer<Pool> = layer(Pool, () => ({ query: n => n * 2 }))
+export const ClockLive: Layer<ClockPort> = layer(ClockPort, () => ({ offset: () => 10 }))
+export const RepoLive: Layer<Repo, never, Pool | ClockPort> =
+  layer(Repo, () => ({
+    save: n => Pool.query(n) + ClockPort.offset(),
+    tag: () => ClockPort.offset(),
+  }))
+export const BaseWired: Layer<Repo, never, Pool> =
+  provide(ClockLive, RepoLive)
+export const FullWired: Layer<Repo> =
+  provide(PoolLive, BaseWired)
+export const runApp = (): Int =>
+  provide(FullWired, () => Repo.save(16) + Repo.tag())
+`,
+    );
+    await run(["task", "effektive", "build", dir, "--tsc"], root);
+    assertEquals(validationProblems(dir), []);
+
+    Deno.writeTextFileSync(
+      `${dir}/run.ts`,
+      `import { Effect } from "effect";
+import { runApp } from "./app.ts";
+console.log(JSON.stringify(await Effect.runPromise(runApp())));
+`,
+    );
+    const entry = [
+      "--config",
+      `${dir}/deno.json`,
+      `--lock=${dir}/deno.lock`,
+      `${dir}/run.ts`,
+    ];
+    await run(["check", ...entry], root);
+    const stdout = await run(["run", ...entry], root);
+    assertEquals(stdout.trim(), "52");
   });
 });

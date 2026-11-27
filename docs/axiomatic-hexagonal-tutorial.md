@@ -49,11 +49,27 @@ quote.eff
 main.ts
 ```
 
-Create `$quote_dir/effektive.json` (default compiler settings):
+Create `$quote_dir/effektive.json` to lock down hexagonal boundaries and domain purity:
 
 ```json
-{}
+{
+  "imports": [
+    { "from": "domain", "allow": [] },
+    { "from": "ports", "allow": ["domain"] },
+    { "from": "quote", "allow": ["domain", "ports"] },
+    { "from": "storage", "allow": ["domain", "ports"] }
+  ],
+  "architecture": [
+    { "from": "domain", "pure": true },
+    { "from": "quote", "forbidServices": ["ports#DbPool"] }
+  ]
+}
 ```
+
+The `imports` rules prevent core modules from importing adapter modules directly, while `architecture` enforces **both** axioms across module boundaries:
+
+- `"from": "domain", "pure": true`: proves every export in `domain.eff` is pure with empty failure and requirement channels (`requirement-contract/004`).
+- `"from": "quote", "forbidServices": ["ports#DbPool"]`: prevents infrastructure database-pool capabilities from ever leaking into the use case—even transitively through helper functions (`requirement-contract/004`).
 
 Create `$quote_dir/deno.json` so Deno and `--tsc` target the same Effect version and strict TypeScript settings:
 
@@ -133,23 +149,24 @@ export type PoolConn = {
 }
 
 export service DbPool {
-  acquire(): PoolConn fails PersistenceError
+  idempotent acquire(): PoolConn fails PersistenceError
 }
 ```
 
 Look closely at the port declarations:
 
-- `QuoteRepoPort.save` is marked `idempotent`, certifying that transient failures can be retried safely without duplicating state.
+- `QuoteRepoPort.save` and `DbPool.acquire` are marked `idempotent`, certifying that transient failures can be retried safely without duplicating state and enabling checked `idempotent` adapter layers.
 - `InventoryPort.reserve` intentionally omits `readonly` and `idempotent`. Reserving inventory mutates stock levels, so the compiler forbids putting it inside a `retry` block.
 - `DbPool` lives as an infrastructure port separate from the quote use case.
 
-## Step 3: Scoped resource management (`storage.eff`)
+## Step 3: Scoped resource adapter and checked replayability (`storage.eff`)
 
-In raw Effect-TS, writing an adapter with `Effect.acquireRelease` requires wiring `Scope` and finalizers manually. In Effektive, `using` expresses the exact acquisition, use, and cleanup contract directly in source. Create `$quote_dir/storage.eff`:
+In Effektive, `using` expresses deterministic acquisition, use, and cleanup directly in source, and `layer(...)` builds an Effect `Layer` adapter whose method implementations can capture upstream services and have their `readonly`/`idempotent` contracts verified against the ports they call. Create `$quote_dir/storage.eff`:
 
 ```eff
 imports DbPool from "./ports.eff"
 import { Cents, QuoteId } from "./domain.eff"
+import { QuoteRepoPort } from "./ports.eff"
 
 export const saveWithPool = (total: Cents): QuoteId =>
   using (conn = DbPool.acquire()) {
@@ -157,13 +174,18 @@ export const saveWithPool = (total: Cents): QuoteId =>
   } finally {
     conn.close()
   }
+
+export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
+  layer(QuoteRepoPort, () => ({
+    save: total => saveWithPool(total),
+  }))
 ```
 
 Here:
 
 - `imports DbPool` restricts `storage.eff` to infrastructure pool acquisition alone.
-- `conn` cannot escape the `using` block by return, closure capture, or service call.
-- Once `DbPool.acquire()` succeeds, `conn.close()` runs deterministically whether `conn.insertQuote(total)` succeeds, fails with `PersistenceError`, throws a defect, or is interrupted by fiber cancellation.
+- `conn` cannot escape the `using` block by return, closure capture, or service call; once `DbPool.acquire()` succeeds, `conn.close()` runs deterministically on success, `PersistenceError`, defect, or interruption.
+- `QuoteRepoFromPool` implements `QuoteRepoPort.save` in pure Effektive source: parameter `total` is inferred as `Cents`, `DbPool` is automatically captured via `Effect.context` into `Layer<QuoteRepoPort, never, DbPool>`, and the compiler verifies that `QuoteRepoPort.save` (declared `idempotent`) only calls `idempotent` or `readonly` capabilities (`DbPool.acquire`). Note that vertical layer wiring (`provide(depLayer, targetLayer)`) can also wire layers directly inside `.eff` modules.
 
 ## Step 4: Decoupled use case and structured concurrency (`quote.eff`)
 
@@ -207,29 +229,49 @@ Four architectural guarantees come straight out of these 28 lines:
 3. **Checked retry safety (`retry` + `idempotent`).** `retry` retries `QuoteRepoPort.save(total)` on `PersistenceError` up to two retries (`5ms`, then `10ms`) because `QuoteRepoPort.save` is marked `idempotent`.
 4. **Inferred contract closure.** Even though neither exported function writes `fails` or `with`, the compiler infers that `createQuote` fails with `OutOfStockError | PersistenceError` and requires `InventoryPort.reserve`, `QuoteRepoPort.save`, `AuditPort.logQuote`, and `Scope`, while `submitQuote` also adds `SchemaError` at the untrusted `unknown` boundary.
 
-## Step 5: Prove the axioms at compile time
+## Step 5: Prove the axioms and design matrix at compile time
 
-First check the complete project:
+First check the complete project and ask the compiler to compute the **Axiomatic Design matrix** (`--matrix`):
 
 ```sh
-deno task effektive check "$quote_dir"
+deno task effektive check "$quote_dir" --matrix
 ```
 
-It reports `4 modules, 0 diagnostics`. Now verify that the compiler rejects both architectural and retry violations before any generated code runs.
+The compiler verifies all contracts and architecture rules, then outputs the IR-derived FR x DP matrix:
+
+```text
+Axiomatic Design Matrix (decoupled): 4 exports, 5 dependencies
+FR                    Mode    ports#DbPool  Scope  ports#AuditPort  ports#InventoryPort  ports#QuoteRepoPort
+domain#calcSubtotal   pure    .             .      .                .                    .
+storage#saveWithPool  effect  I             .      .                .                    .
+quote#createQuote     effect  .             S      W                W                    I
+quote#submitQuote     effect  .             S      W                W                    I
+legend: R=readonly  I=idempotent  W=write  S=Scope  .=none
+4 modules, 0 diagnostics
+```
+
+Because `domain#calcSubtotal` is pure (`0` dependencies), `storage#saveWithPool` depends only on `idempotent` `ports#DbPool`, and `quote` routes through abstract domain ports without sharing mutable dependencies across independent entry points, the design matrix is provably **decoupled**.
+
+Now verify that the compiler rejects architectural, replay, and purity violations before any generated code runs.
 
 ### Experiment A: Break the Independence Axiom
 
-Suppose someone tries to bypass the `QuoteRepoPort` abstraction inside `quote.eff` by importing `saveWithPool` from `./storage.eff` and calling `saveWithPool(total)` instead of `retry(() => QuoteRepoPort.save(total), ...)`. Running `deno task effektive check "$quote_dir"` fails at compile time:
+Suppose someone tries to bypass the `QuoteRepoPort` abstraction inside `quote.eff` by importing `saveWithPool` from `./storage.eff` and calling `saveWithPool(total)` instead of `retry(() => QuoteRepoPort.save(total), ...)`. Running `deno task effektive check "$quote_dir"` fails at compile time across all three defense lines—the `imports` boundary (`module/005`), the `imports` service header (`requirement-contract/002`), and the `forbidServices` rule in `effektive.json` (`requirement-contract/004`):
 
 ```text
+quote.eff:5:30: error module/005: module `quote` cannot import `storage` under the project import rules
 quote.eff:13:14: error requirement-contract/002: `createQuote` requires undeclared service methods DbPool.acquire
+quote.eff:20:19: note: requires `DbPool.acquire` here
+quote.eff:13:14: error requirement-contract/004: `createQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
 quote.eff:20:19: note: requires `DbPool.acquire` here
 quote.eff:25:14: error requirement-contract/002: `submitQuote` requires undeclared service methods DbPool.acquire
 quote.eff:26:39: note: requires `DbPool.acquire` here
-4 modules, 2 diagnostics
+quote.eff:25:14: error requirement-contract/004: `submitQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
+quote.eff:26:39: note: requires `DbPool.acquire` here
+4 modules, 5 diagnostics
 ```
 
-Because `quote.eff` has no `imports DbPool` header, infrastructure leakage is rejected locally at both exported functions. Restore `quote.eff` before the next check.
+Restore `quote.eff` before the next check.
 
 ### Experiment B: Break Replay Safety
 
@@ -241,7 +283,18 @@ quote.eff:15:25: note: requires `InventoryPort.reserve` here
 4 modules, 1 diagnostic
 ```
 
-Unless the port author explicitly certifies `reserve` as `readonly` or `idempotent`, the compiler refuses to replay non-idempotent inventory mutations. Restore `quote.eff` before building.
+Unless the port author explicitly certifies `reserve` as `readonly` or `idempotent`, the compiler refuses to replay non-idempotent inventory mutations. Restore `quote.eff` before the next check.
+
+### Experiment C: Break the Pure Domain Rule
+
+Suppose someone adds an effectful helper `export const clockStamp = (): Int => { log("pricing"); 0 }` to `domain.eff`. Running `deno task effektive check "$quote_dir"` rejects it because `"from": "domain", "pure": true` in `effektive.json` forbids side effects, failures, and service requirements:
+
+```text
+domain.eff:28:14: error requirement-contract/004: `clockStamp` violates the `architecture` pure rule for `domain`: pure modules cannot perform effects, fail, or require services
+4 modules, 1 diagnostic
+```
+
+Remove `clockStamp` from `domain.eff` before building.
 
 ## Step 6: Build and inspect the generated Effect 4 types
 
@@ -257,8 +310,9 @@ Inspect the generated signatures in `domain.ts`, `storage.ts`, and `quote.ts`:
 // domain.ts — R = never: plain synchronous TypeScript, zero Effect overhead
 calcSubtotal: (items: ReadonlyArray<LineItem>) => Cents
 
-// storage.ts — compiled from `using (conn = DbPool.acquire()) { ... } finally { ... }`
+// storage.ts — compiled from `using` and dependency-capturing `layer(...)`
 saveWithPool: (total: Cents) => Effect.Effect<QuoteId, PersistenceError, DbPool>
+QuoteRepoFromPool: Layer.Layer<QuoteRepoPort, never, DbPool>
 
 // quote.ts — decoupled ports + caller-owned Scope + typed failures
 createQuote: (items: ReadonlyArray<LineItem>) => Effect.Effect<
@@ -280,7 +334,7 @@ Every `error` compiled to `Schema.TaggedError` (`domain#OutOfStockError`, `domai
 
 Create `$quote_dir/main.ts` to supply Effect `Layer` implementations for the ports and verify all four architectural guarantees at run time.
 
-First, implement the database pool adapter (`DbPoolLive`) and wire it into `QuoteRepoPort` via `saveWithPool`. The first attempt fails `insertQuote` with a transient `PersistenceError` so `retry` triggers a fresh acquire and clean close on both attempts:
+First, implement the database pool adapter (`DbPoolLive`) and wire it vertically into the Effektive-compiled `QuoteRepoFromPool` layer using `Layer.provide`. The first attempt fails `insertQuote` with a transient `PersistenceError` so `retry` triggers a fresh acquire and clean close on both attempts:
 
 ```ts
 import { Deferred, Effect, Layer } from "effect";
@@ -294,7 +348,7 @@ import {
 } from "./domain.ts";
 import { AuditPort, DbPool, InventoryPort, QuoteRepoPort } from "./ports.ts";
 import { createQuote, submitQuote } from "./quote.ts";
-import { saveWithPool } from "./storage.ts";
+import { QuoteRepoFromPool } from "./storage.ts";
 
 const poolEvents: string[] = [];
 const auditLog: string[] = [];
@@ -329,9 +383,7 @@ const DbPoolLive = Layer.succeed(DbPool)({
     }),
 });
 
-const QuoteRepoFromPool = Layer.succeed(QuoteRepoPort)({
-  save: (total) => saveWithPool(total).pipe(Effect.provide(DbPoolLive)),
-});
+const QuoteRepoLive = Layer.provide(QuoteRepoFromPool, DbPoolLive);
 ```
 
 Next, define `InventoryLive` (making `"sku-slow"` suspend until interrupted and `"sku-missing"` fail deterministically once `"sku-slow"` has started), `AuditLive`, and run the four runtime scenarios inside `Effect.scoped`:
@@ -382,7 +434,7 @@ const program = Effect.gen(function* () {
 
   const LiveLayer = Layer.mergeAll(
     InventoryLive,
-    QuoteRepoFromPool,
+    QuoteRepoLive,
     AuditLive,
   );
 

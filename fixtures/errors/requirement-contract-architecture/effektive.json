@@ -1,0 +1,5 @@
+{
+  "architecture": [
+    { "from": "domain", "pure": true }
+  ]
+}

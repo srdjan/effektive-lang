@@ -1,0 +1,7 @@
+export type Int = int
+
+// error: requirement-contract/004
+export const impureInPureModule = (): Int => {
+  log("disallowed")
+  1
+}

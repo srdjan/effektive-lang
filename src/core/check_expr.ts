@@ -810,11 +810,25 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return errorInfo(node);
   }
 
+  let layerMethodRecords = emptySet<TypeRef>();
+
   function argInfo(
     arg: Arg,
     expected: TypeRef | undefined,
   ): NodeInfo {
     return arg.pre ?? expr(arg.node, expected);
+  }
+
+  function layerAcquireInfo(
+    arg: Arg,
+    expected: TypeRef | undefined,
+    recordType: TypeRef,
+  ): NodeInfo {
+    const previous = layerMethodRecords;
+    layerMethodRecords = previous.add(recordType);
+    const info = argInfo(arg, expected);
+    layerMethodRecords = previous;
+    return info;
   }
 
   function literal(node: NodeId, expected: TypeRef | undefined): NodeInfo {
@@ -2129,6 +2143,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (target?.kind === "record" && expected !== target.ref) {
       checker = requireSealedLiteralOwner(node, target.ref);
     }
+    const isLayerRecord = expected !== undefined &&
+      layerMethodRecords.has(expected);
     let seen = emptySet<string>();
     const infos: NodeInfo[] = [];
     const inferred: RecordField[] = [];
@@ -2156,10 +2172,29 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           !assignable(info.type, declared.type) &&
           checkedTypeFits(info.type, declared.type)
         ) raw = true;
+        let expectedField = declared.type;
+        if (isLayerRecord) {
+          const declaredFn = table.node(table.unfold(declared.type));
+          const infoFn = table.node(table.unfold(info.type));
+          if (declaredFn.kind === "function" && infoFn.kind === "function") {
+            const spec = {
+              execution: declaredFn.execution,
+              parameters: declaredFn.parameters,
+              result: declaredFn.result,
+              failures: declaredFn.failures,
+              requirements: infoFn.requirements,
+            };
+            expectedField = table.function(
+              declaredFn.borrows === undefined
+                ? spec
+                : { ...spec, borrows: declaredFn.borrows },
+            );
+          }
+        }
         checker = checkFit(
           parts.value ?? fieldNode,
           info.type,
-          declared.type,
+          expectedField,
           `the field \`${parts.label}\``,
         );
       }
@@ -2198,6 +2233,13 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         raw = predicate === undefined ||
           containsUnknownPredicateInput(table, rawType, predicate);
         type = raw ? rawType : target.ref;
+      } else if (
+        isLayerRecord && inferred.some((field) => {
+          const fn = table.node(table.unfold(field.type));
+          return fn.kind === "function" && fn.requirements.length > 0;
+        })
+      ) {
+        type = table.record(inferred);
       } else type = target.ref;
       if (target.kind === "construct") {
         checker = recordFact(node, {
@@ -3267,6 +3309,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     checkConstant: checkConstant,
     expr: expr,
     argInfo: argInfo,
+    layerAcquireInfo: layerAcquireInfo,
     arity: arity,
     literalRecord: literalRecord,
     jobFunction: jobFunction,

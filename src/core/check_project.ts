@@ -40,7 +40,10 @@ import type { BodyEnv, ProofBudget } from "./body_env.ts";
 import { newProofBudget } from "./check_refinements.ts";
 import { type Diagnostic, normalizeDiagnostics } from "./diagnostics.ts";
 import { type ModuleName, serviceOfCapability } from "./ids.ts";
-import { serviceBoundDiagnostics } from "./service_bounds.ts";
+import {
+  architectureRuleDiagnostics,
+  serviceBoundDiagnostics,
+} from "./service_bounds.ts";
 import { isCycle, stronglyConnectedComponents } from "./graph.ts";
 import { arrowBody, initOf, kidsOf } from "./syntax_queries.ts";
 import { checkInitialization, referenceEdges } from "./initialization.ts";
@@ -59,7 +62,11 @@ import {
   unsettledGroupDiagnostic,
 } from "./modes.ts";
 import type { ModuleInfo, ProjectRoot } from "./project.ts";
-import type { ConfigError } from "./project_config.ts";
+import {
+  type ConfigError,
+  matchingArchitectureRules,
+  type ProjectConfig,
+} from "./project_config.ts";
 import type { Result, SourceHost } from "./source.ts";
 import type { NodeId, SyntaxTree } from "./syntax.ts";
 import type { BodyTable } from "./tables.ts";
@@ -633,6 +640,7 @@ export function checkModuleStep(
   table: TypeTable,
   seen: ReachedModules,
   proofBudget: ProofBudget | undefined,
+  config: ProjectConfig | undefined,
 ): ModuleStep {
   const activeProofBudget = proofBudget ?? newProofBudget();
   const checkedDeclarations = checkModuleDeclarations(
@@ -666,6 +674,18 @@ export function checkModuleStep(
     functions: bodies.functions.values(),
     constants: bodies.constants.values(),
   });
+  const archDiagnostics = config === undefined
+    ? []
+    : architectureRuleDiagnostics({
+      module: name,
+      rules: matchingArchitectureRules(config, name),
+      info: info,
+      resolution: resolution,
+      table: declarations.env.table,
+      functions: bodies.functions.values(),
+      constants: bodies.constants.values(),
+      solved: bodies.solved,
+    });
   const graph = buildTypeGraph(declarations, bodies.solved);
   return withInterface(
     {
@@ -680,6 +700,7 @@ export function checkModuleStep(
         ...declarations.diagnostics,
         ...bodies.diagnostics,
         ...boundDiagnostics,
+        ...archDiagnostics,
       ]),
     },
     graph,
@@ -747,7 +768,15 @@ export function driveProject<D extends ModuleDecision>(
     const decision = policy.decide(name, info, seen);
     let step: ModuleStep;
     if (decision.kind === "check") {
-      step = checkModuleStep(info, resolution, name, table, seen, undefined);
+      step = checkModuleStep(
+        info,
+        resolution,
+        name,
+        table,
+        seen,
+        undefined,
+        analysis.project.config,
+      );
     } else if (decision.kind === "refresh") {
       step = refreshInterface(decision.step, seen);
     } else {

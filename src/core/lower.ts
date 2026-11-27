@@ -239,6 +239,11 @@ const POSITIONAL_BUILDERS: PositionalBuilders = {
     options: arg(1),
   }),
   "provide": (arg) => ({ kind: "provide", provider: arg(0), job: arg(1) }),
+  "provide-layer": (arg) => ({
+    kind: "provide-layer",
+    provider: arg(0),
+    target: arg(1),
+  }),
   "defer": (arg) => ({ kind: "defer", job: arg(0) }),
   "timeout": (arg) => ({ kind: "timeout", job: arg(0), durationMs: arg(1) }),
   "repeat": (arg, fact) => ({

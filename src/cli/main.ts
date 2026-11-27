@@ -15,6 +15,7 @@ import {
   compareText,
   contractActionsAt,
   errorMessage,
+  formatArchitectureMatrix,
   reviseWithEdits,
   type Revision,
   type SourceEdit,
@@ -233,6 +234,12 @@ async function runProject(
   }
   const revision = "revision" in again ? again.revision : synced.revision;
   const outcome = await session.build(revision, options, []);
+  if (
+    command.kind === "check" && command.matrix &&
+    outcome.diagnosticCount === 0
+  ) {
+    io.stdout(formatArchitectureMatrix(revision.architectureMatrix()));
+  }
   printOutcome(io, outcome, revision.moduleNames().length, fixed?.summary);
   return outcome.failed || fixed?.failed === true ? EXIT_DIAGNOSTICS : EXIT_OK;
 }

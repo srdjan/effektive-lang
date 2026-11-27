@@ -1,6 +1,7 @@
 // The project configuration: the `effektive.json` reader, its validation, and the glob
 // patterns of the import rules. The module loader in `project.ts` uses it.
 import type { ModuleName } from "./ids.ts";
+import type { ServiceId } from "./ir.ts";
 import { emptyMap } from "./runtime.ts";
 import { type Diagnostic, makeDiagnostic } from "./diagnostics.ts";
 import {
@@ -33,11 +34,25 @@ type ImportRuleConfig = {
   /** Module-name globs or `host:` specifier patterns. */
   readonly allow: readonly string[];
 };
+export type ArchitectureRuleConfig = {
+  /** Glob over root-relative module names, without `.eff` or `.effi`. */
+  readonly from: string;
+  /** Require every exported declaration in matching modules to be pure with empty channels. */
+  readonly pure?: true;
+  /** Service patterns `<module-glob>#<service-or-*>` or `*` allowed for matching modules. */
+  readonly allowServices?: readonly string[];
+  /** Service patterns `<module-glob>#<service-or-*>` or `*` forbidden for matching modules. */
+  readonly forbidServices?: readonly string[];
+  /** Reject any exported declaration in matching modules that requires `Scope`. */
+  readonly forbidScope?: true;
+};
 export type ProjectConfig = {
   /** Host modules by registry key. The import `host:providers` selects the key `providers`. */
   readonly host: ReadonlyMap<string, HostModuleConfig>;
   /** The first matching rule controls a module. No rules leave imports unrestricted. */
   readonly imports?: readonly ImportRuleConfig[];
+  /** Architectural constraints enforced across matching module globs. */
+  readonly architecture?: readonly ArchitectureRuleConfig[];
 };
 type ConfigKey = string;
 type ImportPermission = boolean;
@@ -49,6 +64,13 @@ export function configKey(config: ProjectConfig): ConfigKey {
       entry,
     ) => [entry[0], entry[1].interfacePath, entry[1].modulePath]),
     config.imports?.map((rule) => [rule.from, ...rule.allow]) ?? null,
+    config.architecture?.map((rule) => [
+      rule.from,
+      rule.pure ?? false,
+      rule.allowServices ?? null,
+      rule.forbidServices ?? null,
+      rule.forbidScope ?? false,
+    ]) ?? null,
   ]);
 }
 export type ConfigError = {
@@ -91,9 +113,16 @@ function keySpan(text: string, name: string, from: number): Span {
     ? { source: CONFIG_FILE, start: 0, end: 0 }
     : { source: CONFIG_FILE, start: at, end: at + quoted.length };
 }
-const TOP_KEYS: readonly string[] = ["host", "imports"];
+const TOP_KEYS: readonly string[] = ["host", "imports", "architecture"];
 const HOST_KEYS: readonly string[] = ["interface", "module"];
 const IMPORT_RULE_KEYS: readonly string[] = ["from", "allow"];
+const ARCHITECTURE_RULE_KEYS: readonly string[] = [
+  "from",
+  "pure",
+  "allowServices",
+  "forbidServices",
+  "forbidScope",
+];
 const MODULE_SEGMENT_CHARACTERS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-";
 export function validModuleSegment(part: string): boolean {
@@ -151,6 +180,41 @@ function modulePatternMatches(pattern: string, module: string): boolean {
     return result;
   }
   return matches(0, 0);
+}
+function validServicePattern(pattern: string): boolean {
+  if (pattern === "*") return true;
+  const hash = pattern.indexOf("#");
+  if (hash <= 0 || hash !== pattern.lastIndexOf("#")) return false;
+  const modPattern = pattern.slice(0, hash);
+  const servicePart = pattern.slice(hash + 1);
+  if (!validModulePattern(modPattern)) return false;
+  return servicePart === "*" || validModuleSegment(servicePart);
+}
+export function servicePatternMatches(
+  pattern: string,
+  serviceId: ServiceId,
+): boolean {
+  if (pattern === "*") return true;
+  const raw = serviceId.startsWith("service:")
+    ? serviceId.slice("service:".length)
+    : serviceId;
+  const idHash = raw.indexOf("#");
+  const patternHash = pattern.indexOf("#");
+  if (idHash <= 0 || patternHash <= 0) return false;
+  const modName = raw.slice(0, idHash);
+  const svcName = raw.slice(idHash + 1);
+  const modPattern = pattern.slice(0, patternHash);
+  const svcPattern = pattern.slice(patternHash + 1);
+  return modulePatternMatches(modPattern, modName) &&
+    (svcPattern === "*" || svcPattern === svcName);
+}
+export function matchingArchitectureRules(
+  config: ProjectConfig,
+  source: ModuleName,
+): readonly ArchitectureRuleConfig[] {
+  return config.architecture?.filter((rule) =>
+    modulePatternMatches(rule.from, source)
+  ) ?? [];
 }
 export function importAllowed(
   config: ProjectConfig,
@@ -315,9 +379,100 @@ export function parseConfig(
       });
     }
   }
-  const config: ProjectConfig = imports === undefined
-    ? { host: host }
-    : { host: host, imports: imports };
+  const architectureData = data["architecture"];
+  let architecture: readonly ArchitectureRuleConfig[] | undefined;
+  if (architectureData !== undefined) {
+    if (!Array.isArray(architectureData)) {
+      return invalid("`architecture` must be an array");
+    }
+    const rules: ArchitectureRuleConfig[] = [];
+    let ruleStart = keySpan(text, "architecture", 0).start;
+    for (const [i, entry] of architectureData.entries()) {
+      if (!isRecord(entry)) {
+        return invalid(`architecture entry ${i + 1} must be an object`);
+      }
+      const from = entry["from"];
+      if (typeof from !== "string") {
+        return invalid(`architecture entry ${i + 1} needs a string \`from\``);
+      }
+      if (!validModulePattern(from)) {
+        return invalid(
+          `architecture entry ${
+            i + 1
+          } has an invalid \`from\` pattern \`${from}\``,
+        );
+      }
+      const pure = entry["pure"];
+      if (pure !== undefined && typeof pure !== "boolean") {
+        return invalid(`architecture entry ${i + 1} \`pure\` must be boolean`);
+      }
+      const forbidScope = entry["forbidScope"];
+      if (forbidScope !== undefined && typeof forbidScope !== "boolean") {
+        return invalid(
+          `architecture entry ${i + 1} \`forbidScope\` must be boolean`,
+        );
+      }
+      const parseServiceList = (
+        field: "allowServices" | "forbidServices",
+      ): Result<readonly string[] | undefined, string> => {
+        const value = entry[field];
+        if (value === undefined) return { ok: true, value: undefined };
+        if (
+          !Array.isArray(value) ||
+          !value.every((item) => typeof item === "string")
+        ) {
+          return {
+            ok: false,
+            error: `architecture entry ${
+              i + 1
+            } needs a string array \`${field}\``,
+          };
+        }
+        for (const pattern of value) {
+          if (!validServicePattern(pattern)) {
+            return {
+              ok: false,
+              error: `architecture entry ${
+                i + 1
+              } has an invalid \`${field}\` pattern \`${pattern}\``,
+            };
+          }
+        }
+        return { ok: true, value: value };
+      };
+      const allowServices = parseServiceList("allowServices");
+      if (!allowServices.ok) return invalid(allowServices.error);
+      const forbidServices = parseServiceList("forbidServices");
+      if (!forbidServices.ok) return invalid(forbidServices.error);
+      const entryStart = keySpan(text, "from", ruleStart).start;
+      for (const field of Object.keys(entry)) {
+        if (!ARCHITECTURE_RULE_KEYS.includes(field)) {
+          diagnostics[diagnostics.length] = makeDiagnostic(
+            "module/001",
+            `unknown key \`${field}\` in architecture entry ${i + 1}`,
+            keySpan(text, field, entryStart),
+          );
+        }
+      }
+      ruleStart = entryStart + 1;
+      let built: ArchitectureRuleConfig = { from: from };
+      if (pure) built = { ...built, pure: true };
+      if (allowServices.value !== undefined) {
+        built = { ...built, allowServices: allowServices.value };
+      }
+      if (forbidServices.value !== undefined) {
+        built = { ...built, forbidServices: forbidServices.value };
+      }
+      if (forbidScope) built = { ...built, forbidScope: true };
+      rules[rules.length] = built;
+    }
+    architecture = rules;
+  }
+  let config: ProjectConfig = { host: host };
+  if (imports !== undefined) config = { ...config, imports: imports };
+  if (architecture !== undefined) {
+    config = { ...config, architecture: architecture };
+  }
   return { ok: true, value: { config: config, diagnostics: diagnostics } };
 }
 /** Reads and parses `effektive.json` in the project root. */

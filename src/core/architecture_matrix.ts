@@ -1,0 +1,264 @@
+// Axiomatic Design matrix analysis over checked project contracts.
+// Computes Functional Requirement (FR) x Design Parameter (DP) coupling across
+// exported functions using solved execution modes, required capabilities, and
+// service-method replayability (`readonly` / `idempotent` / write / `Scope`).
+
+import type { CheckedProject } from "./check_project.ts";
+import { serviceOfCapability, shortName } from "./ids.ts";
+import {
+  type CapabilityId,
+  type ErrorId,
+  type Execution,
+  type Replayability,
+  SCOPE_CAPABILITY,
+} from "./ir.ts";
+import { emptyMap, emptySet } from "./runtime.ts";
+import { compareText } from "./util.ts";
+
+export type CapabilityAccess = "R" | "I" | "W" | "S";
+
+export type MatrixRow = {
+  readonly module: string;
+  readonly name: string;
+  readonly execution: Execution;
+  readonly failures: readonly ErrorId[];
+  readonly deps: ReadonlyMap<string, CapabilityAccess>;
+};
+
+export type CoupledPair = {
+  readonly left: string;
+  readonly right: string;
+  readonly shared: readonly string[];
+};
+
+export type MatrixClassification = "uncoupled" | "decoupled" | "coupled";
+
+export type ArchitectureMatrix = {
+  readonly classification: MatrixClassification;
+  readonly columns: readonly string[];
+  readonly rows: readonly MatrixRow[];
+  readonly coupled: readonly CoupledPair[];
+};
+
+function accessSeverity(access: CapabilityAccess): number {
+  if (access === "R") return 0;
+  if (access === "I") return 1;
+  if (access === "W") return 2;
+  return 3;
+}
+
+function mergeAccess(
+  current: CapabilityAccess | undefined,
+  next: CapabilityAccess,
+): CapabilityAccess {
+  if (current === undefined) return next;
+  return accessSeverity(next) > accessSeverity(current) ? next : current;
+}
+
+function accessOfReplayability(
+  replayability: Replayability | undefined,
+): CapabilityAccess {
+  if (replayability === "readonly") return "R";
+  if (replayability === "idempotent") return "I";
+  return "W";
+}
+
+function serviceLabel(serviceId: string): string {
+  return serviceId.startsWith("service:")
+    ? serviceId.slice("service:".length)
+    : serviceId;
+}
+
+function columnLabel(capability: CapabilityId): string {
+  if (capability === SCOPE_CAPABILITY) return "Scope";
+  const serviceId = serviceOfCapability(capability);
+  return serviceId === undefined
+    ? shortName(capability)
+    : serviceLabel(serviceId);
+}
+
+function rowLabel(row: Pick<MatrixRow, "module" | "name">): string {
+  return `${row.module}#${row.name}`;
+}
+
+function isSubsetOf(
+  sub: ReadonlyMap<string, CapabilityAccess>,
+  sup: ReadonlyMap<string, CapabilityAccess>,
+): boolean {
+  for (const key of sub.keys()) {
+    if (!sup.has(key)) return false;
+  }
+  return true;
+}
+
+/**
+ * Computes and classifies the Axiomatic Design FR x DP matrix of `checked`.
+ * Each exported function in `.eff` modules becomes one FR row, ordered for
+ * triangular readability; required services and `Scope` form the DP columns.
+ */
+export function analyzeArchitectureMatrix(
+  checked: CheckedProject,
+): ArchitectureMatrix {
+  let replayability = emptyMap<CapabilityId, Replayability | undefined>();
+  for (const mod of checked.modules.values()) {
+    for (const service of mod.declarations.services) {
+      for (const method of service.methods) {
+        replayability = replayability.set(method.id, method.replayability);
+      }
+    }
+  }
+
+  const rawRows: MatrixRow[] = [];
+  for (const mod of checked.modules.values()) {
+    if (mod.tree.mode === "effi") continue;
+    for (const entry of mod.declarations.values.values()) {
+      if (entry.kind !== "function" || !entry.exported) continue;
+      const solved = mod.solved.get(entry.id);
+      const execution: Execution = solved?.mode ?? "pure";
+      const failures = solved?.failures ?? [];
+      const requirements = solved?.requirements ?? [];
+      let deps = emptyMap<string, CapabilityAccess>();
+      for (const capability of requirements) {
+        const col = columnLabel(capability);
+        const access: CapabilityAccess = capability === SCOPE_CAPABILITY
+          ? "S"
+          : accessOfReplayability(replayability.get(capability));
+        deps = deps.set(col, mergeAccess(deps.get(col), access));
+      }
+      rawRows[rawRows.length] = {
+        module: mod.module,
+        name: entry.name,
+        execution: execution,
+        failures: failures,
+        deps: deps,
+      };
+    }
+  }
+
+  const rows = [...rawRows].sort((a, b) =>
+    (a.deps.size - b.deps.size) || compareText(rowLabel(a), rowLabel(b))
+  );
+
+  const columns: string[] = [];
+  let seenColumns = emptySet<string>();
+  for (const row of rows) {
+    const newCols = [...row.deps.keys()].filter((col) => !seenColumns.has(col))
+      .sort(compareText);
+    for (const col of newCols) {
+      seenColumns = seenColumns.add(col);
+      columns[columns.length] = col;
+    }
+  }
+
+  const effectfulRows = rows.filter((row) => row.deps.size > 0);
+  const coupled: CoupledPair[] = [];
+  for (const i of effectfulRows.keys()) {
+    const a = effectfulRows[i];
+    for (const j of effectfulRows.keys()) {
+      if (j <= i) continue;
+      const b = effectfulRows[j];
+      const sharedMutable: string[] = [];
+      for (const col of a.deps.keys()) {
+        const accA = a.deps.get(col);
+        const accB = b.deps.get(col);
+        if (accA === undefined || accB === undefined) continue;
+        if (accA === "R" && accB === "R") continue;
+        sharedMutable[sharedMutable.length] = col;
+      }
+      if (
+        sharedMutable.length > 0 &&
+        !isSubsetOf(a.deps, b.deps) &&
+        !isSubsetOf(b.deps, a.deps)
+      ) {
+        const sortedShared = [...sharedMutable].sort(compareText);
+        coupled[coupled.length] = {
+          left: rowLabel(a),
+          right: rowLabel(b),
+          shared: sortedShared,
+        };
+      }
+    }
+  }
+
+  let hasSharedMutable = false;
+  for (const col of columns) {
+    let totalCount = 0;
+    let nonReadonlyCount = 0;
+    for (const row of rows) {
+      const access = row.deps.get(col);
+      if (access === undefined) continue;
+      totalCount = totalCount + 1;
+      if (access !== "R") nonReadonlyCount = nonReadonlyCount + 1;
+    }
+    if (totalCount > 1 && nonReadonlyCount > 0) {
+      hasSharedMutable = true;
+      break;
+    }
+  }
+
+  let classification: MatrixClassification = "uncoupled";
+  if (coupled.length > 0) classification = "coupled";
+  else if (hasSharedMutable) classification = "decoupled";
+
+  return {
+    classification: classification,
+    columns: columns,
+    rows: rows,
+    coupled: coupled,
+  };
+}
+
+function padRight(text: string, width: number): string {
+  return text + " ".repeat(Math.max(0, width - text.length));
+}
+
+function joinColumns(
+  cells: readonly string[],
+  widths: readonly number[],
+): string {
+  return cells.map((cell, i) =>
+    i === cells.length - 1 ? cell : padRight(cell, widths[i])
+  ).join("  ");
+}
+
+/** Formats an `ArchitectureMatrix` as a plain, deterministic ASCII table. */
+export function formatArchitectureMatrix(matrix: ArchitectureMatrix): string {
+  const lines: string[] = [
+    `Axiomatic Design Matrix (${matrix.classification}): ${matrix.rows.length} export${
+      matrix.rows.length === 1 ? "" : "s"
+    }, ${matrix.columns.length} dependenc${
+      matrix.columns.length === 1 ? "y" : "ies"
+    }`,
+  ];
+  if (matrix.rows.length > 0) {
+    const headers = ["FR", "Mode", ...matrix.columns];
+    const tableRows = matrix.rows.map((row) => [
+      rowLabel(row),
+      row.execution,
+      ...matrix.columns.map((col) => row.deps.get(col) ?? "."),
+    ]);
+    const widths = headers.map((header, colIndex) => {
+      let width = header.length;
+      for (const cells of tableRows) {
+        const cellLength = cells[colIndex]?.length ?? 0;
+        if (cellLength > width) width = cellLength;
+      }
+      return width;
+    });
+    lines[lines.length] = joinColumns(headers, widths);
+    for (const row of tableRows) {
+      lines[lines.length] = joinColumns(row, widths);
+    }
+  }
+  lines[lines.length] =
+    "legend: R=readonly  I=idempotent  W=write  S=Scope  .=none";
+  if (matrix.coupled.length > 0) {
+    lines[lines.length] = "coupled pairs:";
+    for (const pair of matrix.coupled) {
+      lines[lines.length] = `  ${pair.left} <-> ${pair.right} on ${
+        pair.shared.join(", ")
+      }`;
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
