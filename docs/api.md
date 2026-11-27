@@ -20,7 +20,7 @@ src/core/      The core library. It is synchronous and does no I/O. Program memo
   parse.ts       Parser with recovery.
   declaration_index.ts Declaration index of one file: names, kinds, export flags, spans, and methods.
   paths.ts       Path helpers and the generated-file header: joinPath, normalizeRelative, moduleNameOf, generatedPathOf, sourceMapPathOf, modulePathsOf, fileNameOf, generatedHeader, generatedSourceOf, the extension tests, fileModeOf, relativeSpecifier, and the prelude and host label tests.
-  project_config.ts effektive.json reader, its validation, and the import-rule globs.
+  project_config.ts effektive.json reader, its validation, import-rule globs, and `architecture` rules.
   project.ts     Module loader: module graph, cycles, order.
   resolve.ts     Names to identities, scopes, prelude, side table of targets.
   types.ts       Interned types and compatibility.
@@ -598,6 +598,7 @@ task runs in the repository directory, so pass an explicit root, for example
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `deno task effektive check [root]`            | Prints the diagnostics of the project.                                                                    |
 | `deno task effektive check [root] --fix`      | Adds the missing entries to the written `fails` and `with` clauses of functions, writes the changed `.eff` files, then prints the remaining diagnostics. It writes no `.ts` file. It writes only names that the module can see, and it adds no import. |
+| `deno task effektive check [root] --matrix`   | Checks the project and, when no diagnostic is reported, prints the IR-derived Axiomatic Design FR × DP coupling matrix. |
 | `deno task effektive build [root]`            | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks, and `<name>.effi.ts` for each imported `.effi` file. |
 | `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files and the host modules, and maps each error to the source.    |
 | `deno task effektive watch [root] [--tsc]`    | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |

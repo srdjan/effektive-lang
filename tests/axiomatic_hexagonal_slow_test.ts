@@ -123,3 +123,71 @@ console.log(JSON.stringify(await Effect.runPromise(runApp())));
     assertEquals(stdout.trim(), "52");
   });
 });
+
+Deno.test("provide-layer evaluates provider before target left-to-right at runtime", async () => {
+  await withTempDir("effektive-provide-layer-order-", async (dir) => {
+    const root = new URL("../", import.meta.url);
+    Deno.writeTextFileSync(`${dir}/effektive.json`, "{}\n");
+    Deno.writeTextFileSync(
+      `${dir}/deno.json`,
+      Deno.readTextFileSync(
+        new URL("axiomatic-hexagonal/deno.json", FIXTURES),
+      ),
+    );
+    Deno.writeTextFileSync(`${dir}/deno.lock`, tscLock());
+    Deno.writeTextFileSync(
+      `${dir}/app.eff`,
+      `export type Int = int
+export type Event = string
+export service Trace {
+  record(ev: Event): void
+}
+export service A {
+  idempotent get(): Int
+}
+export service B {
+  idempotent run(): Int
+}
+const makeA = (): Layer<A> with Trace => {
+  Trace.record("makeA")
+  layer(A, () => ({ get: () => 10 }))
+}
+const makeB = (): Layer<B, never, A> with Trace => {
+  Trace.record("makeB")
+  layer(B, () => ({ run: () => A.get() + 5 }))
+}
+export const runOrder = (): Int with Trace => {
+  const wired = provide(makeA(), makeB())
+  provide(wired, () => B.run())
+}
+`,
+    );
+    await run(["task", "effektive", "build", dir, "--tsc"], root);
+    assertEquals(validationProblems(dir), []);
+
+    Deno.writeTextFileSync(
+      `${dir}/run.ts`,
+      `import { Effect, Layer } from "effect";
+import { runOrder, Trace } from "./app.ts";
+const events: string[] = [];
+const TraceLive = Layer.succeed(Trace)({
+  record: (ev) => Effect.sync(() => { events.push(ev); }),
+});
+const result = await Effect.runPromise(runOrder().pipe(Effect.provide(TraceLive)));
+console.log(JSON.stringify({ result, events }));
+`,
+    );
+    const entry = [
+      "--config",
+      `${dir}/deno.json`,
+      `--lock=${dir}/deno.lock`,
+      `${dir}/run.ts`,
+    ];
+    await run(["check", ...entry], root);
+    const stdout = await run(["run", ...entry], root);
+    assertEquals(JSON.parse(stdout), {
+      result: 15,
+      events: ["makeA", "makeB"],
+    });
+  });
+});

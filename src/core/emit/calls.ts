@@ -30,7 +30,6 @@ export type OperandCallKind =
   | "map-stream"
   | "sink-for-each"
   | "merge-layers"
-  | "provide-layer"
   | "race";
 export const OPERAND_CALLS: {
   readonly [K in OperandCallKind]: OperandCall<ExprOf<K>>;
@@ -46,10 +45,6 @@ export const OPERAND_CALLS: {
   "merge-layers": {
     callee: { module: "Layer", method: "merge" },
     operands: (e) => [[e.left, "value"], [e.right, "value"]],
-  },
-  "provide-layer": {
-    callee: { module: "Layer", method: "provide" },
-    operands: (e) => [[e.target, "value"], [e.provider, "value"]],
   },
   race: {
     callee: { module: "Effect", method: "race" },

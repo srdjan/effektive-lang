@@ -11,7 +11,12 @@ import {
   type RelatedSpan,
 } from "./diagnostics.ts";
 import { contractOrigins } from "./contract_origins.ts";
-import { type ModuleName, serviceOfCapability, shortName } from "./ids.ts";
+import {
+  isTypeId,
+  type ModuleName,
+  serviceOfCapability,
+  shortName,
+} from "./ids.ts";
 import {
   type CapabilityId,
   type LocalId,
@@ -32,8 +37,9 @@ import type { ModuleResolution } from "./resolve.ts";
 import type { ConstantSignature, FunctionSignature } from "./signatures.ts";
 import type { NodeId } from "./syntax.ts";
 import type { BodyTable } from "./tables.ts";
+import { childTypes, isContainerKind } from "./type_kinds.ts";
 import type { TypeReader, TypeRef } from "./types.ts";
-import { setFrom } from "./runtime.ts";
+import { emptySet, setFrom } from "./runtime.ts";
 
 /** A checked function, as far as the policies read it. */
 type BoundedFunction = {
@@ -210,6 +216,56 @@ export function serviceBoundDiagnostics(
   return diagnostics;
 }
 
+function containsEffectOrFailure(
+  table: TypeReader,
+  ref: TypeRef,
+  seen: Set<TypeRef> | undefined,
+): boolean {
+  let visited = seen ?? emptySet<TypeRef>();
+  if (visited.has(ref)) return false;
+  visited = visited.add(ref);
+  const node = table.node(ref);
+  if (node.kind === "named") {
+    const target = isTypeId(node.id) ? table.aliasOf(node.id) : undefined;
+    return target !== undefined &&
+      containsEffectOrFailure(table, target, visited);
+  }
+  if (isContainerKind(node)) {
+    return childTypes(node).some((child) =>
+      containsEffectOrFailure(table, child, visited)
+    );
+  }
+  if (node.kind === "ref") {
+    return containsEffectOrFailure(table, node.element, visited);
+  }
+  if (node.kind === "schema") {
+    return node.decodeRequirements.length > 0 ||
+      node.encodeRequirements.length > 0 ||
+      containsEffectOrFailure(table, node.decoded, visited) ||
+      containsEffectOrFailure(table, node.encoded, visited);
+  }
+  if (
+    node.kind === "effect" || node.kind === "stream" ||
+    node.kind === "sink" || node.kind === "provider"
+  ) {
+    return true;
+  }
+  if (node.kind === "function") {
+    return node.execution !== "pure" ||
+      node.failures.length > 0 ||
+      node.requirements.length > 0 ||
+      containsEffectOrFailure(table, node.result, visited);
+  }
+  if (
+    node.kind === "primitive" || node.kind === "literal" ||
+    node.kind === "retry-schedule" || node.kind === "error"
+  ) {
+    return false;
+  }
+  const unreachable: never = node;
+  return unreachable;
+}
+
 /** Evaluates `effektive.json` `architecture` rules against exported declarations. */
 export function architectureRuleDiagnostics(
   input: ArchitectureRuleInput,
@@ -222,6 +278,7 @@ export function architectureRuleDiagnostics(
     nameSpan: FunctionSignature["nameSpan"],
     requirements: readonly CapabilityId[],
     fn: BoundedFunction | undefined,
+    valueType: TypeRef | undefined,
   ): readonly Diagnostic[] {
     const found: Diagnostic[] = [];
     const serviceCaps = requirements.filter((cap) =>
@@ -229,7 +286,10 @@ export function architectureRuleDiagnostics(
     );
     for (const rule of input.rules) {
       if (
-        rule.pure !== undefined && fn === undefined && requirements.length > 0
+        rule.pure !== undefined && fn === undefined &&
+        (requirements.length > 0 ||
+          valueType !== undefined &&
+            containsEffectOrFailure(input.table, valueType, undefined))
       ) {
         found[found.length] = makeDiagnostic(
           "requirement-contract/004",
@@ -305,7 +365,8 @@ export function architectureRuleDiagnostics(
         rule.pure !== undefined &&
         ((solved !== undefined &&
           (solved.mode !== "pure" || solved.failures.length > 0)) ||
-          reqs.length > 0)
+          reqs.length > 0 ||
+          containsEffectOrFailure(input.table, fn.result, undefined))
       ) {
         const related = fn.bodyNode === undefined ? [] : [
           ...requirementRelatedSpans(input.info, fn, reqs),
@@ -335,6 +396,7 @@ export function architectureRuleDiagnostics(
         fn.signature.nameSpan,
         reqs,
         fn,
+        undefined,
       )
     ) {
       diagnostics[diagnostics.length] = issue;
@@ -358,6 +420,7 @@ export function architectureRuleDiagnostics(
         constant.signature.nameSpan,
         reqs,
         undefined,
+        constant.type,
       )
     ) {
       diagnostics[diagnostics.length] = issue;

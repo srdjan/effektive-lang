@@ -55,7 +55,11 @@ import {
   through,
 } from "./doc.ts";
 import { effectLeaf, effectStructural } from "./families/effect.ts";
-import { layerLeaf, layerStructural } from "./families/layer.ts";
+import {
+  layerLeaf,
+  layerStructural,
+  provideLayerStructural,
+} from "./families/layer.ts";
 import { schemaLeaf, schemaStructural } from "./families/schema.ts";
 import { scopeLeaf } from "./families/scope.ts";
 import { streamStructural } from "./families/stream.ts";
@@ -1046,6 +1050,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     if (e.kind === "layer") {
       return layerStructural(exprEmitterSelf, e);
+    }
+    if (e.kind === "provide-layer") {
+      return provideLayerStructural(exprEmitterSelf, e, mode, kid);
     }
     if (e.kind === "schema") {
       return schemaStructural(exprEmitterSelf, e, kid);

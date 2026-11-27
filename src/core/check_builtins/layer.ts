@@ -161,8 +161,12 @@ function methodReplayabilityError(
   bodyRoot: NodeId,
   incompatible: readonly CapabilityId[],
 ): LayerContext {
-  const related = c.originsOf(
-    bodyRoot,
+  const unwrapped = unparen(c.tree, bodyRoot);
+  const originRoot = kindOf(c.tree, unwrapped) === SyntaxKind.ArrowExpr
+    ? arrowBody(c.tree, unwrapped)
+    : bodyRoot;
+  const related = originRoot === undefined ? [] : c.originsOf(
+    originRoot,
     incompatible.map((cap) => ({
       kind: "requirement" as const,
       capability: cap,

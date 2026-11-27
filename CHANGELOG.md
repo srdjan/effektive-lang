@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `layer(Service, acquire)` now supports upstream service capture in implemented methods (lifted via `Effect.context` and `Effect.provideContext`), verifies method `readonly`/`idempotent` replayability against captured capabilities (`requirement-contract/003`), and rejects `Scope` escape or self-dependencies (`type-mismatch/010`).
+- Vertical Layer composition (`provide(depLayer, targetLayer)` / `depLayer |> provide(targetLayer)`) lowers to `provide-layer` IR and emits `Layer.provide` while preserving left-to-right source evaluation order.
+- Added project-level `architecture` rules in `effektive.json` (`{ from, pure?, allowServices?, forbidServices?, forbidScope? }`, reporting `requirement-contract/004` with related locations) and `effektive check --matrix` (`analyzeArchitectureMatrix` / `formatArchitectureMatrix`) for IR-backed FR × DP coupling classification.
+- Added the Axiomatic Design + Hexagonal Architecture tutorial ([axiomatic-hexagonal-tutorial.md](docs/axiomatic-hexagonal-tutorial.md)) and reference fixture (`fixtures/axiomatic-hexagonal/`).
+
 ## 0.17.0 - 2026-11-27
 
 - Service methods in `.eff` and `.effi` accept one contextual `readonly` or `idempotent` modifier (`syntax/009` on a duplicate modifier), recorded as optional `MethodDecl.replayability` in IR version 11 (without altering emitted TypeScript).

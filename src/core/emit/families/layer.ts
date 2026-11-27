@@ -1,19 +1,32 @@
-// Emission of the layer builtins: a source layer and provide.
-import type { CapabilityId } from "../../ir.ts";
+// Emission of the layer builtins: a source layer, vertical layer provision, and provide.
+import type { CapabilityId, Expr, Type } from "../../ir.ts";
 import { braces, bracketed, type Doc } from "../doc.ts";
-import { callArguments, type Emitted, free, plainEmitted } from "../emitted.ts";
+import {
+  at,
+  callArguments,
+  type Emitted,
+  emitted,
+  free,
+  plainEmitted,
+  PREC,
+} from "../emitted.ts";
 import { fieldKey } from "../fields.ts";
 import { internal } from "../failure.ts";
-import { type ExprOf, hoistedOperands, type LeafOf } from "../shape.ts";
+import {
+  type ExprOf,
+  hoistedOperands,
+  isStableValue,
+  type LeafOf,
+} from "../shape.ts";
 import { requirementUnion, typeDoc } from "../types.ts";
 import type { ExprCore } from "./context.ts";
 
-type LayerStructuralKind = "layer";
+type LayerStructuralKind = "layer" | "provide-layer";
 type LayerLeafKind = LeafOf<"provide">;
 
 export function layerStructural(
   c: ExprCore,
-  e: ExprOf<LayerStructuralKind>,
+  e: ExprOf<"layer">,
 ): Emitted {
   const declaration = c.scope.typeLevelDeclaration(e.service);
   const acquire = c.functionTypeOf(e.acquire.type);
@@ -128,6 +141,49 @@ export function layerStructural(
       plainEmitted(c.scope.nameOf(e.service)),
       mapped,
     ]),
+  ]);
+}
+
+export function provideLayerStructural(
+  c: ExprCore,
+  e: ExprOf<Extract<LayerStructuralKind, "provide-layer">>,
+  mode: "pure" | "gen",
+  kid: (expr: Expr, expected: Type | undefined) => Emitted,
+): Emitted {
+  const layer = c.scope.effect("Layer");
+  if (
+    mode === "gen" && e.provider.execution === "effect" &&
+    !isStableValue(e.target)
+  ) {
+    const effect = c.scope.effect("Effect");
+    const providerName = c.scope.temp();
+    const targetName = c.scope.temp();
+    const gen = plainEmitted([
+      `${effect}.gen(function* () `,
+      braces([
+        [`const ${providerName} = `, free(kid(e.provider, undefined)), ";"],
+        [`const ${targetName} = `, free(kid(e.target, undefined)), ";"],
+        [
+          "return ",
+          `${layer}.provide`,
+          callArguments([
+            plainEmitted(targetName),
+            plainEmitted(providerName),
+          ]),
+          ";",
+        ],
+      ]),
+      ")",
+    ]);
+    return emitted(
+      ["yield* ", at(gen, PREC.conditional)],
+      PREC.yield,
+      undefined,
+    );
+  }
+  return plainEmitted([
+    `${layer}.provide`,
+    callArguments([kid(e.target, undefined), kid(e.provider, undefined)]),
   ]);
 }
 

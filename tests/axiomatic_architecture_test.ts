@@ -124,7 +124,7 @@ export const BadSelf: Layer<IdemTarget> =
     JSON.stringify(selfRev.diagnostics),
   );
 
-  // 3. `idempotent` method cannot call unannotated capability
+  // 3. `idempotent` method cannot call unannotated capability (and carries related span!)
   const idemRev = check({
     "effektive.json": "{}\n",
     "m.eff": `${baseHeader}
@@ -134,15 +134,19 @@ export const BadIdem: Layer<IdemTarget, never, Unannotated> =
   }))
 `,
   });
+  const idemDiag = idemRev.diagnostics.find((d) =>
+    d.code === "requirement-contract/003" &&
+    d.message.includes("IdemTarget.save")
+  );
+  assert(idemDiag !== undefined, JSON.stringify(idemRev.diagnostics));
   assert(
-    idemRev.diagnostics.some((d) =>
-      d.code === "requirement-contract/003" &&
-      d.message.includes("IdemTarget.save")
-    ),
-    JSON.stringify(idemRev.diagnostics),
+    (idemDiag.related?.length ?? 0) > 0,
+    `expected related span on layer replayability diagnostic: ${
+      JSON.stringify(idemDiag)
+    }`,
   );
 
-  // 4. `readonly` method cannot call `idempotent` or unannotated capability
+  // 4. `readonly` method cannot call `idempotent` or unannotated capability (with related span!)
   const readonlyRev = check({
     "effektive.json": "{}\n",
     "m.eff": `${baseHeader}
@@ -152,14 +156,36 @@ export const BadRead: Layer<ReadTarget, never, BothPool> =
   }))
 `,
   });
-  assert(
-    readonlyRev.diagnostics.some((d) =>
-      d.code === "requirement-contract/003" &&
-      d.message.includes("ReadTarget.get") &&
-      d.message.includes("readonly")
-    ),
-    JSON.stringify(readonlyRev.diagnostics),
+  const readonlyDiag = readonlyRev.diagnostics.find((d) =>
+    d.code === "requirement-contract/003" &&
+    d.message.includes("ReadTarget.get") &&
+    d.message.includes("readonly")
   );
+  assert(readonlyDiag !== undefined, JSON.stringify(readonlyRev.diagnostics));
+  assert(
+    (readonlyDiag.related?.length ?? 0) > 0,
+    `expected related span on readonly layer diagnostic: ${
+      JSON.stringify(readonlyDiag)
+    }`,
+  );
+
+  // 5. Function-reference field in `layer(...)` still lifts requirements and validates cleanly
+  validateOk({
+    "effektive.json": "{}\n",
+    "ports.eff": `
+export type Int = int
+export service Pool { idempotent query(n: Int): Int }
+export service Repo { idempotent save(n: Int): Int }
+`,
+    "m.eff": `
+imports Pool from "./ports.eff"
+imports Repo from "./ports.eff"
+import { Int } from "./ports.eff"
+export const saveFn = (n: Int): Int => Pool.query(n)
+export const RepoByRef: Layer<Repo, never, Pool> =
+  layer(Repo, () => ({ save: saveFn }))
+`,
+  });
 });
 
 Deno.test("vertical provide(depLayer, targetLayer) discharges provided services cleanly", () => {
@@ -305,7 +331,45 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     assert(validateModule(ir, sources).length > 0);
   }
 
-  // Forge 5: provide-layer with non-provider operand
+  // Forge 6: readonly layer method calling idempotent capability
+  {
+    const ir = clone();
+    const poolLive = ir.declarations.find((d) =>
+      d.kind === "service" && d.name === "Pool"
+    );
+    assert(poolLive?.kind === "service");
+    const m0 = poolLive.methods[0];
+    assert(m0 !== undefined);
+    const readonlyMethod = { ...m0, replayability: "readonly" as const };
+    (poolLive.methods as unknown[])[0] = readonlyMethod;
+    const repoFromPool = ir.declarations.find((d) =>
+      d.kind === "constant" && d.name === "RepoFromPool"
+    );
+    const repoDecl = ir.declarations.find((d) =>
+      d.kind === "service" && d.name === "Repo"
+    );
+    assert(repoDecl?.kind === "service");
+    const repoM0 = repoDecl.methods[0];
+    assert(repoM0 !== undefined);
+    (repoDecl.methods as unknown[])[0] = {
+      ...repoM0,
+      replayability: "readonly" as const,
+    };
+    assert(repoFromPool?.kind === "constant");
+    const ir2 = clone();
+    // Forge Repo.save as readonly while Pool.query stays idempotent
+    const rDecl = ir2.declarations.find((d) =>
+      d.kind === "service" && d.name === "Repo"
+    );
+    assert(rDecl?.kind === "service");
+    (rDecl.methods as unknown[])[0] = {
+      ...rDecl.methods[0]!,
+      replayability: "readonly" as const,
+    };
+    assert(validateModule(ir2, sources).length > 0);
+  }
+
+  // Forge 7: provide-layer with non-provider target
   {
     const ir = clone();
     const wired = ir.declarations.find((d) =>
@@ -314,9 +378,9 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     assert(wired?.kind === "constant");
     const provideLayer = wired.value;
     assert(provideLayer.kind === "provide-layer");
-    (provideLayer as { provider: unknown }).provider = {
+    (provideLayer as { target: unknown }).target = {
       kind: "literal",
-      value: 1,
+      value: 2,
       type: { kind: "primitive", name: "number" },
       execution: "pure",
       effects: { failures: [], requirements: [] },
@@ -407,6 +471,32 @@ export const runUseCase = (): Int => {
     ),
   );
 
+  // Verify pure: true rejects effectful constants, Effect/Layer returns, and closures
+  const badEffectConst = check({
+    "effektive.json": JSON.stringify({
+      architecture: [{ from: "domain", pure: true }],
+    }),
+    "domain.eff": `
+export type Int = int
+export error Boom = { msg: string }
+export const badEffect: Effect<Int, Boom> = defer(() => fail(Boom({ msg: "x" })))
+export const badPureReturningEffect = (): Effect<Int, Boom> => defer(() => fail(Boom({ msg: "x" })))
+export const badPureFn = (x: Int): Int => x + 1
+`,
+  });
+  const pureConstDiags = badEffectConst.diagnostics.filter((d) =>
+    d.code === "requirement-contract/004"
+  );
+  assert(
+    pureConstDiags.some((d) => d.message.includes("badEffect")),
+    JSON.stringify(pureConstDiags),
+  );
+  assert(
+    pureConstDiags.some((d) => d.message.includes("badPureReturningEffect")),
+    JSON.stringify(pureConstDiags),
+  );
+  assert(!pureConstDiags.some((d) => d.message.includes("badPureFn")));
+
   // Verify constant pure rule violation (returning a Layer that captures another service)
   const badConst = check({
     "effektive.json": JSON.stringify({
@@ -440,19 +530,52 @@ export const leaked: Layer<B, never, A> =
 
 Deno.test("effektive.json invalid architecture configs produce config errors or module/001 diagnostics, and Program invalidates cache", () => {
   const program = Program(undefined);
-  const badShape = program.update({
-    set: { "effektive.json": '{"architecture": 123}' },
-  });
-  assertEquals(badShape.ok, false);
+  for (
+    const raw of [
+      '{"architecture": 123}',
+      '{"architecture": [1]}',
+      '{"architecture": [{}]}',
+      '{"architecture": [{"from": "../bad"}]}',
+      '{"architecture": [{"from": "core", "pure": "yes"}]}',
+      '{"architecture": [{"from": "core", "forbidScope": 1}]}',
+      '{"architecture": [{"from": "core", "allowServices": "bad"}]}',
+      '{"architecture": [{"from": "core", "forbidServices": [1]}]}',
+      '{"architecture": [{"from": "core", "forbidServices": ["bad"]}]}',
+      '{"architecture": [{"from": "core", "allowServices": ["a#b#c"]}]}',
+      '{"architecture": [{"from": "core", "allowServices": ["#S"]}]}',
+    ]
+  ) {
+    assertEquals(
+      program.update({ set: { "effektive.json": raw } }).ok,
+      false,
+      raw,
+    );
+  }
 
-  const badPattern = program.update({
-    set: {
-      "effektive.json": JSON.stringify({
-        architecture: [{ from: "core", forbidServices: ["bad"] }],
-      }),
-    },
+  // Wildcard service patterns (`*` and `sub/ports#*`) and `pure: false`
+  const subCheck = check({
+    "effektive.json": JSON.stringify({
+      architecture: [
+        {
+          from: "sub/*",
+          pure: false,
+          forbidScope: false,
+          allowServices: ["*"],
+        },
+        { from: "other/**", allowServices: ["sub/ports#*"] },
+      ],
+    }),
+    "sub/ports.eff": `
+export type Int = int
+export service S { readonly ping(): Int }
+`,
+    "other/use.eff": `
+imports S from "../sub/ports.eff"
+import { Int } from "../sub/ports.eff"
+export const ok = (): Int => S.ping()
+`,
   });
-  assertEquals(badPattern.ok, false);
+  assertEquals(subCheck.diagnostics, []);
 
   const unknownKey = check({
     "effektive.json": JSON.stringify({
@@ -566,15 +689,71 @@ export const top = (): Int with S1 | S2 => S1.step1() + S2.step2()
     [],
   );
 
-  // 4. CLI `--matrix` output check
+  // 4. Shared readonly service stays uncoupled & multi-method aggregation merges R+I -> I, I+W -> W
+  const readonlyShared = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service Config {
+  readonly read(): Int
+  idempotent touch(): Int
+  mutate(): Int
+}
+export const f1 = (): Int with Config.read => Config.read()
+export const f2 = (): Int with Config.read | Config.touch => Config.read() + Config.touch()
+export const f3 = (): Int with Config.read | Config.touch | Config.mutate =>
+  Config.read() + Config.touch() + Config.mutate()
+`,
+  });
+  const mRead = readonlyShared.architectureMatrix();
+  assertEquals(
+    mRead.rows.find((r) => r.name === "f1")?.deps.get("m#Config"),
+    "R",
+  );
+  assertEquals(
+    mRead.rows.find((r) => r.name === "f2")?.deps.get("m#Config"),
+    "I",
+  );
+  assertEquals(
+    mRead.rows.find((r) => r.name === "f3")?.deps.get("m#Config"),
+    "W",
+  );
+  assertEquals(mRead.classification, "decoupled");
+
+  const purelySharedReadonly = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service Config { readonly read(): Int }
+export const f1 = (): Int with Config => Config.read()
+export const f2 = (): Int with Config => Config.read()
+`,
+  });
+  assertEquals(
+    purelySharedReadonly.architectureMatrix().classification,
+    "uncoupled",
+  );
+
+  // 5. CLI `--matrix` output check (1 export 1 dep + suppressed on diagnostic failure)
   const io = memoryIo(under("/proj", {
     "effektive.json": "{}\n",
-    "m.eff": `export type Num = number\nexport const ok = (): Num => 1\n`,
+    "m.eff": `
+export type Num = number
+export service S { idempotent op(): Num }
+export const ok = (): Num with S.op => S.op()
+`,
   }));
   assertEquals(await main(["check", "/proj", "--matrix"], io.io), 0);
   const out = io.out.join("");
   assertStringIncludes(
     out,
-    "Axiomatic Design Matrix (uncoupled): 1 export, 0 dependencies",
+    "Axiomatic Design Matrix (uncoupled): 1 export, 1 dependency",
   );
+
+  const errIo = memoryIo(under("/proj", {
+    "effektive.json": "{}\n",
+    "m.eff": `export const broken = (): number => 1\n`,
+  }));
+  assertEquals(await main(["check", "/proj", "--matrix"], errIo.io), 1);
+  assertEquals(errIo.out.join("").includes("Axiomatic Design Matrix"), false);
 });
