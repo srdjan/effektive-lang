@@ -478,7 +478,10 @@ Deno.test("DD4: container context, heterogeneous tuples, active forkScoped build
 export type Int = int
 export type Text = string
 export type Cents = int
+export type TagX = "x"
+export type TagXY = "x" | "y"
 export type Box = { a: Cents, b: Int }
+export type TagBox = { a: TagX, b: Int }
 export type TaggedA = { tag: "a", n: Int }
 export type TaggedB = { tag: "b", n: Int }
 export type Tagged = TaggedA | TaggedB
@@ -488,8 +491,15 @@ const makeJob = (): Effect<Int, never, Audit.ping> => {
   Audit.ping()
   defer(1)
 }
+const makePureJob = (): Effect<Int> => {
+  Audit.ping()
+  defer(1)
+}
 
 export const recCtx = (): Box => all({ a: 1, b: 2 })
+export const tagBoxFirst = (): TagBox => all({ a: "x", b: 2 })
+export const tagBoxSecond = (): TagBox => all({ b: 2, a: "x" })
+export const tagArrCtx = (): TagX[] => all(["x"])
 export const arrCtx = (): TaggedA[] => all([{ tag: "a", n: 1 }])
 export const tupCtx = (): [Cents, Int] => all([1, 2])
 export const hetTup = (): [Int, Text] => all([1, "a"])
@@ -497,10 +507,14 @@ const taggedFirst = (u: Tagged, a: TaggedA) => all([u, a])
 const taggedSecond = (a: TaggedA, u: Tagged) => all([a, u])
 export const useTagged = (a: TaggedA, u: Tagged): [Tagged[], Tagged[]] => [taggedFirst(u, a), taggedSecond(a, u)]
 export const retryZero = (): Int => retry(1, { times: 0 })
+export const repeatZero = (): Int => repeat(1, { times: 0 })
 export const repeatBare = (): never => repeat(1)
-export const racePlain = (): Int => race(1, 2)
+const raceLitPlain = () => race("x", "y")
+export const racePlain = (): Text => raceLitPlain()
+export const raceLitCtx = (m: TagXY): TagXY => race("x", m)
 export const raceCtx = (): Cents => race(1, 2)
 export const forkedActive = (): void with Audit.ping => scoped(forkScoped(makeJob()))
+export const forkedPureActive = (): void with Audit.ping => scoped(forkScoped(makePureJob()))
 `,
   });
 
@@ -510,6 +524,7 @@ export const forkedActive = (): void with Audit.ping => scoped(forkScoped(makeJo
 export type Int = int
 export type Cents = int
 const dupRec = () => all({ a: 1, a: 2 })
+export const dupEff = (): { a: Int } => all({ a: defer(1), a: defer("x") })
 export const badRec = (): { a: Cents } => all({ b: 1 })
 export const badTupLen = (): [Int, Int, Int] => all([1, 2])
 const badRace = () => race(1, "a")
@@ -518,6 +533,7 @@ const badRace = () => race(1, "a")
   assertEquals(
     errors.diagnostics.map((d) => d.code),
     [
+      "type-mismatch/005",
       "type-mismatch/005",
       "type-mismatch/003",
       "type-mismatch/003",
