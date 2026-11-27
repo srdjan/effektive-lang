@@ -1563,10 +1563,6 @@ function createParser(
     if (parserKind() !== TokenKind.LBrace) {
       owner = parserParseExpr();
     } else if (parserStartsRecordLiteral()) {
-      owner = parserReportAtToken(
-        "syntax/016",
-        "a record literal body needs parentheses: `({ ... })`",
-      );
       owner = parserParseRecordExpr();
     } else {
       owner = parserParseBlock();
@@ -1577,9 +1573,10 @@ function createParser(
 
   function parserStartsRecordLiteral(): boolean {
     const p = parserNextNonNewline(parserPos + 1);
-    return parserKinds[p] === TokenKind.DotDotDot ||
-      (parserKinds[p] === TokenKind.Ident &&
-        parserKinds[p + 1] === TokenKind.Colon);
+    if (parserKinds[p] === TokenKind.DotDotDot) return true;
+    if (parserKinds[p] !== TokenKind.Ident) return false;
+    const next = parserKinds[parserNextNonNewline(p + 1)];
+    return next === TokenKind.Colon || next === TokenKind.Comma;
   }
 
   function parserParseBlock(): Parser {
@@ -1677,8 +1674,6 @@ function createParser(
       owner = parserTok();
       if (parserKind() === TokenKind.KwIf) owner = parserParseIf();
       else owner = parserParseBlockExpected();
-    } else {
-      owner = parserMissing("`else`");
     }
     return parserEnd(SyntaxKind.IfExpr);
   }

@@ -1390,12 +1390,22 @@ function BodyLowerer(
     function part(i: number, what: string): Expr {
       return bodyLowererExpr(bodyLowererRequired(kids[i], what, node));
     }
+    const elseExpr: Expr = kids[2] !== undefined
+      ? part(2, "the else branch")
+      : {
+        kind: "literal",
+        value: null,
+        type: { kind: "primitive", name: "unit" },
+        execution: "pure",
+        effects: EMPTY_EFFECTS,
+        span: bodyLowererSpan(node),
+      };
     return {
       ...bodyLowererAnnotation(node),
       kind: "if",
       condition: part(0, "the condition"),
       then: part(1, "the then branch"),
-      else: part(2, "the else branch"),
+      else: elseExpr,
     };
   }
   function bodyLowererOptionFallback(node: NodeId): Expr {

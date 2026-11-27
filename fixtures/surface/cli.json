@@ -1358,59 +1358,55 @@
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:6:36: error syntax/008: expected `else`, found end of line\n"
+        "text": "syntax-expected-token.eff:6:14: error module/002: cannot load x.eff: the file does not exist\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:8:14: error module/002: cannot load x.eff: the file does not exist\n"
+        "text": "syntax-expected-token.eff:6:14: error syntax/008: expected `from`, found `\"./x.eff\"`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:8:14: error syntax/008: expected `from`, found `\"./x.eff\"`\n"
+        "text": "syntax-expected-token.eff:9:8: error declaration/013: the primitive type `int` can occur only inside a type or error declaration\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:11:8: error declaration/013: the primitive type `int` can occur only inside a type or error declaration\n"
+        "text": "syntax-expected-token.eff:9:13: error declaration/013: the primitive type `int` can occur only inside a type or error declaration\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:11:13: error declaration/013: the primitive type `int` can occur only inside a type or error declaration\n"
+        "text": "syntax-expected-token.eff:9:13: error syntax/008: expected `:`, found `int`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:11:13: error syntax/008: expected `:`, found `int`\n"
+        "text": "syntax-expected-token.eff:12:22: error unknown-name/001: unknown name `foo`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:14:22: error unknown-name/001: unknown name `foo`\n"
+        "text": "syntax-expected-token.eff:12:28: error syntax/008: expected `,`, found `2`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:14:28: error syntax/008: expected `,`, found `2`\n"
+        "text": "syntax-expected-token.eff:14:28: error unknown-name/001: unknown name `x`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:16:28: error unknown-name/001: unknown name `x`\n"
+        "text": "syntax-expected-token.eff:14:40: error syntax/008: expected `=>`, found `1`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:16:40: error syntax/008: expected `=>`, found `1`\n"
+        "text": "syntax-expected-token.eff:16:8: error syntax/008: expected a declaration, found `5`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:18:8: error syntax/008: expected a declaration, found `5`\n"
+        "text": "syntax-expected-token.eff:18:22: error unknown-name/001: unknown name `foo`\n"
       },
       {
         "kind": "stdout",
-        "text": "syntax-expected-token.eff:20:22: error unknown-name/001: unknown name `foo`\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "syntax-expected-token.eff:20:28: error syntax/008: expected `)`, found the start of the next declaration\n"
+        "text": "syntax-expected-token.eff:18:28: error syntax/008: expected `)`, found the start of the next declaration\n"
       },
       {
         "kind": "stderr",
-        "text": "1 module, 15 diagnostics\n"
+        "text": "1 module, 14 diagnostics\n"
       }
     ]
   },
@@ -1594,40 +1590,6 @@
       {
         "kind": "stderr",
         "text": "1 module, 3 diagnostics\n"
-      }
-    ]
-  },
-  "errors-syntax-record-body-checked": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "main.eff:4:27: error syntax/016: a record literal body needs parentheses: `({ ... })`\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "1 module, 1 diagnostic\n"
-      }
-    ]
-  },
-  "errors-syntax-record-body": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "syntax-record-body.eff:4:27: error syntax/016: a record literal body needs parentheses: `({ ... })`\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "1 module, 1 diagnostic\n"
       }
     ]
   },

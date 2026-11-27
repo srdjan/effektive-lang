@@ -2252,3 +2252,80 @@ console.log(JSON.stringify({
     bgOut: 42,
   });
 });
+
+Deno.test("DD1 runtime: direct record bodies and omitted-else guards pass strict check and execute", async () => {
+  const output = await compileStrictTarget(
+    {
+      "main.eff": `
+export type Int = int
+export type Text = string
+export type Bool = boolean
+export type Pos = int where n => n > 0
+export type Pair = { a: Int, b: Int }
+export type Wrap = { a: Int }
+export error NonPos = { n: Int }
+export service Audit {
+  record(msg: Text): void
+}
+export const mk = (): Pair => { a: 1, b: 2 }
+export const spread = (p: Pair): Pair => { ...p, a: 9 }
+export const shorthand = (a: Int, b: Int): Pair => { a, b }
+export const singleComma = (a: Int): Wrap => { a, }
+export const maybeAudit = (flag: Bool): void with Audit.record => {
+  if (flag) { Audit.record("seen") }
+}
+export const requirePos = (x: Int): Pos fails NonPos => {
+  if (x <= 0) { fail(NonPos({ n: x })) }
+  Pos(x)
+}
+`,
+    },
+    ["main.eff"],
+    `
+import { Effect, Exit, Layer } from "effect";
+import {
+  Audit,
+  maybeAudit,
+  mk,
+  requirePos,
+  shorthand,
+  singleComma,
+  spread,
+} from "./main.ts";
+
+const logs: string[] = [];
+const AuditLive = Layer.succeed(Audit)({
+  record: (msg) => Effect.sync(() => { logs.push(msg); }),
+});
+
+const a = mk();
+const b = spread(a);
+const c = shorthand(3, 4);
+const d = singleComma(7);
+await Effect.runPromise(maybeAudit(false).pipe(Effect.provide(AuditLive)));
+await Effect.runPromise(maybeAudit(true).pipe(Effect.provide(AuditLive)));
+const posOk = await Effect.runPromise(requirePos(5));
+const posBad = await Effect.runPromiseExit(requirePos(0));
+
+console.log(JSON.stringify({
+  a,
+  b,
+  c,
+  d,
+  logs,
+  posOk,
+  posBadFailed: Exit.isFailure(posBad),
+}));
+`,
+    "effektive-dd1-runtime-",
+  );
+  assertEquals(JSON.parse(output), {
+    a: { a: 1, b: 2 },
+    b: { a: 9, b: 2 },
+    c: { a: 3, b: 4 },
+    d: { a: 7 },
+    logs: ["seen"],
+    posOk: 5,
+    posBadFailed: true,
+  });
+});

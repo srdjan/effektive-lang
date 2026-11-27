@@ -2846,6 +2846,42 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (cond.mode === "effect") refinements = refinements.clearDerivedFacts();
     let arms = createBranchArms([cond]);
     const conditionFact = refinements.condition(condition);
+    if (kids.length === 2) {
+      const thenBranch = kids[1];
+      const refinementScope = refinements.snapshot();
+      refinements = refinements.addBranch(conditionFact);
+      const thenRes = armBody(thenBranch, expected, arms);
+      arms = thenRes.arms;
+      refinements = refinements.restore(refinementScope);
+      if (
+        !isError(thenRes.info.type) &&
+        !assignable(thenRes.info.type, table.unit)
+      ) {
+        checker = report(
+          "type-mismatch/003",
+          `an \`if\` without \`else\` must have a void or never branch, but it has type ${
+            show(thenRes.info.type)
+          }`,
+          node,
+        );
+        return finish(node, table.error, combine(arms.infos()));
+      }
+      const elseScope = refinements.snapshot();
+      refinements = refinements.addBranch(
+        conditionFact !== undefined ? not(conditionFact) : undefined,
+      );
+      if (expected !== undefined && refinementBase(expected) !== undefined) {
+        checker = checkFit(node, table.unit, expected, "the branch");
+      }
+      arms = arms.add(
+        { type: table.unit, failures: [], requirements: [], mode: "pure" },
+        { node: node, type: table.unit },
+        refinements.snapshot(),
+      );
+      refinements = refinements.restore(elseScope);
+      refinements = refinements.join(arms.successful());
+      return joinArms(node, expected, arms);
+    }
     for (const entry of kids.slice(1, 3).entries()) {
       const index = entry[0];
       const branch = entry[1];

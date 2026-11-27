@@ -3,8 +3,6 @@ const missingOperand = 1 +
 // error: syntax/008
 type MissingType =
 // error: syntax/008
-const missingElse = if (true) { 1 }
-// error: syntax/008
 import { a } "./x.eff"
 service S {
   // error: syntax/008
