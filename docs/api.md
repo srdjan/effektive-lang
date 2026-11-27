@@ -325,7 +325,7 @@ declarations, and its IR exports each of them. Its providers are not lowered.
 `lowerProject(checked)` does this for every `.eff` and `.effi` module. Pass the
 result to `emitProject` to get each generated module and each companion module.
 
-The IR has the `version` 10. A type declaration has the definition kind `alias`
+The IR has the `version` 12. A type declaration has the definition kind `alias`
 or `nominal`. A `nominal` definition has a `base` type. The flag `tagged` marks
 a tagged record, and its base is a record. An expression has the node
 `nominal` for a construction of a type with identity, and a match arm has the
@@ -338,7 +338,7 @@ The IR holds the declarations in source order, the sorted export identities, and
 one `Import` for each import declaration. The `module` of an `Import` is the
 module name for a relative import. It is the import string, such as
 `host:providers`, for a host import. A module that uses `map`, `filter`, `fold`,
-`all`, `traverse`, `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, or `sort`
+`all`, `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, or `sort`
 has one more `Import` with the module `effektive:prelude`.
 
 Each distinct closed instance of a builtin gets the identity

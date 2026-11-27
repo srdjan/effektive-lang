@@ -148,7 +148,7 @@ Add a helper that is not exported, and a function that uses it:
 ```eff
 const takeCopy = (book: Book) => {
   const { id, copies } = book
-  if (copies <= 0) { fail(NoCopies({ id })) } else {}
+  if (copies <= 0) { fail(NoCopies({ id })) }
   { ...book, copies: copies - 1 }
 }
 

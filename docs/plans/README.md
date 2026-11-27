@@ -83,3 +83,4 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | FZ, FZD, FZU, FZO, FZA | 2026-11-16 fresh-eyes review | Second fresh-eyes review of the whole repository |
 | FWU | 2026-11-16 fresh-eyes follow-up | Follow-up of the second fresh-eyes review |
 | CRF, CRU | 2026-11-23 codebase review fixes | Full-codebase review fixes |
+| DD | 2026-11-27 documented defaults | Documented defaults: unified `map`, auto-scoped `using`, thunkless builtins, direct `race` |
