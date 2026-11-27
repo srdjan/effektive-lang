@@ -161,7 +161,7 @@ export const lend = (id: BookId): Book with Shelf.find | Shelf.save => {
 
 `takeCopy` is not exported, so it needs no result type and no `with` clause. The compiler infers that it returns a `Book` and can fail with `NoCopies`.
 
-`Count = int` permits negative values, so the guard rejects both zero and negative inventory.
+`Count = int` permits negative values, so the guard rejects both zero and negative inventory. An `if` guard can omit `else` when its body returns `void` (including failing branches such as `fail(...)`).
 
 `const { id, copies } = book` reads two fields of `book` into two local names. This record destructuring is legal only inside a block. To use another local name, write `copies: left`.
 

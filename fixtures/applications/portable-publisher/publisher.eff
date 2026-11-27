@@ -17,7 +17,7 @@ const lexicalLive = layer(Lexical, {
   }
 })
 
-const applicationLive = mergeLayers(articleStoreLive, mergeLayers(clockLive, lexicalLive))
+const applicationLive = mergeLayers(articleStoreLive, clockLive, lexicalLive)
 
 export const publishArticle = (rawId: Text): PublishReceipt
   with Platform | ArticleJson | TextRules | Time =>

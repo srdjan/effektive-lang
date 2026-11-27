@@ -1,5 +1,6 @@
 {
   "units": [
+    { "path": "axiomatic-hexagonal", "kind": "project", "diagnostics": [] },
     { "path": "order-lifecycle", "kind": "project", "diagnostics": [] },
     { "path": "portable-types", "kind": "project", "diagnostics": [] },
     { "path": "scheduled-worker", "kind": "project", "diagnostics": [] },

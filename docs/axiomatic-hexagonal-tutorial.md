@@ -196,8 +196,8 @@ export const wireQuoteRepo = (
 Here:
 
 - `imports DbPool` (together with `effektive.json`'s `allowServices` and `forbidScope`) restricts `storage.eff` to infrastructure pool acquisition alone with no leaked `Scope`.
-- `conn` cannot escape the `using` block by return, closure capture, or service call; once `DbPool.acquire()` succeeds, `conn.close()` runs deterministically on success, `PersistenceError`, defect, or interruption.
-- `QuoteRepoFromPool` implements `QuoteRepoPort.save` in pure Effektive source: parameter `total` is inferred as `Cents`, `DbPool` is automatically captured via `Effect.context` into `Layer<QuoteRepoPort, never, DbPool>`, and the compiler verifies that `QuoteRepoPort.save` (declared `idempotent`) only calls `idempotent` or `readonly` capabilities (`DbPool.acquire`).
+- `conn` cannot escape the `using` block by return, closure capture, or service call; once `DbPool.acquire()` succeeds, `conn.close()` runs deterministically on success, `PersistenceError`, defect, or interruption, and `using` discharges its own resource scope automatically without needing an outer `scoped(...)`.
+- `QuoteRepoFromPool` implements `QuoteRepoPort.save` directly via `layer(QuoteRepoPort, { ... })` with no wrapper `() =>` thunk: parameter `total` is inferred as `Cents`, `DbPool` is automatically captured via `Effect.context` into `Layer<QuoteRepoPort, never, DbPool>`, and the compiler verifies that `QuoteRepoPort.save` (declared `idempotent`) only calls `idempotent` or `readonly` capabilities (`DbPool.acquire`).
 - `wireQuoteRepo` composes layers vertically inside `.eff`: `pool |> provide(QuoteRepoFromPool)` evaluates `provide(pool, QuoteRepoFromPool)` in left-to-right source order (`provider` before `target`) and lowers cleanly to Effect's `Layer.provide(QuoteRepoFromPool, pool)`.
 
 ## Step 4: Decoupled use case and structured concurrency (`quote.eff`)
@@ -209,8 +209,6 @@ imports InventoryPort from "./ports.eff"
 imports QuoteRepoPort from "./ports.eff"
 imports AuditPort from "./ports.eff"
 import { calcSubtotal, LineItem, PersistenceError, Quote } from "./domain.eff"
-
-const itemsSchema: Schema<LineItem[]> = schema()
 
 const persistenceRetry: RetrySchedule<PersistenceError> =
   retrySchedule((_err, attempt) =>
@@ -232,15 +230,15 @@ export const createQuote = (items: LineItem[]): Quote => {
 }
 
 export const submitQuote = (input: unknown): Quote =>
-  schemaDecode(itemsSchema, input) |> createQuote
+  createQuote(schemaDecode(input))
 ```
 
-Four architectural guarantees come straight out of these 28 lines:
+Four architectural guarantees come straight out of these 26 lines:
 
 1. **Bounded dependency matrix (`imports`).** `quote.eff` declares only `InventoryPort`, `QuoteRepoPort`, and `AuditPort`. Notice what is absent: `DbPool`. The use case has no exported `with` clauses to repeat on every function because the `imports` headers act as a module-level upper bound while keeping `createQuote` and `submitQuote` decoupled from storage implementation details.
-2. **Structured concurrency (`map` + `forkScoped`).** `map(..., { concurrency: "unbounded" })` reserves all line items concurrently and cancels sibling fibers immediately if any item fails with `OutOfStockError`. Then `forkScoped(AuditPort.logQuote(quoteId))` binds the audit task to the caller's `Scope` instead of leaking an untracked daemon fiber (note that `Effect.forkDaemon` in an unguarded TS snippet actually detaches from the parent scope!).
-3. **Checked retry safety (`retry` + `idempotent`).** `retry` retries `QuoteRepoPort.save(total)` on `PersistenceError` up to two retries (`5ms`, then `10ms`) because `QuoteRepoPort.save` is marked `idempotent`.
-4. **Inferred contract closure.** Even though neither exported function writes `fails` or `with`, the compiler infers that `createQuote` fails with `OutOfStockError | PersistenceError` and requires `InventoryPort.reserve`, `QuoteRepoPort.save`, `AuditPort.logQuote`, and `Scope`, while `submitQuote` also adds `SchemaError` at the untrusted `unknown` boundary.
+2. **Structured concurrency (`map` + `forkScoped`).** `map(..., { concurrency: "unbounded" })` reserves all line items concurrently and cancels sibling fibers immediately if any item fails with `OutOfStockError`. Then thunkless `forkScoped(AuditPort.logQuote(quoteId))` binds the audit task to the caller's `Scope` instead of leaking an untracked daemon fiber (note that `Effect.forkDaemon` in an unguarded TS snippet actually detaches from the parent scope!).
+3. **Checked retry safety (`retry` + `idempotent`).** Thunkless `retry(QuoteRepoPort.save(total), ...)` retries `QuoteRepoPort.save(total)` on `PersistenceError` up to two retries (`5ms`, then `10ms`) because `QuoteRepoPort.save` is marked `idempotent`.
+4. **Contextual decoding and inferred contract closure (`schemaDecode`).** Single-argument `schemaDecode(input)` infers `Schema<LineItem[]>` directly from `createQuote`'s parameter without a separate `schema()` binding. Even though neither exported function writes `fails` or `with`, the compiler infers that `createQuote` fails with `OutOfStockError | PersistenceError` and requires `InventoryPort.reserve`, `QuoteRepoPort.save`, `AuditPort.logQuote`, and `Scope`, while `submitQuote` also adds `SchemaError` at the untrusted `unknown` boundary.
 
 ## Step 5: Prove the axioms and design matrix at compile time
 
@@ -274,14 +272,14 @@ Suppose someone tries to bypass the `QuoteRepoPort` abstraction inside `quote.ef
 
 ```text
 quote.eff:5:30: error module/005: module `quote` cannot import `storage` under the project import rules
-quote.eff:13:14: error requirement-contract/002: `createQuote` requires undeclared service methods DbPool.acquire
-quote.eff:20:19: note: requires `DbPool.acquire` here
-quote.eff:13:14: error requirement-contract/004: `createQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
-quote.eff:20:19: note: requires `DbPool.acquire` here
-quote.eff:25:14: error requirement-contract/002: `submitQuote` requires undeclared service methods DbPool.acquire
-quote.eff:26:39: note: requires `DbPool.acquire` here
-quote.eff:25:14: error requirement-contract/004: `submitQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
-quote.eff:26:39: note: requires `DbPool.acquire` here
+quote.eff:11:14: error requirement-contract/002: `createQuote` requires undeclared service methods DbPool.acquire
+quote.eff:18:19: note: requires `DbPool.acquire` here
+quote.eff:11:14: error requirement-contract/004: `createQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
+quote.eff:18:19: note: requires `DbPool.acquire` here
+quote.eff:23:14: error requirement-contract/002: `submitQuote` requires undeclared service methods DbPool.acquire
+quote.eff:24:3: note: requires `DbPool.acquire` here
+quote.eff:23:14: error requirement-contract/004: `submitQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
+quote.eff:24:3: note: requires `DbPool.acquire` here
 4 modules, 5 diagnostics
 ```
 
@@ -292,8 +290,8 @@ Restore `quote.eff` before the next check.
 Suppose someone wraps the unannotated `InventoryPort.reserve(item.sku, item.qty)` call inside `retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })`. Running `deno task effektive check "$quote_dir"` rejects the replay:
 
 ```text
-quote.eff:15:13: error requirement-contract/003: `retry` cannot replay InventoryPort.reserve, which is not declared `readonly` or `idempotent`
-quote.eff:15:19: note: requires `InventoryPort.reserve` here
+quote.eff:13:13: error requirement-contract/003: `retry` cannot replay InventoryPort.reserve, which is not declared `readonly` or `idempotent`
+quote.eff:13:19: note: requires `InventoryPort.reserve` here
 4 modules, 1 diagnostic
 ```
 

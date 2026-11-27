@@ -94,14 +94,14 @@ const load = (store: KeyValue, serializer: ArticleCodec, lexical: LexicalOps, id
     None => None
   } }
 
-const storedPublished = (article: Published): StoredArticle => ({
+const storedPublished = (article: Published): StoredArticle => {
   kind: "published",
   id: Text(article.id),
   revision: article.revision,
   title: Text(article.title),
   body: Text(article.body),
   publishedAt: article.publishedAt
-})
+}
 
 const write = (store: KeyValue, serializer: ArticleCodec, plan: PublishPlan, token: SnapshotToken) => {
     const key = keyOf(plan.next.id)

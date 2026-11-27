@@ -2,8 +2,6 @@ imports Jobs from "./contracts.eff"
 imports Clock from "./contracts.eff"
 import { Int, Policy, Report, JobFailure, InvalidPolicy } from "./contracts.eff"
 
-const policySchema: Schema<Policy> = schema()
-
 export const retryPolicy = (policy: Policy): RetrySchedule<JobFailure> =>
   retrySchedule((error, attempt) =>
     if (error.kind === "Transient" && attempt <= policy.retries) {
@@ -29,12 +27,12 @@ const cycle = (policy: Policy, completed: Int, last: Option<Int>): Report =>
   } else {
     const value = retry(attempt(), { schedule: retryPolicy(policy) })
     const count = completed + 1
-    if (count < policy.runs) { Clock.wait(policy.delayMillis) } else {}
+    if (count < policy.runs) { Clock.wait(policy.delayMillis) }
     cycle(policy, count, Some(value))
   }
 
 export const runWorker = (input: unknown): Report => {
-    const policy = schemaDecode(policySchema, input)
+    const policy: Policy = schemaDecode(input)
     if (policy.runs < 0 || policy.delayMillis < 0ms || policy.retries < 0 || policy.retryMillis < 0ms) {
       fail(InvalidPolicy({}))
     } else { cycle(policy, 0, None) }

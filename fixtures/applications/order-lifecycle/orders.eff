@@ -1,18 +1,15 @@
 import { OrderId, Cents, Text, Bool, StateName, Receipt, Tracking, Reason, Pending, Paid, Shipped, Cancelled, Order, InvalidTransition, Fixed, Times, Percent, Capped, Sum, Rule, OrderInput } from "./contracts.eff"
 
-const inputSchema: Schema<OrderInput> = schema()
-const orderSchema: Schema<Order> = schema()
-
 export const fromInput = (input: unknown): Pending => {
-  const raw = schemaDecode(inputSchema, input)
+  const raw: OrderInput = schemaDecode(input)
   Pending({ id: OrderId(raw.id), total: Cents(raw.total) })
 }
 
 export const decodeOrder = (input: unknown): Order =>
-  schemaDecode(orderSchema, input)
+  schemaDecode(input)
 
 export const encodeOrder = (order: Order): Order =>
-  schemaEncode(orderSchema, order)
+  schemaEncode(order)
 
 export const pay = (order: Pending, receipt: Receipt): Paid =>
   Paid({ id: order.id, total: order.total, receipt })

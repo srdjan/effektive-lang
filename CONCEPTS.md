@@ -219,6 +219,19 @@ Transferred input components keep their exemption from the module's service boun
 A produced component retains its requirements when an input contains the same capability.
 An unresolved origin retains the requirements of the checked expression type.
 
+### Replayability
+
+An optional contextual `readonly` or `idempotent` modifier on a `service` method declaration.
+Unannotated methods default to non-idempotent writes; `retry` and replayable `layer` method implementations reject incompatible operations (`requirement-contract/003`).
+
+### Architecture rule
+
+A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, or `forbidScope` across exported contracts (`requirement-contract/004`).
+
+### Design matrix
+
+The IR-derived FR × DP table printed by `effektive check --matrix` (`analyzeArchitectureMatrix`), classifying exported functions by execution mode, replayability (`R`/`I`/`W`), `Scope` use, and overall coupling (`uncoupled`, `decoupled`, or `coupled`).
+
 ## Inferred inputs
 
 ### Input contract

@@ -15,7 +15,7 @@ const process = (input: Int, output: Int) => {
   const converted = map(incoming, item => convert(item), { concurrency: 2 })
   const batches = transduceStream(converted, takeSink(2))
   runStream(batches, sinkForEach(batch =>
-    if (len(batch) > 0) { Output.write(output, batch) } else {}))
+    if (len(batch) > 0) { Output.write(output, batch) }))
 }
 
 const withOutput = (input: Int) =>

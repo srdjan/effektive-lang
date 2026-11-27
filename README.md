@@ -32,12 +32,13 @@ undeclared service operations. A written `fails` clause rejects any other failur
 
 ## Features
 
-| Capability         | What it gives you                                                                                                                                                       |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inferred contracts | Exports name their result and infer failures. Service headers permit inferred requirements within the module's declared bound. Private functions infer omitted clauses. |
-| Domain types       | `BookId` and `Title` have separate identities even though both contain strings.                                                                                         |
-| Effect runtime     | Concurrency, streams, and resource management compile to Effect 4. Typed host adapters connect external packages.                                                       |
-| Editor support     | The language server supplies diagnostics, navigation, rename, completion, and contract fixes. VS Code previews generated TypeScript.                                    |
+| Capability            | What it gives you                                                                                                                                                                       |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inferred contracts    | Exports name their result and infer failures. Service headers permit inferred requirements within the module's declared bound. Private functions infer omitted clauses.                 |
+| Architecture & replay | Module `imports` and `architecture` rules enforce purity and dependency bounds; `effektive check --matrix` checks coupling; `readonly`/`idempotent` modifiers guard `retry` and layers. |
+| Domain types          | `BookId` and `Title` have separate identities even though both contain strings, with optional `where` refinement predicates checked at construction.                                    |
+| Effect runtime        | Concurrency, unified `map`, streams, layers, and auto-scoped `using` compile to Effect 4. Typed host adapters connect external packages.                                                |
+| Editor support        | The language server supplies diagnostics, navigation, rename, completion, and contract fixes. VS Code previews generated TypeScript.                                                    |
 
 ## Requirements
 

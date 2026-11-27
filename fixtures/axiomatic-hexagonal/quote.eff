@@ -3,8 +3,6 @@ imports QuoteRepoPort from "./ports.eff"
 imports AuditPort from "./ports.eff"
 import { calcSubtotal, LineItem, PersistenceError, Quote } from "./domain.eff"
 
-const itemsSchema: Schema<LineItem[]> = schema()
-
 const persistenceRetry: RetrySchedule<PersistenceError> =
   retrySchedule((_err, attempt) =>
     if (attempt <= 2) { Some(attempt * 5ms) } else { None })
@@ -25,4 +23,4 @@ export const createQuote = (items: LineItem[]): Quote => {
 }
 
 export const submitQuote = (input: unknown): Quote =>
-  schemaDecode(itemsSchema, input) |> createQuote
+  createQuote(schemaDecode(input))
