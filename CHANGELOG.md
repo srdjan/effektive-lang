@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.17.0 - 2026-11-27
+
 - Service methods in `.eff` and `.effi` accept one contextual `readonly` or `idempotent` modifier (`syntax/009` on a duplicate modifier), recorded as optional `MethodDecl.replayability` in IR version 11 (without altering emitted TypeScript).
 - `retry` now fails closed (`requirement-contract/003`, with `contractOrigins` related locations and independent validator `validation/003` parity) when its body requires an unannotated service method or an unscoped `Scope` (`forkScoped` outside `scoped(...)`), while checking `provide` layers by their acquisition requirements and continuing to allow `log`, `now`, `random`, `randomInt`, `sleep`, `timeout`, and `Ref`.
 - Editor hover, signature help, semantic tokens, playground highlighting, and the VS Code grammar surface `readonly` and `idempotent` method modifiers contextually.
