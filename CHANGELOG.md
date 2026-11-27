@@ -2,16 +2,22 @@
 
 ## Unreleased
 
-- Documented Defaults (`DD0`–`DD5`):
-  - `if (cond) { body }` omits `else` when `body` produces `void` (including diverging guards like `fail(...)`), and direct `{ ... }` arrow/match/handler/`using`/primary expressions parse as record literals when `}`, `...`, `name:`, or `name,` follows `{` (`parse.ts`).
-  - `schemaDecode(input)` and `schemaEncode(value)` infer a closed `Schema<T, T>` from their expected result type; `mergeLayers(a, b, ...)` accepts 2 or more Layers.
-  - Unified `map` on arrays (pure, sequential effectful, and `{ concurrency: N | "unbounded" }`) and `Stream` values (`Stream.map` when pure and unconfigured; `Stream.mapEffect` with concurrency or effectful callbacks); removed `traverse` and `mapEffect`.
-  - Auto-scoped `using`: `using` acquires and closes its own scope without requiring enclosing `scoped(...)` (`withScope` removed from the prelude and IR moved to version 12 removing `with-scope`).
-  - Made `defer`, `retry`, `timeout`, `repeat`, `uninterruptible`, `provide`, and `layer` thunkless (no `() =>` wrapper), added implicit suspension to `scoped`, `forkScoped`, `all`, and `race`, made `retry`, `timeout`, `uninterruptible`, `repeat`, `defer`, `layer`, and `race` direct-call, and made `race` run directly in effect execution mode (`run(race(...))` no longer required).
+- Concise syntax defaults (`DD1`): `if (cond) { body }` omits `else` when `body` produces `void` (including diverging guards like `fail(...)`), and direct `{ ... }` arrow/match/handler/`using`/primary expressions parse as record literals when `}`, `...`, `name:`, or `name,` follows `{` (`parse.ts`).
+- Contextual schema codecs and variadic layer merging (`DD2`): 1-arg `schemaDecode(input)` and `schemaEncode(value)` infer a closed `Schema<T, T>` from their expected result type, and `mergeLayers(a, b, ...)` accepts 2 or more Layers.
+- Unified `map` and auto-scoped `using` (`DD3`): `map` handles arrays (pure, sequential effectful, and `{ concurrency: N | "unbounded" }`) and `Stream` values (`Stream.map` when pure and unconfigured; `Stream.mapEffect` otherwise); `using` acquires and closes its own scope without an enclosing `scoped(...)`.
+- Implicitly suspended control forms and direct effect-mode `race` (`DD4`–`DD5`): `defer`, `retry`, `timeout`, `repeat`, `uninterruptible`, `provide`, and `layer` take direct expressions, `scoped`, `forkScoped`, `all`, and `race` implicitly suspend entries, and `race` runs directly in effect execution mode.
 - `layer(Service, acquire)` now supports upstream service capture in implemented methods (lifted via `Effect.context` and `Effect.provideContext`), verifies method `readonly`/`idempotent` replayability against captured capabilities (`requirement-contract/003`), and rejects `Scope` escape or self-dependencies (`type-mismatch/010`).
 - Vertical Layer composition (`provide(depLayer, targetLayer)` / `depLayer |> provide(targetLayer)`) lowers to `provide-layer` IR and emits `Layer.provide` while preserving left-to-right source evaluation order.
 - Added project-level `architecture` rules in `effektive.json` (`{ from, pure?, allowServices?, forbidServices?, forbidScope? }`, reporting `requirement-contract/004` with related locations) and `effektive check --matrix` (`analyzeArchitectureMatrix` / `formatArchitectureMatrix`) for IR-backed FR × DP coupling classification.
 - Added the Axiomatic Design + Hexagonal Architecture tutorial ([axiomatic-hexagonal-tutorial.md](docs/axiomatic-hexagonal-tutorial.md)) and reference fixture (`fixtures/axiomatic-hexagonal/`).
+
+Breaking changes:
+
+- The IR moves from version 11 to version 12 (`with-scope` removed, `provide-layer` added); version 11 payloads are rejected without conversion.
+- Removed prelude names `traverse`, `mapEffect`, and `withScope` (replaced by unified `map` and auto-scoped `using`).
+- Made `defer`, `retry`, `timeout`, `repeat`, `uninterruptible`, `provide`, and `layer` thunkless (direct expression arguments instead of `() => ...`), made `retry`, `timeout`, `uninterruptible`, `repeat`, `defer`, `layer`, and `race` direct-call only (rejecting pipeline stages), and made `race` run directly in effect execution mode rather than returning a deferred `Effect`.
+
+Requires Deno 2.9.8 and targets Effect 4.1.2.
 
 ## 0.17.0 - 2026-11-27
 
