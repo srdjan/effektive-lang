@@ -37,7 +37,7 @@ import type { ModuleResolution } from "./resolve.ts";
 import type { ConstantSignature, FunctionSignature } from "./signatures.ts";
 import type { NodeId } from "./syntax.ts";
 import type { BodyTable } from "./tables.ts";
-import { childTypes, isContainerKind } from "./type_kinds.ts";
+import { childTypes } from "./type_kinds.ts";
 import type { TypeReader, TypeRef } from "./types.ts";
 import { emptySet, setFrom } from "./runtime.ts";
 
@@ -225,45 +225,43 @@ function containsEffectOrFailure(
   if (visited.has(ref)) return false;
   visited = visited.add(ref);
   const node = table.node(ref);
-  if (node.kind === "named") {
-    const target = isTypeId(node.id) ? table.aliasOf(node.id) : undefined;
-    return target !== undefined &&
-      containsEffectOrFailure(table, target, visited);
+  switch (node.kind) {
+    case "named": {
+      const target = isTypeId(node.id) ? table.aliasOf(node.id) : undefined;
+      return target !== undefined &&
+        containsEffectOrFailure(table, target, visited);
+    }
+    case "array":
+    case "tuple":
+    case "record":
+    case "union":
+    case "option":
+      return childTypes(node).some((child) =>
+        containsEffectOrFailure(table, child, visited)
+      );
+    case "ref":
+      return containsEffectOrFailure(table, node.element, visited);
+    case "schema":
+      return node.decodeRequirements.length > 0 ||
+        node.encodeRequirements.length > 0 ||
+        containsEffectOrFailure(table, node.decoded, visited) ||
+        containsEffectOrFailure(table, node.encoded, visited);
+    case "effect":
+    case "stream":
+    case "sink":
+    case "provider":
+      return true;
+    case "function":
+      return node.execution !== "pure" ||
+        node.failures.length > 0 ||
+        node.requirements.length > 0 ||
+        containsEffectOrFailure(table, node.result, visited);
+    case "primitive":
+    case "literal":
+    case "retry-schedule":
+    case "error":
+      return false;
   }
-  if (isContainerKind(node)) {
-    return childTypes(node).some((child) =>
-      containsEffectOrFailure(table, child, visited)
-    );
-  }
-  if (node.kind === "ref") {
-    return containsEffectOrFailure(table, node.element, visited);
-  }
-  if (node.kind === "schema") {
-    return node.decodeRequirements.length > 0 ||
-      node.encodeRequirements.length > 0 ||
-      containsEffectOrFailure(table, node.decoded, visited) ||
-      containsEffectOrFailure(table, node.encoded, visited);
-  }
-  if (
-    node.kind === "effect" || node.kind === "stream" ||
-    node.kind === "sink" || node.kind === "provider"
-  ) {
-    return true;
-  }
-  if (node.kind === "function") {
-    return node.execution !== "pure" ||
-      node.failures.length > 0 ||
-      node.requirements.length > 0 ||
-      containsEffectOrFailure(table, node.result, visited);
-  }
-  if (
-    node.kind === "primitive" || node.kind === "literal" ||
-    node.kind === "retry-schedule" || node.kind === "error"
-  ) {
-    return false;
-  }
-  const unreachable: never = node;
-  return unreachable;
 }
 
 /** Evaluates `effektive.json` `architecture` rules against exported declarations. */

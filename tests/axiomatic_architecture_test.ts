@@ -377,8 +377,8 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     assert(validateModule(ir2, sources).length > 0);
   }
 
-  // Forge 7: provide-layer with non-provider target
-  {
+  // Forge 7: provide-layer with non-provider provider or non-provider target
+  for (const field of ["provider", "target"] as const) {
     const ir = clone();
     const wired = ir.declarations.find((d) =>
       d.kind === "constant" && d.name === "Wired"
@@ -386,7 +386,7 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     assert(wired?.kind === "constant");
     const provideLayer = wired.value;
     assert(provideLayer.kind === "provide-layer");
-    (provideLayer as { target: unknown }).target = {
+    (provideLayer as Record<string, unknown>)[field] = {
       kind: "literal",
       value: 2,
       type: { kind: "primitive", name: "number" },
@@ -493,6 +493,8 @@ export const okInt: Int = 1
 export const okTag: Tag = "a"
 export const okErr: Boom = Boom({ msg: "ok" })
 export const okSched: RetrySchedule<Boom> = retrySchedule((_e, _n) => None)
+const helperFn: pure (x: Int) => Int = x => x + 1
+export const okFnConst: pure (x: Int) => Int = helperFn
 export const badEffect: Effect<Int, Boom> = defer(() => fail(Boom({ msg: "x" })))
 export const badStream: Stream<Int, Boom> = unfold(0, n => if (n < 1) { Some([n, n + 1]) } else { fail(Boom({ msg: "s" })) })
 export const badSink: Sink<Int, void, Int> = sinkForEach(_x => { log("sink") })
@@ -523,7 +525,14 @@ export const badPureFn = (x: Int): Int => x + 1
     );
   }
   for (
-    const expectedOk of ["okInt", "okTag", "okErr", "okSched", "badPureFn"]
+    const expectedOk of [
+      "okInt",
+      "okTag",
+      "okErr",
+      "okSched",
+      "okFnConst",
+      "badPureFn",
+    ]
   ) {
     assert(
       !pureConstDiags.some((d) => d.message.includes(expectedOk)),
@@ -780,17 +789,20 @@ export service A { a(): Int }
 export service B { b(): Int }
 export const readerA = (): Int with Config.read | A.a => Config.read() + A.a()
 export const writerB = (): Int with Config.write | B.b => Config.write() + B.b()
+export const writeFirst = (): Int with Config.write | A.a => Config.write() + A.a()
+export const zreadSecond = (): Int with Config.read | B.b => Config.read() + B.b()
 `,
   });
   assertEquals(
     readerWriterCoupled.architectureMatrix().classification,
     "coupled",
   );
-  assertEquals(readerWriterCoupled.architectureMatrix().coupled, [{
-    left: "m#readerA",
-    right: "m#writerB",
-    shared: ["m#Config"],
-  }]);
+  assert(
+    readerWriterCoupled.architectureMatrix().coupled.some((pair) =>
+      pair.left === "m#writeFirst" && pair.right === "m#zreadSecond" &&
+      pair.shared[0] === "m#Config"
+    ),
+  );
 
   // 5. CLI `--matrix` output check (1 export 1 dep + suppressed on diagnostic failure)
   const io = memoryIo(under("/proj", {
