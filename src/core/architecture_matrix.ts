@@ -43,8 +43,7 @@ export type ArchitectureMatrix = {
 function accessSeverity(access: CapabilityAccess): number {
   if (access === "R") return 0;
   if (access === "I") return 1;
-  if (access === "W") return 2;
-  return 3;
+  return 2;
 }
 
 function mergeAccess(
@@ -150,13 +149,12 @@ export function analyzeArchitectureMatrix(
     }
   }
 
-  const effectfulRows = rows.filter((row) => row.deps.size > 0);
   const coupled: CoupledPair[] = [];
-  for (const i of effectfulRows.keys()) {
-    const a = effectfulRows[i];
-    for (const j of effectfulRows.keys()) {
+  for (const i of rows.keys()) {
+    const a = rows[i];
+    for (const j of rows.keys()) {
       if (j <= i) continue;
-      const b = effectfulRows[j];
+      const b = rows[j];
       const sharedMutable: string[] = [];
       for (const col of a.deps.keys()) {
         const accA = a.deps.get(col);

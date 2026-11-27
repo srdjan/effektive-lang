@@ -92,7 +92,7 @@ export service BothPool {
 export const BadScope: Layer<IdemTarget> =
   layer(IdemTarget, () => ({
     save: n => {
-      forkScoped(defer(() => Audit.ping()))
+      forkScoped(defer(() => log("ping")))
       n
     },
   }))
@@ -103,6 +103,10 @@ export const BadScope: Layer<IdemTarget> =
       d.code === "type-mismatch/010" &&
       d.message.includes("cannot require `Scope`")
     ),
+    JSON.stringify(scopeRev.diagnostics),
+  );
+  assert(
+    !scopeRev.diagnostics.some((d) => d.code === "type-mismatch/003"),
     JSON.stringify(scopeRev.diagnostics),
   );
 
@@ -121,6 +125,10 @@ export const BadSelf: Layer<IdemTarget> =
       d.code === "type-mismatch/010" &&
       d.message.includes("cannot require a method it provides")
     ),
+    JSON.stringify(selfRev.diagnostics),
+  );
+  assert(
+    !selfRev.diagnostics.some((d) => d.code === "type-mismatch/003"),
     JSON.stringify(selfRev.diagnostics),
   );
 
@@ -471,31 +479,59 @@ export const runUseCase = (): Int => {
     ),
   );
 
-  // Verify pure: true rejects effectful constants, Effect/Layer returns, and closures
+  // Verify pure: true rejects effectful/Stream/Sink/failure constants and returns, while allowing pure Int/literal/error/Schedule constants
   const badEffectConst = check({
     "effektive.json": JSON.stringify({
       architecture: [{ from: "domain", pure: true }],
     }),
     "domain.eff": `
 export type Int = int
+export type Text = string
+export type Tag = "a" | "b"
 export error Boom = { msg: string }
+export const okInt: Int = 1
+export const okTag: Tag = "a"
+export const okErr: Boom = Boom({ msg: "ok" })
+export const okSched: RetrySchedule<Boom> = retrySchedule((_e, _n) => None)
 export const badEffect: Effect<Int, Boom> = defer(() => fail(Boom({ msg: "x" })))
+export const badStream: Stream<Int, Boom> = unfold(0, n => if (n < 1) { Some([n, n + 1]) } else { fail(Boom({ msg: "s" })) })
+export const badSink: Sink<Int, void, Int> = sinkForEach(_x => { log("sink") })
 export const badPureReturningEffect = (): Effect<Int, Boom> => defer(() => fail(Boom({ msg: "x" })))
+export const badPureReturningFallibleClosure = (): (() => Int fails Boom) => () => fail(Boom({ msg: "c" }))
+export const pureFnTuple = (x: Int): [Effect<Int, Boom>] => [defer(() => fail(Boom({ msg: "t" })))]
 export const badPureFn = (x: Int): Int => x + 1
 `,
   });
   const pureConstDiags = badEffectConst.diagnostics.filter((d) =>
     d.code === "requirement-contract/004"
   );
-  assert(
-    pureConstDiags.some((d) => d.message.includes("badEffect")),
-    JSON.stringify(pureConstDiags),
-  );
-  assert(
-    pureConstDiags.some((d) => d.message.includes("badPureReturningEffect")),
-    JSON.stringify(pureConstDiags),
-  );
-  assert(!pureConstDiags.some((d) => d.message.includes("badPureFn")));
+  for (
+    const expectedBad of [
+      "badEffect",
+      "badStream",
+      "badSink",
+      "badPureReturningEffect",
+      "badPureReturningFallibleClosure",
+      "pureFnTuple",
+    ]
+  ) {
+    assert(
+      pureConstDiags.some((d) => d.message.includes(expectedBad)),
+      `missing pure violation for ${expectedBad}: ${
+        JSON.stringify(pureConstDiags)
+      }`,
+    );
+  }
+  for (
+    const expectedOk of ["okInt", "okTag", "okErr", "okSched", "badPureFn"]
+  ) {
+    assert(
+      !pureConstDiags.some((d) => d.message.includes(expectedOk)),
+      `unexpected pure violation for ${expectedOk}: ${
+        JSON.stringify(pureConstDiags)
+      }`,
+    );
+  }
 
   // Verify constant pure rule violation (returning a Layer that captures another service)
   const badConst = check({
@@ -733,6 +769,28 @@ export const f2 = (): Int with Config => Config.read()
     purelySharedReadonly.architectureMatrix().classification,
     "uncoupled",
   );
+
+  // Shared readonly/write overlap with disjoint extra ports IS coupled!
+  const readerWriterCoupled = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service Config { readonly read(): Int; write(): Int }
+export service A { a(): Int }
+export service B { b(): Int }
+export const readerA = (): Int with Config.read | A.a => Config.read() + A.a()
+export const writerB = (): Int with Config.write | B.b => Config.write() + B.b()
+`,
+  });
+  assertEquals(
+    readerWriterCoupled.architectureMatrix().classification,
+    "coupled",
+  );
+  assertEquals(readerWriterCoupled.architectureMatrix().coupled, [{
+    left: "m#readerA",
+    right: "m#writerB",
+    shared: ["m#Config"],
+  }]);
 
   // 5. CLI `--matrix` output check (1 export 1 dep + suppressed on diagnostic failure)
   const io = memoryIo(under("/proj", {

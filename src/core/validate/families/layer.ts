@@ -24,15 +24,14 @@ import { type Comp, derivedResult } from "../results.ts";
 
 function capabilityService(id: CapabilityId): ServiceId | undefined {
   const dot = id.lastIndexOf(".");
-  if (!id.startsWith("cap:") || dot <= 4) return undefined;
+  if (!id.startsWith("cap:") || dot === -1) return undefined;
   return `service:${id.slice(4, dot)}`;
 }
 
 function replayabilityCompatible(
-  expected: Replayability | undefined,
+  expected: Replayability,
   actual: Replayability | undefined,
 ): boolean {
-  if (expected === undefined) return true;
   if (expected === "readonly") return actual === "readonly";
   return actual === "readonly" || actual === "idempotent";
 }
