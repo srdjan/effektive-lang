@@ -17,7 +17,7 @@ import {
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import type { TypeRef } from "../types.ts";
 import { typeFromIr } from "../type_ir.ts";
-import { setFrom } from "../runtime.ts";
+import { emptySet, setFrom } from "../runtime.ts";
 import type {
   Arg,
   BuiltinContext,
@@ -376,22 +376,32 @@ function mergeLayersCall(
   node: NodeId,
   args: readonly Arg[],
 ): NodeInfo {
-  const left = c.argInfo(args[0], undefined);
-  const right = c.argInfo(args[1], undefined);
-  const a = c.table.node(c.table.unfold(left.type));
-  const b = c.table.node(c.table.unfold(right.type));
-  if (a.kind !== "provider" || b.kind !== "provider") {
-    if (!c.isError(left.type) && !c.isError(right.type)) {
+  const infos = args.map((arg) => c.argInfo(arg, undefined));
+  const providers = infos.map((info) =>
+    c.table.node(c.table.unfold(info.type))
+  );
+  const layerTypes = providers.filter((p) => p.kind === "provider");
+  if (layerTypes.length !== providers.length) {
+    if (!infos.some((info) => c.isError(info.type))) {
       c = c.report(
         "type-mismatch/010",
-        "`mergeLayers` needs two Layer values",
+        "`mergeLayers` needs Layer values",
         node,
       );
     }
-    return c.finish(node, c.table.error, combine([left, right]));
+    return c.finish(node, c.table.error, combine(infos));
   }
-  const services = setFrom(a.provides.map(serviceOfCapability));
-  if (b.provides.some((id) => services.has(serviceOfCapability(id)))) {
+  let seen = emptySet<ServiceId | undefined>();
+  let duplicate = false;
+  for (const layerType of layerTypes) {
+    const own = setFrom(layerType.provides.map(serviceOfCapability));
+    if ([...own].some((svc) => seen.has(svc))) {
+      duplicate = true;
+      break;
+    }
+    seen = setFrom([...seen, ...own]);
+  }
+  if (duplicate) {
     c = c.report(
       "type-mismatch/010",
       "`mergeLayers` cannot provide one service twice",
@@ -399,12 +409,12 @@ function mergeLayersCall(
     );
   }
   const type = c.table.provider({
-    provides: [...a.provides, ...b.provides],
+    provides: layerTypes.flatMap((p) => p.provides),
     execution: "effect",
-    failures: [...a.failures, ...b.failures],
-    requirements: [...a.requirements, ...b.requirements],
+    failures: layerTypes.flatMap((p) => p.failures),
+    requirements: layerTypes.flatMap((p) => p.requirements),
   });
-  return c.finish(node, type, combine([left, right]));
+  return c.finish(node, type, combine(infos));
 }
 
 export function layerRows(): Pick<
@@ -425,7 +435,12 @@ export function layerRows(): Pick<
       handle: (c, node, _name, args) => layerCall(c, node, args),
     },
     mergeLayers: {
-      prologue: direct(2, "pure", { fact: { kind: "merge-layers" } }),
+      prologue: {
+        arity: (_name, args) => Math.max(2, args.length),
+        bail: "pure",
+        pipeline: "direct",
+        fact: { kind: "merge-layers" },
+      },
       handle: (c, node, _name, args) => mergeLayersCall(c, node, args),
     },
   };

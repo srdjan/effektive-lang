@@ -111,7 +111,16 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("setRef", 2),
   ...fixed("updateRef", 2),
   ...fixed("layer", 2),
-  ...fixed("mergeLayers", 2),
+  {
+    builtin: "mergeLayers",
+    call: "mergeLayers()",
+    message: "`mergeLayers` takes 2 arguments, but 0 are given",
+  },
+  {
+    builtin: "mergeLayers",
+    call: "mergeLayers(1)",
+    message: "`mergeLayers` takes 2 arguments, but 1 is given",
+  },
   ...fixed("retrySchedule", 1),
   ...fixed("schema", 0),
   ...fixed("schemaArray", 1),

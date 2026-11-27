@@ -131,3 +131,150 @@ export const bad = (flag: Bool): Pos fails Bad => if (flag) { fail(Bad({})) }
     JSON.stringify(assignNeverIfToPos.diagnostics),
   );
 });
+
+Deno.test("DD2: 1-arg schemaDecode and schemaEncode use identity schema and enforce dataOnly & sealed", () => {
+  validateOk({
+    "effektive.json": "{}\n",
+    "domain.eff": `
+export type Int = int
+export type Pos = int where n => n > 0
+export type Text = string
+export type User = { name: Text, age: Pos }
+export sealed type Secret = { token: Text }
+export const secretSchema: Schema<Secret> = schema()
+
+export const parseUser = (raw: unknown): User fails SchemaError => schemaDecode(raw)
+export const encodeUser = (u: User): User fails SchemaError => schemaEncode(u)
+export const encodePos = (p: Pos): Pos fails SchemaError => schemaEncode(p)
+export const decodeSecret = (raw: unknown): Secret fails SchemaError => schemaDecode(raw)
+export const encodeSecret = (s: Secret): Secret fails SchemaError => schemaEncode(s)
+`,
+    "consumer.eff": `
+import { Secret, encodeSecret, secretSchema } from "./domain.eff"
+export const twoArgEncode = (s: Secret): Secret fails SchemaError => schemaEncode(secretSchema, s)
+export const viaHelper = (s: Secret): Secret fails SchemaError => encodeSecret(s)
+`,
+  });
+
+  // Missing expected target type on 1-arg schemaDecode
+  const missingExpected = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+const bad = (raw: unknown) => schemaDecode(raw)
+`,
+  });
+  assertEquals(
+    missingExpected.diagnostics.map((d) => d.code),
+    ["type-mismatch/010"],
+    JSON.stringify(missingExpected.diagnostics),
+  );
+
+  // Non-dataOnly expected type on 1-arg schemaDecode and value on 1-arg schemaEncode
+  const nonDataDecode = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export type Fn = (x: Int) => Int
+export const bad = (raw: unknown): Fn fails SchemaError => schemaDecode(raw)
+`,
+  });
+  assertEquals(
+    nonDataDecode.diagnostics.map((d) => d.code),
+    ["type-mismatch/010"],
+    JSON.stringify(nonDataDecode.diagnostics),
+  );
+
+  const nonDataEncode = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export type Fn = (x: Int) => Int
+export const bad = (f: Fn): Fn fails SchemaError => schemaEncode(f)
+`,
+  });
+  assertEquals(
+    nonDataEncode.diagnostics.map((d) => d.code),
+    ["type-mismatch/010"],
+    JSON.stringify(nonDataEncode.diagnostics),
+  );
+
+  // Foreign sealed type rejected by 1-arg schemaDecode and 1-arg schemaEncode
+  const foreignSealed = check({
+    "effektive.json": "{}\n",
+    "owner.eff": `
+export sealed type Secret = { token: string }
+`,
+    "consumer.eff": `
+import { Secret } from "./owner.eff"
+export const badDecode = (raw: unknown): Secret fails SchemaError => schemaDecode(raw)
+export const badEncode = (s: Secret): Secret fails SchemaError => schemaEncode(s)
+`,
+  });
+  assertEquals(
+    foreignSealed.diagnostics.map((d) => d.code),
+    ["sealed/004", "sealed/004"],
+    JSON.stringify(foreignSealed.diagnostics),
+  );
+});
+
+Deno.test("DD2: variadic mergeLayers merges 3 or 4 layers, validates, and rejects duplicates or non-layers", () => {
+  validateOk({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export error E1 = {}
+export error E2 = {}
+export service A { a(): Int }
+export service B { b(): Int fails E1 }
+export service C { c(): Int }
+export service D { d(): Int fails E2 }
+
+export const la: Layer<A> = layer(A, () => ({ a: () => 1 }))
+export const lb: Layer<B> = layer(B, () => ({ b: () => 2 }))
+export const lc: Layer<C, never, A.a> = layer(C, () => ({ c: () => A.a() + 3 }))
+export const ld: Layer<D> = layer(D, () => ({ d: () => 4 }))
+
+export const three: Layer<A | B | C, never, A.a> = mergeLayers(la, lb, lc)
+export const four: Layer<A | B | C | D, never, A.a> = mergeLayers(la, lb, lc, ld)
+export const useThree = (): Int fails E1 with A.a | B.b | C.c => A.a() + B.b() + C.c()
+export const runAll = (): Int fails E1 | E2 with A.a =>
+  provide(four, () => A.a() + B.b() + C.c() + D.d())
+`,
+  });
+
+  // Duplicate service between 1st and 3rd layer
+  const duplicate = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service A { a(): Int }
+export service B { b(): Int }
+export const la: Layer<A> = layer(A, () => ({ a: () => 1 }))
+export const lb: Layer<B> = layer(B, () => ({ b: () => 2 }))
+const bad = mergeLayers(la, lb, la)
+`,
+  });
+  assertEquals(
+    duplicate.diagnostics.map((d) => d.code),
+    ["type-mismatch/010"],
+    JSON.stringify(duplicate.diagnostics),
+  );
+
+  // Non-layer 3rd argument
+  const nonLayer = check({
+    "effektive.json": "{}\n",
+    "m.eff": `
+export type Int = int
+export service A { a(): Int }
+export service B { b(): Int }
+export const la: Layer<A> = layer(A, () => ({ a: () => 1 }))
+export const lb: Layer<B> = layer(B, () => ({ b: () => 2 }))
+const bad = mergeLayers(la, lb, 42)
+`,
+  });
+  assertEquals(
+    nonLayer.diagnostics.map((d) => d.code),
+    ["type-mismatch/010"],
+    JSON.stringify(nonLayer.diagnostics),
+  );
+});

@@ -278,7 +278,7 @@ const ROWS: readonly SiteRow[] = [
     invalid:
       `${LAYER_SERVICE}const first = layer(First, () => ({ one: () => 1 }))\nconst both = mergeLayers(first, 2)\n`,
     code: "type-mismatch/010",
-    fragment: "`mergeLayers` needs two Layer values",
+    fragment: "`mergeLayers` needs Layer values",
   },
   {
     builtin: "mergeLayers",

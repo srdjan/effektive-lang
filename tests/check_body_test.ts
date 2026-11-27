@@ -4615,10 +4615,10 @@ const ARITY_CASES: readonly SchemaCase[] = [
     ],
   },
   {
-    name: "schemaDecode: schemaDecode(text)",
-    tail: "const bad = schemaDecode(text)",
+    name: "schemaDecode: schemaDecode()",
+    tail: "const bad = schemaDecode()",
     expected: [
-      "type-mismatch/004 | `schemaDecode` takes 2 arguments, but 1 is given | schemaDecode(text)",
+      "type-mismatch/004 | `schemaDecode` takes 2 arguments, but 0 are given | schemaDecode()",
     ],
   },
   {
@@ -4629,10 +4629,10 @@ const ARITY_CASES: readonly SchemaCase[] = [
     ],
   },
   {
-    name: "schemaEncode: schemaEncode(text)",
-    tail: "const bad = schemaEncode(text)",
+    name: "schemaEncode: schemaEncode()",
+    tail: "const bad = schemaEncode()",
     expected: [
-      "type-mismatch/004 | `schemaEncode` takes 2 arguments, but 1 is given | schemaEncode(text)",
+      "type-mismatch/004 | `schemaEncode` takes 2 arguments, but 0 are given | schemaEncode()",
     ],
   },
   {

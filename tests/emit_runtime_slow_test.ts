@@ -2329,3 +2329,55 @@ console.log(JSON.stringify({
     posBadFailed: true,
   });
 });
+
+Deno.test("DD2 runtime: 1-arg schemaDecode/schemaEncode and 3-layer mergeLayers pass strict check and execute", async () => {
+  const output = await compileStrictTarget(
+    {
+      "main.eff": `
+export type Int = int
+export type Text = string
+export type Pos = int where n => n > 0
+export type User = { name: Text, age: Pos }
+
+export const parseUser = (raw: unknown): User fails SchemaError => schemaDecode(raw)
+export const encodeUser = (u: User): User fails SchemaError => schemaEncode(u)
+
+export service S1 { v1(): Int }
+export service S2 { v2(): Int }
+export service S3 { v3(): Int }
+
+export const l1: Layer<S1> = layer(S1, () => ({ v1: () => 10 }))
+export const l2: Layer<S2> = layer(S2, () => ({ v2: () => 20 }))
+export const l3: Layer<S3> = layer(S3, () => ({ v3: () => 30 }))
+export const merged: Layer<S1 | S2 | S3> = mergeLayers(l1, l2, l3)
+
+export const sumAll = (): Int =>
+  provide(merged, () => S1.v1() + S2.v2() + S3.v3())
+`,
+    },
+    ["main.eff"],
+    `
+import { Effect, Exit } from "effect";
+import { encodeUser, parseUser, sumAll } from "./main.ts";
+
+const okUser = await Effect.runPromise(parseUser({ name: "Ada", age: 30 }));
+const badUser = await Effect.runPromiseExit(parseUser({ name: "Ada", age: 0 }));
+const encoded = await Effect.runPromise(encodeUser(okUser));
+const total = await Effect.runPromise(sumAll());
+
+console.log(JSON.stringify({
+  okUser,
+  badUserFailed: Exit.isFailure(badUser),
+  encoded,
+  total,
+}));
+`,
+    "effektive-dd2-runtime-",
+  );
+  assertEquals(JSON.parse(output), {
+    okUser: { name: "Ada", age: 30 },
+    badUserFailed: true,
+    encoded: { name: "Ada", age: 30 },
+    total: 60,
+  });
+});

@@ -193,6 +193,7 @@ type SpecialKind =
   | "take-sink"
   | "buffer-stream"
   | "layer"
+  | "merge-layers"
   | "none"
   | "list"
   | "field"
@@ -287,11 +288,6 @@ const POSITIONAL_BUILDERS: PositionalBuilders = {
     kind: "update-ref",
     ref: arg(0),
     transform: arg(1),
-  }),
-  "merge-layers": (arg) => ({
-    kind: "merge-layers",
-    left: arg(0),
-    right: arg(1),
   }),
 };
 /** The node of a positional fact, without its annotation. */
@@ -709,6 +705,9 @@ function BodyLowerer(
     if (fact.kind === "layer") {
       return bodyLowererInvokeLayer(fact, node, argNodes, pre);
     }
+    if (fact.kind === "merge-layers") {
+      return bodyLowererInvokeMergeLayers(node, argNodes, pre);
+    }
     const callee: Expr | undefined = fact.kind === "call"
       ? bodyLowererCalleeExpr(calleeNode)
       : undefined;
@@ -841,6 +840,88 @@ function BodyLowerer(
         span: annotation.span,
       };
   }
+  function bodyLowererInvokeMergeLayers(
+    node: NodeId,
+    argNodes: readonly NodeId[],
+    pre: Expr | undefined,
+  ): Expr {
+    if (pre !== undefined || argNodes.length < 2) {
+      return internal("mergeLayers needs at least two direct Layer arguments");
+    }
+    const layers = argNodes.map(bodyLowererExpr);
+    const annotation = bodyLowererAnnotation(node);
+    if (layers.length === 2) {
+      return {
+        ...annotation,
+        kind: "merge-layers",
+        left: layers[0],
+        right: layers[1],
+      };
+    }
+    const providerOf = (argNode: NodeId) => {
+      const unfolded = bodyLowererCtx.types.node(
+        bodyLowererCtx.types.unfold(bodyLowererInfo(argNode).type),
+      );
+      return unfolded.kind === "provider"
+        ? unfolded
+        : internal("mergeLayers argument does not have a provider type");
+    };
+    const first = providerOf(argNodes[0]);
+    let accProvides = sortedUnique(first.provides);
+    let accAcqFailures = sortedUnique(first.failures);
+    let accAcqRequirements = sortedUnique(first.requirements);
+    let acc: Expr = layers[0];
+    for (const i of indices(layers.length - 2)) {
+      const index = i + 1;
+      const next = layers[index];
+      const nextProvider = providerOf(argNodes[index]);
+      accProvides = sortedUnique([...accProvides, ...nextProvider.provides]);
+      accAcqFailures = sortedUnique([
+        ...accAcqFailures,
+        ...nextProvider.failures,
+      ]);
+      accAcqRequirements = sortedUnique([
+        ...accAcqRequirements,
+        ...nextProvider.requirements,
+      ]);
+      acc = {
+        kind: "merge-layers",
+        left: acc,
+        right: next,
+        type: {
+          kind: "provider",
+          provides: accProvides,
+          acquisition: {
+            execution: "effect",
+            effects: {
+              failures: accAcqFailures,
+              requirements: accAcqRequirements,
+            },
+          },
+        },
+        execution: acc.execution === "effect" || next.execution === "effect"
+          ? "effect"
+          : "pure",
+        effects: {
+          failures: sortedUnique([
+            ...acc.effects.failures,
+            ...next.effects.failures,
+          ]),
+          requirements: sortedUnique([
+            ...acc.effects.requirements,
+            ...next.effects.requirements,
+          ]),
+        },
+        span: annotation.span,
+      };
+    }
+    return {
+      ...annotation,
+      kind: "merge-layers",
+      left: acc,
+      right: layers[layers.length - 1],
+    };
+  }
   function bodyLowererInvokeLayer(
     fact: FactOf<"layer">,
     node: NodeId,
@@ -887,6 +968,36 @@ function BodyLowerer(
     arg: ArgumentAt,
     annotation: Annotation,
   ): Expr {
+    if ((fact.op === "decode" || fact.op === "encode") && args.length === 1) {
+      const schema: Expr = {
+        kind: "schema",
+        op: "identity",
+        arguments: [],
+        type: {
+          kind: "schema",
+          decoded: annotation.type,
+          encoded: annotation.type,
+          decodeRequirements: [],
+          encodeRequirements: [],
+        },
+        execution: "pure",
+        effects: EMPTY_EFFECTS,
+        span: annotation.span,
+      };
+      return fact.op === "decode"
+        ? {
+          ...annotation,
+          kind: "schema-decode",
+          schema: schema,
+          input: arg(0),
+        }
+        : {
+          ...annotation,
+          kind: "schema-encode",
+          schema: schema,
+          input: arg(0),
+        };
+    }
     if (fact.op === "decode") {
       return {
         ...annotation,
