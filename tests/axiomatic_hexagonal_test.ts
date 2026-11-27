@@ -89,7 +89,7 @@ Deno.test("the axiomatic-hexagonal project checks without diagnostics and preser
   assertEquals(inventory.methods[0]?.replayability, undefined);
 });
 
-Deno.test("Step 5 reproduces check --matrix and Experiments A, B, and C", async () => {
+Deno.test("Step 5 reproduces check --matrix and Experiments A, B, C, and D", async () => {
   const matrixIo = memoryIo(under("/quote-app", projectSources()));
   assertEquals(await main(["check", "/quote-app", "--matrix"], matrixIo.io), 0);
   const matrixOut = matrixIo.out.join("") + matrixIo.err.join("");
@@ -129,7 +129,7 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, and C", async 
 
   const brokenC = `${FILES[
     "domain.eff"
-  ]!}\nexport const clockStamp = (): Int => { log("pricing"); 0 }\n`;
+  ]!}\nexport const clockStamp = (): Int => { log("pricing"); 0 }\nexport const leakedEffect: Effect<Int, PersistenceError> = defer(() => fail(PersistenceError({ reason: "io" })))\n`;
   const ioC = memoryIo(under("/quote-app", {
     ...projectSources(),
     "domain.eff": brokenC,
@@ -137,4 +137,15 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, and C", async 
   assertEquals(await main(["check", "/quote-app"], ioC.io), 1);
   const outputC = ioC.out.join("") + ioC.err.join("");
   assert(TUTORIAL.includes(`\`\`\`text\n${outputC}\`\`\``), outputC);
+
+  const ports = FILES["ports.eff"]!;
+  const brokenD = ports.replace("idempotent acquire()", "acquire()");
+  assert(brokenD !== ports);
+  const ioD = memoryIo(under("/quote-app", {
+    ...projectSources(),
+    "ports.eff": brokenD,
+  }));
+  assertEquals(await main(["check", "/quote-app"], ioD.io), 1);
+  const outputD = ioD.out.join("") + ioD.err.join("");
+  assert(TUTORIAL.includes(`\`\`\`text\n${outputD}\`\`\``), outputD);
 });

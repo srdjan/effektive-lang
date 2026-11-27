@@ -7,6 +7,11 @@
   ],
   "architecture": [
     { "from": "domain", "pure": true },
-    { "from": "quote", "forbidServices": ["ports#DbPool"] }
+    { "from": "quote", "forbidServices": ["ports#DbPool"] },
+    {
+      "from": "storage",
+      "allowServices": ["ports#DbPool"],
+      "forbidScope": true
+    }
   ]
 }
