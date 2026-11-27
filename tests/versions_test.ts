@@ -27,6 +27,11 @@ const PINS: ReadonlyArray<
   ],
   [
     EFFECT_VERSION,
+    "fixtures/axiomatic-hexagonal/deno.json",
+    '"effect": "npm:effect@4.1.2"',
+  ],
+  [
+    EFFECT_VERSION,
     "fixtures/applications/order-lifecycle/deno.json",
     '"effect": "npm:effect@4.1.2"',
   ],

@@ -349,6 +349,7 @@ The VS Code extension shows diagnostics, hover, references, rename, completion, 
 
 ## Next steps
 
+- [axiomatic-hexagonal-tutorial.md](axiomatic-hexagonal-tutorial.md) applies Axiomatic Design and Hexagonal Architecture to build a verified, concurrent quote creation workflow ([fixtures/axiomatic-hexagonal/](../fixtures/axiomatic-hexagonal/)).
 - [language-rules.md](language-rules.md) gives each language rule that the compiler uses.
 - [fixtures/examples/](../fixtures/examples/) shows a host interface file (`.effi`). With this file, the source code can name a host provider and call `provide` itself.
 - [fixtures/applications/](../fixtures/applications/) has larger applications with streams, schedules, Schema decoding, and retries.

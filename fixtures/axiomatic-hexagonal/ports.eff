@@ -1,0 +1,22 @@
+import { Cents, OutOfStockError, PersistenceError, Qty, QuoteId, Sku } from "./domain.eff"
+
+export service InventoryPort {
+  reserve(sku: Sku, qty: Qty): void fails OutOfStockError
+}
+
+export service QuoteRepoPort {
+  idempotent save(total: Cents): QuoteId fails PersistenceError
+}
+
+export service AuditPort {
+  logQuote(quoteId: QuoteId): void
+}
+
+export type PoolConn = {
+  insertQuote: (total: Cents) => QuoteId fails PersistenceError,
+  close: () => void
+}
+
+export service DbPool {
+  acquire(): PoolConn fails PersistenceError
+}

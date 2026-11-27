@@ -1,0 +1,9 @@
+imports DbPool from "./ports.eff"
+import { Cents, QuoteId } from "./domain.eff"
+
+export const saveWithPool = (total: Cents): QuoteId =>
+  using (conn = DbPool.acquire()) {
+    conn.insertQuote(total)
+  } finally {
+    conn.close()
+  }

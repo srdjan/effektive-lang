@@ -1,0 +1,26 @@
+export type Int = int
+export type Sku = string where s => len(s) > 0
+export type Cents = int where c => c >= 0
+export type Qty = int where q => q > 0
+export type QuoteId = string where id => len(id) > 0
+
+export type LineItem = {
+  sku: Sku,
+  price: Cents,
+  qty: Qty
+}
+
+export type Quote = {
+  quoteId: QuoteId,
+  total: Cents
+}
+
+export error OutOfStockError = { sku: Sku }
+export error PersistenceError = { reason: string }
+
+const lineTotal = (item: LineItem): Int => Int(item.price) * Int(item.qty)
+
+export const calcSubtotal = (items: LineItem[]): Cents => {
+  const sum = items |> fold(0, (acc, item) => acc + lineTotal(item))
+  if (sum >= 0) { Cents(sum) } else { Cents(0) }
+}
