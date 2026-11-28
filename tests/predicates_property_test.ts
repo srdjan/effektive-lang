@@ -5,106 +5,29 @@ import {
   comparison,
   constant,
   entails,
-  not,
   or,
   type Predicate,
-  type Term,
 } from "../src/core/predicates.ts";
 import { verifyCertificate } from "../src/core/validate/predicates.ts";
+import {
+  type Assignment,
+  describe,
+  DOMAIN,
+  evaluate,
+  generate,
+  HIGH,
+  LOW,
+  truthTable,
+  X,
+  Y,
+  Z,
+  ZERO,
+} from "./support/predicate_gen.ts";
 // P3: property tests for the refinement solver. Each generated predicate is
 // judged twice: by `entails` and by a brute-force evaluator over a finite
-// domain. The integers x, y, and z each range over -3 .. 3.
-type Name = "x" | "y" | "z";
-type Assignment = Readonly<Record<Name, number>>;
-type Operator = "<" | "<=" | "===" | "!==" | ">=" | ">";
+// domain. The integers x, y, and z each range over -3 .. 3. The generator and
+// the evaluator are in `tests/support/predicate_gen.ts`.
 const LIMITS = { maxSteps: 4000 };
-const LOW = -3;
-const HIGH = 3;
-const OPERATORS: readonly Operator[] = ["<", "<=", "===", "!==", ">=", ">"];
-const X: Term = { kind: "field", path: ["x"] };
-const Y: Term = { kind: "field", path: ["y"] };
-const Z: Term = { kind: "field", path: ["z"] };
-const ZERO: Term = { kind: "zero" };
-const TERMS: readonly Term[] = [X, Y, Z, ZERO];
-const DOMAIN: readonly Assignment[] = (() => {
-  const all: Assignment[] = [];
-  for (let x = LOW; x <= HIGH; x++) {
-    for (let y = LOW; y <= HIGH; y++) {
-      for (let z = LOW; z <= HIGH; z++) {
-        all.push({ x, y, z });
-      }
-    }
-  }
-  return all;
-})();
-function valueOf(term: Term, assignment: Assignment): bigint {
-  if (term.kind === "zero") {
-    return 0n;
-  }
-  if (term.kind === "field") {
-    return BigInt(assignment[term.path[0] as Name]);
-  }
-  throw new Error(`the test evaluator cannot read a ${term.kind} term`);
-}
-function evaluate(predicate: Predicate, assignment: Assignment): boolean {
-  switch (predicate.kind) {
-    case "constant":
-      return predicate.value;
-    case "and":
-      return predicate.operands.every((operand) =>
-        evaluate(operand, assignment)
-      );
-    case "or":
-      return predicate.operands.some((operand) =>
-        evaluate(operand, assignment)
-      );
-    case "not":
-      return !evaluate(predicate.operand, assignment);
-    case "difference":
-      return valueOf(predicate.left, assignment) -
-          valueOf(predicate.right, assignment) <= BigInt(predicate.maximum);
-  }
-}
-function truthTable(predicate: Predicate): readonly boolean[] {
-  return DOMAIN.map((assignment) => evaluate(predicate, assignment));
-}
-function describe(predicate: Predicate): string {
-  return JSON.stringify(predicate);
-}
-type Random = () => number;
-function pick<T>(random: Random, items: readonly T[]): T {
-  return items[Math.floor(random() * items.length)];
-}
-function offset(random: Random): string {
-  return String(Math.floor(random() * 7) - 3);
-}
-function atom(random: Random): Predicate {
-  const result = comparison(
-    pick(random, TERMS),
-    offset(random),
-    pick(random, OPERATORS),
-    pick(random, TERMS),
-    offset(random),
-  );
-  if (!result.ok) {
-    throw new Error(`comparison failed: ${result.error.tag}`);
-  }
-  return result.value;
-}
-function generate(random: Random, depth: number): Predicate {
-  const roll = random();
-  if (depth === 0 || roll < 0.35) {
-    return random() < 0.05 ? constant(random() < 0.5) : atom(random);
-  }
-  if (roll < 0.55) {
-    return not(generate(random, depth - 1));
-  }
-  const operands = [generate(random, depth - 1), generate(random, depth - 1)];
-  if (random() < 0.3) {
-    operands.push(generate(random, depth - 1));
-  }
-  return roll < 0.8 ? and(operands) : or(operands);
-}
 function bounds(): Predicate {
   const parts: Predicate[] = [];
   for (const term of [X, Y, Z]) {
