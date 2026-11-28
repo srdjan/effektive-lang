@@ -8,6 +8,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | --- | --- | --- |
 | — | [`docs/plans/2026-10-19-application-acceptance-rule.md`](2026-10-19-application-acceptance-rule.md) | Application acceptance rule and feature-selection stopping boundary |
 | TCM | [`docs/plans/2026-10-24-typescript-content-mappers.md`](2026-10-24-typescript-content-mappers.md) | Deferred TypeScript content mapper integration experiment and adoption assessment |
+| BP, IV, DL, GS | [`docs/plans/2026-11-28-bugs-invariants-deletion-speed.md`](2026-11-28-bugs-invariants-deletion-speed.md) | Property tests of fixed bugs and implicit invariants, evidence-based deletion, and gate speed |
 
 ## Historical prefixes (in git history)
 

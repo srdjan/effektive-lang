@@ -1,0 +1,64 @@
+# Bug properties, invariants, deletion, and gate speed
+
+The user asked for four results on 2026-11-28 and accepted one option for each decision. The plan does them in this order: BP, IV, DL, then GS. The tests of BP and IV protect the deletions of DL. GS measures the gate after the new tests exist.
+
+## Accepted decisions
+
+D3 (bug properties, prefix BP): give each fixed bug a property test where a generator can reach the bug. Start with the solution records, then the code fix commits, then the fixed defects in old plan ledgers. A bug that no generator can reach gets a recorded reason.
+
+D4 (invariants, prefix IV): list the implicit invariants. Give each one a seeded property test. Label each one "tested on N seeds, not proved" in `docs/testing.md`. A counterexample is a compiler finding for the user.
+
+D2 (deletion, prefix DL): delete only code that coverage, mutation results, or duplicate checks show is dead or redundant. No fixed target. Report the measured fraction of deleted lines.
+
+D1 (gate speed, prefix GS): measure each phase of `deno task check`, profile the slow phases, and cut the wall time. Do not drop a test, reduce a seed table, or loosen a check without user approval.
+
+## Baseline (measured 2026-11-28, at b68abe33)
+
+A cold `effektive check` of `fixtures/applications/portable-publisher` (7 modules) takes 0.13-0.27 s, with Deno startup. `deno task test` runs 3,514 tests in 9.98 s of wall time and 42.12 s of user time. `deno task test:slow` takes 81.98 s of wall time and 397.28 s of user time. The longest slow test cases take 10-17 s each. GS1 measures the format check, lint, and type check.
+
+Lines in tracked TypeScript: `src/` 63,434, `tests/` 94,701. Fixtures: 24,748 lines.
+
+## Rules for every unit
+
+A test follows `docs/testing.md`: `Deno.test`, `@std/assert`, `makeRandom` from `scripts/lib.ts`, a literal seed table, and literal counts of each outcome. A failure message prints the seed and the step. A test that starts a subprocess goes in a `*_slow_test.ts` file.
+
+Revert check (BP only): a new property test must fail when its bug comes back. In a detached scratch worktree under `~/.claude/scratch`, apply the reverse of the fix hunk, or write the smallest change that brings the defect back. Run the test there and record the failure line. Then confirm that the test passes on `main`.
+
+A dispatch in the main tree forbids `git checkout`, `git restore`, `git stash`, and `git commit`. The orchestrator commits each unit after `deno task check` passes.
+
+## Units
+
+| Unit | Model | Files | Acceptance check | Turn budget |
+| --- | --- | --- | --- | --- |
+| BP1a | Sonnet | `docs/plans/2026-11-28-bug-ledger-records.md` | One row for each record in `docs/solutions/`, classified as a bug or not a bug | 40 |
+| BP1b | Sonnet | `docs/plans/2026-11-28-bug-ledger-fix-a.md` | One row for each distinct defect in fix commits 1-6 of the list below | 60 |
+| BP1c | Sonnet | `docs/plans/2026-11-28-bug-ledger-fix-b.md` | One row for each distinct defect in fix commits 7-13 of the list below | 60 |
+| BP1d | Sonnet | `docs/plans/2026-11-28-bug-ledger-plans-oct.md` | One row for each fixed defect item in the 80 deleted plans of 2026-10 and `portable*` | 60 |
+| BP1e | Sonnet | `docs/plans/2026-11-28-bug-ledger-plans-nov.md` | One row for each fixed defect item in the 32 deleted plans of 2026-11 | 60 |
+| IV1a | Sonnet | `docs/plans/2026-11-28-invariant-ledger-front.md` | Invariants of `parse`, `resolve`, the checker, `types`, `predicates`, and inference | 60 |
+| IV1b | Sonnet | `docs/plans/2026-11-28-invariant-ledger-back.md` | Invariants of `lower`, `validate/`, `emit/`, and the IR | 60 |
+| IV1c | Sonnet | `docs/plans/2026-11-28-invariant-ledger-host.md` | Invariants of `src/host/`, `src/lsp/`, `src/cli/`, and the incremental driver | 60 |
+| BP2+ | Sonnet | Specified after the review of BP1 | Revert check, then `deno task check` | Per batch |
+| IV2+ | Sonnet | Specified after the review of IV1 | `deno task check`, and a counterexample report if one occurs | Per batch |
+| DL1 | Opus | `docs/plans/2026-11-28-deletion-ledger.md` | Candidate list from coverage, unused exports, the survivor register, and duplicate checks | - |
+| DL2+ | Sonnet | Specified after DL1 | `deno task check`, and the coverage floors hold | Per batch |
+| GS1 | Opus | `docs/plans/2026-11-28-gate-profile.md` | Wall time of each gate phase and of each slow test file | - |
+| GS2+ | Sonnet | Specified after GS1 | Same test count, same seeds, lower measured wall time | Per batch |
+
+Code fix commits for BP1b and BP1c, newest first: 1 `b97d6166`, 2 `4b9baec2`, 3 `ade95ef5`, 4 `ddc2ff05`, 5 `75616e46`, 6 `be875ae4`, 7 `330671ba`, 8 `e416cc1c`, 9 `3835b215`, 10 `b5a4ddfa`, 11 `23f16eb3`, 12 `e5159852`, 13 `76de0c2a`.
+
+## Ledger formats
+
+Bug ledger columns: ID, source (record path or commit), fix commit, module, defect (input and wrong result), code exists, existing test, property candidate, generator family. "Code exists" is `yes` or `removed`. A property candidate is "yes: <property>", "covered: <property test file>", or "no: <reason>".
+
+Invariant ledger columns: ID, invariant, source (`file:line` or document section), kind, existing coverage, property candidate, generator family.
+
+Generator families: `eff-program`, `type-pair`, `predicate`, `runtime-value`, `lsp-message`, `file-tree`, `revision-sequence`, `none`.
+
+## Status
+
+Completed: decisions D1-D4, the baseline, BP1a-BP1e, IV1a-IV1c, the first part of DL1 (`2026-11-28-deletion-ledger.md`), and the first part of GS1 (`2026-11-28-gate-profile.md`).
+
+The bug ledgers hold 264 rows: 203 `yes`, 2 `covered`, and 59 `no`. The invariant ledgers hold 198 rows: 175 `yes`, 14 `covered`, and 9 `no`. The ledger agents read some files only by grep, so a batch plan spot-checks each row before use.
+
+Current: the batch plan `2026-11-28-property-batches.md`. Remaining: BP2+ and IV2+, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
