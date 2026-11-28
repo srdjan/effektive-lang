@@ -1,0 +1,1047 @@
+# Property test batches
+
+This file puts the `yes:` rows of the eight bug and invariant ledgers of 2026-11-28 into batches for the units BP2+ and IV2+ of [2026-11-28-bugs-invariants-deletion-speed.md](2026-11-28-bugs-invariants-deletion-speed.md). One batch is one unit for one Sonnet executor, and the batches are in dependency order, with the shared generators first.
+
+## Rules for all batches
+
+Each property test uses `Deno.test`, `@std/assert`, `makeRandom` from `scripts/lib.ts`, a literal seed table, and literal counts of each outcome. A failure message prints the seed and the step. Each fast `Deno.test` runs in under one second, so the executor measures the run and sets the case count. A test that starts a subprocess goes in a `*_property_slow_test.ts` file. Each new test gets a row in the "Property tests" table of `docs/testing.md`.
+
+A test imports a name of an entry point through that entry point: `src/core/frontend.ts`, `src/core/typescript.ts`, `src/core/mod.ts`, `src/core/ir.ts`, `src/core/validate/index.ts`, or `src/core/validate_project.ts`. A name that no entry point exports is imported from its own module, as `tests/type_laws_property_test.ts` does. Host, LSP, CLI, and playground names are imported from their own modules.
+
+New generator code goes in `tests/support/`, one new file for each generator family. A batch that moves code out of an existing property test keeps the draw order of that code, so that the existing test keeps its seeds and literal counts. No batch changes the output of `generateProject` in `tests/support/generate.ts`.
+
+The revert check applies to each BP row. The executor works in a detached scratch worktree under `~/.claude/scratch`. "R" means: reverse the hunk of the fix commit in the named file. "H" means: hand reintroduction, because later commits changed the file and the hunk no longer reverses cleanly. When an R hunk does not apply, the executor uses H. The new test must fail in the scratch worktree for the reason of the defect, and pass on main. IV rows have no revert check. A counterexample on main is a finding: the executor reports the seed, the step, and the input, and does not change the law to pass.
+
+## BP2-01: Type generator and assignability laws
+
+**Rows:** BP-R03, BP-O38, IV-F27, BP-O39, IV-F26, IV-F28, BP-N46, BP-N59, BP-N49
+
+**Laws:**
+
+- BP2-01.L1 (BP-R03, BP-O38, IV-F27): For each generated union source U and target T, `isAssignableIn` of U to T is true exactly when each member of U fits T, and the validator `fits` gives the same answer.
+- BP2-01.L2 (BP-O39, IV-F26): For each generated pair whose target is `unknown`, an identity, or a tagged type, the checker and the validator answer equals a literal table copied from `docs/language-rules.md` sections "`unknown`" and "Identity assignability", and an untagged value fits a tagged type only through its constructor.
+- BP2-01.L3 (IV-F28): For each generated sealed or open identity that module A declares, the result in owner A and the result in a foreign module B equal the literal table of the rule "Sealed type assignability".
+- BP2-01.L4 (BP-N46, BP-N59): For each generated pair and each alias chain of length 1 to 5 over the source, the target, or a function type inside them, the checker and the validator give the same `fits` answer as for the pair without aliases.
+- BP2-01.L5 (BP-N49): For each generated closed-unit shape pair (S, T), a one-module program that binds a parameter of type S at an annotation T is accepted by `checkProject` exactly when the validator `fits(S, T)` is true.
+
+**Test file:** `tests/assignability_property_test.ts`
+
+**Generator:** New file `tests/support/type_gen.ts`. Move `PRIMITIVES`, `LITERALS`, `ERRORS`, `CAPABILITIES`, `anyType`, `widen`, `perturb`, `generatePair`, `plainType`, `generateWorld`, and `sidesOf` out of `tests/type_laws_property_test.ts`. That test keeps seeds `[1, 2, 3, 5, 8, 13, 21, 34]`, `PAIRS_PER_SEED` 5000, and its literal counts. Add identities and sealed identities in two owners, tagged types with constructors, alias chains of length 1 to 5, closed-unit shapes, and `typeSource(type)`, which prints a generated type as `.eff` type text for the program batches.
+
+**Entry points:** `TypeTable` from `src/core/types.ts`; `fits` and `show` from `src/core/validate/typing.ts`; `Program` and `checkProject` from `src/core/frontend.ts`.
+
+**Revert checks:** BP-R03: `09755da3`, `src/core/types.ts`, H. BP-O38: `09755da3`, `src/core/types.ts`, H. BP-O39: `cb0e63c5`, `src/core/types.ts`, H. BP-N46: `51c5f8e7`, `src/core/types.ts`, R. BP-N59: `26eed33f`, `src/core/validate/typing.ts`, R. BP-N49: `26eed33f`, `src/core/check_expr.ts`, R.
+
+**Depends on:** none
+
+**Turn budget:** 60
+
+## BP2-02: Program transforms, lossless lexing, and lossless parsing
+
+**Rows:** IV-F01, BP-N39, BP-N40, BP-N41, IV-F02, IV-F04, IV-F06, IV-F09, IV-F10
+
+**Laws:**
+
+- BP2-02.L1 (IV-F01, BP-N39, BP-N40, BP-N41): For each generated string, each token-edited program, and each prefix of a generated source (also a prefix that ends inside a comment or a string), `lex` does not throw, the concatenation of trivia and token texts equals the input, and the last token ends at the input length.
+- BP2-02.L2 (IV-F02, IV-F04): For each generated and token-edited program, also a broken one, the printed syntax tree equals the input, and each node span lies inside its parent span and starts at or after the end of its previous sibling.
+- BP2-02.L3 (IV-F06): Two parses of one generated program, with a parse of another program between them, give equal printed trees, node kinds, and diagnostics.
+- BP2-02.L4 (IV-F09): For each generated string literal body with escapes, surrogates, and control characters, the lexer reports a diagnostic exactly when `JSON.parse` of the quoted text throws, and otherwise the literal value equals the `JSON.parse` value.
+- BP2-02.L5 (IV-F10): For each generated digit and suffix string, the token kind and the diagnostic code equal a literal regular-expression table from `docs/language-rules.md` "Leading zeros".
+
+**Test file:** `tests/syntax_lossless_property_test.ts`
+
+**Generator:** New file `tests/support/eff_program.ts`. Move `tokenize` and `editTokens` out of `tests/acceptance_property_slow_test.ts`. That test keeps seeds 1 to 8 and its literal counts `[689, 1231]` and `[203, 397]`. Add `truncate`, `splice`, `insertTrivia` (a comment or whitespace at a token gap), `insertNewline` (at a token gap), `renameLocal`, `permuteDeclarations`, and random lexer strings. Seed programs come from `exampleFiles` in `tests/helpers.ts` and from `generateProject` in `tests/support/generate.ts`.
+
+**Entry points:** `lex`, `Program` from `src/core/frontend.ts`; the parser and the tree printer from `src/core/parse.ts` and `src/core/syntax.ts`.
+
+**Revert checks:** BP-N39, BP-N40, BP-N41: `76d63bfe`, `src/core/lex.ts`, R.
+
+**Depends on:** none
+
+**Turn budget:** 55
+
+## BP2-03: Random values, diagnostics, and ordered sets
+
+**Rows:** IV-F15, IV-H22, IV-H23, IV-H24, IV-H70, IV-H72, IV-H73, IV-B19, IV-B20, IV-F37
+
+**Laws:**
+
+- BP2-03.L1 (IV-F15, IV-H22): For each generated diagnostic list with repeats, `normalizeDiagnostics` returns a sorted list with no duplicates and the same set as the input, and a second call returns the same list.
+- BP2-03.L2 (IV-H23): For each pair of generated diagnostic multisets, `diagnosticDelta` gives `added` and `removed` equal to the two multiset differences.
+- BP2-03.L3 (IV-H24): For each generated text, set of non-overlapping edits, and diagnostics outside the edits, `diagnosticDelta` of the shifted diagnostics is empty.
+- BP2-03.L4 (IV-H70): For each generated diagnostic list and each shuffle of it, `formatDiagnostics` prints the same lines.
+- BP2-03.L5 (IV-H72, IV-H73): For each generated string list with astral and mixed-case text, `sortedUnique` returns the `new Set` contents in `compareText` order, and `compareText` is antisymmetric, transitive, and equal to code-unit order.
+- BP2-03.L6 (IV-B19, IV-B20): For each generated string list, the set functions of `src/core/validate/sets.ts` equal a `Set` oracle, union is commutative, associative, and idempotent, and the set-key checks of `src/core/serialize.ts` and `src/core/validate/serialization.ts` agree.
+- BP2-03.L7 (IV-F37): For each generated list of effect sets, `combine` and `sortedUnion` are commutative, associative, and idempotent, and `without` removes exactly the named items.
+
+**Test file:** `tests/ordered_sets_property_test.ts`
+
+**Generator:** New file `tests/support/random_values.ts`: strings with astral, surrogate, control, and mixed-case characters; string lists with repeats; diagnostic records; JSON values with nested keys; byte arrays; safe integers with a bias toward powers of two and both signs; random digraphs as adjacency lists; and `shuffle`.
+
+**Entry points:** `normalizeDiagnostics`, `compareText`, `makeDiagnostic` from `src/core/frontend.ts`; `diagnosticDelta` from `src/core/diagnostic_delta.ts`; `sortedUnique` from `src/core/util.ts` and `src/core/validate/sets.ts`; `combine`, `sortedUnion`, `without` from `src/core/effect_set.ts`; `checkSerialization` from `src/core/validate/serialization.ts`; `formatDiagnostics` from `src/cli/format.ts`.
+
+**Revert checks:** none (IV rows only).
+
+**Depends on:** none
+
+**Turn budget:** 50
+
+## BP2-04: Predicate generator and predicate algebra
+
+**Rows:** IV-F40, IV-F41, IV-F44, IV-F45, IV-F46, IV-F47
+
+**Laws:**
+
+- BP2-04.L1 (IV-F40): For each generated decimal string with signs, leading zeros, and invalid text, the decimal reader of `src/core/predicates.ts` returns the `BigInt` value exactly when a literal regular expression accepts the string, and an error otherwise.
+- BP2-04.L2 (IV-F41): For each generated predicate p, a second normalization does not change the normal form, and `not(not(p))` has the truth table of p on the domain -3 to 3.
+- BP2-04.L3 (IV-F44, IV-F47): For each generated term, offset, operator, linear form, and scale, evaluation on the bounded domain and on a random assignment equals direct integer arithmetic.
+- BP2-04.L4 (IV-F45): For each generated predicate pair and budgets in increasing order, a status that is proved or refuted at one budget stays the same at each larger budget.
+- BP2-04.L5 (IV-F46): For each generated integer predicate source text, the predicate from `src/core/predicate_source.ts` has the truth table of a JavaScript evaluation of the same text on the domain.
+
+**Test file:** `tests/predicate_algebra_property_test.ts`
+
+**Generator:** New file `tests/support/predicate_gen.ts`. Move `generate(random, depth)`, `evaluate`, `truthTable`, and the domain out of `tests/predicates_property_test.ts`, which keeps its seeds and counts. Add decimal strings, linear forms, and a printer of `.eff` predicate source text.
+
+**Entry points:** `src/core/predicates.ts`, `src/core/linear.ts`, `src/core/predicate_source.ts`.
+
+**Revert checks:** none (IV rows only).
+
+**Depends on:** none
+
+**Turn budget:** 45
+
+## BP2-05: File-tree generator, the file system double, and core paths
+
+**Rows:** IV-H68, IV-H16, IV-H17, IV-H18, IV-H19, IV-H20, BP-N12
+
+**Laws:**
+
+- BP2-05.L1 (IV-H68): For each generated file operation sequence, the link-aware memory file system of `tests/support/file_trees.ts` and the Deno file system in a temporary directory give equal results for each operation.
+- BP2-05.L2 (IV-H17): For each generated path with `.`, `..`, empty, and plain segments, `normalize(normalize(p))` equals `normalize(p)`.
+- BP2-05.L3 (IV-H18): For each generated module name n and each index i, `moduleNameOf(modulePathsOf(n)[i])` equals n.
+- BP2-05.L4 (IV-H19, BP-N12): For each generated first line, `generatedSourceOf` returns a source exactly when `^// Generated from (.+\.effi?) by the Effektive compiler\. Do not edit\.$` matches and the source has no `\r`, ` `, or ` `, and `generatedSourceOf(generatedHeader(s))` equals each such source s.
+- BP2-05.L5 (IV-H20, IV-H16): For each generated pair of root-relative paths, the specifier from `normalizeRelative` resolves back to the target, and each generated specifier with `..`, `.`, and empty segments gives a diagnostic or a path inside the root.
+
+**Test file:** `tests/paths_property_test.ts`
+
+**Generator:** New file `tests/support/file_trees.ts`: path segments and paths for both separators, module names, import graphs (chains, cycles, and DAGs) from the digraphs of `tests/support/random_values.ts`, written as project file maps, link layouts, and a `HostFs` wrapper over `memoryFs` that adds directory links and failing paths. L1 validates this double before later batches use it.
+
+**Entry points:** `generatedHeader`, `generatedSourceOf`, `modulePathsOf`, `joinPath`, `Program` from `src/core/frontend.ts`; `normalize`, `moduleNameOf`, `normalizeRelative` from `src/core/paths.ts`; `memoryFs` from `src/host/memory_io.ts`.
+
+**Revert checks:** BP-N12: `1c14fba4`, `src/core/paths.ts`, R.
+
+**Depends on:** BP2-03
+
+**Turn budget:** 55
+
+## BP2-06: Revision-sequence generator and fresh-build equality
+
+**Rows:** BP-R13, BP-O05, BP-A49, BP-O43, BP-N34, IV-H05, IV-H06, IV-H09, IV-H10, IV-F30, IV-F58
+
+**Laws:**
+
+- BP2-06.L1 (BP-R13, BP-O05, BP-A49, BP-O43, BP-N34, IV-H05, IV-H06, IV-H09, IV-H10): For each generated revision sequence over the new edit kinds, each revision gives the same sorted diagnostic text, `moduleNames()`, and `serializeModule` text of each lowered module as a fresh `Program` on the same files.
+- BP2-06.L2 (IV-F30): For each generated sequence of fork and define operations on a type table, a replay of each fork on a fresh table gives equal `aliasOf` and `typeToIr` results.
+- BP2-06.L3 (IV-F58): For each generated module, inserted comments and whitespace and body edits that keep the contract do not change the interface hash, and two `stripSpans` calls give the same result as one.
+
+**Test file:** `tests/revision_sequence_property_test.ts`
+
+**Generator:** New file `tests/support/revisions.ts`. It starts from `generateProject` output, unchanged, with a declaration count that gives at least two feature modules; the executor confirms the count with `countDeclarations`. The new edit kinds are: record unions of aliases that are created in different orders; import edges that are added and removed, with cycles; refinement proofs near the limit; host declaration reorders; declaration moves; module add, remove, and re-add; delta updates against full-set updates; and a break and a fix of `effektive.json`. Reuse `applyBodyEdit`, `applyInterfaceEdit`, `applyModeFlipEdit`, and `applyAliasEdit` from `tests/support/generate.ts`, and `insertTrivia` from `tests/support/eff_program.ts`. `tests/incremental_property_test.ts` stays unchanged.
+
+**Entry points:** `Program`, `revisionDelta`, `serializeModule` from `src/core/frontend.ts`; `TypeTable` from `src/core/types.ts`; the hash and `stripSpans` from `src/core/interface.ts`.
+
+**Revert checks:** BP-R13: `d3a1633b`, `src/core/types.ts`, H. BP-O05: `d3a1633b`, `src/core/types.ts`, H. BP-A49: `be875ae4`, `src/core/project.ts` (also `src/core/check_project.ts` and `src/core/db.ts`), R. BP-O43: `b5916df8`, `src/core/check_project.ts`, H. BP-N34: `d264c866`, `src/core/db.ts`, H.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 60
+
+## BP2-07: LSP message generator and JSON-RPC framing
+
+**Rows:** BP-B02, BP-B03, IV-H45, IV-H46, IV-H47, IV-H48, IV-H49, IV-H50
+
+**Laws:**
+
+- BP2-07.L1 (BP-B03, IV-H45, IV-H46): For each generated frame stream with non-ASCII JSON bodies, split at random byte offsets into a reused chunk buffer, `FrameDecoder` yields the same messages as one decode of the whole input, and each message equals the input of `encodeMessage`.
+- BP2-07.L2 (BP-B02, IV-H47): For each generated stream with junk bytes or a duplicated length header at a random place, the decoder reports one bad-header error for each bad frame and then yields every later valid frame.
+- BP2-07.L3 (IV-H48): For each generated sequence of random byte chunks, the decoder does not throw, and its retained byte count stays at or below the decoder limit.
+- BP2-07.L4 (IV-H49): For each generated JSON value, `classifyMessage` returns exactly one tag, and the tag equals a literal model of the JSON-RPC 2.0 shapes: request, notification, response, or invalid.
+- BP2-07.L5 (IV-H50): For each generated mutation of valid params (type swaps, missing fields, extra fields), each `narrow*Params` function returns a value and does not throw.
+
+**Test file:** `tests/jsonrpc_property_test.ts`
+
+**Generator:** New file `tests/support/lsp_messages.ts`: JSON-RPC messages with non-ASCII strings, frames, junk, duplicate headers, chunkings, param mutations, and event sequences (open, change, close, watched-file events, and requests) over a document model. Reuse `frameOf`, `request`, `notification`, `didOpen`, `didChangeFull`, `didClose`, and `watched` from `tests/lsp_helpers.ts`.
+
+**Entry points:** `FrameDecoder`, `encodeMessage`, `classifyMessage` from `src/lsp/jsonrpc.ts`; `narrowInitializeParams`, `narrowEditorPositionParams`, `narrowReferencesParams`, `narrowRenameParams` from `src/lsp/protocol.ts`.
+
+**Revert checks:** BP-B02, BP-B03: `330671ba`, `src/lsp/jsonrpc.ts`, R.
+
+**Depends on:** BP2-03
+
+**Turn budget:** 50
+
+## BP2-08: Type table structure laws
+
+**Rows:** IV-F18, IV-F20, IV-F21, IV-F33, IV-F19, BP-A54, IV-F22, IV-B14, IV-F23, IV-F29, BP-A63
+
+**Laws:**
+
+- BP2-08.L1 (IV-F18, IV-F20, IV-F21, IV-F33): For each generated type description, two builds with permuted field lists, permuted union members, and repeated members give the same type ref and node lists, and the pattern domain of a union subject from `src/core/patterns.ts` does not change.
+- BP2-08.L2 (IV-F19, BP-A54): For each generated type built in two tables after different unrelated interning, `canonicalJson(typeToIr(t))` and `showType(t)` are equal, and for each deep pair `fits` gives the same answer with a fresh memo and with a memo that earlier generated queries warmed.
+- BP2-08.L3 (IV-F22, IV-B14, IV-F23): For each generated type with schema, function, and deferred nodes, an IR round trip into a fresh table gives equal canonical IR, the referenced ids equal the ids that an independent recursive reader of `named` nodes finds, and the two ref sets of `src/core/type_kinds.ts` are equal.
+- BP2-08.L4 (IV-F29, BP-A63): For each generated type, `dataOnly` equals the recursive rule over `childTypes`, and for each alias chain with cycles and opaque ends `unfold` terminates, stops at the opaque type, and `dataOnly` rejects it.
+
+**Test file:** `tests/type_table_property_test.ts`
+
+**Generator:** `tests/support/type_gen.ts`, plus a permutation and duplication of type descriptions in that file.
+
+**Entry points:** `TypeTable` from `src/core/types.ts`; `src/core/type_ir.ts`, `src/core/type_kinds.ts`, `src/core/patterns.ts`, `src/core/referenced_ids.ts`; `fits`, `unfold`, and `dataOnly` from `src/core/validate/typing.ts`; `canonicalJson` from `src/core/content_id.ts`; `showType` from `src/core/type_show.ts`.
+
+**Revert checks:** BP-A54: `be875ae4`, `src/core/types.ts`, R. BP-A63: `be875ae4`, `src/core/validate/typing.ts`, R.
+
+**Depends on:** BP2-01
+
+**Turn budget:** 55
+
+## BP2-09: Type depth, type printing, and ids
+
+**Rows:** IV-F31, BP-O27, IV-B18, BP-N68, BP-N69, BP-N21, BP-N22, BP-N29, IV-F17
+
+**Laws:**
+
+- BP2-09.L1 (IV-F31, BP-O27, IV-B18): For each wrapped form and each depth d from a literal table between 1 and 2100, the type height equals d, the checker reports `declaration/012` exactly when d is above the declared limit and never `type-mismatch/003`, the validator reports its depth diagnostic exactly when d is above `MAX_DEPTH`, and neither throws.
+- BP2-09.L2 (BP-N68, BP-N69): For each generated nested pair with depth 2 to 40, the checker and the validator give the same `fits` answer, and the seed table finishes inside the one-second limit; the revert check measures the time without the memo.
+- BP2-09.L3 (BP-N21, BP-N22, BP-N29): For each generated set of named types with colliding short names, each printed list qualifies each colliding id, and `showType` and `effectText` print the short source name for each reserved identity.
+- BP2-09.L4 (IV-F17): For each generated module, service, and method name with `#`, `.`, `/`, and `:`, each id from `src/core/ids.ts` gives back its parts through `moduleOfId`, `nameOfId`, and `serviceOfCapability`, and each arbitrary malformed string gives the undefined result.
+
+**Test file:** `tests/type_depth_property_test.ts`
+
+**Generator:** `tests/support/type_gen.ts`, plus depth chains of each wrapped form.
+
+**Entry points:** `TypeTable` from `src/core/types.ts`; `showType`, `effectText` from `src/core/type_show.ts`; `src/core/ids.ts`; `Program` from `src/core/frontend.ts`; `validateModule` from `src/core/validate/index.ts` with `forgedModule` from `tests/helpers.ts`.
+
+**Revert checks:** BP-O27: `a6db2a36`, `src/core/types.ts`, H. BP-N68: `32bcb64d`, `src/core/types.ts`, R. BP-N69: `32bcb64d`, `src/core/validate/typing.ts`, R. BP-N21: `9174e0cf`, `src/core/type_show.ts`, R. BP-N22: `db02d030`, `src/core/type_show.ts`, R. BP-N29: `af47d134`, `src/core/ids.ts`, H.
+
+**Depends on:** BP2-01
+
+**Turn budget:** 55
+
+## BP2-10: Typed programs: operators, branches, and annotations
+
+**Rows:** BP-R01, BP-N48, IV-F49, IV-F50, IV-F51, BP-O08, BP-O22, BP-A50, BP-A53, BP-A60, BP-B33
+
+**Laws:**
+
+- BP2-10.L1 (BP-R01, BP-N48, IV-F49, IV-F50): For each operator and each generated operand pair over primitive, identity, closed-unit, `Duration`, `Instant`, and refined types, the checker result equals the validator result, both operand orders of a symmetric operator give the same diagnostics, and a closed-unit position never accepts an unnamed `int` in an assignment, argument, operator, or data builtin.
+- BP2-10.L2 (IV-F51): For each generated pair of branch types, a swap of the `if` branches gives the same joined type text and the same diagnostics.
+- BP2-10.L3 (BP-O08, BP-O22, BP-A50, BP-A53): For each generated function type F with borrow flags and each generated arrow, the binding is accepted exactly when the arrow's function type is assignable to F, the result is the same for F inline and through an alias, and inference never changes a written parameter type.
+- BP2-10.L4 (BP-B33): For each generated `attempt` callback parameter type T, the checker accepts the callback exactly when `int` is assignable to T.
+- BP2-10.L5 (BP-A60): For each generated alias chain over an opaque host type used as a `borrow` parameter, the checker and the validator both accept the program.
+
+**Test file:** `tests/typed_programs_property_test.ts`
+
+**Generator:** `typeSource` from `tests/support/type_gen.ts` in one-module program templates in the test file; `insertTrivia` from `tests/support/eff_program.ts`.
+
+**Entry points:** `Program`, `checkProject` from `src/core/frontend.ts`; `validateRevision` from `tests/validate_helpers.ts`.
+
+**Revert checks:** BP-R01: `d3c5cc4b`, `src/core/types.ts`, H. BP-N48: `26eed33f`, `src/core/check_builtins/data.ts`, R. BP-O08: `8a0abf29`, `src/core/check.ts`, H. BP-O22: `f0c93a7`, `src/core/check.ts`, H. BP-A50: `be875ae4`, `src/core/check_expr.ts`, R. BP-A53: `be875ae4`, `src/core/check_declarations.ts`, R. BP-A60: `be875ae4`, `src/core/validate/declaration_checks.ts`, R. BP-B33: `23f16eb3`, `src/core/check_builtins/effect.ts`, R.
+
+**Depends on:** BP2-01, BP2-02
+
+**Turn budget:** 60
+
+## BP2-11: Data shapes: sealed types, unions, aliases, and patterns
+
+**Rows:** BP-N08, BP-B31, BP-B32, BP-O06, BP-A14, BP-A62, BP-R18, BP-N50, BP-O56, IV-F34
+
+**Laws:**
+
+- BP2-11.L1 (BP-N08, BP-B31, BP-B32): For each generated two-module program with a foreign sealed type of record, tuple, array, or union shape, a literal at the sealed type or at a foreign sealed union member reports `sealed/001`, a literal for a local member does not, and a collection builtin from `PRELUDE` with a foreign sealed array argument reports a diagnostic where a plain array passes.
+- BP2-11.L2 (BP-O06): For each generated union of records and each permutation of its members, a record literal at the union gets the same accept or reject result.
+- BP2-11.L3 (BP-A14, BP-A62): For each generated alias chain of length 1 to 5 to an error type or an option type, the checker and the validator reject a record update with the error base and accept a `some` value.
+- BP2-11.L4 (BP-R18, BP-N50, BP-O56): For each generated subject type (int, Duration, literal unions, and alias chains of any depth, also past the validator bound) and each literal pattern, the checker accepts the pattern exactly when the literal fits the subject, and the validator agrees.
+- BP2-11.L5 (IV-F34): For each generated finite subject type (literals, booleans, `Option`, nullable unions, tagged records) and arm list, the exhaustiveness and unreachable-arm diagnostics equal an enumeration of the finite values against the first matching arm.
+
+**Test file:** `tests/data_shapes_property_test.ts`
+
+**Generator:** `tests/support/type_gen.ts` for subject and member types; program templates in the test file.
+
+**Entry points:** `Program`, `checkProject`, `PRELUDE_NAMES` from `src/core/frontend.ts`; `validateRevision` from `tests/validate_helpers.ts`.
+
+**Revert checks:** BP-N08: `e76c32e5`, `src/core/check_expr.ts`, H. BP-B31: `23f16eb3`, `src/core/check_expr.ts`, R. BP-B32: `23f16eb3`, `src/core/check_builtins/collections.ts`, R. BP-O06: `d3a1633b`, `src/core/check_expr.ts`, H. BP-A14: `4b9baec2`, `src/core/check_expr.ts` and `src/core/validate/expr.ts`, R. BP-A62: `be875ae4`, `src/core/validate/expr.ts`, R. BP-R18: `fdadb8da`, `src/core/validate/expr.ts`, H. BP-N50: `26eed33f`, `src/core/check_patterns.ts`, R. BP-O56: `cae9e605`, `src/core/lower.ts`, H.
+
+**Depends on:** BP2-01, BP2-02
+
+**Turn budget:** 60
+
+## BP2-12: Recursive declarations and mode solving
+
+**Rows:** IV-F32, IV-B24, BP-A52, IV-F35, IV-F36, IV-F60
+
+**Laws:**
+
+- BP2-12.L1 (IV-F32, IV-B24, BP-A52): For each generated graph of aliases, records, and tagged groups with `Option`, array, optional-field, and union members, the checker verdict equals the validator verdict and a brute-force cycle search, and a recursive tagged group is accepted exactly when each field type is data-only.
+- BP2-12.L2 (IV-F35): For each generated monotone round function over a random member set, `solveModeGroup` terminates within the round cap, each round result contains the previous one, and the final result is a fixed point.
+- BP2-12.L3 (IV-F36, IV-F60): For each generated recursive group of `.eff` functions and each permutation of its declarations, the solved modes and effect sets are equal, and no exported signature has a pending mode.
+
+**Test file:** `tests/recursion_modes_property_test.ts`
+
+**Generator:** `tests/support/type_gen.ts` for declaration graphs; `permuteDeclarations` from `tests/support/eff_program.ts`.
+
+**Entry points:** `Program` from `src/core/frontend.ts`; `validateRevision` from `tests/validate_helpers.ts`; `solveModeGroup` from `src/core/modes.ts`.
+
+**Revert checks:** BP-A52: `be875ae4`, `src/core/check_declarations.ts`, R.
+
+**Depends on:** BP2-01, BP2-02
+
+**Turn budget:** 50
+
+## BP2-13: Refinement regions and checker-validator agreement
+
+**Rows:** BP-A43, BP-A44, BP-A45, BP-A46, BP-B34, BP-A47, BP-B30, BP-A48, BP-N52, BP-N53, BP-N54, BP-N55, BP-N56, BP-N57, BP-N58, BP-N60, BP-A09, BP-N51
+
+**Laws:**
+
+- BP2-13.L1 (BP-A43, BP-A44, BP-A45, BP-A46, BP-B34): For each generated try/catch/ensure program with a refinement proved in one region (try body, a catch handler, the defect arm, `finally`, or the code after the try), the checker rejects a use in another region that has no proof of its own, and the validator gives the same result.
+- BP2-13.L2 (BP-A47, BP-B30): For each generated refined expected type and each block arm or catch handler result, the checker reports `type-mismatch/003` exactly once when the predicate does not follow from the binding and no diagnostic when it does, and the validator agrees.
+- BP2-13.L3 (BP-A48, BP-N52, BP-N53, BP-N54, BP-N55, BP-N56, BP-N57, BP-N58, BP-N60, BP-A09): For each generated sequence of refinement, release, reassignment, ref, schema, and positional builtin steps, each accepted program lowers to IR that `validateRevision` accepts, and the program without the one proving step is rejected by the checker.
+- BP2-13.L4 (BP-N51): For each generated record field refinement, the shorthand field form and the long field form give the same diagnostics.
+
+**Test file:** `tests/refinement_regions_property_test.ts`
+
+**Generator:** Refinement program templates in the test file; predicates printed by `tests/support/predicate_gen.ts`; `insertTrivia` from `tests/support/eff_program.ts`.
+
+**Entry points:** `Program` from `src/core/frontend.ts`; `validateRevision` from `tests/validate_helpers.ts`.
+
+**Revert checks:** BP-A43, BP-A44, BP-A45, BP-A47: `be875ae4`, `src/core/check_expr.ts`, R. BP-A46: `be875ae4`, `src/core/validate/expr.ts`, R. BP-B34: `23f16eb3`, `src/core/check_expr.ts`, R (the ledger names `src/core/check_refinements.ts`, which `23f16eb3` does not touch). BP-B30: `23f16eb3`, `src/core/check_expr.ts`, R. BP-A48: `be875ae4`, `src/core/validate/refinements.ts`, R. BP-N51, BP-N53, BP-N56: `26eed33f`, `src/core/check_refinements.ts`, R. BP-N52: `26eed33f`, `src/core/validate/refinements.ts`, R. BP-N54: `26eed33f`, `src/core/validate/typing.ts`, R. BP-N55, BP-N58: `26eed33f`, `src/core/validate/families/ref.ts`, R. BP-N57: `26eed33f`, `src/core/validate/expr.ts`, R. BP-N60: `26eed33f`, `src/core/validate/families/schema.ts`, R. BP-A09: `b97d6166`, `src/core/lower.ts`, R.
+
+**Depends on:** BP2-02, BP2-04
+
+**Turn budget:** 60
+
+## BP2-14: Parser recovery, nesting depth, and reserved words
+
+**Rows:** IV-F03, IV-F05, IV-F12, IV-F07, BP-O26, IV-F08, BP-O07, IV-F11, BP-A17, BP-B37
+
+**Laws:**
+
+- BP2-14.L1 (IV-F03, IV-F05, IV-F12): For each token-edited, truncated, and shuffled program in `.eff` and `.effi` mode, the parser returns a tree and diagnostics without a throw, the root `hasProblem` is true exactly when a syntax diagnostic or a `Missing` node exists, and each syntax query on each node returns children in source order without a throw.
+- BP2-14.L2 (IV-F07, BP-O26): For each generated module with one corrupted declaration, the later declaration subtrees equal the original subtrees, and a declaration error after a nesting-limit error is still reported.
+- BP2-14.L3 (IV-F08, BP-O07): For each parenthesis, bracket, type, and chain form with a depth or length from a literal table near 512, the update does not throw, and the diagnostic codes and the node count after the group equal literal expected values for each table row.
+- BP2-14.L4 (IV-F11): For each generated expression tree over binary, unary, pipe, call, and field forms, printing with the needed parentheses and parsing again gives the same tree structure.
+- BP2-14.L5 (BP-A17, BP-B37): For each reserved word in `KEYWORDS` (census), a type position or a pattern name that uses it reports `syntax/007`, and a record label or a record binding label before `:` that uses it parses.
+
+**Test file:** `tests/parser_recovery_property_test.ts`
+
+**Generator:** `tests/support/eff_program.ts`; expression trees in the test file.
+
+**Entry points:** `Program`, `KEYWORDS`, `lex` from `src/core/frontend.ts`; `src/core/parse.ts`; `src/core/syntax_queries.ts`.
+
+**Revert checks:** BP-O26: `c71d41a6`, `src/core/parse.ts`, H. BP-O07: `30b175b0`, `src/core/parse.ts`, H. BP-A17: `4b9baec2`, `src/core/parse.ts`, R. BP-B37: `e5159852`, `src/core/parse.ts`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-15: Layout, trivia, renames, and declaration order
+
+**Rows:** BP-A55, BP-B39, BP-B40, BP-B41, BP-B42, BP-N38, IV-F53, IV-F54, BP-N45, BP-B43
+
+**Laws:**
+
+- BP2-15.L1 (BP-A55, BP-B39, BP-B40, BP-B41, BP-B42): For each generated record literal, constructor pattern, type application, `with` clause, `fails` clause, and module header with service imports after other declarations, a newline at each allowed token gap gives the parse tree shape and checked result of the one-line form, and the same newline at the top level of a type application stays an error.
+- BP2-15.L2 (BP-N38): For each generated program, a comment or whitespace between any two tokens does not change the diagnostic codes, the shifted diagnostic spans, or the interface hash.
+- BP2-15.L3 (IV-F53): For each generated program, a rename of each local to a fresh name does not change the diagnostic codes or the interface text.
+- BP2-15.L4 (IV-F54, BP-N45): For each generated module and each permutation of its declarations, the sorted diagnostic codes and messages and the interface hash do not change.
+- BP2-15.L5 (BP-B43): For each generated `using` or `finally` block that declares a name equal to a name in an enclosing or inner scope, `declaration/001` occurs exactly when the two names share a scope.
+
+**Test file:** `tests/layout_invariance_property_test.ts`
+
+**Generator:** `insertNewline`, `insertTrivia`, `renameLocal`, `permuteDeclarations` from `tests/support/eff_program.ts`.
+
+**Entry points:** `Program`, `checkProject` from `src/core/frontend.ts`; the interface hash that a revision exposes from `src/core/interface.ts`.
+
+**Revert checks:** BP-A55: `be875ae4`, `src/core/parse.ts`, R. BP-B39, BP-B40, BP-B41, BP-B42: `e5159852`, `src/core/parse.ts`, R. BP-N38: `899ce2e7`, `src/core/check_declarations.ts`, H. BP-N45: `51c5f8e7`, `src/core/type_lower.ts`, R. BP-B43: `e5159852`, `src/core/resolve.ts`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-16: Checker and editor robustness on edited programs
+
+**Rows:** BP-A56, IV-F62, IV-F16, BP-O44, BP-A58, BP-O23, BP-B36, BP-A28, IV-H39
+
+**Laws:**
+
+- BP2-16.L1 (BP-A56, IV-F62, IV-F16): For each seeded single-token edit, truncation, and splice of a generated project, `Program.update` and `checkProject` return diagnostics without a throw, and each diagnostic span lies within its file text.
+- BP2-16.L2 (BP-O44): For each error-token count n from a literal table up to 200,000, the check returns n diagnostics without a throw.
+- BP2-16.L3 (BP-A58, BP-O23, BP-B36): For each seeded edit that adds one error (an unresolved name argument to a builtin, or an error operand in an arithmetic expression), the diagnostics are exactly that error, with no follow-up `type-mismatch` and no message that contains `<error>`.
+- BP2-16.L4 (BP-A28, IV-H39): For each edited program and each cursor offset, hover, signature help, inlay hints, completion, definition, and references return without a throw, and no answer text contains `<error>`.
+
+**Test file:** `tests/edit_robustness_property_test.ts`
+
+**Generator:** `editTokens`, `truncate`, `splice` from `tests/support/eff_program.ts`; `generateProject` seeds. BP-A56 is partly covered: `tests/acceptance_property_slow_test.ts` already runs each edit in a try block. L1 widens the edit set to truncation and splices.
+
+**Entry points:** `Program`, `checkProject`, `sourceHoverAt`, `signatureHelpAt`, `inlayHintsAt`, `completionsAt`, `definitionAt`, `referencesAt` from `src/core/frontend.ts`.
+
+**Revert checks:** BP-A56: `be875ae4`, `src/core/check_expr.ts` and `src/core/check_builtins/schema.ts`, R. BP-O44: `7c180741`, `src/core/analyze.ts` (also `src/core/check_project.ts` and `src/core/db.ts`), R. BP-A58: `be875ae4`, `src/core/check_builtins/data.ts`, `stream.ts`, and `scope.ts`, R. BP-O23: `900b0eda`, `src/core/check_expr.ts`, H (the ledger names `src/core/check_binary.ts`, which `900b0eda` does not touch). BP-B36: `23f16eb3`, the six `src/core/check_builtins/*.ts` files that it touches, R. BP-A28: `ddc2ff05`, `src/core/editor_signature.ts`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-17: Inferred contracts
+
+**Rows:** BP-B15, IV-F69, BP-B16, BP-B17, BP-B18, BP-B19, BP-B20, BP-A16
+
+**Laws:**
+
+- BP2-17.L1 (BP-B15, IV-F69): For each generated accepted program, also with optional record fields that the body reads, the program with the inferred `fails` and `with` clauses and input types written into the source checks with no diagnostic and has an equal interface hash.
+- BP2-17.L2 (BP-B16, BP-B17, BP-B18, BP-B19): For each generated body over a parameter with a record binding, a spread into a typed list or record, a `??`, `try`, or `using` context, or arithmetic over unit and refined types, the inferred contract equals the inferred contract of the plain form, and both forms check alike.
+- BP2-17.L3 (BP-B20): For each generated pair of demand types on one parameter, inference picks the more specific type when one is a subtype of the other, and reports `type-mismatch/014` when neither is.
+- BP2-17.L4 (BP-A16): For each generated binding annotation with a `fails` and `with` set, an arrow that omits both clauses and whose body stays within that set is accepted.
+
+**Test file:** `tests/inferred_contracts_property_test.ts`
+
+**Generator:** Contract program templates in the test file; `typeSource` from `tests/support/type_gen.ts` for BP-B20 is optional, and the test may use a literal type table instead.
+
+**Entry points:** `Program`, `inlayHintsAt`, `failsClauseActionsAt`, `applySourceEdits` from `src/core/frontend.ts`.
+
+**Revert checks:** BP-B15: `e416cc1c`, `src/core/infer_contracts.ts`, R. BP-B16, BP-B17, BP-B18, BP-B19, BP-B20: `e416cc1c`, `src/core/infer_inputs.ts`, R. BP-A16: `4b9baec2`, `src/core/check_declarations.ts`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-18: Input inference across call shapes
+
+**Rows:** BP-N09, BP-N13, BP-N32, BP-N33, IV-F65, IV-F66
+
+**Laws:**
+
+- BP2-18.L1 (BP-N09, BP-N13): For each generated call shape of a function or an error constructor, the pipe form `x |> f(a)` and the call form `f(x, a)` infer the same input types and give the same diagnostics.
+- BP2-18.L2 (BP-N32, BP-N33): For each generated callback, an annotated callback binding, a direct callback parameter, a local arrow, and a local record field infer the same input type.
+- BP2-18.L3 (IV-F65, IV-F66): For each generated callback chain with omitted annotations, a permutation of the declarations gives the same inferred input types and diagnostics, and extra callers in another module do not change the interface hash of the callee.
+
+**Test file:** `tests/input_inference_property_test.ts`
+
+**Generator:** Call-shape templates in the test file; `permuteDeclarations` from `tests/support/eff_program.ts`.
+
+**Entry points:** `Program`, `sourceHoverAt` from `src/core/frontend.ts`.
+
+**Revert checks:** BP-N09: `ddae077d`, `src/core/infer_inputs.ts`, R. BP-N13: `a8d1e655`, `src/core/infer_inputs.ts`, R. BP-N32: `e5fad976`, `src/core/infer_inputs.ts`, H. BP-N33: `ec35d42f`, `src/core/infer_inputs.ts`, H.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 45
+
+## BP2-19: Requirement provenance and contract origins
+
+**Rows:** BP-B21, BP-B22, BP-B23, BP-B24, BP-N36, IV-F68, BP-A59, BP-B35, IV-F67
+
+**Laws:**
+
+- BP2-19.L1 (BP-B22, BP-B23, BP-B24, BP-N36): For each generated value at a bounded service call, the provenance report depends only on the origin of the value: a local value or a callback result in a collection, stream, ref, or repeat builtin is reported, an input-derived or provided value is not, and a wrapper chain or composite does not change the report or the service diagnostics.
+- BP2-19.L2 (BP-B21): For each generated record literal with explicit fields and spreads in any order, the origin of each field selection is the explicit field, and the bound check result equals the result of the program without the spread.
+- BP2-19.L3 (IV-F68): For each generated module whose requirements stay inside its service headers, the program with the headers and the program without them give equal produced requirement sets and equal diagnostics.
+- BP2-19.L4 (BP-A59, BP-B35, IV-F67): For each generated function with a missing failure or capability, each related span of the diagnostic lies on a node that adds the reported entry, the related spans are in source order, and for a builtin call with a closure argument the origin is the call node.
+
+**Test file:** `tests/provenance_property_test.ts`
+
+**Generator:** Provenance program templates in the test file.
+
+**Entry points:** `Program`, `checkProject` from `src/core/frontend.ts`.
+
+**Revert checks:** BP-B21, BP-B22, BP-B23, BP-B24: `3835b215`, `src/core/requirement_provenance.ts`, R. BP-N36: `ce537ec5`, `src/core/check_project.ts`, H. BP-A59: `be875ae4`, `src/core/contract_origins.ts`, R. BP-B35: `23f16eb3`, `src/core/contract_origins.ts`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-20: Services: stages, layers, and the architecture matrix
+
+**Rows:** BP-R12, BP-O12, BP-O35, BP-A03, BP-A04, BP-A05, BP-A01, BP-A02, IV-H74
+
+**Laws:**
+
+- BP2-20.L1 (BP-R12, BP-O12, BP-O35): For each stage builtin in `PRELUDE` (census) and each generated effectful left value, `x |> s(a)` and `s(x, a)` lower to IR with equal effect sets, and each accepted stage program passes `validateRevision`.
+- BP2-20.L2 (BP-A03, BP-A04, BP-A05): For each generated module, a preceding `layer(...)` call does not change the checker result of a later expression, a `layer` for a service with a `borrow` parameter is rejected by the checker and the validator, and an accepted `layer` program has no `Scope` requirement and validates.
+- BP2-20.L3 (BP-A01, BP-A02, IV-H74): For each generated accepted program with services, two values that share a mutable capability with different access severities are coupled unless one access set is a strict subset of the other, a pair where one value calls the other transitively is never coupled, and two renders and a shuffled module order give the same matrix text.
+
+**Test file:** `tests/services_property_test.ts`
+
+**Generator:** Service program templates in the test file; `permuteDeclarations` from `tests/support/eff_program.ts`.
+
+**Entry points:** `Program`, `serializeModule`, `analyzeArchitectureMatrix`, `formatArchitectureMatrix`, `PRELUDE_NAMES` from `src/core/frontend.ts`; `validateRevision` from `tests/validate_helpers.ts`.
+
+**Revert checks:** BP-R12, BP-O12: `ee77782d`, `src/core/lower.ts`, H. BP-O35: commit unknown, `src/core/lower.ts`, H. BP-A03: `b97d6166`, `src/core/check_expr.ts`, R. BP-A04, BP-A05: `b97d6166`, `src/core/check_builtins/layer.ts` and `src/core/validate/families/layer.ts`, R. BP-A01, BP-A02: `b97d6166`, `src/core/architecture_matrix.ts`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-21: Builtin callbacks and sinks
+
+**Rows:** BP-A08, BP-A57, BP-A51, BP-N11, BP-R05
+
+**Laws:**
+
+- BP2-21.L1 (BP-A08, BP-A57): For each generated `retry` with option callbacks that fail, need services, or call a service method, the program is accepted exactly when each called method is readonly or idempotent, and the result effects include each callback failure and requirement.
+- BP2-21.L2 (BP-A51): For each generated `all` over an array, tuple, or record, also an empty one, the result is effect-only, and the checker, the lowering, and the validator agree.
+- BP2-21.L3 (BP-N11): For each generated scoped handle in a record, the long field form and the shorthand field form give the same escape diagnostic.
+- BP2-21.L4 (BP-R05): For each of the four stream builtins and each generated sink argument built from parentheses, blocks, `if`, and `match` over `takeSink` calls and named sinks, the program checks with no diagnostic.
+
+**Test file:** `tests/builtin_callbacks_property_test.ts`
+
+**Generator:** Builtin call templates in the test file.
+
+**Entry points:** `Program` from `src/core/frontend.ts`; `validateRevision` from `tests/validate_helpers.ts`.
+
+**Revert checks:** BP-A08: `b97d6166`, `src/core/check_builtins/effect.ts`, R. BP-A57: `be875ae4`, `src/core/check_builtins/effect.ts`, R. BP-A51: `be875ae4`, `src/core/check_builtins/collections.ts`, R. BP-N11: `d866db43`, `src/core/check_builtins/scope.ts`, R. BP-R05: `730977c9`, `src/core/check_expr.ts`, H.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 45
+
+## BP2-22: Editor hints and contract actions
+
+**Rows:** BP-R07, BP-N31, IV-H33, BP-A27, BP-N30, IV-H29, IV-H32, IV-H30, IV-H31
+
+**Laws:**
+
+- BP2-22.L1 (BP-R07, BP-N31, IV-H33): For each generated program with injected unknown names or other diagnostics, inlay hints and contract or fails actions occur only in functions whose span holds no project diagnostic.
+- BP2-22.L2 (BP-A27, BP-N30, IV-H29, IV-H32): For each generated function with a missing or incomplete `fails` or `with` clause and generated whitespace before `=>`, each offered action gives text that parses and checks without the missing-clause diagnostic, and the clause failure set equals the inferred set.
+- BP2-22.L3 (IV-H30, IV-H31): After the actions apply, a second query offers no action, and the CLI fix loop on a generated multi-module program with closed callers ends and a second run changes no file.
+
+**Test file:** `tests/editor_actions_property_test.ts`
+
+**Generator:** Function templates in the test file; `insertTrivia` from `tests/support/eff_program.ts`.
+
+**Entry points:** `Program`, `inlayHintsAt`, `contractActionsAt`, `failsClauseActionsAt`, `applySourceEdits` from `src/core/frontend.ts`; `main` from `src/cli/main.ts` with `memoryIo` from `src/host/memory_io.ts`.
+
+**Revert checks:** BP-R07, BP-N31: `857ed211`, `src/core/editor_hints.ts`, R. BP-A27: `ddc2ff05`, `src/core/editor_actions.ts`, R. BP-N30: `f522d57f`, `src/core/editor_actions.ts`, H.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-23: Rename and the editor index
+
+**Rows:** IV-H25, IV-H26, IV-H27, IV-H28, IV-H34, IV-H35
+
+**Laws:**
+
+- BP2-23.L1 (IV-H25): For each generated text and set of non-overlapping edits, `applySourceEdits` gives the same result for each order of the edits.
+- BP2-23.L2 (IV-H26, IV-H27, IV-H28): For each generated program, occurrence, and fresh legal name, the `renameAt` edits give a program with no new diagnostic, with lowered IR equal to the original up to the name, and a rename back gives the original text.
+- BP2-23.L3 (IV-H34, IV-H35): For each generated program and each path, `byPath` is sorted by offset with spans inside the file, and each occurrence of the reference index is in the definition index and back.
+
+**Test file:** `tests/rename_property_test.ts`
+
+**Generator:** `tests/support/eff_program.ts` and `generateProject` seeds.
+
+**Entry points:** `applySourceEdits`, `renameAt`, `prepareRenameAt`, `occurrenceAt`, `referencesAt`, `definitionAt`, `serializeModule` from `src/core/frontend.ts`; `byPath` from `src/core/editor_index.ts`.
+
+**Revert checks:** none (IV rows only).
+
+**Depends on:** BP2-02
+
+**Turn budget:** 45
+
+## BP2-24: Semantic tokens and completion
+
+**Rows:** IV-H36, IV-H37, BP-A23, BP-B01, IV-H38, BP-B13, BP-B14, BP-A18, BP-A34
+
+**Laws:**
+
+- BP2-24.L1 (IV-H36, IV-H37, BP-A23, BP-B01): For each generated program with random token deletions and LF, CR, and CRLF line ends, `semanticClassifications` is sorted with no overlap, and the LSP encoding decodes to the same tokens, each range in one line and covering exactly the non-break characters of its span.
+- BP2-24.L2 (IV-H38, BP-B13, BP-B14): For each generated program and cursor offset, the completion list is sorted, unique, and filtered by the prefix, empty in trivia and inside a string token (strictly inside a closed string, or at the end of an unterminated one), and has no field names after the `:` of a record binding.
+- BP2-24.L3 (BP-A18, BP-A34): For each token kind (census), the editor class equals the class of `playground/src/highlight.ts`, and for each name in `BUILTIN_TYPE_NAMES` (census) the builtin-types rule of `editors/vscode/syntaxes/effektive.tmLanguage.json` matches the name.
+
+**Test file:** `tests/semantic_tokens_property_test.ts`
+
+**Generator:** `editTokens` from `tests/support/eff_program.ts`, with line-end rewriting in the test file.
+
+**Entry points:** `semanticClassifications`, `completionsAt`, `TokenKind`, `BUILTIN_TYPE_NAMES` from `src/core/frontend.ts`; the semantic token encoder of `src/lsp/features.ts`; `playground/src/highlight.ts`.
+
+**Revert checks:** BP-A23: `ddc2ff05`, `src/lsp/features.ts`, R. BP-B01: `330671ba`, `src/lsp/features.ts`, R. BP-B13, BP-B14: `330671ba`, `src/core/editor_completion.ts`, R. BP-A18: `4b9baec2`, `src/core/lex.ts`, R. BP-A34: `ddc2ff05`, `editors/vscode/syntaxes/effektive.tmLanguage.json`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 55
+
+## BP2-25: Positions and text offsets
+
+**Rows:** IV-F13, IV-B31, IV-H40, IV-H42, IV-H71, IV-H41, IV-F14, IV-H43, IV-H44
+
+**Laws:**
+
+- BP2-25.L1 (IV-F13, IV-B31, IV-H40, IV-H42, IV-H71): For each generated text with LF, CRLF, CR, astral characters, and surrogate pairs, each offset maps to a position and back to the same offset through `positionOf`, the emit span helpers, the LSP position helpers, and the CLI format helpers, and `lineIndexOf` puts each offset between two line starts.
+- BP2-25.L2 (IV-H41): For each generated text and out-of-range position, the LSP offset is inside the text and does not decrease when the position increases.
+- BP2-25.L3 (IV-F14): For each generated span triple, `compareSpans` is antisymmetric, transitive, and orders by start and then by end.
+- BP2-25.L4 (IV-H43): For each generated text and sequence of content changes, `applyContentChanges` gives the text of an offset-based model.
+- BP2-25.L5 (IV-H44): For each generated absolute path with special characters on the POSIX and Windows platforms, `uriToPath(pathToUri(p))` equals p.
+
+**Test file:** `tests/positions_property_test.ts`
+
+**Generator:** Texts and paths from `tests/support/random_values.ts`.
+
+**Entry points:** `lineStarts`, `lineIndexOf`, `positionOf` from `src/core/frontend.ts`; `offsetOfGenerated` from `src/core/typescript.ts`; `compareSpans` from `src/core/source.ts`; `applyContentChanges`, `uriToPath`, `pathToUri` from `src/lsp/positions.ts`; `src/cli/format.ts`.
+
+**Revert checks:** none (IV rows only).
+
+**Depends on:** BP2-03
+
+**Turn budget:** 45
+
+## BP2-26: Graphs, canonical JSON, and digests
+
+**Rows:** IV-H12, IV-H13, IV-F39, IV-B09, IV-B10, IV-B13
+
+**Laws:**
+
+- BP2-26.L1 (IV-H12, IV-H13): For each generated digraph, `stronglyConnectedComponents` partitions the nodes in reverse topological order of the condensation, two nodes share a component exactly when each reaches the other, and `isCycle` equals a reachability search.
+- BP2-26.L2 (IV-F39): For each generated reference graph and each permutation of its node order, `checkInitialization` reports a cycle exactly when a brute-force reachability test finds one.
+- BP2-26.L3 (IV-B09, IV-B10): For each generated JSON value rebuilt with shuffled keys and extra `undefined` keys, `canonicalJson` gives equal text, both printers parse back to the cleaned input, and the indented text without whitespace outside strings equals the compact text.
+- BP2-26.L4 (IV-B13): For each generated string with a length near 55, 56, or 64 bytes and with non-ASCII text, `sha256Hex` equals the hex of `crypto.subtle.digest("SHA-256")`.
+
+**Test file:** `tests/graphs_digests_property_test.ts`
+
+**Generator:** Digraphs and JSON values from `tests/support/random_values.ts`.
+
+**Entry points:** `sha256Hex` from `src/core/frontend.ts`; `stronglyConnectedComponents`, `isCycle` from `src/core/graph.ts`; `checkInitialization`, `referenceEdges` from `src/core/initialization.ts`; `canonicalJson`, `canonicalJsonIndented` from `src/core/content_id.ts`.
+
+**Revert checks:** none (IV rows only).
+
+**Depends on:** BP2-03
+
+**Turn budget:** 40
+
+## BP2-27: Lowering, serialization, and emit determinism
+
+**Rows:** IV-B01, IV-B11, IV-B05, IV-H76, IV-B06, IV-B12, IV-B07, IV-B08, IV-F61
+
+**Laws:**
+
+- BP2-27.L1 (IV-B01, IV-B11): For each generated accepted program, two lowerings give equal `serializeModule` text, a serialize, parse, and serialize cycle gives equal text, and the parsed value passes `validateModule`.
+- BP2-27.L2 (IV-B05, IV-H76): For each generated program, a fresh emit, a second fresh emit, a warm `TypeScriptOutputs` cache, and a program reached through a revision sequence give equal emitted text.
+- BP2-27.L3 (IV-B06, IV-B12): For each generated program with its builtin calls in a permuted order, the instance ids and the set of helper declarations equal those of the original, and generated function types get equal ids exactly when their canonical texts are equal.
+- BP2-27.L4 (IV-B07, IV-B08): For each lowered IR, each set key holds a strictly increasing list, and a shuffled, duplicated, or `NaN` set gives an error with the exact path of that set.
+- BP2-27.L5 (IV-F61): For each generated program, the count of expression nodes equals the count of table facts, and each accepted module lowers.
+
+**Test file:** `tests/emit_determinism_property_test.ts`
+
+**Generator:** `tests/support/eff_program.ts`, `tests/support/revisions.ts`, and `generateProject` seeds.
+
+**Entry points:** `Program`, `lowerModule`, `serializeModule` from `src/core/frontend.ts`; `TypeScriptOutputs` from `src/core/typescript.ts`; `validateModule` from `src/core/validate/index.ts`; `src/core/serialize.ts`; `src/core/tables.ts`.
+
+**Revert checks:** none (IV rows only).
+
+**Depends on:** BP2-02, BP2-06
+
+**Turn budget:** 55
+
+## BP2-28: Validator robustness on forged IR
+
+**Rows:** IV-B15, IV-B16, BP-O29, IV-B17, IV-B21, IV-B43, IV-B22
+
+**Laws:**
+
+- BP2-28.L1 (IV-B15): For each lowered IR of a generated program with one generated annotation mutation, `validateModule` returns a nonempty list.
+- BP2-28.L2 (IV-B16, BP-O29): For each lowered IR with generated deletions, null values, and wrong-kind nodes at random paths, `validateModule` returns an array of diagnostics and does not throw.
+- BP2-28.L3 (IV-B17): For a forged IR with two defects, the result is one list, and the same IR with swapped declarations gives the same sorted list after the path rename.
+- BP2-28.L4 (IV-B21, IV-B43): Each span of each lowered IR lies within the source text, and the failure and requirement unions of each emitted function header equal the IR sets.
+- BP2-28.L5 (IV-B22): For each generated two-module project, validation is clean, and a change of one exported type in the producer only, with the old consumer IR kept, gives a diagnostic.
+
+**Test file:** `tests/validator_robustness_property_test.ts`
+
+**Generator:** IR mutations in the test file; `forgedModule` from `tests/helpers.ts`; `generateProject` seeds.
+
+**Entry points:** `validateModule` from `src/core/validate/index.ts`; `validateProject` from `src/core/validate_project.ts`; `Program`, `lowerModule` from `src/core/frontend.ts`; `TypeScriptOutputs` from `src/core/typescript.ts`.
+
+**Revert checks:** BP-O29: `fa0757b2`, `src/core/validate/index.ts`, H (the ledger names `src/core/validate/report.ts`, which `fa0757b2` does not touch).
+
+**Depends on:** BP2-02
+
+**Turn budget:** 50
+
+## BP2-29: Span tables, source maps, and tool output
+
+**Rows:** IV-B29, IV-B30, BP-N42, IV-B32, BP-N26, BP-N27, IV-B33, IV-B34, BP-N44, BP-N76
+
+**Laws:**
+
+- BP2-29.L1 (IV-B29, IV-B30, BP-N42): For each generated program and nesting depth, `buildSpanTable` equals a brute-force containment search, `recordAtOffset` at each offset equals a linear scan for the shortest containing record, and no lookup throws.
+- BP2-29.L2 (IV-B32, BP-N26, BP-N27): For each generated safe integer with a bias toward powers of two and both signs, `decodeVlqList(encodeVlq(n))` gives `[n]`, an overlong input gives a tagged error, and each generated delta sequence gives safe accumulated positions or a tagged error.
+- BP2-29.L3 (IV-B33, IV-B34): For each generated program, the decoded source map at each generated offset equals `mapOffset`, and the decoded segments have the three properties that `src/core/emit/sourcemap.ts:11` states.
+- BP2-29.L4 (BP-N44, BP-N76): For each generated `deno check` output from a literal line grammar, `parseDenoCheck` gives the records of a regular-expression model.
+
+**Test file:** `tests/source_maps_property_test.ts`
+
+**Generator:** Integers from `tests/support/random_values.ts`; programs from `tests/support/eff_program.ts`; tool output lines in the test file.
+
+**Entry points:** `buildSpanTable`, `recordAtOffset`, `mapOffset`, `encodeVlq`, `buildSourceMap`, `parseDenoCheck`, `TypeScriptOutputs` from `src/core/typescript.ts`; `decodeVlqList`, `decodeMappings` from `tests/support/source_map_decoder.ts`.
+
+**Revert checks:** BP-N42: `76d63bfe`, `src/core/emit/spans.ts`, R. BP-N26: `a1e3ac13`, `src/core/emit/sourcemap.ts`, H. BP-N27: `c0f0b414`, `src/core/emit/sourcemap.ts`, H. BP-N44: `76d63bfe`, `src/core/emit/tsc.ts`, R. BP-N76: `b1948185`, `src/core/emit/tsc.ts`, R.
+
+**Depends on:** BP2-02, BP2-03
+
+**Turn budget:** 50
+
+## BP2-30: Emitted runtime helpers
+
+**Rows:** BP-B28, BP-B29, IV-B36, IV-B40, IV-F52, IV-B37, IV-B38, BP-N70, BP-O50
+
+**Laws:**
+
+- BP2-30.L1 (BP-B28, BP-B29, IV-B36, IV-B40, IV-F52): For each generated `int` and `Duration` operand pair near the safe limits, the emitted arithmetic, division, remainder, and rounding results equal a `BigInt` model (truncated division, rounding as `sign * floor(abs + 0.5)`), a zero divisor throws "division by zero", an out-of-range result throws, and no result is `-0`.
+- BP2-30.L2 (IV-B37, IV-B38, BP-N70): For each generated array with `null` elements, `NaN` values, and `string` keys, and each index (also negative and non-integer), the emitted index helper follows the rule at `src/core/emit/helper_declarations.ts:64`, the sort is ordered and stable, and a recording key function runs once for each element.
+- BP2-30.L3 (BP-O50): For each generated host data value, the checked boundary accepts exactly the values that `Schema.is` accepts, and throws a `TypeError` that names the method for the rest.
+
+**Test file:** `tests/runtime_helpers_property_slow_test.ts`
+
+**Generator:** Numbers and arrays from `tests/support/random_values.ts`. One program and one subprocess for each seed, with `buildMain` from `tests/emit_slow_helpers.ts` and `runScript` from `tests/process_helpers.ts`, as in `tests/sort_property_slow_test.ts`.
+
+**Entry points:** The compiler through `buildMain`; the emitted helpers run in the subprocess.
+
+**Revert checks:** BP-B28: `b5a4ddfa`, `src/core/emit/expr.ts`, R. BP-B29: `b5a4ddfa`, `src/core/emit/helper_declarations.ts`, R. BP-N70: `32bcb64d`, `src/core/emit/helper_declarations.ts`, R. BP-O50: `29fc5141`, `src/core/emit/decls.ts`, `emit.ts`, `scope.ts`, and `types.ts`, H (the ledger names `src/core/emit/helper_declarations.ts`, which `29fc5141` does not touch).
+
+**Depends on:** BP2-03
+
+**Turn budget:** 55
+
+## BP2-31: Emitted record fields and host payloads
+
+**Rows:** BP-R08, BP-O02, BP-O03, BP-B27, BP-A12, BP-A40
+
+**Laws:**
+
+- BP2-31.L1 (BP-R08, BP-O02, BP-O03, BP-B27): For each generated record type with field names from `Object.prototype` and the inherited-property set, emitted construction, read, update, schema roundtrip, and checked entry keep each own field and its presence, accept exactly the inputs of the declared type, and never read an undeclared or accessor property of a host value.
+- BP2-31.L2 (BP-A12): For each generated union of records and tagged data, the emitted `$fields` adapter selects the declared branch for each generated member value.
+- BP2-31.L3 (BP-A40): For each generated host provider result type that mixes tagged data with time values, the emitted module checks the payload and rejects a generated wrong value at run time.
+
+**Test file:** `tests/emitted_fields_property_slow_test.ts`
+
+**Generator:** Field names and values from `tests/support/random_values.ts`; host provider files in the form of `store-live.ts` from `tests/support/generate.ts`.
+
+**Entry points:** `compileStrictTarget` from `tests/target_helpers.ts`.
+
+**Revert checks:** BP-R08: `ebfee1fa`, `src/core/emit/fields.ts`, H. BP-O02: `ebfee1fa`, `src/core/emit/decls.ts`, H. BP-O03: commit unknown, `src/core/emit/fields.ts`, H. BP-B27: `b5a4ddfa`, `src/core/emit/decls.ts`, R. BP-A12: `b97d6166`, `src/core/emit/fields.ts`, R. BP-A40: `75616e46`, `src/core/emit/decls.ts`, R.
+
+**Depends on:** BP2-03
+
+**Turn budget:** 50
+
+## BP2-32: Run-time semantics of emitted programs
+
+**Rows:** BP-A10, BP-O40, IV-F48, BP-A41, IV-F64, BP-B26, BP-N02
+
+**Laws:**
+
+- BP2-32.L1 (BP-A10, BP-O40, IV-F48): For each generated refined type (also recursive, and also a record reached through a union) and each generated value, the emitted decoder accepts the value exactly when the predicate holds, and each value that an accepted program returns at a refined type satisfies the predicate.
+- BP2-32.L2 (BP-A41): For each generated nullable union and runtime value, also `undefined`, the emitted coalesce returns the result of the source `match` model.
+- BP2-32.L3 (IV-F64): For each generated program with `fail`, `try`, `catch`, and calls, each `_tag` that a run with random inputs raises is in the inferred failure set.
+- BP2-32.L4 (BP-B26, BP-N02): Through a recording host service, the run trace of each generated fold lists `xs`, then `init`, then `step`, and a factory expression that the source writes once is recorded once.
+
+**Test file:** `tests/runtime_semantics_property_slow_test.ts`
+
+**Generator:** Predicates from `tests/support/predicate_gen.ts`; values from `tests/support/random_values.ts`; program templates in the test file.
+
+**Entry points:** `compileAndRun`, `compileStrictTarget` from `tests/target_helpers.ts`.
+
+**Revert checks:** BP-A10: `b97d6166`, `src/core/emit/decls.ts`, R. BP-O40: `4c8ced84`, `src/core/check_expr.ts`, H. BP-A41: `75616e46`, `src/core/emit/expr.ts`, R. BP-B26: `b5a4ddfa`, `src/core/emit/expr.ts`, R. BP-N02: `bee453a9`, `src/core/emit/expr.ts`, H.
+
+**Depends on:** BP2-02, BP2-03, BP2-04
+
+**Turn budget:** 55
+
+## BP2-33: Strict target: result and callback shapes
+
+**Rows:** BP-R10, BP-O37, BP-A11, BP-A39, BP-N01, BP-N61, BP-O24, IV-B42, BP-A15, BP-B25, BP-N03, BP-N04
+
+**Laws:**
+
+- BP2-33.L1 (BP-R10, BP-O37, BP-A11, BP-A39, BP-N01, BP-N61, BP-O24, IV-B42): For each accepted generated program with a literal result through `match`, a block, `Effect.succeed`, or `Effect.gen`, a try/catch/ensure handler result at an effect or literal type, or a pure function or job at an effect-function slot of a record, update, collection callback, or effect builtin, the emitted project passes one batched strict target check.
+- BP2-33.L2 (BP-A15, BP-B25): Each program of L1 with a match over a union-typed constant, or with a pure or effectful function at a stream or callback position, runs to the value of the source model.
+- BP2-33.L3 (BP-N03, BP-N04): For each builtin operand position (census of `PRELUDE`) and each generated effectful operand, the program passes the strict check and runs to the value of its bind-first form.
+
+**Test file:** `tests/strict_shapes_property_slow_test.ts`
+
+**Generator:** Shape templates in the test file; many programs as modules of one project, so that one `deno check` run covers a seed.
+
+**Entry points:** `compileStrictTarget`, `runStrictTarget` from `tests/target_helpers.ts`; `Program` from `src/core/frontend.ts`; `emitProject` from `src/core/typescript.ts`.
+
+**Revert checks:** BP-R10, BP-O37: `dd4966b9`, `src/core/emit/expr.ts`, H. BP-A11: `b97d6166`, `src/core/emit/expr.ts`, R. BP-A39: `75616e46`, `src/core/emit/expr.ts`, R. BP-N01: `712efa23`, `src/core/emit/expr.ts`, H. BP-N61: `26eed33f`, `src/core/lower.ts`, R. BP-O24: `42664745`, `src/core/emit/expr.ts`, H. BP-A15: `4b9baec2`, `src/core/emit/expr.ts`, R. BP-B25: `b5a4ddfa`, `src/core/emit/expr.ts` and `src/core/emit/families/stream.ts`, R. BP-N03: `840a01d0`, `src/core/emit/families/effect.ts`, R. BP-N04: `ada94f4b`, `src/core/emit/families/effect.ts`, R.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 60
+
+## BP2-34: Strict target: type shapes and names
+
+**Rows:** BP-N06, BP-N07, BP-O36, BP-O15, BP-B38, BP-O25, BP-N23, BP-O21, IV-B47, BP-A42, BP-N05, IV-B41
+
+**Laws:**
+
+- BP2-34.L1 (BP-N06, BP-N07, BP-O36, BP-O15): For each accepted generated program with generated parameter counts and result types, comparisons of literal and constant operands, nested `Option`, tuple, array, and literal-field payloads, and exported declarations that reach other type names, the emitted project passes the strict check, and each type name that an exported declaration reaches is exported.
+- BP2-34.L2 (BP-B38, BP-O25, BP-N23, BP-O21, IV-B47): For each name from literal tables of TypeScript reserved and type-position words, JavaScript globals, generated-name forms such as `$int` and `$p1`, `Effect`, `Math`, and long names, a program that uses the name for a type, binding, or local is rejected with a declaration diagnostic or builds, passes the strict check with no duplicate top-level binding, and runs to the result of the program with a plain name.
+- BP2-34.L3 (BP-A42): For each generated program, the emitted `$fields` helper bodies are pairwise distinct, and the module passes `deno fmt --check` and the strict check.
+- BP2-34.L4 (BP-N05): For each generated file name that `check` accepts, `build --tsc` also passes.
+- BP2-34.L5 (IV-B41): For each generated program, the TypeScript compiler API (`npm:typescript` from `deno.json`) finds no `any` keyword type node in the emitted text.
+
+**Test file:** `tests/strict_names_property_slow_test.ts`
+
+**Generator:** Name tables and shape templates in the test file; the batched check of BP2-33.
+
+**Entry points:** `compileStrictTarget`, `runStrictTarget` from `tests/target_helpers.ts`; `main` from `src/cli/main.ts` for L4.
+
+**Revert checks:** BP-N06: `eb8c9bfa`, `src/core/emit/types.ts`, R. BP-N07: `3d1f53a4`, `src/core/emit/expr.ts`, H. BP-O36: commit unknown, `src/core/emit/expr.ts`, H. BP-O15: `5da2bbfb`, `src/core/emit/decls.ts`, H. BP-B38: `e5159852`, `src/core/resolve.ts`, R. BP-O25: `8e64f9fd`, `src/core/resolve.ts`, H. BP-N23: `cc531c0c`, `src/core/resolve.ts`, H. BP-O21: `7042b15`, `src/core/lower.ts`, H. BP-A42: `75616e46`, `src/core/emit/fields.ts` and `src/core/emit/module_state.ts`, R. BP-N05: `bbfda0c6`, `src/host/deno_io.ts`, R.
+
+**Depends on:** BP2-02, BP2-33
+
+**Turn budget:** 60
+
+## BP2-35: Emitted layout: deno fmt fixed point and locality
+
+**Rows:** BP-R09, BP-O32, BP-O33, BP-O34, BP-N15, BP-N16, BP-N17, BP-N67, IV-B27, BP-R15, IV-B28, IV-B44
+
+**Laws:**
+
+- BP2-35.L1 (BP-R09, BP-O32, BP-O33, BP-O34, BP-N15, BP-N16, BP-N17, BP-N67, IV-B27): For each accepted generated program with identifier lengths 30 to 110 in each syntactic position, long strings, long closure chains in call arguments, long pipeline temporaries, and `$fields` helpers, `deno fmt` in a scratch directory leaves the emitted text unchanged, and the source mappings stay valid.
+- BP2-35.L2 (BP-R15): For each generated program, an added unrelated declaration does not change the emitted text of each earlier declaration.
+- BP2-35.L3 (IV-B28): For each generated document tree rendered at a generated width, each line fits the width unless it holds an unbreakable text, and a tree with no hard line whose total width fits renders on one line.
+- BP2-35.L4 (IV-B44): For each function declaration of a generated program, the one-line header text equals the emitted header with whitespace collapsed.
+
+**Test file:** `tests/emit_layout_property_slow_test.ts` for L1, and `tests/emit_layout_property_test.ts` for L2 to L4.
+
+**Generator:** Identifier and string lengths in the test files; document trees built with `group`, `indent`, `join`, and `fill` from `src/core/emit/doc.ts`.
+
+**Entry points:** `TypeScriptOutputs`, `emitProject` from `src/core/typescript.ts`; `render` from `src/core/emit/doc.ts`.
+
+**Revert checks:** BP-R09: `2e53f66a`, `src/core/emit/fields.ts` and `src/core/emit/decls.ts`, R (the ledger names `src/core/emit/doc.ts`, which `2e53f66a` does not touch). BP-O32: `a691b71f`, `src/core/emit/expr.ts`, H. BP-O33: `d4c9b12`, `src/core/emit/doc.ts`, H. BP-O34: `3ab51c6a`, `src/core/emit/doc.ts`, H. BP-N15: `5a6879c3`, `src/core/emit/expr.ts`, H. BP-N16: `9c9bfed4`, `src/core/emit/expr.ts`, H. BP-N17: commit unknown, `src/core/emit/types.ts`, H. BP-N67: `2e53f66a`, `src/core/emit/fields.ts`, R. BP-R15: `0c7673b1` (probable), `src/core/emit/expr.ts`, H.
+
+**Depends on:** BP2-02
+
+**Turn budget:** 60
+
+## BP2-36: Revision reuse and query counts
+
+**Rows:** IV-H02, IV-H03, IV-H04, IV-H11, IV-H07, IV-H08
+
+**Laws:**
+
+- BP2-36.L1 (IV-H02, IV-H03): For each generated revision sequence, a repeat of each change set gives equal query counts after the repeat, and a body-only edit puts only the edited module in `rechecked`.
+- BP2-36.L2 (IV-H04, IV-H11): For each generated revision pair, each module that is not in `rechecked` keeps the object identity of its result, and `interfaceChanged` equals a direct comparison of the interface hashes.
+- BP2-36.L3 (IV-H07, IV-H08): For each generated configuration pair that differs in one field, the configuration keys differ, and for each generated pair of file maps, `set` and `remove` applied to `known` give `wanted`.
+
+**Test file:** `tests/revision_reuse_property_test.ts`
+
+**Generator:** `tests/support/revisions.ts`.
+
+**Entry points:** `Program`, `Revision`, `revisionDelta`, `diffFiles` from `src/core/frontend.ts`; the key function of `src/core/project_config.ts`.
+
+**Revert checks:** none (IV rows only).
+
+**Depends on:** BP2-06
+
+**Turn budget:** 40
+
+## BP2-37: Host containment and watch paths
+
+**Rows:** BP-N28, BP-N37, BP-A35, BP-O30, BP-N24, BP-A30, IV-H67, BP-A31
+
+**Laws:**
+
+- BP2-37.L1 (BP-N28, BP-N37, BP-A35, BP-O30): For each generated path pair under POSIX and Windows rules, workspace containment, LSP project discovery for a document URI, and `unsafeLocation` equal a segment-wise containment model, and an output location is unsafe exactly when it contains the root or lies inside the root outside `playground/dist`.
+- BP2-37.L2 (BP-N24, BP-O30): For each generated symlink layout in a temporary directory, the playground cleanup never deletes a path inside the repository or its parents, and the output directory is never a link alias of a source directory.
+- BP2-37.L3 (BP-A30, IV-H67): For each generated root and absolute path set with `/` or `\` separators, `relativeWatchPaths` returns the root-relative `/` paths of the model for the workspace and target files under the root.
+- BP2-37.L4 (BP-A31): For each generated project file path, `isTargetPath` and `isWorkspaceInput` are never both true.
+
+**Test file:** `tests/containment_property_test.ts`
+
+**Generator:** Paths and link layouts from `tests/support/file_trees.ts`.
+
+**Entry points:** `containedProjectPath`, `isTargetPath`, `isWorkspaceInput` from `src/host/workspace.ts`; `relativeWatchPaths` from `src/host/deno_io.ts`; `isUnderRoot`, `canonicalUri` from `src/lsp/projects.ts`; `unsafeLocation`, `isUnsafe` from `playground/build.ts`.
+
+**Revert checks:** BP-N28: `52c9a242`, `src/host/workspace.ts`, R. BP-N37: `59a26c59`, `src/lsp/projects.ts`, H. BP-A35: `ddc2ff05`, `playground/build.ts`, R. BP-O30: `73e310a1`, `playground/build.ts`, H. BP-N24: `417e9936`, `playground/build.ts`, R. BP-A30: `ddc2ff05`, `src/host/deno_io.ts`, R. BP-A31: `ddc2ff05`, `src/host/workspace.ts`, R.
+
+**Depends on:** BP2-05
+
+**Turn budget:** 50
+
+## BP2-38: Workspace reading
+
+**Rows:** BP-O09, BP-N73, IV-H65, BP-N14, IV-F55, IV-H64, BP-N25, BP-N35
+
+**Laws:**
+
+- BP2-38.L1 (BP-O09, BP-N73, IV-H65): For each generated tree with directory links and each shuffle of its listings, `readWorkspace` terminates and returns the same map, with each real file under the root once.
+- BP2-38.L2 (BP-N14): For each generated byte sequence, a read of invalid UTF-8 gives the read error, and a valid sequence with a BOM keeps its text.
+- BP2-38.L3 (IV-F55): For each generated file listing order and a second run in a new type table, the check results are equal.
+- BP2-38.L4 (IV-H64, BP-N25, BP-N35): For each generated module name with `..`, links, and absolute parts, no write leaves the project root, and for each generated failure position in an inspection sequence the generated outputs do not change.
+
+**Test file:** `tests/workspace_property_test.ts`
+
+**Generator:** Trees, link layouts, and failing paths from `tests/support/file_trees.ts`; byte sequences from `tests/support/random_values.ts`.
+
+**Entry points:** `readWorkspace`, `realPath`, `containedProjectPath` from `src/host/workspace.ts`; `writeGenerated` from `src/host/outputs.ts`; the Deno file system of `src/host/deno_io.ts` for L2.
+
+**Revert checks:** BP-O09: `f39d15b5`, `src/host/workspace.ts`, H. BP-N73: `b1948185`, `src/host/workspace.ts`, R. BP-N14: `277fe309`, `src/host/deno_io.ts`, R. BP-N25: `a5deeb69`, `src/host/outputs.ts`, H. BP-N35: `c0a5e1a2`, `src/host/workspace.ts`, R.
+
+**Depends on:** BP2-05
+
+**Turn budget:** 50
+
+## BP2-39: Write plans and output ownership
+
+**Rows:** BP-O10, IV-H58, IV-H59, IV-H60, IV-H61, IV-H62, IV-H63, BP-O52
+
+**Laws:**
+
+- BP2-39.L1 (BP-O10, IV-H58, IV-H59): For each generated import graph with errors in a random subset and random held modules, `planWrites` writes exactly the brute-force greatest fixpoint of modules whose imports are all written, and the plan partitions `moduleNames()`.
+- BP2-39.L2 (IV-H60): For each generated project on the memory file system, a second `writeGenerated` writes nothing.
+- BP2-39.L3 (IV-H61, IV-H62): For each generated pre-existing file with a random first line, a file without the generated header keeps its bytes and is never removed, and a failed map write keeps the `.ts` file.
+- BP2-39.L4 (IV-H63, BP-O52): For each generated removal failure on the failing file system double, the failed names appear in `modules`, and no owned file is left without its ownership header.
+
+**Test file:** `tests/output_ownership_property_test.ts`
+
+**Generator:** Import graphs and the failing double from `tests/support/file_trees.ts`.
+
+**Entry points:** `planWrites`, `writeGenerated`, `removeStaleOutputs` from `src/host/outputs.ts`; `runSaveRound` from `src/host/save_round.ts`; `Program` from `src/core/frontend.ts`.
+
+**Revert checks:** BP-O10: `b25405ed`, `src/cli/build.ts`, H (the ledger names `src/host/outputs.ts`, which `b25405ed` does not touch). BP-O52: `e5f607b8`, `src/host/outputs.ts`, H (the ledger names `src/host/save_round.ts`, which `e5f607b8` does not touch).
+
+**Depends on:** BP2-05
+
+**Turn budget:** 50
+
+## BP2-40: Save rounds, CLI sessions, and host I/O
+
+**Rows:** BP-O11, BP-N71, IV-H57, IV-H56, IV-H69, BP-O04, BP-N75, BP-N18, IV-H66, BP-A29
+
+**Laws:**
+
+- BP2-40.L1 (BP-O11, BP-N71, IV-H57): For each generated sequence of module adds, removals, and renames on the memory file system, the files after the save rounds equal the files of a one-shot build of the final tree, and hand-written files stay.
+- BP2-40.L2 (IV-H56): For each generated file tree with nested configs, `ownedByRoot` equals a direct ancestor search.
+- BP2-40.L3 (IV-H69, BP-O04): For each generated file-tree sequence, each `Session` revision and each watch diagnostic list after host-file edits equal those of a fresh program on the same files.
+- BP2-40.L4 (BP-N75, BP-N18): For each generated tree with zero owned modules, `build --tsc` exits 0, and for each generated diagnostic count, `build` prints each diagnostic and exits 1.
+- BP2-40.L5 (IV-H66, BP-A29): For each generated event stream, the union of the `debounceBatches` batches equals the union of the input paths and each batch is sorted and unique, and for each byte string and schedule of short write counts `writeAll` delivers each byte in order.
+
+**Test file:** `tests/save_rounds_property_test.ts`
+
+**Generator:** Trees from `tests/support/file_trees.ts`; sequences from `tests/support/revisions.ts`; byte strings from `tests/support/random_values.ts`. No clock double exists for `debounceBatches`, so L5 uses a scripted async source and a small `delayMs`.
+
+**Entry points:** `runSaveRound`, `ownedByRoot` from `src/host/save_round.ts`; `Session` from `src/cli/session.ts`; `main` from `src/cli/main.ts` with `memoryIo` from `src/host/memory_io.ts`; `debounceBatches`, `writeAll` from `src/host/deno_io.ts`.
+
+**Revert checks:** BP-O11: `8873a3ea`, `src/cli/main.ts`, `src/host/deno_io.ts`, `src/host/io.ts`, and `src/host/outputs.ts`, H (the ledger names `src/host/save_round.ts`, which `8873a3ea` does not touch). BP-N71: `b1948185`, `src/host/save_round.ts`, R. BP-O04: `23bef538`, `src/cli/main.ts`, H. BP-N75: `b1948185`, `src/cli/tsc.ts`, R. BP-N18: `db6b34ca`, `src/cli/build.ts`, R. BP-A29: `ddc2ff05`, `src/host/deno_io.ts`, R.
+
+**Depends on:** BP2-05, BP2-06, BP2-39
+
+**Turn budget:** 60
+
+## BP2-41: Import graphs
+
+**Rows:** BP-O17, BP-N47, IV-H14, IV-H15, IV-F56, IV-F59, IV-B49
+
+**Laws:**
+
+- BP2-41.L1 (BP-O17, BP-N47, IV-H14, IV-H15): For each generated import graph of chains, cycles, and DAGs written as a project, linking does not throw, the module order agrees with `stronglyConnectedComponents`, the `module/003` diagnostics are sorted, unique, and one for each cyclic component, and each module in a cyclic component is blocked.
+- BP2-41.L2 (IV-F56): For each generated acyclic import graph, `reachableModules` equals a brute-force closure, and the order check passes.
+- BP2-41.L3 (IV-F59): For each generated project with chained imports, each referenced id of each interface payload is declared in that payload.
+- BP2-41.L4 (IV-B49): For each generated import graph and each insertion order of its files, the lowered IR of each module is equal.
+
+**Test file:** `tests/import_graph_property_test.ts`
+
+**Generator:** Import graphs from `tests/support/file_trees.ts`.
+
+**Entry points:** `Program`, `checkProject`, `serializeModule` from `src/core/frontend.ts`; `reachableModules` from `src/core/interface.ts`; `stronglyConnectedComponents` from `src/core/graph.ts`.
+
+**Revert checks:** BP-O17: `de0a2133`, `src/core/project.ts`, H. BP-N47: `51c5f8e7`, `src/core/check_project.ts`, R.
+
+**Depends on:** BP2-03, BP2-05
+
+**Turn budget:** 45
+
+## BP2-42: Server lifecycle and the document model
+
+**Rows:** BP-B04, IV-H78, BP-B05, BP-B07, BP-B08, IV-H51, IV-H53
+
+**Laws:**
+
+- BP2-42.L1 (BP-B04, IV-H78): For each generated request sequence with a send port that throws on the Nth call, malformed params, and ports that throw, each request id receives at most one response, and the server answers each later valid request.
+- BP2-42.L2 (BP-B05): For each generated message sequence that ends in `exit`, no output occurs after `exit`, and no callback of the `schedule` port stays pending.
+- BP2-42.L3 (BP-B07, BP-B08, IV-H51, IV-H53): For each generated document, URI spelling, and change sequence with random versions, open, change, and close act on one document, the open text equals a model that applies only increasing versions, published diagnostics carry the open URI and the latest version, and each request sees the model text.
+
+**Test file:** `tests/lsp_session_property_test.ts`
+
+**Generator:** Event sequences from `tests/support/lsp_messages.ts`.
+
+**Entry points:** `makeHarness` and the message builders of `tests/lsp_helpers.ts`; `LanguageServer` from `src/lsp/server.ts`.
+
+**Revert checks:** BP-B04, BP-B05: `330671ba`, `src/lsp/server.ts`, R. BP-B07, BP-B08: `330671ba`, `src/lsp/projects.ts`, R.
+
+**Depends on:** BP2-07
+
+**Turn budget:** 55
+
+## BP2-43: Project publishing and generated texts
+
+**Rows:** IV-H52, IV-H54, BP-O53, BP-B10, BP-B09, BP-B11, IV-H55, BP-B12, IV-H75
+
+**Laws:**
+
+- BP2-43.L1 (IV-H52, IV-H54, BP-O53): For each generated LSP event sequence, the published diagnostics after two flushes equal a fresh compile of the model text, and after a sequence of saves the written outputs equal a CLI build of the disk texts.
+- BP2-43.L2 (BP-B10): For each generated publish sequence, the client receives `[]` for a file exactly once for each clearing, and never for a file that had no published list.
+- BP2-43.L3 (BP-B09, BP-B11, IV-H55): For each generated sequence of create, change, and delete events on config files in nested-project trees, no save error is sent for an absent config, each path has one publisher, and each notification goes only to a URI of a live module.
+- BP2-43.L4 (BP-B12, IV-H75): For each generated nested project layout, removal order, and subscription sequence, a subscription survives exactly when a live project covers its file, and the notifications equal a model of the client state.
+
+**Test file:** `tests/lsp_projects_property_test.ts`
+
+**Generator:** Event sequences from `tests/support/lsp_messages.ts`; nested trees from `tests/support/file_trees.ts`.
+
+**Entry points:** `makeHarness` and the message builders of `tests/lsp_helpers.ts`; `ProjectSet` from `src/lsp/projects.ts`; `GeneratedTexts` from `src/lsp/generated_texts.ts`; `main` from `src/cli/main.ts` with `memoryIo` for the CLI build.
+
+**Revert checks:** BP-O53: `7fcf1d96`, `src/lsp/projects.ts`, H. BP-B09, BP-B10, BP-B11: `330671ba`, `src/lsp/projects.ts`, R. BP-B12: `330671ba`, `src/lsp/generated_texts.ts`, R.
+
+**Depends on:** BP2-05, BP2-07
+
+**Turn budget:** 55
+
+## Dropped rows
+
+- BP-B44: The defect is a schedule IR diagnostic path that ends in `.argument`. Neither `simpleSchedule` nor `delayMillis` exists in `src/`, the cited test file `tests/validate_family_mutation_test.ts` does not exist, and BP-O13 records the same code as removed. No program or IR can reach the claimed path.
+
+## Rows with no law
+
+These rows have `no:` or `covered:` in their ledger. The reasons are copied from the ledgers.
+
+**Code removed (11):** BP-R02, BP-R06, BP-O13, BP-O14, BP-O54, BP-O55 ("code removed"); BP-A25, BP-A26 ("code removed in 6831e337"); BP-O47 ("code removed (the Fiber type is gone)"); BP-N19 ("the log envelope code no longer exists"); BP-N20 ("the playground log server no longer exists").
+
+**Not a product defect (12):** BP-R04 ("not a product defect"); BP-R11 ("not a product defect (test and script helpers only; the record says the fix has no test)"); BP-R16, BP-R17, BP-R19, BP-R20, BP-R21, BP-R22 ("workflow only"); BP-A19, BP-A20, BP-A21, BP-A22 ("test defect").
+
+**Reachable only with forged IR (11):** BP-A06 ("reachable only with forged IR or a capability that has no service declaration"); BP-A07 ("reachable only with forged IR, because the checker always resolves the service method"); BP-A61, BP-N63, BP-N64, BP-N65, BP-N66 ("reachable only with forged IR" or "only forged IR reaches it"); BP-N43 ("only forged IR carries a non-boolean flag; no generator of programs reaches it"); BP-N62 ("only forged IR reaches it; no program generator builds it"); BP-O57 ("needs a targeted forged IR, and directed cases cover it"); IV-B48 ("each site needs a separately forged table or IR, and the directed tests list them; a generator would only repeat the forging").
+
+**One case that a directed test or fixture pins (11):** BP-A13 ("build tooling that matches source text with a regex, covered by a literal table of lines"); BP-O16 ("one threshold, and directed tests pin both sides of the limit"); BP-O18 ("one injected throw path, and the directed test pins it"); BP-O28 ("one diagnostic code choice, pinned by a directed fixture"); BP-O31, BP-O51 ("one message text, pinned by a directed test"); BP-O48 ("one rejected form, pinned by an error fixture"); BP-O49 ("needs a paired host module, and a directed test covers it"); BP-O58 ("needs a targeted program with a foreign sealed value, and directed cases cover it"); IV-F70 ("the directed tests in `tests/source_test.ts` cover each branch and no input space remains"); IV-H21 ("the function has three branches, and a directed table covers them").
+
+**No generated input or no oracle (10):** BP-O01 ("depends on the host PATH and symlinks, not on a generated program"); BP-O19 ("a 48-bit hash collision is not reachable by a generator"); BP-O41 ("depends on registry state, not on a generated program"); BP-O42 ("depends on registry state"); BP-N72 ("needs a fault injected between write and rename; no generator reaches it"); IV-B26 ("a static import rule over a fixed file list, which the directed tests already check on every file"); IV-H77 ("this is a static import rule, and a generator has no input to vary"); IV-B50 ("the golden oracle is a fixed file by design, and a generator has no expected text"); IV-B45 ("the property needs an evaluation counter inside `.eff` and a runtime oracle for the count, and the directed tests cover each slot kind"); IV-B46 ("the order needs a trace oracle for `.eff` execution, which the project does not have").
+
+**Timing, efficiency, or resource cost (5):** BP-R14 ("timing only; a seeded property cannot assert a speed ratio"); BP-A24 ("efficiency that a test sees only as a read count, and the testing rules forbid call-order assertions"); BP-A32 ("efficiency that a test sees only as a sync count"); BP-N10 ("a time cost, not a law over results; the proof budget test owns it"); BP-N74 ("a resource leak that needs an observable close hook; directed tests own it").
+
+**Browser, editor host, or visual layout (5):** BP-A33 ("needs a VS Code host API double, and it checks resource disposal, not compiler output"); BP-A36 ("browser layout, observable only in Playwright"); BP-A37 ("browser layout and DOM state, observable only in Playwright"); BP-A38 ("browser DOM state, observable only in Playwright"); BP-O59 ("a visual layout defect").
+
+**Same law as another row (3):** BP-B06 ("the same law as BP-B05 (no timer outlives the work that armed it) needs a clock double, so one property covers both"); BP-O20 ("the census test already iterates each IR string list"); IV-F38 ("IV-F37 states the same algebra, and these two functions are one-line wrappers of it").
+
+**Covered by an existing property test (16):** BP-O45, BP-O46, IV-F24, IV-F25, IV-B23 (`tests/type_laws_property_test.ts`); IV-F42, IV-F43, IV-B25 (`tests/predicates_property_test.ts`); IV-F57, IV-H01 (`tests/incremental_property_test.ts`); IV-F63, IV-B02, IV-B03, IV-B04 (`tests/acceptance_property_slow_test.ts`); IV-B35 (`tests/division_property_slow_test.ts`); IV-B39 (`tests/sort_property_slow_test.ts`).
+
+The `no:` groups hold 68 rows: 59 BP rows and 9 IV rows. The covered group holds 16 rows: 2 BP rows and 14 IV rows.
+
+## Counts
+
+| Item | Count |
+| --- | --- |
+| Batches | 43 |
+| Generator batches (BP2-01 to BP2-07) | 7 |
+| Laws | 177 |
+| Rows closed by a law | 377 (202 BP rows, 175 IV rows) |
+| Rows dropped | 1 (BP-B44) |
+| Rows with no law | 84 (68 `no:` rows, 16 covered rows) |
+| Ledger rows in total | 462 |

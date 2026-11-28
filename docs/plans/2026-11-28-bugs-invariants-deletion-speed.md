@@ -61,4 +61,6 @@ Completed: decisions D1-D4, the baseline, BP1a-BP1e, IV1a-IV1c, the first part o
 
 The bug ledgers hold 264 rows: 203 `yes`, 2 `covered`, and 59 `no`. The invariant ledgers hold 198 rows: 175 `yes`, 14 `covered`, and 9 `no`. The ledger agents read some files only by grep, so a batch plan spot-checks each row before use.
 
-Current: the batch plan `2026-11-28-property-batches.md`. Remaining: BP2+ and IV2+, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
+The batch plan `2026-11-28-property-batches.md` puts 377 rows into 43 batches with 177 laws.
+
+Current: a pilot of the batches BP2-01 to BP2-04. Remaining: BP2-05 to BP2-43, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
