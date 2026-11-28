@@ -67,4 +67,6 @@ The pilot BP2-01 to BP2-04 is complete. It found two compiler defects, and both 
 
 Wave 2, the batches BP2-05 to BP2-08, is complete. It found no compiler defect. The table "Results of the batches" in `2026-11-28-property-batches.md` gives each ledger correction and each row that no law can reach.
 
-Current: wave 3, the batches BP2-09, BP2-10, BP2-11, and BP2-14. Remaining: BP2-12, BP2-13, and BP2-15 to BP2-43, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
+Wave 3, the batches BP2-09, BP2-10, BP2-11, and BP2-14, is complete. Each bug row fails its test when its fix is reverted. Wave 3 found three probable compiler findings, and none is confirmed yet. F3: a local binding with a borrow arrow type rejects a matching arrow. F4: `typeFromIr` converts the `decoded` type of a `Schema` twice, so a chain of k such types costs 2^k. F5: `typeFromIr` overflows the stack on a forged function-type chain of height 2100.
+
+Current: wave 4, the batches BP2-12, BP2-13, BP2-15, and BP2-16, and the diagnosis of F3. Remaining: BP2-17 to BP2-43, F4 and F5, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
