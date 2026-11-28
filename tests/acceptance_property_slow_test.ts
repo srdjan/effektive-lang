@@ -5,111 +5,19 @@
 
 import { assertEquals } from "@std/assert";
 import { allFiles, generateProject } from "./support/generate.ts";
+import { editTokens, tokenize } from "./support/eff_program.ts";
 import { makeRandom } from "../scripts/lib.ts";
-import { lex, Program, TokenKind } from "../src/core/frontend.ts";
+import { Program } from "../src/core/frontend.ts";
 import { TypeScriptOutputs } from "../src/core/typescript.ts";
 import { exampleFiles } from "./helpers.ts";
 import { validateRevision } from "./validate_helpers.ts";
 
 type Files = Record<string, string>;
-type Random = () => number;
-
-interface Tokens {
-  /** The text before each token: whitespace and comments. */
-  readonly gaps: readonly string[];
-  readonly texts: readonly string[];
-  readonly kinds: readonly number[];
-  /** The text after the last token. */
-  readonly tail: string;
-}
-
-interface Edited {
-  readonly text: string;
-  readonly edit: string;
-}
 
 interface Tally {
   accepted: number;
   rejected: number;
   failures: string[];
-}
-
-/** Splits a file at its tokens. Joining the parts gives back the file. */
-function tokenize(text: string): Tokens {
-  const lexed = lex("input", text);
-  const gaps: string[] = [];
-  const texts: string[] = [];
-  const kinds: number[] = [];
-  let at = 0;
-  for (let i = 0; i < lexed.count; i++) {
-    const kind = lexed.kinds[i];
-    if (kind === TokenKind.Eof) continue;
-    gaps.push(text.slice(at, lexed.starts[i]));
-    texts.push(text.slice(lexed.starts[i], lexed.ends[i]));
-    kinds.push(kind);
-    at = lexed.ends[i];
-  }
-  return { gaps, texts, kinds, tail: text.slice(at) };
-}
-
-function join(
-  tokens: Tokens,
-  texts: readonly string[],
-): string {
-  let out = "";
-  for (let i = 0; i < texts.length; i++) {
-    out += (tokens.gaps[i] ?? " ") + texts[i];
-  }
-  return out + tokens.tail;
-}
-
-function pick(random: Random, bound: number): number {
-  return Math.floor(random() * bound);
-}
-
-/**
- * One token-level edit: delete a token, swap two adjacent tokens, replace a
- * token with another token of the same file, or duplicate a token. A
- * replacement takes a token of the same kind in four cases of five, which
- * keeps many programs valid.
- */
-function editTokens(tokens: Tokens, random: Random): Edited {
-  const count = tokens.texts.length;
-  const at = pick(random, count);
-  const texts = [...tokens.texts];
-  const label = (what: string) =>
-    `${what} token ${at} ${JSON.stringify(texts[at])}`;
-  const choice = pick(random, 8);
-  if (choice < 1) {
-    const edit = label("delete");
-    texts.splice(at, 1);
-    return { text: join(tokens, texts), edit };
-  }
-  if (choice < 3 && at + 1 < count) {
-    const edit = `swap tokens ${at} ${JSON.stringify(texts[at])} and ${
-      at + 1
-    } ${JSON.stringify(texts[at + 1])}`;
-    [texts[at], texts[at + 1]] = [texts[at + 1], texts[at]];
-    return { text: join(tokens, texts), edit };
-  }
-  if (choice < 4) {
-    const edit = label("duplicate");
-    texts.splice(at, 0, texts[at]);
-    return { text: join(tokens, texts), edit };
-  }
-  const sameKind = pick(random, 5) < 4;
-  const pool = tokens.texts
-    .map((_, i) => i)
-    .filter((i) =>
-      i !== at && (!sameKind || tokens.kinds[i] === tokens.kinds[at])
-    );
-  if (pool.length === 0) return { text: join(tokens, texts), edit: "none" };
-  const from = pool[pick(random, pool.length)];
-  const edit = `${label("replace")} with token ${from} ${
-    JSON.stringify(tokens.texts[from])
-  }`;
-  texts[at] = tokens.texts[from];
-  return { text: join(tokens, texts), edit };
 }
 
 /** Runs the full path for one edited project and records the outcome. */

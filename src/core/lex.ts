@@ -709,7 +709,7 @@ function scanString(
       return { diagnostics: diagnostics, end: index + 1 };
     }
     if (code === 0x0a || code === 0x0d) break;
-    if (code < 0x20 || code === 0x7f) {
+    if (code < 0x20) {
       diagnostics = addDiagnostic(
         diagnostics,
         source,
