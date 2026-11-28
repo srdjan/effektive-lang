@@ -1243,3 +1243,195 @@ export function generateClosedUnitCase(g: Generator): ClosedUnitCase {
     target: other.target,
   };
 }
+
+// ------------------------------------------------------- type table structure
+
+// Generators for `tests/type_table_property_test.ts`. They add to this file and
+// leave the draw order of the functions above unchanged.
+
+/** A permutation of the items. It draws one number for each item after the first. */
+export function shuffle<T>(g: Generator, items: readonly T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i = i - 1) {
+    const j = Math.floor(g.random() * (i + 1));
+    const held = out[i];
+    out[i] = out[j];
+    out[j] = held;
+  }
+  return out;
+}
+
+/** The items in random order, and each item twice in about one case of three. */
+export function shuffleWithRepeats<T>(g: Generator, items: readonly T[]): T[] {
+  return shuffle(
+    g,
+    items.flatMap((item) => (g.random() < 0.3 ? [item, item] : [item])),
+  );
+}
+
+function permuteEffects(g: Generator, value: Effects): Effects {
+  return {
+    failures: shuffleWithRepeats(g, value.failures),
+    requirements: shuffleWithRepeats(g, value.requirements),
+  };
+}
+
+/**
+ * A description of the same type with permuted record fields, permuted and
+ * repeated union members, nested unions, and permuted and repeated failure,
+ * requirement, and capability lists. The order of tuple elements and function
+ * parameters is part of the type, so it stays.
+ */
+export function permuteType(g: Generator, type: Type): Type {
+  const next = (part: Type) => permuteType(g, part);
+  switch (type.kind) {
+    case "primitive":
+    case "literal":
+    case "named":
+      return type;
+    case "record":
+      return {
+        kind: "record",
+        fields: shuffle(
+          g,
+          type.fields.map((field) => ({ ...field, type: next(field.type) })),
+        ),
+      };
+    case "array":
+    case "option":
+    case "ref":
+      return { kind: type.kind, element: next(type.element) };
+    case "tuple":
+      return { kind: "tuple", elements: type.elements.map(next) };
+    case "union": {
+      const members = shuffleWithRepeats(g, type.members.map(next));
+      if (members.length > 2 && g.random() < 0.4) {
+        const inner: Type = { kind: "union", members: members.slice(0, 2) };
+        return { kind: "union", members: [inner, ...members.slice(2)] };
+      }
+      return { kind: "union", members };
+    }
+    case "retry-schedule":
+      return { kind: "retry-schedule", error: next(type.error) };
+    case "schema":
+      return {
+        ...type,
+        decoded: next(type.decoded),
+        encoded: next(type.encoded),
+        decodeRequirements: shuffleWithRepeats(g, type.decodeRequirements),
+        encodeRequirements: shuffleWithRepeats(g, type.encodeRequirements),
+        ...(type.makeInput === undefined
+          ? {}
+          : { makeInput: next(type.makeInput) }),
+      };
+    case "effect":
+      return {
+        kind: "effect",
+        result: next(type.result),
+        effects: permuteEffects(g, type.effects),
+      };
+    case "stream":
+      return {
+        kind: "stream",
+        element: next(type.element),
+        effects: permuteEffects(g, type.effects),
+      };
+    case "sink":
+      return {
+        ...type,
+        input: next(type.input),
+        result: next(type.result),
+        ...(type.leftover === undefined
+          ? {}
+          : { leftover: next(type.leftover) }),
+        effects: permuteEffects(g, type.effects),
+      };
+    case "function":
+      return {
+        ...type,
+        parameters: type.parameters.map(next),
+        result: next(type.result),
+        effects: permuteEffects(g, type.effects),
+      };
+    case "provider":
+      return {
+        kind: "provider",
+        provides: shuffleWithRepeats(g, type.provides),
+        acquisition: {
+          execution: type.acquisition.execution,
+          effects: permuteEffects(g, type.acquisition.effects),
+        },
+      };
+  }
+}
+
+/** The end of an alias chain. */
+export type ChainEnd = "data" | "opaque" | "cycle";
+
+/**
+ * A chain of aliases `type:owner#C0 -> C1 -> ...` that ends in a data type, in
+ * an opaque type, or in a return to one of its own aliases. The opaque type
+ * has an alias body, an unknown body, or a data body, so a walk that does not
+ * stop at an opaque type goes on through it or reads it as data. `stop` is the
+ * type that `unfold` must return for `start`.
+ */
+export interface AliasChain {
+  readonly end: ChainEnd;
+  readonly definitions: Definitions;
+  readonly start: Type;
+  readonly stop: Type;
+}
+
+export function generateAliasChain(g: Generator, end: ChainEnd): AliasChain {
+  const length = 1 + Math.floor(g.random() * 5);
+  const ids = Array.from(
+    { length },
+    (_unused, index) => `type:owner#C${index}` as const,
+  );
+  const opaqueId = "type:owner#End";
+  const body = plainType(g, 1);
+  const types: TypeDecl[] = ids.map((id, index) => {
+    const next = ids[index + 1];
+    if (next !== undefined) {
+      return { id, definition: { kind: "alias", type: named(next) } };
+    }
+    if (end === "opaque") {
+      return { id, definition: { kind: "alias", type: named(opaqueId) } };
+    }
+    if (end === "cycle") {
+      const entry = ids[Math.floor(g.random() * length)];
+      return { id, definition: { kind: "alias", type: named(entry) } };
+    }
+    return { id, definition: { kind: "alias", type: body } };
+  });
+  const lastBody = types[types.length - 1].definition;
+  const cycleEntry = lastBody.kind === "alias" ? lastBody.type : body;
+  if (end === "opaque") {
+    // An alias body, a nominal body that is unknown, and a nominal body that is data.
+    const variant = Math.floor(g.random() * 3);
+    types.push(
+      variant === 0
+        ? {
+          id: opaqueId,
+          opaque: true,
+          definition: { kind: "alias", type: INT },
+        }
+        : {
+          id: opaqueId,
+          opaque: true,
+          definition: { kind: "nominal", base: variant === 1 ? UNKNOWN : INT },
+        },
+    );
+  }
+  const stop = end === "data"
+    ? body
+    : end === "opaque"
+    ? named(opaqueId)
+    : cycleEntry;
+  return {
+    end,
+    definitions: { types, errors: [] },
+    start: named(ids[0]),
+    stop,
+  };
+}
