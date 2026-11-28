@@ -63,4 +63,8 @@ The bug ledgers hold 264 rows: 203 `yes`, 2 `covered`, and 59 `no`. The invarian
 
 The batch plan `2026-11-28-property-batches.md` puts 377 rows into 43 batches with 177 laws.
 
-Current: a pilot of the batches BP2-01 to BP2-04. Remaining: BP2-05 to BP2-43, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
+The pilot BP2-01 to BP2-04 is complete. It found two compiler defects, and both have a fix and a test. The first defect: `effektive build` printed two diagnostics that differed only in their notes in an order that depended on the input order. The second defect: a string literal rejected a raw DEL (U+007F), which JSON accepts. The pilot also corrected one invariant row, IV-F04, to the span rule of `parserEnd`.
+
+Wave 2, the batches BP2-05 to BP2-08, is complete. It found no compiler defect. The table "Results of the batches" in `2026-11-28-property-batches.md` gives each ledger correction and each row that no law can reach.
+
+Current: wave 3, the batches BP2-09, BP2-10, BP2-11, and BP2-14. Remaining: BP2-12, BP2-13, and BP2-15 to BP2-43, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.

@@ -12,6 +12,26 @@ New generator code goes in `tests/support/`, one new file for each generator fam
 
 The revert check applies to each BP row. The executor works in a detached scratch worktree under `~/.claude/scratch`. "R" means: reverse the hunk of the fix commit in the named file. "H" means: hand reintroduction, because later commits changed the file and the hunk no longer reverses cleanly. When an R hunk does not apply, the executor uses H. The new test must fail in the scratch worktree for the reason of the defect, and pass on main. IV rows have no revert check. A counterexample on main is a finding: the executor reports the seed, the step, and the input, and does not change the law to pass.
 
+## Executor procedure
+
+The pilot batches BP2-01 to BP2-04 set this procedure. Each executor follows it.
+
+1. Read `AGENTS.md`, the "Property tests" section of `docs/testing.md`, the rules above, and your batch section. Grep each row ID in `docs/plans/2026-11-28-bug-ledger-*.md` and `docs/plans/2026-11-28-invariant-ledger-*.md` for its details.
+2. Check each named function, export, file, and document section with grep before use. The pilot found four wrong names. Use the real name, and report the correction. When `src/core/frontend.ts` or `src/core/mod.ts` exports a name, import the name from that entry point. `tests/core_boundary_test.ts` checks this rule, so run it with your test.
+3. Use `Program("").update({ set })` and its revision results for a whole program. `checkProject` takes a host and a root. A primitive such as `string` or a bare `int` in an annotation gives `declaration/013`, so a program declares `export type Text = string` and uses `Text`.
+4. A support file under `tests/support/` starts with the `// @light-fp adapter` header, as `tests/support/generate.ts` does. Export each generator with a clear name and type.
+5. Write the literal counts after one run. Each law counts each of its outcomes, and no count is zero. Each fast `Deno.test` runs in under 1 s on a loaded machine, so keep a margin of 3x.
+6. The fast suite runs with `--allow-read` only. A test that writes files, uses the network, or starts a subprocess goes in a `*_property_slow_test.ts` file.
+7. Edit only the files that your dispatch names. Do not edit `docs/testing.md`: give its new row in the handback. Import from other support files, and do not edit them unless your dispatch names them.
+8. Do not run `git checkout`, `git restore`, `git stash`, `git reset`, `git add`, or `git commit` in the main tree. Do not run `deno task check`, `deno task test`, `deno task test:slow`, or `deno task mutate`. Run `deno fmt`, `deno lint`, `deno check`, and `deno test` on your own files only.
+9. Shell: write `command rm -f`, `command cp`, `command mv`, and `command diff`.
+
+Revert check, for each BP row: run `git worktree add --detach ~/.claude/scratch/<batch> main`, then copy your files into it with `command cp`. Apply R with `git -C <worktree> show <sha> -- <file> | git -C <worktree> apply -R`. When R does not apply, use H: read `git show <sha> -- <file>` and write the smallest change that brings the defect back. Run the new test in the worktree, and record the failing law and the message. Restore the file with `git -C <worktree> checkout -- <file>` before the next row; this command is allowed only with `-C` set to the scratch worktree. At the end, run `git worktree remove --force <worktree>`. When a test does not fail on the defect, make the generator stronger. When no generator can reach the defect, report the reason.
+
+A law that fails on main: first compare the law with its source. When the code shows that the behavior is deliberate (for example, `parserEnd` in `src/core/parse.ts` leaves Newline tokens out of a node span), the ledger row is wrong. Restate the law to the rule of the code, cite the `file:line`, and report it as a ledger correction. Otherwise keep the test failing, and report the seed, the step, and the input as a compiler finding. Do not weaken a law without such evidence.
+
+Handback, short, with no file contents and no full logs: the changed files, the exported names of new support files, the check results with the measured time of each new test, the count result of each changed existing test before and after, each revert check (row, R or H, the change, the failure message), the `docs/testing.md` row (`| file | What it proves | What it can miss |`, with "tested on N seeds, not proved" for IV rows), plan corrections, and findings.
+
 ## BP2-01: Type generator and assignability laws
 
 **Rows:** BP-R03, BP-O38, IV-F27, BP-O39, IV-F26, IV-F28, BP-N46, BP-N59, BP-N49
@@ -1045,3 +1065,21 @@ The `no:` groups hold 68 rows: 59 BP rows and 9 IV rows. The covered group holds
 | Rows dropped | 1 (BP-B44) |
 | Rows with no law | 84 (68 `no:` rows, 16 covered rows) |
 | Ledger rows in total | 462 |
+
+## Results of the batches
+
+Each row gives a ledger correction or a row that no law can reach, with its evidence.
+
+| Batch | Row | Result |
+| --- | --- | --- |
+| BP2-01 | BP-N59 | The fix is in `src/core/validate/families/scope.ts`. "Sealed type assignability" is the rule "Sealed type authority". |
+| BP2-02 | IV-F04 | A node span leaves out Newline tokens and Missing nodes (`parserEnd`, `src/core/parse.ts:219`). The law follows that rule. |
+| BP2-03 | none | Found the `formatDiagnostics` tie defect, now fixed. The two `sortedUnique` functions differ. |
+| BP2-02 | none | Found the DEL rejection defect, now fixed. |
+| BP2-05 | IV-H17, IV-H20 | `normalize` is `normalizeRelative`. The specifier comes from `relativeSpecifier`. The path helpers are in `src/core/paths.ts`, not `frontend.ts`. |
+| BP2-05 | IV-H16 | The plan names no entry point. The law uses `loadProject` (`src/core/project.ts:357`) over `memoryHost`. |
+| BP2-07 | BP-B02 | Under the recovery rule (`src/lsp/jsonrpc.ts:6`), a frame with two length headers gives one error, then its own body. |
+| BP2-07 | IV-H48 | Not testable as written: the retained byte count is in private fields of `FrameDecoder`. The law checks no-throw and progress. |
+| BP2-07 | BP-B02, BP-B03 | `classify` is `classifyMessage` (`src/lsp/jsonrpc.ts:321`). `tests/review_lsp_editor_test.ts` does not exist. |
+| BP2-08 | BP-A54 | No law can reach it. The defect stored a depth-limited false at depth 0 as a definitive false. Each later answer stays the same, so the cost is only time, which is not measured. R applied, and all laws passed. |
+| BP2-08 | BP-A63 | `dataOnly` is the one in `src/core/validate/typing.ts`. `src/core/types.ts` has another `dataOnly`. |
