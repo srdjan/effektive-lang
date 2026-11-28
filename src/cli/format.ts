@@ -60,7 +60,8 @@ interface Note {
 function compareLocated(a: Located, b: Located): number {
   return compareText(a.path, b.path) || a.line - b.line ||
     a.column - b.column || compareText(a.code, b.code) ||
-    compareText(a.message, b.message);
+    compareText(a.message, b.message) ||
+    compareText(lines(a).join("\n"), lines(b).join("\n"));
 }
 
 function locate(
