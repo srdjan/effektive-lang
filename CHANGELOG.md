@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A string literal accepts a raw DEL (U+007F), as JSON does. Other raw control characters stay `syntax/003`.
+- `effektive build` prints two diagnostics that differ only in their notes in the same order for each input order.
+
 ## 0.18.0 - 2026-11-27
 
 - Concise syntax defaults (`DD1`): `if (cond) { body }` omits `else` when `body` produces `void` (including diverging guards like `fail(...)`), and direct `{ ... }` arrow/match/handler/`using`/primary expressions parse as record literals when `}`, `...`, `name:`, or `name,` follows `{` (`parse.ts`).
