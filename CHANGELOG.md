@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.18.0 - 2026-11-27
+
 - Concise syntax defaults (`DD1`): `if (cond) { body }` omits `else` when `body` produces `void` (including diverging guards like `fail(...)`), and direct `{ ... }` arrow/match/handler/`using`/primary expressions parse as record literals when `}`, `...`, `name:`, or `name,` follows `{` (`parse.ts`).
 - Contextual schema codecs and variadic layer merging (`DD2`): 1-arg `schemaDecode(input)` and `schemaEncode(value)` infer a closed `Schema<T, T>` from their expected result type, and `mergeLayers(a, b, ...)` accepts 2 or more Layers.
 - Unified `map` and auto-scoped `using` (`DD3`): `map` handles arrays (pure, sequential effectful, and `{ concurrency: N | "unbounded" }`) and `Stream` values (`Stream.map` when pure and unconfigured; `Stream.mapEffect` otherwise); `using` acquires and closes its own scope without an enclosing `scoped(...)`.
