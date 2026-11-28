@@ -1435,3 +1435,137 @@ export function generateAliasChain(g: Generator, end: ChainEnd): AliasChain {
     stop,
   };
 }
+
+// ------------------------------------------------------------- depth chains
+
+/** The type forms that wrap one inner type and add one level of nesting. */
+export type WrapForm =
+  | "array"
+  | "option"
+  | "ref"
+  | "stream"
+  | "effect"
+  | "record"
+  | "tuple"
+  | "schema"
+  | "sink"
+  | "function";
+
+export const WRAP_FORMS: readonly WrapForm[] = [
+  "array",
+  "option",
+  "ref",
+  "stream",
+  "effect",
+  "record",
+  "tuple",
+  "schema",
+  "sink",
+  "function",
+];
+
+const NO_EFFECTS: Effects = { failures: [], requirements: [] };
+
+/** One level of `form` around `inner`. Each other slot holds `int`, so the type is a chain. */
+export function wrapType(form: WrapForm, inner: Type): Type {
+  switch (form) {
+    case "array":
+    case "option":
+    case "ref":
+      return { kind: form, element: inner };
+    case "stream":
+      return { kind: "stream", element: inner, effects: NO_EFFECTS };
+    case "effect":
+      return { kind: "effect", result: inner, effects: NO_EFFECTS };
+    case "record":
+      return {
+        kind: "record",
+        fields: [{ name: "a", type: inner, optional: false }],
+      };
+    case "tuple":
+      return { kind: "tuple", elements: [inner, INT] };
+    case "schema":
+      return {
+        kind: "schema",
+        decoded: inner,
+        encoded: INT,
+        decodeRequirements: [],
+        encodeRequirements: [],
+        makeInput: INT,
+      };
+    case "sink":
+      return { kind: "sink", input: inner, result: INT, effects: NO_EFFECTS };
+    case "function":
+      return {
+        kind: "function",
+        execution: "pure",
+        parameters: [inner],
+        result: INT,
+        effects: NO_EFFECTS,
+      };
+  }
+}
+
+/** A chain of `height` levels: `height - 1` wrappers of `form` over `leaf`. */
+export function wrapChain(form: WrapForm, height: number, leaf: Type): Type {
+  let type = leaf;
+  for (let level = 1; level < height; level = level + 1) {
+    type = wrapType(form, type);
+  }
+  return type;
+}
+
+/** The forms of a nested pair, with the variance of the form in its inner type. */
+export const PAIR_FORMS: readonly (readonly [
+  WrapForm,
+  "covariant" | "invariant",
+])[] = [
+  ["array", "covariant"],
+  ["option", "covariant"],
+  ["ref", "invariant"],
+  ["ref", "invariant"],
+  ["ref", "invariant"],
+  ["schema", "invariant"],
+  ["schema", "invariant"],
+  ["schema", "invariant"],
+];
+
+/** The alias that the nested pairs use as an `int` leaf: `type:owner#Whole = int`. */
+export const WHOLE_ID: TypeId = "type:owner#Whole";
+export const PAIR_DEFINITIONS: Definitions = {
+  types: [{ id: WHOLE_ID, definition: { kind: "alias", type: INT } }],
+  errors: [],
+};
+
+export interface NestedPair {
+  readonly source: Type;
+  readonly target: Type;
+  /** The answer that follows from the leaf and the variance of each level. */
+  readonly expected: boolean;
+}
+
+/**
+ * Two chains of `depth` levels that differ only at the leaf: `int` against the
+ * alias of `int`, against `string`, or against `number`. A `Ref` level and a
+ * `Schema` level compare their inner type in both directions, so a comparison
+ * without a memo takes time exponential in the depth. A `Schema` level sets
+ * `makeInput`, because `typeFromIr` converts `decoded` twice without it.
+ */
+export function generateNestedPair(g: Generator, depth: number): NestedPair {
+  const forms = Array.from({ length: depth - 1 }, () => pick(g, PAIR_FORMS));
+  const [sourceLeaf, targetLeaf, leafFits] = pick<
+    readonly [Type, Type, "always" | "never" | "covariant"]
+  >(g, [
+    [INT, named(WHOLE_ID), "always"],
+    [INT, STRING, "never"],
+    [INT, NUMBER, "covariant"],
+  ]);
+  const wrap = (leafType: Type): Type =>
+    forms.reduce<Type>((inner, [form]) => wrapType(form, inner), leafType);
+  const covariant = forms.every(([, variance]) => variance === "covariant");
+  return {
+    source: wrap(sourceLeaf),
+    target: wrap(targetLeaf),
+    expected: leafFits === "always" || (leafFits === "covariant" && covariant),
+  };
+}
