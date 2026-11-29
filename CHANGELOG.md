@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript breaks the first bracket of an arrow body when a conditional keeps the head of its arrow alternate on the first line, as `deno fmt` does, as in `ttt ? [] : (yield* g((x: Int) =>\n  Effect.succeed(\n    body,\n  )\n));`. Before, the body stayed on one line when it fitted at its own indent but not below the arrow of the separate lines.
 - The emitted TypeScript puts `?` and `:` of a conditional on lines of their own when the arrow body of a call alternate fits below the arrow, as `deno fmt` does, as in `: (yield* g((x: Int) =>\n  body\n));`. Before, the conditional stayed on one line when that body line ended at column 79 or 80.
 - The emitted TypeScript moves the value of a constant below the `=` when the type breaks and the value opening does not fit after the last line of the type, as `deno fmt` does, as in `> =\n  name;`. Before, the value stayed beside the `=` and passed column 80.
 - The emitted TypeScript keeps a `Schema.suspend(...)` field value beside a long label and breaks the call, as `deno fmt` does, as in `label: Schema.suspend(\n  (): Schema.Codec<Node, NodeEncoded> => Node,\n),`. A longer label breaks the call before `.suspend`. Before, the value moved below the label.

@@ -527,6 +527,45 @@ export function spansLines(doc: Doc): HardLinePresence {
   }
   return check(doc);
 }
+/**
+ * A copy of `doc` in which each occurrence of `target` is `by`. It finds
+ * `target` by object identity. The copy keeps each group id.
+ */
+export function replaced(doc: Doc, target: Doc, by: Doc): Doc {
+  let memo = emptyMap<object, Doc>();
+  function copy(d: Doc): Doc {
+    if (d === target) return by;
+    if (isText(d)) return d;
+    const known = memo.get(d);
+    if (known !== undefined) return known;
+    let result: Doc = d;
+    if (isList(d)) {
+      result = d.map(copy);
+    } else {
+      if (
+        d.k === "group" || d.k === "indent" || d.k === "span" || d.k === "mark"
+      ) {
+        result = { ...d, d: copy(d.d) };
+      }
+      if (d.k === "ifbreak" || d.k === "ifbroke") {
+        result = { ...d, broken: copy(d.broken), flat: copy(d.flat) };
+      }
+      if (d.k === "alt") result = { ...d, options: d.options.map(copy) };
+      if (d.k === "iffits") {
+        result = {
+          ...d,
+          probe: copy(d.probe),
+          whenFits: copy(d.whenFits),
+          otherwise: copy(d.otherwise),
+        };
+      }
+      if (d.k === "fill") result = { ...d, parts: d.parts.map(copy) };
+    }
+    memo = memo.set(d, result);
+    return result;
+  }
+  return copy(doc);
+}
 export type RenderWidth = number;
 export function render(
   doc: Doc,

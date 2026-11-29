@@ -202,6 +202,26 @@ export function headOf(d: Doc): Doc | undefined {
   const open = text.slice(0, 1);
   return open === "(" || open === "[" || open === "{" ? open : undefined;
 }
+/**
+ * `d` with the group of the bracket where `headOf` ends forced to break, as
+ * `Effect.succeed(` with its argument on the next line. `d` itself when that
+ * bracket is not a group.
+ */
+export function openedHead(d: Doc): Doc {
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) {
+    if (d[0] === "(") {
+      return d.length === 3 ? ["(", openedHead(d[1]), d[2]] : d;
+    }
+    const last = d.findLastIndex((part) => part !== "");
+    return last < 0
+      ? d
+      : [...d.slice(0, last), openedHead(d[last]), ...d.slice(last + 1)];
+  }
+  if (!("k" in d)) return d;
+  if (d.k === "span" || d.k === "mark") return { ...d, d: openedHead(d.d) };
+  return d.k === "group" ? { ...d, brk: true } : d;
+}
 /** The first text of `d`. */
 function firstText(d: Doc): string | undefined {
   if (typeof d === "string") return d === "" ? undefined : d;

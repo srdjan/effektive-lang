@@ -50,6 +50,7 @@ import {
   line,
   member,
   property,
+  replaced,
   soft,
   spanEnds,
   spanned,
@@ -81,6 +82,7 @@ import {
   huggedArrow,
   type Kid,
   type Mode,
+  openedHead,
   plainEmitted,
   PREC,
   type Run,
@@ -335,7 +337,20 @@ function conditionalPair(
   // part that spans lines does not fit on a line of its own. That part never
   // fits on one line, so the group breaks and asks the line through the head.
   const multiline = spansLines(alternate?.body ?? last);
-  const decision = multiline ? joined : ifFits(below, apart, joined);
+  // When the arrow body does not fit below the arrow, `deno fmt` keeps the
+  // head on the line of the test and breaks the first bracket of the body.
+  // The `alt` keeps that forced bracket from breaking the group.
+  const opened = alternate === undefined ? last : replaced(
+    last,
+    alternate.body,
+    openedHead(alternate.body),
+  );
+  const beside = ifFits(
+    [first, " ? ", arm, " : ", head],
+    alt([[first, " ? ", arm, " : ", opened]]),
+    apart,
+  );
+  const decision = multiline ? joined : ifFits(below, apart, beside);
   return group(ifBreak(decision, together), multiline, undefined);
 }
 function isComparisonOperator(operator: string): boolean {

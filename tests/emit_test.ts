@@ -5194,6 +5194,24 @@ Deno.test("a conditional puts ? and : on lines of their own when the arrow body 
   );
 });
 
+Deno.test("a conditional that keeps the head of an arrow alternate on its line breaks the first bracket of the arrow body like deno fmt (F50)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttt: Bool, g: (f: (x: Int) => Int) => Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
+    ),
+    "    return ttttttttttttttt ? [] : (yield* g((x: Int) =>\n      Effect.succeed(\n        $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n      )\n    ));\n",
+  );
+});
+
+Deno.test("a conditional with an arrow alternate stays on one line when it fits like deno fmt (F50)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport const one = (ttt: Bool, ggg: (a: Int) => Int fails Stop, aaa: Int): (a: Int) => Int fails Stop =>\n  if (ttt) { ggg } else { (x: Int): Int => x + aaa }\n",
+    ),
+    "): (a: Int) => Effect.Effect<Int, Stop> =>\n  ttt ? ggg : (($t0: Int) => Effect.succeed(((x: Int) => $int(x + aaa))($t0)));\n",
+  );
+});
+
 Deno.test("a call of two arguments puts each argument on a line of its own when the head of a body with a block does not fit beside the call like deno fmt (F38)", () => {
   assertStringIncludes(
     oneModule(
