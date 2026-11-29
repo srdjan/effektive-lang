@@ -13,8 +13,9 @@ applies_when:
   - "Subagents close a batch of survivors with deno task mutate"
   - "A test that kills a survivor would pin a behavior that looks wrong"
   - "A differential probe shows no difference between the source and a mutant"
-tags: [mutation, survivor-register, equivalent-mutant, differential-probe, depth-bound, forged-ir, private-clone, reach-count]
-last_updated: 2026-11-07
+  - "Several survivors or register rows share one offset"
+tags: [mutation, survivor-register, equivalent-mutant, differential-probe, depth-bound, forged-ir, private-clone, reach-count, shared-offset]
+last_updated: 2026-11-29
 ---
 
 # Test an equivalent mutation row against a mutated copy
@@ -61,6 +62,9 @@ A survivor can also show a defect. Do not write a test that pins the defect. Lea
 These facts about the tool save time when you work on survivors:
 
 - The tool swaps one operator token and adds no parentheses (`scripts/mutate.ts`). So normal precedence regroups the expression. A swap of the second `||` in `A || B || C || D` gives `A || (B && C) || D`. Only the two terms next to the token change.
+- Each binary node in a chain gives its own mutant, and that mutant swaps the operator token of that node. A row's `offset` is the start of its node, so all nodes of one chain share an offset. Only `text` and the reported line differ. The outer node has the longest `text` and the last operator.
+- So rows with the same offset are different mutants, and each row needs its own reason. A manual copy of one mutant must swap the operator of its node. The outer node of `X && Y && Z` gives `X && Y || Z`, not `X || Y && Z`.
+- On 2026-11-29, a reviewer took three `arrowAlternate` rows with one offset as one mutant that swaps the first operator. Commit `03c42870` registered that wrong reason, and commit `0260a9c5` corrected it. During the same work, a manual copy that swapped the wrong operator crashed the emitter on 207 of 261 sweep cases. The true mutant printed the same text as the source.
 - One forged input that makes a single term true kills the mutants on both sides of that term. So a chain usually needs fewer tests than survivors.
 - The tool reads the committed `HEAD`. So give each batch a private clone of local `main`, and let it make scratch commits there. The orchestrator reviews the result, and it merges by a file copy. Each batch adds its own test file, so batches cannot conflict.
 - A run with `--tests <file>` also lists mutants that the rest of the fast suite kills. Only a run without `--tests` is a true measure.
