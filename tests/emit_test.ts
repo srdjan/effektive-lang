@@ -992,6 +992,43 @@ Deno.test("a closure chain counts the open brace of a block body only after its 
   );
 });
 
+Deno.test("a closure chain breaks the list of its last head when the heads fit on a line and its object brace does not, like deno fmt", () => {
+  // The heads fit below the equals sign, and ` ({` does not fit after them.
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const s = (a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => (c: Int) => ({ left: a, right: n })\n  s(n)(n)(n).left\n}\n",
+    ),
+    "  const s: (\n    a: Int,\n  ) => (a: Int) => (a: Int) => { readonly left: Int; readonly right: Int } =\n    (a: Int) =>\n    (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) =>\n    (\n      c: Int,\n    ) => ({ left: a, right: n });\n",
+  );
+});
+
+Deno.test("a closure chain of two heads breaks the list of its last head below the equals sign like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const s = (a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ left: a, right: n })\n  s(n)(n).left\n}\n",
+    ),
+    "  const s: (a: Int) => (a: Int) => { readonly left: Int; readonly right: Int } =\n    (a: Int) =>\n    (\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int,\n    ) => ({ left: a, right: n });\n",
+  );
+});
+
+Deno.test("a closure chain breaks the list of its last head when the heads fit on a line and its block brace does not, like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const s = (a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => (c: Int) => {\n    const v = a + n\n    v\n  }\n  s(n)(n)(n)\n}\n",
+    ),
+    "  const s: (a: Int) => (a: Int) => (a: Int) => Int =\n    (a: Int) =>\n    (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) =>\n    (\n      c: Int,\n    ) => {\n      const v: Int = $int(a + n);\n      return v;\n    };\n",
+  );
+});
+
+Deno.test("a closure chain in a call argument breaks the list of its last head when the heads fit on a line and its brace does not, like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nconst read = (xs: Int[]) => xs |> map((a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ left: a, right: a }))\n",
+    ),
+    "  return $p1.map(\n    (a) =>\n    (c: Int) =>\n    (\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int,\n    ) => ({ left: a, right: a }),\n  );\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",

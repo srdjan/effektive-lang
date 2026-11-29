@@ -376,13 +376,28 @@ type ChainOptions =
     /** One head for each line, the body below the last head. */
     readonly splitDown: (separator: Doc) => Doc;
     readonly broken: undefined;
+    readonly lastWide: undefined;
   } | {
     /** A block or object body has no body-down layout. */
     readonly bodyDown: undefined;
     readonly splitDown: undefined;
     /** `split` with the object body of a brace body broken. Absent for a block. */
     readonly broken: ((separator: Doc) => Doc) | undefined;
+    /**
+     * The layouts for heads that fit on a line when the `{` of the body does
+     * not. `deno fmt` then breaks the parameter list of the last head. Absent
+     * when the last head has no broken form.
+     */
+    readonly lastWide: LastWide | undefined;
   });
+type LastWide = {
+  /** The heads on one line, without the body. */
+  readonly heads: Doc;
+  /** `wide` with the last head wide. */
+  readonly wide: Doc;
+  /** One head for each line, the last head broken. */
+  readonly split: Doc;
+};
 function chainOptions(chain: Chain): ChainOptions {
   const heads = chain.heads;
   const tail = chain.tail;
@@ -393,9 +408,23 @@ function chainOptions(chain: Chain): ChainOptions {
     const open: Doc = tail.kind === "block"
       ? last
       : [" (", group(tail.body.doc, true, undefined), ")"];
+    const split = (each: readonly ChainHead[]): Doc =>
+      nestHeads(each, last, hard);
+    const end = heads.length - 1;
+    const lastWide: LastWide | undefined = heads[end].broken === heads[end].doc
+      ? undefined
+      : {
+        heads: nestHeads(heads, "", " "),
+        wide: wideChain(heads, open, split, end),
+        split: split(
+          heads.map((head, i) =>
+            i === end ? { ...head, doc: head.broken } : head
+          ),
+        ),
+      };
     return {
       oneLine: nestHeads(heads, last, " "),
-      wide: wideChain(heads, open, (each) => nestHeads(each, last, hard)),
+      wide: wideChain(heads, open, split, undefined),
       bodyDown: undefined,
       split: (separator) => nestHeads(heads, last, separator),
       splitDown: undefined,
@@ -406,6 +435,7 @@ function chainOptions(chain: Chain): ChainOptions {
           [" (", group(tail.body.doc, true, undefined), ")"],
           separator,
         ),
+      lastWide: lastWide,
     };
   }
   const body = tail.body;
@@ -418,12 +448,13 @@ function chainOptions(chain: Chain): ChainOptions {
     );
   return {
     oneLine: nestHeads(heads, [" ", body.doc], " "),
-    wide: wideChain(heads, "", (each) => adaptive(each, hard)),
+    wide: wideChain(heads, "", (each) => adaptive(each, hard), undefined),
     bodyDown: nestHeads(heads, down, " "),
     split: (separator) => nestHeads(heads, [" ", body.doc], separator),
     splitDown: (separator) => nestHeads(heads, down, separator),
     splitAdaptive: (separator) => adaptive(heads, separator),
     broken: undefined,
+    lastWide: undefined,
   };
 }
 /**
@@ -434,13 +465,17 @@ function chainOptions(chain: Chain): ChainOptions {
  * heads before the first wide head, and the `(` of that head, fit on that
  * line. Otherwise it moves the chain below the `=`. `open` is the text
  * that stays on the line of the last head. `split` puts each head on a line
- * of its own.
+ * of its own. The head at `wideAt` is wide whatever its width.
  */
 function wideChain(
-  heads: readonly ChainHead[],
+  all: readonly ChainHead[],
   open: Doc,
   split: (each: readonly ChainHead[]) => Doc,
+  wideAt: number | undefined,
 ): Doc {
+  const heads = all.map((head, i) =>
+    i === wideAt ? { ...head, doc: head.broken } : head
+  );
   const lines = heads.map((head, i): Doc =>
     indent([through, head.doc, " =>", i === heads.length - 1 ? open : ""])
   );
@@ -456,7 +491,9 @@ function wideChain(
   const pick = (lead: Doc): Doc => ifFits([lead, " ("], beside, below);
   return heads.reduceRight<(lead: Doc) => Doc>(
     (later, head, i) => (lead) =>
-      ifFits(lines[i], later([lead, " ", head.doc, " =>"]), pick(lead)),
+      i === wideAt
+        ? pick(lead)
+        : ifFits(lines[i], later([lead, " ", head.doc, " =>"]), pick(lead)),
     () => below,
   )("");
 }
@@ -469,10 +506,14 @@ function chainDocOf(chain: Chain): Doc {
     // when only the object is too long. The printer measures a middle option
     // flat, so this option holds the object broken.
     const broken = options.broken;
+    const lastWide = options.lastWide;
+    const last = lastWide === undefined
+      ? split
+      : ifFits(lastWide.heads, lastWide.split, split);
     if (broken === undefined) {
-      return alt([options.oneLine, split]);
+      return alt([options.oneLine, last]);
     }
-    return alt([options.oneLine, broken(" "), split]);
+    return alt([options.oneLine, broken(" "), last]);
   }
   return alt([options.oneLine, options.bodyDown, split]);
 }
@@ -505,21 +546,25 @@ function chainLayouts(
     // layout that `deno fmt` keeps. Each layout is tried with the object on
     // the line, then broken.
     const broken = options.broken;
-    const layouts: Doc[] = [[" ", options.oneLine]];
-    if (broken !== undefined) {
-      layouts[layouts.length] = [" ", broken(" ")];
-    }
-    layouts[layouts.length] = indent([through, options.oneLine]);
-    if (broken !== undefined) {
-      layouts[layouts.length] = indent([through, broken(" ")]);
-    }
-    layouts[layouts.length] = indent([through, options.split(through)]);
-    if (broken !== undefined) {
-      layouts[layouts.length] = indent([through, broken(through)]);
-    }
+    const lastWide = options.lastWide;
+    // Each layout is a probe and the doc to print when the probe fits.
+    const same = (layout: Doc): readonly Doc[] => [layout, layout];
+    const ifBroken = (layout: (b: (separator: Doc) => Doc) => Doc) =>
+      broken === undefined ? [] : [same(layout(broken))];
+    const layouts: readonly (readonly Doc[])[] = [
+      same([" ", options.oneLine]),
+      ...ifBroken((b) => [" ", b(" ")]),
+      same(indent([through, options.oneLine])),
+      ...ifBroken((b) => indent([through, b(" ")])),
+      ...(lastWide === undefined
+        ? []
+        : [[indent([through, lastWide.heads]), lastWide.wide]]),
+      same(indent([through, options.split(through)])),
+      ...ifBroken((b) => indent([through, b(through)])),
+    ];
     return layouts.reduceRight<Doc>(
       (otherwise, layout) =>
-        ifFits(declare(layout), declare(layout), otherwise),
+        ifFits(declare(layout[0]), declare(layout[1]), otherwise),
       declare(options.wide),
     );
   }
