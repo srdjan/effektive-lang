@@ -200,8 +200,8 @@ const LIMITS: Readonly<Record<string, Range>> = {
   localClosures: { lo: MIN_NAME, hi: 62 },
   // F16: the operands of `&&` in a later `if` test.
   ifNames: { lo: 36, hi: 46 },
-  // F17: the `hasOwn` test line of a sensitive-field helper.
-  sensitive: { lo: MIN_NAME, hi: 38 },
+  // F20: the head `export const name = Schema.Struct({` for a name of 50 to 58 characters.
+  sensitive: { lo: MIN_NAME, hi: 49 },
   // F18: the predicate lines of a refined record type.
   refined: { lo: MIN_NAME, hi: 48 },
   // F19: a nested record field `name: Schema.Struct({`.

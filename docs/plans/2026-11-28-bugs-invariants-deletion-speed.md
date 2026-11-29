@@ -40,6 +40,10 @@ A dispatch in the main tree forbids `git checkout`, `git restore`, `git stash`, 
 | IV1c | Sonnet | `docs/plans/2026-11-28-invariant-ledger-host.md` | Invariants of `src/host/`, `src/lsp/`, `src/cli/`, and the incremental driver | 60 |
 | BP2+ | Sonnet | Specified after the review of BP1 | Revert check, then `deno task check` | Per batch |
 | IV2+ | Sonnet | Specified after the review of IV1 | `deno task check`, and a counterexample report if one occurs | Per batch |
+| BP3a | Sonnet | `src/core/emit/doc.ts`, `types.ts`, `expr.ts` (closure parameters) | F15 and F19 fixed: the forms `localClosures`, `pipelineTemporary`, `closureArgument`, and `nested` take the full name range | 60 |
+| BP3b | Sonnet | `src/core/emit/expr.ts` (conditional chain and `&&` chains) | F16 fixed: the form `ifNames` takes the full name range | 60 |
+| BP3c | Sonnet | `src/core/emit/fields.ts` | F17 fixed: the form `sensitive` takes the full name range | 30 |
+| BP3d | Sonnet | `src/core/emit/decls.ts` (refinement predicates) | F18 fixed: the form `refined` takes the full name range | 40 |
 | DL1 | Opus | `docs/plans/2026-11-28-deletion-ledger.md` | Candidate list from coverage, unused exports, the survivor register, and duplicate checks | - |
 | DL2+ | Sonnet | Specified after DL1 | `deno task check`, and the coverage floors hold | Per batch |
 | GS1 | Opus | `docs/plans/2026-11-28-gate-profile.md` | Wall time of each gate phase and of each slow test file | - |

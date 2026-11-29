@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript breaks the `hasOwn` test and the field access of a sensitive-field helper, and a `Schema.toType` call, as `deno fmt` does when a name is long. Before, these lines passed 80 columns, and `deno fmt` changed them.
 - A local function cannot declare a `borrow` parameter, as in `const f = (borrow h: Handle): Int => 1` inside a function body or a callback. The checker reports `type-mismatch/010`. Before, the checker dropped the flag: the escape check and the opaque-type check did not run, and a typed binding gave a false `type-mismatch/003`.
 - The reader of `deno check` output reads no location from a file URL with an empty path, as in `at file://:3:7`. Before, it gave a diagnostic with an empty file name.
 - The IR validator reports a declaration or a nested node of a wrong kind, such as a number in place of a declaration, as diagnostics at the module span. Before, `validateModule` threw a `TypeError`.

@@ -301,6 +301,59 @@ ${IS_RECORD_GUARD}
 }`,
     ],
     [
+      "a record field name of 39 characters puts the hasOwn call on a line of its own",
+      makeRecordType([
+        makeField("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", HIDDEN_REF),
+      ]),
+      `function $fields(value: unknown): unknown {
+${IS_RECORD_GUARD}
+  const out = $record<{ [key: string]: unknown }>(value);
+  if (
+    globalThis.Object.hasOwn(out, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+  ) {
+    globalThis.Object.defineProperty(
+      out,
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      {
+        value: $fields$1(out["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]),
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      },
+    );
+  }
+  return out;
+}`,
+    ],
+    [
+      "a record field name of 44 characters breaks the hasOwn arguments",
+      makeRecordType([
+        makeField("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", HIDDEN_REF),
+      ]),
+      `function $fields(value: unknown): unknown {
+${IS_RECORD_GUARD}
+  const out = $record<{ [key: string]: unknown }>(value);
+  if (
+    globalThis.Object.hasOwn(
+      out,
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    )
+  ) {
+    globalThis.Object.defineProperty(
+      out,
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      {
+        value: $fields$1(out["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]),
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      },
+    );
+  }
+  return out;
+}`,
+    ],
+    [
       "a union with no tag adapts its members in sequence",
       { kind: "union", members: [HIDDEN_REF, FIELD_INT] },
       `function $fields(value: unknown): unknown {

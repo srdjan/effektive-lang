@@ -32,7 +32,7 @@ error Stop = { reason: string }
 const userId: Schema<UserId> = schema()
 const stop: Schema<Stop> = schema()
 `);
-  assertStringIncludes(output, "> = Schema.toType(UserId);");
+  assertStringIncludes(output, "> = Schema.toType(\n  UserId,\n);");
   assertStringIncludes(output, "> = Schema.toType(Stop);");
 });
 

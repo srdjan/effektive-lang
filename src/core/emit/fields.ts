@@ -14,6 +14,7 @@ import {
   indent,
   join,
   line,
+  soft,
 } from "./doc.ts";
 import { callArguments, emitted, plainEmitted, PREC } from "./emitted.ts";
 import type { ExprScope, TypeLookup } from "./module_state.ts";
@@ -251,9 +252,14 @@ function adapterBody(scope: ExprScope, type: Type): Doc[] {
   )
     .map((f) => {
       const key = JSON.stringify(f.name);
+      const slot = group(
+        ["out[", indent([soft, key]), soft, "]"],
+        undefined,
+        undefined,
+      );
       const descriptor = emitted(
         braces([
-          ["value: ", apply(f.type, `out[${key}]`), ","],
+          ["value: ", apply(f.type, slot), ","],
           "enumerable: true,",
           "configurable: true,",
           "writable: true,",
@@ -262,7 +268,22 @@ function adapterBody(scope: ExprScope, type: Type): Doc[] {
         { huggable: true },
       );
       return [
-        `if (globalThis.Object.hasOwn(out, ${key})) `,
+        "if ",
+        group(
+          [
+            "(",
+            indent([
+              soft,
+              "globalThis.Object.hasOwn",
+              callArguments([plainEmitted("out"), plainEmitted(key)]),
+            ]),
+            soft,
+            ")",
+          ],
+          undefined,
+          undefined,
+        ),
+        " ",
         braces([[
           "globalThis.Object.defineProperty",
           callArguments([

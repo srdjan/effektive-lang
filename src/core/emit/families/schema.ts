@@ -1,7 +1,7 @@
 // Emission of the Schema builtins: Schema operations, make, decode, and encode.
 import type { Expr, Type } from "../../ir.ts";
 import { SCHEMA_ERROR_ID, SCHEMA_ISSUE_ID } from "../../ir.ts";
-import { type Doc, member } from "../doc.ts";
+import { callWith, type Doc, member } from "../doc.ts";
 import {
   at,
   callArguments,
@@ -81,11 +81,12 @@ export function schemaStructural(
       "schema",
       "schema identity has wrong type",
     );
-    return plainEmitted([
-      `${schema}.toType(`,
-      schemaDoc(c.scope, type.decoded, undefined),
-      ")",
-    ]);
+    return plainEmitted(
+      callWith(
+        `${schema}.toType`,
+        schemaDoc(c.scope, type.decoded, undefined),
+      ),
+    );
   }
   if (
     e.op === "array" || e.op === "struct" || e.op === "optional-key" ||
