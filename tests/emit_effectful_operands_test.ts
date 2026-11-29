@@ -52,10 +52,7 @@ Deno.test("a timeout duration is checked before timeout while its job is suspend
   );
   assertStringIncludes(
     output,
-    'const $t0: number = 1000; if ($t0 < 0) throw new RangeError("negative duration"); return Effect.timeout(\n' +
-      "    Effect.suspend(() => make()),\n" +
-      "    $t0,\n" +
-      "  );",
+    '    const $t0: number = 1000;\n    if ($t0 < 0) throw new RangeError("negative duration");\n    return Effect.timeout(Effect.suspend(() => make()), $t0);\n',
   );
 });
 

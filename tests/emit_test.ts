@@ -1151,6 +1151,24 @@ Deno.test("a type alias whose arrow does not fit beside the equals sign moves th
   );
 });
 
+Deno.test("a computed sleep duration puts each statement of its suspended block on a line of its own like deno fmt (F28)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const wait = (n: Int): Int => {\n  sleep(10ms / n)\n  n\n}\n",
+    ),
+    '    yield* Effect.suspend(() => {\n      const $t0: number = $div(10, n);\n      if ($t0 < 0) throw new RangeError("negative duration");\n      return Effect.sleep($t0);\n    });\n',
+  );
+});
+
+Deno.test("a randomInt guard that does not fit on its line gets braces like deno fmt (F28)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const pick = (n: Int): Int => randomInt(n, n * 2)\n",
+    ),
+    '  Effect.suspend(() => {\n    const $t0: number = n;\n    const $t1: number = $int(n * 2);\n    if (!($t1 > $t0)) {\n      throw new RangeError("randomInt needs max greater than min");\n    }\n    return Random.nextIntBetween($t0, $t1, { halfOpen: true });\n  });\n',
+  );
+});
+
 Deno.test("a function type with no parameters moves a result without parameters below its arrow like deno fmt (F29)", () => {
   assertStringIncludes(
     oneModule(

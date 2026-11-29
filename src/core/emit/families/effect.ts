@@ -10,6 +10,7 @@ import {
   plainEmitted,
   PREC,
 } from "../emitted.ts";
+import { alt, assignment, braces, type Doc, hard, indent } from "../doc.ts";
 import { resolvedAs } from "../type_query.ts";
 import {
   type ExprOf,
@@ -117,14 +118,37 @@ function guardedDuration(
   duration: Emitted,
   build: (ms: Emitted) => Emitted,
 ): Emitted {
-  const effect = c.scope.effect("Effect");
   const ms = c.scope.temp();
+  return suspendedBlock(c, [
+    numberBinding(ms, duration),
+    rangeGuard(`${ms} < 0`, "negative duration"),
+    ["return ", free(build(plainEmitted(ms))), ";"],
+  ]);
+}
+/** `Effect.suspend(() => { statements })`, one statement on each line. */
+function suspendedBlock(c: ExprCore, statements: readonly Doc[]): Emitted {
   return plainEmitted([
-    `${effect}.suspend(() => { const ${ms}: number = `,
-    free(duration),
-    `; if (${ms} < 0) throw new RangeError("negative duration"); return `,
-    free(build(plainEmitted(ms))),
-    `; })`,
+    `${c.scope.effect("Effect")}.suspend(() => `,
+    braces(statements),
+    ")",
+  ]);
+}
+function numberBinding(name: string, value: Emitted): Doc {
+  return [assignment(`const ${name}: number`, free(value), undefined), ";"];
+}
+/**
+ * `if (test) throw new RangeError(message);`. `deno fmt` adds braces when the
+ * statement does not fit on its line.
+ */
+function rangeGuard(test: string, message: string): Doc {
+  const raise: Doc = [
+    "throw new RangeError",
+    callArguments([plainEmitted(JSON.stringify(message))]),
+    ";",
+  ];
+  return alt([
+    [`if (${test}) `, raise],
+    [`if (${test}) {`, indent([hard, raise]), hard, "}"],
   ]);
 }
 export function effectLeaf(
@@ -158,12 +182,20 @@ export function effectLeaf(
     const random = c.scope.effect("Random");
     const min = c.scope.temp();
     const max = c.scope.temp();
-    return plainEmitted([
-      `${effect}.suspend(() => { const ${min}: number = `,
-      free(children[0]),
-      `; const ${max}: number = `,
-      free(children[1]),
-      `; if (!(${max} > ${min})) throw new RangeError("randomInt needs max greater than min"); return ${random}.nextIntBetween(${min}, ${max}, { halfOpen: true }); })`,
+    return suspendedBlock(c, [
+      numberBinding(min, children[0]),
+      numberBinding(max, children[1]),
+      rangeGuard(`!(${max} > ${min})`, "randomInt needs max greater than min"),
+      [
+        "return ",
+        `${random}.nextIntBetween`,
+        callArguments([
+          plainEmitted(min),
+          plainEmitted(max),
+          plainEmitted("{ halfOpen: true }"),
+        ]),
+        ";",
+      ],
     ]);
   }
   if (e.kind === "run") {
