@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript breaks the type argument of a layer method parameter and of an `unfold` state parameter when the line through its comma does not fit, as `deno fmt` does, as in `$t1: Option.Option<\n  T\n>,`. Before, the type stayed on one line, and `deno fmt` changed it.
 - The emitted TypeScript puts each member of a long union inside broken brackets on a line of its own after a bar, as `deno fmt` does, as in `x: Option.Option<\n  | A\n  | B\n>,`. This covers `Option.Option<`, `ReadonlyArray<`, `Stream.Stream<`, and a tuple element. Before, the union stayed on one line, and `deno fmt` changed it.
 - The emitted TypeScript moves an arrow body that spans lines below the arrow, as `deno fmt` does, as in `> =>\n  Stream.map(source, (s) => {`. This covers a call with a block arrow and a call with a broken object argument. Before, the call stayed beside the arrow when its first line fit, and `deno fmt` changed it.
 - The emitted TypeScript keeps the arrow of an effectful filter on one line and breaks the second call, as `deno fmt` does, as in `Effect.filter<Int, never, S>((n: Int) => ...)(\n  xs,\n);`. When the arrow body moves below the arrow, `)` moves below the body. When the binding cannot hold `Effect.filter<`, the call breaks before its dot. Before, `deno fmt` changed these forms.

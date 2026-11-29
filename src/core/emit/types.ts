@@ -65,8 +65,8 @@ export function typeArguments(args: readonly Doc[]): Doc {
  * beside the brackets. It breaks the brackets around any other type that does
  * not fit with its `trail`, the text after the type on its line. The break is
  * a printer choice, not a group, so the parameters of a signature still break
- * first. A binding and a tuple element give a trail. Every other place keeps
- * the brackets closed.
+ * first. A binding, a parameter, and a tuple element give a trail. Every other
+ * place keeps the brackets closed.
  */
 function singleArgument(
   scope: EmitNames,

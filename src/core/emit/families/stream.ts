@@ -59,7 +59,7 @@ export function streamStructural(
         names.map((n, i) => [
           n,
           ": ",
-          typeDoc(c.scope, nextStateFn.parameters[i], undefined),
+          typeDoc(c.scope, nextStateFn.parameters[i], ","),
         ]),
         false,
       );

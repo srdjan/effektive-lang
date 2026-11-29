@@ -4531,6 +4531,24 @@ Deno.test("a lifted parameter that ends at column 80 before its comma breaks its
   );
 });
 
+Deno.test("a layer method parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F59)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice S { one(x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int }\nconst live = layer(S, { one: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>) => 1 })\nexport const main = (): Int => provide(live, S.one(None))\n",
+    ),
+    "    ($t0) => ({\n      one: (\n        $t1: Option.Option<\n          Tttttttttttttttttttttttttttttttttttttttttttttttttttt\n        >,\n      ) => $t0.one($t1),\n    }),\n",
+  );
+});
+
+Deno.test("an unfold state parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F59)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport error Boom = {}\ntype Tttttttttttttttttttttttttttttttttttttttt = int\nservice Clock { tick(n: Int): Int fails Boom }\ntype ParamPure = pure (n: Option<Tttttttttttttttttttttttttttttttttttttttt>) => Int\nconst paramPure = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>): Int => 1\nconst paramEff = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>): Int fails Boom with Clock.tick => Clock.tick(1)\nexport const runUnfold = (): Stream<Int, Boom, Clock.tick> =>\n  unfold(paramEff, (s) => {\n    const x = s(None)\n    if (x === 6) {\n      None\n    } else {\n      const p: [Int, ParamPure] = [x, paramPure]\n      Some(p)\n    }\n  })\n",
+    ),
+    "                  (\n                    $t3: Option.Option<\n                      Tttttttttttttttttttttttttttttttttttttttt\n                    >,\n                  ) => Effect.succeed($t2[1]($t3)),\n",
+  );
+});
+
 /** A function that binds a decoded array of a record type with the name `name`. */
 const decodedBinding = (name: string): string =>
   `type Int = int\nexport type ${name} = { k: Int }\nconst take = (xs: ${name}[]): Int => 1\nexport const go = (input: unknown): Int => {\n  const v: ${name}[] = schemaDecode(input)\n  take(v)\n}\n`;

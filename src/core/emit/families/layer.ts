@@ -79,7 +79,7 @@ export function layerStructural(
       ) => [
         name,
         ": ",
-        typeDoc(c.scope, method.type.parameters[i], undefined),
+        typeDoc(c.scope, method.type.parameters[i], ","),
       ]),
       false,
     );
