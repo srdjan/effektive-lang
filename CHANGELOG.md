@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript keeps a conditional whose alternate is an effectful arrow on one line up to the arrow, as `deno fmt` does, as in `ttt ? ggg : ((x: Int) =>` with `Effect.gen(function* () {` below it, when the line through the `{` fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
 - The emitted TypeScript keeps a conditional whose alternate is a parenthesized arrow on one line up to the arrow, as `deno fmt` does, as in `ttt ? g : (($t0: Int) =>` with the body below it. This occurs when the body does not fit below the arrow of the separate lines and the line through the head of the body fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
 - The emitted TypeScript keeps a conditional whose alternate calls an arrow with a block on one line up to the `{`, as `deno fmt` does, as in `ttt ? [] : (() => {`, when that line fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
 - The emitted TypeScript puts `?` and `:` of a conditional on lines of their own when the consequent spans lines, as `deno fmt` does, as in a consequent `Option.some<...>((x: Int) =>` with a block body. Before, the conditional stayed on one line, and `deno fmt` changed it.

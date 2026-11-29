@@ -4180,6 +4180,24 @@ Deno.test("a conditional whose alternate calls an arrow with a block puts ? and 
   );
 });
 
+Deno.test("a conditional whose alternate is an effectful arrow keeps the line up to the arrow together like deno fmt (F55)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (ttttttttttttttt: Bool, ggggggggggggggg: (a: Int) => Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) => Int[] fails Stop with Probe.next =>\n  if (ttttttttttttttt) { ggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next => [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
+    ),
+    "  ttttttttttttttt ? ggggggggggggggg : ((x: Int) =>\n    Effect.gen(function* () {\n      return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n    }));\n",
+  );
+});
+
+Deno.test("a conditional whose alternate is an effectful arrow puts ? and : on lines of their own when the line through the brace passes 80 columns (F55)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (tttttttttttttttttt: Bool, ggggggggggggggggg: (a: Int) => Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) => Int[] fails Stop with Probe.next =>\n  if (tttttttttttttttttt) { ggggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next => [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
+    ),
+    "  tttttttttttttttttt\n    ? ggggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n      }));\n",
+  );
+});
+
 Deno.test("a conditional whose consequent hugs an arrow with a block puts the question mark and the colon on lines of their own like deno fmt (F46)", () => {
   assertStringIncludes(
     oneModule(

@@ -164,10 +164,9 @@ type LaterTest = {
  * does not fit in 80 columns, and the printer tries no later test.
  */
 const MAX_JOINED_PAIRS = 10;
-const CALLED_BLOCK_OPEN = "(() => ";
 /** `(() => { statements })()`: an arrow with a block, called at once. */
 function calledBlock(statements: readonly Doc[]): Doc {
-  return [CALLED_BLOCK_OPEN, braces(statements), ")()"];
+  return ["(() => ", braces(statements), ")()"];
 }
 /** An arrow alternate: the line up to the first break of its body, and the body. */
 type ArrowAlternate = { readonly head: Doc; readonly body: Doc };
@@ -284,14 +283,13 @@ function conditionalChain(
  * The head of `d`: the text up to the opening bracket of its last part, as
  * `Option.some<Pair>(` or `[`. Undefined when `d` has no such bracket. A
  * parenthesized expression has the head of the expression inside it, as
- * `(yield* g(`. A called block has the head `(() => {`. An arrow, a call of a
- * parenthesized arrow, and a member access that can break before its dot, have
- * no head.
+ * `(yield* g(`. A call whose last argument ends with a block has the head up
+ * to the `{`, as `(() => {`. An arrow, a call of a parenthesized arrow, and a
+ * member access that can break before its dot, have no head.
  */
 function headOf(d: Doc): Doc | undefined {
   if (typeof d === "string") return undefined;
   if (Array.isArray(d)) {
-    if (d[0] === CALLED_BLOCK_OPEN) return [CALLED_BLOCK_OPEN, "{"];
     if (d[0] === "(") {
       // `(e)` from `at`, or `(arrow)(arguments)` from a lifted binding.
       const inner = d.length === 3 ? headOf(d[1]) : undefined;
@@ -300,6 +298,12 @@ function headOf(d: Doc): Doc | undefined {
     const last = d.findLastIndex((part) => part !== "");
     if (last < 0) return undefined;
     const before = d.slice(0, last);
+    // A call whose last argument ends with a block, as `(() => {` or
+    // `Effect.gen(function* () {`, has the head up to the `{`.
+    const block = before.at(-1);
+    if (Array.isArray(block) && block[0] === "{") {
+      return [...before.slice(0, -1), "{"];
+    }
     const head = headOf(d[last]);
     return head === undefined ? undefined : [...before, head];
   }

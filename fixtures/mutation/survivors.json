@@ -726,7 +726,7 @@
     "text": "chain === undefined || e.bodyGroup === undefined ||\n    tail?.kind !== \"expr\" || tail.body.bracket",
     "operator": "logical",
     "class": "equivalent",
-    "reason": "The tool changes the first || in each of the three nested nodes, so the three rows are one mutant. The mutant removes the bodyGroup check. An arrow with an expression tail and no bodyGroup has several heads or an object-literal body. The emitter lifts a pure closure in an alternate to one head with an Effect.succeed body. An effectful closure gets a call body. A differential probe of 104 conditionals with curried, record-body, array-body, and effectful arrow alternates printed the same text with the mutant. This is tested, not proved."
+    "reason": "The mutant drops the bracket check when bodyGroup is set. Each arrow alternate that reaches the check has a lifted Effect.succeed body or an effectful call body, never an array literal. A differential probe of 570 generated conditionals, in the F46, F50, F51, and F55 sweeps and the F51 probe of arrow alternates, printed the same text with the mutant. This is tested, not proved."
   },
   {
     "file": "src/core/emit/expr.ts",
@@ -735,7 +735,7 @@
     "text": "chain === undefined || e.bodyGroup === undefined ||\n    tail?.kind !== \"expr\"",
     "operator": "logical",
     "class": "equivalent",
-    "reason": "The tool changes the first || in each of the three nested nodes, so the three rows are one mutant. The mutant removes the bodyGroup check. An arrow with an expression tail and no bodyGroup has several heads or an object-literal body. The emitter lifts a pure closure in an alternate to one head with an Effect.succeed body. An effectful closure gets a call body. A differential probe of 104 conditionals with curried, record-body, array-body, and effectful arrow alternates printed the same text with the mutant. This is tested, not proved."
+    "reason": "The mutant drops the bodyGroup check for an arrow with an expression tail. Without bodyGroup, such an arrow has several heads or an object-literal body. The emitter lifts a pure closure in an alternate to one head with an Effect.succeed body. An effectful closure gets a call body. A differential probe of 570 generated conditionals, in the F46, F50, F51, and F55 sweeps and the F51 probe of arrow alternates, printed the same text with the mutant. This is tested, not proved."
   },
   {
     "file": "src/core/emit/expr.ts",
@@ -744,6 +744,6 @@
     "text": "chain === undefined || e.bodyGroup === undefined",
     "operator": "logical",
     "class": "equivalent",
-    "reason": "The tool changes the first || in each of the three nested nodes, so the three rows are one mutant. The mutant removes the bodyGroup check. An arrow with an expression tail and no bodyGroup has several heads or an object-literal body. The emitter lifts a pure closure in an alternate to one head with an Effect.succeed body. An effectful closure gets a call body. A differential probe of 104 conditionals with curried, record-body, array-body, and effectful arrow alternates printed the same text with the mutant. This is tested, not proved."
+    "reason": "The mutant drops the bodyGroup check for an arrow with an expression tail. Without bodyGroup, such an arrow has several heads or an object-literal body. The emitter lifts a pure closure in an alternate to one head with an Effect.succeed body. An effectful closure gets a call body. A differential probe of 570 generated conditionals, in the F46, F50, F51, and F55 sweeps and the F51 probe of arrow alternates, printed the same text with the mutant. This is tested, not proved."
   }
 ]
