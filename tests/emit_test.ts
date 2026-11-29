@@ -982,6 +982,16 @@ Deno.test("a closure chain counts the open brace of an object body when it decid
   );
 });
 
+Deno.test("a closure chain counts the open brace of a block body only after its last head", () => {
+  // The head of 65 characters is wide only with ` {`, and the first head fits after `=`.
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const s = (a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => {\n    const v = a + n\n    v\n  }\n  s(n)(n)\n}\n",
+    ),
+    "  const s: (a: Int) => (a: Int) => Int = (a: Int) =>\n  (\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int,\n  ) => {\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",
