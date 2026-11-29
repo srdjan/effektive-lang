@@ -26,6 +26,7 @@ import {
   ifBreak,
   ifBroke,
   ifFits,
+  ifFitsFlat,
   indent,
   join,
   type LayoutBreak,
@@ -63,10 +64,11 @@ export function typeArguments(args: readonly Doc[]): Doc {
 /**
  * The type argument of a one-argument type. `deno fmt` keeps a record type
  * beside the brackets. It breaks the brackets around any other type that does
- * not fit with its `trail`, the text after the type on its line. The break is
- * a printer choice, not a group, so the parameters of a signature still break
- * first. A binding, a parameter, and a tuple element give a trail. Every other
- * place keeps the brackets closed.
+ * not fit with its `trail`, the text after the type on its line. A type that
+ * fits stays on one line, even when the text after the trail does not fit
+ * (F68). The break is a printer choice, not a group, so the parameters of a
+ * signature still break first. A binding, a parameter, and a tuple element
+ * give a trail. Every other place keeps the brackets closed.
  */
 function singleArgument(
   scope: EmitNames,
@@ -78,7 +80,7 @@ function singleArgument(
   if (element.kind === "record" || trail === undefined) {
     return beside;
   }
-  return ifFits(
+  return ifFitsFlat(
     [beside, trail],
     beside,
     ["<", indent([soft, bracketedType(scope, element, inner)]), soft, ">"],

@@ -4883,6 +4883,24 @@ Deno.test("a constant whose Option.some< does not fit beside the = breaks before
   );
 });
 
+Deno.test("a constant type that fits with its = keeps a tuple type argument on one line like deno fmt (F68)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Tttttttttttt = int\ntype Uuuuuuuuuuuu = int\nexport const maybe: Option<[Tttttttttttt, Uuuuuuuuuuuu]> = Some([1, 2])\n",
+    ),
+    "export const maybe: Option.Option<readonly [Tttttttttttt, Uuuuuuuuuuuu]> =\n  Option.some<readonly [Tttttttttttt, Uuuuuuuuuuuu]>([1, 2]);\n",
+  );
+});
+
+Deno.test("a constant type that fits with its = keeps a nested tuple type argument on one line like deno fmt (F68)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Ttttt = int\ntype Uuuuu = int\nexport const maybe: Option<[Ttttt, Uuuuu][]> = Some([[1, 2]])\n",
+    ),
+    "export const maybe: Option.Option<ReadonlyArray<readonly [Ttttt, Uuuuu]>> =\n  Option.some<ReadonlyArray<readonly [Ttttt, Uuuuu]>>([[1, 2]]);\n",
+  );
+});
+
 Deno.test("a constant type whose opening bracket fits beside its colon breaks at its brackets like deno fmt (F45)", () => {
   assertStringIncludes(
     oneModule(

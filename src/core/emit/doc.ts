@@ -51,6 +51,8 @@ export type Doc = string | readonly Doc[] | {
   readonly otherwise: Doc;
   /** True when the probe gets the room of `ifFitsPastBodies`. */
   readonly past: boolean;
+  /** True when `whenFits` prints in flat mode, as for `ifFitsFlat`. */
+  readonly flat: boolean;
 } | {
   readonly k: "span";
   readonly span: Span;
@@ -181,6 +183,21 @@ export function ifFits(probe: Doc, whenFits: Doc, otherwise: Doc): Doc {
     whenFits: whenFits,
     otherwise: otherwise,
     past: false,
+    flat: false,
+  };
+}
+/**
+ * `ifFits` that prints `whenFits` in flat mode. A group in `whenFits` then
+ * stays on one line, even when the text after the node does not fit.
+ */
+export function ifFitsFlat(probe: Doc, whenFits: Doc, otherwise: Doc): Doc {
+  return {
+    k: "iffits",
+    probe: probe,
+    whenFits: whenFits,
+    otherwise: otherwise,
+    past: false,
+    flat: true,
   };
 }
 /**
@@ -199,6 +216,7 @@ export function ifFitsPastBodies(
     whenFits: whenFits,
     otherwise: otherwise,
     past: true,
+    flat: false,
   };
 }
 export type IndentLevel = number;
@@ -473,6 +491,15 @@ function child(cmd: Cmd, doc: Doc): Cmd {
 function childIn(cmd: Cmd, mode: Mode, doc: Doc): Cmd {
   return { indent: cmd.indent, mode: mode, doc: doc, bodies: cmd.bodies };
 }
+/** The command for the `whenFits` branch of `d`, flat for `ifFitsFlat`. */
+function fitted(
+  cmd: Cmd,
+  d: Extract<Doc, {
+    readonly k: "iffits";
+  }>,
+): Cmd {
+  return d.flat ? childIn(cmd, "flat", d.whenFits) : child(cmd, d.whenFits);
+}
 /** The count of `arrowBody` levels inside an indentation of `kind`. */
 function bodiesIn(bodies: number, kind: ArrowBody | undefined): number {
   if (kind === undefined) return bodies;
@@ -718,16 +745,13 @@ export function render(
             continue;
           }
           if (d.k === "iffits") {
-            cmds[cmds.length] = child(
-              cmd,
-              fits(
-                  childIn(cmd, "flat", d.probe),
-                  [],
-                  left,
-                )
-                ? d.whenFits
-                : d.otherwise,
-            );
+            cmds[cmds.length] = fits(
+                childIn(cmd, "flat", d.probe),
+                [],
+                left,
+              )
+              ? fitted(cmd, d)
+              : child(cmd, d.otherwise);
             continue;
           }
           if (d.k === "endspan" || d.k === "endmark") {
@@ -905,16 +929,13 @@ export function render(
     }
     if (d.k === "iffits") {
       const past = d.past ? INDENT_WIDTH * cmd.bodies : 0;
-      stack[stack.length] = child(
-        cmd,
-        fits(
-            childIn(cmd, "flat", d.probe),
-            [],
-            width - column + past,
-          )
-          ? d.whenFits
-          : d.otherwise,
-      );
+      stack[stack.length] = fits(
+          childIn(cmd, "flat", d.probe),
+          [],
+          width - column + past,
+        )
+        ? fitted(cmd, d)
+        : child(cmd, d.otherwise);
       continue;
     }
     if (d.k === "alt") {

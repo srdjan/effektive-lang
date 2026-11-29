@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript keeps a type argument other than a record on one line when the type fits with its trail, as `deno fmt` does, as in `Option.Option<readonly [A, B]> =\n  Option.some<readonly [A, B]>([1, 2]);`. This covers each one-argument type in a binding, a parameter, and a tuple element. Before, a tuple broke inside the brackets, as `<readonly [\n  A,\n  B,\n]>`.
 - The emitted TypeScript breaks the value of a binding before `.some<` when `Option.some<` does not fit beside the `=` and `Option` does, as `deno fmt` does, as in `= Option\n  .some<ReadonlyArray<T>>([x]);`. This covers a local binding and a top-level constant. Before, the value moved below the `=`.
 - The emitted TypeScript puts the type argument of `Option.some<...>(` on lines of its own when it does not fit, as `deno fmt` does, as in `Option.some<\n  ReadonlyArray<{ readonly f: T }>\n>([x]);`. A record type stays beside the brackets. Before, the type stayed on one line or broke inside the brackets.
 - The emitted TypeScript keeps the head of an arrow alternate beside the test of a conditional past column 80, as `deno fmt` does, as in `return ttt ? [] : (yield* g((x: Int) =>` at column 82. The room is two more columns for each enclosing arrow body below its arrow, back to an arrow whose body is the conditional. Before, `?` and `:` went to lines of their own.
