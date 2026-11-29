@@ -4620,3 +4620,48 @@ Deno.test("a conditional puts ? and : on lines of their own when a call alternat
     "  ttt\n    ? Option.none()\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed($int(x + aaa))\n    );\n",
   );
 });
+
+Deno.test("a conditional keeps its test and the head of a call alternate on one line when the arrow of the call has an array body like deno fmt (F50)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttt: Bool, aaaaaaaaaaaa: Int): Option<pure (x: Int) => Int[]> =>\n  if (tttttttttttt) { None } else { Some((x: Int): Int[] => [x, aaaaaaaaaaaa]) }\n",
+    ),
+    "  tttttttttttt ? Option.none() : Option.some<(a: Int) => ReadonlyArray<Int>>((\n    x: Int,\n  ) => [x, aaaaaaaaaaaa]);\n",
+  );
+});
+
+Deno.test("a conditional keeps its test and the head of a call alternate on one line when the arrow of the call has an object body like deno fmt (F50)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\ntype Rec = { k: Int, j: Int }\nexport const one = (tttttttttttttttttt: Bool, aaaaaaaaaaaaaaaaaa: Int): Option<pure (x: Int) => Rec> =>\n  if (tttttttttttttttttt) { None } else { Some((x: Int): Rec => { k: x, j: aaaaaaaaaaaaaaaaaa }) }\n",
+    ),
+    "  tttttttttttttttttt ? Option.none() : Option.some<(a: Int) => Rec>((\n    x: Int,\n  ) => ({ k: x, j: aaaaaaaaaaaaaaaaaa }));\n",
+  );
+});
+
+Deno.test("a conditional keeps a call alternate on one line when the arrow of the call has a body without a head like deno fmt (F50)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (tt: Bool, aa: Int): Option<pure (x: Int) => Int> =>\n  if (tt) { None } else { Some((x: Int): Int => x) }\n",
+    ),
+    "  tt ? Option.none() : Option.some<(a: Int) => Int>((x: Int) => x);\n",
+  );
+});
+
+Deno.test("a call of two arguments puts each argument on a line of its own when the head of a body with a block does not fit beside the call like deno fmt (F38)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nconst ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff = (a: Int, b: Int): Int => a\nexport const go = (source: Stream<Int>, other: Int): Stream<Int> =>\n  map(source, (s) => ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff(s, if (s > other) { const y = s\n y } else { other }))\n",
+    ),
+    "  Stream.map(\n    source,\n    (s) =>\n      ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff(\n        s,\n        s > other\n          ? (() => {\n            const y: Int = s;\n            return y;\n          })()\n          : other,\n      ),\n  );\n",
+  );
+});
+
+Deno.test("a call of two arguments keeps the closing parenthesis after a body that moves below the arrow like deno fmt (F38)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nconst foo = (a: Int, b: Int): Int => a\nexport const go = (source: Stream<Int>, aa: Int): Stream<Int> =>\n  map(source, (s) => if (s > aa) { const y = foo(s, aa)\n y } else { 0 })\n",
+    ),
+    "  Stream.map(source, (s) =>\n    s > aa\n      ? (() => {\n        const y: Int = foo(s, aa);\n        return y;\n      })()\n      : 0);\n",
+  );
+});

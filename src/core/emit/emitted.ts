@@ -231,15 +231,15 @@ export function arrowParts(e: Emitted): Hug | undefined {
 }
 /**
  * The arrow that the call `d` prints in place as its last argument, as
- * `(x) => body` in `g((x) => body)`. A parenthesized call, as
- * `(yield* g(...))`, has the arrow of the call inside it.
+ * `(x) => body` in `g((x) => body)`. A called lifted arrow, as
+ * `(arrow)(arguments)`, prints no arrow in place.
  */
 export function huggedArrow(d: Doc): Hug | undefined {
   if (typeof d === "string") return undefined;
   if (Array.isArray(d)) {
-    if (d[0] === "(") return d.length === 3 ? huggedArrow(d[1]) : undefined;
-    const last = d.findLastIndex((part) => part !== "");
-    return last < 0 ? undefined : huggedArrow(d[last]);
+    if (d[0] === "(") return undefined;
+    const last = d.findLast((part) => part !== "");
+    return last === undefined ? undefined : huggedArrow(last);
   }
   if (!("k" in d)) return undefined;
   if (d.k === "span" || d.k === "mark") return huggedArrow(d.d);

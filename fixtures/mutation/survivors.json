@@ -682,5 +682,14 @@
     "operator": "logical",
     "class": "equivalent",
     "reason": "The two forms differ only when headOf reads a group or a choice that starts with a span or a mark. The emitter builds call arguments, array literals, and record literals with the bracket text first. The census of 88 fixture modules, 692 sweep conditionals, and probes of member, service call, match, and block lambda alternates print the same text with the mutant. This is tested, not proved."
+  },
+  {
+    "file": "src/core/emit/expr.ts",
+    "declaration": "arrowAlternate",
+    "offset": 280,
+    "text": "parts === undefined || open === undefined",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "An expression with a chain has the open text of a parenthesis. The mutant differs only when huggedArrow finds an arrow and headOf finds no head for the same expression without a chain. Both functions walk the same last part, and the arrow comes from a call argument list whose first text is an open parenthesis. So headOf is defined whenever huggedArrow is defined. The sweep of about 2500 sources emitted the same text with the mutant. This is tested, not proved."
   }
 ]

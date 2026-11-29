@@ -92,7 +92,9 @@ alternate itself was an arrow. A call that prints an arrow in place, as
 `Option.some((x: Int) =>`, hid that arrow. The `alt` doc that
 `callArguments` in `src/core/emit/emitted.ts` returns now carries the arrow
 and its body in an optional `hug` field (type `Hug` in `doc.ts`).
-`huggedArrow` reads that field through spans, marks, and parentheses. A first
+`huggedArrow` reads that field through spans and marks. A conditional gets
+its alternate before `at` adds parentheses, so `huggedArrow` reads no
+parenthesized call. A first
 design kept the arrow in a module-level `WeakMap`. The Light FP lint rejects
 that design, because it forbids `new` and module-level expressions.
 
