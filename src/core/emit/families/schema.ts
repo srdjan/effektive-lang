@@ -376,15 +376,13 @@ export function schemaLeaf(
     inputType,
     e.kind === "schema-decode" ? "encoded" : "decoded",
   );
-  return plainEmitted([
-    `${schema}.${
-      e.kind === "schema-decode" ? "decodeUnknownEffect" : "encodeEffect"
-    }(`,
-    free(children[0]),
-    ")(",
-    free(input),
-    ")",
-  ]);
+  return plainEmitted(
+    member(
+      schema,
+      e.kind === "schema-decode" ? "decodeUnknownEffect" : "encodeEffect",
+      [callArguments([children[0]]), callArguments([input])],
+    ),
+  );
 }
 /**
  * True for a function type that runs as an effect. Unlike `isEffectfulFunction`,
