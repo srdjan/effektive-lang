@@ -78,8 +78,11 @@ type Int = int
 type Flag = boolean
 `);
   assertStringIncludes(output, "Effect.forEach(xs, (n: Int) =>");
-  assertStringIncludes(output, "Effect.filter<Int, never, Probe>((n: Int) =>");
-  assertStringIncludes(output, ")(xs)");
+  // `deno fmt` keeps the arrow on one line and breaks the second call (F58).
+  assertStringIncludes(
+    output,
+    "  Effect.filter<Int, never, Probe>((n: Int) => Probe.use(($s) => $s.keep(n)))(\n    xs,\n  );\n",
+  );
   // `deno fmt` keeps this layout and the layout with the reducer beside the
   // call. It changes the second one in other modules (F39).
   assertStringIncludes(
@@ -151,6 +154,42 @@ Deno.test("an effectful fold puts each argument on a line of its own like deno f
   assertStringIncludes(
     output,
     "  Effect.reduce(\n    items,\n    () => 0,\n    (acc: Int, item: Tttttttttttttttttttt) =>\n      Effect.gen(function* () {\n",
+  );
+});
+
+const KEEP_HEAD = `type Int = int
+type Flag = boolean
+service Ssss {
+  keep(sku: Int, qty: Int): Flag
+}
+type Tttt = { sku: Int, qty: Int }
+`;
+
+Deno.test("an effectful filter moves ) below an arrow body that moves down like deno fmt (F58)", () => {
+  const output = oneModule(
+    `${KEEP_HEAD}export const go = (items: Tttt[]): Int with Ssss.keep => {
+  filter(items, (item: Tttt): Flag => Ssss.keep(item.sku, item.qty))
+  1
+}
+`,
+  );
+  assertStringIncludes(
+    output,
+    "    yield* Effect.filter<Tttt, never, Ssss>((item: Tttt) =>\n      Ssss.use(($s) => $s.keep(item.sku, item.qty))\n    )(items);\n",
+  );
+});
+
+Deno.test("an effectful filter whose binding cannot hold Effect.filter< breaks before the dot like deno fmt (F58)", () => {
+  const output = oneModule(
+    `${KEEP_HEAD}export const go = (items: Tttt[]): Int with Ssss.keep => {
+  const rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr = filter(items, (item: Tttt): Flag => Ssss.keep(item.sku, item.qty))
+  1
+}
+`,
+  );
+  assertStringIncludes(
+    output,
+    "    const rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr: ReadonlyArray<Tttt> = yield* Effect\n      .filter<\n        Tttt,\n        never,\n        Ssss\n      >((item: Tttt) => Ssss.use(($s) => $s.keep(item.sku, item.qty)))(items);\n",
   );
 });
 

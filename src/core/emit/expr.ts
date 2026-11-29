@@ -2555,18 +2555,16 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             if (fn === undefined || items?.kind !== "array") {
               return internal("filter has no array parameter");
             }
-            return plainEmitted([
-              `${effect}.filter`,
-              typeArguments([
-                typeDoc(exprEmitterScope, items.element, undefined),
-                ...channelTypeArguments(exprEmitterScope, fn.effects),
+            return plainEmitted(
+              member(effect, "filter", [
+                typeArguments([
+                  typeDoc(exprEmitterScope, items.element, undefined),
+                  ...channelTypeArguments(exprEmitterScope, fn.effects),
+                ]),
+                callArguments([second]),
+                callArguments([first]),
               ]),
-              "(",
-              free(second),
-              ")(",
-              free(first),
-              ")",
-            ]);
+            );
           }
           if (builtin === "fold") {
             // The source evaluates the initial value at the call, which
