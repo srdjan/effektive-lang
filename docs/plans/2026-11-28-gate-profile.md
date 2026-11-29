@@ -29,7 +29,9 @@ The package directories give almost all of the gain. The per-path entries, which
 
 GS-02 is done. `scripts/test_slow.ts` keeps the package directories in `effektive-slow-deno-packages` in the temporary directory. Each run moves them into its fresh `DENO_DIR` and moves them back after. A store of another user is not used. With an empty store the suite took 50.90 s, and with a full store 35.49 s. Both runs passed 391 tests. The cost: a run with a full store does not download the packages, so it does not show a package that the registry no longer serves.
 
-## Candidates that remain
+## Candidates not done
+
+Decision D8 of 2026-11-29 stops the gate-speed work after GS-02. These three candidates are not done.
 
 GS-01: run the lint and the fast suite beside the slow suite. The slow suite already uses all 18 CPUs, so the gain needs a measurement. Extra load makes the watch slow test fail, so this candidate has a known risk.
 
