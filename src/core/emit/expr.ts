@@ -446,7 +446,7 @@ type ChainOptions =
     readonly broken: undefined;
     readonly lastWide: undefined;
   } | {
-    /** A block or object body has no body-down layout. */
+    /** A block, object, or array body has no body-down layout. */
     readonly bodyDown: undefined;
     readonly splitDown: undefined;
     /** `split` with the object body of a brace body broken. Absent for a block. */
@@ -470,13 +470,18 @@ function chainOptions(chain: Chain): ChainOptions {
   const heads = chain.heads;
   const tail = chain.tail;
   const after = chain.after ?? "";
-  if (tail.kind === "block" || tail.body.brace) {
-    const last: Doc = tail.kind === "block"
-      ? [" ", braces(tail.statements), after]
-      : [" (", tail.body.doc, ")", after];
+  if (tail.kind === "block" || tail.body.brace || tail.body.bracket) {
+    // An object body hugs `=> ({`, and an array body hugs `=> [`.
+    const wrap = (body: Doc): Doc =>
+      tail.kind === "expr" && tail.body.brace
+        ? [" (", body, ")", after]
+        : [" ", body, after];
+    const last: Doc = wrap(
+      tail.kind === "block" ? braces(tail.statements) : tail.body.doc,
+    );
     const open: Doc = tail.kind === "block"
       ? last
-      : [" (", group(tail.body.doc, true, undefined), ")", after];
+      : wrap(group(tail.body.doc, true, undefined));
     const split = (each: readonly ChainHead[]): Doc =>
       nestHeads(each, last, hard);
     const end = heads.length - 1;
@@ -579,8 +584,8 @@ function chainDocOf(chain: Chain): Doc {
   const options = chainOptions(chain);
   const split = options.splitAdaptive(hard);
   if (options.bodyDown === undefined) {
-    // An object body breaks inside its braces, so the heads stay on one line
-    // when only the object is too long. The printer measures a middle option
+    // An object or array body breaks inside its brackets, so the heads stay on
+    // one line when only the body is too long. The printer measures a middle option
     // flat, so this option holds the object broken.
     const broken = options.broken;
     const lastWide = options.lastWide;
@@ -616,9 +621,9 @@ function chainLayouts(
   declare: (layout: Doc) => Doc,
 ): Doc {
   if (options.bodyDown === undefined) {
-    // A block or an object body. The object breaks inside its braces when the
-    // line is too long, so a flat measure of the whole chain would reject a
-    // layout that `deno fmt` keeps. Each layout is tried with the object on
+    // A block, an object, or an array body. The body breaks inside its brackets
+    // when the line is too long, so a flat measure of the whole chain would reject a
+    // layout that `deno fmt` keeps. Each layout is tried with the body on
     // the line, then broken.
     const broken = options.broken;
     const lastWide = options.lastWide;

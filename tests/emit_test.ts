@@ -4084,3 +4084,12 @@ Deno.test("a tuple element that does not fit breaks its type argument like deno 
     "export const f = (\n  x: readonly [\n    Option.Option<\n      Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    >,\n    Int,\n  ],\n): Int => 1;\n",
   );
 });
+
+Deno.test("a curried closure with an array body keeps the bracket beside the last arrow like deno fmt (F44)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const closureResult = (): pure () => (() => Int)[] => () => [() => 1]\n",
+    ),
+    "export const closureResult =\n  (): () => ReadonlyArray<() => Effect.Effect<Int>> => () => [\n    () => Effect.succeed(1),\n  ];\n",
+  );
+});
