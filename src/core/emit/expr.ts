@@ -254,12 +254,18 @@ function conditionalChain(
 /**
  * The head of `d`: the text up to the opening bracket of its last part, as
  * `Option.some<Pair>(` or `[`. Undefined when `d` has no such bracket. A
- * parenthesized arrow ends with `)`, and a member access that can break before
- * its dot is not a bracket, so neither has a head.
+ * parenthesized expression has the head of the expression inside it, as
+ * `(yield* g(`. An arrow, a call of a parenthesized arrow, and a member access
+ * that can break before its dot, have no head.
  */
 function headOf(d: Doc): Doc | undefined {
   if (typeof d === "string") return undefined;
   if (Array.isArray(d)) {
+    if (d[0] === "(") {
+      // `(e)` from `at`, or `(arrow)(arguments)` from a lifted binding.
+      const inner = d.length === 3 ? headOf(d[1]) : undefined;
+      return inner === undefined ? undefined : ["(", inner];
+    }
     const last = d.findLastIndex((part) => part !== "");
     if (last < 0) return undefined;
     const before = d.slice(0, last);

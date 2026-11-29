@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript keeps a conditional with a parenthesized alternate on one line up to the opening bracket of the inner call, as `deno fmt` does, as in `return ttt ? [] : (yield* g(`. A conditional whose alternate calls a lifted arrow puts `?` and `:` on lines of their own. Before, `deno fmt` changed both forms.
 - The emitted TypeScript keeps the array body of a curried arrow beside the last arrow, as `deno fmt` does, as in `() => () => [` with the elements below it. Before, the body moved to a line of its own, and `deno fmt` changed it.
 - The emitted TypeScript puts each element of a tuple type that does not fit on a line of its own, as `deno fmt` does, as in `(): readonly [` with the elements below it. An element that does not fit on its line breaks its type argument. Before, the tuple stayed on one line and broke inside an element, and `deno fmt` changed it.
 - The emitted TypeScript puts each property of an object on a line of its own when one property spans lines, as `deno fmt` does, as in `Effect.catchTags({` with each handler below it. Before, the first property stayed on the line of the `{`, and `deno fmt` changed it.

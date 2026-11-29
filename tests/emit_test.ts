@@ -4093,3 +4093,21 @@ Deno.test("a curried closure with an array body keeps the bracket beside the las
     "export const closureResult =\n  (): () => ReadonlyArray<() => Effect.Effect<Int>> => () => [\n    () => Effect.succeed(1),\n  ];\n",
   );
 });
+
+Deno.test("a conditional with a parenthesized yield alternate keeps the test and the head of the call on one line like deno fmt (F47)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttt: Bool, g: (x: Int) => Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttt) { [] } else { g(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
+    ),
+    "    return ttt ? [] : (yield* g(\n      $int(\n        $int(\n          aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ) + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n      ),\n    ));\n",
+  );
+});
+
+Deno.test("a conditional whose alternate calls a lifted arrow puts the question mark and the colon on lines of their own like deno fmt (F49)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nservice Clock { tick(n: Int): Int }\ntype PureFn = pure () => Int\nconst pureFn = (): Int => 1\nconst effFn = (): Int with Clock.tick => Clock.tick(0)\nconst makePure = (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): PureFn => pureFn\nexport const upd = (flag: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): void with Clock.tick => {\n  const r = makeRef(effFn)\n  setRef(r, if (flag) { effFn } else { makePure(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n}\n",
+    ),
+    "      flag\n        ? effFn\n        : (($t0) => () => Effect.succeed($t0()))(\n          makePure(\n            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n",
+  );
+});
