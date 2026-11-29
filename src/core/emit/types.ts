@@ -299,7 +299,7 @@ function functionTypeDoc(
     }
     return p.kind === "union"
       ? [parameterName(i), ":", labelUnion(typeUnionMembers(scope, p))]
-      : property(parameterName(i), typeDoc(scope, p, undefined));
+      : property(parameterName(i), typeDoc(scope, p, ","));
   });
   const returns = resultTypeDoc(scope, type, arrowBreaks);
   const head = bracketed("(", ")", parameters, false);

@@ -4305,3 +4305,39 @@ Deno.test("an inner type argument of a constant type breaks when it does not fit
     "export const v: Option.Option<\n  Option.Option<\n    Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n  >\n> = Option.none();\n",
   );
 });
+
+Deno.test("a function parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F56)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nexport const f = (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int => 1\n",
+    ),
+    "export const f = (\n  x: Option.Option<\n    Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n  >,\n): Int => 1;\n",
+  );
+});
+
+Deno.test("a function type parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F56)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nexport type F = (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt>) => Int\n",
+    ),
+    "export type F = (\n  a: Option.Option<\n    Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n  >,\n) => Effect.Effect<Int>;\n",
+  );
+});
+
+Deno.test("a closure parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F56)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nexport const f = (): Int => {\n  const g = (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int => 1\n  g(None)\n}\n",
+    ),
+    "  ) => Int = (\n    x: Option.Option<\n      Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    >,\n  ) => 1;\n",
+  );
+});
+
+Deno.test("a lifted parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F56)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice Ccccc { tick(n: Int): Int }\nconst pureF = (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int => 1\nconst run = (g: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt>) => Int with Ccccc.tick): Int with Ccccc.tick => 1\nexport const go = (): Int with Ccccc.tick => run(pureF)\n",
+    ),
+    "  run((\n    $t0: Option.Option<\n      Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    >,\n  ) => Effect.succeed(pureF($t0)));\n",
+  );
+});

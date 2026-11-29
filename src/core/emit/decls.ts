@@ -276,7 +276,7 @@ export function functionHeaderDoc(
       const isChecked = checked === undefined ? false : checked[i];
       return property(
         p.name,
-        isChecked ? "unknown" : typeDoc(scope, p.type, undefined),
+        isChecked ? "unknown" : typeDoc(scope, p.type, ","),
       );
     }),
     false,
