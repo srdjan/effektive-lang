@@ -140,6 +140,26 @@ Deno.test("F14: parseDenoCheck reads no location from a file URL with an empty p
   });
 });
 
+Deno.test("parseDenoCheck reads no location from a file URL with a space", () => {
+  assertEquals(
+    parseDenoCheck("TS1 [ERROR]: m\n    at file:///a b.ts:3:7\n", ROOT),
+    {
+      diagnostics: [],
+      other: ["TS1: m"],
+    },
+  );
+});
+
+Deno.test("parseDenoCheck reads no location from a line number that is not digits", () => {
+  assertEquals(
+    parseDenoCheck("TS1 [ERROR]: m\n    at file:///a.ts:x:7\n", ROOT),
+    {
+      diagnostics: [],
+      other: ["TS1: m"],
+    },
+  );
+});
+
 // ------------------------------------------------------------------ mapping
 
 const ADVICE =
