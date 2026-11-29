@@ -202,8 +202,7 @@ const LIMITS: Readonly<Record<string, Range>> = {
   ifNames: { lo: 36, hi: 46 },
   // F20: the head `export const name = Schema.Struct({` for a name of 50 to 58 characters.
   sensitive: { lo: MIN_NAME, hi: 49 },
-  // F18: the predicate lines of a refined record type.
-  refined: { lo: MIN_NAME, hi: 48 },
+  refined: { lo: MIN_NAME, hi: 49 },
   // F19: a nested record field `name: Schema.Struct({`.
   nested: { lo: MIN_NAME, hi: 60 },
 };

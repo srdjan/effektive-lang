@@ -964,16 +964,25 @@ function isParenthesizedPredicate(predicate: Predicate): boolean {
 }
 /** Emits exact integer comparisons after the schema establishes each field type. */
 function predicateDoc(predicate: Predicate, input: string): Doc {
-  function term(value: Term): string {
+  function term(value: Term): Doc {
     if (value.kind === "zero") {
       return "0n";
     }
     if (value.kind === "input") {
-      return `BigInt(${input})`;
+      return callWith("BigInt", input);
     }
-    const path = input +
-      value.path.map((part) => `[${JSON.stringify(part)}]`).join("");
-    return `BigInt(${path}${value.kind === "length" ? ".length" : ""})`;
+    // Each path part is an element access whose key moves to its own line when
+    // it is too wide.
+    const path: Doc[] = [input];
+    for (const part of value.path) {
+      path[path.length] = group(
+        ["[", indent([soft, JSON.stringify(part)]), soft, "]"],
+        undefined,
+        undefined,
+      );
+    }
+    if (value.kind === "length") path[path.length] = ".length";
+    return callWith("BigInt", path);
   }
   if (predicate.kind === "constant") return String(predicate.value);
   if (predicate.kind === "not") {
@@ -1004,7 +1013,11 @@ function predicateDoc(predicate: Predicate, input: string): Doc {
     return ["(", fill(parts, 1), ")"];
   }
   const difference = group(
-    [term(predicate.left), " -", indent(indent([line, term(predicate.right)]))],
+    [
+      indent(indent(term(predicate.left))),
+      " -",
+      indent(indent([line, term(predicate.right)])),
+    ],
     undefined,
     undefined,
   );

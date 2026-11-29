@@ -2991,3 +2991,67 @@ function $sort<T, K extends number | string>(
     `emitted text did not contain expected $sort helper:\n${out.value.text}`,
   );
 });
+
+Deno.test("a refined record with wide names breaks the predicate calls like deno fmt", () => {
+  const text = oneModule(
+    `export type Wide = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: int } where w => w.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 0 && w.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb - w.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >= 1
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Wide = Schema.Struct({
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:
+    $Int,
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:
+    $Int,
+}).check(
+  Schema.makeFilter(($t0) =>
+    ((0n -
+        BigInt(
+          $t0[
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ],
+        ) <= -1n) &&
+      (BigInt(
+            $t0[
+              "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            ],
+          ) -
+          BigInt(
+            $t0[
+              "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            ],
+          ) <= -1n)) || "expected Wide"
+  ),
+);
+export type Wide = typeof Wide.Type;
+`,
+  );
+});
+
+Deno.test("a refined record with middle-width names breaks only the predicate calls that do not fit", () => {
+  const text = oneModule(
+    `export type Mid = { llllllllllllllllllllllllllllllllllllllllllllllllllllllll: int, hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh: int } where w => w.llllllllllllllllllllllllllllllllllllllllllllllllllllllll > 0 && w.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh - w.llllllllllllllllllllllllllllllllllllllllllllllllllllllll >= 1
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Mid = Schema.Struct({
+  llllllllllllllllllllllllllllllllllllllllllllllllllllllll: $Int,
+  hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh: $Int,
+}).check(
+  Schema.makeFilter(($t0) =>
+    ((0n -
+        BigInt(
+          $t0["llllllllllllllllllllllllllllllllllllllllllllllllllllllll"],
+        ) <= -1n) &&
+      (BigInt($t0["llllllllllllllllllllllllllllllllllllllllllllllllllllllll"]) -
+          BigInt(
+            $t0["hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh"],
+          ) <= -1n)) || "expected Mid"
+  ),
+);
+export type Mid = typeof Mid.Type;
+`,
+  );
+});
