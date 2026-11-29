@@ -1074,6 +1074,59 @@ Deno.test("a local closure of one head with a long parameter breaks its paramete
   );
 });
 
+/** A ref update whose function lifts a pure function result. The emitter binds it as a call of a chain of two arrows. */
+const liftedUpdate = (name: string): string =>
+  `type Int = int\nservice Ccccc { tick(n: Int): Int }\ntype PureFn = pure () => Int\ntype ${name} = () => Int with Ccccc.tick\nconst pureFn = (): Int => 1\nconst effFn = (): Int with Ccccc.tick => Ccccc.tick(0)\nconst getNextFn = (): (pure (f: ${name}) => PureFn) with Ccccc.tick => {\n  Ccccc.tick(3)\n  (_) => pureFn\n}\nexport const upd = (): void with Ccccc.tick => {\n  const r = makeRef(effFn)\n  updateRef(r, getNextFn())\n}\n`;
+
+Deno.test("a called arrow chain after a broken type moves below the equals sign when it fits there like deno fmt (F27)", () => {
+  assertStringIncludes(
+    oneModule(liftedUpdate("Effffffffffffffffffffffffffffffffffffffff")),
+    "      const $t0: (\n        a: Effffffffffffffffffffffffffffffffffffffff,\n      ) => () => Effect.Effect<Int, never, Ccccc> =\n        (($t1) => ($t2: Effffffffffffffffffffffffffffffffffffffff) => {\n          const $t3 = $t1($t2);\n          return () => Effect.succeed($t3());\n        })(yield* getNextFn());\n",
+  );
+});
+
+Deno.test("a called arrow chain whose heads fit on lines of their own moves below the equals sign like deno fmt (F26)", () => {
+  assertStringIncludes(
+    oneModule(
+      liftedUpdate(
+        "Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      ),
+    ),
+    "      const $t0: (\n        a: Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffff,\n      ) => () => Effect.Effect<Int, never, Ccccc> =\n        (($t1) =>\n        ($t2: Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) => {\n          const $t3 = $t1($t2);\n          return () => Effect.succeed($t3());\n        })(yield* getNextFn());\n",
+  );
+});
+
+Deno.test("a lifted parameter whose type does not fit moves the type below its name like deno fmt (F26)", () => {
+  assertStringIncludes(
+    oneModule(
+      liftedUpdate(
+        "Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      ),
+    ),
+    "      const $t0: (\n        a: Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff,\n      ) => () => Effect.Effect<Int, never, Ccccc> = (($t1) =>\n      (\n        $t2:\n          Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff,\n      ) => {\n        const $t3 = $t1($t2);\n        return () => Effect.succeed($t3());\n      })(yield* getNextFn());\n",
+  );
+});
+
+Deno.test("a parameter of two letters moves a type that does not fit below its name, and a parameter of one letter keeps it, like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\ntype Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff = { v: Int }\nexport const read = (n: Int): Int => {\n  const s = (ab: Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff) => ab.v + n\n  s({ v: n })\n}\n",
+    ),
+    "  const s: (\n    a: Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff,\n  ) => Int = (\n    ab:\n      Efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff,\n  ) => $int(ab.v + n);\n",
+  );
+});
+
+Deno.test("a parameter of one letter keeps a type that does not fit on its line like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      liftedUpdate(
+        "Effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      ),
+    ),
+    "      const $t0: (\n        a: Effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff,\n      ) => () => Effect.Effect<Int, never, Ccccc> = (($t1) =>\n      (\n        $t2:\n          Effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff,\n      ) => {\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The emitted TypeScript lays out a lifted function that is called at once, as in `(($t1) => ($t2: Name) => {` after `const $t0: Type =`, as `deno fmt` lays out a closure chain. The chain moves below the `=` when it fits there, and each head gets a line of its own when it does not. A head of the lifted function breaks its parameter list, and a long parameter type moves below its name. Before, the chain stayed beside the `=`, and `deno fmt` changed it.
+- The emitted TypeScript keeps the type of a parameter with a one-letter name on the line of the name, as in `a: Name,` in a function type, as `deno fmt` does. Before, the type moved below the colon when the line passed 80 columns, and `deno fmt` joined it again.
 - The emitted TypeScript keeps a local closure of one head beside the `=` as `deno fmt` does, as in `const s: (a: Int) => { readonly left: Int; readonly right: Int } = (`. The parameter list breaks when the line is too long, and the arrow follows the last line of a broken type annotation. Before, the arrow moved below the `=`, and `deno fmt` changed it.
 - The emitted TypeScript moves a last head without parameters, as in `() =>`, to a line of its own as `deno fmt` does, when the heads of a closure chain fit on one line and the `{` or `({` of the body does not. The heads before it stay on one line. Before, each head got a line of its own, and `deno fmt` changed the chain.
 - The emitted TypeScript breaks the parameter list of the last head of a closure chain as `deno fmt` does, when the heads fit on one line and the `{` or `({` of the body does not fit after them. Before, `deno fmt` changed the chain in two passes.

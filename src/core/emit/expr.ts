@@ -401,13 +401,14 @@ type LastWide = {
 function chainOptions(chain: Chain): ChainOptions {
   const heads = chain.heads;
   const tail = chain.tail;
+  const after = chain.after ?? "";
   if (tail.kind === "block" || tail.body.brace) {
     const last: Doc = tail.kind === "block"
-      ? [" ", braces(tail.statements)]
-      : [" (", tail.body.doc, ")"];
+      ? [" ", braces(tail.statements), after]
+      : [" (", tail.body.doc, ")", after];
     const open: Doc = tail.kind === "block"
       ? last
-      : [" (", group(tail.body.doc, true, undefined), ")"];
+      : [" (", group(tail.body.doc, true, undefined), ")", after];
     const split = (each: readonly ChainHead[]): Doc =>
       nestHeads(each, last, hard);
     const end = heads.length - 1;
@@ -440,28 +441,25 @@ function chainOptions(chain: Chain): ChainOptions {
       split: (separator) => nestHeads(heads, last, separator),
       splitDown: undefined,
       splitAdaptive: (separator) => nestHeads(heads, last, separator),
-      broken: tail.kind === "block" ? undefined : (separator) =>
-        nestHeads(
-          heads,
-          [" (", group(tail.body.doc, true, undefined), ")"],
-          separator,
-        ),
+      broken: tail.kind === "block"
+        ? undefined
+        : (separator) => nestHeads(heads, open, separator),
       lastWide: lastWide,
     };
   }
   const body = tail.body;
-  const down: Doc = indent([hard, flush(body)]);
+  const down: Doc = [indent([hard, flush(body)]), after];
   const adaptive = (each: readonly ChainHead[], separator: Doc): Doc =>
     nestHeads(
       each,
-      group(indent([line, flush(body)]), undefined, undefined),
+      [group(indent([line, flush(body)]), undefined, undefined), after],
       separator,
     );
   return {
-    oneLine: nestHeads(heads, [" ", body.doc], " "),
+    oneLine: nestHeads(heads, [" ", body.doc, after], " "),
     wide: wideChain(heads, "", (each) => adaptive(each, hard), undefined),
     bodyDown: nestHeads(heads, down, " "),
-    split: (separator) => nestHeads(heads, [" ", body.doc], separator),
+    split: (separator) => nestHeads(heads, [" ", body.doc, after], separator),
     splitDown: (separator) => nestHeads(heads, down, separator),
     splitAdaptive: (separator) => adaptive(heads, separator),
     broken: undefined,
@@ -784,6 +782,29 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return { heads: [head], tail: tail };
   }
+  /**
+   * An arrow of the parameters `items`. The first head of its chain breaks its
+   * parameter list one parameter per line, as `deno fmt` does.
+   */
+  function exprEmitterArrowOf(
+    items: readonly Doc[],
+    tail: ChainTail,
+  ): Emitted {
+    const parameters = bracketed("(", ")", items, false);
+    const result = exprEmitterArrowEmitted(parameters, tail);
+    const chain = result.chain;
+    if (chain === undefined || items.length === 0) return result;
+    const broken = group(
+      ["(", indent([soft, join([",", line], items)]), ",", soft, ")"],
+      true,
+      undefined,
+    );
+    const heads = [
+      { ...chain.heads[0], broken: broken },
+      ...chain.heads.slice(1),
+    ];
+    return { ...result, chain: { heads: heads, tail: chain.tail } };
+  }
   function exprEmitterArrowEmitted(parameters: Doc, tail: ChainTail): Emitted {
     const chain = exprEmitterChainOf(parameters, tail);
     const bodyGroup: GroupId = {};
@@ -922,15 +943,24 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   function exprEmitterBindLifted(plan: LiftPlan, plain: Emitted): Emitted {
     const bound = exprEmitterScope.temp();
     const lifted = exprEmitterLiftPlanCall(plan, bound);
-    return emitted(
-      [
-        "(",
-        exprEmitterArrow(`(${bound})`, lifted, undefined),
-        ")",
-        callArguments([plain]),
+    const call = callArguments([plain]);
+    const chain = exprEmitterChainOf(`(${bound})`, {
+      kind: "expr",
+      body: lifted,
+    });
+    const first = chain.heads[0];
+    const called: Chain = {
+      heads: [
+        { ...first, doc: ["(", first.doc], broken: ["(", first.broken] },
+        ...chain.heads.slice(1),
       ],
+      tail: chain.tail,
+      after: [")", call],
+    };
+    return emitted(
+      ["(", chainDocOf(chain), ")", call],
       PREC.member,
-      undefined,
+      { called: called },
     );
   }
   function exprEmitterLift(from: FunctionType, callee: Doc): Emitted {
@@ -942,20 +972,14 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   function exprEmitterLiftPlanCall(plan: LiftPlan, callee: Doc): Emitted {
     const from = plan.from;
     const names = from.parameters.map(() => exprEmitterScope.temp());
-    const parameters = bracketed(
-      "(",
-      ")",
-      names.map((
-        n,
-        i,
-      ) => [n, ": ", typeDoc(exprEmitterScope, from.parameters[i], undefined)]),
-      false,
+    const items = names.map((n, i) =>
+      property(n, typeDoc(exprEmitterScope, from.parameters[i], undefined))
     );
     const effect = exprEmitterScope.effect("Effect");
     const call = plainEmitted([callee, "(", join(", ", names), ")"]);
     if (plan.liftResult === undefined) {
       const body = plainEmitted([`${effect}.succeed`, callArguments([call])]);
-      return exprEmitterArrowEmitted(parameters, { kind: "expr", body: body });
+      return exprEmitterArrowOf(items, { kind: "expr", body: body });
     }
     const resultPlan: LiftPlan = {
       from: plan.liftResult,
@@ -973,7 +997,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         `${effect}.map`,
         callArguments([call, mapped]),
       ]);
-      return exprEmitterArrowEmitted(parameters, {
+      return exprEmitterArrowOf(items, {
         kind: "block",
         statements: [["return ", free(mappedCall), ";"]],
       });
@@ -981,7 +1005,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const returned = plan.liftOuter
       ? plainEmitted([`${effect}.succeed`, callArguments([liftedResult])])
       : liftedResult;
-    return exprEmitterArrowEmitted(parameters, {
+    return exprEmitterArrowOf(items, {
       kind: "block",
       statements: [
         [assignment(`const ${bound}`, free(call), undefined), ";"],
@@ -1526,22 +1550,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ? property(p.name, typeDoc(exprEmitterScope, p.type, undefined))
         : p.name
     );
-    const parameters = bracketed("(", ")", items, false);
-    const broken: Doc = items.length === 0 ? parameters : group(
-      ["(", indent([soft, join([",", line], items)]), ",", soft, ")"],
-      true,
-      undefined,
-    );
-    const arrow = (tail: ChainTail): Emitted => {
-      const result = exprEmitterArrowEmitted(parameters, tail);
-      const chain = result.chain;
-      if (chain === undefined) return result;
-      const heads = [
-        { ...chain.heads[0], broken: broken },
-        ...chain.heads.slice(1),
-      ];
-      return { ...result, chain: { heads: heads, tail: chain.tail } };
-    };
+    const arrow = (tail: ChainTail): Emitted => exprEmitterArrowOf(items, tail);
     const type = e.type;
     if (type.kind !== "function") {
       return internal("a closure node has a type that is not a function type");
@@ -1625,9 +1634,10 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     value: Emitted,
   ): Doc {
     const typed = typeDoc(exprEmitterScope, type, true);
+    const chain = value.chain ?? value.called;
     const declare = (prefix: Doc): Doc =>
-      value.chain !== undefined && value.chain.heads.length > 1
-        ? chainDeclaration(prefix, value.chain)
+      chain !== undefined && chain.heads.length > 1
+        ? chainDeclaration(prefix, chain)
         : assignment(prefix, free(value), bracketsBreak(type));
     // `deno fmt` moves a type below a head that is too wide for its first
     // line, and indents the `=` and the value with it.

@@ -283,9 +283,14 @@ export function assignment(
     ),
   ]);
 }
-/** A field or parameter whose value moves below a long label. */
+/**
+ * A field or parameter whose value moves below a long label. `deno fmt`
+ * breaks after the colon only when the label and the colon are wider than one
+ * indentation level, so a label of one character keeps its value beside it.
+ */
 export function property(label: Doc, value: Doc): Doc {
   const inline: Doc = [label, ": ", value];
+  if (isText(label) && label.length < INDENT_WIDTH) return inline;
   return ifBreak(
     alt([
       ifFits([label, ": ", group(value, true, undefined), ","], inline, [

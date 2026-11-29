@@ -49,6 +49,8 @@ export type ChainTail = {
 export type Chain = {
   readonly heads: readonly ChainHead[];
   readonly tail: ChainTail;
+  /** The text after the tail, such as the arguments of a chain that is called at once. */
+  readonly after?: Doc;
 };
 /** A printed expression with the facts that its parent needs. */
 export type Emitted = {
@@ -62,6 +64,12 @@ export type Emitted = {
   readonly huggable: boolean;
   /** Present when the expression is an arrow function. */
   readonly chain?: Chain;
+  /**
+   * Present when the expression calls an arrow chain at once, as
+   * `((a) => (b) => body)(x)`. The first head holds the `(`, and `after` holds
+   * the call. A declaration lays it out as a chain.
+   */
+  readonly called?: Chain;
   /** Present when the expression is a binary operation. A larger run can take its operands. */
   readonly run?: Run;
   /** Present when the expression is an arrow with an expression body. Names the group of the body. */
@@ -81,6 +89,7 @@ export type EmittedFlags = {
   readonly bracket?: true;
   readonly huggable?: boolean;
   readonly chain?: Chain;
+  readonly called?: Chain;
   readonly run?: Run;
   readonly flush?: Doc;
   readonly bodyGroup?: GroupId;
