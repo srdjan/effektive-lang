@@ -164,6 +164,11 @@ type LaterTest = {
  * does not fit in 80 columns, and the printer tries no later test.
  */
 const MAX_JOINED_PAIRS = 10;
+const CALLED_BLOCK_OPEN = "(() => ";
+/** `(() => { statements })()`: an arrow with a block, called at once. */
+function calledBlock(statements: readonly Doc[]): Doc {
+  return [CALLED_BLOCK_OPEN, braces(statements), ")()"];
+}
 /**
  * The conditional chain `first ? arms[0] : tests[0] ? arms[1] : ... : last`.
  * `deno fmt` prints every `?` and `:` of the chain at one indentation level.
@@ -256,12 +261,14 @@ function conditionalChain(
  * The head of `d`: the text up to the opening bracket of its last part, as
  * `Option.some<Pair>(` or `[`. Undefined when `d` has no such bracket. A
  * parenthesized expression has the head of the expression inside it, as
- * `(yield* g(`. An arrow, a call of a parenthesized arrow, and a member access
- * that can break before its dot, have no head.
+ * `(yield* g(`. A called block has the head `(() => {`. An arrow, a call of a
+ * parenthesized arrow, and a member access that can break before its dot, have
+ * no head.
  */
 function headOf(d: Doc): Doc | undefined {
   if (typeof d === "string") return undefined;
   if (Array.isArray(d)) {
+    if (d[0] === CALLED_BLOCK_OPEN) return [CALLED_BLOCK_OPEN, "{"];
     if (d[0] === "(") {
       // `(e)` from `at`, or `(arrow)(arguments)` from a lifted binding.
       const inner = d.length === 3 ? headOf(d[1]) : undefined;
@@ -299,7 +306,8 @@ function firstText(d: Doc): string | undefined {
 /**
  * The conditional `first ? arm : last`. `deno fmt` keeps it on one line when
  * it fits. Else, when `: last` fits on a line of its own, it puts `?` and `:` on
- * lines of their own. Else, when the line up to the opening bracket of the
+ * lines of their own. A `last` that spans lines in each layout, such as a
+ * called block, never fits there. Else, when the line up to the opening bracket of the
  * last part of `last` fits, it keeps `first ? arm : ` on one line and breaks
  * inside the bracket. Else it puts `?` and `:` on lines of their own and `last`
  * breaks. A test with a hard line, an arm that spans lines in each layout,
@@ -322,11 +330,12 @@ function conditionalPair(
     return group(apart, spans, undefined);
   }
   const together: Doc = [first, " ? ", arm, " : ", last];
-  const decision = ifFits(
-    indent([through, ": ", last, ";"]),
-    apart,
-    ifFits([first, " ? ", arm, " : ", head], together, apart),
-  );
+  const joined = ifFits([first, " ? ", arm, " : ", head], together, apart);
+  // A fit test passes at the first hard line, so it cannot tell that a
+  // `last` that spans lines does not fit on a line of its own.
+  const decision = spansLines(last)
+    ? joined
+    : ifFits(indent([through, ": ", last, ";"]), apart, joined);
   return group(ifBreak(decision, together), undefined, undefined);
 }
 function isComparisonOperator(operator: string): boolean {
@@ -1849,11 +1858,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         if (mode === "gen") {
           return exprEmitterYieldOf(exprEmitterGenCall(statements));
         }
-        return plainEmitted([
-          "(() => ",
-          braces(statements),
-          ")()",
-        ]);
+        return plainEmitted(calledBlock(statements));
       }
       return plainEmitted([
         at(kid(args[0], undefined), PREC.member),
@@ -1995,11 +2000,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         exprEmitterGenCall(exprEmitterBlockStatements(e, true, slot)),
       );
     }
-    return plainEmitted([
-      "(() => ",
-      braces(exprEmitterBlockStatements(e, false, slot)),
-      ")()",
-    ]);
+    return plainEmitted(
+      calledBlock(exprEmitterBlockStatements(e, false, slot)),
+    );
   }
   function exprEmitterYieldOf(effect: Emitted): Emitted {
     return emitted(

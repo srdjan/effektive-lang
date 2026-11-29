@@ -4144,6 +4144,24 @@ Deno.test("a constant type whose opening bracket fits beside its colon breaks at
   );
 });
 
+Deno.test("a conditional whose alternate calls an arrow with a block keeps the line up to the brace together like deno fmt (F52)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else { xs |> map((x) => x + aaa) }\n",
+    ),
+    "  tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt ? [] : (() => {\n    const $p1: ReadonlyArray<Int> = xs;\n    return $p1.map((x) => $int(x + aaa));\n  })();\n",
+  );
+});
+
+Deno.test("a conditional whose alternate calls an arrow with a block puts ? and : on lines of their own when the line up to the brace does not fit (F52)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else { xs |> map((x) => x + aaa) }\n",
+    ),
+    "  ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    ? []\n    : (() => {\n      const $p1: ReadonlyArray<Int> = xs;\n      return $p1.map((x) => $int(x + aaa));\n    })();\n",
+  );
+});
+
 Deno.test("a conditional whose consequent hugs an arrow with a block puts the question mark and the colon on lines of their own like deno fmt (F46)", () => {
   assertStringIncludes(
     oneModule(
