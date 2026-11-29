@@ -1075,6 +1075,16 @@ Deno.test("the first operand of a later test indents its second line like the ot
   );
 });
 
+Deno.test("an equality first operand of a later test indents its second line like a comparison", () => {
+  const text = oneModule(
+    "export type Int = int\nexport const read = (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, rightaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int =>\n  if (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1) { 1 } else if (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa === 1 && rightaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 && leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000) { 2 } else { 4 }\n",
+  );
+  assertStringIncludes(
+    text,
+    "): Int =>\n  leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >\n      1\n    ? 1\n    : leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ===\n          1 &&\n        rightaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 &&\n        leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa <\n          1000\n    ? 2\n    : 4;",
+  );
+});
+
 Deno.test("a joined test breaks after an operand that spans two lines", () => {
   const text = oneModule(
     "export type Int = int\nexport const read = (leftaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int =>\n  if (leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1) { 1 } else if (leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 && rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 && leftaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000) { 2 } else { 4 }\n",
