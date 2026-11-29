@@ -477,6 +477,44 @@ export type HardLinePresence = boolean;
 export function hasHardLine(doc: Doc): HardLinePresence {
   return makeHardCheck()(doc);
 }
+/**
+ * True when each layout of `doc` holds a hard line, so `doc` always spans
+ * lines. A group that must break counts only by its contents. Memoized by
+ * object identity.
+ */
+export function spansLines(doc: Doc): HardLinePresence {
+  let memo = emptyMap<object, boolean>();
+  function check(d: Doc): boolean {
+    if (isText(d)) {
+      return false;
+    }
+    const key: object = d;
+    const known = memo.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    let result = false;
+    if (isList(d)) {
+      result = d.some(check);
+    } else {
+      if (d.k === "line") result = d.hard;
+      if (
+        d.k === "group" || d.k === "indent" || d.k === "span" || d.k === "mark"
+      ) {
+        result = check(d.d);
+      }
+      if (d.k === "ifbreak" || d.k === "ifbroke") {
+        result = check(d.broken) && check(d.flat);
+      }
+      if (d.k === "alt") result = d.options.every(check);
+      if (d.k === "iffits") result = check(d.whenFits) && check(d.otherwise);
+      if (d.k === "fill") result = d.parts.some(check);
+    }
+    memo = memo.set(key, result);
+    return result;
+  }
+  return check(doc);
+}
 export type RenderWidth = number;
 export function render(
   doc: Doc,

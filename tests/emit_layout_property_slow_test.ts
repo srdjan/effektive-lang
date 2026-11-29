@@ -1,4 +1,4 @@
-// Property test of the emitted layout against `deno fmt`. One law, tested on
+// Property test of the emitted layout against `deno fmt`. Two laws, tested on
 // seeds and not proved.
 //
 // L1: for each seed, one program of each of 28 forms (error, struct, function,
@@ -15,18 +15,23 @@
 //     text maps to a nonempty source range, or to no range. The test does not
 //     check that the range holds the identifier, because a field name in an
 //     inferred type maps to the expression of that type.
+//
+// L5: for each of six seeds, `deno fmt` leaves the text of each emitted module
+//     of the generated project of that seed unchanged.
 
 import { assert, assertEquals } from "@std/assert";
 import { makeRandom, withTempDir } from "../scripts/lib.ts";
-import { checkProject, memoryHost } from "../src/core/frontend.ts";
+import { checkProject, memoryHost, Program } from "../src/core/frontend.ts";
 import {
   buildSpanTable,
   emitProject,
   mapOffset,
+  TypeScriptOutputs,
 } from "../src/core/typescript.ts";
 import { assertValidProject } from "./helpers.ts";
 import { deno } from "./process_helpers.ts";
 import { layoutPrograms, MIN_NAME } from "./support/emit_layout_programs.ts";
+import { generateProject } from "./support/generate.ts";
 
 const SEEDS = [1, 2, 3, 4] as const;
 const ROUNDS = 2;
@@ -126,4 +131,52 @@ Deno.test("BP2-35.L1: emitted text is a deno fmt fixed point and its mappings st
     });
   }
   assertEquals([modules, mapped, unmapped], [224, 1168, 24]);
+});
+
+const PROJECTS = [
+  [1, 12],
+  [2, 20],
+  [3, 28],
+  [4, 36],
+  [5, 16],
+  [6, 24],
+] as const;
+
+Deno.test("BP2-35.L5: each emitted module of a generated project is a deno fmt fixed point", async () => {
+  let modules = 0;
+  for (const [seed, declarations] of PROJECTS) {
+    const project = generateProject({ declarations, seed });
+    const updated = Program("").update({ set: project.sources });
+    assert(updated.ok, `seed ${seed}: ${JSON.stringify(updated)}`);
+    const revision = updated.value;
+    const outputs = new TypeScriptOutputs();
+    const texts = revision.moduleNames().map((name) => {
+      const emitted = outputs.emitted(revision, name);
+      assert(emitted?.ok, `seed ${seed}, ${name}: no emit`);
+      return emitted.value.text;
+    });
+    await withTempDir("effektive-layout-", async (dir) => {
+      const files = texts.map((_, index) => `m${index}.ts`);
+      texts.forEach((text, index) =>
+        Deno.writeTextFileSync(`${dir}/${files[index]}`, text)
+      );
+      const run = await deno(dir, ["fmt", ...files]);
+      assertEquals(
+        run.code,
+        0,
+        `seed ${seed}: deno fmt failed:\n${run.stderr}`,
+      );
+      texts.forEach((text, index) => {
+        assertEquals(
+          Deno.readTextFileSync(`${dir}/${files[index]}`),
+          text,
+          `seed ${seed}, ${
+            revision.moduleNames()[index]
+          }: deno fmt changed the emitted text`,
+        );
+        modules++;
+      });
+    });
+  }
+  assertEquals(modules, 24);
 });

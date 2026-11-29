@@ -1169,6 +1169,15 @@ Deno.test("a randomInt guard that does not fit on its line gets braces like deno
   );
 });
 
+Deno.test("a call argument before the last that spans lines puts each argument on a line of its own like deno fmt (F32)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nconst make = (v: Int): Int => { sleep(1ms)\n  v }\nexport const run = (n: Int): Int => {\n  retry({ const a = make(n)\n make(a) }, { times: 2 })\n}\n",
+    ),
+    "    return yield* Effect.retry(\n      Effect.suspend(() =>\n        Effect.gen(function* () {\n          const a: Int = yield* make(n);\n          return yield* make(a);\n        })\n      ),\n      { times: 2 },\n    );\n",
+  );
+});
+
 Deno.test("a function type with no parameters moves a result without parameters below its arrow like deno fmt (F29)", () => {
   assertStringIncludes(
     oneModule(

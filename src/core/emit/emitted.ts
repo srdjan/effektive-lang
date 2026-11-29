@@ -14,6 +14,7 @@ import {
   join,
   line,
   soft,
+  spansLines,
 } from "./doc.ts";
 /** Precedence levels of the printed expressions. A larger number binds tighter. */
 export const PREC = {
@@ -184,8 +185,12 @@ export function callArguments(args: readonly Emitted[]): Doc {
   }
   const last = args[args.length - 1];
   const others = args.slice(0, -1);
-  if (!last.huggable || others.some((o) => o.huggable)) {
-    return expanded(false);
+  // An argument that spans lines puts each argument on a line of its own,
+  // unless it is the last argument and the call prints it in place.
+  if (
+    !last.huggable || others.some((o) => o.huggable || spansLines(o.doc))
+  ) {
+    return expanded(spansLines(docs));
   }
   const head = others.flatMap((o) => [free(o), ", "]);
   const lastDoc = free(last);
@@ -199,7 +204,7 @@ export function callArguments(args: readonly Emitted[]): Doc {
     ? ")"
     : [ifBroke(last.bodyGroup, hard, undefined), ")"];
   return alt([
-    ["(", ...head, lastDoc, ")"],
+    ["(", ...head, lastDoc, close],
     ["(", ...head, group(lastDoc, true, undefined), close],
     expanded(true),
   ]);

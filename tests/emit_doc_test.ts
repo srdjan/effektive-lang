@@ -22,6 +22,7 @@ import {
   soft,
   spanEnds,
   spanned,
+  spansLines,
   through,
 } from "../src/core/emit/doc.ts";
 
@@ -274,6 +275,21 @@ Deno.test("the hard-line check looks at both branches of an ifFits and ignores t
   assertEquals(hasHardLine(ifFits("p", "a", [hard])), true);
   assertEquals(hasHardLine(group(["a", hard], undefined, undefined)), true);
   assertEquals(hasHardLine(alt([[hard], "b"])), false);
+});
+
+Deno.test("the line-span check is true only when each layout has a hard line", () => {
+  const id = {};
+  assertEquals(spansLines(ifBreak(hard, [hard])), true);
+  assertEquals(spansLines(ifBreak(hard, "b")), false);
+  assertEquals(spansLines(ifBroke(id, hard, [hard])), true);
+  assertEquals(spansLines(ifBroke(id, hard, undefined)), false);
+  assertEquals(spansLines(ifFits("p", hard, [hard])), true);
+  assertEquals(spansLines(ifFits("p", hard, "b")), false);
+  assertEquals(spansLines(ifFits(hard, "a", "b")), false);
+  assertEquals(spansLines(alt([[hard], ["b", hard]])), true);
+  assertEquals(spansLines(alt([[hard], "b"])), false);
+  assertEquals(spansLines(group("a", true, undefined)), false);
+  assertEquals(spansLines(["a", indent(hard)]), true);
 });
 
 Deno.test("an ifFits probe measures the first part of a fill at the current indentation", () => {
