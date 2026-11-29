@@ -117,20 +117,37 @@ export function schemaStructural(
     const option = c.scope.effect("Option");
     const source = c.scope.temp();
     const value = c.scope.temp();
-    return withSchemaView(plainEmitted([
-      "((",
-      source,
-      ": ",
-      typeDoc(c.scope, args[0].type, undefined),
-      ") => ",
-      `${schema}.optionalKey(${schema}.NullOr(${source})).pipe(`,
-      `${schema}.decodeTo(${schema}.optionalKey(${schema}.toType(${source})), { `,
-      `decode: ${getter}.transformOptional(${option}.filter((${value}) => ${value} !== null)), `,
-      `encode: ${getter}.transformOptional((${value}) => ${value})`,
-      " })))(",
-      free(kid(args[0], undefined)),
-      ")",
-    ]));
+    const present = plainEmitted([
+      `${option}.filter`,
+      callArguments([expressionArrow(c, value, `${value} !== null`)]),
+    ]);
+    const decodeTo = plainEmitted([
+      `${schema}.decodeTo`,
+      callArguments([
+        plainEmitted(`${schema}.optionalKey(${schema}.toType(${source}))`),
+        c.objectLiteral([
+          [
+            "decode: ",
+            `${getter}.transformOptional`,
+            callArguments([present]),
+          ],
+          [
+            "encode: ",
+            `${getter}.transformOptional`,
+            callArguments([expressionArrow(c, value, value)]),
+          ],
+        ], []),
+      ]),
+    ]);
+    return withSchemaView(
+      nullKeyAdapter(
+        c,
+        source,
+        args[0].type,
+        decodeTo,
+        kid(args[0], undefined),
+      ),
+    );
   }
   if (
     e.op === "default-key" || e.op === "default-null-key" ||
@@ -146,7 +163,7 @@ export function schemaStructural(
         `${effect}.mapError`,
         callArguments([
           deferred,
-          c.arrowOf([issue], { kind: "expr", body: plainEmitted(body) }),
+          expressionArrow(c, issue, body),
         ]),
       ]);
     const defaultValue = issueFailure
@@ -169,10 +186,7 @@ export function schemaStructural(
         `${option}.filter`,
         callArguments([
           plainEmitted(value),
-          c.arrowOf([value], {
-            kind: "expr",
-            body: plainEmitted(`${value} !== null`),
-          }),
+          expressionArrow(c, value, `${value} !== null`),
         ]),
       ]);
       const result = c.conditional(
@@ -204,19 +218,15 @@ export function schemaStructural(
           ], []),
         ]),
       ]);
-      const body = member(
-        `${schema}.optionalKey(${schema}.NullOr(${source}))`,
-        "pipe",
-        callArguments([decodeTo]),
+      return withSchemaView(
+        nullKeyAdapter(
+          c,
+          source,
+          args[0].type,
+          decodeTo,
+          kid(args[0], undefined),
+        ),
       );
-      const parameter = [source, ": ", typeDoc(c.scope, args[0].type, ",")];
-      const adapter = c.arrowOf([parameter], {
-        kind: "expr",
-        body: plainEmitted(body),
-      });
-      return withSchemaView(plainEmitted(
-        c.called(adapter, callArguments([kid(args[0], undefined)])),
-      ));
     }
     const name = e.op === "default-encoded-key"
       ? "withDecodingDefaultKey"
@@ -236,19 +246,23 @@ export function schemaStructural(
     const getter = c.scope.effect("SchemaGetter");
     const decode = c.pure(args[2], undefined);
     const encode = c.pure(args[3], undefined);
-    return withSchemaView(plainEmitted([
-      at(kid(args[0], undefined), PREC.member),
-      ".pipe(",
-      `${schema}.decodeTo(`,
-      free(kid(args[1], undefined)),
-      ", { decode: ",
-      `${getter}.${schemaGetterName(args, 2)}(`,
-      free(decode),
-      "), encode: ",
-      `${getter}.${schemaGetterName(args, 3)}(`,
-      free(encode),
-      ") }))",
-    ]));
+    return withSchemaView(decodedPipe(
+      c,
+      kid(args[0], undefined),
+      kid(args[1], undefined),
+      [
+        [
+          "decode: ",
+          `${getter}.${schemaGetterName(args, 2)}`,
+          callArguments([decode]),
+        ],
+        [
+          "encode: ",
+          `${getter}.${schemaGetterName(args, 3)}`,
+          callArguments([encode]),
+        ],
+      ],
+    ));
   }
   if (e.op === "optional-from-required") {
     const getter = c.scope.effect("SchemaGetter");
@@ -257,47 +271,66 @@ export function schemaStructural(
     const issue = c.scope.effect("SchemaIssue");
     const decode = c.pure(args[2], undefined);
     const encode = c.pure(args[3], undefined);
-    const decodeEffectful = isEffectfulCallback(args[2].type);
     const encodeEffectful = isEffectfulCallback(args[3].type);
     const decodeValue = c.scope.temp();
     const encodeValue = c.scope.temp();
-    const encodeResult: Doc = encodeEffectful
-      ? [
-        `${effect}.map(${effect}.suspend(() => `,
-        at(encode, PREC.member),
-        "(",
-        encodeValue,
-        `)), ${option}.some)`,
-      ]
-      : [
-        `${option}.some(`,
-        at(encode, PREC.member),
-        "(",
-        encodeValue,
-        "))",
-      ];
-    return withSchemaView(plainEmitted([
-      at(kid(args[0], undefined), PREC.member),
-      ".pipe(",
-      `${schema}.decodeTo(`,
-      free(kid(args[1], undefined)),
-      ", { decode: ",
-      `${getter}.transformOptionalEffect((${decodeValue}) => `,
-      `${option}.isSome(${decodeValue}) ? `,
-      `${effect}.${decodeEffectful ? "suspend" : "sync"}(() => `,
-      at(decode, PREC.member),
-      "(",
-      decodeValue,
-      `.value)) : ${effect}.fail(new ${issue}.InvalidValue({ message: `,
-      '"required encoded key is missing"',
-      " })))",
-      ", encode: ",
-      `${getter}.${
-        encodeEffectful ? "transformOptionalEffect" : "transformOptional"
-      }((${encodeValue}) => `,
-      encodeResult,
-      ") }))",
-    ]));
+    const missing = plainEmitted([
+      `new ${issue}.InvalidValue`,
+      callArguments([
+        c.objectLiteral(['message: "required encoded key is missing"'], []),
+      ]),
+    ]);
+    const decoded = c.conditional(
+      plainEmitted(`${option}.isSome(${decodeValue})`),
+      effectThunk(
+        c,
+        isEffectfulCallback(args[2].type),
+        plainEmitted(
+          c.called(
+            decode,
+            callArguments([
+              plainEmitted(`${decodeValue}.value`),
+            ]),
+          ),
+        ),
+      ),
+      plainEmitted([`${effect}.fail`, callArguments([missing])]),
+    );
+    const encoded = plainEmitted(
+      c.called(encode, callArguments([plainEmitted(encodeValue)])),
+    );
+    const encodeResult = encodeEffectful
+      ? plainEmitted([
+        `${effect}.map`,
+        callArguments([
+          effectThunk(c, true, encoded),
+          plainEmitted(`${option}.some`),
+        ]),
+      ])
+      : plainEmitted([`${option}.some`, callArguments([encoded])]);
+    return withSchemaView(decodedPipe(
+      c,
+      kid(args[0], undefined),
+      kid(args[1], undefined),
+      [
+        [
+          "decode: ",
+          `${getter}.transformOptionalEffect`,
+          callArguments([
+            c.arrowOf([decodeValue], { kind: "expr", body: decoded }),
+          ]),
+        ],
+        [
+          "encode: ",
+          `${getter}.${
+            encodeEffectful ? "transformOptionalEffect" : "transformOptional"
+          }`,
+          callArguments([
+            c.arrowOf([encodeValue], { kind: "expr", body: encodeResult }),
+          ]),
+        ],
+      ],
+    ));
   }
   if (e.op === "recursive") {
     const body = c.scope.temp();
@@ -407,14 +440,66 @@ export function schemaLeaf(
 }
 /** `Effect.sync(() => (callback)())`, or `Effect.suspend` for an effectful callback. */
 function deferredCall(c: ExprCore, callback: Expr): Emitted {
-  const effect = c.scope.effect("Effect");
   const fallback = c.pure(callback, undefined);
-  const called = plainEmitted([at(fallback, PREC.member), "()"]);
-  const name = isEffectfulCallback(callback.type) ? "suspend" : "sync";
+  return effectThunk(
+    c,
+    isEffectfulCallback(callback.type),
+    plainEmitted([at(fallback, PREC.member), "()"]),
+  );
+}
+/** `Effect.sync(() => body)`, or `Effect.suspend(() => body)` when `effectful`. */
+function effectThunk(c: ExprCore, effectful: boolean, body: Emitted): Emitted {
+  const effect = c.scope.effect("Effect");
   return plainEmitted([
-    `${effect}.${name}`,
-    callArguments([c.arrowOf([], { kind: "expr", body: called })]),
+    `${effect}.${effectful ? "suspend" : "sync"}`,
+    callArguments([c.arrowOf([], { kind: "expr", body: body })]),
   ]);
+}
+/** `(parameter) => body`, with a body of plain text. */
+function expressionArrow(
+  c: ExprCore,
+  parameter: string,
+  body: string,
+): Emitted {
+  return c.arrowOf([parameter], { kind: "expr", body: plainEmitted(body) });
+}
+/** `source.pipe(Schema.decodeTo(target, { ...fields }))`. */
+function decodedPipe(
+  c: ExprCore,
+  source: Emitted,
+  target: Emitted,
+  fields: readonly Doc[],
+): Emitted {
+  const decodeTo = plainEmitted([
+    `${c.scope.effect("Schema")}.decodeTo`,
+    callArguments([target, c.objectLiteral(fields, [])]),
+  ]);
+  return plainEmitted(
+    member(at(source, PREC.member), "pipe", callArguments([decodeTo])),
+  );
+}
+/**
+ * `((source: T) => Schema.optionalKey(Schema.NullOr(source)).pipe(decodeTo))(input)`,
+ * the adapter of a null key.
+ */
+function nullKeyAdapter(
+  c: ExprCore,
+  source: string,
+  type: Type,
+  decodeTo: Emitted,
+  input: Emitted,
+): Emitted {
+  const schema = c.scope.effect("Schema");
+  const body = member(
+    `${schema}.optionalKey(${schema}.NullOr(${source}))`,
+    "pipe",
+    callArguments([decodeTo]),
+  );
+  const adapter = c.arrowOf([[source, ": ", typeDoc(c.scope, type, ",")]], {
+    kind: "expr",
+    body: plainEmitted(body),
+  });
+  return plainEmitted(c.called(adapter, callArguments([input])));
 }
 /**
  * True for a function type that runs as an effect. Unlike `isEffectfulFunction`,

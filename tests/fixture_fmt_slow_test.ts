@@ -47,15 +47,8 @@ Deno.test("deno fmt keeps the emitted fixture modules, except the open findings 
     assertEquals(emitted.size, 88);
     // Each fix of a finding of BP2-35 removes its modules from this list.
     assertEquals(changed, [
-      "emit/schema-constructor-fields.ts",
-      "emit/schema-constructor-optional.ts",
-      "emit/schema-constructor-order.ts",
-      "emit/schema-effectful-optional.ts",
-      "emit/schema-nullable-optional.ts",
-      "emit/schema-optional-transform.ts",
       "emit/schema-optional-union.ts",
       "emit/schema-recursive-adapters.ts",
-      "emit/schema-required-optional.ts",
     ]);
   });
 });

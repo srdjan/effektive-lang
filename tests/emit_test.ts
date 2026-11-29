@@ -1472,6 +1472,70 @@ Deno.test("a Schema view argument that spans lines and a constructor default pip
   );
 });
 
+Deno.test("a null-to-missing key and the optional transformations break their calls like deno fmt (F57)", () => {
+  assertStringIncludes(
+    emittedText(`type Text = string
+type Nullable = Text | null
+const text: Schema<Text> = schema()
+const collapsed: SchemaOptional<Text, Nullable> = schemaNullToMissingKey(text)
+`),
+    `  (($t0: Schema.Codec<Text, Text, never, never>) =>
+    Schema.optionalKey(Schema.NullOr($t0)).pipe(
+      Schema.decodeTo(Schema.optionalKey(Schema.toType($t0)), {
+        decode: SchemaGetter.transformOptional(
+          Option.filter(($t1) => $t1 !== null),
+        ),
+        encode: SchemaGetter.transformOptional(($t1) => $t1),
+      }),
+    ))(text).ast,
+`,
+  );
+  assertStringIncludes(
+    emittedText(`type Int = int
+const integer: Schema<Int> = schema()
+const exact: SchemaOptional<Int> = schemaOptionalKey(integer)
+const normalized: SchemaOptional<Int> = schemaOptionalTransform(exact, exact, (value: Option<Int>): Option<Int> => value, (value: Option<Int>): Option<Int> => value)
+`),
+    `  exact.pipe(
+    Schema.decodeTo(exact, {
+      decode: SchemaGetter.transformOptional((value: Option.Option<Int>) =>
+        value
+      ),
+      encode: SchemaGetter.transformOptional((value: Option.Option<Int>) =>
+        value
+      ),
+    }),
+  ).ast,
+`,
+  );
+  assertStringIncludes(
+    emittedText(`type Text = string
+const text: Schema<Text> = schema()
+const exact: SchemaOptional<Text> = schemaOptionalKey(text)
+const required: SchemaDecodedOptional<Text> = schemaOptionalFromRequired(text, exact, (value: Text): Option<Text> => Some(value), (value: Option<Text>): Text => "")
+`),
+    `  text.pipe(
+    Schema.decodeTo(exact, {
+      decode: SchemaGetter.transformOptionalEffect(($t0) =>
+        Option.isSome($t0)
+          ? Effect.sync(() =>
+            ((value: Text) => Option.some<Text>(value))($t0.value)
+          )
+          : Effect.fail(
+            new SchemaIssue.InvalidValue({
+              message: "required encoded key is missing",
+            }),
+          )
+      ),
+      encode: SchemaGetter.transformOptional(($t1) =>
+        Option.some(((value: Option.Option<Text>) => "")($t1))
+      ),
+    }),
+  ).ast,
+`,
+  );
+});
+
 Deno.test("a local binding of a Schema type without metadata has no metadata record (F35)", () => {
   assertStringIncludes(
     oneModule(
