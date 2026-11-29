@@ -93,6 +93,7 @@ import {
   bracketsBreak,
   channelTypeArguments,
   hasSchemaMetadata,
+  parameterDoc,
   schemaLabelDoc,
   typeArguments,
   typeDoc,
@@ -1086,7 +1087,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const from = plan.from;
     const names = from.parameters.map(() => exprEmitterScope.temp());
     const items = names.map((n, i) =>
-      property(n, typeDoc(exprEmitterScope, from.parameters[i], ","))
+      parameterDoc(exprEmitterScope, n, from.parameters[i])
     );
     const effect = exprEmitterScope.effect("Effect");
     const call = plainEmitted(
@@ -1676,9 +1677,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     expected: Type | undefined,
   ): Emitted {
     const items = e.parameters.map((p) =>
-      annotate
-        ? property(p.name, typeDoc(exprEmitterScope, p.type, ","))
-        : p.name
+      annotate ? parameterDoc(exprEmitterScope, p.name, p.type) : p.name
     );
     const arrow = (tail: ChainTail): Emitted => exprEmitterArrowOf(items, tail);
     const type = e.type;

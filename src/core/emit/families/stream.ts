@@ -14,7 +14,12 @@ import {
 } from "../emitted.ts";
 import { resolvedAs } from "../type_query.ts";
 import type { ExprOf } from "../shape.ts";
-import { channelTypeArguments, typeArguments, typeDoc } from "../types.ts";
+import {
+  channelTypeArguments,
+  parameterDoc,
+  typeArguments,
+  typeDoc,
+} from "../types.ts";
 import type { ExprCore } from "./context.ts";
 type StreamStructuralKind =
   | "unfold"
@@ -56,11 +61,9 @@ export function streamStructural(
       const liftParams = bracketed(
         "(",
         ")",
-        names.map((n, i) => [
-          n,
-          ": ",
-          typeDoc(c.scope, nextStateFn.parameters[i], ","),
-        ]),
+        names.map((n, i) =>
+          parameterDoc(c.scope, n, nextStateFn.parameters[i])
+        ),
         false,
       );
       const lifted = plainEmitted(c.arrow(

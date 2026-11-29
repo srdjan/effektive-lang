@@ -18,7 +18,7 @@ import {
   isStableValue,
   type LeafOf,
 } from "../shape.ts";
-import { requirementUnion, typeDoc } from "../types.ts";
+import { parameterDoc, requirementUnion } from "../types.ts";
 import type { ExprCore } from "./context.ts";
 
 type LayerStructuralKind = "layer" | "provide-layer";
@@ -73,14 +73,9 @@ export function layerStructural(
     const parameters = bracketed(
       "(",
       ")",
-      names.map((
-        name,
-        i,
-      ) => [
-        name,
-        ": ",
-        typeDoc(c.scope, method.type.parameters[i], ","),
-      ]),
+      names.map((name, i) =>
+        parameterDoc(c.scope, name, method.type.parameters[i])
+      ),
       false,
     );
     const invoke = plainEmitted([

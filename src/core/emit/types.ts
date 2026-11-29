@@ -327,7 +327,7 @@ function functionTypeDoc(
     }
     return p.kind === "union"
       ? [parameterName(i), ":", labelUnion(typeUnionMembers(scope, p))]
-      : property(parameterName(i), typeDoc(scope, p, ","));
+      : parameterDoc(scope, parameterName(i), p);
   });
   const returns = resultTypeDoc(scope, type, arrowBreaks);
   const head = bracketed("(", ")", parameters, false);
@@ -453,20 +453,27 @@ function metadataObject(
     side: boolean | undefined,
   ): string => trueFlag(key) || trueFlag(side) ? "optional" : "required";
   return objectTypeDoc([
+    makeInputMember(scope, type),
     property(
-      'readonly "~type.make.in"',
-      typeDoc(scope, type.makeInput ?? type.decoded, ";"),
+      'readonly "~type.optionality"',
+      `"${optionality(type.optionalKey, type.decodedOptionalKey)}"`,
     ),
-    `readonly "~type.optionality": "${
-      optionality(type.optionalKey, type.decodedOptionalKey)
-    }"`,
-    `readonly "~encoded.optionality": "${
-      optionality(type.optionalKey, type.encodedOptionalKey)
-    }"`,
-    `readonly "~type.constructor.default": "${
-      trueFlag(type.constructorDefault) ? "with-default" : "no-default"
-    }"`,
+    property(
+      'readonly "~encoded.optionality"',
+      `"${optionality(type.optionalKey, type.encodedOptionalKey)}"`,
+    ),
+    property(
+      'readonly "~type.constructor.default"',
+      `"${trueFlag(type.constructorDefault) ? "with-default" : "no-default"}"`,
+    ),
   ], forced);
+}
+/** The make input member of a metadata record. */
+function makeInputMember(scope: EmitNames, type: SchemaType): Doc {
+  return property(
+    'readonly "~type.make.in"',
+    typeDoc(scope, type.makeInput ?? type.decoded, ";"),
+  );
 }
 /**
  * `label type`, where `label` ends with `:` or ` =` and `type` is a Schema
@@ -497,6 +504,17 @@ export function schemaLabelDoc(
       ]),
     ],
   );
+}
+/** `name: type` for a parameter, with the layout of `schemaLabelDoc` for a Schema type with metadata. */
+export function parameterDoc(
+  scope: EmitNames,
+  name: string,
+  type: Type,
+): Doc {
+  const schema = metadataSchema(type);
+  return schema === undefined
+    ? property(name, typeDoc(scope, type, ","))
+    : schemaLabelDoc(scope, [name, ":"], schema, (prefix) => prefix);
 }
 /** The Schema type with metadata that a result type or a type alias is, or undefined. */
 function metadataSchema(type: Type): SchemaType | undefined {
@@ -594,12 +612,7 @@ export function withoutConstructorDefaultArgument(
         first,
         hard,
         "& ",
-        objectTypeDoc([
-          [
-            'readonly "~type.make.in": ',
-            typeDoc(scope, source.makeInput ?? source.decoded, undefined),
-          ],
-        ], false),
+        objectTypeDoc([makeInputMember(scope, source)], false),
         hard,
         `& ${schema}.WithoutConstructorDefault`,
       ]),

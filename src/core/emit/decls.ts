@@ -57,6 +57,7 @@ import { nameOfId, servicesOf } from "./identity.ts";
 import {
   encodedTypeAlias,
   encodedTypeDoc,
+  parameterDoc,
   parameterName,
   resultAnnotationDoc,
   schemaChainDoc,
@@ -274,10 +275,9 @@ export function functionHeaderDoc(
     d.parameters.map((p, i) => {
       const checked = d.type.checked;
       const isChecked = checked === undefined ? false : checked[i];
-      return property(
-        p.name,
-        isChecked ? "unknown" : typeDoc(scope, p.type, ","),
-      );
+      return isChecked
+        ? property(p.name, "unknown")
+        : parameterDoc(scope, p.name, p.type);
     }),
     false,
   );

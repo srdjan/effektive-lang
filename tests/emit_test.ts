@@ -1536,6 +1536,141 @@ const required: SchemaDecodedOptional<Text> = schemaOptionalFromRequired(text, e
   );
 });
 
+Deno.test("a parameter of a Schema type with metadata puts each member on a line below the colon when the first line does not fit like deno fmt (F61)", () => {
+  const text = emittedText(`type Int = int
+type DecodedTreeWithAVeryLongName = { score: Int }
+type EncodedTreeWithAVeryLongNameToo = { score: string }
+type MakeInputWithAVeryLongNameAsWell = { score?: Int }
+export const describe = (s: Schema<DecodedTreeWithAVeryLongName,EncodedTreeWithAVeryLongNameToo,never,never,MakeInputWithAVeryLongNameAsWell>): Int => 1
+export const run = (): Int => {
+  const inner = (s: Schema<DecodedTreeWithAVeryLongName,EncodedTreeWithAVeryLongNameToo,never,never,MakeInputWithAVeryLongNameAsWell>): Int => 1
+  2
+}
+`);
+  assertStringIncludes(
+    text,
+    `export const describe = (
+  s:
+    & Schema.Codec<
+      DecodedTreeWithAVeryLongName,
+      EncodedTreeWithAVeryLongNameToo,
+      never,
+      never
+    >
+    & {
+      readonly "~type.make.in": MakeInputWithAVeryLongNameAsWell;
+      readonly "~type.optionality": "required";
+      readonly "~encoded.optionality": "required";
+      readonly "~type.constructor.default": "no-default";
+    },
+): Int => 1;
+`,
+  );
+  assertStringIncludes(
+    text,
+    `  const inner: (
+    a:
+      & Schema.Codec<
+        DecodedTreeWithAVeryLongName,
+        EncodedTreeWithAVeryLongNameToo,
+        never,
+        never
+      >
+      & {
+        readonly "~type.make.in": MakeInputWithAVeryLongNameAsWell;
+        readonly "~type.optionality": "required";
+        readonly "~encoded.optionality": "required";
+        readonly "~type.constructor.default": "no-default";
+      },
+  ) => Int = (
+    s:
+      & Schema.Codec<
+`,
+  );
+  assertStringIncludes(
+    emittedText(`type Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii = int
+const integer: Schema<Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii> = schema()
+const value = schemaDefaultKey(schemaConstructorDefault(integer, (): Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii => 4), (): Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii => 5, { on: "null" })
+`),
+    `    ((
+      $t1:
+        & Schema.Codec<
+          Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii,
+          Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii,
+          never,
+          never
+        >
+        & {
+`,
+  );
+});
+
+Deno.test("a layer method parameter and an unfold state parameter whose type does not fit beside the name move the type below the name like deno fmt (F61)", () => {
+  const text = emittedText(`type Int = int
+export error Boom = {}
+type Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int
+service S { one(x: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int }
+const live = layer(S, { one: (x: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) => 1 })
+export const main = (): Int => provide(live, S.one(1))
+service Clock { tick(n: Int): Int fails Boom }
+type ParamPure = pure (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) => Int
+const paramPure = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int => 1
+const paramEff = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int fails Boom with Clock.tick => Clock.tick(1)
+export const runUnfold = (): Stream<Int, Boom, Clock.tick> =>
+  unfold(paramEff, (s) => {
+    const x = s(1)
+    if (x === 6) {
+      None
+    } else {
+      const p: [Int, ParamPure] = [x, paramPure]
+      Some(p)
+    }
+  })
+`);
+  assertStringIncludes(
+    text,
+    `      one: (
+        $t1:
+          Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt,
+      ) => $t0.one($t1),
+`,
+  );
+  assertStringIncludes(
+    text,
+    `                  (
+                    $t3:
+                      Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt,
+                  ) => Effect.succeed($t2[1]($t3)),
+`,
+  );
+});
+
+Deno.test("a metadata member that does not fit beside its label moves below the label like deno fmt (F61)", () => {
+  assertStringIncludes(
+    emittedText(`type Int = int
+const integer: Schema<Int> = schema()
+const field = schemaStruct({ a: schemaStruct({ b: schemaStruct({ c: schemaStruct({ d: schemaStruct({ e: schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) }) }) }) }) }) })
+`),
+    `                              readonly "~encoded.optionality": "required";
+                              readonly "~type.constructor.default":
+                                "with-default";
+                            })
+`,
+  );
+  assertStringIncludes(
+    emittedText(`type Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii = int
+const integer: Schema<Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii> = schema()
+const field = schemaStruct({ score: schemaConstructorDefault(integer, (): Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii => 4) })
+`),
+    `            & {
+              readonly "~type.make.in":
+                Iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii;
+            }
+            & Schema.WithoutConstructorDefault
+`,
+  );
+});
+
 Deno.test("a local binding of a Schema type without metadata has no metadata record (F35)", () => {
   assertStringIncludes(
     oneModule(

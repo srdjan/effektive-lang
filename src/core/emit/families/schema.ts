@@ -34,6 +34,7 @@ import { resolvedAs } from "../type_query.ts";
 import type { ExprOf, LeafOf } from "../shape.ts";
 import {
   hasSchemaMetadata,
+  parameterDoc,
   schemaDoc,
   schemaViewArgument,
   typeDoc,
@@ -495,7 +496,7 @@ function nullKeyAdapter(
     "pipe",
     callArguments([decodeTo]),
   );
-  const adapter = c.arrowOf([[source, ": ", typeDoc(c.scope, type, ",")]], {
+  const adapter = c.arrowOf([parameterDoc(c.scope, source, type)], {
     kind: "expr",
     body: plainEmitted(body),
   });
