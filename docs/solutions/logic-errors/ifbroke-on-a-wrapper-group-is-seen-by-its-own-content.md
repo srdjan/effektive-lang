@@ -134,4 +134,4 @@ when the forced group is in a branch that does not print.
 
 - `docs/solutions/logic-errors/a-hard-line-inside-an-alt-does-not-break-the-group.md`:
   another case where a fit test measures a layout that the printer does not use.
-- F64 and F50 rows in `docs/plans/2026-11-28-property-batches.md`.
+- F64 and F50 rows in the 2026-11-28 property batches plan (in git history).
