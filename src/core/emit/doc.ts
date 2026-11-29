@@ -65,10 +65,15 @@ export type Doc = string | readonly Doc[] | {
   readonly k: "fill";
   readonly parts: readonly Doc[];
   readonly tail: number;
+  readonly hang: boolean;
 } | {
   readonly k: "fillstep";
   readonly fill: FillDoc;
   readonly i: number;
+  /** The indentation of the line on which content `i - 1` starts. */
+  readonly start: number;
+  /** True when a separator before content `i - 1` broke. */
+  readonly broke: boolean;
 } | {
   readonly k: "spanopen";
   readonly span: Span;
@@ -168,7 +173,16 @@ export type IndentLevel = number;
  * `tail` indentation levels deeper.
  */
 export function fill(parts: readonly Doc[], tail: IndentLevel): Doc {
-  return { k: "fill", parts: parts, tail: tail };
+  return { k: "fill", parts: parts, tail: tail, hang: false };
+}
+/**
+ * A `fill` for the operands of a binary run, as `deno fmt` lays them out. A
+ * content hangs when it ends on a line that is indented deeper than the line
+ * on which it starts. The separator after a hanging content breaks when an
+ * earlier separator broke, or when the parts after it do not fit on one line.
+ */
+export function hangingFill(parts: readonly Doc[], tail: IndentLevel): Doc {
+  return { k: "fill", parts: parts, tail: tail, hang: true };
 }
 /**
  * The two ends of a span that covers a part of a `fill` and no whole node.
@@ -421,6 +435,8 @@ export function render(
   /** The groups that were laid out in break mode. */
   let broke = emptySet<GroupId>();
   let column = 0;
+  /** The indentation of the line that holds the output position. */
+  let lineIndent = 0;
   let offset = 0;
   let remeasure = false;
   /** The output offsets at which the open ends of fill spans were printed. */
@@ -552,6 +568,7 @@ export function render(
   function newline(spaces: number): number {
     out[out.length] = "\n" + " ".repeat(spaces);
     column = spaces;
+    lineIndent = spaces;
     return offset + 1 + spaces;
   }
   for (const cmd of stackValues(stack)) {
@@ -621,7 +638,13 @@ export function render(
       if (d.parts.length === 0) {
         continue;
       }
-      stack[stack.length] = child(cmd, { k: "fillstep", fill: d, i: 1 });
+      stack[stack.length] = child(cmd, {
+        k: "fillstep",
+        fill: d,
+        i: 1,
+        start: lineIndent,
+        broke: false,
+      });
       stack[stack.length] = child(cmd, group(d.parts[0], undefined, undefined));
       continue;
     }
@@ -639,11 +662,20 @@ export function render(
         mode: "flat",
         doc: [separator, content],
       };
-      const onLine = fits(flatPair, lastContent ? stack : [], width - column);
+      const hanging = d.fill.hang && lineIndent > d.start;
+      const forced = hanging && (d.broke || !fits(
+        { indent: deeper, mode: "flat", doc: parts.slice(d.i) },
+        stack,
+        width - column,
+      ));
+      const onLine = !forced &&
+        fits(flatPair, lastContent ? stack : [], width - column);
       stack[stack.length] = child(cmd, {
         k: "fillstep",
         fill: d.fill,
         i: d.i + 2,
+        start: onLine ? lineIndent : deeper,
+        broke: d.broke || !onLine,
       });
       stack[stack.length] = {
         indent: deeper,

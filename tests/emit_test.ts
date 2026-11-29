@@ -1045,6 +1045,46 @@ Deno.test("an else-if chain prints every ? and : at one indentation level", () =
   );
 });
 
+Deno.test("a later test joins the first line when its first operand fits there", () => {
+  const text = oneModule(
+    "export type Int = int\nexport const read = (leftaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, rightaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int =>\n  if (leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1) { 1 } else if (leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 && rightaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 && leftaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000) { 2 } else { 4 }\n",
+  );
+  assertStringIncludes(
+    text,
+    "): Int =>\n  leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 ? 1 : leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 &&\n      rightaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 &&\n      leftaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000\n    ? 2\n    : 4;",
+  );
+});
+
+Deno.test("a later test breaks after an operand that spans two lines, when the test does not fit", () => {
+  const text = oneModule(
+    "export type Int = int\nexport const read = (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int =>\n  if (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1) { 1 } else if (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 && rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 && leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000) { 2 } else { 4 }\n",
+  );
+  assertStringIncludes(
+    text,
+    "): Int =>\n  leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1\n    ? 1\n    : leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 &&\n        rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >\n          1000 &&\n        leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000\n    ? 2\n    : 4;",
+  );
+});
+
+Deno.test("the first operand of a later test indents its second line like the other operands", () => {
+  const text = oneModule(
+    "export type Int = int\nexport const read = (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, rightaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int =>\n  if (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1) { 1 } else if (leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 && rightaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 && leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000) { 2 } else { 4 }\n",
+  );
+  assertStringIncludes(
+    text,
+    "): Int =>\n  leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >\n      1\n    ? 1\n    : leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >\n          1 &&\n        rightaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 &&\n        leftaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa <\n          1000\n    ? 2\n    : 4;",
+  );
+});
+
+Deno.test("a joined test breaks after an operand that spans two lines", () => {
+  const text = oneModule(
+    "export type Int = int\nexport const read = (leftaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int =>\n  if (leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1) { 1 } else if (leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 && rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 1000 && leftaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000) { 2 } else { 4 }\n",
+  );
+  assertStringIncludes(
+    text,
+    "): Int =>\n  leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 ? 1 : leftaaaaaaaaaaaaaaaaaaaaaaaaaa > 1 &&\n      rightaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >\n        1000 &&\n      leftaaaaaaaaaaaaaaaaaaaaaaaaaa < 1000\n    ? 2\n    : 4;",
+  );
+});
+
 // ------------------------------------------------------------------ spans and results
 
 Deno.test("span records lie inside the text and cover each declaration", () => {

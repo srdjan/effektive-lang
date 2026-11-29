@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript lays out a long `&&` test of a later `else if` arm as `deno fmt` does. The test starts on the line of the arm when its first operand fits there, and the chain breaks after an operand that spans two lines. Before, `deno fmt` changed the test when its names were long.
 - The emitted TypeScript moves the type of a long closure parameter, record type field, or typed local binding below its colon, as `deno fmt` does. Before, the line passed 80 columns.
 - The emitted check of a refined record breaks a `BigInt($t0["field"])` operand as `deno fmt` does when a field name is long. Before, the operand stayed on one line past 80 columns.
 - The emitted TypeScript breaks the `hasOwn` test and the field access of a sensitive-field helper, and a `Schema.toType` call, as `deno fmt` does when a name is long. Before, these lines passed 80 columns, and `deno fmt` changed them.

@@ -37,9 +37,9 @@ import {
   braces,
   bracketed,
   type Doc,
-  fill,
   group,
   type GroupId,
+  hangingFill,
   hard,
   hasHardLine,
   ifBreak,
@@ -150,6 +150,12 @@ type LaterTest = {
     readonly head: Doc;
     readonly right: Doc;
   } | undefined;
+  /**
+   * Present when the test can join the first line. It is the text that the
+   * joined line must hold: `split.head`, or the first operand of another run
+   * with its operator.
+   */
+  readonly lead: Doc | undefined;
 };
 /**
  * A pair prints at least `x ? y : `, 8 columns. So a joined line of 10 pairs
@@ -163,6 +169,8 @@ const MAX_JOINED_PAIRS = 10;
  * before the test and the left side of the test on the line of `first`, if
  * that line fits. Then the right side of the test sits two levels deeper than
  * the chain. It joins at most one test, and not after a pair with a hard line.
+ * A test that is another run joins when its first operand and operator fit on
+ * that line. The other operands follow on the lines below.
  */
 function conditionalChain(
   first: Doc,
@@ -203,7 +211,8 @@ function conditionalChain(
     const k = optionIndex + 1;
     const test = tests[k - 1];
     const split = test.split;
-    if (split === undefined || blocked) {
+    const lead = test.lead;
+    if (lead === undefined || blocked) {
       options[options.length] = broken;
     } else {
       const rest: Doc[] = ["? ", arms[k]];
@@ -221,15 +230,13 @@ function conditionalChain(
         ) rest[rest.length] = part;
       }
       for (const part of [hard, ": ", last]) rest[rest.length] = part;
-      options[options.length] = alt([
-        [
-          prefix,
-          split.head,
-          indent(indent([hard, split.right])),
-          group(indent([hard, ...rest]), undefined, undefined),
-        ],
-        broken,
-      ]);
+      const after = group(indent([hard, ...rest]), undefined, undefined);
+      options[options.length] = split === undefined
+        ? alt([ifFits([prefix, lead], [prefix, test.doc, after], broken)])
+        : alt([
+          [prefix, lead, indent(indent([hard, split.right])), after],
+          broken,
+        ]);
     }
     blocked = blocked || hasHardLine(test.doc) || hasHardLine(arms[k]);
     prefix = [prefix, test.doc, " ? ", arms[k], " : "];
@@ -252,21 +259,30 @@ function isComparison(run: Run | undefined): run is Run {
   return run !== undefined && run.operands.length === 2 &&
     isComparisonOperator(run.operators[0]);
 }
+/** True when `e` is a run that binds tighter than `min` and needs no parentheses. */
+function isNestedRun(e: Emitted, min: number): boolean {
+  return e.run !== undefined && e.prec >= min;
+}
+/** The first operand and its operator, for a run that is no comparison. */
+function leadOf(run: Run | undefined): Doc | undefined {
+  return run === undefined
+    ? undefined
+    : [run.operands[0], ` ${run.operators[0]}`];
+}
 /** A test of a conditional after the first. A comparison of two operands can split. */
 function laterTest(test: Emitted, open: Doc): LaterTest {
   const doc: Doc = [open, testDoc(test, 2)];
   const run = test.run;
   if (!isComparison(run)) {
-    return { doc: doc, split: undefined };
+    return { doc: doc, split: undefined, lead: leadOf(test.run) };
   }
   const operator = run.operators[0];
   const ends = run.top === undefined ? undefined : spanEnds(run.top);
+  const head: Doc = [open, ends?.open ?? "", run.operands[0], ` ${operator}`];
   return {
     doc: doc,
-    split: {
-      head: [open, ends?.open ?? "", run.operands[0], ` ${operator}`],
-      right: [run.operands[1], ends?.close ?? ""],
-    },
+    split: { head: head, right: [run.operands[1], ends?.close ?? ""] },
+    lead: head,
   };
 }
 function condDoc(chain: CondChain, tail: number): Doc {
@@ -281,7 +297,14 @@ function condDoc(chain: CondChain, tail: number): Doc {
   ]);
 }
 // ------------------------------------------------------------------ binary runs
-/** The doc of a run. `tail` is the indentation depth of the lines after the first. */
+/** `d` with `levels` more indentation levels for its lines after the first. */
+function indented(d: Doc, levels: number): Doc {
+  return levels <= 0 ? d : indent(indented(d, levels - 1));
+}
+/**
+ * The doc of a run. `tail` is the indentation depth of the lines after the first.
+ * A nested first operand has its second line one level deeper than those lines.
+ */
 function runDoc(run: Run, tail: number): Doc {
   const ends = run.inner.map(spanEnds);
   const last = run.operands.length - 1;
@@ -298,7 +321,9 @@ function runDoc(run: Run, tail: number): Doc {
         chunk[chunk.length] = end.open;
       }
     }
-    chunk[chunk.length] = operand;
+    chunk[chunk.length] = k === 0 && run.firstNested
+      ? indented(operand, tail)
+      : operand;
     if (k >= 1 && k - 1 < ends.length) {
       chunk[chunk.length] = ends[k - 1].close;
     }
@@ -307,7 +332,7 @@ function runDoc(run: Run, tail: number): Doc {
     }
     parts[parts.length] = chunk;
   }
-  const filled = fill(parts, tail);
+  const filled = hangingFill(parts, tail);
   return run.top === undefined ? filled : spanned(run.top, filled);
 }
 /**
@@ -481,9 +506,11 @@ function equality(left: string, right: Doc): Doc {
 /** The test of a match arm, including a comparison's optional split. */
 type ArmTest = LaterTest & { readonly first: Doc | undefined };
 function armEquality(left: string, right: Doc): ArmTest {
+  const head: Doc = [left, " ==="];
   return {
     doc: equality(left, right),
-    split: { head: [left, " ==="], right: right },
+    split: { head: head, right: right },
+    lead: head,
     first: undefined,
   };
 }
@@ -1321,12 +1348,14 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         operators: [...left.run.operators, e.operator],
         inner: [...left.run.inner, left.run.top],
         top: undefined,
+        firstNested: left.run.firstNested,
       }
       : {
         operands: [at(left, prec), right],
         operators: [e.operator],
         inner: [],
         top: undefined,
+        firstNested: isNestedRun(left, prec + 1),
       };
     const arithmetic = e.operator === "+" || e.operator === "-" ||
       e.operator === "*";
@@ -1824,6 +1853,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       operators: ["??"],
       inner: [],
       top: undefined,
+      firstNested: false,
     };
     return emitted(runDoc(run, 1), PREC.conditional, {
       brace: leadingBrace(subject, PREC.equality),
@@ -1998,6 +2028,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           doc: guardedArmEquality(guard, left, right, 2),
           first: guardedArmEquality(guard, left, right, 1),
           split: undefined,
+          lead: undefined,
         };
       }
       return armEquality(left, right);

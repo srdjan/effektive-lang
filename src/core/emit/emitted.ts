@@ -137,6 +137,12 @@ export type Run = {
    */
   readonly inner: readonly Span[];
   readonly top: Span | undefined;
+  /**
+   * True when the first operand is a run of a higher precedence that has no
+   * parentheses. `deno fmt` indents its second line one level deeper than the
+   * lines after the first of this run.
+   */
+  readonly firstNested: boolean;
 };
 /** The doc of `e`, in parentheses when `e` binds weaker than `min`. */
 export function at(e: Emitted, min: Precedence): Doc {

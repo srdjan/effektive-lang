@@ -8,6 +8,7 @@ import {
   type Doc,
   fill,
   group,
+  hangingFill,
   hard,
   hasHardLine,
   ifBreak,
@@ -148,6 +149,41 @@ Deno.test("fill breaks a nested fill only when its part does not fit on a line",
   assertEquals(render(doc, 80).text, "aa && bb > cc && dd");
   assertEquals(render(doc, 12).text, "aa &&\n  bb > cc &&\n  dd");
   assertEquals(render(doc, 6).text, "aa &&\n  bb >\n    cc &&\n  dd");
+});
+
+Deno.test("a hanging fill breaks after a hanging first part when the other parts do not fit on its last line", () => {
+  const inner: Doc = fill(["aaaaaaaaaaaaaaaaaaa >", line, "1"], 1);
+  const parts: Doc[] = [[inner, " &&"], line, "bbbbbbbb", line, "cccccccccc"];
+  assertEquals(
+    render(fill(parts, 0), 20).text,
+    "aaaaaaaaaaaaaaaaaaa >\n  1 && bbbbbbbb\ncccccccccc",
+  );
+  assertEquals(
+    render(hangingFill(parts, 0), 20).text,
+    "aaaaaaaaaaaaaaaaaaa >\n  1 &&\nbbbbbbbb cccccccccc",
+  );
+});
+
+Deno.test("a hanging fill keeps the other parts on the last line of a hanging first part when they fit", () => {
+  const inner: Doc = fill(["aaaaaaaaaaaaaaaaaaa >", line, "1"], 1);
+  const parts: Doc[] = [[inner, " &&"], line, "bbbbbbbb"];
+  assertEquals(
+    render(hangingFill(parts, 0), 20).text,
+    "aaaaaaaaaaaaaaaaaaa >\n  1 && bbbbbbbb",
+  );
+});
+
+Deno.test("a hanging fill breaks after each later part that hangs", () => {
+  const inner: Doc = fill(["bbbbbbbbbbbbbbbbbbb >", line, "1"], 1);
+  const parts: Doc[] = ["aa &&", line, [inner, " &&"], line, "c"];
+  assertEquals(
+    render(fill(parts, 0), 20).text,
+    "aa &&\nbbbbbbbbbbbbbbbbbbb >\n  1 && c",
+  );
+  assertEquals(
+    render(hangingFill(parts, 0), 20).text,
+    "aa &&\nbbbbbbbbbbbbbbbbbbb >\n  1 &&\nc",
+  );
 });
 
 Deno.test("span ends record a range that crosses the parts of a fill", () => {
