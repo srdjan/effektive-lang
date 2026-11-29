@@ -182,15 +182,22 @@ export function flattenUnion(
   ref: TypeRef,
   unfold: (ref: TypeRef) => TypeRef,
 ): TypeRef[] {
-  function visit(current: TypeRef, depth: number): TypeRef[] {
+  // A union already on the path is a cycle and stays a member, as at the
+  // depth bound. Two alias paths back to one union would otherwise double
+  // the work at each level.
+  function visit(current: TypeRef, path: readonly TypeRef[]): TypeRef[] {
     const unfolded = unfold(current);
     const node = table.node(unfolded);
-    if (node.kind === "union" && depth < MAX_DEPTH) {
-      return node.members.flatMap((member) => visit(member, depth + 1));
+    if (
+      node.kind === "union" && path.length < MAX_DEPTH &&
+      !path.includes(unfolded)
+    ) {
+      const inner = [...path, unfolded];
+      return node.members.flatMap((member) => visit(member, inner));
     }
     return [unfolded];
   }
-  return visit(ref, 0);
+  return visit(ref, []);
 }
 
 // No module has this name, so it owns no sealed type.

@@ -1569,3 +1569,186 @@ export function generateNestedPair(g: Generator, depth: number): NestedPair {
     expected: leafFits === "always" || (leafFits === "covariant" && covariant),
   };
 }
+
+// ------------------------------------------- recursive declaration graphs
+
+/** How a record field reaches its target. `unknown` has no target. */
+export type RecursionForm = "required" | "optional" | "array" | "option";
+
+export type RecursionField =
+  | {
+    readonly name: string;
+    readonly form: RecursionForm;
+    readonly target: string;
+  }
+  | { readonly name: string; readonly form: "unknown" };
+
+export type RecursionBody =
+  | { readonly kind: "record"; readonly fields: readonly RecursionField[] }
+  | { readonly kind: "union"; readonly members: readonly string[] }
+  | {
+    readonly kind: "ref";
+    readonly target: string;
+    readonly wrap: "none" | "array" | "option";
+  };
+
+/** One declaration of module `m`: a record (tagged by `All`) or an alias. */
+export interface RecursionNode {
+  readonly name: string;
+  readonly body: RecursionBody;
+}
+
+function recursionPick<T>(random: () => number, items: readonly T[]): T {
+  return items[Math.floor(random() * items.length)];
+}
+
+/**
+ * A graph of 2 to 4 records `R0..`, 0 to 2 aliases `A0..`, the record `Leaf`,
+ * and the union alias `All` that lists `Leaf` and every record, so each record
+ * is tagged and each cycle through `All` has a base case. A field or alias
+ * member names any declaration. One field in 8 is `unknown`.
+ */
+export function generateRecursionGraph(
+  random: () => number,
+): readonly RecursionNode[] {
+  const records = 2 + Math.floor(random() * 3);
+  const aliases = Math.floor(random() * 3);
+  const recordNames = Array.from({ length: records }, (_, i) => `R${i}`);
+  const aliasNames = Array.from({ length: aliases }, (_, i) => `A${i}`);
+  const pool = [...recordNames, ...aliasNames, "All", "Leaf"];
+  const forms: readonly RecursionForm[] = [
+    "required",
+    "required",
+    "optional",
+    "array",
+    "option",
+  ];
+  const recordNodes = recordNames.map((name): RecursionNode => {
+    const count = Math.floor(random() * 3);
+    const fields = Array.from({ length: count }, (_, i): RecursionField => ({
+      name: `f${i}`,
+      form: recursionPick(random, forms),
+      target: recursionPick(random, pool),
+    }));
+    const raw: RecursionField[] = random() < 0.125
+      ? [{ name: "raw", form: "unknown" }]
+      : [];
+    return { name, body: { kind: "record", fields: [...fields, ...raw] } };
+  });
+  const aliasNodes = aliasNames.map((name): RecursionNode => {
+    if (random() < 0.5) {
+      const wraps: readonly ("none" | "array" | "option")[] = [
+        "none",
+        "none",
+        "array",
+        "option",
+      ];
+      const wrap = recursionPick(random, wraps);
+      return {
+        name,
+        body: { kind: "ref", target: recursionPick(random, pool), wrap },
+      };
+    }
+    const size = 2 + Math.floor(random() * 2);
+    const members = Array.from(
+      new Set(Array.from({ length: size }, () => recursionPick(random, pool))),
+    );
+    return { name, body: { kind: "union", members } };
+  });
+  return [
+    { name: "Leaf", body: { kind: "record", fields: [] } },
+    ...recordNodes,
+    { name: "All", body: { kind: "union", members: ["Leaf", ...recordNames] } },
+    ...aliasNodes,
+  ];
+}
+
+function recursionFieldType(field: RecursionField, module: string): Type {
+  if (field.form === "unknown") return UNKNOWN;
+  const target = named(`type:${module}#${field.target}`);
+  return field.form === "array"
+    ? { kind: "array", element: target }
+    : field.form === "option"
+    ? { kind: "option", element: target }
+    : target;
+}
+
+/** The IR definition of a node in module `m`, as the lowering of a tagged group gives it. */
+export function recursionDefinition(
+  body: RecursionBody,
+): TypeDecl["definition"] {
+  const ref = (name: string): Type => named(`type:m#${name}`);
+  if (body.kind === "record") {
+    const fields: Field[] = [
+      { name: "v", type: INT, optional: false },
+      ...body.fields.map((f): Field => ({
+        name: f.name,
+        type: recursionFieldType(f, "m"),
+        optional: f.form === "optional",
+      })),
+    ];
+    return {
+      kind: "nominal",
+      base: { kind: "record", fields },
+      tagged: true,
+    };
+  }
+  if (body.kind === "union") {
+    return {
+      kind: "alias",
+      type: { kind: "union", members: body.members.map(ref) },
+    };
+  }
+  const target = ref(body.target);
+  return {
+    kind: "alias",
+    type: body.wrap === "array"
+      ? { kind: "array", element: target }
+      : body.wrap === "option"
+      ? { kind: "option", element: target }
+      : target,
+  };
+}
+
+function recursionFieldText(field: RecursionField): string {
+  if (field.form === "unknown") return "raw: unknown";
+  const key = field.form === "optional" ? `${field.name}?` : field.name;
+  const value = field.form === "array"
+    ? `${field.target}[]`
+    : field.form === "option"
+    ? `Option<${field.target}>`
+    : field.target;
+  return `${key}: ${value}`;
+}
+
+/** Source text of the graph, one `type` declaration for each node. */
+export function recursionSource(nodes: readonly RecursionNode[]): string {
+  return nodes.map(({ name, body }) => {
+    if (body.kind === "record") {
+      const fields = ["v: int", ...body.fields.map(recursionFieldText)];
+      return `type ${name} = { ${fields.join(", ")} }`;
+    }
+    if (body.kind === "union") {
+      return `type ${name} = ${body.members.join(" | ")}`;
+    }
+    const text = body.wrap === "array"
+      ? `${body.target}[]`
+      : body.wrap === "option"
+      ? `Option<${body.target}>`
+      : body.target;
+    return `type ${name} = ${text}`;
+  }).join("\n") + "\n";
+}
+
+/** The same names with no cycle: each record is `{ v: int }`, each other alias is `Leaf`. */
+export function recursionSeedSource(nodes: readonly RecursionNode[]): string {
+  return nodes.map(({ name, body }) =>
+    body.kind === "record"
+      ? `type ${name} = { v: int }`
+      : name === "All"
+      ? `type All = ${
+        body.kind === "union" ? body.members.join(" | ") : "Leaf"
+      }`
+      : `type ${name} = Leaf`
+  ).join("\n") + "\n";
+}
