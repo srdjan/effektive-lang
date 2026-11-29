@@ -3855,3 +3855,115 @@ Deno.test("a single requirement that does not fit in broken type arguments has n
     "export const pick = (a: Int): Effect.Effect<\n  Int,\n  never,\n  Ssss",
   );
 });
+
+Deno.test("a recursive union alias that ends at column 81 takes one line for each member like deno fmt (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Node = { next: Tree }\ntype Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node\n",
+    ),
+    "type Tree =\n  | Aaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n  | Node;\ntype TreeEncoded =\n  | Schema.Codec.Encoded<typeof Aaaaaaaaaaaaaaaaaaaaaaaaaaaa>\n  | Schema.Codec.Encoded<typeof Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb>\n  | NodeEncoded;\n",
+  );
+});
+
+Deno.test("a recursive union alias that ends at column 80 stays on one line (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Node = { next: Tree }\ntype Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node\n",
+    ),
+    "type Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node;\ntype TreeEncoded =\n  | Schema.Codec.Encoded<typeof Aaaaaaaaaaaaaaaaaaaaaaaaaaa>\n",
+  );
+});
+
+Deno.test("a union parameter that does not fit takes one line for each member below its label (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Cccccccccccccccccccccccc = { n: Int }\nexport const run = (f: (a: Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc, b: Int) => Int): Int => 1\n",
+    ),
+    "  f: (\n    a:\n      | Aaaaaaaaaaaaaaaaaaaaaaaa\n      | Bbbbbbbbbbbbbbbbbbbbbbbb\n      | Cccccccccccccccccccccccc,\n    b: Int,\n  ) => Effect.Effect<Int>,\n",
+  );
+});
+
+Deno.test("a union parameter whose line and comma end at column 80 stays beside its label (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\nexport const run = (f: (a: Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, b: Int) => Int): Int => 1\n",
+    ),
+    "    a: Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n    b: Int,\n",
+  );
+});
+
+Deno.test("a union parameter whose line and comma end at column 81 takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\nexport const run = (f: (a: Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, b: Int) => Int): Int => 1\n",
+    ),
+    "    a:\n      | Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n      | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n    b: Int,\n",
+  );
+});
+
+Deno.test("a union record field that does not fit takes one line for each member below its label (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Cccccccccccccccccccccccc = { n: Int }\nexport const run = (f: (a: { f: Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc, g: Int }) => Int): Int => 1\n",
+    ),
+    "    a: {\n      readonly f:\n        | Aaaaaaaaaaaaaaaaaaaaaaaa\n        | Bbbbbbbbbbbbbbbbbbbbbbbb\n        | Cccccccccccccccccccccccc;\n      readonly g: Int;\n    },\n",
+  );
+});
+
+Deno.test("a union record field that fits stays on one line (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype A = { n: Int }\ntype B = { n: Int }\nexport const run = (f: (a: { f: A | B, g: Int }) => Int): Int => 1\n",
+    ),
+    "f: (a: { readonly f: A | B; readonly g: Int }) => Effect.Effect<Int>,\n",
+  );
+});
+
+Deno.test("a union result of a function type without parameters takes one line for each member below the arrow (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Cccccccccccccccccccccccc = { n: Int }\nexport const run = (f: pure () => Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc): Int => 1\n",
+    ),
+    "  f: () =>\n    | Aaaaaaaaaaaaaaaaaaaaaaaa\n    | Bbbbbbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccccccc,\n",
+  );
+});
+
+Deno.test("a union result that does not fit after the broken parameters takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Cccccccccccccccccccccccc = { n: Int }\nexport const run = (f: pure (x: Int) => Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc): Int => 1\n",
+    ),
+    "  f: (\n    a: Int,\n  ) =>\n    | Aaaaaaaaaaaaaaaaaaaaaaaa\n    | Bbbbbbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccccccc,\n",
+  );
+});
+
+Deno.test("a union result that fits after the broken parameters stays on one line (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbb = { n: Int }\nexport const run = (f: pure (x: Int) => Aaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbb): Int => 1\n",
+    ),
+    "  f: (a: Int) => Aaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbb,\n",
+  );
+});
+
+Deno.test("a union result of an effect that does not fit takes one line for each member in the type arguments (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Cccccccccccccccccccccccc = { n: Int }\nexport const run = (f: (x: Int) => Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc): Int => 1\n",
+    ),
+    "  f: (a: Int) => Effect.Effect<\n    | Aaaaaaaaaaaaaaaaaaaaaaaa\n    | Bbbbbbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccccccc\n  >,\n",
+  );
+});
+
+Deno.test("a function member of a union alias keeps its parentheses (F37)", () => {
+  const text = oneModule(
+    `export type Int = int
+export type Handler = ((value: Int) => Int) | Int
+export const pick = (h: Handler): Int => 1
+`,
+  );
+  assertStringIncludes(
+    text,
+    "export type Handler = ((a: Int) => Effect.Effect<Int>) | Int;\n",
+  );
+});

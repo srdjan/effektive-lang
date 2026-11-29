@@ -56,12 +56,14 @@ import type { ModuleState } from "./module_state.ts";
 import { tokenOfId } from "../ids.ts";
 import { nameOfId, servicesOf } from "./identity.ts";
 import {
+  encodedTypeAlias,
   encodedTypeDoc,
   parameterName,
   resultTypeDoc,
   schemaChainDoc,
   schemaDoc,
   schemaFieldDocs,
+  typeAlias,
   typeArguments,
   typeDoc,
 } from "./types.ts";
@@ -335,17 +337,14 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       const schema = declarationEmitterScope.effect("Schema");
       const mirror = declarationEmitterScope.encodedMirrorName(d.id);
       return [
-        assignment(
-          [keyword, "type ", d.name],
-          typeDoc(declarationEmitterScope, type, undefined),
-          undefined,
-        ),
+        typeAlias([keyword, "type ", d.name], declarationEmitterScope, type),
         ";",
         hard,
-        assignment(
+        encodedTypeAlias(
           [keyword, "type ", mirror],
-          encodedTypeDoc(declarationEmitterScope, type, recursive),
-          undefined,
+          declarationEmitterScope,
+          type,
+          recursive,
         ),
         ";",
         hard,
@@ -368,10 +367,10 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       d.definition.kind === "alias" && declarationEmitterScope.isTypeOnly(d.id)
     ) {
       return [
-        assignment(
+        typeAlias(
           [keyword, "type ", d.name],
-          typeDoc(declarationEmitterScope, d.definition.type, undefined),
-          undefined,
+          declarationEmitterScope,
+          d.definition.type,
         ),
         ";",
       ];

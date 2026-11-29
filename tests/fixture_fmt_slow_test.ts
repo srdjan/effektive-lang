@@ -47,7 +47,6 @@ Deno.test("deno fmt keeps the emitted fixture modules, except the open findings 
     assertEquals(emitted.size, 88);
     // Each fix of a finding of BP2-35 removes its modules from this list.
     assertEquals(changed, [
-      "applications/order-lifecycle/contracts.ts",
       "applications/stream-processor/processor.ts",
       "axiomatic-hexagonal/quote.ts",
       "emit/contextual-options.ts",

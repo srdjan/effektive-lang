@@ -15,13 +15,16 @@ import { isClosedUnitId, SCOPE_CAPABILITY } from "../ir.ts";
 import { isDeferredKind } from "../type_kinds.ts";
 import {
   alt,
+  assignment,
   bracketed,
   callWith,
   type Doc,
   group,
+  type GroupId,
   hard,
   hugCall,
   ifBreak,
+  ifBroke,
   ifFits,
   indent,
   join,
@@ -152,6 +155,63 @@ function argumentUnion(members: readonly Doc[]): Doc {
     undefined,
   );
 }
+/**
+ * A union after a label, such as `=`, `:`, or `=>`. The caller writes the label
+ * without a trailing space. The union stays beside the label when it fits. Else
+ * `deno fmt` puts each member on a line of its own after a bar, one level
+ * deeper than the label.
+ */
+export function labelUnion(members: readonly Doc[]): Doc {
+  return group(
+    indent([line, ifBreak("| ", undefined), join([line, "| "], members)]),
+    undefined,
+    undefined,
+  );
+}
+type UnionType = Extract<Type, {
+  readonly kind: "union";
+}>;
+/** The printed members of a union type. A function or union member needs parentheses. */
+function typeUnionMembers(
+  scope: EmitNames,
+  type: UnionType,
+): readonly Doc[] {
+  return type.members.map((m) => {
+    const inner = typeDoc(scope, m, undefined);
+    // A function or union member needs parentheses inside a union.
+    return m.kind === "function" || m.kind === "union"
+      ? ["(", inner, ")"]
+      : inner;
+  });
+}
+function encodedUnionMembers(
+  scope: EmitNames,
+  type: UnionType,
+  recursive: MaybeRecursiveTypes,
+): readonly Doc[] {
+  return type.members.map((m) => encodedTypeDoc(scope, m, recursive));
+}
+/** `prefix = type` of a type alias, without the semicolon. */
+export function typeAlias(prefix: Doc, scope: EmitNames, type: Type): Doc {
+  return type.kind === "union"
+    ? [prefix, " =", labelUnion(typeUnionMembers(scope, type))]
+    : assignment(prefix, typeDoc(scope, type, undefined), undefined);
+}
+/** `prefix = type` of the encoded mirror of a type alias, without the semicolon. */
+export function encodedTypeAlias(
+  prefix: Doc,
+  scope: EmitNames,
+  type: Type,
+  recursive: MaybeRecursiveTypes,
+): Doc {
+  return type.kind === "union"
+    ? [prefix, " =", labelUnion(encodedUnionMembers(scope, type, recursive))]
+    : assignment(
+      prefix,
+      encodedTypeDoc(scope, type, recursive),
+      undefined,
+    );
+}
 function failureUnion(
   scope: EmitNames,
   failures: readonly ErrorId[],
@@ -225,17 +285,45 @@ function functionTypeDoc(
 ): Doc {
   const checked = type.checked;
   const parameters = type.parameters.map((p, i) => {
-    const parameterType = checked !== undefined && checked[i]
-      ? "unknown"
-      : typeDoc(scope, p, undefined);
-    return property(parameterName(i), parameterType);
+    if (checked !== undefined && checked[i]) {
+      return property(parameterName(i), "unknown");
+    }
+    return p.kind === "union"
+      ? [parameterName(i), ":", labelUnion(typeUnionMembers(scope, p))]
+      : property(parameterName(i), typeDoc(scope, p, undefined));
   });
   const returns = resultTypeDoc(scope, type, arrowBreaks);
   const head = bracketed("(", ")", parameters, false);
   const curried = type.result.kind === "function" &&
     type.execution !== "effect" && type.result.parameters.length > 0;
+  if (
+    parameters.length > 0 && type.execution !== "effect" &&
+    type.result.kind === "union"
+  ) {
+    // The parameters break first. The union takes a line for each member when
+    // it still does not fit after the arrow.
+    const members = typeUnionMembers(scope, type.result);
+    const id: GroupId = {};
+    return [
+      group(
+        [
+          "(",
+          indent([soft, join([",", line], parameters)]),
+          ifBreak(",", undefined),
+          soft,
+          ")",
+        ],
+        undefined,
+        id,
+      ),
+      ifBroke(id, [" =>", labelUnion(members)], [" => ", unionDoc(members)]),
+    ];
+  }
   if (!arrowBreaks || parameters.length > 0 || curried) {
     return [head, " => ", returns];
+  }
+  if (type.execution !== "effect" && type.result.kind === "union") {
+    return [head, " =>", labelUnion(typeUnionMembers(scope, type.result))];
   }
   return [
     head,
@@ -264,9 +352,16 @@ export function resultTypeDoc(
       arrowBreaks && type.parameters.length === 0,
     )
     : resultValueTypeDoc(scope, type.result, type.parameters.length > 0);
-  return type.execution === "effect"
-    ? effectTypeDoc(scope, result, type.effects)
-    : result;
+  if (type.execution !== "effect") {
+    return result;
+  }
+  return effectTypeDoc(
+    scope,
+    type.result.kind === "union"
+      ? argumentUnion(typeUnionMembers(scope, type.result))
+      : result,
+    type.effects,
+  );
 }
 /**
  * True when a Schema carries make-input or optionality metadata. The printed type
@@ -288,13 +383,17 @@ function recordTypeDoc(
     readonly kind: "record";
   }>,
   print: (type: Type) => Doc,
+  members: (type: UnionType) => readonly Doc[],
 ): Doc {
   if (type.fields.length === 0) {
     return "{}";
   }
-  const fields = type.fields.map((f) =>
-    property(["readonly ", f.name, f.optional ? "?" : ""], print(f.type))
-  );
+  const fields = type.fields.map((f) => {
+    const label = ["readonly ", f.name, f.optional ? "?" : ""];
+    return f.type.kind === "union"
+      ? [label, ":", labelUnion(members(f.type))]
+      : property(label, print(f.type));
+  });
   return group(
     [
       "{",
@@ -409,16 +508,14 @@ export function typeDoc(
     ];
   }
   if (type.kind === "record") {
-    return recordTypeDoc(type, (t) => fieldTypeDoc(scope, t));
+    return recordTypeDoc(
+      type,
+      (t) => fieldTypeDoc(scope, t),
+      (u) => typeUnionMembers(scope, u),
+    );
   }
   if (type.kind === "union") {
-    return unionDoc(type.members.map((m) => {
-      const inner = typeDoc(scope, m, undefined);
-      // A function or union member needs parentheses inside a union.
-      return m.kind === "function" || m.kind === "union"
-        ? ["(", inner, ")"]
-        : inner;
-    }));
+    return unionDoc(typeUnionMembers(scope, type));
   }
   if (type.kind === "function") {
     return functionTypeDoc(scope, type, true);
@@ -553,12 +650,14 @@ export function encodedTypeDoc(
     ];
   }
   if (type.kind === "record") {
-    return recordTypeDoc(type, (t) => encodedTypeDoc(scope, t, recursive));
+    return recordTypeDoc(
+      type,
+      (t) => encodedTypeDoc(scope, t, recursive),
+      (u) => encodedUnionMembers(scope, u, recursive),
+    );
   }
   if (type.kind === "union") {
-    return unionDoc(
-      type.members.map((m) => encodedTypeDoc(scope, m, recursive)),
-    );
+    return unionDoc(encodedUnionMembers(scope, type, recursive));
   }
   return internal("unreachable encoded type");
 }
