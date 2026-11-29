@@ -1671,6 +1671,26 @@ const field = schemaStruct({ score: schemaConstructorDefault(integer, (): Iiiiii
   );
 });
 
+Deno.test("a union type argument of a codec that does not fit with its comma puts each member on a line after a bar like deno fmt (F62)", () => {
+  assertStringIncludes(
+    emittedText(
+      `type Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int
+const integer: Schema<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt> = schema()
+const value = schemaDefaultKey(integer, (): Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt => 5, { on: "null" })
+`,
+    ),
+    `const value:
+  & Schema.Codec<
+    Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt,
+    | Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
+    | null,
+    never,
+    never
+  >
+`,
+  );
+});
+
 Deno.test("a local binding of a Schema type without metadata has no metadata record (F35)", () => {
   assertStringIncludes(
     oneModule(

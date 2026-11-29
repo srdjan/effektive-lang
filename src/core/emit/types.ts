@@ -418,11 +418,13 @@ export type SchemaType = Extract<Type, {
   readonly kind: "schema";
 }>;
 function schemaCodecDoc(scope: EmitNames, type: SchemaType): Doc {
+  const argument = (t: Type): Doc =>
+    bracketedType(scope, t, typeDoc(scope, t, ","));
   return [
     `${scope.effect("Schema")}.Codec`,
     typeArguments([
-      typeDoc(scope, type.decoded, ","),
-      typeDoc(scope, type.encoded, ","),
+      argument(type.decoded),
+      argument(type.encoded),
       requirementUnion(scope, type.decodeRequirements) ?? "never",
       requirementUnion(scope, type.encodeRequirements) ?? "never",
     ]),
