@@ -4847,6 +4847,24 @@ Deno.test("a local binding whose name does not fit beside its type breaks after 
   );
 });
 
+Deno.test("a Some whose type argument does not fit puts it on lines of its own like deno fmt (PH23)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type IntVal = int\nconst sumMaker = (n: IntVal) => (m: IntVal) => ({ leftSideWithLongName: n, rightSideWithLongName: m, totalWithLongName: n + m })\nexport const firstLeft = (n: IntVal): IntVal => {\n  const maybe = Some(sumMaker(n))\n  match (maybe) { Some(f) => f(1).leftSideWithLongName, None => 0 }\n}\n",
+    ),
+    "  > = Option.some<\n    (a: IntVal) => {\n      readonly leftSideWithLongName: IntVal;\n      readonly rightSideWithLongName: IntVal;\n      readonly totalWithLongName: IntVal;\n    }\n  >(sumMaker(n));\n",
+  );
+});
+
+Deno.test("a Some of an array of records puts its type argument on a line of its own like deno fmt (PH23)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type IntVal = int\nexport const run = (n: IntVal): Option<{ fffffff: IntVal, ggggggg: IntVal }[]> => Some([{ fffffff: n, ggggggg: n }])\n",
+    ),
+    "  Option.some<\n    ReadonlyArray<{ readonly fffffff: IntVal; readonly ggggggg: IntVal }>\n  >([{ fffffff: n, ggggggg: n }]);\n",
+  );
+});
+
 Deno.test("a constant type whose opening bracket fits beside its colon breaks at its brackets like deno fmt (F45)", () => {
   assertStringIncludes(
     oneModule(

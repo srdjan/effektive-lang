@@ -95,6 +95,7 @@ import { resolvedAs } from "./type_query.ts";
 import { methodOfCapability, serviceOfCapability } from "./identity.ts";
 import {
   bracketsBreak,
+  callTypeArgument,
   channelTypeArguments,
   hasSchemaMetadata,
   parameterDoc,
@@ -1303,9 +1304,8 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       // Keep the checked context through generic wrappers and lifted callbacks.
       // Inferring `some` can widen tuple payloads and record discriminants.
       return plainEmitted([
-        `${option}.some<`,
-        typeDoc(exprEmitterScope, resolved.element, undefined),
-        ">",
+        `${option}.some`,
+        callTypeArgument(exprEmitterScope, resolved.element),
         callArguments([kid(e.value, resolved.element)]),
       ]);
     }

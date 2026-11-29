@@ -101,6 +101,17 @@ function bracketedType(scope: EmitNames, type: Type, doc: Doc): Doc {
 function fieldArgument(element: Type, inner: Doc): Doc {
   return element.kind === "record" ? ["<", inner, ">"] : typeArguments([inner]);
 }
+/**
+ * The type argument of a call such as `Option.some<...>(`. `deno fmt` keeps a
+ * record type beside the brackets. It puts any other type that does not fit on
+ * lines of its own (PH23).
+ */
+export function callTypeArgument(scope: EmitNames, element: Type): Doc {
+  return fieldArgument(
+    element,
+    bracketedType(scope, element, typeDoc(scope, element, "")),
+  );
+}
 /** The field type of a record: an array or option breaks its brackets. */
 function fieldTypeDoc(scope: EmitNames, type: Type): Doc {
   if (type.kind === "array") {

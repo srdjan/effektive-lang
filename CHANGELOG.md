@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript puts the type argument of `Option.some<...>(` on lines of its own when it does not fit, as `deno fmt` does, as in `Option.some<\n  ReadonlyArray<{ readonly f: T }>\n>([x]);`. A record type stays beside the brackets. Before, the type stayed on one line or broke inside the brackets.
 - The emitted TypeScript keeps the head of an arrow alternate beside the test of a conditional past column 80, as `deno fmt` does, as in `return ttt ? [] : (yield* g((x: Int) =>` at column 82. The room is two more columns for each enclosing arrow body below its arrow, back to an arrow whose body is the conditional. Before, `?` and `:` went to lines of their own.
 - The emitted TypeScript breaks the first bracket of an arrow body when a conditional keeps the head of its arrow alternate on the first line, as `deno fmt` does, as in `ttt ? [] : (yield* g((x: Int) =>\n  Effect.succeed(\n    body,\n  )\n));`. Before, the body stayed on one line when it fitted at its own indent but not below the arrow of the separate lines.
 - The emitted TypeScript puts `?` and `:` of a conditional on lines of their own when the arrow body of a call alternate fits below the arrow, as `deno fmt` does, as in `: (yield* g((x: Int) =>\n  body\n));`. Before, the conditional stayed on one line when that body line ended at column 79 or 80.
