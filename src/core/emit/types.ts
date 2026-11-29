@@ -14,6 +14,7 @@ import type {
 import { isClosedUnitId, SCOPE_CAPABILITY } from "../ir.ts";
 import { isDeferredKind } from "../type_kinds.ts";
 import {
+  alt,
   bracketed,
   callWith,
   type Doc,
@@ -24,6 +25,7 @@ import {
   ifFits,
   indent,
   join,
+  type LayoutBreak,
   line,
   member,
   property,
@@ -163,7 +165,18 @@ function deferredArguments(
   }
   return typeArguments(args);
 }
-function functionTypeDoc(scope: EmitNames, type: FunctionType): Doc {
+/**
+ * `(a: A) => R`. `deno fmt` moves the result below the arrow when its first line
+ * does not fit, but only after a list that encloses it breaks. The arrow stays
+ * when the function or its function result has parameters, because `deno fmt`
+ * breaks those parameters first. `arrowBreaks` is false for the result of a
+ * function with parameters.
+ */
+function functionTypeDoc(
+  scope: EmitNames,
+  type: FunctionType,
+  arrowBreaks: LayoutBreak,
+): Doc {
   const checked = type.checked;
   const parameters = type.parameters.map((p, i) => {
     const parameterType = checked !== undefined && checked[i]
@@ -171,15 +184,43 @@ function functionTypeDoc(scope: EmitNames, type: FunctionType): Doc {
       : typeDoc(scope, p, undefined);
     return property(parameterName(i), parameterType);
   });
-  const result = typeDoc(scope, type.result, undefined);
-  const returns = type.execution === "effect"
+  const returns = resultTypeDoc(scope, type, arrowBreaks);
+  const head = bracketed("(", ")", parameters, false);
+  const curried = type.result.kind === "function" &&
+    type.execution !== "effect" && type.result.parameters.length > 0;
+  if (!arrowBreaks || parameters.length > 0 || curried) {
+    return [head, " => ", returns];
+  }
+  return [
+    head,
+    " =>",
+    // An `alt` measures the text after the type, as ` =` in a typed `const`.
+    alt([
+      [" ", returns],
+      [" ", group(returns, true, undefined)],
+      indent([hard, returns]),
+    ]),
+  ];
+}
+/**
+ * The result type of `type`. A function result keeps its arrow when `type` has
+ * parameters, because `deno fmt` breaks those parameters first.
+ */
+export function resultTypeDoc(
+  scope: EmitNames,
+  type: FunctionType,
+  arrowBreaks: LayoutBreak,
+): Doc {
+  const result = type.result.kind === "function" && type.execution !== "effect"
+    ? functionTypeDoc(
+      scope,
+      type.result,
+      arrowBreaks && type.parameters.length === 0,
+    )
+    : typeDoc(scope, type.result, undefined);
+  return type.execution === "effect"
     ? effectTypeDoc(scope, result, type.effects)
     : result;
-  return [
-    bracketed("(", ")", parameters, false),
-    " => ",
-    returns,
-  ];
 }
 /**
  * True when a Schema carries make-input or optionality metadata. The printed type
@@ -335,7 +376,7 @@ export function typeDoc(
     }));
   }
   if (type.kind === "function") {
-    return functionTypeDoc(scope, type);
+    return functionTypeDoc(scope, type, true);
   }
   if (type.kind === "effect") {
     return effectTypeDoc(

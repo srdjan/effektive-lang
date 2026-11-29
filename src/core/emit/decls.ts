@@ -56,9 +56,9 @@ import type { ModuleState } from "./module_state.ts";
 import { tokenOfId } from "../ids.ts";
 import { nameOfId, servicesOf } from "./identity.ts";
 import {
-  effectTypeDoc,
   encodedTypeDoc,
   parameterName,
+  resultTypeDoc,
   schemaChainDoc,
   schemaDoc,
   schemaFieldDocs,
@@ -283,11 +283,7 @@ export function functionHeaderDoc(
   if (result === "contract" && !d.written.result) {
     return parameters;
   }
-  const resultDoc = typeDoc(scope, d.type.result, undefined);
-  const returns = d.type.execution === "effect"
-    ? effectTypeDoc(scope, resultDoc, d.type.effects)
-    : resultDoc;
-  return [parameters, ": ", returns];
+  return [parameters, ": ", resultTypeDoc(scope, d.type, true)];
 }
 export function constantTypeDoc(scope: ModuleState, d: ConstantDecl): Doc {
   return typeDoc(scope, d.type, undefined);
@@ -372,11 +368,11 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       d.definition.kind === "alias" && declarationEmitterScope.isTypeOnly(d.id)
     ) {
       return [
-        keyword,
-        "type ",
-        d.name,
-        " = ",
-        typeDoc(declarationEmitterScope, d.definition.type, undefined),
+        assignment(
+          [keyword, "type ", d.name],
+          typeDoc(declarationEmitterScope, d.definition.type, undefined),
+          undefined,
+        ),
         ";",
       ];
     }
@@ -608,10 +604,10 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
   function declarationEmitterServiceDeclaration(d: ServiceDecl): Doc {
     const context = declarationEmitterScope.effect("Context");
     const methods = d.methods.map((m) => [
-      "readonly ",
-      m.name,
-      ": ",
-      typeDoc(declarationEmitterScope, m.type, undefined),
+      property(
+        ["readonly ", m.name],
+        typeDoc(declarationEmitterScope, m.type, undefined),
+      ),
       ";",
     ]);
     const members: Doc = braces(methods);

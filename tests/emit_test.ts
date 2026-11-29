@@ -1127,6 +1127,48 @@ Deno.test("a parameter of one letter keeps a type that does not fit on its line 
   );
 });
 
+/** An exported alias of a function type with no parameters, and a function that calls it. */
+const functionAlias = (name: string): string =>
+  `type Int = int\nservice Ccccc { tick(n: Int): Int }\nexport type ${name} = () => Int with Ccccc.tick\nexport const f = (g: ${name}): Int with Ccccc.tick => g()\n`;
+
+Deno.test("a function type whose result does not fit after the arrow moves the result below the arrow like deno fmt (F29)", () => {
+  assertStringIncludes(
+    oneModule(
+      functionAlias("Effffffffffffffffffffffffffffffffffffffffffffffffff"),
+    ),
+    "export type Effffffffffffffffffffffffffffffffffffffffffffffffff = () =>\n  Effect.Effect<Int, never, Ccccc>;\n",
+  );
+});
+
+Deno.test("a type alias whose arrow does not fit beside the equals sign moves the function type below it like deno fmt (F29)", () => {
+  assertStringIncludes(
+    oneModule(
+      functionAlias(
+        "Effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      ),
+    ),
+    "export type Effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff =\n  () => Effect.Effect<Int, never, Ccccc>;\n",
+  );
+});
+
+Deno.test("a function type with no parameters moves a result without parameters below its arrow like deno fmt (F29)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nservice Ccccc { tick(n: Int): Int }\nexport type Effffffffffffffffffffffffffffffffffffffffffffffffffffffffff = pure () => () => Int with Ccccc.tick\nexport const f = (g: Effffffffffffffffffffffffffffffffffffffffffffffffffffffffff): Int => 1\n",
+    ),
+    "export type Effffffffffffffffffffffffffffffffffffffffffffffffffffffffff = () =>\n  () => Effect.Effect<Int, never, Ccccc>;\n",
+  );
+});
+
+Deno.test("a function type with no parameters keeps its arrow and breaks the parameters of a curried result like deno fmt (F29)", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const nnn = () => (a: Int) => (bbbbbbbbbbbbbbbbbbbbbb: Int) => ({ left: a, right: n })\n  nnn()(n)(n).left\n}\n",
+    ),
+    "  const nnn: () => (\n    a: Int,\n  ) => (a: Int) => { readonly left: Int; readonly right: Int } =\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",
