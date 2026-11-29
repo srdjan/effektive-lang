@@ -4441,6 +4441,26 @@ export const node: Schema<${name}> = schemaRecursive((self: Schema<${name}>): Sc
   );
 });
 
+Deno.test("a suspended field value beside a long label breaks after suspend( or before .suspend like deno fmt (F63)", () => {
+  const linked = (label: string) =>
+    oneModule(
+      `type Node = { kind: "end" } | { kind: "more", ${label}: Node }\nexport const node: Schema<Node> = schema()\n`,
+    );
+  assertStringIncludes(
+    linked("theNextNodeOfThisLinkedChainOfTaggedRecords"),
+    `    theNextNodeOfThisLinkedChainOfTaggedRecords: Schema.suspend(
+      (): Schema.Codec<Node, NodeEncoded> => Node,
+    ),
+`,
+  );
+  assertStringIncludes(
+    linked("theNextNodeOfThisLinkedChainOfTaggedRecordsThatTheParserRead"),
+    `    theNextNodeOfThisLinkedChainOfTaggedRecordsThatTheParserRead: Schema
+      .suspend((): Schema.Codec<Node, NodeEncoded> => Node),
+`,
+  );
+});
+
 Deno.test("a failure union that does not fit in broken type arguments takes one line for each member like deno fmt (F37)", () => {
   assertStringIncludes(
     oneModule(

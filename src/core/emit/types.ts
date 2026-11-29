@@ -937,6 +937,38 @@ export function schemaChainDoc(
   const schema = schemaDoc(scope, type, recursive);
   return after === "" ? schema : [schema, after];
 }
+/**
+ * `Schema.suspend((): Schema.Codec<T, E> => T)`. `deno fmt` breaks at the last
+ * break point before the end of the line: in the arrow, after `suspend(`, or
+ * before `.suspend` (F63).
+ */
+function suspendDoc(schema: string, name: string, encoded: string): Doc {
+  const codec = typeArguments([name, encoded]);
+  const call: Doc = [
+    `.suspend((): ${schema}.Codec`,
+    codec,
+    ifFits(
+      [" => ", name, "),"],
+      [" => ", name],
+      [" =>", indent([hard, name]), hard],
+    ),
+    ")",
+  ];
+  return ifFits(
+    `${schema}.suspend((): ${schema}.Codec<`,
+    [schema, call],
+    ifFits(
+      `${schema}.suspend(`,
+      [
+        `${schema}.suspend(`,
+        indent([hard, `(): ${schema}.Codec`, codec, " => ", name, ","]),
+        hard,
+        ")",
+      ],
+      [schema, indent([hard, call])],
+    ),
+  );
+}
 /** The Effect Schema value of a type. The type has no function or provider in it. */
 export function schemaDoc(
   scope: EmitNames,
@@ -979,19 +1011,11 @@ export function schemaDoc(
       return scope.intSchemaName();
     }
     return recursive !== undefined && recursive.has(type.id)
-      ? [
-        `${schema}.suspend((): ${schema}.Codec`,
-        typeArguments([
-          scope.nameOf(type.id),
-          scope.encodedMirrorName(type.id),
-        ]),
-        ifFits(
-          [" => ", scope.nameOf(type.id), "),"],
-          [" => ", scope.nameOf(type.id)],
-          [" =>", indent([hard, scope.nameOf(type.id)]), hard],
-        ),
-        ")",
-      ]
+      ? suspendDoc(
+        schema,
+        scope.nameOf(type.id),
+        scope.encodedMirrorName(type.id),
+      )
       : scope.nameOf(type.id);
   }
   if (type.kind === "array") {
