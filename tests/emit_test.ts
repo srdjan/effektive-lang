@@ -4838,6 +4838,15 @@ Deno.test("a constant value that does not fit moves below its equals sign like d
   );
 });
 
+Deno.test("a local binding whose name does not fit beside its type breaks after the colon like deno fmt (PH24)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const f = (n: Int): Int => {\n  const nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn: Int = n + 1\n  nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\n}\n",
+    ),
+    "  const nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn:\n    Int = $int(n + 1);\n",
+  );
+});
+
 Deno.test("a constant type whose opening bracket fits beside its colon breaks at its brackets like deno fmt (F45)", () => {
   assertStringIncludes(
     oneModule(
