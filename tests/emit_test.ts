@@ -5185,6 +5185,15 @@ Deno.test("a conditional keeps a call alternate on one line when the arrow of th
   );
 });
 
+Deno.test("a conditional puts ? and : on lines of their own when the arrow body of a call alternate fits below the arrow with no text after it like deno fmt (F65)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttt: Bool, g: (f: (x: Int) => Int) => Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbb) }\n",
+    ),
+    "    return ttttt\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbb))\n      ));\n",
+  );
+});
+
 Deno.test("a call of two arguments puts each argument on a line of its own when the head of a body with a block does not fit beside the call like deno fmt (F38)", () => {
   assertStringIncludes(
     oneModule(

@@ -174,8 +174,19 @@ const MAX_JOINED_PAIRS = 10;
 function calledBlock(statements: readonly Doc[]): Doc {
   return ["(() => ", braces(statements), ")()"];
 }
-/** An arrow alternate: the line up to the first break of its body, and the body. */
-type ArrowAlternate = { readonly head: Doc; readonly body: Doc };
+/**
+ * An arrow alternate: the line up to the first break of its body, the body,
+ * and `trail`, the text after the body on its line when the body is below the
+ * arrow. After a parenthesized arrow, `trail` is `);`. A call with one
+ * argument puts its `)` on the next line, so `trail` is empty. With more
+ * arguments, a call prints the arrow in place only when the arrow has a hard
+ * line, and then `conditionalPair` does not read `trail`.
+ */
+type ArrowAlternate = {
+  readonly head: Doc;
+  readonly body: Doc;
+  readonly trail: Doc;
+};
 /**
  * The parts of `e` when it is an arrow whose body can move below `=>`, as
  * `(($t0: Int) => Effect.succeed(` and the body. A call that prints such an
@@ -189,7 +200,11 @@ function arrowAlternate(e: Emitted): ArrowAlternate | undefined {
   const head = parts === undefined ? undefined : headOf(parts.body);
   return parts === undefined || open === undefined || head === undefined
     ? undefined
-    : { head: [open, parts.arrow, " => ", head], body: parts.body };
+    : {
+      head: [open, parts.arrow, " => ", head],
+      body: parts.body,
+      trail: e.chain === undefined ? "" : ");",
+    };
 }
 /**
  * The conditional chain `first ? arms[0] : tests[0] ? arms[1] : ... : last`.
@@ -315,7 +330,7 @@ function conditionalPair(
   const joined = ifFits([first, " ? ", arm, " : ", head], together, apart);
   const below = alternate === undefined
     ? indent([through, ": ", last, ";"])
-    : indent(indent([through, alternate.body, ");"]));
+    : indent(indent([through, alternate.body, alternate.trail]));
   // A fit test passes at the first hard line, so it cannot tell that a
   // part that spans lines does not fit on a line of its own. That part never
   // fits on one line, so the group breaks and asks the line through the head.
