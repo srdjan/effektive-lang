@@ -135,6 +135,17 @@ function recursiveGroups(
 }
 // ------------------------------------------------------------------ order
 type TypeLevel = TypeDecl | ErrorDecl | ServiceDecl;
+/**
+ * The type annotation and initializer of a recursive declaration. The codec
+ * type stays beside the colon when its text up to `opening` fits there. Else
+ * it moves below the colon, and `deno fmt` indents the initializer with it.
+ */
+function codecHead(codec: Doc, opening: string, init: Doc): Doc {
+  return ifFits([": ", opening], [": ", codec, " = ", init], [
+    ":",
+    indent([hard, codec, " = ", init]),
+  ]);
+}
 function isTypeLevel(d: Declaration): d is TypeLevel {
   return d.kind === "type" || d.kind === "error" || d.kind === "service";
 }
@@ -328,28 +339,31 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       const schema = declarationEmitterScope.effect("Schema");
       const mirror = declarationEmitterScope.encodedMirrorName(d.id);
       return [
-        keyword,
-        "type ",
-        d.name,
-        " = ",
-        typeDoc(declarationEmitterScope, type, undefined),
+        assignment(
+          [keyword, "type ", d.name],
+          typeDoc(declarationEmitterScope, type, undefined),
+          undefined,
+        ),
         ";",
         hard,
-        keyword,
-        "type ",
-        mirror,
-        " = ",
-        encodedTypeDoc(declarationEmitterScope, type, recursive),
+        assignment(
+          [keyword, "type ", mirror],
+          encodedTypeDoc(declarationEmitterScope, type, recursive),
+          undefined,
+        ),
         ";",
         hard,
         keyword,
         "const ",
         d.name,
-        `: ${schema}.Codec<${d.name}, ${mirror}> = `,
-        declarationEmitterRefinedSchema(
-          d,
-          (after) =>
-            schemaChainDoc(declarationEmitterScope, type, recursive, after),
+        codecHead(
+          [`${schema}.Codec`, typeArguments([d.name, mirror])],
+          `${schema}.Codec<`,
+          declarationEmitterRefinedSchema(
+            d,
+            (after) =>
+              schemaChainDoc(declarationEmitterScope, type, recursive, after),
+          ),
         ),
         ";",
       ];

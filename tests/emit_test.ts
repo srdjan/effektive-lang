@@ -3378,3 +3378,73 @@ Deno.test("a nullable literal field with a wide name breaks before .Union like d
     `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Union([Schema.Literal("alpha"), Schema.Null]),\n});\n`,
   );
 });
+
+Deno.test("a recursive declaration head that fits beside the colon breaks its type arguments like deno fmt", () => {
+  const text = oneModule(
+    `export type Treeabcdefghijabcdefghijabcdef = { value: int, children: Treeabcdefghijabcdefghijabcdef[] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Treeabcdefghijabcdefghijabcdef: Schema.Codec<\n  Treeabcdefghijabcdefghijabcdef,\n  TreeabcdefghijabcdefghijabcdefEncoded\n> = Schema.Struct({\n  value: $Int,\n`,
+  );
+});
+
+Deno.test("a recursive declaration head that does not fit beside the colon moves below it and indents the initializer like deno fmt", () => {
+  const text = oneModule(
+    `export type Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija = { value: int, children: Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija[] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija:\n  Schema.Codec<\n    Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija,\n    TreeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijaEncoded\n  > = Schema.Struct({\n    value: $Int,\n    children: Schema.Array(\n`,
+  );
+});
+
+Deno.test("the suspend return type of a recursive reference breaks its type arguments like deno fmt", () => {
+  const text = oneModule(
+    `export type Treeabcdefghijabcdefghijabcdef = { value: int, children: Treeabcdefghijabcdefghijabcdef[] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `  children: Schema.Array(\n    Schema.suspend((): Schema.Codec<\n      Treeabcdefghijabcdefghijabcdef,\n      TreeabcdefghijabcdefghijabcdefEncoded\n    > => Treeabcdefghijabcdefghijabcdef),\n  ),\n`,
+  );
+});
+
+Deno.test("an array field of a recursive record breaks its brackets after the colon like deno fmt", () => {
+  const text = oneModule(
+    `export type Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija = { value: int, children: Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija[] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export type Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija = {\n  readonly value: number;\n  readonly children: ReadonlyArray<\n    Treeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghija\n  >;\n};\nexport type TreeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijaEncoded = {\n  readonly value: number;\n  readonly children: ReadonlyArray<\n    TreeabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijaEncoded\n  >;\n};\n`,
+  );
+});
+
+Deno.test("an option and a nested array field of a record type break their brackets after the colon like deno fmt", () => {
+  const text = oneModule(
+    `export type Int = int\nexport type Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij = { a: Int }\nexport const f = (box: { kid: Option<Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij>, groups: Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij[][] }): Int => 1\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const f = (\n  box: {\n    readonly kid: Option.Option<\n      Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\n    >;\n    readonly groups: ReadonlyArray<\n      ReadonlyArray<Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij>\n    >;\n  },\n): Int => 1;\n`,
+  );
+});
+
+Deno.test("an encoded field of a wide named type in a recursive record breaks its type arguments like deno fmt", () => {
+  const text = oneModule(
+    `export type Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij = { a: int }\nexport type Tree = { item: Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij, children: Tree[] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export type TreeEncoded = {\n  readonly item: Schema.Codec.Encoded<\n    typeof Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij\n  >;\n  readonly children: ReadonlyArray<TreeEncoded>;\n};\nexport const Tree: Schema.Codec<Tree, TreeEncoded> = Schema.Struct({\n  item: Itemabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij,\n  children: Schema.Array(\n    Schema.suspend((): Schema.Codec<Tree, TreeEncoded> => Tree),\n  ),\n});\n`,
+  );
+});
+
+Deno.test("a recursive type with a name of 70 characters moves its braces below the equal sign and the suspend body below the arrow like deno fmt", () => {
+  const text = oneModule(
+    `export type Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = { value: int, children: Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa[] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export type Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =\n  {\n    readonly value: number;\n    readonly children: ReadonlyArray<\n      Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    >;\n  };\nexport type TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded =\n  {\n    readonly value: number;\n    readonly children: ReadonlyArray<\n      TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded\n    >;\n  };\nexport const Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\n  Schema.Codec<\n    Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded\n  > = Schema.Struct({\n    value: $Int,\n    children: Schema.Array(\n      Schema.suspend((): Schema.Codec<\n        Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n        TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded\n      > =>\n        Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n      ),\n    ),\n  });\n`,
+  );
+});

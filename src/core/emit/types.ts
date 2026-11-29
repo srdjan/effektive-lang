@@ -18,6 +18,7 @@ import {
   callWith,
   type Doc,
   group,
+  hard,
   hugCall,
   ifBreak,
   ifFits,
@@ -67,6 +68,30 @@ function singleArgument(element: Type, inner: Doc, breakable: boolean): Doc {
     return beside;
   }
   return ifFits(beside, beside, ["<", indent([soft, inner]), soft, ">"]);
+}
+/**
+ * The type argument of a one-argument type that is a field type of a record.
+ * `deno fmt` keeps a record type beside the brackets. It breaks the brackets
+ * around any other type that does not fit, after the field label.
+ */
+function fieldArgument(element: Type, inner: Doc): Doc {
+  return element.kind === "record" ? ["<", inner, ">"] : typeArguments([inner]);
+}
+/** The field type of a record: an array or option breaks its brackets. */
+function fieldTypeDoc(scope: EmitNames, type: Type): Doc {
+  if (type.kind === "array") {
+    return [
+      "ReadonlyArray",
+      fieldArgument(type.element, fieldTypeDoc(scope, type.element)),
+    ];
+  }
+  if (type.kind === "option") {
+    return [
+      `${scope.effect("Option")}.Option`,
+      fieldArgument(type.element, fieldTypeDoc(scope, type.element)),
+    ];
+  }
+  return typeDoc(scope, type, undefined);
 }
 export type BracketsBreak = boolean;
 /** True when the printed type can break the brackets of a one-argument type. */
@@ -298,7 +323,7 @@ export function typeDoc(
     ];
   }
   if (type.kind === "record") {
-    return recordTypeDoc(type, (t) => typeDoc(scope, t, undefined));
+    return recordTypeDoc(type, (t) => fieldTypeDoc(scope, t));
   }
   if (type.kind === "union") {
     return unionDoc(type.members.map((m) => {
@@ -416,16 +441,17 @@ export function encodedTypeDoc(
     return recursive !== undefined && recursive.has(type.id)
       ? scope.encodedMirrorName(type.id)
       : [
-        `${scope.effect("Schema")}.Codec.Encoded<typeof `,
-        scope.nameOf(type.id),
-        ">",
+        `${scope.effect("Schema")}.Codec.Encoded`,
+        typeArguments([["typeof ", scope.nameOf(type.id)]]),
       ];
   }
   if (type.kind === "array") {
     return [
-      "ReadonlyArray<",
-      encodedTypeDoc(scope, type.element, recursive),
-      ">",
+      "ReadonlyArray",
+      fieldArgument(
+        type.element,
+        encodedTypeDoc(scope, type.element, recursive),
+      ),
     ];
   }
   if (type.kind === "tuple") {
@@ -433,9 +459,11 @@ export function encodedTypeDoc(
   }
   if (type.kind === "option") {
     return [
-      `${scope.effect("Option")}.Option<`,
-      encodedTypeDoc(scope, type.element, recursive),
-      ">",
+      `${scope.effect("Option")}.Option`,
+      fieldArgument(
+        type.element,
+        encodedTypeDoc(scope, type.element, recursive),
+      ),
     ];
   }
   if (type.kind === "record") {
@@ -530,12 +558,16 @@ export function schemaDoc(
     }
     return recursive !== undefined && recursive.has(type.id)
       ? [
-        `${schema}.suspend((): ${schema}.Codec<`,
-        scope.nameOf(type.id),
-        ", ",
-        scope.encodedMirrorName(type.id),
-        "> => ",
-        scope.nameOf(type.id),
+        `${schema}.suspend((): ${schema}.Codec`,
+        typeArguments([
+          scope.nameOf(type.id),
+          scope.encodedMirrorName(type.id),
+        ]),
+        ifFits(
+          [" => ", scope.nameOf(type.id), "),"],
+          [" => ", scope.nameOf(type.id)],
+          [" =>", indent([hard, scope.nameOf(type.id)]), hard],
+        ),
         ")",
       ]
       : scope.nameOf(type.id);

@@ -118,8 +118,8 @@ Deno.test("BP2-35.L2: an added unrelated declaration leaves each earlier block u
     }
   }
   assertEquals(sorted(counts), [
-    ["added declaration", 78],
-    ["earlier blocks kept", 549],
+    ["added declaration", 81],
+    ["earlier blocks kept", 567],
   ]);
 });
 

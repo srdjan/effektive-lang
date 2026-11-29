@@ -3,7 +3,9 @@
 // module. A program uses identifiers of 30 to 110 characters in a syntactic
 // position, long strings, long closure chains in call arguments, long
 // pipeline temporaries, refined types, checked entries, sensitive-field
-// helpers, and record fields that hold an option, a tuple, and a literal union. The text is plain Effektive source, so the tests compile it as it is.
+// helpers, record fields that hold an option, a tuple, and a literal union,
+// and a recursive record type. The text is plain Effektive source, so the
+// tests compile it as it is.
 
 import { randomBetween, randomPick } from "./random_values.ts";
 import type { Random } from "./random_values.ts";
@@ -192,6 +194,10 @@ const FORMS: Readonly<Record<string, Form>> = {
     ];
     const d = name(r, "decode", range);
     return `${HEAD}export type Sensitive = { __proto__?: Text, toString?: Text }\nexport type ${w} = { ${i}: Sensitive, ${l}: Text }\nconst schemaOf: Schema<${w}> = schema()\nexport const ${d} = (input: unknown): ${w} fails SchemaError =>\n  schemaDecode(schemaOf, input)\n`;
+  },
+  recursive: (r, range) => {
+    const t = name(r, "Tree", range);
+    return `${HEAD}export type ${t} = { value: Int, children: ${t}[], groups: ${t}[][] }\n`;
   },
 };
 
