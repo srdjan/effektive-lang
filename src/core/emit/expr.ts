@@ -1314,7 +1314,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     if (e.kind === "none") {
       const option = exprEmitterScope.effect("Option");
-      return plainEmitted(`${option}.none()`);
+      return plainEmitted(member(option, "none", "()"));
     }
     if (e.kind === "error") {
       const declaration = exprEmitterScope.typeLevelDeclaration(e.error);
@@ -1391,11 +1391,12 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     kid: Kid,
   ): Emitted {
     const row = OPERAND_CALLS[kind];
-    const callee = exprEmitterCalleeText(row.callee);
     const operands = row.operands(e).map((operand) =>
       exprEmitterOperand(operand[0], operand[1], kid)
     );
-    return plainEmitted([callee, callArguments(operands)]);
+    return plainEmitted(
+      exprEmitterModuleCall(row.callee, callArguments(operands)),
+    );
   }
   function exprEmitterOperand(
     e: Expr,
@@ -1406,8 +1407,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (treatment === "callback") return exprEmitterCallback(e, kid, undefined);
     return exprEmitterEffectCallback(e);
   }
-  function exprEmitterCalleeText(callee: Callee): string {
-    return `${exprEmitterScope.effect(callee.module)}.${callee.method}`;
+  /** `Module.method(args)`, which `deno fmt` can break before the dot. */
+  function exprEmitterModuleCall(callee: Callee, args: Doc): Doc {
+    return member(
+      exprEmitterScope.effect(callee.module),
+      callee.method,
+      args,
+    );
   }
   function exprEmitterAdmitsLiteral(type: Type): boolean {
     const resolved = exprEmitterScope.resolve(type);
@@ -2648,22 +2654,21 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return exprEmitterEnsureEffect(e, expected);
     }
     if (e.kind === "update-ref") {
-      return plainEmitted([
-        exprEmitterCalleeText(
+      return plainEmitted(
+        exprEmitterModuleCall(
           exprEmitterIsEffectfulFunction(e.transform.type)
             ? UPDATE_REF_EFFECT
             : LEAF_CALLS["update-ref"],
+          callArguments(children),
         ),
-        callArguments(children),
-      ]);
+      );
     }
     // The remaining leaf kinds call a function on their children. A kind
     // that has neither a case above nor a row in LEAF_CALLS fails to
     // compile here.
-    return plainEmitted([
-      exprEmitterCalleeText(LEAF_CALLS[e.kind]),
-      callArguments(children),
-    ]);
+    return plainEmitted(
+      exprEmitterModuleCall(LEAF_CALLS[e.kind], callArguments(children)),
+    );
   }
   function exprEmitterSuspended(
     job: Expr,

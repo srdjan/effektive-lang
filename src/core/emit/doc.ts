@@ -324,11 +324,14 @@ export function member(
       indent([hard, base.slice(dot), ".", name, tail]),
     ])
     : [base, afterBase];
+  // A tail that cannot break ends its line with the text after the call, so
+  // only `alt` measures it with that text.
+  const options: readonly Doc[] = isText(tail) ? [inline, broken] : [
+    ifFits([base, ".", name, group(tail, true, undefined)], inline, broken),
+  ];
   return group(
     ifBreak(
-      alt([
-        ifFits([base, ".", name, group(tail, true, undefined)], inline, broken),
-      ]),
+      alt(options),
       inline,
     ),
     undefined,

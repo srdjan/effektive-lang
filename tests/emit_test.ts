@@ -223,7 +223,7 @@ export const count = (): Int => {
   getRef(ref)
 }
 `);
-  assertStringIncludes(output, "SynchronizedRef.make(0)");
+  assertStringIncludes(output, "yield* SynchronizedRef\n      .make(0);");
   assertStringIncludes(
     output,
     "SynchronizedRef.update(ref, (n: number) => $int(n + 1))",
@@ -4240,5 +4240,32 @@ Deno.test("a conditional whose consequent hugs an arrow with a block puts the qu
       "type Int = int\ntype Bool = boolean\nexport const hard = (ttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Option<(x: Int) => Int> =>\n  if (ttt) { Some((x: Int): Int => { const y = x + 1\n    y }) } else { Some((x: Int): Int => x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
     "  ttt\n    ? Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        (() => {\n          const y: Int = $int(x + 1);\n          return y;\n        })(),\n      )\n    )\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        $int(\n          $int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ),\n      )\n    );\n",
+  );
+});
+
+Deno.test("a binding of a builtin call keeps yield* beside the equals sign and breaks before the dot when the call does not fit, like deno fmt (F40)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Tttt = int\nexport const one = (x: Tttt): Tttt => {\n  const v = makeRef(x)\n  getRef(v)\n}\n",
+    ),
+    "    const v: SynchronizedRef.SynchronizedRef<Tttt> = yield* SynchronizedRef\n      .make(x);\n",
+  );
+});
+
+Deno.test("a binding of a race breaks before the dot when the line through the module name fits and the open parenthesis does not, like deno fmt (F40)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const one = (aaaa: Int, bbbb: Int): Int => {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv = race(aaaa, bbbb)\n  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n}\n",
+    ),
+    "    const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Int = yield* Effect\n      .race(\n        Effect.suspend(() => Effect.succeed(aaaa)),\n        Effect.suspend(() => Effect.succeed(bbbb)),\n      );\n",
+  );
+});
+
+Deno.test("a constant whose None ends at column 80 before its semicolon breaks before the dot like deno fmt (F40)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Tttt = int\nexport const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Option<Tttt> = None\n",
+    ),
+    "export const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Option.Option<Tttt> = Option\n  .none();\n",
   );
 });
