@@ -324,6 +324,52 @@ export function member(
     undefined,
   );
 }
+/**
+ * A member call with one bracketed argument, an object or an array, as
+ * `deno fmt` lays it out: `base.name({` when that fits. Else `base.name(` with
+ * the argument on the next line. Else the dot and the call below `base`, when
+ * `base` fits. `after` follows the call, inside the indent of the third layout.
+ */
+export function hugCall(
+  base: Doc,
+  name: MemberName,
+  open: BracketText,
+  close: BracketText,
+  items: readonly Doc[],
+  padded: Padding,
+  requestedAfter: Doc | undefined,
+): Doc {
+  const after = requestedAfter ?? "";
+  const object = bracketed(open, close, items, padded);
+  const inline: Doc = [base, ".", name, "(", object, ")", after];
+  return group(
+    ifBreak(
+      alt([
+        ifFits(
+          [base, ".", name, "(" + open],
+          inline,
+          ifFits(
+            [base, ".", name, "("],
+            [
+              base,
+              ".",
+              name,
+              "(",
+              indent([hard, object, ","]),
+              hard,
+              ")",
+              after,
+            ],
+            [base, indent([hard, ".", name, "(", object, ")", after])],
+          ),
+        ),
+      ]),
+      inline,
+    ),
+    undefined,
+    undefined,
+  );
+}
 export type SpanRecord = {
   /** Offsets in UTF-16 code units of the rendered text. The end is exclusive. */
   readonly start: number;

@@ -3105,3 +3105,229 @@ export type Mid = typeof Mid.Type;
 `,
   );
 });
+
+Deno.test("a nested record field with a wide name keeps the object call on the field line when its opening fits", () => {
+  const text = oneModule(
+    `export type Box = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { x: string, y: string } }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Schema.Struct({
+    x: Schema.String,
+    y: Schema.String,
+  }),
+});
+`,
+  );
+});
+
+Deno.test("a nested record field with a wider name moves its object below the open parenthesis like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { x: string, y: string } }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Schema.Struct(
+    { x: Schema.String, y: Schema.String },
+  ),
+});
+`,
+  );
+});
+
+Deno.test("a nested record field with a wide name breaks before .Struct like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { x: string, y: string } }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Schema
+    .Struct({ x: Schema.String, y: Schema.String }),
+});
+`,
+  );
+});
+
+Deno.test("a nested record field with a very wide name moves its value below the colon", () => {
+  const text = oneModule(
+    `export type Box = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { x: string, y: string } }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:
+    Schema.Struct({ x: Schema.String, y: Schema.String }),
+});
+`,
+  );
+});
+
+Deno.test("an array field with a wide name keeps Schema.Array on the field line when its opening fits", () => {
+  const text = oneModule(
+    `export type Box = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: int[] }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Schema.Array(
+    $Int,
+  ),
+});
+`,
+  );
+});
+
+Deno.test("an array field with a wider name breaks before .Array like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: int[] }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({
+  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Schema
+    .Array($Int),
+});
+`,
+  );
+});
+
+Deno.test("a record declaration whose name fills the line to Schema.Struct( moves the object below the open parenthesis", () => {
+  const text = oneModule(
+    `export type AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = { x: string, y: string }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = Schema.Struct(
+  { x: Schema.String, y: Schema.String },
+);
+`,
+  );
+});
+
+Deno.test("a record declaration with a wide name breaks before .Struct like deno fmt", () => {
+  const text = oneModule(
+    `export type AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = { x: string, y: string }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = Schema
+  .Struct({ x: Schema.String, y: Schema.String });
+`,
+  );
+});
+
+Deno.test("a record declaration with a very wide name moves the schema below the equals sign", () => {
+  const text = oneModule(
+    `export type AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = { x: string, y: string }
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA =
+  Schema.Struct({ x: Schema.String, y: Schema.String });
+`,
+  );
+});
+
+Deno.test("a refined record with a wide name indents its check call below the broken head like deno fmt", () => {
+  const text = oneModule(
+    `export type AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = { x: int, y: int } where w => w.x > 0 && w.y - w.x >= 1
+`,
+  );
+  assertStringIncludes(
+    text,
+    `export const AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = Schema
+  .Struct({
+    x: $Int,
+    y: $Int,
+  }).check(
+    Schema.makeFilter(($t0) =>
+      ((0n - BigInt($t0["x"]) <= -1n) &&
+        (BigInt($t0["x"]) - BigInt($t0["y"]) <= -1n)) ||
+      "expected AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ),
+  );
+`,
+  );
+});
+
+Deno.test("an option field with a wide name breaks before .Option like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Option<string> }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Option(Schema.String),\n});\n`,
+  );
+});
+
+Deno.test("a tuple field with a wide name breaks before .Tuple like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: [int, string] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Tuple([$Int, Schema.String]),\n});\n`,
+  );
+});
+
+Deno.test("a tuple field whose name fills the line to Schema.Tuple( moves the array below the open parenthesis", () => {
+  const text = oneModule(
+    `export type Box = { fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: [int, string] }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({\n  fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema.Tuple(\n    [$Int, Schema.String],\n  ),\n});\n`,
+  );
+});
+
+Deno.test("a literal union field with a wide name breaks before .Literals like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: "alpha" | "beta" }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Literals(["alpha", "beta"]),\n});\n`,
+  );
+});
+
+Deno.test("a literal field with a wide name breaks before .Literal like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: "alpha" }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Literal("alpha"),\n});\n`,
+  );
+});
+
+Deno.test("a union field with a wide name breaks before .Union like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: string | int }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Union([Schema.String, $Int]),\n});\n`,
+  );
+});
+
+Deno.test("a nullable literal field with a wide name breaks before .Union like deno fmt", () => {
+  const text = oneModule(
+    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: "alpha" | null }\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Union([Schema.Literal("alpha"), Schema.Null]),\n});\n`,
+  );
+});

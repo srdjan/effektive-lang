@@ -18,6 +18,7 @@ import {
   callWith,
   type Doc,
   group,
+  hugCall,
   ifBreak,
   ifFits,
   indent,
@@ -363,20 +364,32 @@ function schemaOfLiterals(
   const schema = scope.effect("Schema");
   if (values.includes(null)) {
     const nonNull = values.filter((value) => value !== null);
-    return nonNull.length === 0 ? `${schema}.Null` : [
-      `${schema}.Union([`,
-      schemaOfLiterals(scope, nonNull),
-      `, ${schema}.Null])`,
-    ];
+    return nonNull.length === 0 ? `${schema}.Null` : hugCall(
+      schema,
+      "Union",
+      "[",
+      "]",
+      [schemaOfLiterals(scope, nonNull), `${schema}.Null`],
+      false,
+      undefined,
+    );
   }
   if (values.length === 1) {
-    return callWith(`${schema}.Literal`, literalText(values[0]));
+    return member(
+      schema,
+      "Literal",
+      callWith("", literalText(values[0])),
+    );
   }
-  return [
-    `${schema}.Literals(`,
-    bracketed("[", "]", values.map(literalText), false),
-    ")",
-  ];
+  return hugCall(
+    schema,
+    "Literals",
+    "[",
+    "]",
+    values.map(literalText),
+    false,
+    undefined,
+  );
 }
 type RecursiveTypes = ReadonlySet<string>;
 type MaybeRecursiveTypes = RecursiveTypes | undefined;
@@ -450,6 +463,30 @@ export function schemaFieldDocs(
     );
   });
 }
+/**
+ * `schemaDoc` followed by `after`, a member chain such as `.check(...)`. A
+ * record puts `after` inside the indent of a head that breaks before `.Struct`.
+ */
+export function schemaChainDoc(
+  scope: EmitNames,
+  type: Type,
+  recursive: MaybeRecursiveTypes,
+  after: Doc,
+): Doc {
+  if (type.kind === "record") {
+    return hugCall(
+      scope.effect("Schema"),
+      "Struct",
+      "{",
+      "}",
+      schemaFieldDocs(scope, type.fields, recursive),
+      true,
+      after,
+    );
+  }
+  const schema = schemaDoc(scope, type, recursive);
+  return after === "" ? schema : [schema, after];
+}
 /** The Effect Schema value of a type. The type has no function or provider in it. */
 export function schemaDoc(
   scope: EmitNames,
@@ -504,35 +541,40 @@ export function schemaDoc(
       : scope.nameOf(type.id);
   }
   if (type.kind === "array") {
-    return callWith(
-      `${schema}.Array`,
-      schemaDoc(scope, type.element, recursive),
+    return member(
+      schema,
+      "Array",
+      callWith("", schemaDoc(scope, type.element, recursive)),
     );
   }
   if (type.kind === "tuple") {
-    return [
-      `${schema}.Tuple(`,
-      bracketed(
-        "[",
-        "]",
-        type.elements.map((t) => schemaDoc(scope, t, recursive)),
-        false,
-      ),
-      ")",
-    ];
+    return hugCall(
+      schema,
+      "Tuple",
+      "[",
+      "]",
+      type.elements.map((t) => schemaDoc(scope, t, recursive)),
+      false,
+      undefined,
+    );
   }
   if (type.kind === "option") {
-    return callWith(
-      `${schema}.Option`,
-      schemaDoc(scope, type.element, recursive),
+    return member(
+      schema,
+      "Option",
+      callWith("", schemaDoc(scope, type.element, recursive)),
     );
   }
   if (type.kind === "record") {
-    return [
-      `${schema}.Struct(`,
-      bracketed("{", "}", schemaFieldDocs(scope, type.fields, recursive), true),
-      ")",
-    ];
+    return hugCall(
+      schema,
+      "Struct",
+      "{",
+      "}",
+      schemaFieldDocs(scope, type.fields, recursive),
+      true,
+      undefined,
+    );
   }
   if (type.kind === "union") {
     const literals = type.members.flatMap((m) =>
@@ -541,16 +583,15 @@ export function schemaDoc(
     if (literals.length === type.members.length) {
       return schemaOfLiterals(scope, literals);
     }
-    return [
-      `${schema}.Union(`,
-      bracketed(
-        "[",
-        "]",
-        type.members.map((m) => schemaDoc(scope, m, recursive)),
-        false,
-      ),
-      ")",
-    ];
+    return hugCall(
+      schema,
+      "Union",
+      "[",
+      "]",
+      type.members.map((m) => schemaDoc(scope, m, recursive)),
+      false,
+      undefined,
+    );
   }
   return internal("unreachable schema type");
 }

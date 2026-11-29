@@ -2,8 +2,8 @@
 // Generated programs for the emitted layout property tests. Each program is one
 // module. A program uses identifiers of 30 to 110 characters in a syntactic
 // position, long strings, long closure chains in call arguments, long
-// pipeline temporaries, refined types, checked entries, and sensitive-field
-// helpers. The text is plain Effektive source, so the tests compile it as it is.
+// pipeline temporaries, refined types, checked entries, sensitive-field
+// helpers, and record fields that hold an option, a tuple, and a literal union. The text is plain Effektive source, so the tests compile it as it is.
 
 import { randomBetween, randomPick } from "./random_values.ts";
 import type { Random } from "./random_values.ts";
@@ -170,6 +170,14 @@ const FORMS: Readonly<Record<string, Form>> = {
       name(r, "N", range)
     } = int where n => n > 0\n`;
   },
+  schemaFields: (r, range) => {
+    const [o, t, u] = [
+      name(r, "maybe", range),
+      name(r, "pair", range),
+      name(r, "kind", range),
+    ];
+    return `${HEAD}export type Box = { ${o}: Option<Text>, ${t}: [Int, Text], ${u}: "alpha" | "beta" }\nexport const read = (box: Box): Text => box.${u}\n`;
+  },
   checked: (r, range) => {
     const [p, q] = [name(r, "first", range), name(r, "second", range)];
     const f = name(r, "entry", range);
@@ -196,11 +204,6 @@ const FORMS: Readonly<Record<string, Form>> = {
 const LIMITS: Readonly<Record<string, Range>> = {
   // F21: an arrow-chain binding whose heads are wider than 80 columns.
   localClosures: { lo: MIN_NAME, hi: 62 },
-  // F19: a nested record field `name: Schema.Struct({`.
-  nested: { lo: MIN_NAME, hi: 60 },
-  // F20: the head `export const name = Schema.Struct({` for a name of 50 to 58 characters.
-  sensitive: { lo: MIN_NAME, hi: 49 },
-  refined: { lo: MIN_NAME, hi: 49 },
 };
 
 /** The form names, in a fixed order. */

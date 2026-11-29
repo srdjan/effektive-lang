@@ -59,6 +59,7 @@ import {
   effectTypeDoc,
   encodedTypeDoc,
   parameterName,
+  schemaChainDoc,
   schemaDoc,
   schemaFieldDocs,
   typeArguments,
@@ -323,6 +324,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
           containsNamed(d.definition.type, d.id)))
     ) {
       const recursive = grouped ?? setFrom([d.id]);
+      const type = d.definition.type;
       const schema = declarationEmitterScope.effect("Schema");
       const mirror = declarationEmitterScope.encodedMirrorName(d.id);
       return [
@@ -330,14 +332,14 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         "type ",
         d.name,
         " = ",
-        typeDoc(declarationEmitterScope, d.definition.type, undefined),
+        typeDoc(declarationEmitterScope, type, undefined),
         ";",
         hard,
         keyword,
         "type ",
         mirror,
         " = ",
-        encodedTypeDoc(declarationEmitterScope, d.definition.type, recursive),
+        encodedTypeDoc(declarationEmitterScope, type, recursive),
         ";",
         hard,
         keyword,
@@ -346,7 +348,8 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         `: ${schema}.Codec<${d.name}, ${mirror}> = `,
         declarationEmitterRefinedSchema(
           d,
-          schemaDoc(declarationEmitterScope, d.definition.type, recursive),
+          (after) =>
+            schemaChainDoc(declarationEmitterScope, type, recursive, after),
         ),
         ";",
       ];
@@ -364,14 +367,17 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       ];
     }
     const schema = declarationEmitterScope.effect("Schema");
-    let value: Doc;
+    let value: (after: Doc) => Doc;
     if (fields !== undefined) {
-      value = [
+      value = (after) => [
         `${schema}.TaggedStruct`,
         declarationEmitterTagArguments(d.id, fields, undefined),
+        after,
       ];
     } else if (d.definition.kind === "alias") {
-      value = schemaDoc(declarationEmitterScope, d.definition.type, undefined);
+      const type = d.definition.type;
+      value = (after) =>
+        schemaChainDoc(declarationEmitterScope, type, undefined, after);
     } else {
       return internal(`the nominal type ${d.name} has no emitted form`);
     }
@@ -397,7 +403,12 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       ";",
     ];
   }
-  function declarationEmitterRefinedSchema(d: TypeDecl, value: Doc): Doc {
+  /** The schema of a declaration, with its predicate as `.check(...)`. `chain(after)` is the schema followed by `after`. */
+  function declarationEmitterRefinedSchema(
+    d: TypeDecl,
+    chain: (after: Doc) => Doc,
+  ): Doc {
+    const value = chain("");
     if (d.predicate === undefined) {
       return value;
     }
@@ -422,7 +433,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       callArguments([arrow]),
     ]);
     const checkCall = callArguments([filter]);
-    const inline: Doc = [value, ".check", checkCall];
+    const inline = chain([".check", checkCall]);
     const dot = typeof value === "string" ? value.indexOf(".") : -1;
     const broken: Doc = typeof value === "string" && dot > 0
       ? ifFits(
@@ -482,9 +493,10 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       hard,
       assignment(
         [keyword, "const ", d.name],
-        declarationEmitterRefinedSchema(d, [
+        declarationEmitterRefinedSchema(d, (after) => [
           `${schema}.TaggedStruct`,
           declarationEmitterTagArguments(d.id, fields, recursive),
+          after,
         ]),
         undefined,
       ),

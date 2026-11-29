@@ -1,12 +1,13 @@
 // Property test of the emitted layout against `deno fmt`. One law, tested on
 // seeds and not proved.
 //
-// L1: for each seed, one program of each of 25 forms (error, struct, function,
+// L1: for each seed, one program of each of 26 forms (error, struct, function,
 //     member, service, parameter, brand, and schema names of 30 to 110
 //     characters, match arms and `if` chains with strings of 30 to 110
 //     characters, local closures, closure chains in call arguments, a
-//     pipeline temporary, a refined type, a checked entry, and sensitive-field
-//     helpers) is checked, lowered, validated, and emitted. `deno fmt` runs
+//     pipeline temporary, a refined type, a checked entry, sensitive-field
+//     helpers, and record fields that hold an option, a tuple, and a literal
+//     union) is checked, lowered, validated, and emitted. `deno fmt` runs
 //     once on a scratch directory that holds each emitted file of the seed, and
 //     leaves the text of each file unchanged. Each span record lies inside the
 //     emitted text and the source. Each use of a long identifier in the emitted
@@ -123,5 +124,5 @@ Deno.test("BP2-35.L1: emitted text is a deno fmt fixed point and its mappings st
       }
     });
   }
-  assertEquals([modules, mapped, unmapped], [200, 1000, 24]);
+  assertEquals([modules, mapped, unmapped], [208, 1032, 24]);
 });
