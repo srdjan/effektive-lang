@@ -383,19 +383,17 @@ export function transferredRequirements(
     ) {
       return addStreamElement(argsOf(origin)[0]);
     }
-    const node = origin === undefined ? undefined : unparen(tree, origin);
-    if (node !== undefined && kindOf(tree, node) === SyntaxKind.Block) {
-      return addStreamElement(kidsOf(tree, node).at(-1));
-    }
-    const branches = node !== undefined &&
-        kindOf(tree, node) === SyntaxKind.IfExpr
-      ? kidsOf(tree, node).slice(1, 3)
-      : [];
-    if (branches.length === 2) {
-      for (const branch of branches) {
-        into = addStreamElement(branch);
+    if (origin !== undefined) {
+      const node = unparen(tree, origin);
+      if (kindOf(tree, node) === SyntaxKind.Block) {
+        return addStreamElement(kidsOf(tree, node).at(-1));
       }
-      return into;
+      if (kindOf(tree, node) === SyntaxKind.IfExpr) {
+        for (const branch of kidsOf(tree, node).slice(1, 3)) {
+          into = addStreamElement(branch);
+        }
+        return into;
+      }
     }
     const info = body.info.get(stream);
     if (info === undefined) {
