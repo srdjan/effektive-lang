@@ -1799,7 +1799,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     type: Type,
     value: Emitted,
   ): Doc {
-    const typed = typeDoc(exprEmitterScope, type, true);
+    const typed = typeDoc(exprEmitterScope, type, " =");
     const chain = value.chain ?? value.called;
     return exprEmitterTyped(
       ["const ", name],
@@ -1841,7 +1841,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     type: Type,
     value: Emitted,
   ): Doc {
-    const typed = typeDoc(exprEmitterScope, type, true);
+    const typed = typeDoc(exprEmitterScope, type, " =");
     const doc = free(value);
     return exprEmitterTyped(declared, typed, (prefix) =>
       ifFits(
@@ -2044,7 +2044,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ? plainEmitted([
           exprEmitterLiteral(step.value.value),
           " as ",
-          typeDoc(exprEmitterScope, step.binding.type, true),
+          typeDoc(exprEmitterScope, step.binding.type, ";"),
         ])
         : value(step.value, step.binding.type);
       // A curried closure lays out like a declaration of the module.

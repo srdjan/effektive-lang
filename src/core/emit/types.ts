@@ -63,16 +63,25 @@ export function typeArguments(args: readonly Doc[]): Doc {
 /**
  * The type argument of a one-argument type. `deno fmt` keeps a record type
  * beside the brackets. It breaks the brackets around any other type that does
- * not fit. A `breakable` type gets that break as a printer choice, not a
- * group, so the parameters of a signature still break first. The binding of a
- * block asks for it. Every other place keeps the brackets closed.
+ * not fit with its `trail`, the text after the type on its line. The break is
+ * a printer choice, not a group, so the parameters of a signature still break
+ * first. A binding and a tuple element give a trail. Every other place keeps
+ * the brackets closed.
  */
-function singleArgument(element: Type, inner: Doc, breakable: boolean): Doc {
+function singleArgument(
+  element: Type,
+  inner: Doc,
+  trail: TypeTrail | undefined,
+): Doc {
   const beside: Doc = ["<", inner, ">"];
-  if (element.kind === "record" || !breakable) {
+  if (element.kind === "record" || trail === undefined) {
     return beside;
   }
-  return ifFits(beside, beside, ["<", indent([soft, inner]), soft, ">"]);
+  return ifFits(
+    [beside, trail],
+    beside,
+    ["<", indent([soft, inner]), soft, ">"],
+  );
 }
 /**
  * The type argument of a one-argument type that is a field type of a record.
@@ -415,12 +424,19 @@ function tupleTypeDoc(
 ): Doc {
   return bracketed("readonly [", "]", type.elements.map(print), false);
 }
+/** The text that follows a type on its line, such as ` =` or `,`. */
+export type TypeTrail = string;
+/**
+ * A type. With a `trail`, a one-argument type breaks its brackets when it
+ * does not fit with the trail. An inner type ends its line inside the broken
+ * brackets, so it gets an empty trail.
+ */
 export function typeDoc(
   scope: EmitNames,
   type: Type,
-  requestedBreak: BracketsBreak | undefined,
+  trail: TypeTrail | undefined,
 ): Doc {
-  const breakable = requestedBreak ?? false;
+  const inner = trail === undefined ? undefined : "";
   if (type.kind === "primitive") {
     if (type.name === "int") return "number";
     if (type.name === "unit") return "void";
@@ -437,13 +453,13 @@ export function typeDoc(
       "ReadonlyArray",
       singleArgument(
         type.element,
-        typeDoc(scope, type.element, breakable),
-        breakable,
+        typeDoc(scope, type.element, inner),
+        trail,
       ),
     ];
   }
   if (type.kind === "tuple") {
-    return tupleTypeDoc(type, (t) => typeDoc(scope, t, true));
+    return tupleTypeDoc(type, (t) => typeDoc(scope, t, ","));
   }
   if (type.kind === "option") {
     const option = scope.effect("Option");
@@ -451,8 +467,8 @@ export function typeDoc(
       `${option}.Option`,
       singleArgument(
         type.element,
-        typeDoc(scope, type.element, breakable),
-        breakable,
+        typeDoc(scope, type.element, inner),
+        trail,
       ),
     ];
   }
@@ -461,8 +477,8 @@ export function typeDoc(
       `${scope.effect("SynchronizedRef")}.SynchronizedRef`,
       singleArgument(
         type.element,
-        typeDoc(scope, type.element, breakable),
-        breakable,
+        typeDoc(scope, type.element, inner),
+        trail,
       ),
     ];
   }

@@ -4269,3 +4269,39 @@ Deno.test("a constant whose None ends at column 80 before its semicolon breaks b
     "export const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Option.Option<Tttt> = Option\n  .none();\n",
   );
 });
+
+Deno.test("a binding whose type fits through its open bracket and not through the equals sign breaks the type argument like deno fmt (F40)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const one = (): Int => {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvv = makeRef(0)\n  getRef(vvvvvvvvvvvvvvvvvvvvvvvvvvvv)\n}\n",
+    ),
+    "    const vvvvvvvvvvvvvvvvvvvvvvvvvvvv: SynchronizedRef.SynchronizedRef<\n      number\n    > = yield* SynchronizedRef.make(0);\n",
+  );
+});
+
+Deno.test("a constant whose type fits through its open bracket and not through the equals sign breaks the type argument like deno fmt (F40)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Tttt = int\nexport const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Option<Tttt> = None\n",
+    ),
+    "export const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Option.Option<\n  Tttt\n> = Option.none();\n",
+  );
+});
+
+Deno.test("a tuple element that ends at column 80 before its comma breaks its type argument like deno fmt (F43)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport type Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = { k: Int }\nexport const f = (x: [Option<Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>, Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa[]]): [Option<Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>, Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa[]] => x\n",
+    ),
+    "): readonly [\n  Option.Option<\n    Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  >,\n  ReadonlyArray<\n    Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  >,\n] => x;\n",
+  );
+});
+
+Deno.test("an inner type argument of a constant type breaks when it does not fit on its own line like deno fmt (F40)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nexport const v: Option<Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt>> = None\n",
+    ),
+    "export const v: Option.Option<\n  Option.Option<\n    Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n  >\n> = Option.none();\n",
+  );
+});

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript breaks the type argument of a binding type when the line through `<` fits and the line through `=` does not, as `deno fmt` does, as in `const v: SynchronizedRef.SynchronizedRef<\n  number\n> = yield* SynchronizedRef.make(0);`. A tuple element that ends at column 80 before its comma breaks its type argument too. Before, the type moved below the colon or stayed on one line, and `deno fmt` changed it.
 - The emitted TypeScript keeps `yield*` and a builtin call beside the `=` of a binding and breaks before the dot, as `deno fmt` does, as in `= yield* SynchronizedRef\n  .make(0);`. This covers calls such as `SynchronizedRef.make`, `Effect.race`, and `Option.none()`. Before, the value moved below the `=`, and `deno fmt` changed it.
 - The emitted TypeScript breaks the arguments of a lifted arrow that is called at once, as `deno fmt` does, as in `((x: Int) => body)(` with `$t0,` on the next line. When the body moves below the arrow, the arguments indent one level deeper. A broken comparison in an arrow body indents its second line. Before, `deno fmt` changed these forms.
 - The emitted TypeScript keeps a conditional whose alternate is an effectful arrow on one line up to the arrow, as `deno fmt` does, as in `ttt ? ggg : ((x: Int) =>` with `Effect.gen(function* () {` below it, when the line through the `{` fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
