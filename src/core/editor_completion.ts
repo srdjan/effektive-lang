@@ -111,7 +111,7 @@ function isClosedString(text: string, start: number, end: number): boolean {
 function insideCommentOrString(tree: SyntaxTree, offset: number): boolean {
   const lexed = tree.lexed;
   return [...lexed.trivia.starts].some((start, i) =>
-    start <= offset && offset < lexed.trivia.ends[i] &&
+    start < offset && offset < lexed.trivia.ends[i] &&
     lexed.trivia.kinds[i] !== TriviaKind.Whitespace
   ) ||
     [...lexed.starts].some((start, i) => {

@@ -805,6 +805,19 @@ Deno.test("E1: completions are allowed immediately after a closed string literal
   assertEquals(labelsAt(tripleBackslash, tripleBackslash.length), []);
 });
 
+Deno.test("E3 (F11): completions are allowed right before a comment and suppressed inside it", () => {
+  const base =
+    "type Text = string\nconst helper = (a: Text, b: Text): Text => a\n";
+
+  // `he|// c` and `he|/* c */`: the cursor stands before the comment.
+  const line = `${base}const x = he// c\n`;
+  assertEquals(labelsAt(line, line.indexOf("he//") + 2), ["helper"]);
+  assertEquals(labelsAt(line, line.indexOf("he//") + 3), []);
+  const block = `${base}const x = he/* c */\n`;
+  assertEquals(labelsAt(block, block.indexOf("he/*") + 2), ["helper"]);
+  assertEquals(labelsAt(block, block.indexOf("he/*") + 3), []);
+});
+
 Deno.test("E2: recordBindingCompletions returns no field names after `:` in alias position", () => {
   const header =
     "type Int = int\ntype Rec = { alpha: Int, beta: Int, gamma: Int }\n";
