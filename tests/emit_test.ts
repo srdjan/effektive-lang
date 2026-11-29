@@ -4143,3 +4143,12 @@ Deno.test("a constant type whose opening bracket fits beside its colon breaks at
     "export const cccccccccccccccccccccccccccccccccccccccccccccccccc: ReadonlyArray<\n  Int\n> = [1, 2, 3];\n",
   );
 });
+
+Deno.test("a conditional whose consequent hugs an arrow with a block puts the question mark and the colon on lines of their own like deno fmt (F46)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const hard = (ttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Option<(x: Int) => Int> =>\n  if (ttt) { Some((x: Int): Int => { const y = x + 1\n    y }) } else { Some((x: Int): Int => x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) }\n",
+    ),
+    "  ttt\n    ? Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        (() => {\n          const y: Int = $int(x + 1);\n          return y;\n        })(),\n      )\n    )\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        $int(\n          $int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ),\n      )\n    );\n",
+  );
+});

@@ -53,6 +53,7 @@ import {
   soft,
   spanEnds,
   spanned,
+  spansLines,
   through,
 } from "./doc.ts";
 import { effectLeaf, effectStructural } from "./families/effect.ts";
@@ -301,8 +302,9 @@ function firstText(d: Doc): string | undefined {
  * lines of their own. Else, when the line up to the opening bracket of the
  * last part of `last` fits, it keeps `first ? arm : ` on one line and breaks
  * inside the bracket. Else it puts `?` and `:` on lines of their own and `last`
- * breaks. A test or an arm with a hard line, and a `last` without such a
- * head, always take the lines of their own.
+ * breaks. A test with a hard line, an arm that spans lines in each layout,
+ * such as a hugged arrow with a block, and a `last` without such a head, always
+ * take the lines of their own.
  */
 function conditionalPair(
   first: Doc,
@@ -311,11 +313,13 @@ function conditionalPair(
   apart: Doc,
 ): Doc {
   const head = headOf(last);
+  // The group sees no hard line inside an `alt`, so an arm that spans lines
+  // in each layout forces it to break.
+  const spans = spansLines(arm);
   if (
-    head === undefined || hasHardLine(first) || hasHardLine(arm) ||
-    hasHardLine(head)
+    head === undefined || hasHardLine(first) || spans || hasHardLine(head)
   ) {
-    return group(apart, undefined, undefined);
+    return group(apart, spans, undefined);
   }
   const together: Doc = [first, " ? ", arm, " : ", last];
   const decision = ifFits(
