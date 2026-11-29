@@ -4363,6 +4363,44 @@ export const node: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<N
   );
 });
 
+Deno.test("a recursive schema measures the first line of a union body one column shorter than a struct body like deno fmt (F60)", () => {
+  const encoded = (types: string, body: string) =>
+    oneModule(
+      RECURSIVE_HEAD + types +
+        `export const node: Schema<Node, EncodedNode> = schemaRecursive((self: Schema<Node, EncodedNode>): Schema<Node, EncodedNode> => ${body})\n`,
+    );
+  assertStringIncludes(
+    encoded(
+      `type Node = { kind: "end" } | { kind: "more", next: Node }
+type EncodedNode = { kind: "end" } | { kind: "more", next: EncodedNode }
+`,
+      "schemaUnion([schemaStruct({ kind: endTag }), schemaStruct({ kind: moreTag, next: self })])",
+    ),
+    `  $t0 = ((self: Schema.Codec<Node, EncodedNode, never, never>) =>
+    Schema.Union([
+      Schema.Struct({ kind: endTag }),
+      Schema.Struct({ kind: moreTag, next: self }),
+    ]))($t1);
+`,
+  );
+  assertStringIncludes(
+    encoded(
+      `type Node = { score: Int, total: Int, children: Node[] }
+type EncodedNode = { score: Int, total: Int, children: EncodedNode[] }
+`,
+      "schemaStruct({ score: integer, total: integer, children: schemaArray(self) })",
+    ),
+    `  $t0 =
+    ((self: Schema.Codec<Node, EncodedNode, never, never>) =>
+      Schema.Struct({
+        score: integer,
+        total: integer,
+        children: Schema.Array(self),
+      }))($t1);
+`,
+  );
+});
+
 Deno.test("a recursive schema whose body always spans lines stays beside the = only when the first line of the body fits beside the arrow like deno fmt (F60)", () => {
   const optional = (name: string) =>
     oneModule(
