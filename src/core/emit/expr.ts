@@ -1398,7 +1398,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ")",
       e.parameters.map((p) =>
         annotate
-          ? [p.name, ": ", typeDoc(exprEmitterScope, p.type, undefined)]
+          ? property(p.name, typeDoc(exprEmitterScope, p.type, undefined))
           : p.name
       ),
       false,
@@ -1485,16 +1485,20 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     type: Type,
     value: Emitted,
   ): Doc {
-    const prefix: Doc = [
-      "const ",
-      name,
-      ": ",
-      typeDoc(exprEmitterScope, type, true),
-    ];
-    return [
+    const typed = typeDoc(exprEmitterScope, type, true);
+    const declare = (prefix: Doc): Doc =>
       value.chain !== undefined
         ? chainDeclaration(prefix, value.chain)
-        : assignment(prefix, free(value), bracketsBreak(type)),
+        : assignment(prefix, free(value), bracketsBreak(type));
+    // `deno fmt` moves a type below a head that is too wide for its first
+    // line, and indents the `=` and the value with it.
+    const head: Doc = ["const ", name, ":"];
+    return [
+      ifFits(
+        [head, " ", group(typed, true, undefined), " ="],
+        declare([head, " ", typed]),
+        [head, indent([hard, declare(typed)])],
+      ),
       ";",
     ];
   }
@@ -1686,12 +1690,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   function exprEmitterStep(step: Step, mode: Mode): Doc {
     const value = exprEmitterKid(mode);
     if (step.kind === "bind") {
-      const prefix: Doc = [
-        "const ",
-        step.binding.name,
-        ": ",
-        typeDoc(exprEmitterScope, step.binding.type, true),
-      ];
       const bound = isPrimitiveLiteral(step.value) &&
           exprEmitterNarrowsOnDeclaration(step.binding.type)
         ? plainEmitted([
@@ -1701,12 +1699,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ])
         : value(step.value, step.binding.type);
       // A curried closure lays out like a declaration of the module.
-      return [
-        bound.chain !== undefined
-          ? chainDeclaration(prefix, bound.chain)
-          : assignment(prefix, free(bound), bracketsBreak(step.binding.type)),
-        ";",
-      ];
+      return exprEmitterTempBind(step.binding.name, step.binding.type, bound);
     }
     // A statement that starts with `{` would parse as a block, so it gets parentheses.
     const statement = value(step.value, undefined);

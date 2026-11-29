@@ -431,10 +431,10 @@ export function render(
     let left = room;
     function drain(): boolean | undefined {
       for (const cmd of stackValues(cmds)) {
-        if (left < 0) return false;
         const d = cmd.doc;
         if (isText(d)) {
           left = left - d.length;
+          if (left < 0 && d.length > 0) return false;
         } else if (isList(d)) {
           for (const i of reverseIndices(d.length)) {
             cmds[cmds.length] = child(cmd, d[i]);
@@ -450,6 +450,7 @@ export function render(
             }
             if (!d.soft) {
               left = left - 1;
+              if (left < 0) return false;
             }
             continue;
           }

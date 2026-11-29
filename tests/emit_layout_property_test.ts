@@ -19,7 +19,7 @@
 //     `declarationTypeText` equals the emitted header, up to white space and
 //     trailing commas.
 
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { makeRandom } from "../scripts/lib.ts";
 import {
   checkProject,
@@ -371,4 +371,16 @@ Deno.test("BP2-35.L4: the one-line header equals the emitted header up to white 
     ["header equal", 109],
     ["result not written", 15],
   ]);
+});
+
+Deno.test("F15: a closure parameter wider than 80 columns moves its type below the colon", () => {
+  const source =
+    "export type Int = int\nconst read = (xs: Int[]) => xs |> map((a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ l: a, r: a }))\n";
+  const text = emittedTexts({ "effektive.json": "{}", "m.eff": source }, [
+    "m.eff",
+  ]).get("m") ?? "";
+  assertStringIncludes(
+    text,
+    "      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:\n        Int,\n",
+  );
 });

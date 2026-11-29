@@ -179,13 +179,9 @@ function recordTypeDoc(
   if (type.fields.length === 0) {
     return "{}";
   }
-  const fields = type.fields.map((f) => [
-    "readonly ",
-    f.name,
-    f.optional ? "?" : "",
-    ": ",
-    print(f.type),
-  ]);
+  const fields = type.fields.map((f) =>
+    property(["readonly ", f.name, f.optional ? "?" : ""], print(f.type))
+  );
   return group(
     [
       "{",

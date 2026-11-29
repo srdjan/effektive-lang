@@ -194,17 +194,15 @@ const FORMS: Readonly<Record<string, Form>> = {
  * `deno fmt` output (decision D12). Remove a limit when its finding is fixed.
  */
 const LIMITS: Readonly<Record<string, Range>> = {
-  // F15: a closure parameter, field, or binding head wider than 80 columns.
-  closureArgument: { lo: 32, hi: 68 },
-  pipelineTemporary: { lo: MIN_NAME, hi: 58 },
+  // F21: an arrow-chain binding whose heads are wider than 80 columns.
   localClosures: { lo: MIN_NAME, hi: 62 },
+  // F19: a nested record field `name: Schema.Struct({`.
+  nested: { lo: MIN_NAME, hi: 60 },
   // F16: the operands of `&&` in a later `if` test.
   ifNames: { lo: 36, hi: 46 },
   // F20: the head `export const name = Schema.Struct({` for a name of 50 to 58 characters.
   sensitive: { lo: MIN_NAME, hi: 49 },
   refined: { lo: MIN_NAME, hi: 49 },
-  // F19: a nested record field `name: Schema.Struct({`.
-  nested: { lo: MIN_NAME, hi: 60 },
 };
 
 /** The form names, in a fixed order. */
