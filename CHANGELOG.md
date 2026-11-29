@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An input stream inside a block or an `if`, as in `map({ const t = jobs; t }, f)`, stays exempt from the service header bound. Before, the checker reported its element requirements as `requirement-contract/002`.
 - A newline after a comma in a type application, as in `Effect<Int,\n Boom>`, keeps the next argument. Before, the parser dropped a failure type there without a diagnostic.
 - A union alias with two alias paths back to itself, such as `type A0 = R1 | A1 | A0` with `type A1 = A0`, gives `declaration/007` at once. Before, the check ran for more than a minute and then threw `RangeError`.
 - A string literal accepts a raw DEL (U+007F), as JSON does. Other raw control characters stay `syntax/003`.
