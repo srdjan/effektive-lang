@@ -19,6 +19,7 @@ import {
   line,
   marked,
   render,
+  replaced,
   soft,
   spanEnds,
   spanned,
@@ -115,6 +116,14 @@ Deno.test("ifBroke counts a group that a hard line forces to break", () => {
   const id = {};
   const doc: Doc = [group(["a", hard, "b"], false, id), ifBroke(id, "!", "?")];
   assertEquals(render(doc, undefined).text, "a\nb!");
+});
+
+Deno.test("replaced puts the new doc in each branch of ifBreak and ifBroke", () => {
+  const id = {};
+  const target = group("old", undefined, undefined);
+  const doc = group([ifBreak(target, "-"), ifBroke(id, target, "-")], true, id);
+  assertEquals(render(doc, undefined).text, "oldold");
+  assertEquals(render(replaced(doc, target, "new"), undefined).text, "newnew");
 });
 
 Deno.test("mark tags record the generated range of their content", () => {

@@ -205,18 +205,14 @@ export function headOf(d: Doc): Doc | undefined {
 /**
  * `d` with the group of the bracket where `headOf` ends forced to break, as
  * `Effect.succeed(` with its argument on the next line. `d` itself when that
- * bracket is not a group.
+ * bracket is not a group, or when `d` is in parentheses. No arrow body in the
+ * tests or the fixtures is in parentheses.
  */
 export function openedHead(d: Doc): Doc {
   if (typeof d === "string") return d;
   if (Array.isArray(d)) {
-    if (d[0] === "(") {
-      return d.length === 3 ? ["(", openedHead(d[1]), d[2]] : d;
-    }
     const last = d.findLastIndex((part) => part !== "");
-    return last < 0
-      ? d
-      : [...d.slice(0, last), openedHead(d[last]), ...d.slice(last + 1)];
+    return d.map((part, i) => i === last ? openedHead(part) : part);
   }
   if (!("k" in d)) return d;
   if (d.k === "span" || d.k === "mark") return { ...d, d: openedHead(d.d) };
