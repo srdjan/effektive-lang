@@ -4861,6 +4861,15 @@ Deno.test("a constant value whose name does not fit beside the last line of a br
   );
 });
 
+Deno.test("a constant type that breaks keeps its value beside = when the value fits after the last line (F64)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Text = string\nconst tttttttttttttttttt: Schema<Text> = schema()\nexport const u: Schema<Text> = tttttttttttttttttt\n",
+    ),
+    "const tttttttttttttttttt: Schema.Codec<\n  Text,\n  Text,\n  never,\n  never\n> = Schema.toType(Text);\n",
+  );
+});
+
 Deno.test("a conditional whose alternate is an arrow keeps the line up to the arrow together when the body does not fit below it like deno fmt (F51)", () => {
   assertStringIncludes(
     oneModule(
