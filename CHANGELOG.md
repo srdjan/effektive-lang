@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A newline after a comma in a type application, as in `Effect<Int,\n Boom>`, keeps the next argument. Before, the parser dropped a failure type there without a diagnostic.
 - A string literal accepts a raw DEL (U+007F), as JSON does. Other raw control characters stay `syntax/003`.
 - `effektive build` prints two diagnostics that differ only in their notes in the same order for each input order.
 

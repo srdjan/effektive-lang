@@ -1181,8 +1181,10 @@ function createParser(
         for (const index of word.slots.keys()) {
           const slot = word.slots[index];
           if (index > 0) {
-            if (parserKind() === TokenKind.Comma) owner = parserTok();
-            else if (slot.required) owner = parserMissing("`,`");
+            if (parserKind() === TokenKind.Comma) {
+              owner = parserTok();
+              owner = parserSkipNl();
+            } else if (slot.required) owner = parserMissing("`,`");
             else break;
           }
           owner = parserParseSlot(slot.kind);
