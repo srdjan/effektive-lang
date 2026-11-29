@@ -909,10 +909,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (body.bracket) {
       return [parameters, " => ", body.doc];
     }
+    // `deno fmt` moves a body that spans lines below the arrow, also when its
+    // first line fits beside the arrow (F48).
+    const doc = flush(body);
     return [
       parameters,
       " =>",
-      group(indent([line, flush(body)]), false, bodyGroup),
+      group(indent([line, doc]), spansLines(doc), bodyGroup),
     ];
   }
   function exprEmitterArrowBlock(

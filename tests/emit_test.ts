@@ -193,6 +193,50 @@ Deno.test("an effectful filter whose binding cannot hold Effect.filter< breaks b
   );
 });
 
+Deno.test("an effectful filter with a block body moves below a broken result type like deno fmt (F48)", () => {
+  const output = oneModule(
+    `${KEEP_HEAD}export const go = (items: Tttt[]): Tttt[] with Ssss.keep => filter(items, (item: Tttt): Flag => {
+    const z = Ssss.keep(item.sku, item.qty)
+    z
+  })
+`,
+  );
+  assertStringIncludes(
+    output,
+    "> =>\n  Effect.filter<Tttt, never, Ssss>((item: Tttt) =>\n    Effect.gen(function* () {\n",
+  );
+});
+
+Deno.test("a stream map with a block arrow moves below a broken result type like deno fmt (F48)", () => {
+  const output = oneModule(
+    `type Int = int
+export const run = (source: Stream<Int>, other: Int): Stream<Int> =>
+  map(source, (s) => {
+    const t = s + other
+    t * 2
+  })
+`,
+  );
+  assertStringIncludes(
+    output,
+    "> =>\n  Stream.map(source, (s) => {\n    const t: Int = $int(s + other);\n",
+  );
+});
+
+Deno.test("a match with a broken object argument moves below a broken parameter list like deno fmt (F48)", () => {
+  const output = oneModule(
+    `type Int = int
+export const pick = (o: Option<Int>, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int =>
+  match o { Some(v) => { const w = v + 1
+ w * 2 }, None => aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
+`,
+  );
+  assertStringIncludes(
+    output,
+    "): Int =>\n  Option.match(o, {\n    onNone: () => aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n",
+  );
+});
+
 Deno.test("all emits heterogeneous Effect collections", () => {
   const output = oneModule(`
 type Int = int
