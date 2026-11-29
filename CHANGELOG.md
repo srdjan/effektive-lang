@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The editor offers no completions at the end of a line comment, as in `// he|`, or of an unclosed block comment. Before, the list held the names that start with the typed word.
 - The editor offers completions when the cursor stands right before a comment, as in `he|// c`. Before, the list was empty there.
 - An input stream inside a block or an `if`, as in `map({ const t = jobs; t }, f)`, stays exempt from the service header bound. Before, the checker reported its element requirements as `requirement-contract/002`.
 - A newline after a comma in a type application, as in `Effect<Int,\n Boom>`, keeps the next argument. Before, the parser dropped a failure type there without a diagnostic.

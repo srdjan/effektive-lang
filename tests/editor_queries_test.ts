@@ -818,6 +818,29 @@ Deno.test("E3 (F11): completions are allowed right before a comment and suppress
   assertEquals(labelsAt(block, block.indexOf("he/*") + 3), []);
 });
 
+Deno.test("E4 (F12): completions are suppressed at the end of a line comment and of an unclosed block comment", () => {
+  const base =
+    "type Text = string\nconst helper = (a: Text, b: Text): Text => a\n";
+
+  // `// he|` at the end of a line and at the end of the file.
+  const line = `${base}const x = 1 // he\nconst z = 2\n`;
+  assertEquals(labelsAt(line, line.indexOf("// he") + 5), []);
+  const last = `${base}const x = 1 // he`;
+  assertEquals(labelsAt(last, last.length), []);
+  // `/* he|` with no `*/` before the end of the file.
+  const open = `${base}const x = 1 /* he`;
+  assertEquals(labelsAt(open, open.length), []);
+  const slash = `${base}const x = 1 /*/`;
+  assertEquals(labelsAt(slash, slash.length), []);
+  const empty = `${base}const x = 1 /**/\n`;
+  assert(labelsAt(empty, empty.indexOf("/**/") + 4).includes("helper"));
+  // `/* he */|`: the cursor stands after a closed block comment.
+  const closed = `${base}const x = 1 /* he */\n`;
+  assert(
+    labelsAt(closed, closed.indexOf("*/") + 2).includes("helper"),
+  );
+});
+
 Deno.test("E2: recordBindingCompletions returns no field names after `:` in alias position", () => {
   const header =
     "type Int = int\ntype Rec = { alpha: Int, beta: Int, gamma: Int }\n";

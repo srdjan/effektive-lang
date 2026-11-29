@@ -110,10 +110,15 @@ function isClosedString(text: string, start: number, end: number): boolean {
 }
 function insideCommentOrString(tree: SyntaxTree, offset: number): boolean {
   const lexed = tree.lexed;
-  return [...lexed.trivia.starts].some((start, i) =>
-    start < offset && offset < lexed.trivia.ends[i] &&
-    lexed.trivia.kinds[i] !== TriviaKind.Whitespace
-  ) ||
+  return [...lexed.trivia.starts].some((start, i) => {
+    const kind = lexed.trivia.kinds[i];
+    if (kind === TriviaKind.Whitespace) return false;
+    // A line comment and an unclosed block comment hold their end offset.
+    const end = lexed.trivia.ends[i];
+    const closed = kind === TriviaKind.BlockComment && end - start >= 4 &&
+      lexed.text.endsWith("*/", end);
+    return start < offset && (closed ? offset < end : offset <= end);
+  }) ||
     [...lexed.starts].some((start, i) => {
       if (lexed.kinds[i] !== TokenKind.String) return false;
       const end = lexed.ends[i];
