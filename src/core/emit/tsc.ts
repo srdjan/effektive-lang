@@ -96,6 +96,7 @@ function locationParts(
   const line = trimmed.slice(lineSeparator + 1, columnSeparator);
   const column = trimmed.slice(columnSeparator + 1);
   if (
+    url.length === "file://".length ||
     [...url].some((character) => character.trim() === "") ||
     !hasOnlyDigits(line) || !hasOnlyDigits(column)
   ) {

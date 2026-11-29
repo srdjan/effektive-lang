@@ -133,6 +133,13 @@ Deno.test("parseDenoCheck returns the lines it cannot read as other lines", () =
   assertEquals(parseDenoCheck("", ROOT), { diagnostics: [], other: [] });
 });
 
+Deno.test("F14: parseDenoCheck reads no location from a file URL with an empty path", () => {
+  assertEquals(parseDenoCheck("TS1 [ERROR]: m\n    at file://:3:7\n", ROOT), {
+    diagnostics: [],
+    other: ["TS1: m"],
+  });
+});
+
 // ------------------------------------------------------------------ mapping
 
 const ADVICE =
