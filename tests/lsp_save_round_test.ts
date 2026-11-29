@@ -484,3 +484,56 @@ Deno.test("a nested effektive.json deleted while a module is open returns the mo
     "export const x = (): Int => 2",
   );
 });
+
+const A_OVER_B =
+  'import { Int, x } from "./b.eff"\nexport const y = (): Int => x()\n';
+const B_GOOD = "export type Int = int\nexport const x = (): Int => 1\n";
+const B_BROKEN = 'export type Int = int\nexport const x = (): Int => "s"\n';
+
+Deno.test("a round sees a module that appeared on disk without an event", () => {
+  const root = "/work/appear";
+  const aUri = uriOf(`${root}/a.eff`);
+  const h = makeHarness({
+    files: {
+      [`${root}/effektive.json`]: "{}",
+      [`${root}/a.eff`]: A_OVER_B,
+    },
+  });
+  h.start();
+  h.deliver(didOpen(aUri, 1, A_OVER_B));
+  assertEquals(
+    h.published().map((p) => [p.uri, p.diagnostics.map((d) => d.code)]),
+    [[aUri, ["module/002"]]],
+  );
+  h.files.set(`${root}/b.eff`, B_GOOD);
+  h.clearSent();
+  h.deliver(save(aUri));
+  assertEquals(
+    h.published().map((p) => [p.uri, p.diagnostics.map((d) => d.code)]),
+    [[aUri, []]],
+  );
+});
+
+Deno.test("a round sees the new texts of every file when each text changed without an event", () => {
+  const root = "/work/changed";
+  const aUri = uriOf(`${root}/a.eff`);
+  const bUri = uriOf(`${root}/b.eff`);
+  const h = makeHarness({
+    files: {
+      [`${root}/effektive.json`]: "{}",
+      [`${root}/a.eff`]: A_OVER_B,
+      [`${root}/b.eff`]: B_GOOD,
+    },
+  });
+  h.start();
+  h.deliver(didOpen(aUri, 1, A_OVER_B));
+  h.files.set(`${root}/effektive.json`, "{ }");
+  h.files.set(`${root}/a.eff`, `${A_OVER_B}\n`);
+  h.files.set(`${root}/b.eff`, B_BROKEN);
+  h.clearSent();
+  h.deliver(save(aUri));
+  assertEquals(
+    h.published().map((p) => [p.uri, p.diagnostics.map((d) => d.code)]),
+    [[bUri, ["type-mismatch/003"]]],
+  );
+});

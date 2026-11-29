@@ -93,3 +93,5 @@ Wave 11, the batches BP2-40, BP2-42, and BP2-43, is complete, so all 43 batches 
 GS1 is complete: on a quiet machine the gate takes about 64 s, and the slow suite is 78% of it. GS-02 is done: the slow suite keeps its package directories between runs, which cuts it from 50.90 s to 35.49 s. GS-01, GS-03, and GS-04 remain in `2026-11-28-gate-profile.md`.
 
 DL1 is complete. The evidence supports the deletion of 8 lines: four guards of the survivor register (DL2-1). No export, no duplicate, and no test is a candidate. A full test-redundancy matrix takes about 44 to 137 hours by extrapolation from a pilot on `src/lsp/projects.ts`, so the plan does not run it. "Delete half the codebase" is therefore not reachable on this evidence. The pilot found 5 unregistered survivors in `src/lsp/projects.ts`.
+
+DL2 is complete. DL2-1 deleted the four guards and their register rows. DL2-2 gave each of the 5 survivors of `src/lsp/projects.ts` a directed test.

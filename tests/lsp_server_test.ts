@@ -1572,3 +1572,62 @@ Deno.test("L4: removing a nested project preserves GeneratedTexts subscriptions 
   h.deliver(didChangeFull(xUri, 2, v2));
   assertEquals(h.notifications("effektive/generatedChanged"), [{ uri: xUri }]);
 });
+
+Deno.test("a Windows path under two roots that differ in case belongs to the first project", () => {
+  const first = String.raw`C:\work\app`;
+  const second = String.raw`C:\Work\app`;
+  const text = "export const main = () => 1\n";
+  const h = makeHarness({
+    platform: "windows",
+    files: {
+      [winJoin(first, "effektive.json")]: "{}",
+      [winJoin(second, "effektive.json")]: "{}",
+    },
+  });
+  h.start();
+  h.deliver(
+    didOpen(uriOf(winJoin(first, "a.eff"), "windows"), 1, text),
+    didOpen(uriOf(winJoin(second, "b.eff"), "windows"), 1, text),
+  );
+  const found = h.server.projects.lookup(
+    uriOf(String.raw`C:\WORK\APP\c.eff`, "windows"),
+  );
+  assert(found !== undefined);
+  assertEquals(found.project.root, first);
+});
+
+Deno.test("a watched event for a source file does not bind an orphan to a new effektive.json", () => {
+  const root = "/work/quiet";
+  const broken = 'type Int = int\nexport const x = (): Int => "s"\n';
+  const h = makeHarness({ files: { [`${root}/other.eff`]: broken } });
+  h.start();
+  h.deliver(didOpen(uriOf(`${root}/orphan.eff`), 1, broken));
+  h.files.set(`${root}/effektive.json`, "{}");
+  h.clearSent();
+  h.deliver(watched({ uri: uriOf(`${root}/other.eff`), type: 2 }));
+  assertEquals(h.published(), []);
+  assertEquals(h.server.projects.projects(), []);
+});
+
+Deno.test("removing one dead project keeps the logged orphans outside its root", () => {
+  const good = "type Int = int\nexport const x = (): Int => 1\n";
+  const orphanUri = uriOf("/work/loose/orphan.eff");
+  const memberUri = uriOf("/work/gone/member.eff");
+  const configUri = uriOf("/work/gone/effektive.json");
+  const h = makeHarness({
+    files: {
+      "/work/gone/effektive.json": "{}",
+      "/work/gone/member.eff": good,
+    },
+  });
+  h.start();
+  h.deliver(didOpen(orphanUri, 1, good));
+  h.deliver(didOpen(memberUri, 1, good), didClose(memberUri));
+  h.files.delete("/work/gone/effektive.json");
+  h.deliver(watched({ uri: configUri, type: 3 }));
+  assertEquals(h.server.projects.projects(), []);
+  h.deliver(didClose(orphanUri));
+  h.clearSent();
+  h.deliver(didOpen(orphanUri, 2, good));
+  assertEquals(h.logs(), []);
+});

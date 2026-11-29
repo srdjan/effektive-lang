@@ -52,12 +52,14 @@ The test suite has 94,701 lines and the fixtures have 24,748 lines. A redundant 
 
 The four files without a unique kill test other modules too, such as the feature, editor, and protocol modules. So a test is redundant only when it has no unique kill in each module that it reaches. That needs the full matrix of 152 source files and 263 fast test files, which is 39,976 pairs. At the 4-12 s of a pilot pair, the matrix takes about 44 to 137 hours. That range is an extrapolation: the cost of a pair depends on the mutant count of its module. A file-level result also cannot delete one test inside a file. So the pilot gives no test deletion, and test redundancy is not a DL2 unit.
 
-The full fast suite left 5 survivors in `src/lsp/projects.ts` that have no register row, in `lookup`, `didChangeWatchedFiles`, `#removeDeadProjects`, and two in the disk comparison of `saveRound`. Two more mutants of the `parent === dir` stop of `#discover` time out. Each survivor needs a test or a register row.
+The full fast suite left 5 survivors in `src/lsp/projects.ts` that have no register row, in `lookup`, `didChangeWatchedFiles`, `#removeDeadProjects`, and two in the disk comparison of `saveRound`. Two more mutants of the `parent === dir` stop of `#discover` time out, and a timeout counts as a kill. DL2-2 gives each survivor a directed test. The `lookup` survivor is not equivalent: on Windows, two roots that differ only in letter case contain the same path.
 
 ## DL2 units
 
 DL2-1: delete the guards of DL-02, DL-04, and DL-06, delete the clause of DL-03, and remove their four register rows. The acceptance check is `deno task check`, the census test of the register, and `deno task mutate` on the four changed declarations.
 
+DL2-2: give each of the 5 survivors of `src/lsp/projects.ts` a test that fails on its mutant. The acceptance check is `deno task check` and `deno task mutate` on the five sites.
+
 ## Status
 
-Completed: coverage, exports, the survivor register, the duplicate check, the test-redundancy pilot, and the line count of DL-01 to DL-08. Remaining: DL2-1, and the 5 survivors of `src/lsp/projects.ts`.
+Completed: coverage, exports, the survivor register, the duplicate check, the test-redundancy pilot, and the line count of DL-01 to DL-08. DL2-1 and DL2-2 are complete. Nothing remains.
