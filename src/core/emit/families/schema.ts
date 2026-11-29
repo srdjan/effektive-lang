@@ -17,6 +17,7 @@ import {
   line,
   member,
   soft,
+  spansLines,
   through,
 } from "../doc.ts";
 import {
@@ -337,6 +338,11 @@ export function schemaStructural(
     const body = c.scope.temp();
     const self = c.scope.temp();
     const callback = c.pure(args[0], undefined);
+    // The checker makes the callback body a `schemaStruct` or a `schemaUnion` call.
+    const root = args[0].kind === "closure" ? args[0].body : undefined;
+    const opening = root?.kind === "schema" && root.op === "union"
+      ? ".Union(["
+      : ".Struct({";
     const type = typeDoc(c.scope, e.type, undefined);
     // `deno fmt` hugs the arrow of `suspend`, and moves its body and the `)` down together.
     const bodyGroup: GroupId = {};
@@ -359,7 +365,7 @@ export function schemaStructural(
           ),
           ";",
         ],
-        [recursiveAssignment(body, callback, self), ";"],
+        [recursiveAssignment(body, callback, self, [schema, opening]), ";"],
         ["return ", self, ";"],
       ]),
       ")()",
@@ -534,15 +540,20 @@ type ConversionNames = {
   readonly issue: string;
 };
 /**
- * `body = (callback)(self)`. When the callback is an arrow with an expression
- * body that does not fit beside the `=`, whose head fits beside the `=`, and
- * whose body fits on the line below the head, `deno fmt` moves the whole call
- * below the `=`.
+ * `body = (callback)(self)`. `deno fmt` keeps a call that fits on one line
+ * beside the `=`, and also a callback whose arrow head does not fit there.
+ * Else, when the arrow body fits on the line below the head up to `)(`, the
+ * call moves below the `=`, and `self` takes a line of its own when it does
+ * not fit. A longer arrow body breaks, and the call stays beside the `=` only
+ * when `opening`, the first line of the arrow body, fits beside the arrow
+ * (F60). A fit test stops at the first hard line, so an arrow body that always
+ * spans lines skips the one-line tests.
  */
 function recursiveAssignment(
   body: string,
   callback: Emitted,
   self: string,
+  opening: Doc,
 ): Doc {
   const value: Doc = [at(callback, PREC.member), "(", self, ")"];
   const beside = assignment(body, value, undefined);
@@ -551,15 +562,27 @@ function recursiveAssignment(
     chain === undefined || chain.heads.length !== 1 ||
     chain.tail.kind !== "expr"
   ) return beside;
+  const head: Doc = [body, " = (", chain.heads[0].doc, " =>"];
+  const below: Doc = [
+    body,
+    " =",
+    indent([
+      hard,
+      at(callback, PREC.member),
+      indent(callArguments([plainEmitted(self)])),
+    ]),
+  ];
+  const broken = ifFits([head, " ", opening], beside, below);
+  if (spansLines(chain.tail.body.doc)) return ifFits(head, broken, beside);
   return ifFits(
     [body, " = ", group(value, undefined, undefined), ";"],
     beside,
     ifFits(
-      [body, " = (", chain.heads[0].doc, " =>"],
+      head,
       ifFits(
-        indent(indent([through, chain.tail.body.doc, ")(", self, ");"])),
-        [body, " =", indent([hard, value])],
-        beside,
+        indent(indent([through, chain.tail.body.doc, ")("])),
+        below,
+        broken,
       ),
       beside,
     ),

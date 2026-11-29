@@ -659,7 +659,7 @@
   {
     "file": "src/core/emit/families/schema.ts",
     "declaration": "recursiveAssignment",
-    "offset": 254,
+    "offset": 270,
     "text": "chain === undefined || chain.heads.length !== 1 ||\n    chain.tail.kind !== \"expr\"",
     "operator": "logical",
     "class": "equivalent",
@@ -668,7 +668,7 @@
   {
     "file": "src/core/emit/families/schema.ts",
     "declaration": "recursiveAssignment",
-    "offset": 254,
+    "offset": 270,
     "text": "chain === undefined || chain.heads.length !== 1",
     "operator": "logical",
     "class": "equivalent",

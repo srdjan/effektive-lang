@@ -23,7 +23,7 @@ function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {
   return projects;
 }
 
-Deno.test("deno fmt keeps the emitted fixture modules, except the open findings of BP2-35", async () => {
+Deno.test("deno fmt keeps the emitted fixture modules", async () => {
   await withTemporary(async (dir) => {
     const emitted = new Map<string, string>();
     for (const [root, files] of fixtureProjects()) {
@@ -45,9 +45,6 @@ Deno.test("deno fmt keeps the emitted fixture modules, except the open findings 
       .map(([path]) => path)
       .sort();
     assertEquals(emitted.size, 88);
-    // Each fix of a finding of BP2-35 removes its modules from this list.
-    assertEquals(changed, [
-      "emit/schema-optional-union.ts",
-    ]);
+    assertEquals(changed, []);
   });
 });

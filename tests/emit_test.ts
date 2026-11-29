@@ -4311,6 +4311,98 @@ export const tree: Schema<Tree, WireTree> = schemaRecursive((self: Schema<Tree, 
   );
 });
 
+const RECURSIVE_HEAD = `type Int = int
+type EndTag = "end"
+type MoreTag = "more"
+const integer: Schema<Int> = schema()
+const endTag: Schema<EndTag> = schema()
+const moreTag: Schema<MoreTag> = schema()
+`;
+
+Deno.test("a recursive schema whose body spans lines stays beside the = only when the first line of the body fits beside the arrow like deno fmt (F60)", () => {
+  const tagged = (name: string) =>
+    oneModule(
+      RECURSIVE_HEAD +
+        `type ${name} = { kind: "end" } | { kind: "more", next: ${name} }
+export const node: Schema<${name}> = schemaRecursive((self: Schema<${name}>): Schema<${name}> => schemaUnion([schemaStruct({ kind: endTag }), schemaStruct({ kind: moreTag, next: self })]))\n`,
+    );
+  assertStringIncludes(
+    tagged("TaggedN"),
+    `  $t0 = ((self: Schema.Codec<TaggedN, TaggedN, never, never>) =>
+    Schema.Union([
+      Schema.Struct({ kind: endTag }),
+      Schema.Struct({ kind: moreTag, next: self }),
+    ]))($t1);
+`,
+  );
+  assertStringIncludes(
+    tagged("TaggedNo"),
+    `  $t0 =
+    ((self: Schema.Codec<TaggedNo, TaggedNo, never, never>) =>
+      Schema.Union([
+        Schema.Struct({ kind: endTag }),
+        Schema.Struct({ kind: moreTag, next: self }),
+      ]))($t1);
+`,
+  );
+});
+
+Deno.test("a recursive schema whose body fits below the arrow only without the call breaks the call like deno fmt (F60)", () => {
+  assertStringIncludes(
+    oneModule(
+      RECURSIVE_HEAD +
+        `type Node = { childCount: Int, children: Node[] }
+export const node: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<Node> => schemaStruct({ childCount: integer, children: schemaArray(self) }))\n`,
+    ),
+    `  $t0 =
+    ((self: Schema.Codec<Node, Node, never, never>) =>
+      Schema.Struct({ childCount: integer, children: Schema.Array(self) }))(
+        $t1,
+      );
+`,
+  );
+});
+
+Deno.test("a recursive schema whose body always spans lines stays beside the = only when the first line of the body fits beside the arrow like deno fmt (F60)", () => {
+  const optional = (name: string) =>
+    oneModule(
+      RECURSIVE_HEAD +
+        `type ${name} = { next?: ${name} }
+export const node: Schema<${name}> = schemaRecursive((self: Schema<${name}>): Schema<${name}> => schemaStruct({ next: schemaOptionalKey(self) }))\n`,
+    );
+  assertStringIncludes(
+    optional("OptNode"),
+    `  $t0 = ((self: Schema.Codec<OptNode, OptNode, never, never>) =>
+    Schema.Struct({
+      next: Schema.make<
+        (Schema.Codec<OptNode, OptNode, never, never> & {
+          readonly "~type.make.in": OptNode;
+          readonly "~type.optionality": "optional";
+          readonly "~encoded.optionality": "optional";
+          readonly "~type.constructor.default": "no-default";
+        })
+      >(Schema.optionalKey(self).ast),
+    }))($t1);
+`,
+  );
+  assertStringIncludes(
+    optional("OptNodes"),
+    `  $t0 =
+    ((self: Schema.Codec<OptNodes, OptNodes, never, never>) =>
+      Schema.Struct({
+        next: Schema.make<
+          (Schema.Codec<OptNodes, OptNodes, never, never> & {
+            readonly "~type.make.in": OptNodes;
+            readonly "~type.optionality": "optional";
+            readonly "~encoded.optionality": "optional";
+            readonly "~type.constructor.default": "no-default";
+          })
+        >(Schema.optionalKey(self).ast),
+      }))($t1);
+`,
+  );
+});
+
 Deno.test("a failure union that does not fit in broken type arguments takes one line for each member like deno fmt (F37)", () => {
   assertStringIncludes(
     oneModule(
