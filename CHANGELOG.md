@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript lays out a closure chain with a wide head as `deno fmt` does, as in `const f = (a: Int) => (b: Int) => body` inside a function. A head is wide when `head =>` does not fit one indent level below the declaration. The wide head breaks its parameter list, one parameter on each line. The heads stay after the `=` when the declaration line fits up to the first wide head. Otherwise the heads move below the `=`. Before, `deno fmt` changed the chain when a head was long.
 - The emitted TypeScript lays out a `Schema.Struct({`, `Schema.Array(`, `Schema.Option(`, `Schema.Tuple([`, `Schema.Union([`, `Schema.Literal(`, or `Schema.Literals([` head as `deno fmt` does when a declaration name or a record field name is long. The call moves below `Schema` or the argument moves below the open parenthesis, as the line width requires, and a `.check(` call after the head follows its indent. Before, the call moved below the `=` or the colon, and `deno fmt` changed it.
 - The emitted TypeScript lays out a long `&&` test of a later `else if` arm as `deno fmt` does. The test starts on the line of the arm when its first operand fits there, and the chain breaks after an operand that spans two lines. Before, `deno fmt` changed the test when its names were long.
 - The emitted TypeScript moves the type of a long closure parameter, record type field, or typed local binding below its colon, as `deno fmt` does. Before, the line passed 80 columns.

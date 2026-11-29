@@ -50,6 +50,7 @@ import {
   line,
   member,
   property,
+  soft,
   spanEnds,
   spanned,
   through,
@@ -362,6 +363,8 @@ function nestHeads(
 type ChainOptions =
   & {
     readonly oneLine: Doc;
+    /** The layout when a head is too wide for a line of its own. */
+    readonly wide: Doc;
     /** One head for each line, the body after the last head. */
     readonly split: (separator: Doc) => Doc;
     /** One head for each line, the body on the last line when it fits, else below it. */
@@ -387,8 +390,12 @@ function chainOptions(chain: Chain): ChainOptions {
     const last: Doc = tail.kind === "block"
       ? [" ", braces(tail.statements)]
       : [" (", tail.body.doc, ")"];
+    const open: Doc = tail.kind === "block"
+      ? last
+      : [" (", group(tail.body.doc, true, undefined), ")"];
     return {
       oneLine: nestHeads(heads, last, " "),
+      wide: wideChain(heads, open, (each) => nestHeads(each, last, hard)),
       bodyDown: undefined,
       split: (separator) => nestHeads(heads, last, separator),
       splitDown: undefined,
@@ -403,19 +410,55 @@ function chainOptions(chain: Chain): ChainOptions {
   }
   const body = tail.body;
   const down: Doc = indent([hard, flush(body)]);
+  const adaptive = (each: readonly ChainHead[], separator: Doc): Doc =>
+    nestHeads(
+      each,
+      group(indent([line, flush(body)]), undefined, undefined),
+      separator,
+    );
   return {
     oneLine: nestHeads(heads, [" ", body.doc], " "),
+    wide: wideChain(heads, "", (each) => adaptive(each, hard)),
     bodyDown: nestHeads(heads, down, " "),
     split: (separator) => nestHeads(heads, [" ", body.doc], separator),
     splitDown: (separator) => nestHeads(heads, down, separator),
-    splitAdaptive: (separator) =>
-      nestHeads(
-        heads,
-        group(indent([line, flush(body)]), undefined, undefined),
-        separator,
-      ),
+    splitAdaptive: (separator) => adaptive(heads, separator),
     broken: undefined,
   };
+}
+/**
+ * The layout of a chain declaration in which a head is too wide for a line of
+ * its own. A head is wide when it does not fit one level below the
+ * declaration. Each head gets a line of its own, and a wide head breaks its
+ * parameter list. `deno fmt` keeps the first head beside the `=` when the
+ * heads before the first wide head, and the `(` of that head, fit on that
+ * line. Otherwise it moves the chain below the `=`. `open` is the text
+ * that stays on the line of the last head. `split` puts each head on a line
+ * of its own.
+ */
+function wideChain(
+  heads: readonly ChainHead[],
+  open: Doc,
+  split: (each: readonly ChainHead[]) => Doc,
+): Doc {
+  const lines = heads.map((head, i): Doc =>
+    indent([through, head.doc, " =>", i === heads.length - 1 ? open : ""])
+  );
+  // Beside the `=`, a wide head can fit on its line. It breaks all the same.
+  const beside: Doc = [
+    " ",
+    split(heads.map((head, i) => ({
+      ...head,
+      doc: ifFits(lines[i], head.doc, head.broken),
+    }))),
+  ];
+  const below: Doc = indent([hard, split(heads)]);
+  const pick = (lead: Doc): Doc => ifFits([lead, " ("], beside, below);
+  return heads.reduceRight<(lead: Doc) => Doc>(
+    (later, head, i) => (lead) =>
+      ifFits(lines[i], later([lead, " ", head.doc, " =>"]), pick(lead)),
+    () => below,
+  )("");
 }
 /** A chain of arrows that is not a declaration: on a line, body down, or one head for each line. */
 function chainDocOf(chain: Chain): Doc {
@@ -477,7 +520,7 @@ function chainLayouts(
     return layouts.reduceRight<Doc>(
       (otherwise, layout) =>
         ifFits(declare(layout), declare(layout), otherwise),
-      declare([" ", options.splitAdaptive(hard)]),
+      declare(options.wide),
     );
   }
   const choices: Doc[] = [
@@ -487,7 +530,7 @@ function chainLayouts(
     indent([through, options.bodyDown]),
     indent([through, options.split(through)]),
     indent([through, options.splitDown(through)]),
-    [" ", options.splitAdaptive(hard)],
+    options.wide,
   ];
   return alt(choices.map(declare));
 }
@@ -676,7 +719,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     return [parameters, " => ", braces(statements)];
   }
   function exprEmitterChainOf(parameters: Doc, tail: ChainTail): Chain {
-    const head: ChainHead = { doc: parameters, span: undefined };
+    const head: ChainHead = {
+      doc: parameters,
+      broken: parameters,
+      span: undefined,
+    };
     if (tail.kind === "expr" && tail.body.chain !== undefined) {
       return {
         heads: [head, ...tail.body.chain.heads],
@@ -744,7 +791,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const first = result.chain.heads[0];
     const rest = result.chain.heads.slice(1);
     const chain: Chain = {
-      heads: [{ doc: first.doc, span: e.span }, ...rest],
+      heads: [{ ...first, span: e.span }, ...rest],
       tail: result.chain.tail,
     };
     return { ...tagged, chain: chain };
@@ -1422,16 +1469,27 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     forceEffect: boolean,
     expected: Type | undefined,
   ): Emitted {
-    const parameters = bracketed(
-      "(",
-      ")",
-      e.parameters.map((p) =>
-        annotate
-          ? property(p.name, typeDoc(exprEmitterScope, p.type, undefined))
-          : p.name
-      ),
-      false,
+    const items = e.parameters.map((p) =>
+      annotate
+        ? property(p.name, typeDoc(exprEmitterScope, p.type, undefined))
+        : p.name
     );
+    const parameters = bracketed("(", ")", items, false);
+    const broken: Doc = items.length === 0 ? parameters : group(
+      ["(", indent([soft, join([",", line], items)]), ",", soft, ")"],
+      true,
+      undefined,
+    );
+    const arrow = (tail: ChainTail): Emitted => {
+      const result = exprEmitterArrowEmitted(parameters, tail);
+      const chain = result.chain;
+      if (chain === undefined) return result;
+      const heads = [
+        { ...chain.heads[0], broken: broken },
+        ...chain.heads.slice(1),
+      ];
+      return { ...result, chain: { heads: heads, tail: chain.tail } };
+    };
     const type = e.type;
     if (type.kind !== "function") {
       return internal("a closure node has a type that is not a function type");
@@ -1441,18 +1499,18 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       : exprEmitterFunctionTypeOf(expected)?.result;
     const result = exprEmitterSlotOf(expectedResult, type.result);
     if (type.execution === "effect" || forceEffect) {
-      return exprEmitterArrowEmitted(parameters, {
+      return arrow({
         kind: "expr",
         body: exprEmitterAsEffect(e.body, result),
       });
     }
     if (e.body.kind === "block" && e.body.steps.length > 0) {
-      return exprEmitterArrowEmitted(parameters, {
+      return arrow({
         kind: "block",
         statements: exprEmitterBlockStatements(e.body, false, result),
       });
     }
-    return exprEmitterArrowEmitted(parameters, {
+    return arrow({
       kind: "expr",
       body: exprEmitterFit(e.body, result, "pure"),
     });

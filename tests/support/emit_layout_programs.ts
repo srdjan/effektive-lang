@@ -201,10 +201,7 @@ const FORMS: Readonly<Record<string, Form>> = {
  * limit marks a compiler finding: outside it, the emitted text differs from
  * `deno fmt` output (decision D12). Remove a limit when its finding is fixed.
  */
-const LIMITS: Readonly<Record<string, Range>> = {
-  // F21: an arrow-chain binding whose heads are wider than 80 columns.
-  localClosures: { lo: MIN_NAME, hi: 62 },
-};
+const LIMITS: Readonly<Record<string, Range>> = {};
 
 /** The form names, in a fixed order. */
 export const FORM_KINDS: readonly string[] = Object.keys(FORMS);

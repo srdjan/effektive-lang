@@ -30,6 +30,8 @@ export const PREC = {
 /** The parameter list of one arrow of a chain, with the source span of that arrow. */
 export type ChainHead = {
   readonly doc: Doc;
+  /** The head with one parameter for each line. A head without that layout holds `doc`. */
+  readonly broken: Doc;
   readonly span: Span | undefined;
 };
 /** The body at the end of an arrow chain. */

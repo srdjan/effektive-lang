@@ -945,6 +945,43 @@ Deno.test("an arrow chain that is too long moves below the equals sign", () => {
   );
 });
 
+Deno.test("a closure chain with a wide head keeps its first head after the equals sign when that head fits there", () => {
+  const output = oneModule(
+    "export type Int = int\nexport const read = (n: Int): Int => {\n  const nnnnnnnnnnnnnnnnnnnnnnnnnnn = (a: Int) => (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int) => a + n\n  nnnnnnnnnnnnnnnnnnnnnnnnnnn(n)(n)\n}\n",
+  );
+  assertStringIncludes(
+    output,
+    "  const nnnnnnnnnnnnnnnnnnnnnnnnnnn: (a: Int) => (a: Int) => Int = (a: Int) =>\n  (\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int,\n  ) => $int(a + n);\n",
+  );
+});
+
+Deno.test("a closure chain with a wide head moves the heads below the equals sign when the first head does not fit", () => {
+  const output = oneModule(
+    "export type Int = int\nexport const read = (n: Int): Int => {\n  const nnnnnnnnnnnnnnnnnnnnnnnnnnnn = (a: Int) => (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int) => a + n\n  nnnnnnnnnnnnnnnnnnnnnnnnnnnn(n)(n)\n}\n",
+  );
+  assertStringIncludes(
+    output,
+    "  const nnnnnnnnnnnnnnnnnnnnnnnnnnnn: (a: Int) => (a: Int) => Int =\n    (a: Int) =>\n    (\n      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int,\n    ) => $int(a + n);\n",
+  );
+});
+
+Deno.test("a closure chain counts the open brace of an object body when it decides that a head is wide", () => {
+  // A head of 63 characters fits with `({`, so no head is wide.
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const sum = (a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ left: a, right: n })\n  sum(n)(n)(n).left\n}\n",
+    ),
+    "    (c: Int) =>\n    (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({\n      left: a,\n      right: n,\n    });\n",
+  );
+  // One more character makes the head wide, so its list breaks.
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const sum = (a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ left: a, right: n })\n  sum(n)(n)(n).left\n}\n",
+    ),
+    "    (c: Int) =>\n    (\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int,\n    ) => ({ left: a, right: n });\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",
