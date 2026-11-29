@@ -4611,3 +4611,12 @@ Deno.test("an effectful map of two arguments puts each argument on a line of its
     "  Effect.forEach(\n    xsssssssssssssssssssssssssssssssssssssssssss,\n    (x: Int) =>\n      Probe.use(($s) =>\n        $s.next($int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n      ),\n  );\n",
   );
 });
+
+Deno.test("a conditional puts ? and : on lines of their own when a call alternate holds an arrow whose body fits below it like deno fmt (F50)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttt: Bool, aaa: Int): Option<(x: Int) => Int> =>\n  if (ttt) { None } else { Some((x: Int): Int => x + aaa) }\n",
+    ),
+    "  ttt\n    ? Option.none()\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed($int(x + aaa))\n    );\n",
+  );
+});

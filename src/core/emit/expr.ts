@@ -66,6 +66,7 @@ import { schemaLeaf, schemaStructural } from "./families/schema.ts";
 import { scopeLeaf } from "./families/scope.ts";
 import { streamStructural } from "./families/stream.ts";
 import {
+  arrowParts,
   at,
   callArguments,
   type Chain,
@@ -77,6 +78,7 @@ import {
   flush,
   free,
   headOf,
+  huggedArrow,
   type Kid,
   type Mode,
   plainEmitted,
@@ -173,23 +175,18 @@ function calledBlock(statements: readonly Doc[]): Doc {
 type ArrowAlternate = { readonly head: Doc; readonly body: Doc };
 /**
  * The parts of `e` when it is an arrow whose body can move below `=>`, as
- * `(($t0: Int) => Effect.succeed(` and the body. Undefined for another
- * expression, or for a body without a head.
+ * `(($t0: Int) => Effect.succeed(` and the body. A call that prints such an
+ * arrow in place, as `Option.some(($t0: Int) => Effect.succeed(`, has the
+ * parts of the arrow. Undefined for another expression, or for a body
+ * without a head.
  */
 function arrowAlternate(e: Emitted): ArrowAlternate | undefined {
-  const chain = e.chain;
-  const tail = chain?.tail;
-  if (
-    chain === undefined || e.bodyGroup === undefined ||
-    tail?.kind !== "expr" || tail.body.bracket
-  ) {
-    return undefined;
-  }
-  const body = flush(tail.body);
-  const head = headOf(body);
-  return head === undefined
+  const parts = e.chain === undefined ? huggedArrow(e.doc) : arrowParts(e);
+  const open = e.chain === undefined ? headOf(e.doc) : "(";
+  const head = parts === undefined ? undefined : headOf(parts.body);
+  return parts === undefined || open === undefined || head === undefined
     ? undefined
-    : { head: ["(", chain.heads[0].doc, " => ", head], body: body };
+    : { head: [open, parts.arrow, " => ", head], body: parts.body };
 }
 /**
  * The conditional chain `first ? arms[0] : tests[0] ? arms[1] : ... : last`.
@@ -317,11 +314,11 @@ function conditionalPair(
     ? indent([through, ": ", last, ";"])
     : indent(indent([through, alternate.body, ");"]));
   // A fit test passes at the first hard line, so it cannot tell that a
-  // part that spans lines does not fit on a line of its own.
-  const decision = spansLines(alternate?.body ?? last)
-    ? joined
-    : ifFits(below, apart, joined);
-  return group(ifBreak(decision, together), undefined, undefined);
+  // part that spans lines does not fit on a line of its own. That part never
+  // fits on one line, so the group breaks and asks the line through the head.
+  const multiline = spansLines(alternate?.body ?? last);
+  const decision = multiline ? joined : ifFits(below, apart, joined);
+  return group(ifBreak(decision, together), multiline, undefined);
 }
 function isComparisonOperator(operator: string): boolean {
   return operator === "===" || operator === "!==" || operator === "<" ||

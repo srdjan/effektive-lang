@@ -40,6 +40,8 @@ export type Doc = string | readonly Doc[] | {
 } | {
   readonly k: "alt";
   readonly options: readonly Doc[];
+  /** The arrow that a call prints in place as its last argument. The printer ignores it. */
+  readonly hug?: Hug | undefined;
 } | {
   readonly k: "iffits";
   readonly probe: Doc;
@@ -83,6 +85,8 @@ export type Doc = string | readonly Doc[] | {
   readonly span: Span;
   readonly id: GroupId;
 };
+/** The parameter list of an arrow and the body that can move below its `=>`. */
+export type Hug = { readonly arrow: Doc; readonly body: Doc };
 type FillDoc = Extract<Doc, {
   readonly k: "fill";
 }>;

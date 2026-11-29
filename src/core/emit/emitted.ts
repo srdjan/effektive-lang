@@ -9,6 +9,7 @@ import {
   type GroupId,
   hard,
   hasHardLine,
+  type Hug,
   ifBreak,
   ifBroke,
   ifFits,
@@ -217,6 +218,33 @@ function firstText(d: Doc): string | undefined {
   }
   return d.k === "alt" ? firstText(d.options[0]) : undefined;
 }
+/**
+ * The parameter list and the body of `e` when it is an arrow whose body can
+ * move below `=>`. Undefined for another expression and for an array body.
+ */
+export function arrowParts(e: Emitted): Hug | undefined {
+  const tail = e.chain?.tail;
+  return e.chain === undefined || e.bodyGroup === undefined ||
+      tail?.kind !== "expr" || tail.body.bracket
+    ? undefined
+    : { arrow: e.chain.heads[0].doc, body: flush(tail.body) };
+}
+/**
+ * The arrow that the call `d` prints in place as its last argument, as
+ * `(x) => body` in `g((x) => body)`. A parenthesized call, as
+ * `(yield* g(...))`, has the arrow of the call inside it.
+ */
+export function huggedArrow(d: Doc): Hug | undefined {
+  if (typeof d === "string") return undefined;
+  if (Array.isArray(d)) {
+    if (d[0] === "(") return d.length === 3 ? huggedArrow(d[1]) : undefined;
+    const last = d.findLastIndex((part) => part !== "");
+    return last < 0 ? undefined : huggedArrow(d[last]);
+  }
+  if (!("k" in d)) return undefined;
+  if (d.k === "span" || d.k === "mark") return huggedArrow(d.d);
+  return d.k === "alt" ? d.hug : undefined;
+}
 /** Call arguments: one line, or the last function or object printed in place, or one for each line. */
 export function callArguments(args: readonly Emitted[]): Doc {
   if (args.length === 0) {
@@ -266,11 +294,15 @@ export function callArguments(args: readonly Emitted[]): Doc {
   const close: Doc = last.bodyGroup === undefined || others.length > 0
     ? ")"
     : [ifBroke(last.bodyGroup, hard, undefined), ")"];
-  const hugged = alt([
-    ["(", ...head, lastDoc, close],
-    ["(", ...head, group(lastDoc, true, undefined), close],
-    expanded(true),
-  ]);
+  const hugged: Doc = {
+    k: "alt",
+    options: [
+      ["(", ...head, lastDoc, close],
+      ["(", ...head, group(lastDoc, true, undefined), close],
+      expanded(true),
+    ],
+    hug: arrowParts(last),
+  };
   // With two or more arguments, `deno fmt` keeps the last arrow on the line of
   // the call only when the line through the head of its body fits there.
   const tail = last.chain?.tail;
