@@ -2,7 +2,7 @@
 // context and never import `expr.ts`.
 import type { Expr, FunctionType, Type } from "../../ir.ts";
 import type { Doc, GroupId } from "../doc.ts";
-import type { Emitted } from "../emitted.ts";
+import type { ChainTail, Emitted } from "../emitted.ts";
 import type { ExprScope } from "../module_state.ts";
 /**
  * The operations that the builtin families use from the expression emitter.
@@ -13,6 +13,9 @@ export type ExprCore = {
   pure(e: Expr, expected: Type | undefined): Emitted;
   effectCallback(arg: Expr): Emitted;
   arrow(parameters: Doc, body: Emitted, bodyGroup: GroupId | undefined): Doc;
+  arrowOf(items: readonly Doc[], tail: ChainTail): Emitted;
+  conditional(test: Emitted, consequent: Emitted, alternate: Emitted): Emitted;
+  called(callee: Emitted, args: Doc): Doc;
   adaptedInput(
     input: Emitted,
     type: Type,

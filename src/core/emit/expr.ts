@@ -752,6 +752,13 @@ export type ExprEmitter = {
     bodyGroup: GroupId | undefined,
   ) => Doc;
   readonly arrowBlock: (parameters: Doc, statements: readonly Doc[]) => Doc;
+  readonly arrowOf: (items: readonly Doc[], tail: ChainTail) => Emitted;
+  readonly conditional: (
+    test: Emitted,
+    consequent: Emitted,
+    alternate: Emitted,
+  ) => Emitted;
+  readonly called: (callee: Emitted, args: Doc) => Doc;
   readonly arrowDeclaration: (
     prefix: Doc,
     parameters: Doc,
@@ -1616,9 +1623,19 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     expected: Type | undefined,
   ): Emitted {
     const slot = exprEmitterSlotOf(expected, e.type);
-    const condition = kid(e.condition, undefined);
-    const then = at(kid(e.then, slot), PREC.conditional);
-    const otherwise = kid(e.else, slot);
+    return exprEmitterConditionalOf(
+      kid(e.condition, undefined),
+      kid(e.then, slot),
+      kid(e.else, slot),
+    );
+  }
+  /** `condition ? consequent : otherwise`, a link of a chain of conditionals. */
+  function exprEmitterConditionalOf(
+    condition: Emitted,
+    consequent: Emitted,
+    otherwise: Emitted,
+  ): Emitted {
+    const then = at(consequent, PREC.conditional);
     const rest = otherwise.condChain;
     // A test that breaks keeps its lines one level deeper than the `?` line.
     // After a `return` or `=` that is two levels, as the body of an arrow one.
@@ -2810,6 +2827,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     blockStatements: exprEmitterBlockStatements,
     arrow: exprEmitterArrow,
     arrowBlock: exprEmitterArrowBlock,
+    arrowOf: exprEmitterArrowOf,
+    conditional: exprEmitterConditionalOf,
+    called: calledDoc,
     arrowDeclaration: exprEmitterArrowDeclaration,
     binding: exprEmitterBinding,
     functionTypeOf: exprEmitterFunctionTypeOf,

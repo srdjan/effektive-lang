@@ -63,9 +63,7 @@ export function schemaStructural(
       ? plainEmitted([
         `${schema}.make`,
         schemaViewArgument(c.scope, resultType),
-        "(",
-        at(value, PREC.member),
-        ".ast)",
+        callArguments([plainEmitted([at(value, PREC.member), ".ast"])]),
       ])
       : value;
   }
@@ -76,21 +74,20 @@ export function schemaStructural(
       "schema",
       "constructor default needs a Schema",
     );
-    const effect = c.scope.effect("Effect");
-    const callback = c.pure(args[1], undefined);
-    const effectful = isEffectfulCallback(args[1].type);
-    return withSchemaView(plainEmitted([
+    const made: Doc = [
       `${schema}.make`,
       withoutConstructorDefaultArgument(c.scope, sourceType),
-      "(",
-      at(kid(args[0], undefined), PREC.member),
-      ".ast).pipe(",
-      `${schema}.withConstructorDefault(${effect}.${
-        effectful ? "suspend" : "sync"
-      }(() => `,
-      at(callback, PREC.member),
-      "())))",
-    ]));
+      callArguments([
+        plainEmitted([at(kid(args[0], undefined), PREC.member), ".ast"]),
+      ]),
+    ];
+    const withDefault = plainEmitted([
+      `${schema}.withConstructorDefault`,
+      callArguments([deferredCall(c, args[1])]),
+    ]);
+    return withSchemaView(
+      plainEmitted(member(made, "pipe", callArguments([withDefault]))),
+    );
   }
   if (e.op === "identity") {
     const type = resolvedAs(
@@ -140,76 +137,100 @@ export function schemaStructural(
     e.op === "default-encoded-key"
   ) {
     const effect = c.scope.effect("Effect");
-    const fallback = c.pure(args[1], undefined);
     const callback = args[1].type;
-    const effectful = isEffectfulCallback(callback);
     const issueFailure = schemaIssueMode(args, 1);
-    const deferred: Doc = [
-      `${effect}.${effectful ? "suspend" : "sync"}(() => `,
-      at(fallback, PREC.member),
-      "())",
-    ];
+    const deferred = deferredCall(c, args[1]);
     const issue = c.scope.temp();
-    const defaultValue: Doc = issueFailure
-      ? [
-        `${effect}.mapError(`,
-        deferred,
-        ", (",
-        issue,
-        ") => new ",
-        `${schema}.SchemaError(`,
-        issue,
-        "))",
-      ]
+    const mapIssue = (body: string): Emitted =>
+      plainEmitted([
+        `${effect}.mapError`,
+        callArguments([
+          deferred,
+          c.arrowOf([issue], { kind: "expr", body: plainEmitted(body) }),
+        ]),
+      ]);
+    const defaultValue = issueFailure
+      ? mapIssue(`new ${schema}.SchemaError(${issue})`)
       : deferred;
     if (e.op === "default-null-key") {
       const getter = c.scope.effect("SchemaGetter");
       const option = c.scope.effect("Option");
       const source = c.scope.temp();
       const value = c.scope.temp();
-      const issueDefault: Doc = callback.kind === "function" &&
+      const issueDefault = callback.kind === "function" &&
           callback.effects.failures.includes(SCHEMA_ERROR_ID)
-        ? [
-          `${effect}.mapError(`,
-          deferred,
-          `, (${issue}) => ${issue}.issue)`,
-        ]
+        ? mapIssue(`${issue}.issue`)
         : deferred;
       const options = args[2];
       const omit = options?.kind === "record" &&
         options.fields[0].value.kind === "literal" &&
         options.fields[0].value.value === "omit";
-      return withSchemaView(plainEmitted([
-        "((",
-        source,
-        ": ",
-        typeDoc(c.scope, args[0].type, undefined),
-        ") => ",
-        `${schema}.optionalKey(${schema}.NullOr(${source})).pipe(`,
-        `${schema}.decodeTo(${schema}.toType(${source}), { `,
-        `decode: ${getter}.transformOptionalEffect((${value}) => { `,
-        `const ${issue} = ${option}.filter(${value}, (${value}) => ${value} !== null); `,
-        `return ${option}.isSome(${issue}) ? ${effect}.succeed(${issue}) : ${effect}.map(`,
-        issueDefault,
-        `, ${option}.some); }), `,
-        `encode: ${getter}.${omit ? "omit" : "passthrough"}() })))`,
-        "(",
-        free(kid(args[0], undefined)),
-        ")",
-      ]));
+      const present = plainEmitted([
+        `${option}.filter`,
+        callArguments([
+          plainEmitted(value),
+          c.arrowOf([value], {
+            kind: "expr",
+            body: plainEmitted(`${value} !== null`),
+          }),
+        ]),
+      ]);
+      const result = c.conditional(
+        plainEmitted(`${option}.isSome(${issue})`),
+        plainEmitted(`${effect}.succeed(${issue})`),
+        plainEmitted([
+          `${effect}.map`,
+          callArguments([issueDefault, plainEmitted(`${option}.some`)]),
+        ]),
+      );
+      const decode = c.arrowOf([value], {
+        kind: "block",
+        statements: [
+          [assignment(["const ", issue], free(present), undefined), ";"],
+          ["return ", free(result), ";"],
+        ],
+      });
+      const decodeTo = plainEmitted([
+        `${schema}.decodeTo`,
+        callArguments([
+          plainEmitted(`${schema}.toType(${source})`),
+          c.objectLiteral([
+            [
+              "decode: ",
+              `${getter}.transformOptionalEffect`,
+              callArguments([decode]),
+            ],
+            [`encode: ${getter}.${omit ? "omit" : "passthrough"}()`],
+          ], []),
+        ]),
+      ]);
+      const body = member(
+        `${schema}.optionalKey(${schema}.NullOr(${source}))`,
+        "pipe",
+        callArguments([decodeTo]),
+      );
+      const parameter = [source, ": ", typeDoc(c.scope, args[0].type, ",")];
+      const adapter = c.arrowOf([parameter], {
+        kind: "expr",
+        body: plainEmitted(body),
+      });
+      return withSchemaView(plainEmitted(
+        c.called(adapter, callArguments([kid(args[0], undefined)])),
+      ));
     }
-    return withSchemaView(plainEmitted([
+    const name = e.op === "default-encoded-key"
+      ? "withDecodingDefaultKey"
+      : "withDecodingDefaultTypeKey";
+    const options = args[2] === undefined ? [] : [kid(args[2], undefined)];
+    const withDefault = plainEmitted([
+      `${schema}.${name}`,
+      callArguments([defaultValue, ...options]),
+    ]);
+    return withSchemaView(plainEmitted(member(
       at(kid(args[0], undefined), PREC.member),
-      ".pipe(",
-      `${schema}.${
-        e.op === "default-encoded-key"
-          ? "withDecodingDefaultKey"
-          : "withDecodingDefaultTypeKey"
-      }(`,
-      defaultValue,
-      ...(args[2] === undefined ? [] : [", ", free(kid(args[2], undefined))]),
-      "))",
-    ]));
+      "pipe",
+      callArguments([withDefault]),
+    )));
   }
   if (e.op === "optional-transform") {
     const getter = c.scope.effect("SchemaGetter");
@@ -383,6 +404,17 @@ export function schemaLeaf(
       [callArguments([children[0]]), callArguments([input])],
     ),
   );
+}
+/** `Effect.sync(() => (callback)())`, or `Effect.suspend` for an effectful callback. */
+function deferredCall(c: ExprCore, callback: Expr): Emitted {
+  const effect = c.scope.effect("Effect");
+  const fallback = c.pure(callback, undefined);
+  const called = plainEmitted([at(fallback, PREC.member), "()"]);
+  const name = isEffectfulCallback(callback.type) ? "suspend" : "sync";
+  return plainEmitted([
+    `${effect}.${name}`,
+    callArguments([c.arrowOf([], { kind: "expr", body: called })]),
+  ]);
 }
 /**
  * True for a function type that runs as an effect. Unlike `isEffectfulFunction`,

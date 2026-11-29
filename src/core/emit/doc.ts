@@ -320,6 +320,9 @@ export function member(
     return group([base, indent([soft, ".", name])], undefined, undefined);
   }
   const inline: Doc = [base, ".", name, tail];
+  // A base that spans lines keeps the call on its last line, and a group in
+  // the base fits when the line fits up to the bracket of the call (F57).
+  if (hasHardLine(base)) return inline;
   const afterBase = indent([hard, ".", name, tail]);
   const dot = typeof base === "string" ? base.indexOf(".") : -1;
   const broken: Doc = typeof base === "string" && dot > 0

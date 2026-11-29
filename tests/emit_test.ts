@@ -1377,7 +1377,7 @@ export const optionalField: SchemaOptionalConstructorDefault<${decoded}, E, Read
 Deno.test("a Schema type with metadata in a type argument hugs its record when the first line fits like deno fmt (F35)", () => {
   assertStringIncludes(
     oneModule(metadataSchemaSource("D")),
-    '} = Schema.make<\n  (Schema.Codec<D, E, Read, Write> & {\n    readonly "~type.make.in": M;\n    readonly "~type.optionality": "optional";\n    readonly "~encoded.optionality": "optional";\n    readonly "~type.constructor.default": "with-default";\n  })\n>(Schema.make<',
+    '} = Schema.make<\n  (Schema.Codec<D, E, Read, Write> & {\n    readonly "~type.make.in": M;\n    readonly "~type.optionality": "optional";\n    readonly "~encoded.optionality": "optional";\n    readonly "~type.constructor.default": "with-default";\n  })\n>(\n  Schema.make<',
   );
 });
 
@@ -1391,7 +1391,7 @@ Deno.test("a Schema type with metadata in a type argument puts each member on a 
 Deno.test("a constructor default type argument puts each member on a line and hugs a parenthesized member like deno fmt (F35)", () => {
   assertStringIncludes(
     oneModule(metadataSchemaSource("D")),
-    '>(Schema.make<\n  (\n    & (Schema.Codec<D, E, Read, Write> & {\n      readonly "~type.make.in": M;\n      readonly "~type.optionality": "optional";\n      readonly "~encoded.optionality": "optional";\n      readonly "~type.constructor.default": "no-default";\n    })\n    & { readonly "~type.make.in": M }\n    & Schema.WithoutConstructorDefault\n  )\n>(',
+    '>(\n  Schema.make<\n    (\n      & (Schema.Codec<D, E, Read, Write> & {\n        readonly "~type.make.in": M;\n        readonly "~type.optionality": "optional";\n        readonly "~encoded.optionality": "optional";\n        readonly "~type.constructor.default": "no-default";\n      })\n      & { readonly "~type.make.in": M }\n      & Schema.WithoutConstructorDefault\n    )\n  >(\n',
   );
 });
 
@@ -1460,6 +1460,15 @@ Deno.test("a value after a Schema binding type with a member on each line keeps 
   assertStringIncludes(
     oneModule(metadataSchemaSource("Dddddddddddddddddddddddddddddddddddddd")),
     'export const optionalField:\n  & Schema.Codec<Dddddddddddddddddddddddddddddddddddddd, E, Read, Write>\n  & {\n    readonly "~type.make.in": M;\n    readonly "~type.optionality": "optional";\n    readonly "~encoded.optionality": "optional";\n    readonly "~type.constructor.default": "with-default";\n  } = Schema.make<\n    (Schema.Codec<Dddddddddddddddddddddddddddddddddddddd, E, Read, Write> & {\n      readonly "~type.make.in": M;\n      readonly "~type.optionality": "optional";\n      readonly "~encoded.optionality": "optional";\n      readonly "~type.constructor.default": "with-default";\n    })\n  >(',
+  );
+});
+
+Deno.test("a Schema view argument that spans lines and a constructor default pipe break their arguments like deno fmt (F57)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nconst integer: Schema<Int> = schema()\nconst field = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\n",
+    ),
+    '  >(\n    Schema.Struct({\n      score: Schema.make<\n        (Schema.Codec<Int, Int, never, never> & {\n          readonly "~type.make.in": Int;\n          readonly "~type.optionality": "required";\n          readonly "~encoded.optionality": "required";\n          readonly "~type.constructor.default": "with-default";\n        })\n      >(\n        Schema.make<\n          (\n            & Schema.Codec<Int, Int, never, never>\n            & { readonly "~type.make.in": Int }\n            & Schema.WithoutConstructorDefault\n          )\n        >(integer.ast).pipe(\n          Schema.withConstructorDefault(Effect.sync(() => (() => 4)())),\n        ).ast,\n      ),\n    }).ast,\n  );\n',
   );
 });
 
@@ -2779,36 +2788,54 @@ Deno.test("a null default maps a SchemaError of its callback and passes the enco
   const text = emittedText(SCHEMA_DEFAULTS_SOURCE);
   assertStringIncludes(
     text,
-    `Effect.map(Effect.sync(() => (() =>
-    "Ada")()), Option.some); }), encode: SchemaGetter.passthrough() })))(text).ast),`,
+    `            return Option.isSome($t0)
+              ? Effect.succeed($t0)
+              : Effect.map(Effect.sync(() => (() => "Ada")()), Option.some);
+          }),
+          encode: SchemaGetter.passthrough(),
+`,
   );
   assertStringIncludes(
     text,
-    `Effect.map(Effect.mapError(Effect.suspend(() => (() =>
-    Schema.decodeUnknownEffect(text)(
-      "x",
-    ))()), ($t0) => $t0.issue), Option.some); }), encode: SchemaGetter.passthrough() })))(text).ast),`,
+    `            return Option.isSome($t0) ? Effect.succeed($t0) : Effect.map(
+              Effect.mapError(
+                Effect.suspend(() =>
+                  (() => Schema.decodeUnknownEffect(text)("x"))()
+                ),
+                ($t0) => $t0.issue,
+              ),
+              Option.some,
+            );
+          }),
+          encode: SchemaGetter.passthrough(),
+`,
   );
   assertStringIncludes(
     text,
-    `Effect.map(Effect.sync(() => (() =>
-    "Ada")()), Option.some); }), encode: SchemaGetter.omit() })))(text).ast),`,
+    `              : Effect.map(Effect.sync(() => (() => "Ada")()), Option.some);
+          }),
+          encode: SchemaGetter.omit(),
+`,
   );
 });
 
 Deno.test("a missing-key default uses the type-key Schema default", () => {
   assertStringIncludes(
     emittedText(SCHEMA_DEFAULTS_SOURCE + SCHEMA_MISSING_KEY),
-    `(text.pipe(Schema.withDecodingDefaultTypeKey(Effect.sync(() => (() =>
-    "Ada")()))).ast),`,
+    `    text.pipe(
+      Schema.withDecodingDefaultTypeKey(Effect.sync(() => (() => "Ada")())),
+    ).ast,
+`,
   );
 });
 
 Deno.test("an encoded-key default uses the key Schema default", () => {
   assertStringIncludes(
     emittedText(SCHEMA_DEFAULTS_SOURCE + SCHEMA_ENCODED_KEY),
-    `(text.pipe(Schema.withDecodingDefaultKey(Effect.sync(() => (() =>
-    "Ada")()))).ast),`,
+    `    text.pipe(
+      Schema.withDecodingDefaultKey(Effect.sync(() => (() => "Ada")())),
+    ).ast,
+`,
   );
 });
 
@@ -2937,7 +2964,10 @@ const value = schemaDefaultKey(text, (): Text => "Ada", { on: "null" })
 
   assertStringIncludes(
     text,
-    "Schema.optionalKey(Schema.NullOr($t1)).pipe(Schema.decodeTo(Schema.toType($t1), { decode: SchemaGetter.transformOptionalEffect",
+    `    Schema.optionalKey(Schema.NullOr($t1)).pipe(
+      Schema.decodeTo(Schema.toType($t1), {
+        decode: SchemaGetter.transformOptionalEffect(($t2) => {
+`,
   );
 });
 
