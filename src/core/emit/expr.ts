@@ -169,6 +169,28 @@ const CALLED_BLOCK_OPEN = "(() => ";
 function calledBlock(statements: readonly Doc[]): Doc {
   return [CALLED_BLOCK_OPEN, braces(statements), ")()"];
 }
+/** An arrow alternate: the line up to the first break of its body, and the body. */
+type ArrowAlternate = { readonly head: Doc; readonly body: Doc };
+/**
+ * The parts of `e` when it is an arrow whose body can move below `=>`, as
+ * `(($t0: Int) => Effect.succeed(` and the body. Undefined for another
+ * expression, or for a body without a head.
+ */
+function arrowAlternate(e: Emitted): ArrowAlternate | undefined {
+  const chain = e.chain;
+  const tail = chain?.tail;
+  if (
+    chain === undefined || e.bodyGroup === undefined ||
+    tail?.kind !== "expr" || tail.body.bracket
+  ) {
+    return undefined;
+  }
+  const body = flush(tail.body);
+  const head = headOf(body);
+  return head === undefined
+    ? undefined
+    : { head: ["(", chain.heads[0].doc, " => ", head], body: body };
+}
 /**
  * The conditional chain `first ? arms[0] : tests[0] ? arms[1] : ... : last`.
  * `deno fmt` prints every `?` and `:` of the chain at one indentation level.
@@ -184,6 +206,7 @@ function conditionalChain(
   tests: readonly LaterTest[],
   arms: readonly Doc[],
   last: Doc,
+  alternate: ArrowAlternate | undefined,
 ): Doc {
   const broken: Doc = [
     first,
@@ -206,7 +229,7 @@ function conditionalChain(
   ];
   const reach = Math.min(tests.length, MAX_JOINED_PAIRS);
   if (reach === 0) {
-    return conditionalPair(first, arms[0], last, broken);
+    return conditionalPair(first, arms[0], last, broken, alternate);
   }
   // `options[k - 1]` is the layout where `tests[k - 1]` joins the first line.
   // The joined line holds the pairs before it, so it is `prefix` and the left
@@ -312,18 +335,23 @@ function firstText(d: Doc): string | undefined {
  * inside the bracket. Else it puts `?` and `:` on lines of their own and `last`
  * breaks. A test with a hard line, an arm that spans lines in each layout,
  * such as a hugged arrow with a block, and a `last` without such a head, always
- * take the lines of their own.
+ * take the lines of their own. For an arrow `alternate`, the test of the lines
+ * of their own measures its body below the arrow, and the head ends at the
+ * first bracket of the body.
  */
 function conditionalPair(
   first: Doc,
   arm: Doc,
   last: Doc,
   apart: Doc,
+  alternate: ArrowAlternate | undefined,
 ): Doc {
-  const head = headOf(last);
   // The group sees no hard line inside an `alt`, so an arm that spans lines
   // in each layout forces it to break.
   const spans = spansLines(arm);
+  // `deno fmt` keeps the line up to the body of an arrow alternate together
+  // only when the body does not fit below the arrow of the separate lines.
+  const head = alternate?.head ?? headOf(last);
   if (
     head === undefined || hasHardLine(first) || spans || hasHardLine(head)
   ) {
@@ -331,11 +359,14 @@ function conditionalPair(
   }
   const together: Doc = [first, " ? ", arm, " : ", last];
   const joined = ifFits([first, " ? ", arm, " : ", head], together, apart);
+  const below = alternate === undefined
+    ? indent([through, ": ", last, ";"])
+    : indent(indent([through, alternate.body, ");"]));
   // A fit test passes at the first hard line, so it cannot tell that a
-  // `last` that spans lines does not fit on a line of its own.
-  const decision = spansLines(last)
+  // part that spans lines does not fit on a line of its own.
+  const decision = spansLines(alternate?.body ?? last)
     ? joined
-    : ifFits(indent([through, ": ", last, ";"]), apart, joined);
+    : ifFits(below, apart, joined);
   return group(ifBreak(decision, together), undefined, undefined);
 }
 function isComparisonOperator(operator: string): boolean {
@@ -373,16 +404,23 @@ function laterTest(test: Emitted, open: Doc): LaterTest {
     lead: head,
   };
 }
-function condDoc(chain: CondChain, tail: number): Doc {
+function condDoc(
+  chain: CondChain,
+  tail: number,
+  alternate: ArrowAlternate | undefined,
+): Doc {
   const ends = chain.nested.map(spanEnds);
   const tests = chain.tests.slice(1).map((test, i) =>
     laterTest(test, ends[i].open)
   );
   const closes = ends.map((e) => e.close).reverse();
-  return conditionalChain(testDoc(chain.tests[0], tail), tests, chain.arms, [
-    chain.last,
-    ...closes,
-  ]);
+  return conditionalChain(
+    testDoc(chain.tests[0], tail),
+    tests,
+    chain.arms,
+    [chain.last, ...closes],
+    alternate,
+  );
 }
 // ------------------------------------------------------------------ binary runs
 /** `d` with `levels` more indentation levels for its lines after the first. */
@@ -1621,13 +1659,14 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           : [rest.self, ...rest.nested],
         self: undefined,
       };
+    const alternate = arrowAlternate(otherwise);
     const brace = { brace: leadingBrace(condition, PREC.or), condChain: chain };
     if (condition.run === undefined) {
-      return emitted(condDoc(chain, 2), PREC.conditional, brace);
+      return emitted(condDoc(chain, 2, alternate), PREC.conditional, brace);
     }
-    return emitted(condDoc(chain, 2), PREC.conditional, {
+    return emitted(condDoc(chain, 2, alternate), PREC.conditional, {
       ...brace,
-      flush: condDoc(chain, isComparison(condition.run) ? 2 : 1),
+      flush: condDoc(chain, isComparison(condition.run) ? 2 : 1, alternate),
     });
   }
   function exprEmitterClosure(
@@ -2203,6 +2242,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       pairs.slice(1).map((pair) => pair.test),
       pairs.map((pair) => pair.arm),
       last,
+      undefined,
     );
     // When the body of the selector moves down, `deno fmt` also indents the
     // arguments of the call by one more level.

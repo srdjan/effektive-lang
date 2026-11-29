@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript keeps a conditional whose alternate is a parenthesized arrow on one line up to the arrow, as `deno fmt` does, as in `ttt ? g : (($t0: Int) =>` with the body below it. This occurs when the body does not fit below the arrow of the separate lines and the line through the head of the body fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
 - The emitted TypeScript keeps a conditional whose alternate calls an arrow with a block on one line up to the `{`, as `deno fmt` does, as in `ttt ? [] : (() => {`, when that line fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
 - The emitted TypeScript puts `?` and `:` of a conditional on lines of their own when the consequent spans lines, as `deno fmt` does, as in a consequent `Option.some<...>((x: Int) =>` with a block body. Before, the conditional stayed on one line, and `deno fmt` changed it.
 - The emitted TypeScript moves the type of a module constant below its colon when the type does not fit beside it, as `deno fmt` does, as in `export const <long name>:\n  Schema.Codec<Text, Text, never, never> = Schema.toType(Text);`. A short value that does not fit moves below its `=`. Before, the type broke at its brackets, and `deno fmt` changed it.

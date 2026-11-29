@@ -4144,6 +4144,24 @@ Deno.test("a constant type whose opening bracket fits beside its colon breaks at
   );
 });
 
+Deno.test("a conditional whose alternate is an arrow keeps the line up to the arrow together when the body does not fit below it like deno fmt (F51)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttt: Bool, ggggggggggg: (a: Int) => Int, aaaaaaaaaaa: Int): (a: Int) => Int =>\n  if (ttttttttttt) { ggggggggggg } else { (x: Int): Int => x + aaaaaaaaaaa + aaaaaaaaaaa }\n",
+    ),
+    "  ttttttttttt ? ggggggggggg : (($t0: Int) =>\n    Effect.succeed(\n      ((x: Int) => $int($int(x + aaaaaaaaaaa) + aaaaaaaaaaa))($t0),\n    ));\n",
+  );
+});
+
+Deno.test("a conditional whose alternate is an arrow puts ? and : on lines of their own when the body fits below the arrow (F51)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttt: Bool, ggggggg: (a: Int) => Int, aaaaaaa: Int): (a: Int) => Int =>\n  if (ttttttt) { ggggggg } else { (x: Int): Int => x + aaaaaaa + aaaaaaa }\n",
+    ),
+    "  ttttttt\n    ? ggggggg\n    : (($t0: Int) =>\n      Effect.succeed(((x: Int) => $int($int(x + aaaaaaa) + aaaaaaa))($t0)));\n",
+  );
+});
+
 Deno.test("a conditional whose alternate calls an arrow with a block keeps the line up to the brace together like deno fmt (F52)", () => {
   assertStringIncludes(
     oneModule(
