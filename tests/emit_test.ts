@@ -3810,3 +3810,48 @@ export const tree: Schema<Tree, WireTree> = schemaRecursive((self: Schema<Tree, 
 `,
   );
 });
+
+Deno.test("a failure union that does not fit in broken type arguments takes one line for each member like deno fmt (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Cccccccccccccccccccccccc = { code: Int }\nerror Dddddddddddddddddddddddd = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc | Dddddddddddddddddddddddd => { sleep(1ms)\n  a }\n",
+    ),
+    "export const pick = (a: Int): Effect.Effect<\n  Int,\n  | Aaaaaaaaaaaaaaaaaaaaaaaa\n  | Bbbbbbbbbbbbbbbbbbbbbbbbb\n  | Cccccccccccccccccccccccc\n  | Dddddddddddddddddddddddd\n> =>\n",
+  );
+});
+
+Deno.test("a failure union that fits its line in broken type arguments stays on one line (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb => { sleep(1ms)\n  a }\n",
+    ),
+    "export const pick = (a: Int): Effect.Effect<\n  Int,\n  Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb\n> =>\n",
+  );
+});
+
+Deno.test("a failure union whose line and comma end at column 80 stays on one line (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nservice Clk { now(): Int }\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Cccccccccccccccccccccc = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccc with Clk.now => Clk.now()\n",
+    ),
+    "  Int,\n  Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccc,\n  Clk\n",
+  );
+});
+
+Deno.test("a failure union whose line and comma end at column 81 takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nservice Clk { now(): Int }\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Ccccccccccccccccccccccc = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Ccccccccccccccccccccccc with Clk.now => Clk.now()\n",
+    ),
+    "  Int,\n  | Aaaaaaaaaaaaaaaaaaaaaaaa\n  | Bbbbbbbbbbbbbbbbbbbbbbbbb\n  | Ccccccccccccccccccccccc,\n  Clk\n",
+  );
+});
+
+Deno.test("a single requirement that does not fit in broken type arguments has no leading bar (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nservice Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss { op(): Int }\nexport const pick = (a: Int): Int with Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.op => Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.op()\n",
+    ),
+    "export const pick = (a: Int): Effect.Effect<\n  Int,\n  never,\n  Ssss",
+  );
+});

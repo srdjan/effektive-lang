@@ -137,6 +137,21 @@ export function bracketsBreak(type: Type): BracketsBreak {
 function unionDoc(members: readonly Doc[]): Doc {
   return join(" | ", members);
 }
+/**
+ * A union that is a type argument. It stays on one line when it fits. Else
+ * each member takes a line after a leading bar, at the indentation of the
+ * argument, as `deno fmt` prints it. One member is no union and has no bar.
+ */
+function argumentUnion(members: readonly Doc[]): Doc {
+  if (members.length === 1) {
+    return members[0];
+  }
+  return group(
+    [ifBreak("| ", undefined), join([line, "| "], members)],
+    undefined,
+    undefined,
+  );
+}
 function failureUnion(
   scope: EmitNames,
   failures: readonly ErrorId[],
@@ -144,7 +159,7 @@ function failureUnion(
   if (failures.length === 0) {
     return undefined;
   }
-  return unionDoc(failures.map((id) => scope.nameOf(id)));
+  return argumentUnion(failures.map((id) => scope.nameOf(id)));
 }
 export function requirementUnion(
   scope: EmitNames,
@@ -155,7 +170,7 @@ export function requirementUnion(
   if (capabilities.includes(SCOPE_CAPABILITY)) {
     names[names.length] = `${scope.effect("Scope")}.Scope`;
   }
-  return names.length === 0 ? undefined : unionDoc(names);
+  return names.length === 0 ? undefined : argumentUnion(names);
 }
 /** The failure and requirement type arguments of an effect set, `never` when empty. */
 export function channelTypeArguments(
@@ -445,7 +460,7 @@ export function typeDoc(
       `${scope.effect("Layer")}.Layer`,
       deferredArguments(
         scope,
-        [unionDoc(services)],
+        [argumentUnion(services)],
         type.acquisition.effects,
       ),
     ];
