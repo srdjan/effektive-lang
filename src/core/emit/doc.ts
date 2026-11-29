@@ -33,6 +33,8 @@ export type Doc = string | readonly Doc[] | {
 } | {
   readonly k: "indent";
   readonly d: Doc;
+  /** Set on the indentation of an arrow body that can sit below its arrow. */
+  readonly arrow?: ArrowBody | undefined;
 } | {
   readonly k: "ifbreak";
   readonly broken: Doc;
@@ -47,6 +49,8 @@ export type Doc = string | readonly Doc[] | {
   readonly probe: Doc;
   readonly whenFits: Doc;
   readonly otherwise: Doc;
+  /** True when the probe gets the room of `ifFitsPastBodies`. */
+  readonly past: boolean;
 } | {
   readonly k: "span";
   readonly span: Span;
@@ -141,6 +145,16 @@ export function marked(data: HostAssertionData, d: Doc): Doc {
 export function indent(d: Doc): Doc {
   return { k: "indent", d: d };
 }
+/**
+ * An arrow body that is a conditional clears the count of `ifFitsPastBodies`.
+ * Each other arrow body adds one. A body that stays beside its arrow adds one
+ * too. No test or sweep has an `ifFitsPastBodies` in such a body.
+ */
+export type ArrowBody = "conditional" | "other";
+/** The indentation of an arrow body that can sit below its arrow. */
+export function arrowBody(d: Doc, kind: ArrowBody): Doc {
+  return { k: "indent", d: d, arrow: kind };
+}
 export function ifBreak(broken: Doc, requestedFlat: Doc | undefined): Doc {
   const flat = requestedFlat ?? "";
   return { k: "ifbreak", broken: broken, flat: flat };
@@ -166,6 +180,25 @@ export function ifFits(probe: Doc, whenFits: Doc, otherwise: Doc): Doc {
     probe: probe,
     whenFits: whenFits,
     otherwise: otherwise,
+    past: false,
+  };
+}
+/**
+ * `ifFits` with two more columns for each `arrowBody` around the node, back to
+ * the nearest conditional body. `deno fmt` measures the head of an arrow
+ * alternate beside a conditional test this way (F66).
+ */
+export function ifFitsPastBodies(
+  probe: Doc,
+  whenFits: Doc,
+  otherwise: Doc,
+): Doc {
+  return {
+    k: "iffits",
+    probe: probe,
+    whenFits: whenFits,
+    otherwise: otherwise,
+    past: true,
   };
 }
 export type IndentLevel = number;
@@ -429,14 +462,21 @@ type Cmd = {
   readonly indent: number;
   readonly mode: Mode;
   readonly doc: Doc;
+  /** The count of `arrowBody` levels for `ifFitsPastBodies`. */
+  readonly bodies: number;
 };
 /** A command for `doc` at the indentation and in the mode of `cmd`. */
 function child(cmd: Cmd, doc: Doc): Cmd {
-  return { indent: cmd.indent, mode: cmd.mode, doc: doc };
+  return { indent: cmd.indent, mode: cmd.mode, doc: doc, bodies: cmd.bodies };
 }
 /** A command for `doc` at the indentation of `cmd`, in `mode`. */
 function childIn(cmd: Cmd, mode: Mode, doc: Doc): Cmd {
-  return { indent: cmd.indent, mode: mode, doc: doc };
+  return { indent: cmd.indent, mode: mode, doc: doc, bodies: cmd.bodies };
+}
+/** The count of `arrowBody` levels inside an indentation of `kind`. */
+function bodiesIn(bodies: number, kind: ArrowBody | undefined): number {
+  if (kind === undefined) return bodies;
+  return kind === "other" ? bodies + 1 : 0;
 }
 function isText(doc: Doc): doc is string {
   return typeof doc === "string";
@@ -585,7 +625,7 @@ export function render(
   let remeasure = false;
   /** The output offsets at which the open ends of fill spans were printed. */
   let openSpans = emptyMap<GroupId, number>();
-  const stack: Cmd[] = [{ indent: 0, mode: "break", doc: doc }];
+  const stack: Cmd[] = [{ indent: 0, mode: "break", doc: doc, bodies: 0 }];
   function fits(next: Cmd, rest: readonly Cmd[], room: number): boolean {
     const cmds: Cmd[] = [next];
     let left = room;
@@ -624,6 +664,7 @@ export function render(
               indent: cmd.indent + INDENT_WIDTH,
               mode: cmd.mode,
               doc: d.d,
+              bodies: cmd.bodies,
             };
             continue;
           }
@@ -639,6 +680,7 @@ export function render(
                   : cmd.indent + INDENT_WIDTH * d.tail,
                 mode: cmd.mode,
                 doc: d.parts[i],
+                bodies: cmd.bodies,
               };
             }
             continue;
@@ -770,6 +812,7 @@ export function render(
         indent: cmd.indent + INDENT_WIDTH,
         mode: cmd.mode,
         doc: d.d,
+        bodies: bodiesIn(cmd.bodies, d.arrow),
       };
       continue;
     }
@@ -805,10 +848,16 @@ export function render(
         indent: deeper,
         mode: "flat",
         doc: [separator, content],
+        bodies: cmd.bodies,
       };
       const hanging = d.fill.hang && lineIndent > d.start;
       const forced = hanging && (d.broke || !fits(
-        { indent: deeper, mode: "flat", doc: parts.slice(d.i) },
+        {
+          indent: deeper,
+          mode: "flat",
+          doc: parts.slice(d.i),
+          bodies: cmd.bodies,
+        },
         stack,
         width - column,
       ));
@@ -825,11 +874,13 @@ export function render(
         indent: deeper,
         mode: "break",
         doc: group(content, undefined, undefined),
+        bodies: cmd.bodies,
       };
       stack[stack.length] = {
         indent: deeper,
         mode: onLine ? "flat" : "break",
         doc: separator,
+        bodies: cmd.bodies,
       };
       continue;
     }
@@ -853,12 +904,13 @@ export function render(
       continue;
     }
     if (d.k === "iffits") {
+      const past = d.past ? INDENT_WIDTH * cmd.bodies : 0;
       stack[stack.length] = child(
         cmd,
         fits(
             childIn(cmd, "flat", d.probe),
             [],
-            width - column,
+            width - column + past,
           )
           ? d.whenFits
           : d.otherwise,

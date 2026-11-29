@@ -33,6 +33,7 @@ import {
 import { defectMessage } from "./helper_declarations.ts";
 import {
   alt,
+  arrowBody,
   assignment,
   braces,
   bracketed,
@@ -45,6 +46,7 @@ import {
   ifBreak,
   ifBroke,
   ifFits,
+  ifFitsPastBodies,
   indent,
   join,
   line,
@@ -193,12 +195,13 @@ type ArrowAlternate = {
  * The parts of `e` when it is an arrow whose body can move below `=>`, as
  * `(($t0: Int) => Effect.succeed(` and the body. A call that prints such an
  * arrow in place, as `Option.some(($t0: Int) => Effect.succeed(`, has the
- * parts of the arrow. Undefined for another expression, or for a body
- * without a head.
+ * parts of the arrow. The head of a call in parentheses starts with the
+ * parenthesis, as `(yield* g(`. Undefined for another expression, or for a
+ * body without a head.
  */
 function arrowAlternate(e: Emitted): ArrowAlternate | undefined {
   const parts = e.chain === undefined ? huggedArrow(e.doc) : arrowParts(e);
-  const open = e.chain === undefined ? headOf(e.doc) : "(";
+  const open = e.chain === undefined ? headOf(at(e, PREC.conditional)) : "(";
   const head = parts === undefined ? undefined : headOf(parts.body);
   return parts === undefined || open === undefined || head === undefined
     ? undefined
@@ -339,13 +342,16 @@ function conditionalPair(
   const multiline = spansLines(alternate?.body ?? last);
   // When the arrow body does not fit below the arrow, `deno fmt` keeps the
   // head on the line of the test and breaks the first bracket of the body.
-  // The `alt` keeps that forced bracket from breaking the group.
+  // The `alt` keeps that forced bracket from breaking the group. The head of
+  // an arrow alternate gets two more columns for each arrow body below its
+  // arrow (F66).
+  const headFits = alternate === undefined ? ifFits : ifFitsPastBodies;
   const opened = alternate === undefined ? last : replaced(
     last,
     alternate.body,
     openedHead(alternate.body),
   );
-  const beside = ifFits(
+  const beside = headFits(
     [first, " ? ", arm, " : ", head],
     alt([[first, " ? ", arm, " : ", opened]]),
     apart,
@@ -899,10 +905,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     // `deno fmt` moves a body that spans lines below the arrow, also when its
     // first line fits beside the arrow (F48).
     const doc = flush(body);
+    const kind = body.condChain === undefined ? "other" : "conditional";
     return [
       parameters,
       " =>",
-      group(indent([line, doc]), spansLines(doc), bodyGroup),
+      group(arrowBody([line, doc], kind), spansLines(doc), bodyGroup),
     ];
   }
   function exprEmitterArrowBlock(

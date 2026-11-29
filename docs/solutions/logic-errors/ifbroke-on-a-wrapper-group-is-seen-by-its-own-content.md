@@ -108,7 +108,7 @@ In both modes, an inner group with a requested break goes to break mode
 (`:744`).
 
 With the `alt`, the f51/s sweep gave 0 changes. The c41 grid went from 88 to
-38 changes (the 38 are the open finding F66), the F50 sweep from 1 to 0,
+38 changes (the 38 are finding F66, fixed later), the F50 sweep from 1 to 0,
 grid2 (5040 cases) from 80 to 0, and grid4 (90 cases) from 13 to 0.
 `deno task check` exited 0.
 

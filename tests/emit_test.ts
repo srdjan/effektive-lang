@@ -5212,6 +5212,51 @@ Deno.test("a conditional with an arrow alternate stays on one line when it fits 
   );
 });
 
+Deno.test("a conditional keeps the head of an arrow alternate on its line two columns past the page for each arrow body below its arrow like deno fmt (F66)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttt: Bool, g: (f: (x: Int) => Int) => Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (tttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
+    ),
+    "    return tttttttttttttttttttttttttt ? [] : (yield* g((x: Int) =>\n      Effect.succeed(\n        $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n      )\n    ));\n",
+  );
+});
+
+Deno.test("a conditional measures the parenthesis of a call alternate in the head of its arrow like deno fmt (F66)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttt: Bool, g: (f: (x: Int) => Int) => Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
+    ),
+    "    return ttttttttttttttttttttttttttt\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed(\n          $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n        )\n      ));\n",
+  );
+});
+
+Deno.test("a conditional that is the body of an arrow measures the head of an arrow alternate on the page like deno fmt (F66)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\ntype F = (a: Int) => Int\nexport const one = (tttttttttttttttttttttttttttttttttttttttt: Bool, ggg: F, aaaaaaaaaaaaaaa: Int, bbbbbbbbbb: Int): F =>\n  if (tttttttttttttttttttttttttttttttttttttttt) { ggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbb }\n",
+    ),
+    "): F =>\n  tttttttttttttttttttttttttttttttttttttttt\n    ? ggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) => $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbb))($t0),\n      ));\n",
+  );
+});
+
+Deno.test("a conditional inside arrow bodies measures the head of a call alternate without an arrow on the page like deno fmt (F66)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) => Option<Int>) => Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int =>\n  h((y: Int): Option<Int> => if (ttttttttttttttttttttttttttttttttttttttt) { None } else { Some(y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n",
+    ),
+    "    Effect.succeed(\n      ttttttttttttttttttttttttttttttttttttttt\n        ? Option.none()\n        : Option.some<Int>(\n          $int(\n            y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n    )\n",
+  );
+});
+
+Deno.test("a conditional inside the arrow body of an arrow body keeps the head of an arrow alternate on its line like deno fmt (F66)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\ntype F = (a: Int) => Int\nexport const one = (tttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) => F) => Int, ggg: F, aaaaaaaaaaaaaaa: Int, bbbbbbbbbb: Int): Int =>\n  h((y: Int): F => if (tttttttttttttttttttttttttttttttttttt) { ggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbb + y })\n",
+    ),
+    "      tttttttttttttttttttttttttttttttttttt ? ggg : (($t0: Int) =>\n        Effect.succeed(\n          ((x: Int) => $int($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbb) + y))(\n            $t0,\n          ),\n        )),\n",
+  );
+});
+
 Deno.test("a call of two arguments puts each argument on a line of its own when the head of a body with a block does not fit beside the call like deno fmt (F38)", () => {
   assertStringIncludes(
     oneModule(
