@@ -536,6 +536,8 @@ function expectedFunction(one: FunctionCase, variant: Variant): boolean {
   const parameters = one.target.every((parameter, index) =>
     fitsKind(parameter.kind, one.arrow[index].kind)
   );
+  // A local arrow cannot declare a borrow parameter (F3).
+  if (local && one.arrow.some((parameter) => parameter.borrow)) return false;
   const first = one.arrow[0].kind;
   const body = !one.useFirst ||
     ((first === "I" || (!local && first === "K")) && fitsKind("I", one.result));
@@ -577,16 +579,23 @@ function functionProgram(
 const FUNCTION_CASES_PER_SEED = 12;
 type Variant = "inline" | "alias" | "chain" | "local" | "bare";
 
-function variantsOf(one: FunctionCase): readonly Variant[] {
-  const borrowed = [...one.target, ...one.arrow].some((p) => p.borrow);
-  return borrowed
-    ? ["inline", "alias", "chain"]
-    : ["inline", "alias", "chain", "local", "bare"];
-}
+const VARIANTS: readonly Variant[] = [
+  "inline",
+  "alias",
+  "chain",
+  "local",
+  "bare",
+];
 
 Deno.test("a binding accepts an arrow exactly when its function type is assignable, inline or through aliases", () => {
   const failures: string[] = [];
-  const counts = { accepted: 0, rejected: 0, borrowed: 0, written: 0 };
+  const counts = {
+    accepted: 0,
+    rejected: 0,
+    borrowed: 0,
+    localBorrow: 0,
+    written: 0,
+  };
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
     const cases = Array.from(
@@ -595,7 +604,7 @@ Deno.test("a binding accepts an arrow exactly when its function type is assignab
     );
     const files: Record<string, string> = { ...HOST_FILES };
     cases.forEach((one, step) => {
-      for (const variant of variantsOf(one)) {
+      for (const variant of VARIANTS) {
         files[`${variant}${step}`] = functionProgram(one, variant);
       }
     });
@@ -606,8 +615,9 @@ Deno.test("a binding accepts an arrow exactly when its function type is assignab
       if (expected) counts.accepted++;
       else counts.rejected++;
       if (one.target.some((parameter) => parameter.borrow)) counts.borrowed++;
+      if (one.arrow.some((parameter) => parameter.borrow)) counts.localBorrow++;
       if (one.useFirst && one.arrow[0].kind !== "I") counts.written++;
-      for (const variant of variantsOf(one)) {
+      for (const variant of VARIANTS) {
         const name = `${variant}${step}`;
         const expected = expectedFunction(one, variant);
         if (accepted(built, name) !== expected) {
@@ -628,6 +638,7 @@ Deno.test("a binding accepts an arrow exactly when its function type is assignab
     accepted: 18,
     rejected: 78,
     borrowed: 28,
+    localBorrow: 15,
     written: 21,
   });
 });

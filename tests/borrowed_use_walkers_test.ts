@@ -266,3 +266,38 @@ export const run = (): Text with Files.open | Files.read | Files.close =>
   );
   assertValidProject(checked.value);
 });
+
+function localBorrowDiagnostics(main: string): string[] {
+  const files = {
+    "effektive.json": JSON.stringify({
+      host: { h: { interface: "./h.effi", module: "./h.ts" } },
+    }),
+    "h.effi": "export opaque type Handle\n",
+    "main.eff": `import { Handle } from "host:h"\ntype Int = int\n${main}`,
+  };
+  const checked = checkProject(memoryHost(files), "", ["main.eff"]);
+  assert(checked.ok, JSON.stringify(checked));
+  return checked.value.diagnostics.map((d) => `${d.code} ${d.message}`);
+}
+
+Deno.test("F3: a local arrow with a typed binding cannot declare a borrow parameter", () => {
+  assertEquals(
+    localBorrowDiagnostics(`
+type Fn = (borrow p: Handle) => Int
+export const run = (n: Int): Int => {
+  const f: Fn = (borrow p: Handle): Int => n
+  n
+}
+`),
+    ["type-mismatch/010 a local function cannot declare a borrow parameter"],
+  );
+});
+
+Deno.test("F3: a callback arrow cannot declare a borrow parameter", () => {
+  assertEquals(
+    localBorrowDiagnostics(`
+export const run = (ns: Int[]): Int[] => map(ns, (borrow n: Int): Int => n)
+`),
+    ["type-mismatch/010 a local function cannot declare a borrow parameter"],
+  );
+});

@@ -24,6 +24,7 @@ import {
   arrowBody,
   type BinaryOperator,
   functionParts,
+  hasModifier,
   initOf,
   isArithmeticOperator,
   isDurationLiteral,
@@ -2497,9 +2498,18 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       readonly type: TypeRef;
       readonly inferred: boolean;
     }[] = [];
+    let borrowed = false;
     for (const parameter of params.entries()) {
       const i = parameter[0];
       const param = parameter[1];
+      if (hasModifier(tree, param, "borrow")) {
+        checker = report(
+          "type-mismatch/010",
+          "a local function cannot declare a borrow parameter",
+          param,
+        );
+        borrowed = true;
+      }
       const parameterParts = paramParts(tree, param);
       const nameNode = parameterParts.name;
       const typeNode = parameterParts.type;
@@ -2568,7 +2578,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       context?.result,
     );
     refinements = refinements.restore(refinementScope);
-    return result;
+    return borrowed ? finish(node, table.error, PURE_EFFECTS) : result;
   }
 
   function implicitArrow(
