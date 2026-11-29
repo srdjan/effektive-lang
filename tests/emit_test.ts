@@ -4057,3 +4057,12 @@ Deno.test("a conditional with a record alternate keeps the test and the opening 
     "  ttt ? r : {\n    k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    j: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  };\n",
   );
 });
+
+Deno.test("an object argument with a property that spans lines puts each property on a line of its own like deno fmt (F41)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport error Bad = { kind: Int }\nconst risky = (n: Int): Int fails Bad => if (n > 0) { n } else { fail(Bad({ kind: n })) }\nexport const run = (n: Int): Int fails Bad =>\n  try { risky(n) } catch { Bad(error) => if (error.kind === 1) { 0 } else { fail(error) } }\n",
+    ),
+    '  }).pipe(\n    Effect.catchTags({\n      "m#Bad": (error) =>\n        Effect.gen(function* () {\n          return error.kind === 1 ? 0 : (yield* Effect.fail(error));\n        }),\n    }),\n  );\n',
+  );
+});

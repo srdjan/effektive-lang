@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript puts each property of an object on a line of its own when one property spans lines, as `deno fmt` does, as in `Effect.catchTags({` with each handler below it. Before, the first property stayed on the line of the `{`, and `deno fmt` changed it.
 - The emitted TypeScript keeps a conditional on one line when only its alternate breaks, as `deno fmt` does, as in `return done ? Option.none() : Option.some<Pair>([`. When the alternate fits on its own line, or the text up to its opening bracket does not fit, `?` and `:` go on lines of their own. Before, the conditional always broke before `?`, and `deno fmt` changed it.
 - The emitted TypeScript moves a long union type below its `=`, `:`, or `=>` as `deno fmt` does, with one `| member` on each line, two columns deeper. This covers a type alias, its encoded mirror, a record field, a parameter, and a function result. A union result of `Effect.Effect<` gets one member on each line in the type arguments. Before, the union stayed beside its label and broke inside a member, and `deno fmt` changed it.
 - The emitted TypeScript puts each member of a long failure, requirement, or `Layer.Layer` services union on a line of its own after a leading `|`, as `deno fmt` does, when the type arguments of `Effect.Effect<` break. A union that fits on its line stays flat. Before, the union stayed on one line past 80 columns, and `deno fmt` changed it.

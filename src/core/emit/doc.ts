@@ -232,6 +232,8 @@ export function bracketed(
     return open + close;
   }
   const edge = padded ? line : soft;
+  // `deno fmt` puts each property of an object on a line of its own when one
+  // property spans lines. An array keeps a hugged element on its line.
   return group(
     [
       open,
@@ -240,7 +242,7 @@ export function bracketed(
       edge,
       close,
     ],
-    undefined,
+    padded && items.some(spansLines),
     undefined,
   );
 }
