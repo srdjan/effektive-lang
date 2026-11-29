@@ -95,6 +95,37 @@ function fieldTypeDoc(scope: EmitNames, type: Type): Doc {
   }
   return typeDoc(scope, type, undefined);
 }
+/**
+ * A result type that is not a function. An array or option breaks its brackets
+ * when it does not fit. After parameters, it breaks only when the parameter
+ * list breaks first. A lookahead measures the last option of an `alt`, so the
+ * parameter list measures the closed brackets.
+ */
+function resultValueTypeDoc(
+  scope: EmitNames,
+  type: Type,
+  afterParameters: boolean,
+): Doc {
+  if (!afterParameters) {
+    return fieldTypeDoc(scope, type);
+  }
+  if (
+    (type.kind !== "array" && type.kind !== "option") ||
+    type.element.kind === "record"
+  ) {
+    return typeDoc(scope, type, undefined);
+  }
+  const name = type.kind === "array"
+    ? "ReadonlyArray"
+    : `${scope.effect("Option")}.Option`;
+  const beside: Doc = ["<", typeDoc(scope, type.element, undefined), ">"];
+  const broken = group(
+    ["<", indent([soft, fieldTypeDoc(scope, type.element)]), soft, ">"],
+    true,
+    undefined,
+  );
+  return [name, alt([beside, broken, beside])];
+}
 export type BracketsBreak = boolean;
 /** True when the printed type can break the brackets of a one-argument type. */
 export function bracketsBreak(type: Type): BracketsBreak {
@@ -217,7 +248,7 @@ export function resultTypeDoc(
       type.result,
       arrowBreaks && type.parameters.length === 0,
     )
-    : typeDoc(scope, type.result, undefined);
+    : resultValueTypeDoc(scope, type.result, type.parameters.length > 0);
   return type.execution === "effect"
     ? effectTypeDoc(scope, result, type.effects)
     : result;

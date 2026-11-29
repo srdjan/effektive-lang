@@ -1196,6 +1196,33 @@ Deno.test("a function type with no parameters keeps its arrow and breaks the par
   );
 });
 
+Deno.test("a function result type that does not fit after its broken parameters breaks its type argument like deno fmt (F33)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nerror Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee = { code: Int }\nexport const pick = (a: Int, b: Int): Option<Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee> => None\n",
+    ),
+    "export const pick = (\n  a: Int,\n  b: Int,\n): Option.Option<\n  Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n> => Option.none();\n",
+  );
+});
+
+Deno.test("a function result type without parameters breaks its type argument beside the equals sign like deno fmt (F33)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nerror Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee = { code: Int }\nexport const pick = (): Option<Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee> => None\n",
+    ),
+    "export const pick = (): Option.Option<\n  Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n> => Option.none();\n",
+  );
+});
+
+Deno.test("an option inside an effect result type breaks its type argument when it does not fit like deno fmt (F33)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nerror Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee = { code: Int }\nexport const pick = (a: Int, b: Int): Option<Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee> => { sleep(1ms)\n  None }\n",
+    ),
+    "export const pick = (a: Int, b: Int): Effect.Effect<\n  Option.Option<\n    Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n  >\n> =>\n  Effect.gen(function* () {\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",
