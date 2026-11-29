@@ -23,7 +23,7 @@ function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {
   return projects;
 }
 
-Deno.test("deno fmt keeps the emitted fixture modules, except the open findings F34 to F44", async () => {
+Deno.test("deno fmt keeps the emitted fixture modules, except the open findings of BP2-35", async () => {
   await withTemporary(async (dir) => {
     const emitted = new Map<string, string>();
     for (const [root, files] of fixtureProjects()) {
@@ -45,7 +45,7 @@ Deno.test("deno fmt keeps the emitted fixture modules, except the open findings 
       .map(([path]) => path)
       .sort();
     assertEquals(emitted.size, 88);
-    // Each fix of a finding in F34 to F44 removes its modules from this list.
+    // Each fix of a finding of BP2-35 removes its modules from this list.
     assertEquals(changed, [
       "applications/order-lifecycle/contracts.ts",
       "applications/portable-publisher/feature.ts",
@@ -56,17 +56,14 @@ Deno.test("deno fmt keeps the emitted fixture modules, except the open findings 
       "axiomatic-hexagonal/quote.ts",
       "emit/contextual-options.ts",
       "emit/lift-containers/main.ts",
-      "emit/schema-composition.ts",
       "emit/schema-constructor-fields.ts",
       "emit/schema-constructor-metadata.ts",
       "emit/schema-constructor-optional.ts",
       "emit/schema-constructor-order.ts",
       "emit/schema-constructor-recursive.ts",
-      "emit/schema-constructor.ts",
       "emit/schema-default-encoding.ts",
       "emit/schema-effectful-optional.ts",
       "emit/schema-encoded-default.ts",
-      "emit/schema-general-union.ts",
       "emit/schema-null-default.ts",
       "emit/schema-nullable-optional.ts",
       "emit/schema-optional-transform.ts",

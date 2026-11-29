@@ -1,11 +1,29 @@
 // Emission of the Schema builtins: Schema operations, make, decode, and encode.
 import type { Expr, Type } from "../../ir.ts";
 import { SCHEMA_ERROR_ID, SCHEMA_ISSUE_ID } from "../../ir.ts";
-import { callWith, type Doc, member } from "../doc.ts";
+import {
+  alt,
+  assignment,
+  braces,
+  bracketed,
+  callWith,
+  type Doc,
+  group,
+  type GroupId,
+  hard,
+  ifBreak,
+  ifFits,
+  indent,
+  line,
+  member,
+  soft,
+  through,
+} from "../doc.ts";
 import {
   at,
   callArguments,
   type Emitted,
+  emitted,
   free,
   type Kid,
   plainEmitted,
@@ -265,26 +283,31 @@ export function schemaStructural(
     const self = c.scope.temp();
     const callback = c.pure(args[0], undefined);
     const type = typeDoc(c.scope, e.type, undefined);
+    // `deno fmt` hugs the arrow of `suspend`, and moves its body and the `)` down together.
+    const bodyGroup: GroupId = {};
+    const suspended = callArguments([
+      emitted(
+        ["() =>", group(indent([line, body]), false, bodyGroup)],
+        PREC.member,
+        { huggable: true, bodyGroup: bodyGroup },
+      ),
+    ]);
     return plainEmitted([
-      "(() => { let ",
-      body,
-      ": ",
-      type,
-      "; const ",
-      self,
-      ": ",
-      type,
-      ` = ${schema}.suspend(() => `,
-      body,
-      "); ",
-      body,
-      " = ",
-      at(callback, PREC.member),
-      "(",
-      self,
-      "); return ",
-      self,
-      "; })()",
+      "(() => ",
+      braces([
+        ["let ", body, ": ", type, ";"],
+        [
+          assignment(
+            ["const ", self, ": ", type],
+            member(schema, "suspend", suspended),
+            undefined,
+          ),
+          ";",
+        ],
+        [recursiveAssignment(body, callback, self), ";"],
+        ["return ", self, ";"],
+      ]),
+      ")()",
     ]);
   }
   if (e.op === "transform") {
@@ -305,18 +328,23 @@ export function schemaStructural(
       option: option,
       issue: issue,
     };
-    return withSchemaView(plainEmitted([
+    const conversions = bracketed("{", "}", [
+      ["decode: ", schemaConversion(decode, args, 2, names)],
+      ["encode: ", schemaConversion(encode, args, 3, names)],
+    ], true);
+    const transformed = [
+      `${transformation}.transformEffect`,
+      callArguments([emitted(conversions, PREC.member, { huggable: true })]),
+    ];
+    const decodeTo = [
+      `${schema}.decodeTo`,
+      callArguments([target, plainEmitted(transformed)]),
+    ];
+    return withSchemaView(plainEmitted(member(
       at(source, PREC.member),
-      ".pipe(",
-      `${schema}.decodeTo(`,
-      free(target),
-      ", ",
-      `${transformation}.transformEffect({ decode: `,
-      schemaConversion(decode, args, 2, names),
-      ", encode: ",
-      schemaConversion(encode, args, 3, names),
-      " })))",
-    ]));
+      "pipe",
+      callArguments([plainEmitted(decodeTo)]),
+    )));
   }
   const missing: never = e.op;
   return internal(`unhandled Schema operation ${missing}`);
@@ -389,6 +417,101 @@ type ConversionNames = {
   readonly option: string;
   readonly issue: string;
 };
+/**
+ * `body = (callback)(self)`. When the callback is an arrow with an expression
+ * body that does not fit beside the `=`, whose head fits beside the `=`, and
+ * whose body fits on the line below the head, `deno fmt` moves the whole call
+ * below the `=`.
+ */
+function recursiveAssignment(
+  body: string,
+  callback: Emitted,
+  self: string,
+): Doc {
+  const value: Doc = [at(callback, PREC.member), "(", self, ")"];
+  const beside = assignment(body, value, undefined);
+  const chain = callback.chain;
+  if (
+    chain === undefined || chain.heads.length !== 1 ||
+    chain.tail.kind !== "expr"
+  ) return beside;
+  return ifFits(
+    [body, " = ", group(value, undefined, undefined), ";"],
+    beside,
+    ifFits(
+      [body, " = (", chain.heads[0].doc, " =>"],
+      ifFits(
+        indent(indent([through, chain.tail.body.doc, ")(", self, ");"])),
+        [body, " =", indent([hard, value])],
+        beside,
+      ),
+      beside,
+    ),
+  );
+}
+/** An arrow whose body moves below the `=>` when the body does not fit beside it. */
+function arrowBody(parameter: string, body: Doc): Doc {
+  return [parameter, " =>", group(indent([line, body]), undefined, undefined)];
+}
+/**
+ * The failure `Effect.fail(new SchemaIssue.InvalidValue({ message }, value))`.
+ * `deno fmt` keeps the object argument beside `(` and the last argument after it.
+ */
+function rejection(names: ConversionNames, value: string): Doc {
+  const message = bracketed("{", "}", [
+    ['message: "schema transformation rejected"'],
+  ], true);
+  const expanded = group(
+    [
+      "(",
+      indent([soft, message, ",", line, value]),
+      ifBreak(",", undefined),
+      soft,
+      ")",
+    ],
+    true,
+    undefined,
+  );
+  const invalid: Doc = [
+    `new ${names.issue}.InvalidValue`,
+    alt([
+      ["(", message, ", ", value, ")"],
+      ["(", group(message, true, undefined), ", ", value, ")"],
+      expanded,
+    ]),
+  ];
+  return [`${names.effect}.fail`, callArguments([plainEmitted(invalid)])];
+}
+/**
+ * `Option.isSome(result) ? Effect.succeed(result.value) : failure`. `deno fmt`
+ * keeps the test and the consequent on the line of the alternate, and breaks
+ * inside the alternate, when that line fits and the alternate does not fit on
+ * a line of its own after a `:`. Else it puts `?` and `:` on lines of their own.
+ */
+function acceptance(
+  names: ConversionNames,
+  value: string,
+  result: string,
+): Doc {
+  const failure = rejection(names, value);
+  const test: Doc = [`${names.option}.isSome(`, result, ")"];
+  const consequent: Doc = [`${names.effect}.succeed(`, result, ".value)"];
+  const together: Doc = [test, " ? ", consequent, " : ", failure];
+  const apart: Doc = [
+    test,
+    indent([line, "? ", consequent, line, ": ", failure]),
+  ];
+  const decision = ifFits(
+    indent([through, ": ", failure, ","]),
+    apart,
+    ifFits(
+      [test, " ? ", consequent, " : ", `${names.effect}.fail(`],
+      together,
+      apart,
+    ),
+  );
+  return group(ifBreak(decision, together), undefined, undefined);
+}
 function schemaConversion(
   callback: Emitted,
   args: readonly Expr[],
@@ -397,34 +520,18 @@ function schemaConversion(
 ): Doc {
   const value = names.value;
   const result = names.result;
-  const effect = names.effect;
-  const option = names.option;
-  const issue = names.issue;
-  const issueMode = schemaIssueMode(args, index);
-  const effectful = isEffectfulCallback(args[index].type);
-  if (issueMode) {
-    return ["(", value, ") => ", at(callback, PREC.member), "(", value, ")"];
+  const call: Doc = [at(callback, PREC.member), "(", value, ")"];
+  if (schemaIssueMode(args, index)) {
+    return arrowBody(`(${value})`, call);
   }
-  return [
-    "(",
-    value,
-    ") => ",
-    `${effect}.flatMap(`,
-    ...(effectful ? [] : [`${effect}.succeed(`]),
-    at(callback, PREC.member),
-    "(",
-    value,
-    effectful ? "), (" : ")), (",
-    result,
-    ") => ",
-    `${option}.isSome(`,
-    result,
-    ") ? ",
-    `${effect}.succeed(`,
-    result,
-    ".value) : ",
-    `${effect}.fail(new ${issue}.InvalidValue({ message: \"schema transformation rejected\" }, `,
-    value,
-    ")))",
+  const effectful = isEffectfulCallback(args[index].type);
+  const source: Doc = effectful ? call : [
+    `${names.effect}.succeed`,
+    callArguments([plainEmitted(call)]),
   ];
+  const next = arrowBody(`(${result})`, acceptance(names, value, result));
+  return arrowBody(`(${value})`, [
+    `${names.effect}.flatMap`,
+    callArguments([plainEmitted(source), plainEmitted(next)]),
+  ]);
 }

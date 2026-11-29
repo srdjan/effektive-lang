@@ -3679,3 +3679,134 @@ Deno.test("a recursive type with a name of 70 characters moves its braces below 
     `export type Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa =\n  {\n    readonly value: number;\n    readonly children: ReadonlyArray<\n      Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    >;\n  };\nexport type TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded =\n  {\n    readonly value: number;\n    readonly children: ReadonlyArray<\n      TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded\n    >;\n  };\nexport const Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\n  Schema.Codec<\n    Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded\n  > = Schema.Struct({\n    value: $Int,\n    children: Schema.Array(\n      Schema.suspend((): Schema.Codec<\n        Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n        TaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaEncoded\n      > =>\n        Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n      ),\n    ),\n  });\n`,
   );
 });
+
+const TRANSFORM_HEAD = `export type Int = int
+export type Text = string
+export service Read { parse(value: Text): Int fails SchemaIssue }
+export service Write { print(value: Int): Text fails SchemaIssue }
+export service ReadO { parseO(value: Text): Option<Int> }
+export service WriteO { printO(value: Int): Option<Text> }
+const integer: Schema<Int> = schema()
+const text: Schema<Text> = schema()
+`;
+
+Deno.test("a transform with an effectful Option conversion lays out like deno fmt (F34)", () => {
+  const text = oneModule(
+    TRANSFORM_HEAD +
+      `export const shifted: Schema<Int, Text, ReadO.parseO, WriteO.printO> = schemaTransform(text, integer, (value: Text): Option<Int> with ReadO.parseO => ReadO.parseO(value), (value: Int): Option<Text> with WriteO.printO => WriteO.printO(value))\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const shifted: Schema.Codec<Int, Text, ReadO, WriteO> = text.pipe(
+  Schema.decodeTo(
+    integer,
+    SchemaTransformation.transformEffect({
+      decode: ($t0) =>
+        Effect.flatMap(
+          ((value: Text) => ReadO.use(($s) => $s.parseO(value)))($t0),
+          ($t1) =>
+            Option.isSome($t1) ? Effect.succeed($t1.value) : Effect.fail(
+              new SchemaIssue.InvalidValue({
+                message: "schema transformation rejected",
+              }, $t0),
+            ),
+        ),
+      encode: ($t0) =>
+        Effect.flatMap(
+          ((value: Int) => WriteO.use(($s) => $s.printO(value)))($t0),
+          ($t1) =>
+            Option.isSome($t1) ? Effect.succeed($t1.value) : Effect.fail(
+              new SchemaIssue.InvalidValue({
+                message: "schema transformation rejected",
+              }, $t0),
+            ),
+        ),
+    }),
+  ),
+);
+`,
+  );
+});
+
+Deno.test("a transform with a pure Option conversion wraps the call in Effect.succeed (F34)", () => {
+  const text = oneModule(
+    TRANSFORM_HEAD +
+      `export const s: Schema<Int, Text> = schemaTransform(text, integer, (v: Text): Option<Int> => None, (v: Int): Option<Text> => None)\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const s: Schema.Codec<Int, Text, never, never> = text.pipe(
+  Schema.decodeTo(
+    integer,
+    SchemaTransformation.transformEffect({
+      decode: ($t0) =>
+        Effect.flatMap(
+          Effect.succeed(((v: Text) => Option.none())($t0)),
+          ($t1) =>
+            Option.isSome($t1) ? Effect.succeed($t1.value) : Effect.fail(
+              new SchemaIssue.InvalidValue({
+                message: "schema transformation rejected",
+              }, $t0),
+            ),
+        ),
+      encode: ($t0) =>
+        Effect.flatMap(
+          Effect.succeed(((v: Int) => Option.none())($t0)),
+          ($t1) =>
+            Option.isSome($t1) ? Effect.succeed($t1.value) : Effect.fail(
+              new SchemaIssue.InvalidValue({
+                message: "schema transformation rejected",
+              }, $t0),
+            ),
+        ),
+    }),
+  ),
+);
+`,
+  );
+});
+
+Deno.test("a transform with an issue-mode conversion lays out like deno fmt (F34)", () => {
+  const text = oneModule(
+    TRANSFORM_HEAD +
+      `export const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer, (value: Text): Int fails SchemaIssue with Read.parse => Read.parse(value), (value: Int): Text fails SchemaIssue with Write.print => Write.print(value))\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const shifted: Schema.Codec<Int, Text, Read, Write> = text.pipe(
+  Schema.decodeTo(
+    integer,
+    SchemaTransformation.transformEffect({
+      decode: ($t0) =>
+        ((value: Text) => Read.use(($s) => $s.parse(value)))($t0),
+      encode: ($t0) =>
+        ((value: Int) => Write.use(($s) => $s.print(value)))($t0),
+    }),
+  ),
+);
+`,
+  );
+});
+
+Deno.test("a recursive schema puts each statement of its suspend wrapper on its own line (F36)", () => {
+  const text = oneModule(
+    TRANSFORM_HEAD +
+      `export type Tree = { score: Int, children: Tree[] }
+export type WireTree = { score: Int, children: WireTree[] }
+export const tree: Schema<Tree, WireTree> = schemaRecursive((self: Schema<Tree, WireTree>): Schema<Tree, WireTree> => schemaStruct({ score: integer, children: schemaArray(self) }))\n`,
+  );
+  assertStringIncludes(
+    text,
+    `export const tree: Schema.Codec<Tree, WireTree, never, never> = (() => {
+  let $t0: Schema.Codec<Tree, WireTree, never, never>;
+  const $t1: Schema.Codec<Tree, WireTree, never, never> = Schema.suspend(() =>
+    $t0
+  );
+  $t0 =
+    ((self: Schema.Codec<Tree, WireTree, never, never>) =>
+      Schema.Struct({ score: integer, children: Schema.Array(self) }))($t1);
+  return $t1;
+})();
+`,
+  );
+});

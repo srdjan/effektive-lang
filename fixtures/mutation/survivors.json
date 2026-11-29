@@ -691,5 +691,23 @@
     "operator": "negate-if",
     "class": "slow-only",
     "reason": "installedEditorSmoke is not exported and starts VS Code as a subprocess, so no fast test reaches the branch. tests/package_vscode_smoke_slow_test.ts kills it with the pass and install scenarios, which replace the packaging step and VS Code with doubles. Run with --only and --tests on that file."
+  },
+  {
+    "file": "src/core/emit/families/schema.ts",
+    "declaration": "recursiveAssignment",
+    "offset": 254,
+    "text": "chain === undefined || chain.heads.length !== 1 ||\n    chain.tail.kind !== \"expr\"",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "The checker accepts a schemaRecursive callback only when it is an inline arrow whose body is a call of a Schema builtin (guardedSchemaCallback in src/core/check_builtins/schema.ts, else type-mismatch/010). So the chain is defined, has one head, and has an expression tail, and each operand is false. The guard is false in both forms. The guard exists for type narrowing."
+  },
+  {
+    "file": "src/core/emit/families/schema.ts",
+    "declaration": "recursiveAssignment",
+    "offset": 254,
+    "text": "chain === undefined || chain.heads.length !== 1",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "The checker accepts a schemaRecursive callback only when it is an inline arrow whose body is a call of a Schema builtin (guardedSchemaCallback in src/core/check_builtins/schema.ts, else type-mismatch/010). So the chain is defined and has one head, and both operands are false. The guard is false in both forms. The guard exists for type narrowing."
   }
 ]
