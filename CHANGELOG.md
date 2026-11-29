@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript puts each argument of a map with options or an effectful fold on a line of its own when the arrow does not fit beside the call, as `deno fmt` does, as in `Effect.forEach(\n  items,\n  (item: Item) =>\n    body,\n  { concurrency: "unbounded" },\n);`. A last record stays beside the arrow when the line through `{` fits. Before, the arrow stayed on one line, and `deno fmt` changed it.
 - The emitted TypeScript keeps `yield*` and a schema decode or encode beside the `=` of a binding, as `deno fmt` does, as in `= yield* Schema.decodeUnknownEffect(` with the schema on the next line. When that line does not fit, the call breaks before its dot. Before, the call moved below the `=`.
 - The emitted TypeScript breaks the type argument of a parameter type when the line through its comma does not fit, as `deno fmt` does, as in `x: Option.Option<\n    T\n  >,`. This covers function, function type, closure, and lifted parameters. Before, the type stayed on one line, or moved below the parameter name.
 - The emitted TypeScript breaks the type argument of a binding type when the line through `<` fits and the line through `=` does not, as `deno fmt` does, as in `const v: SynchronizedRef.SynchronizedRef<\n  number\n> = yield* SynchronizedRef.make(0);`. A tuple element that ends at column 80 before its comma breaks its type argument too. Before, the type moved below the colon or stayed on one line, and `deno fmt` changed it.

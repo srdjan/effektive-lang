@@ -2572,15 +2572,14 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             // The source evaluates the initial value at the call, which
             // runs at once. Effectful children are already bound to
             // temporaries, so the thunk only wraps a pure expression.
-            return plainEmitted([
-              `${effect}.reduce(`,
-              free(first),
-              ", ",
+            const initial = emitted(
               exprEmitterArrow("()", second, undefined),
-              ", ",
-              free(third),
-              ")",
-            ]);
+              PREC.yield,
+              { huggable: true },
+            );
+            return plainEmitted(
+              member(effect, "reduce", callArguments([first, initial, third])),
+            );
           }
           if (builtin === "all") {
             return plainEmitted([
@@ -2591,14 +2590,31 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             ]);
           }
           if (builtin === "map" || builtin === "traverse") {
-            return plainEmitted([
+            const head = [
               `${effect}.forEach(`,
               free(first),
               ", ",
               free(second),
-              ...(third === undefined ? [] : [", ", free(third)]),
-              ")",
-            ]);
+            ];
+            if (third === undefined) {
+              // F38 keeps this form: `callArguments` moves `)` below a moved
+              // arrow body, which `deno fmt` does only for one argument.
+              return plainEmitted([...head, ")"]);
+            }
+            // The checker allows only a record literal for the options. `deno
+            // fmt` keeps it beside the arrow when the line through `{` fits.
+            // Else it puts each argument on a line of its own.
+            return plainEmitted(
+              ifFits(
+                [...head, ", {"],
+                [...head, ", ", free(third), ")"],
+                member(
+                  effect,
+                  "forEach",
+                  callArguments([first, second, third]),
+                ),
+              ),
+            );
           }
         }
       }

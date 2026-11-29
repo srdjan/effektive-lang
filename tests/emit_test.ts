@@ -80,9 +80,11 @@ type Flag = boolean
   assertStringIncludes(output, "Effect.forEach(xs, (n: Int) =>");
   assertStringIncludes(output, "Effect.filter<Int, never, Probe>((n: Int) =>");
   assertStringIncludes(output, ")(xs)");
+  // `deno fmt` keeps this layout and the layout with the reducer beside the
+  // call. It changes the second one in other modules (F39).
   assertStringIncludes(
     output,
-    "Effect.reduce(xs, () => 0, (a: Int, n: Int) =>",
+    "Effect.reduce(\n    xs,\n    () => 0,\n    (a: Int, n: Int) =>\n",
   );
   assertStringIncludes(output, "xs.map((n) => $int(n + 1))");
 });
@@ -101,6 +103,55 @@ Deno.test("unbounded map passes its literal to Effect.forEach", () => {
   );
   assertStringIncludes(output, "Effect.forEach([1, 2]");
   assertStringIncludes(output, 'concurrency: "unbounded"');
+});
+
+const RESERVE_HEAD = `type Int = int
+service Ssss {
+  reserve(sku: Int, qty: Int): Int
+}
+type Tttttttttttttttttttt = { sku: Int, qty: Int }
+`;
+
+Deno.test("a map with options whose arrow does not fit beside the call puts each argument on a line of its own like deno fmt (F39)", () => {
+  const output = oneModule(
+    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve => {
+  map(items, item => Ssss.reserve(item.sku, item.qty), { concurrency: "unbounded" })
+  1
+}
+`,
+  );
+  assertStringIncludes(
+    output,
+    '    yield* Effect.forEach(\n      items,\n      (item: Tttttttttttttttttttt) =>\n        Ssss.use(($s) => $s.reserve(item.sku, item.qty)),\n      { concurrency: "unbounded" },\n    );\n',
+  );
+});
+
+Deno.test("a map with options whose binding cannot hold Effect.forEach( breaks before the dot like deno fmt (F39)", () => {
+  const output = oneModule(
+    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve => {
+  const rrrrrrrrrrrrrrrrrrrrrrrrrrrr = map(items, item => item.qty + 1, { concurrency: "unbounded" })
+  1
+}
+`,
+  );
+  assertStringIncludes(
+    output,
+    '    const rrrrrrrrrrrrrrrrrrrrrrrrrrrr: ReadonlyArray<Int> = yield* Effect\n      .forEach(\n        items,\n        (item: Tttttttttttttttttttt) => Effect.succeed($int(item.qty + 1)),\n        { concurrency: "unbounded" },\n      );\n',
+  );
+});
+
+Deno.test("an effectful fold puts each argument on a line of its own like deno fmt (F39)", () => {
+  const output = oneModule(
+    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve => fold(items, 0, (acc: Int, item: Tttttttttttttttttttt): Int => {
+  Ssss.reserve(item.sku, item.qty)
+  acc + item.qty
+})
+`,
+  );
+  assertStringIncludes(
+    output,
+    "  Effect.reduce(\n    items,\n    () => 0,\n    (acc: Int, item: Tttttttttttttttttttt) =>\n      Effect.gen(function* () {\n",
+  );
 });
 
 Deno.test("all emits heterogeneous Effect collections", () => {
@@ -2919,7 +2970,7 @@ export const effFold = (): EffFn with Clock.tick =>
   );
   assertStringIncludes(
     output,
-    "Effect.reduce([effFn], () => () => Effect.succeed(pureFn()),",
+    "Effect.reduce(\n    [effFn],\n    () => () => Effect.succeed(pureFn()),\n",
   );
 });
 
