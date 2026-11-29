@@ -1463,6 +1463,15 @@ Deno.test("a value after a Schema binding type with a member on each line keeps 
   );
 });
 
+Deno.test("a local binding of a Schema type without metadata has no metadata record (F35)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nconst integer: Schema<Int> = schema()\nexport const viaBinding = (): Int => {\n  const inner: Schema<Int> = integer\n  1\n}\n",
+    ),
+    "  const inner: Schema.Codec<Int, Int, never, never> = integer;\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",
