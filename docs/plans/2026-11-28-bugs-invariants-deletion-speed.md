@@ -69,4 +69,8 @@ Wave 2, the batches BP2-05 to BP2-08, is complete. It found no compiler defect. 
 
 Wave 3, the batches BP2-09, BP2-10, BP2-11, and BP2-14, is complete. Each bug row fails its test when its fix is reverted. Wave 3 found three probable compiler findings, and none is confirmed yet. F3: a local binding with a borrow arrow type rejects a matching arrow. F4: `typeFromIr` converts the `decoded` type of a `Schema` twice, so a chain of k such types costs 2^k. F5: `typeFromIr` overflows the stack on a forged function-type chain of height 2100.
 
-Current: wave 4, the batches BP2-12, BP2-13, BP2-15, and BP2-16, and the diagnosis of F3. Remaining: BP2-17 to BP2-43, F4 and F5, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
+F4 and F5 are not production defects. Only forged IR reaches either cost, and the batch plan gives the evidence. F3 is diagnosed. The checker ignores `borrow` on a local arrow parameter: the arrow type drops the flag, and the escape check and the opaque-type check do not run. A borrowed handle still cannot pass to such an arrow. The fix direction, reject or support, is decision D5 for the user.
+
+Wave 4 found two compiler defects, and both have a fix and a test. F7: a newline after a comma in a type application, as in `Effect<Int,\n Boom>`, dropped the failure type without a diagnostic. F8: a union alias with two alias paths back to itself made `checkProject` run for about 78 s and then throw `RangeError`. Two other candidates are deliberate rules. F6: an effectful step, such as `setRef`, clears the derived refinement facts (`clearDerivedFacts`). F9: a value of `type Int = int` does not fit `int where ...`, because `Int` has identity by name.
+
+Current: wave 4, the batch BP2-13. BP2-12, BP2-15, and BP2-16 are complete. Remaining: D5 and the fix of F3, BP2-17 to BP2-43, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
