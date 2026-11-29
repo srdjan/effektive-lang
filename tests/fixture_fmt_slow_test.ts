@@ -62,7 +62,6 @@ Deno.test("deno fmt keeps the emitted fixture modules, except the open findings 
       "emit/schema-recursive-adapters.ts",
       "emit/schema-recursive-wire.ts",
       "emit/schema-required-optional.ts",
-      "emit/unmatched/main.ts",
     ]);
   });
 });

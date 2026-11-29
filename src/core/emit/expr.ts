@@ -76,6 +76,7 @@ import {
   emitted,
   flush,
   free,
+  headOf,
   type Kid,
   type Mode,
   plainEmitted,
@@ -278,57 +279,6 @@ function conditionalChain(
     decision = ifFits(probe, decision, options[k - 1]);
   }
   return group(ifBreak(decision, broken), undefined, undefined);
-}
-/**
- * The head of `d`: the text up to the opening bracket of its last part, as
- * `Option.some<Pair>(` or `[`. Undefined when `d` has no such bracket. A
- * parenthesized expression has the head of the expression inside it, as
- * `(yield* g(`. A call whose last argument ends with a block has the head up
- * to the `{`, as `(() => {`. An arrow, a call of a parenthesized arrow, and a
- * member access that can break before its dot, have no head.
- */
-function headOf(d: Doc): Doc | undefined {
-  if (typeof d === "string") return undefined;
-  if (Array.isArray(d)) {
-    if (d[0] === "(") {
-      // `(e)` from `at`, or `(arrow)(arguments)` from a lifted binding.
-      const inner = d.length === 3 ? headOf(d[1]) : undefined;
-      return inner === undefined ? undefined : ["(", inner];
-    }
-    const last = d.findLastIndex((part) => part !== "");
-    if (last < 0) return undefined;
-    const before = d.slice(0, last);
-    // A call whose last argument ends with a block, as `(() => {` or
-    // `Effect.gen(function* () {`, has the head up to the `{`.
-    const block = before.at(-1);
-    if (Array.isArray(block) && block[0] === "{") {
-      return [...before.slice(0, -1), "{"];
-    }
-    const head = headOf(d[last]);
-    return head === undefined ? undefined : [...before, head];
-  }
-  if (!("k" in d)) return undefined;
-  if (d.k === "span" || d.k === "mark") return headOf(d.d);
-  if (d.k !== "group" && d.k !== "alt") return undefined;
-  const text = firstText(d) ?? "";
-  const open = text.slice(0, 1);
-  return open === "(" || open === "[" || open === "{" ? open : undefined;
-}
-/** The first text of `d`. */
-function firstText(d: Doc): string | undefined {
-  if (typeof d === "string") return d === "" ? undefined : d;
-  if (Array.isArray(d)) {
-    for (const part of d) {
-      const text = firstText(part);
-      if (text !== undefined) return text;
-    }
-    return undefined;
-  }
-  if (!("k" in d)) return undefined;
-  if (d.k === "span" || d.k === "mark" || d.k === "group") {
-    return firstText(d.d);
-  }
-  return d.k === "alt" ? firstText(d.options[0]) : undefined;
 }
 /**
  * The conditional `first ? arm : last`. `deno fmt` keeps it on one line when
@@ -2586,17 +2536,17 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             ]);
           }
           if (builtin === "map" || builtin === "traverse") {
+            if (third === undefined) {
+              return plainEmitted(
+                member(effect, "forEach", callArguments([first, second])),
+              );
+            }
             const head = [
               `${effect}.forEach(`,
               free(first),
               ", ",
               free(second),
             ];
-            if (third === undefined) {
-              // F38 keeps this form: `callArguments` moves `)` below a moved
-              // arrow body, which `deno fmt` does only for one argument.
-              return plainEmitted([...head, ")"]);
-            }
             // The checker allows only a record literal for the options. `deno
             // fmt` keeps it beside the arrow when the line through `{` fits.
             // Else it puts each argument on a line of its own.

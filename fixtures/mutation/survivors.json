@@ -675,7 +675,7 @@
     "reason": "The checker accepts a schemaRecursive callback only when it is an inline arrow whose body is a call of a Schema builtin (guardedSchemaCallback in src/core/check_builtins/schema.ts, else type-mismatch/010). So the chain is defined and has one head, and both operands are false. The guard is false in both forms. The guard exists for type narrowing."
   },
   {
-    "file": "src/core/emit/expr.ts",
+    "file": "src/core/emit/emitted.ts",
     "declaration": "firstText",
     "offset": 319,
     "text": "d.k === \"span\" || d.k === \"mark\"",

@@ -27,8 +27,10 @@ export const sequence = (xs: ReadonlyArray<Count>): Effect.Effect<
 > =>
   Effect.gen(function* () {
     const $p1: ReadonlyArray<Count> = xs;
-    return yield* Effect.forEach($p1, (n: Count) =>
-      Counter.use(($s) => $s.next(n)));
+    return yield* Effect.forEach(
+      $p1,
+      (n: Count) => Counter.use(($s) => $s.next(n)),
+    );
   });
 
 export const raised = (xs: ReadonlyArray<Count>): Effect.Effect<

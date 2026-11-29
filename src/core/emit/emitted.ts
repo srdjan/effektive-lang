@@ -8,8 +8,10 @@ import {
   group,
   type GroupId,
   hard,
+  hasHardLine,
   ifBreak,
   ifBroke,
+  ifFits,
   indent,
   join,
   line,
@@ -164,6 +166,57 @@ export function at(e: Emitted, min: Precedence): Doc {
 export function free(e: Emitted): Doc {
   return e.doc;
 }
+/**
+ * The head of `d`: the text up to the opening bracket of its last part, as
+ * `Option.some<Pair>(` or `[`. Undefined when `d` has no such bracket. A
+ * parenthesized expression has the head of the expression inside it, as
+ * `(yield* g(`. A call whose last argument ends with a block has the head up
+ * to the `{`, as `(() => {`. An arrow, a call of a parenthesized arrow, and a
+ * member access that can break before its dot, have no head.
+ */
+export function headOf(d: Doc): Doc | undefined {
+  if (typeof d === "string") return undefined;
+  if (Array.isArray(d)) {
+    if (d[0] === "(") {
+      // `(e)` from `at`, or `(arrow)(arguments)` from a lifted binding.
+      const inner = d.length === 3 ? headOf(d[1]) : undefined;
+      return inner === undefined ? undefined : ["(", inner];
+    }
+    const last = d.findLastIndex((part) => part !== "");
+    if (last < 0) return undefined;
+    const before = d.slice(0, last);
+    // A call whose last argument ends with a block, as `(() => {` or
+    // `Effect.gen(function* () {`, has the head up to the `{`.
+    const block = before.at(-1);
+    if (Array.isArray(block) && block[0] === "{") {
+      return [...before.slice(0, -1), "{"];
+    }
+    const head = headOf(d[last]);
+    return head === undefined ? undefined : [...before, head];
+  }
+  if (!("k" in d)) return undefined;
+  if (d.k === "span" || d.k === "mark") return headOf(d.d);
+  if (d.k !== "group" && d.k !== "alt") return undefined;
+  const text = firstText(d) ?? "";
+  const open = text.slice(0, 1);
+  return open === "(" || open === "[" || open === "{" ? open : undefined;
+}
+/** The first text of `d`. */
+function firstText(d: Doc): string | undefined {
+  if (typeof d === "string") return d === "" ? undefined : d;
+  if (Array.isArray(d)) {
+    for (const part of d) {
+      const text = firstText(part);
+      if (text !== undefined) return text;
+    }
+    return undefined;
+  }
+  if (!("k" in d)) return undefined;
+  if (d.k === "span" || d.k === "mark" || d.k === "group") {
+    return firstText(d.d);
+  }
+  return d.k === "alt" ? firstText(d.options[0]) : undefined;
+}
 /** Call arguments: one line, or the last function or object printed in place, or one for each line. */
 export function callArguments(args: readonly Emitted[]): Doc {
   if (args.length === 0) {
@@ -199,15 +252,37 @@ export function callArguments(args: readonly Emitted[]): Doc {
   if (last.chain !== undefined && last.chain.heads.length > 1) {
     return alt([["(", ...head, lastDoc, ")"], expanded(true)]);
   }
-  // When the body of the last arrow moves down, `)` moves down with it.
-  const close: Doc = last.bodyGroup === undefined
+  // With two or more arguments, an expression body without a hard line does not
+  // move below the arrow: each argument gets a line of its own. `deno fmt`
+  // keeps that layout, and it also keeps some bodies beside the call.
+  if (
+    others.length > 0 && last.chain !== undefined &&
+    last.chain.tail.kind === "expr" && !hasHardLine(lastDoc)
+  ) {
+    return alt([["(", ...head, lastDoc, ")"], expanded(true)]);
+  }
+  // When the body of the last arrow moves down, `)` moves down with it. With
+  // two or more arguments, `deno fmt` keeps `)` after the body.
+  const close: Doc = last.bodyGroup === undefined || others.length > 0
     ? ")"
     : [ifBroke(last.bodyGroup, hard, undefined), ")"];
-  return alt([
+  const hugged = alt([
     ["(", ...head, lastDoc, close],
     ["(", ...head, group(lastDoc, true, undefined), close],
     expanded(true),
   ]);
+  // With two or more arguments, `deno fmt` keeps the last arrow on the line of
+  // the call only when the line through the head of its body fits there.
+  const tail = last.chain?.tail;
+  const bodyHead = others.length > 0 && last.bodyGroup !== undefined &&
+      tail?.kind === "expr"
+    ? headOf(flush(tail.body))
+    : undefined;
+  return last.chain === undefined || bodyHead === undefined ? hugged : ifFits(
+    ["(", ...head, last.chain.heads[0].doc, " => ", bodyHead],
+    hugged,
+    expanded(true),
+  );
 }
 /** The options argument `{ concurrency: n }`, or no argument when the program sets no limit. */
 export function concurrencyArguments(

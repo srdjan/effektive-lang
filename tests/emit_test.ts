@@ -4566,3 +4566,48 @@ Deno.test("a binding of a schema decode breaks before the dot when the line thro
     "    const v: ReadonlyArray<Llllllllllllllll> = yield* Schema\n      .decodeUnknownEffect(\n        Schema.toType(Schema.Array(Llllllllllllllll)),\n      )(input);\n",
   );
 });
+
+Deno.test("a call of two arguments puts an arrow that returns a called arrow on a line of its own like deno fmt (F38)", () => {
+  assertStringIncludes(
+    oneModule(
+      'type Text = string\ntype Status = "pending" | "paid"\nexport const statusStream = (source: Stream<Status>): Stream<Text> =>\n  map(source, (s) => match s { "pending" => "p", "paid" => "q" })\n',
+    ),
+    '  Stream.map(\n    source,\n    (s) =>\n      (($t0: Status) =>\n        $t0 === "pending" ? "p" : $t0 === "paid" ? "q" : $unmatched($t0))(s),\n  );\n',
+  );
+});
+
+Deno.test("a call of two arguments puts an arrow with a call body on a line of its own like deno fmt (F38)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nconst foooooooooooooooooooooooooooooooooooooooooooo = (a: Int, b: Int): Int => a\nexport const callStream = (source: Stream<Int>, other: Int): Stream<Int> =>\n  map(source, (s) => foooooooooooooooooooooooooooooooooooooooooooo(s, other))\n",
+    ),
+    "  Stream.map(\n    source,\n    (s) => foooooooooooooooooooooooooooooooooooooooooooo(s, other),\n  );\n",
+  );
+});
+
+Deno.test("a call of two arguments puts an arrow with a conditional body on a line of its own like deno fmt (F38)", () => {
+  assertStringIncludes(
+    oneModule(
+      'type Int = int\ntype Text = string\nexport const condStream = (source: Stream<Int>, other: Int): Stream<Text> =>\n  map(source, (s) => if (s === other) { "cccccccccccccccccccccccccccccccccccccccccccc" } else { "d" })\n',
+    ),
+    '  Stream.map(\n    source,\n    (s) => s === other ? "cccccccccccccccccccccccccccccccccccccccccccc" : "d",\n  );\n',
+  );
+});
+
+Deno.test("a call of two arguments keeps an arrow with a block body on the line of the call like deno fmt (F38)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nconst foooooooooooooooooooooooooooooooooooooooooooo = (a: Int, b: Int): Int => a\nexport const blocked = (source: Stream<Int>): Stream<Int> =>\n  map(source, (s) => { const t = foooooooooooooooooooooooooooooooooooooooooooo(s, s)\n t })\n",
+    ),
+    "  Stream.map(source, (s) => {\n    const t: Int = foooooooooooooooooooooooooooooooooooooooooooo(s, s);\n    return t;\n  });\n",
+  );
+});
+
+Deno.test("an effectful map of two arguments puts each argument on a line of its own when its arrow does not fit like deno fmt (F39)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const run = (xsssssssssssssssssssssssssssssssssssssssssss: Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int[] with Probe.next =>\n  map(xsssssssssssssssssssssssssssssssssssssssssss, (x) => Probe.next(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n",
+    ),
+    "  Effect.forEach(\n    xsssssssssssssssssssssssssssssssssssssssssss,\n    (x: Int) =>\n      Probe.use(($s) =>\n        $s.next($int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n      ),\n  );\n",
+  );
+});
