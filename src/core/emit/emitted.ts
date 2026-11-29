@@ -86,6 +86,11 @@ export type Emitted = {
    * only when it differs from `doc`.
    */
   readonly flush?: Doc;
+  /**
+   * The doc for the value of a binding, which can break before its dot, as
+   * `= Option\n  .some<T>([x]);`. Present only when it differs from `doc`.
+   */
+  readonly assigned?: Doc;
 };
 export type Precedence = number;
 export type EmittedFlags = {
@@ -117,6 +122,10 @@ export function emitted(
 /** A printed expression with the default precedence and no flags. */
 export function plainEmitted(doc: Doc): Emitted {
   return emitted(doc, undefined, undefined);
+}
+/** The doc of `e` as the value of a binding. */
+export function assigned(e: Emitted): Doc {
+  return e.assigned ?? e.doc;
 }
 /** The doc of `e` for a position that starts on a line of its own. */
 export function flush(e: Emitted): Doc {

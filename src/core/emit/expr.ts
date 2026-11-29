@@ -70,6 +70,7 @@ import { scopeLeaf } from "./families/scope.ts";
 import { streamStructural } from "./families/stream.ts";
 import {
   arrowParts,
+  assigned,
   at,
   callArguments,
   type Chain,
@@ -1002,10 +1003,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ? tagged
         : { ...tagged, flush: runDoc(run, 0) };
     }
-    const doc = spanned(e.span, result.doc);
-    const tagged: Emitted = result.flush === undefined
-      ? { ...result, doc: doc }
-      : { ...result, flush: spanned(e.span, result.flush), doc: doc };
+    const spannedDoc: Emitted = { ...result, doc: spanned(e.span, result.doc) };
+    const spannedFlush: Emitted = result.flush === undefined
+      ? spannedDoc
+      : { ...spannedDoc, flush: spanned(e.span, result.flush) };
+    const tagged: Emitted = result.assigned === undefined
+      ? spannedFlush
+      : { ...spannedFlush, assigned: spanned(e.span, result.assigned) };
     if (result.condChain !== undefined) {
       const condChain: CondChain = { ...result.condChain, self: e.span };
       return { ...tagged, condChain: condChain };
@@ -1303,11 +1307,15 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       );
       // Keep the checked context through generic wrappers and lifted callbacks.
       // Inferring `some` can widen tuple payloads and record discriminants.
-      return plainEmitted([
-        `${option}.some`,
+      const tail: Doc = [
         callTypeArgument(exprEmitterScope, resolved.element),
         callArguments([kid(e.value, resolved.element)]),
-      ]);
+      ];
+      // `deno fmt` breaks before the dot only in a binding (F67).
+      return {
+        ...plainEmitted([`${option}.some`, tail]),
+        assigned: member(option, "some", tail),
+      };
     }
     if (e.kind === "none") {
       const option = exprEmitterScope.effect("Option");
@@ -1804,7 +1812,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const declare = (prefix: Doc): Doc =>
       chain !== undefined && chain.heads.length > 1
         ? chainDeclaration(prefix, chain)
-        : assignment(prefix, free(value), bracketsBreak(type));
+        : assignment(prefix, assigned(value), bracketsBreak(type));
     if (type.kind === "schema" && hasSchemaMetadata(type)) {
       return [
         schemaLabelDoc(exprEmitterScope, ["const ", name, ":"], type, declare),
@@ -1851,7 +1859,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     value: Emitted,
   ): Doc {
     const typed = typeDoc(exprEmitterScope, type, " =");
-    const doc = free(value);
+    const doc = assigned(value);
     if (type.kind === "schema" && hasSchemaMetadata(type)) {
       return [
         schemaLabelDoc(

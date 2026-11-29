@@ -4865,6 +4865,24 @@ Deno.test("a Some of an array of records puts its type argument on a line of its
   );
 });
 
+Deno.test("a local binding whose Option.some< does not fit beside the = breaks before the dot like deno fmt (F67)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Ttttttttttttttttttttttt = int\nexport const run = (x: Ttttttttttttttttttttttt): Option<Ttttttttttttttttttttttt[]> => {\n  const maybe = Some([x])\n  maybe\n}\n",
+    ),
+    "  const maybe: Option.Option<ReadonlyArray<Ttttttttttttttttttttttt>> = Option\n    .some<ReadonlyArray<Ttttttttttttttttttttttt>>([x]);\n",
+  );
+});
+
+Deno.test("a constant whose Option.some< does not fit beside the = breaks before the dot like deno fmt (F67)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Tttttttttttttttt = int\nexport const maybe: Option<Tttttttttttttttt[]> = Some([])\n",
+    ),
+    "export const maybe: Option.Option<ReadonlyArray<Tttttttttttttttt>> = Option\n  .some<ReadonlyArray<Tttttttttttttttt>>([]);\n",
+  );
+});
+
 Deno.test("a constant type whose opening bracket fits beside its colon breaks at its brackets like deno fmt (F45)", () => {
   assertStringIncludes(
     oneModule(
