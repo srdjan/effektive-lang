@@ -200,7 +200,7 @@ function conditionalChain(
   ];
   const reach = Math.min(tests.length, MAX_JOINED_PAIRS);
   if (reach === 0) {
-    return group(broken, undefined, undefined);
+    return conditionalPair(first, arms[0], last, broken);
   }
   // `options[k - 1]` is the layout where `tests[k - 1]` joins the first line.
   // The joined line holds the pairs before it, so it is `prefix` and the left
@@ -250,6 +250,74 @@ function conditionalChain(
     decision = ifFits(probe, decision, options[k - 1]);
   }
   return group(ifBreak(decision, broken), undefined, undefined);
+}
+/**
+ * The head of `d`: the text up to the opening bracket of its last part, as
+ * `Option.some<Pair>(` or `[`. Undefined when `d` has no such bracket. A
+ * parenthesized arrow ends with `)`, and a member access that can break before
+ * its dot is not a bracket, so neither has a head.
+ */
+function headOf(d: Doc): Doc | undefined {
+  if (typeof d === "string") return undefined;
+  if (Array.isArray(d)) {
+    const last = d.findLastIndex((part) => part !== "");
+    if (last < 0) return undefined;
+    const before = d.slice(0, last);
+    const head = headOf(d[last]);
+    return head === undefined ? undefined : [...before, head];
+  }
+  if (!("k" in d)) return undefined;
+  if (d.k === "span" || d.k === "mark") return headOf(d.d);
+  if (d.k !== "group" && d.k !== "alt") return undefined;
+  const text = firstText(d) ?? "";
+  const open = text.slice(0, 1);
+  return open === "(" || open === "[" || open === "{" ? open : undefined;
+}
+/** The first text of `d`. */
+function firstText(d: Doc): string | undefined {
+  if (typeof d === "string") return d === "" ? undefined : d;
+  if (Array.isArray(d)) {
+    for (const part of d) {
+      const text = firstText(part);
+      if (text !== undefined) return text;
+    }
+    return undefined;
+  }
+  if (!("k" in d)) return undefined;
+  if (d.k === "span" || d.k === "mark" || d.k === "group") {
+    return firstText(d.d);
+  }
+  return d.k === "alt" ? firstText(d.options[0]) : undefined;
+}
+/**
+ * The conditional `first ? arm : last`. `deno fmt` keeps it on one line when
+ * it fits. Else, when `: last` fits on a line of its own, it puts `?` and `:` on
+ * lines of their own. Else, when the line up to the opening bracket of the
+ * last part of `last` fits, it keeps `first ? arm : ` on one line and breaks
+ * inside the bracket. Else it puts `?` and `:` on lines of their own and `last`
+ * breaks. A test or an arm with a hard line, and a `last` without such a
+ * head, always take the lines of their own.
+ */
+function conditionalPair(
+  first: Doc,
+  arm: Doc,
+  last: Doc,
+  apart: Doc,
+): Doc {
+  const head = headOf(last);
+  if (
+    head === undefined || hasHardLine(first) || hasHardLine(arm) ||
+    hasHardLine(head)
+  ) {
+    return group(apart, undefined, undefined);
+  }
+  const together: Doc = [first, " ? ", arm, " : ", last];
+  const decision = ifFits(
+    indent([through, ": ", last, ";"]),
+    apart,
+    ifFits([first, " ? ", arm, " : ", head], together, apart),
+  );
+  return group(ifBreak(decision, together), undefined, undefined);
 }
 function isComparisonOperator(operator: string): boolean {
   return operator === "===" || operator === "!==" || operator === "<" ||

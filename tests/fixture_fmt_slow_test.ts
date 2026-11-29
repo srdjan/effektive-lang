@@ -49,7 +49,6 @@ Deno.test("deno fmt keeps the emitted fixture modules, except the open findings 
     assertEquals(changed, [
       "applications/stream-processor/processor.ts",
       "axiomatic-hexagonal/quote.ts",
-      "emit/contextual-options.ts",
       "emit/lift-containers/main.ts",
       "emit/schema-constructor-fields.ts",
       "emit/schema-constructor-metadata.ts",

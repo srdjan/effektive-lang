@@ -3967,3 +3967,93 @@ export const pick = (h: Handler): Int => 1
     "export type Handler = ((a: Int) => Effect.Effect<Int>) | Int;\n",
   );
 });
+
+Deno.test("a conditional that fits on one line stays flat (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const pick = (tttt: Bool, aaaaaa: Int): Option<Int> =>\n  if (tttt) { None } else { Some(aaaaaa) }\n",
+    ),
+    "  tttt ? Option.none() : Option.some<Int>(aaaaaa);\n",
+  );
+});
+
+Deno.test("a conditional whose alternate fits on a line of its own puts ? and : on their own lines (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const pick = (tttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Option<Int> =>\n  if (tttt) { None } else { Some(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
+    ),
+    "  tttt\n    ? Option.none()\n    : Option.some<Int>(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);\n",
+  );
+});
+
+Deno.test("a conditional whose alternate ends at column 81 on its own line breaks inside the alternate (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const pick = (tttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Option<Int> =>\n  if (tttt) { None } else { Some(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
+    ),
+    "  tttt ? Option.none() : Option.some<Int>(\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n  );\n",
+  );
+});
+
+Deno.test("a conditional whose first line does not fit puts ? and : on their own lines and breaks the alternate (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const pick = (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Option<Int> =>\n  if (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { None } else { Some(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
+    ),
+    "  tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    ? Option.none()\n    : Option.some<Int>(\n      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    );\n",
+  );
+});
+
+Deno.test("a conditional with a call that hugs an array keeps the test and the head of the alternate on one line (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const pick = (done: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Option<[Int, Int]> =>\n  if (done) { None } else { Some([aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]) }\n",
+    ),
+    "  done ? Option.none() : Option.some<readonly [Int, Int]>([\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  ]);\n",
+  );
+});
+
+Deno.test("a conditional whose alternate is a parenthesized arrow puts ? and : on their own lines (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const pick = (ttt: Bool, aaa: Int, bbb: Int): (x: Int) => Int =>\n  if (ttt) { (x: Int): Int => x } else { (x: Int): Int => x + aaa + bbb }\n",
+    ),
+    "  ttt\n    ? (($t0: Int) => Effect.succeed(((x: Int) => x)($t0)))\n    : (($t1: Int) =>\n      Effect.succeed(((x: Int) => $int($int(x + aaa) + bbb))($t1)));\n",
+  );
+});
+
+Deno.test("a conditional whose alternate head holds a record type argument measures the type argument flat (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const other = (ttt: Bool, aaa: Int, bbb: Int): Option<Option<{ k: Int, j: Int }>> =>\n  if (ttt) { None } else { Some(if (ttt) { None } else { Some({ k: aaa, j: bbb }) }) }\n",
+    ),
+    "  ttt\n    ? Option.none()\n    : Option.some<Option.Option<{ readonly j: Int; readonly k: Int }>>(\n      ttt\n        ? Option.none()\n        : Option.some<{ readonly j: Int; readonly k: Int }>({ k: aaa, j: bbb }),\n    );\n",
+  );
+});
+
+Deno.test("a conditional with an array alternate keeps the test and the opening bracket on one line (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const pick = (ttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttt) { [] } else { [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb] }\n",
+    ),
+    "  ttt ? [] : [\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  ];\n",
+  );
+});
+
+Deno.test("a conditional whose consequent spans lines puts ? and : on their own lines (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\ntype R = { f: (x: Int) => Int }\nconst make = (n: Int, m: Int): R => ({ f: (x: Int): Int => x + n + m })\nexport const hard = (ttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): R =>\n  if (ttt) { { f: (x: Int): Int => { const y = x + 1\n    y } } } else { make(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) }\n",
+    ),
+    "  ttt\n    ? {\n      f: (x: Int) =>\n        Effect.succeed(\n          (() => {\n            const y: Int = $int(x + 1);\n            return y;\n          })(),\n        ),\n    }\n    : make(\n      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n    );\n",
+  );
+});
+
+Deno.test("a conditional with a record alternate keeps the test and the opening brace on one line (F42)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\ntype P = { k: Int, j: Int }\nexport const pick = (ttt: Bool, r: P, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): P =>\n  if (ttt) { r } else { { k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, j: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb } }\n",
+    ),
+    "  ttt ? r : {\n    k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    j: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  };\n",
+  );
+});
