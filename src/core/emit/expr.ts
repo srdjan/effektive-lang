@@ -527,7 +527,8 @@ type LastWide = {
   /** One head for each line, the last head broken. */
   readonly split: Doc;
 };
-function chainOptions(chain: Chain): ChainOptions {
+/** `id` names the group of an expression body that moves below the last head. */
+function chainOptions(chain: Chain, id: GroupId | undefined): ChainOptions {
   const heads = chain.heads;
   const tail = chain.tail;
   const after = chain.after ?? "";
@@ -582,11 +583,11 @@ function chainOptions(chain: Chain): ChainOptions {
     };
   }
   const body = tail.body;
-  const down: Doc = [indent([hard, flush(body)]), after];
+  const down: Doc = [group(indent([hard, flush(body)]), true, id), after];
   const adaptive = (each: readonly ChainHead[], separator: Doc): Doc =>
     nestHeads(
       each,
-      [group(indent([line, flush(body)]), undefined, undefined), after],
+      [group(indent([line, flush(body)]), undefined, id), after],
       separator,
     );
   return {
@@ -641,8 +642,24 @@ function wideChain(
   )("");
 }
 /** A chain of arrows that is not a declaration: on a line, body down, or one head for each line. */
-function chainDocOf(chain: Chain): Doc {
-  const options = chainOptions(chain);
+/**
+ * `callee(args)`. When the body of an arrow callee moves below the arrow,
+ * `deno fmt` indents the arguments one level deeper, from the line of the body.
+ */
+function calledDoc(callee: Emitted, args: Doc): Doc {
+  const group = callee.bodyGroup;
+  if (group !== undefined) {
+    return [at(callee, PREC.member), ifBroke(group, indent(args), args)];
+  }
+  const chain = callee.chain;
+  if (chain === undefined || chain.heads.length === 1) {
+    return [at(callee, PREC.member), args];
+  }
+  const body: GroupId = {};
+  return ["(", chainDocOf(chain, body), ")", ifBroke(body, indent(args), args)];
+}
+function chainDocOf(chain: Chain, id: GroupId | undefined): Doc {
+  const options = chainOptions(chain, id);
   const split = options.splitAdaptive(hard);
   if (options.bodyDown === undefined) {
     // An object or array body breaks inside its brackets, so the heads stay on
@@ -665,7 +682,7 @@ function chainDocOf(chain: Chain): Doc {
  * prefix is measured with the layout. A longer prefix breaks first.
  */
 function chainDeclaration(prefix: Doc, chain: Chain): Doc {
-  const options = chainOptions(chain);
+  const options = chainOptions(chain, undefined);
   return ifFits(
     [prefix, " ="],
     chainLayouts(options, (layout) => [prefix, " =", layout]),
@@ -881,6 +898,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (body.chain !== undefined) {
       return chainDocOf(
         exprEmitterChainOf(parameters, { kind: "expr", body: body }),
+        undefined,
       );
     }
     // An object literal body stays on the line of the arrow: `=> ({`.
@@ -947,7 +965,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       !tail.body.brace;
     let doc: Doc;
     if (chain.heads.length > 1) {
-      doc = chainDocOf(chain);
+      doc = chainDocOf(chain, undefined);
     } else if (tail.kind === "block") {
       doc = exprEmitterArrowBlock(parameters, tail.statements);
     } else {
@@ -978,12 +996,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   function exprEmitterTag(e: Expr, result: Emitted): Emitted {
     if (result.run !== undefined) {
       const run: Run = { ...result.run, top: e.span };
-      return {
-        ...result,
-        run: run,
-        doc: runDoc(run, 1),
-        flush: runDoc(run, 0),
-      };
+      const tagged: Emitted = { ...result, run: run, doc: runDoc(run, 1) };
+      // On a line of its own, `deno fmt` keeps the later lines of a broken
+      // arithmetic or logical run at the indentation of the run. It indents
+      // them for a comparison.
+      return isComparisonOperator(run.operators[0])
+        ? tagged
+        : { ...tagged, flush: runDoc(run, 0) };
     }
     const doc = spanned(e.span, result.doc);
     const tagged: Emitted = result.flush === undefined
@@ -1071,13 +1090,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ? exprEmitterInGen(e, undefined)
       : exprEmitterPure(e, undefined);
     if (isStableValue(e)) {
-      return exprEmitterLiftPlanCall(plan, at(plain, PREC.member));
+      return exprEmitterLiftPlanCall(plan, plain);
     }
     return exprEmitterBindLifted(plan, plain);
   }
   function exprEmitterBindLifted(plan: LiftPlan, plain: Emitted): Emitted {
     const bound = exprEmitterScope.temp();
-    const lifted = exprEmitterLiftPlanCall(plan, bound);
+    const lifted = exprEmitterLiftPlanCall(plan, plainEmitted(bound));
     const call = callArguments([plain]);
     const chain = exprEmitterChainOf(`(${bound})`, {
       kind: "expr",
@@ -1093,25 +1112,27 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       after: [")", call],
     };
     return emitted(
-      ["(", chainDocOf(chain), ")", call],
+      ["(", chainDocOf(chain, undefined), ")", call],
       PREC.member,
       { called: called },
     );
   }
-  function exprEmitterLift(from: FunctionType, callee: Doc): Emitted {
+  function exprEmitterLift(from: FunctionType, callee: Emitted): Emitted {
     return exprEmitterLiftPlanCall(
       { from: from, liftOuter: true, liftResult: undefined },
       callee,
     );
   }
-  function exprEmitterLiftPlanCall(plan: LiftPlan, callee: Doc): Emitted {
+  function exprEmitterLiftPlanCall(plan: LiftPlan, callee: Emitted): Emitted {
     const from = plan.from;
     const names = from.parameters.map(() => exprEmitterScope.temp());
     const items = names.map((n, i) =>
       property(n, typeDoc(exprEmitterScope, from.parameters[i], undefined))
     );
     const effect = exprEmitterScope.effect("Effect");
-    const call = plainEmitted([callee, "(", join(", ", names), ")"]);
+    const call = plainEmitted(
+      calledDoc(callee, callArguments(names.map((n) => plainEmitted(n)))),
+    );
     if (plan.liftResult === undefined) {
       const body = plainEmitted([`${effect}.succeed`, callArguments([call])]);
       return exprEmitterArrowOf(items, { kind: "expr", body: body });
@@ -1122,7 +1143,10 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       liftResult: undefined,
     };
     const bound = exprEmitterScope.temp();
-    const liftedResult = exprEmitterLiftPlanCall(resultPlan, bound);
+    const liftedResult = exprEmitterLiftPlanCall(
+      resultPlan,
+      plainEmitted(bound),
+    );
     if (from.execution === "effect") {
       const mapped = exprEmitterArrowEmitted(`(${bound})`, {
         kind: "expr",
@@ -2650,9 +2674,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const pureJob = from !== undefined && from.execution === "pure";
     let value: Emitted;
     if (hoisted !== undefined) {
-      value = pureJob
-        ? exprEmitterLift(from, at(hoisted, PREC.member))
-        : hoisted;
+      value = pureJob ? exprEmitterLift(from, hoisted) : hoisted;
     } else if (pureJob) {
       value = exprEmitterFit(job, { ...from, execution: "effect" }, "pure");
     } else {

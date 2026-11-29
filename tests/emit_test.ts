@@ -4198,6 +4198,42 @@ Deno.test("a conditional whose alternate is an effectful arrow puts ? and : on l
   );
 });
 
+Deno.test("a lifted arrow keeps the line through the open parenthesis of its call and puts the argument on a line of its own like deno fmt (F54)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttt: Bool, ggggggggggggggggggg: (a: Int) => Int, aaaaaaaaaaaaaaaaaaa: Int): (a: Int) => Int =>\n  if (ttttttttttttttttttt) { ggggggggggggggggggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaa }\n",
+    ),
+    "  ttttttttttttttttttt ? ggggggggggggggggggg : (($t0: Int) =>\n    Effect.succeed(\n      ((x: Int) => $int($int(x + aaaaaaaaaaaaaaaaaaa) + aaaaaaaaaaaaaaaaaaa))(\n        $t0,\n      ),\n    ));\n",
+  );
+});
+
+Deno.test("a lifted arrow indents the argument of its call one level deeper when its body moves below the arrow like deno fmt (F54)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttt: Bool, ggggggggggggggggggggggg: (a: Int) => Int, aaaaaaaaaaaaaaaaaaaaaaa: Int): (a: Int) => Int =>\n  if (ttttttttttttttttttttttt) { ggggggggggggggggggggggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaaaaaa }\n",
+    ),
+    "  ttttttttttttttttttttttt\n    ? ggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) =>\n          $int($int(x + aaaaaaaaaaaaaaaaaaaaaaa) + aaaaaaaaaaaaaaaaaaaaaaa))(\n            $t0,\n          ),\n      ));\n",
+  );
+});
+
+Deno.test("a lifted curried arrow indents the argument of its call one level deeper when its body moves below the last arrow like deno fmt (F54)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttt: Bool, ggggggggggggggggggggggggggggggg: (a: Int) => (b: Int) => Int, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): (a: Int) => (b: Int) => Int =>\n  if (ttttttttttttttttttttttttttttttt) { ggggggggggggggggggggggggggggggg } else { (x: Int): (b: Int) => Int => (y: Int): Int => x + y + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }\n",
+    ),
+    "  ttttttttttttttttttttttttttttttt\n    ? ggggggggggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) => (y: Int) =>\n          Effect.succeed($int($int(x + y) + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)))(\n            $t0,\n          ),\n      ));\n",
+  );
+});
+
+Deno.test("a broken comparison in an arrow body indents its second line like deno fmt (F54)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttt: Bool, ggggggggggggggggggggggggggggggg: (a: Int) => Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): (a: Int) => Bool =>\n  if (ttttttttttttttttttttttttttttttt) { ggggggggggggggggggggggggggggggg } else { (x: Int): Bool => x > aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }\n",
+    ),
+    "  ttttttttttttttttttttttttttttttt\n    ? ggggggggggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) =>\n          x >\n            $int(\n              aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            ))($t0),\n      ));\n",
+  );
+});
+
 Deno.test("a conditional whose consequent hugs an arrow with a block puts the question mark and the colon on lines of their own like deno fmt (F46)", () => {
   assertStringIncludes(
     oneModule(

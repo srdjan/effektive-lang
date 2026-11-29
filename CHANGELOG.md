@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript breaks the arguments of a lifted arrow that is called at once, as `deno fmt` does, as in `((x: Int) => body)(` with `$t0,` on the next line. When the body moves below the arrow, the arguments indent one level deeper. A broken comparison in an arrow body indents its second line. Before, `deno fmt` changed these forms.
 - The emitted TypeScript keeps a conditional whose alternate is an effectful arrow on one line up to the arrow, as `deno fmt` does, as in `ttt ? ggg : ((x: Int) =>` with `Effect.gen(function* () {` below it, when the line through the `{` fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
 - The emitted TypeScript keeps a conditional whose alternate is a parenthesized arrow on one line up to the arrow, as `deno fmt` does, as in `ttt ? g : (($t0: Int) =>` with the body below it. This occurs when the body does not fit below the arrow of the separate lines and the line through the head of the body fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
 - The emitted TypeScript keeps a conditional whose alternate calls an arrow with a block on one line up to the `{`, as `deno fmt` does, as in `ttt ? [] : (() => {`, when that line fits. Before, `?` and `:` went to lines of their own, and `deno fmt` changed them.
