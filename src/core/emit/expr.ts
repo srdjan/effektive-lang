@@ -1804,7 +1804,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
    * A constant of a module. Its value prints in break mode, so each statement
    * of a value that spans lines is measured on its own line. When the opening
    * of the value does not fit beside `=`, a type that can break breaks, and
-   * the value moves below `=` only after a type that cannot break.
+   * the value moves below `=` only after a type that cannot break. After a
+   * type that breaks, the value moves below `=` when its opening does not fit
+   * beside the last line of the type.
    */
   function exprEmitterBinding(
     declared: Doc,
@@ -1824,6 +1826,22 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ";",
       ];
     }
+    // The empty group breaks only when the printer reaches it, so the type is
+    // measured with the value beside `=`, and the value is placed after the
+    // type is printed.
+    const typePrinted: GroupId = {};
+    const beside: Doc = [
+      group("", true, typePrinted),
+      ifBroke(
+        typePrinted,
+        ifFits(
+          [" ", group(doc, true, undefined), ";"],
+          [" ", doc],
+          indent([hard, doc]),
+        ),
+        [" ", doc],
+      ),
+    ];
     return exprEmitterTyped(declared, typed, (prefix) =>
       ifFits(
         [
@@ -1832,7 +1850,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           group(doc, true, undefined),
           ";",
         ],
-        [prefix(typed), " = ", doc],
+        [prefix(typed), " =", beside],
         [prefix(typed), " =", indent([hard, doc])],
       ));
   }

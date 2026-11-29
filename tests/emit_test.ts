@@ -4847,6 +4847,20 @@ Deno.test("a constant type whose opening bracket fits beside its colon breaks at
   );
 });
 
+Deno.test("a constant value whose name does not fit beside the last line of a broken type moves below its equals sign like deno fmt (F64)", () => {
+  const text = oneModule(
+    "type Int = int\nconst bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int[] = [1]\nconst eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee: Int[] = [1]\nexport const cccccccccccccccccccccccccccccccccccccccccccccccccc: Int[] = bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nexport const dccccccccccccccccccccccccccccccccccccccccccccccccc: Int[] = eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n",
+  );
+  assertStringIncludes(
+    text,
+    "export const cccccccccccccccccccccccccccccccccccccccccccccccccc: ReadonlyArray<\n  Int\n> = bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;\n",
+  );
+  assertStringIncludes(
+    text,
+    "export const dccccccccccccccccccccccccccccccccccccccccccccccccc: ReadonlyArray<\n  Int\n> =\n  eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee;\n",
+  );
+});
+
 Deno.test("a conditional whose alternate is an arrow keeps the line up to the arrow together when the body does not fit below it like deno fmt (F51)", () => {
   assertStringIncludes(
     oneModule(

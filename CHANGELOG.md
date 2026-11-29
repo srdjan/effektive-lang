@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript moves the value of a constant below the `=` when the type breaks and the value opening does not fit after the last line of the type, as `deno fmt` does, as in `> =\n  name;`. Before, the value stayed beside the `=` and passed column 80.
 - The emitted TypeScript keeps a `Schema.suspend(...)` field value beside a long label and breaks the call, as `deno fmt` does, as in `label: Schema.suspend(\n  (): Schema.Codec<Node, NodeEncoded> => Node,\n),`. A longer label breaks the call before `.suspend`. Before, the value moved below the label.
 - The emitted TypeScript moves the call of a recursive schema below the `=` when the first line of its body, as `Schema.Union([`, does not fit beside the arrow, as `deno fmt` does, as in `$t0 =\n  ((self: Schema.Codec<T, T, never, never>) =>\n    Schema.Union([`. When the body fits below the arrow only without `($t1);`, `$t1` takes a line of its own. Before, the call stayed beside the `=` when the arrow fit there.
 - The emitted TypeScript puts each member of a union type argument of `Schema.Codec<...>` on a line of its own after a bar when the union does not fit with its comma, as `deno fmt` does, as in `Schema.Codec<\n  T,\n  | T\n  | null,\n  never,\n  never\n>`. Before, the union stayed on one line.
