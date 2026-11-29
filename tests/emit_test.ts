@@ -4066,3 +4066,21 @@ Deno.test("an object argument with a property that spans lines puts each propert
     '  }).pipe(\n    Effect.catchTags({\n      "m#Bad": (error) =>\n        Effect.gen(function* () {\n          return error.kind === 1 ? 0 : (yield* Effect.fail(error));\n        }),\n    }),\n  );\n',
   );
 });
+
+Deno.test("a tuple type that does not fit puts each element on a line of its own like deno fmt (F43)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const tupleInTuple = (): [(() => Int)[], Int] => [[() => 1], 2]\n",
+    ),
+    "export const tupleInTuple = (): readonly [\n  ReadonlyArray<() => Effect.Effect<Int>>,\n  Int,\n] => [[() => Effect.succeed(1)], 2];\n",
+  );
+});
+
+Deno.test("a tuple element that does not fit breaks its type argument like deno fmt (F43)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport type Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = { k: Int }\nexport const f = (x: [Option<Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa>, Int]): Int => 1\n",
+    ),
+    "export const f = (\n  x: readonly [\n    Option.Option<\n      Taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n    >,\n    Int,\n  ],\n): Int => 1;\n",
+  );
+});

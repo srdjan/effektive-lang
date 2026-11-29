@@ -413,11 +413,7 @@ function tupleTypeDoc(
   }>,
   print: (type: Type) => Doc,
 ): Doc {
-  return type.elements.length === 0 ? "readonly []" : [
-    "readonly [",
-    join(", ", type.elements.map(print)),
-    "]",
-  ];
+  return bracketed("readonly [", "]", type.elements.map(print), false);
 }
 export function typeDoc(
   scope: EmitNames,
@@ -447,7 +443,7 @@ export function typeDoc(
     ];
   }
   if (type.kind === "tuple") {
-    return tupleTypeDoc(type, (t) => typeDoc(scope, t, undefined));
+    return tupleTypeDoc(type, (t) => typeDoc(scope, t, true));
   }
   if (type.kind === "option") {
     const option = scope.effect("Option");
