@@ -118,8 +118,8 @@ Deno.test("BP2-35.L2: an added unrelated declaration leaves each earlier block u
     }
   }
   assertEquals(sorted(counts), [
-    ["added declaration", 81],
-    ["earlier blocks kept", 567],
+    ["added declaration", 84],
+    ["earlier blocks kept", 585],
   ]);
 });
 
@@ -368,7 +368,7 @@ Deno.test("BP2-35.L4: the one-line header equals the emitted header up to white 
     }
   }
   assertEquals(sorted(counts), [
-    ["header equal", 112],
+    ["header equal", 115],
     ["result not written", 15],
   ]);
 });

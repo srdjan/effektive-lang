@@ -1029,6 +1029,51 @@ Deno.test("a closure chain in a call argument breaks the list of its last head w
   );
 });
 
+Deno.test("a closure chain moves a last head without parameters to a line of its own when its object brace does not fit, like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const s = (a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => () => ({ left: a, right: n })\n  s(n)(n)().left\n}\n",
+    ),
+    "  ) => (a: Int) => () => { readonly left: Int; readonly right: Int } =\n    (a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) =>\n    () => ({ left: a, right: n });\n",
+  );
+});
+
+Deno.test("a closure chain in a call argument moves a last head without parameters to a line of its own like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nconst read = (xs: Int[]) => xs |> map((a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => () => ({ left: a, right: a }))\n",
+    ),
+    "  return $p1.map(\n    (a) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) =>\n    () => ({ left: a, right: a }),\n  );\n",
+  );
+});
+
+Deno.test("a local closure of one head keeps its head beside the equals sign and breaks its parameter list like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const s = (b: Int) => ({ left: b, right: n })\n  s(n).left\n}\n",
+    ),
+    "  const s: (a: Int) => { readonly left: Int; readonly right: Int } = (\n    b: Int,\n  ) => ({ left: b, right: n });\n",
+  );
+});
+
+Deno.test("a local closure of one head follows the last line of a broken type annotation like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const nnnnnnnnnnnnnnnnnnnn = (b: Int) => ({ left: b, right: n })\n  nnnnnnnnnnnnnnnnnnnn(n).left\n}\n",
+    ),
+    "  const nnnnnnnnnnnnnnnnnnnn: (a: Int) => {\n    readonly left: Int;\n    readonly right: Int;\n  } = (b: Int) => ({ left: b, right: n });\n",
+  );
+});
+
+Deno.test("a local closure of one head with a long parameter breaks its parameter list beside the equals sign like deno fmt", () => {
+  assertStringIncludes(
+    oneModule(
+      "export type Int = int\nexport const read = (n: Int): Int => {\n  const s = (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + n\n  s(n)\n}\n",
+    ),
+    "  const s: (a: Int) => Int = (\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int,\n  ) => $int(bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + n);\n",
+  );
+});
+
 Deno.test("a type argument that is too long breaks the brackets and keeps the value beside the equals sign", () => {
   const forms = emitFiles(projectFiles("emit/forms"), ["forms.eff"]).get(
     "forms",

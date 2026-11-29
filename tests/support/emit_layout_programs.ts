@@ -4,8 +4,8 @@
 // position, long strings, long closure chains in call arguments, long
 // pipeline temporaries, refined types, checked entries, sensitive-field
 // helpers, record fields that hold an option, a tuple, and a literal union,
-// and a recursive record type. The text is plain Effektive source, so the
-// tests compile it as it is.
+// a recursive record type, and a local closure of one head. The text is plain
+// Effektive source, so the tests compile it as it is.
 
 import { randomBetween, randomPick } from "./random_values.ts";
 import type { Random } from "./random_values.ts";
@@ -198,6 +198,10 @@ const FORMS: Readonly<Record<string, Form>> = {
   recursive: (r, range) => {
     const t = name(r, "Tree", range);
     return `${HEAD}export type ${t} = { value: Int, children: ${t}[], groups: ${t}[][] }\n`;
+  },
+  localClosure: (r, range) => {
+    const a = name(r, "alpha", range);
+    return `${HEAD}export const read = (n: Int): Int => {\n  const s = (${a}: Int) => ({ left: ${a}, right: n })\n  s(n).left\n}\n`;
   },
 };
 

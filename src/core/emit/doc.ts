@@ -269,13 +269,17 @@ export function assignment(
 ): Doc {
   const typeBreaks = requestedTypeBreaks ?? false;
   const below: Doc = [prefix, " =", indent([hard, value])];
+  // A prefix that breaks is measured from its last line.
+  const after: Doc = typeBreaks ? [" ", value] : ifFits(
+    [" ", group(value, true, undefined), ";"],
+    [" ", value],
+    indent([hard, value]),
+  );
   return alt([
     ifFits(
       [prefix, " = ", group(value, true, undefined), ";"],
       [prefix, " = ", value],
-      typeBreaks
-        ? ifFits([prefix, " ="], below, [prefix, " = ", value])
-        : below,
+      ifFits([prefix, " ="], below, [prefix, " =", after]),
     ),
   ]);
 }

@@ -385,10 +385,10 @@ type ChainOptions =
     readonly broken: ((separator: Doc) => Doc) | undefined;
     /**
      * The layouts for heads that fit on a line when the `{` of the body does
-     * not. `deno fmt` then breaks the parameter list of the last head. Absent
-     * when the last head has no broken form.
+     * not. `deno fmt` then breaks the parameter list of the last head, or the
+     * line before a last head that has no broken form.
      */
-    readonly lastWide: LastWide | undefined;
+    readonly lastWide: LastWide;
   });
 type LastWide = {
   /** The heads on one line, without the body. */
@@ -411,8 +411,19 @@ function chainOptions(chain: Chain): ChainOptions {
     const split = (each: readonly ChainHead[]): Doc =>
       nestHeads(each, last, hard);
     const end = heads.length - 1;
-    const lastWide: LastWide | undefined = heads[end].broken === heads[end].doc
-      ? undefined
+    // A last head without a broken form, such as `()`, moves to a line of its
+    // own, and the heads before it stay on one line.
+    const fill = nestHeads(
+      heads.slice(0, end),
+      [hard, nestHeads(heads.slice(end), last, hard)],
+      " ",
+    );
+    const lastWide: LastWide = heads[end].broken === heads[end].doc
+      ? {
+        heads: nestHeads(heads, "", " "),
+        wide: indent([through, fill]),
+        split: fill,
+      }
       : {
         heads: nestHeads(heads, "", " "),
         wide: wideChain(heads, open, split, end),
@@ -507,9 +518,7 @@ function chainDocOf(chain: Chain): Doc {
     // flat, so this option holds the object broken.
     const broken = options.broken;
     const lastWide = options.lastWide;
-    const last = lastWide === undefined
-      ? split
-      : ifFits(lastWide.heads, lastWide.split, split);
+    const last = ifFits(lastWide.heads, lastWide.split, split);
     if (broken === undefined) {
       return alt([options.oneLine, last]);
     }
@@ -556,9 +565,7 @@ function chainLayouts(
       ...ifBroken((b) => [" ", b(" ")]),
       same(indent([through, options.oneLine])),
       ...ifBroken((b) => indent([through, b(" ")])),
-      ...(lastWide === undefined
-        ? []
-        : [[indent([through, lastWide.heads]), lastWide.wide]]),
+      [indent([through, lastWide.heads]), lastWide.wide],
       same(indent([through, options.split(through)])),
       ...ifBroken((b) => indent([through, b(through)])),
     ];
@@ -1619,7 +1626,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   ): Doc {
     const typed = typeDoc(exprEmitterScope, type, true);
     const declare = (prefix: Doc): Doc =>
-      value.chain !== undefined
+      value.chain !== undefined && value.chain.heads.length > 1
         ? chainDeclaration(prefix, value.chain)
         : assignment(prefix, free(value), bracketsBreak(type));
     // `deno fmt` moves a type below a head that is too wide for its first
