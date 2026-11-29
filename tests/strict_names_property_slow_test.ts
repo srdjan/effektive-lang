@@ -781,6 +781,7 @@ const GENERATED: readonly string[] = [
   "$fields",
   "$fields$1",
   "$sort",
+  "$schedule",
   "$at",
   "$record",
   "$p1",
@@ -978,14 +979,14 @@ const L2_SEEDS = [4, 21] as const;
 /** The literal counts of each verdict of the programs of one L2 seed. */
 const L2_VERDICTS: Readonly<Record<number, Record<string, number>>> = {
   4: {
-    accepted: 99,
+    accepted: 100,
     "declaration/002": 47,
     "syntax/007": 24,
     "syntax/008": 10,
     "unknown-name/004": 1,
   },
   21: {
-    accepted: 101,
+    accepted: 102,
     "declaration/002": 46,
     "syntax/007": 24,
     "syntax/008": 10,
@@ -995,7 +996,7 @@ const L2_VERDICTS: Readonly<Record<number, Record<string, number>>> = {
 for (const seed of L2_SEEDS) {
   Deno.test(`BP2-34.L2: seed ${seed} a name is rejected or builds, passes the strict check, and runs to the plain result`, async () => {
     const all = namePrograms(seed);
-    assertEquals(all.length, 181);
+    assertEquals(all.length, 182);
     const verdicts = all.map(verdict);
     verdicts.forEach((code, i) => {
       assert(
@@ -1305,7 +1306,7 @@ Deno.test("BP2-34.L5: the emitted text of the programs of L1, L2, and L3 has no 
     ...L3_SEEDS.map((seed) => programsOf([fieldsProgram], seed, L3_PROGRAMS)),
   ];
   const texts = groups.flatMap((programs) => build(programs).texts);
-  assertEquals(texts.length, 422);
+  assertEquals(texts.length, 424);
   texts.forEach((text, i) => {
     assertEquals(anyKeywords(`m${i}.ts`, text), 0, `text ${i}:\n${text}`);
   });

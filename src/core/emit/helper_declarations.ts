@@ -1,5 +1,6 @@
 // The declarations of the generated helpers of a module: `$int`, `$rem`, `$div`,
-// `$round`, `$at`, `$sort`, `$unmatched`, `$Int`, `$hostCheck`, and `$outcome`.
+// `$round`, `$at`, `$sort`, `$schedule`, `$unmatched`, `$Int`, `$hostCheck`, and
+// `$outcome`.
 // Each one reads the name of its helper from the module state, so the call
 // registers the name and its imports.
 import {
@@ -111,6 +112,44 @@ export function sortDeclaration(scope: ModuleState): Doc {
       "const pairs = xs.map((value) => [value, key(value)] as const);",
       "pairs.sort((a, b) => compare(a[1], b[1]));",
       "return pairs.map((pair) => pair[0]);",
+    ]),
+  ];
+}
+/**
+ * `const $schedule = ...`: the retry schedule of a step. The step gives the delay of
+ * an attempt, or `None` to stop. A negative delay is a defect.
+ */
+export function scheduleDeclaration(scope: ModuleState): Doc {
+  const name = scope.schedule();
+  const schedule = scope.effect("Schedule");
+  const effect = scope.effect("Effect");
+  const option = scope.effect("Option");
+  const cause = scope.effect("Cause");
+  const duration = scope.effect("Duration");
+  return [
+    `const ${name} = <E>(`,
+    indent([
+      hard,
+      `step: (error: E, attempt: number) => ${option}.Option<number>,`,
+    ]),
+    hard,
+    `): ${schedule}.Schedule<number, E> =>`,
+    indent([
+      hard,
+      `${schedule}.fromStepWithMetadata<E, number, never, never, never, never>(`,
+      indent([
+        hard,
+        `${effect}.succeed((meta: ${schedule}.InputMetadata<E>) => `,
+        braces([
+          "const delay = step(meta.input, meta.attempt);",
+          `if (${option}.isNone(delay)) return ${cause}.done(meta.attempt);`,
+          'if (delay.value < 0) throw new RangeError("negative retry delay");',
+          `return ${effect}.succeed([meta.attempt, ${duration}.millis(delay.value)]);`,
+        ]),
+        "),",
+      ]),
+      hard,
+      ");",
     ]),
   ];
 }

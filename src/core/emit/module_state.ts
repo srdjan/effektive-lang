@@ -77,6 +77,7 @@ export type HelperKey =
   | "round"
   | "at"
   | "sort"
+  | "schedule"
   | "unmatched"
   | "hostCheck"
   | "outcome";
@@ -89,6 +90,7 @@ const HELPER_NAMES: Readonly<Record<NamedHelperKey, string>> = {
   round: "$round",
   at: "$at",
   sort: "$sort",
+  schedule: "$schedule",
   unmatched: "$unmatched",
   hostCheck: "$hostCheck",
 };
@@ -114,6 +116,7 @@ export interface EmitNames {
   round(): string;
   at(): string;
   sort(): string;
+  schedule(): string;
   unmatched(): string;
   outcome(): OutcomeNames;
   hostCheck(): string;
@@ -687,6 +690,7 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     divide: () => moduleStateHelper("divide"),
     at: () => moduleStateHelper("at"),
     sort: () => moduleStateHelper("sort"),
+    schedule: () => moduleStateHelper("schedule"),
     round: () => moduleStateHelper("round"),
     unmatched: () => moduleStateHelper("unmatched"),
     outcome: moduleStateOutcome,

@@ -1,7 +1,6 @@
 // Emission of the Effect builtins: defer, race-all, the retry and repeat forms,
 // timeout, sleep, now, log, random, uninterruptible, and run.
 import {
-  at,
   callArguments,
   type Emitted,
   emitted,
@@ -11,15 +10,12 @@ import {
   PREC,
 } from "../emitted.ts";
 import { alt, assignment, braces, type Doc, hard, indent } from "../doc.ts";
-import { resolvedAs } from "../type_query.ts";
 import {
   type ExprOf,
   hoistedOperands,
-  isStableValue,
   type LeafOf,
   repeatOperands,
 } from "../shape.ts";
-import { typeDoc } from "../types.ts";
 import type { ExprCore } from "./context.ts";
 type EffectStructuralKind = "defer" | "retry-schedule" | "race-all";
 type EffectLeafKind = LeafOf<
@@ -49,52 +45,11 @@ export function effectStructural(
     return plainEmitted([`${effect}.suspend`, callArguments([job])]);
   }
   if (e.kind === "retry-schedule") {
-    const schedule = c.scope.effect("Schedule");
-    const effect = c.scope.effect("Effect");
-    const option = c.scope.effect("Option");
-    const cause = c.scope.effect("Cause");
-    const duration = c.scope.effect("Duration");
-    const type = resolvedAs(
-      c.scope,
-      e.type,
-      "retry-schedule",
-      "retry schedule has wrong type",
-    );
-    const error = typeDoc(c.scope, type.error, undefined);
-    // A step expression that computes its callback runs once, where the
-    // source writes it. The returned schedule applies the value on each
-    // attempt, so it cannot run the expression. A stable step stays inline.
-    const bound = e.step.execution === "effect" || !isStableValue(e.step);
-    const stepName = bound ? c.scope.temp() : null;
-    const step = stepName === null
-      ? c.pure(e.step, undefined)
-      : plainEmitted(stepName);
-    const metadata = c.scope.temp();
-    const decision = c.scope.temp();
-    const built = plainEmitted([
-      `${schedule}.fromStepWithMetadata<`,
-      error,
-      `, number, never, never, never, never>(${effect}.succeed((${metadata}: ${schedule}.InputMetadata<`,
-      error,
-      `>) => { const ${decision} = `,
-      at(step, PREC.member),
-      `(${metadata}.input, ${metadata}.attempt); if (${option}.isNone(${decision})) return ${cause}.done(${metadata}.attempt); `,
-      `if (${decision}.value < 0) throw new RangeError("negative retry delay"); `,
-      `return ${effect}.succeed([${metadata}.attempt, ${duration}.millis(${decision}.value)] as [number, ${duration}.Duration]); }))`,
+    // The step expression runs once, at the call. The schedule applies its value on each attempt.
+    return plainEmitted([
+      c.scope.schedule(),
+      callArguments([kid(e.step, undefined)]),
     ]);
-    return stepName === null ? built : emitted(
-      [
-        "((",
-        stepName,
-        ") => ",
-        free(built),
-        ")(",
-        free(kid(e.step, undefined)),
-        ")",
-      ],
-      PREC.member,
-      undefined,
-    );
   }
   if (e.kind === "race-all") {
     const effect = c.scope.effect("Effect");

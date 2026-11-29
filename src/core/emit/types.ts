@@ -327,9 +327,8 @@ export function typeDoc(
   }
   if (type.kind === "retry-schedule") {
     return [
-      `${scope.effect("Schedule")}.Schedule<number, `,
-      typeDoc(scope, type.error, undefined),
-      ">",
+      `${scope.effect("Schedule")}.Schedule`,
+      typeArguments(["number", typeDoc(scope, type.error, undefined)]),
     ];
   }
   if (type.kind === "schema") {

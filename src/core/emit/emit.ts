@@ -35,6 +35,7 @@ import {
   outcomeDeclaration,
   remainderDeclaration,
   roundDeclaration,
+  scheduleDeclaration,
   sortDeclaration,
   unmatchedDeclaration,
 } from "./helper_declarations.ts";
@@ -112,6 +113,7 @@ function build(source: ModuleIR, context: EmitContext): EmittedModule {
     ["round", () => roundDeclaration(scope)],
     ["at", () => atDeclaration(scope)],
     ["sort", () => sortDeclaration(scope)],
+    ["schedule", () => scheduleDeclaration(scope)],
     ["unmatched", () => unmatchedDeclaration(scope)],
     ["hostCheck", () => hostCheckDeclaration(scope)],
     ["outcome", () => outcomeDeclaration(scope)],

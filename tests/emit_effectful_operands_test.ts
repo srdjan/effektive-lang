@@ -90,37 +90,75 @@ Deno.test("an effectful provide layer is bound before inline provide job", () =>
   );
 });
 
-Deno.test("an effectful retrySchedule step is bound once outside the schedule", () => {
+Deno.test("an effectful retrySchedule step runs once, as the argument of the schedule helper", () => {
   const output = emit(
     HEAD + SCHEDULE +
       `export const main = (): RetrySchedule<E> => retrySchedule(makeStepE())\n`,
   );
   assertStringIncludes(
     output,
-    "    return (($t0) => Schedule.fromStepWithMetadata<E, number, never, never, never, never>(Effect.succeed(($t1: Schedule.InputMetadata<E>) => { const $t2 = $t0($t1.input, $t1.attempt);",
+    "export const main = (): Effect.Effect<Schedule.Schedule<number, E>> =>\n" +
+      "  Effect.gen(function* () {\n" +
+      "    return $schedule(yield* makeStepE());\n" +
+      "  });\n",
   );
-  assertStringIncludes(output, "(yield* makeStepE());");
 });
 
-Deno.test("a computed pure retrySchedule step is bound once outside the schedule", () => {
+Deno.test("a computed pure retrySchedule step runs once, as the argument of the schedule helper", () => {
   const output = emit(
     HEAD + SCHEDULE +
       `export const main = (n: Int): RetrySchedule<E> => retrySchedule(makeStep(n))\n`,
   );
   assertStringIncludes(
     output,
-    "(($t0) => Schedule.fromStepWithMetadata<E, number, never, never, never, never>(Effect.succeed(($t1: Schedule.InputMetadata<E>) => { const $t2 = $t0($t1.input, $t1.attempt);",
+    "export const main = (n: Int): Schedule.Schedule<number, E> =>\n" +
+      "  $schedule(makeStep(n));\n",
   );
-  assertStringIncludes(output, "(makeStep(\n    n,\n  ));");
 });
 
-Deno.test("a named retrySchedule step stays inline", () => {
+Deno.test("the schedule helper applies the step on each attempt and checks the delay", () => {
   const output = emit(
     HEAD + SCHEDULE +
       `export const main = (): RetrySchedule<E> => retrySchedule(stepNone)\n`,
   );
   assertStringIncludes(
     output,
-    "  Schedule.fromStepWithMetadata<E, number, never, never, never, never>(Effect.succeed(($t0: Schedule.InputMetadata<E>) => { const $t1 = stepNone($t0.input, $t0.attempt);",
+    "const $schedule = <E>(\n" +
+      "  step: (error: E, attempt: number) => Option.Option<number>,\n" +
+      "): Schedule.Schedule<number, E> =>\n" +
+      "  Schedule.fromStepWithMetadata<E, number, never, never, never, never>(\n" +
+      "    Effect.succeed((meta: Schedule.InputMetadata<E>) => {\n" +
+      "      const delay = step(meta.input, meta.attempt);\n" +
+      "      if (Option.isNone(delay)) return Cause.done(meta.attempt);\n" +
+      '      if (delay.value < 0) throw new RangeError("negative retry delay");\n' +
+      "      return Effect.succeed([meta.attempt, Duration.millis(delay.value)]);\n" +
+      "    }),\n" +
+      "  );\n",
+  );
+  assertStringIncludes(
+    output,
+    "export const main = (): Schedule.Schedule<number, E> => $schedule(stepNone);\n",
+  );
+});
+
+Deno.test("a retry schedule type that does not fit breaks its type arguments", () => {
+  const output = emit(
+    `type Int = int
+error RetryableUpstreamGatewayTimeoutFailure = { code: Int }
+const stepNone = (error: RetryableUpstreamGatewayTimeoutFailure, attempt: Int): Option<Duration> => None
+export const run = (attempt: Int): Int => {
+  if (attempt > 0) {
+    const policy = retrySchedule(stepNone)
+  }
+  1
+}
+`,
+  );
+  assertStringIncludes(
+    output,
+    "      const policy: Schedule.Schedule<\n" +
+      "        number,\n" +
+      "        RetryableUpstreamGatewayTimeoutFailure\n" +
+      "      > = $schedule(stepNone);\n",
   );
 });

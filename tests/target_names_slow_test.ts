@@ -105,6 +105,7 @@ const EMITTED: readonly string[] = [
   "$s",
   "$t0",
   "$unmatched",
+  "$schedule",
   "$hostCheck",
   "$outcome",
   "$Outcome",
@@ -250,6 +251,27 @@ const OPTION: Template = {
   },
 };
 
+/** A retry schedule prints the schedule helper with `RangeError`. */
+const STEP =
+  "retrySchedule((stop: Stop, attempt: Int): Option<Duration> => if (attempt < V) { Some(1ms) } else { None })";
+const SCHEDULE: Template = {
+  id: "schedule",
+  source: {
+    param:
+      `${PRELUDE}export error Stop = {}\nexport const f = (N: Int): RetrySchedule<Stop> =>\n  ${
+        STEP.replace("V", "N")
+      }\n`,
+    local:
+      `${PRELUDE}export error Stop = {}\nexport const f = (): RetrySchedule<Stop> => {\n  const N: Int = 3\n  ${
+        STEP.replace("V", "N")
+      }\n}\n`,
+    module:
+      `${PRELUDE}export error Stop = {}\nconst N: Int = 3\nexport const f = (): RetrySchedule<Stop> =>\n  ${
+        STEP.replace("V", "N")
+      }\n`,
+  },
+};
+
 /** A refinement prints exact integer comparisons with `BigInt`. */
 const REFINED: Template = {
   id: "refined",
@@ -271,6 +293,7 @@ const TEMPLATES: readonly Template[] = [
   EFFECTFUL,
   SCHEMA,
   OPTION,
+  SCHEDULE,
 ];
 
 interface Variant {
@@ -326,8 +349,8 @@ Deno.test("no accepted binding name captures a name that the generated TypeScrip
     await check(dir, built.paths);
   });
   // Literal counts: a reservation of every name cannot make the test vacuous.
-  assertEquals(accepted.length, 2113);
-  assertEquals(reservedVariants, 383);
+  assertEquals(accepted.length, 2385);
+  assertEquals(reservedVariants, 428);
   assertEquals(reserved.size, 17);
   assertEquals(parserReserved.size, 2);
 });
