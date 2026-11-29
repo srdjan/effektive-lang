@@ -1,6 +1,7 @@
 ---
 title: Read the dprint source of the version that the Deno binary embeds
 date: 2026-11-28
+last_updated: 2026-11-29
 category: workflow-issues
 module: src/core/emit/doc.ts
 problem_type: workflow_issue
@@ -46,6 +47,32 @@ Treat the source as a hypothesis. Confirm each rule with `deno fmt
 character on each side. Then run the generated layout forms of
 `tests/support/emit_layout_programs.ts` over the full name range. A rule that
 only the source supports is not evidence.
+
+Write each probe input on one line. dprint keeps a call argument list or an
+object broken when its input has a line break after the open bracket. It
+joins the list when the first item is on the line of the bracket. It joins a
+conditional in both cases. A probe on 2026-11-29 showed this:
+
+```ts
+// Input
+f(
+  a,
+  b,
+);
+const y = { k: 1,
+  j: 2 };
+const z = {
+  k: 1, j: 2 };
+const w = c
+  ? a
+  : b;
+// deno fmt output: f( stays broken, y joins, z breaks fully, w joins
+```
+
+Thus a broken list in the emitted text can be a fixed point, and a probe that
+starts from that text shows no change. The target layout is the `deno fmt`
+output of the one-line input. Copy that output into the expected value of a
+test, then check the emitted fixtures with `tests/fixture_fmt_slow_test.ts`.
 
 ## Applicability
 
