@@ -1547,7 +1547,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   ): Emitted {
     const record = kid(e.record, undefined);
     const access = member(at(record, PREC.member), e.field, undefined);
-    if (exprEmitterIsOptionalField(e.record.type, e.field, undefined)) {
+    if (exprEmitterIsOptionalField(e.record.type, e.field)) {
       const option = exprEmitterScope.effect("Option");
       if (!sensitiveField(e.field)) {
         return plainEmitted([
@@ -1573,16 +1573,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   function exprEmitterIsOptionalField(
     type: Type,
     field: string,
-    depth: number | undefined,
   ): boolean {
-    const resolvedDepth = depth ?? 0;
-    if (resolvedDepth >= 64) {
-      return false;
-    }
     const resolved = exprEmitterScope.resolve(type);
     if (resolved.kind === "union") {
       return resolved.members.some((member) =>
-        exprEmitterIsOptionalField(member, field, resolvedDepth + 1)
+        exprEmitterIsOptionalField(member, field)
       );
     }
     if (resolved.kind === "named") {

@@ -2415,7 +2415,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
   function unary(node: NodeId): NodeInfo {
     const operandNode = children(node)[0];
     const parts = unaryOperatorOf(tree, node);
-    if (parts === undefined || operandNode === undefined) {
+    if (parts === undefined) {
       return errorInfo(node);
     }
     const operand = expr(operandNode, undefined);

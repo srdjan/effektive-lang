@@ -1631,9 +1631,7 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     }
     if (kind === SyntaxKind.CtorPattern) {
       const names = kidsOfKind(resolverTree, node, SyntaxKind.Name);
-      if (names.length > 0) {
-        resolverSelf = resolverCtorRef(names[0]);
-      }
+      resolverSelf = resolverCtorRef(names[0]);
       if (names.length > 1) {
         resolverSelf = resolverDeclareLocal(names[1], false).owner;
       }

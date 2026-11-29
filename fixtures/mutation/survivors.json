@@ -577,39 +577,12 @@
   },
   {
     "file": "src/core/emit/expr.ts",
-    "declaration": "ExprEmitter.exprEmitterIsOptionalField",
-    "offset": 164,
-    "text": "resolvedDepth >= 64",
-    "operator": "comparison",
-    "class": "equivalent",
-    "reason": "The walk never reaches depth 64. Only a member that is a named union alias deepens it: a union nested 70 levels inline emits Option.fromUndefinedOr(u.x). declaration/012 rejects a chain of 64 such aliases (U64 is nested deeper than 128 levels), and a chain of 63 emits the option read. So >= and > give the same result."
-  },
-  {
-    "file": "src/core/emit/expr.ts",
     "declaration": "ExprEmitter.exprEmitterOptionMatch",
     "offset": 429,
     "text": "none === undefined || some === undefined",
     "operator": "logical",
     "class": "equivalent",
     "reason": "The internal-error guard is unreachable. missingOf (check_patterns.ts) reports pattern/001 for an option match without Some(_) or None, and a probe with only a Some arm reports that the match needs None. lowerModule returns a diagnostics error for a blocked module, so emitProject never emits such a match."
-  },
-  {
-    "file": "src/core/check_expr.ts",
-    "declaration": "createBodyChecker.unary",
-    "offset": 139,
-    "text": "parts === undefined || operandNode === undefined",
-    "operator": "logical",
-    "class": "equivalent",
-    "reason": "The parser starts each UnaryExpr with its operator token, and a missing operand becomes a Missing node, so neither side of the guard is ever true and || equals &&. The test 'a unary chain deeper than the nesting limit is reported, not checked' in tests/check_unary_test.ts runs 600 nested minus signs and still reaches no undefined operand."
-  },
-  {
-    "file": "src/core/check_refinements.ts",
-    "declaration": "RefinementChecker.linear",
-    "offset": 891,
-    "text": "operand === undefined ||\n        unaryOperatorOf(tree, inner)?.operator !== \"-\"",
-    "operator": "logical",
-    "class": "equivalent",
-    "reason": "The operand is never undefined (see BodyChecker.unary). With && the guard also lets a ! node through, but the operand of ! is boolean, and linear gives undefined for a boolean literal, path, comparison, or connective, so the result is undefined either way."
   },
   {
     "file": "src/core/resolve.ts",
@@ -655,15 +628,6 @@
     "operator": "logical",
     "class": "equivalent",
     "reason": "With ||, a shorthand field {a} gets fieldLabel on its name. The next statement, declareLocal on the same name node, sets a local target for it and replaces the field target. Every path of declareLocal that has a name sets that target, and a block always has a scope. A BindingField always has a first name, because the parser calls parseName before it. The probe analyzed 19169 inputs: each fixtures file whole, at every 11th prefix, and with each line deleted. A copy that logs each time the two forms differ saw 2319 shorthand fields. The output of the mutant copy matched the source copy in all of them."
-  },
-  {
-    "file": "src/core/resolve.ts",
-    "declaration": "Resolver.resolverPattern",
-    "offset": 566,
-    "text": "names.length > 0",
-    "operator": "comparison",
-    "class": "equivalent",
-    "reason": "A CtorPattern always has a first Name. The parser builds it at one site, and it calls parseName for the constructor before it builds the node. So names is never empty and the >= form never runs on an empty list. The log copy saw no empty list in 19169 inputs. No forced probe applies: ctorRef on an undefined node reads an unrelated node, so the empty case is unreachable, not harmless."
   },
   {
     "file": "scripts/rules_unfired.ts",

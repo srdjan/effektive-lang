@@ -454,7 +454,6 @@ export function RefinementChecker(
       // `-e` reads as `0 - e`. `!e` gives no fact.
       const operand = kidsOf(tree, inner)[0];
       if (
-        operand === undefined ||
         unaryOperatorOf(tree, inner)?.operator !== "-"
       ) {
         return undefined;
