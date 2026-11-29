@@ -1681,6 +1681,22 @@ Deno.test("a wrong shape in a declaration header or an import gives a diagnostic
   assertEquals(codesOf(noMethods, EXAMPLES.sources), ["validation/008"]);
 });
 
+Deno.test("F13: a declaration of a wrong kind gives diagnostics at the module span", () => {
+  const ir = copy(EXAMPLES.modules.get("log"));
+  setAt(ir, "declarations[0]", 7);
+  assertEquals(
+    validateModule(ir as ModuleIR, EXAMPLES.sources).map((d) =>
+      `${d.code} ${d.span.source}:${d.span.start} ${d.message}`
+    ),
+    [
+      "validation/001 log.eff:0 declarations[0].id: expected the identity undefinedlog#undefined, recorded undefined",
+      "validation/008 log.eff:0 declarations: the IR has an unexpected shape: Cannot read properties of undefined (reading 'source')",
+      "validation/001 log.eff:169 declarations[3].parameters[0].type: the type type:log#Message is not declared",
+      "validation/001 log.eff:225 declarations[3].body.arguments[0].type: the type type:log#Message is not declared",
+    ],
+  );
+});
+
 // ------------------------------------------------------------------ type compatibility
 
 const ENV: TypeEnv = {

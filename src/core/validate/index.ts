@@ -72,5 +72,8 @@ export function validateModule(
     });
   }
   report = guard("", fallback, () => checkSerialization(ir, sources, report));
-  return normalizeDiagnostics(report.items());
+  // A forged node can lack its span. Its finding takes the module span.
+  return normalizeDiagnostics(
+    report.items().map((d) => d.span ? d : { ...d, span: fallback }),
+  );
 }

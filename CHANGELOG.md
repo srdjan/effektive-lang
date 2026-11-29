@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The IR validator reports a declaration or a nested node of a wrong kind, such as a number in place of a declaration, as diagnostics at the module span. Before, `validateModule` threw a `TypeError`.
 - The editor offers no completions at the end of a line comment, as in `// he|`, or of an unclosed block comment. Before, the list held the names that start with the typed word.
 - The editor offers completions when the cursor stands right before a comment, as in `he|// c`. Before, the list was empty there.
 - An input stream inside a block or an `if`, as in `map({ const t = jobs; t }, f)`, stays exempt from the service header bound. Before, the checker reported its element requirements as `requirement-contract/002`.
