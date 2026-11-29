@@ -16,23 +16,48 @@ Of 1,122 top-level exports in `src/`, 962 are used in another product file. 121 
 
 `fixtures/mutation/survivors.json` has 30 `equivalent` rows. Eight of them record a guard that no input reaches:
 
-| ID | Site | Evidence in the register |
-| --- | --- | --- |
-| DL-01 | `src/core/emit/expr.ts` `exprEmitterOptionMatch` | The internal-error guard is unreachable, because `missingOf` reports pattern/001 first |
-| DL-02 | `src/core/emit/expr.ts` `exprEmitterIsOptionalField` | The depth-64 guard: the walk never reaches depth 64 |
-| DL-03 | `src/core/check_expr.ts` `createBodyChecker.unary` | Neither side of the guard is ever true |
-| DL-04 | `src/core/check_refinements.ts` `RefinementChecker.linear` | The operand is never undefined |
-| DL-05 | `src/core/resolve.ts` `resolverIsConstructorName` | A NamePattern name always has text |
-| DL-06 | `src/core/resolve.ts` `resolverPattern` | A CtorPattern always has a first Name |
-| DL-07 | `src/core/contract_origins.ts` `contractOrigins.carries` | The `return false` arm is not reached |
-| DL-08 | `src/core/requirement_provenance.ts` `transferredRequirements.inputOnly` | The second `return false` arm is not reached |
+| ID | Site | Evidence in the register | Result |
+| --- | --- | --- | --- |
+| DL-01 | `src/core/emit/expr.ts` `exprEmitterOptionMatch` | The internal-error guard is unreachable, because `missingOf` reports pattern/001 first | Stays: the type check needs the narrowing |
+| DL-02 | `src/core/emit/expr.ts` `exprEmitterIsOptionalField` | The depth-64 guard: the walk never reaches depth 64 | Delete the guard and the `depth` parameter, 5 lines |
+| DL-03 | `src/core/check_expr.ts` `createBodyChecker.unary` | Neither side of the guard is ever true | Delete the `operandNode === undefined` clause, 0 lines. `parts` needs the narrowing |
+| DL-04 | `src/core/check_refinements.ts` `RefinementChecker.linear` | The operand is never undefined | Delete the `operand === undefined` clause, 1 line |
+| DL-05 | `src/core/resolve.ts` `resolverIsConstructorName` | A NamePattern name always has text | Stays: the type check needs the narrowing |
+| DL-06 | `src/core/resolve.ts` `resolverPattern` | A CtorPattern always has a first Name | Delete the `names.length > 0` guard, 2 lines |
+| DL-07 | `src/core/contract_origins.ts` `contractOrigins.carries` | The `return false` arm is not reached | Stays: the type check needs the narrowing |
+| DL-08 | `src/core/requirement_provenance.ts` `transferredRequirements.inputOnly` | The final `return false` is not reached | Stays: a boolean function needs its last return |
 
 A deletion of a guard must keep the type check green without a cast or a non-null assertion. If the narrowing needs a cast, the guard stays.
 
-## Open
+The register rows of DL-02, DL-03, DL-04, and DL-06 go with their guards. The census test in `tests/mutate_slow_test.ts` shows each row that a deletion makes stale. The line counts come from each deletion in a scratch copy after `deno fmt`. The four deletions remove 8 lines.
 
-The test suite has 94,701 lines and the fixtures have 24,748 lines. A redundant test kills no mutant that another test does not also kill. The yield of that analysis needs a measured pilot on one module before any test deletion.
+## Duplicates
+
+A window of 8 trimmed lines, without blank lines, comments, imports, and lone brackets, occurs at two sites in 11 cases in `src/` and `playground/src/`. The longest match is 13 lines, and the 11 matches have 102 lines. Two cross-module matches are in `src/core/validate/`. The independent validator shares no code with the checker on purpose, so these copies stay. The other matches are parameter lists, lists of names, and IR node literals. A merge of one saves a few lines and adds a helper, so no match is a candidate.
+
+## Test redundancy pilot
+
+The test suite has 94,701 lines and the fixtures have 24,748 lines. A redundant test kills no mutant that another test does not also kill. The pilot ran `deno task mutate --tests <file> src/lsp/projects.ts` for 8 language-server test files at `844ee6f2`. The module has 132 mutants.
+
+| Test file | Killed | Killed by no other pilot file | Wall time |
+| --- | --- | --- | --- |
+| `lsp_server_test.ts` | 112 | 5 | 8.07 s |
+| `lsp_projects_property_test.ts` | 115 | 2 | 9.76 s |
+| `lsp_session_property_test.ts` | 68 | 1 | 7.54 s |
+| `lsp_save_round_test.ts` | 76 | 2 | 12.35 s |
+| `lsp_features_test.ts` | 79 | 0 | 10.27 s |
+| `lsp_editor_test.ts` | 28 | 0 | 6.07 s |
+| `lsp_project_state_test.ts` | 3 | 0 | 4.42 s |
+| `lsp_protocol_test.ts` | 0 | 0 | 3.96 s |
+
+The four files without a unique kill test other modules too, such as the feature, editor, and protocol modules. So a test is redundant only when it has no unique kill in each module that it reaches. That needs the full matrix of 152 source files and 263 fast test files, which is 39,976 pairs. At the 4-12 s of a pilot pair, the matrix takes about 44 to 137 hours. That range is an extrapolation: the cost of a pair depends on the mutant count of its module. A file-level result also cannot delete one test inside a file. So the pilot gives no test deletion, and test redundancy is not a DL2 unit.
+
+The full fast suite left 5 survivors in `src/lsp/projects.ts` that have no register row, in `lookup`, `didChangeWatchedFiles`, `#removeDeadProjects`, and two in the disk comparison of `saveRound`. Two more mutants of the `parent === dir` stop of `#discover` time out. Each survivor needs a test or a register row.
+
+## DL2 units
+
+DL2-1: delete the guards of DL-02, DL-04, and DL-06, delete the clause of DL-03, and remove their four register rows. The acceptance check is `deno task check`, the census test of the register, and `deno task mutate` on the four changed declarations.
 
 ## Status
 
-Completed: coverage, exports, and the survivor register. Remaining: the duplicate check, the test-redundancy pilot, and the line count of DL-01 to DL-08.
+Completed: coverage, exports, the survivor register, the duplicate check, the test-redundancy pilot, and the line count of DL-01 to DL-08. Remaining: DL2-1, and the 5 survivors of `src/lsp/projects.ts`.
