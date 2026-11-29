@@ -32,7 +32,13 @@ import {
 import { internal } from "../failure.ts";
 import { resolvedAs } from "../type_query.ts";
 import type { ExprOf, LeafOf } from "../shape.ts";
-import { hasSchemaMetadata, schemaDoc, typeDoc } from "../types.ts";
+import {
+  hasSchemaMetadata,
+  schemaDoc,
+  schemaViewArgument,
+  typeDoc,
+  withoutConstructorDefaultArgument,
+} from "../types.ts";
 import type { ExprCore } from "./context.ts";
 type SchemaStructuralKind = "schema";
 type SchemaLeafKind = LeafOf<"schema-make" | "schema-decode" | "schema-encode">;
@@ -55,9 +61,9 @@ export function schemaStructural(
   function withSchemaView(value: Emitted): Emitted {
     return resultType.kind === "schema" && hasSchemaMetadata(resultType)
       ? plainEmitted([
-        `${schema}.make<`,
-        typeDoc(c.scope, resultType, undefined),
-        ">(",
+        `${schema}.make`,
+        schemaViewArgument(c.scope, resultType),
+        "(",
         at(value, PREC.member),
         ".ast)",
       ])
@@ -74,15 +80,9 @@ export function schemaStructural(
     const callback = c.pure(args[1], undefined);
     const effectful = isEffectfulCallback(args[1].type);
     return withSchemaView(plainEmitted([
-      `${schema}.make<(`,
-      typeDoc(c.scope, sourceType, undefined),
-      ' & { readonly "~type.make.in": ',
-      typeDoc(
-        c.scope,
-        sourceType.makeInput ?? sourceType.decoded,
-        undefined,
-      ),
-      ` } & ${schema}.WithoutConstructorDefault)>(`,
+      `${schema}.make`,
+      withoutConstructorDefaultArgument(c.scope, sourceType),
+      "(",
       at(kid(args[0], undefined), PREC.member),
       ".ast).pipe(",
       `${schema}.withConstructorDefault(${effect}.${

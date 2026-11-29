@@ -58,7 +58,7 @@ import {
   encodedTypeAlias,
   encodedTypeDoc,
   parameterName,
-  resultTypeDoc,
+  resultAnnotationDoc,
   schemaChainDoc,
   schemaDoc,
   schemaFieldDocs,
@@ -284,7 +284,7 @@ export function functionHeaderDoc(
   if (result === "contract" && !d.written.result) {
     return parameters;
   }
-  return [parameters, ": ", resultTypeDoc(scope, d.type, true)];
+  return [parameters, resultAnnotationDoc(scope, d.type)];
 }
 export function constantTypeDoc(scope: ModuleState, d: ConstantDecl): Doc {
   return typeDoc(scope, d.type, undefined);

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript puts each member of a Schema type with metadata on a line of its own after `&`, as `deno fmt` does, in a result type, a binding type, a type alias, and a `Schema.make<...>` type argument, as in `):\n  & Schema.Codec<D, E, Read, Write>\n  & {\n    readonly "~type.make.in": M;`. Before, the intersection was on one line, and `deno fmt` changed it.
 - The emitted TypeScript puts `?` and `:` of a conditional on lines of their own when its alternate is a call with an arrow and the line through the head of the arrow body does not fit, as `deno fmt` does, as in `ttt\n  ? Option.none()\n  : Option.some<...>((x: Int) =>\n    Effect.succeed(...)\n  );`. Before, the conditional stayed on one line, and `deno fmt` changed it.
 - The emitted TypeScript puts each argument of a call on a line of its own when the line through the head of the last arrow body does not fit beside the call, as `deno fmt` does, as in `Stream.map(\n  source,\n  (s) => f(s, other),\n);`. This covers an effectful map of two arguments. Before, the arrow stayed on the line of the call, and `deno fmt` changed it.
 - The emitted TypeScript breaks the type argument of a layer method parameter and of an `unfold` state parameter when the line through its comma does not fit, as `deno fmt` does, as in `$t1: Option.Option<\n  T\n>,`. Before, the type stayed on one line, and `deno fmt` changed it.

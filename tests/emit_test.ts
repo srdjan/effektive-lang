@@ -22,6 +22,7 @@ import {
   emitFiles,
   emittedText,
   FIXTURES,
+  listFixtures,
   loweredModule,
   projectFiles,
 } from "./helpers.ts";
@@ -1354,6 +1355,111 @@ Deno.test("an option inside an effect result type breaks its type argument when 
       "type Int = int\nerror Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee = { code: Int }\nexport const pick = (a: Int, b: Int): Option<Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee> => { sleep(1ms)\n  None }\n",
     ),
     "export const pick = (a: Int, b: Int): Effect.Effect<\n  Option.Option<\n    Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n  >\n> =>\n  Effect.gen(function* () {\n",
+  );
+});
+
+/** The fixture that has Schema types with metadata, with `D` renamed to `decoded`. */
+function metadataSchemaSource(decoded: string): string {
+  const fixture = listFixtures("emit", /^schema-constructor-fields\.eff$/)[0];
+  const lines = fixture.text.split("\n");
+  const end = lines.findIndex((l) => l.startsWith("const child")) + 2;
+  return lines.slice(0, end).join("\n").replaceAll(/\bD\b/g, decoded) + `
+export const viaResult = (): Schema<${decoded}, E, Read.parse, Write.print, M> => child
+export const viaBinding = (): Int => {
+  const inner: Schema<${decoded}, E, Read.parse, Write.print, M> = child
+  1
+}
+export const optionalField: SchemaOptionalConstructorDefault<${decoded}, E, Read.parse, Write.print, M> =
+  schemaConstructorDefault(schemaOptionalKey(child), (): M => ({}))
+`;
+}
+
+Deno.test("a Schema type with metadata in a type argument hugs its record when the first line fits like deno fmt (F35)", () => {
+  assertStringIncludes(
+    oneModule(metadataSchemaSource("D")),
+    '} = Schema.make<\n  (Schema.Codec<D, E, Read, Write> & {\n    readonly "~type.make.in": M;\n    readonly "~type.optionality": "optional";\n    readonly "~encoded.optionality": "optional";\n    readonly "~type.constructor.default": "with-default";\n  })\n>(Schema.make<',
+  );
+});
+
+Deno.test("a Schema type with metadata in a type argument puts each member on a line when the first line does not fit like deno fmt (F35)", () => {
+  assertStringIncludes(
+    oneModule(metadataSchemaSource("D")),
+    '} = Schema.make<\n  (\n    & Schema.Codec<\n      { readonly score: Int },\n      { readonly score: Text },\n      Read,\n      Write\n    >\n    & {\n      readonly "~type.make.in": { readonly score?: Int };\n',
+  );
+});
+
+Deno.test("a constructor default type argument puts each member on a line and hugs a parenthesized member like deno fmt (F35)", () => {
+  assertStringIncludes(
+    oneModule(metadataSchemaSource("D")),
+    '>(Schema.make<\n  (\n    & (Schema.Codec<D, E, Read, Write> & {\n      readonly "~type.make.in": M;\n      readonly "~type.optionality": "optional";\n      readonly "~encoded.optionality": "optional";\n      readonly "~type.constructor.default": "no-default";\n    })\n    & { readonly "~type.make.in": M }\n    & Schema.WithoutConstructorDefault\n  )\n>(',
+  );
+});
+
+Deno.test("a Schema result type with metadata drops its parentheses and hugs its record like deno fmt (F35)", () => {
+  assertStringIncludes(
+    oneModule(metadataSchemaSource("D")),
+    'export const viaResult = (): Schema.Codec<D, E, Read, Write> & {\n  readonly "~type.make.in": M;\n  readonly "~type.optionality": "required";\n  readonly "~encoded.optionality": "required";\n  readonly "~type.constructor.default": "no-default";\n} => child;\n',
+  );
+});
+
+Deno.test("a Schema result type with metadata puts each member on a line below the colon when the first line does not fit like deno fmt (F35)", () => {
+  assertStringIncludes(
+    oneModule(metadataSchemaSource("Dddddddddddddddddddddddddddddddddddddd")),
+    'export const viaResult = ():\n  & Schema.Codec<Dddddddddddddddddddddddddddddddddddddd, E, Read, Write>\n  & {\n    readonly "~type.make.in": M;\n    readonly "~type.optionality": "required";\n    readonly "~encoded.optionality": "required";\n    readonly "~type.constructor.default": "no-default";\n  } => child;\n',
+  );
+});
+
+Deno.test("a Schema binding type with metadata puts each member on a line below the colon when the first line does not fit like deno fmt (F35)", () => {
+  assertStringIncludes(
+    oneModule(metadataSchemaSource("Dddddddddddddddddddddddddddddddddddddd")),
+    '  const inner:\n    & Schema.Codec<Dddddddddddddddddddddddddddddddddddddd, E, Read, Write>\n    & {\n      readonly "~type.make.in": M;\n      readonly "~type.optionality": "required";\n      readonly "~encoded.optionality": "required";\n      readonly "~type.constructor.default": "no-default";\n    } = child;\n',
+  );
+});
+
+Deno.test("a Schema type alias with metadata puts each member on a line below the equals sign when the first line does not fit like deno fmt (F35)", () => {
+  assertStringIncludes(
+    emittedText(`type Ttttttt = string
+type EncodedOnly = SchemaEncodedOptional<Option<Ttttttt>, Ttttttt>
+`),
+    'type EncodedOnly =\n  & Schema.Codec<Option.Option<Ttttttt>, Ttttttt, never, never>\n  & {\n    readonly "~type.make.in": Option.Option<Ttttttt>;\n    readonly "~type.optionality": "required";\n    readonly "~encoded.optionality": "optional";\n    readonly "~type.constructor.default": "no-default";\n  };\n',
+  );
+});
+
+Deno.test("a make input type that does not fit with its semicolon breaks its brackets like deno fmt (F35)", () => {
+  assertStringIncludes(
+    emittedText(`type Ttttttttttttttttttttttttttttttttttt = string
+type EncodedOnly = SchemaEncodedOptional<Option<Ttttttttttttttttttttttttttttttttttt>, Ttttttttttttttttttttttttttttttttttt>
+`),
+    '  & {\n    readonly "~type.make.in": Option.Option<\n      Ttttttttttttttttttttttttttttttttttt\n    >;\n    readonly "~type.optionality": "required";\n',
+  );
+});
+
+Deno.test("a make input type that does not fit beside its label moves below the label like deno fmt (F35)", () => {
+  assertStringIncludes(
+    emittedText(
+      `type Tttttttttttttttttttttttttttttttttttttttttttttttttt = string
+type Exact = SchemaOptional<Tttttttttttttttttttttttttttttttttttttttttttttttttt>
+`,
+    ),
+    '  & {\n    readonly "~type.make.in":\n      Tttttttttttttttttttttttttttttttttttttttttttttttttt;\n    readonly "~type.optionality": "optional";\n',
+  );
+});
+
+Deno.test("a codec type argument that does not fit with its comma breaks its brackets like deno fmt (F35)", () => {
+  assertStringIncludes(
+    emittedText(
+      `type Ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = string
+type EncodedOnly = SchemaEncodedOptional<Option<Ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt>, Ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt>
+`,
+    ),
+    "  & Schema.Codec<\n    Option.Option<\n      Ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    >,\n    Ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt,\n",
+  );
+});
+
+Deno.test("a value after a Schema binding type with a member on each line keeps the indentation of the type like deno fmt (F35)", () => {
+  assertStringIncludes(
+    oneModule(metadataSchemaSource("Dddddddddddddddddddddddddddddddddddddd")),
+    'export const optionalField:\n  & Schema.Codec<Dddddddddddddddddddddddddddddddddddddd, E, Read, Write>\n  & {\n    readonly "~type.make.in": M;\n    readonly "~type.optionality": "optional";\n    readonly "~encoded.optionality": "optional";\n    readonly "~type.constructor.default": "with-default";\n  } = Schema.make<\n    (Schema.Codec<Dddddddddddddddddddddddddddddddddddddd, E, Read, Write> & {\n      readonly "~type.make.in": M;\n      readonly "~type.optionality": "optional";\n      readonly "~encoded.optionality": "optional";\n      readonly "~type.constructor.default": "with-default";\n    })\n  >(',
   );
 });
 
@@ -2739,30 +2845,30 @@ type DecodedOnly = SchemaDecodedOptional<Text>
 `);
   assertStringIncludes(
     text,
-    `type Exact = (Schema.Codec<
-  Text,
-  Text,
-  never,
-  never
-> & { readonly "~type.make.in": Text; readonly "~type.optionality": "optional"; readonly "~encoded.optionality": "optional"; readonly "~type.constructor.default": "no-default" });`,
+    `type Exact = Schema.Codec<Text, Text, never, never> & {
+  readonly "~type.make.in": Text;
+  readonly "~type.optionality": "optional";
+  readonly "~encoded.optionality": "optional";
+  readonly "~type.constructor.default": "no-default";
+};`,
   );
   assertStringIncludes(
     text,
-    `type EncodedOnly = (Schema.Codec<
-  Option.Option<Text>,
-  Text,
-  never,
-  never
-> & { readonly "~type.make.in": Option.Option<Text>; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "optional"; readonly "~type.constructor.default": "no-default" });`,
+    `type EncodedOnly = Schema.Codec<Option.Option<Text>, Text, never, never> & {
+  readonly "~type.make.in": Option.Option<Text>;
+  readonly "~type.optionality": "required";
+  readonly "~encoded.optionality": "optional";
+  readonly "~type.constructor.default": "no-default";
+};`,
   );
   assertStringIncludes(
     text,
-    `type DecodedOnly = (Schema.Codec<
-  Text,
-  Text,
-  never,
-  never
-> & { readonly "~type.make.in": Text; readonly "~type.optionality": "optional"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "no-default" });`,
+    `type DecodedOnly = Schema.Codec<Text, Text, never, never> & {
+  readonly "~type.make.in": Text;
+  readonly "~type.optionality": "optional";
+  readonly "~encoded.optionality": "required";
+  readonly "~type.constructor.default": "no-default";
+};`,
   );
 });
 
@@ -2780,21 +2886,21 @@ type DefaultOnly = SchemaConstructorDefault<Text>
   );
   assertStringIncludes(
     text,
-    `type MakeOnly = (Schema.Codec<
-  Row,
-  Row,
-  never,
-  never
-> & { readonly "~type.make.in": RowInput; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "no-default" });`,
+    `type MakeOnly = Schema.Codec<Row, Row, never, never> & {
+  readonly "~type.make.in": RowInput;
+  readonly "~type.optionality": "required";
+  readonly "~encoded.optionality": "required";
+  readonly "~type.constructor.default": "no-default";
+};`,
   );
   assertStringIncludes(
     text,
-    `type DefaultOnly = (Schema.Codec<
-  Text,
-  Text,
-  never,
-  never
-> & { readonly "~type.make.in": Text; readonly "~type.optionality": "required"; readonly "~encoded.optionality": "required"; readonly "~type.constructor.default": "with-default" });`,
+    `type DefaultOnly = Schema.Codec<Text, Text, never, never> & {
+  readonly "~type.make.in": Text;
+  readonly "~type.optionality": "required";
+  readonly "~encoded.optionality": "required";
+  readonly "~type.constructor.default": "with-default";
+};`,
   );
 });
 

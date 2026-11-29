@@ -226,6 +226,10 @@ function encodedUnionMembers(
 }
 /** `prefix = type` of a type alias, without the semicolon. */
 export function typeAlias(prefix: Doc, scope: EmitNames, type: Type): Doc {
+  const schema = metadataSchema(type);
+  if (schema !== undefined) {
+    return schemaLabelDoc(scope, [prefix, " ="], schema, (typed) => typed);
+  }
   return type.kind === "union"
     ? [prefix, " =", labelUnion(typeUnionMembers(scope, type))]
     : assignment(prefix, typeDoc(scope, type, undefined), undefined);
@@ -410,6 +414,202 @@ export function hasSchemaMetadata(
     trueFlag(type.decodedOptionalKey);
 }
 export type SchemaMetadataPresence = boolean;
+export type SchemaType = Extract<Type, {
+  readonly kind: "schema";
+}>;
+function schemaCodecDoc(scope: EmitNames, type: SchemaType): Doc {
+  return [
+    `${scope.effect("Schema")}.Codec`,
+    typeArguments([
+      typeDoc(scope, type.decoded, ","),
+      typeDoc(scope, type.encoded, ","),
+      requirementUnion(scope, type.decodeRequirements) ?? "never",
+      requirementUnion(scope, type.encodeRequirements) ?? "never",
+    ]),
+  ];
+}
+/** A record type of `fields`: one line when it fits, else one field for each line. */
+function objectTypeDoc(fields: readonly Doc[], forced: LayoutBreak): Doc {
+  return group(
+    [
+      "{",
+      indent([line, join([";", line], fields)]),
+      ifBreak(";", undefined),
+      line,
+      "}",
+    ],
+    forced,
+    undefined,
+  );
+}
+/** The metadata record that a Schema type with metadata intersects with its codec. */
+function metadataObject(
+  scope: EmitNames,
+  type: SchemaType,
+  forced: LayoutBreak,
+): Doc {
+  const optionality = (
+    key: boolean | undefined,
+    side: boolean | undefined,
+  ): string => trueFlag(key) || trueFlag(side) ? "optional" : "required";
+  return objectTypeDoc([
+    property(
+      'readonly "~type.make.in"',
+      typeDoc(scope, type.makeInput ?? type.decoded, ";"),
+    ),
+    `readonly "~type.optionality": "${
+      optionality(type.optionalKey, type.decodedOptionalKey)
+    }"`,
+    `readonly "~encoded.optionality": "${
+      optionality(type.optionalKey, type.encodedOptionalKey)
+    }"`,
+    `readonly "~type.constructor.default": "${
+      trueFlag(type.constructorDefault) ? "with-default" : "no-default"
+    }"`,
+  ], forced);
+}
+/**
+ * `label type`, where `label` ends with `:` or ` =` and `type` is a Schema
+ * type with metadata, and the text that `after` adds to that prefix. The record hugs the codec, as in
+ * `Codec<...> & {`, when that first line fits. Else each member takes a line
+ * that starts with `&`, and the text after the type keeps the indentation of
+ * the members, as `deno fmt` does.
+ */
+export function schemaLabelDoc(
+  scope: EmitNames,
+  label: Doc,
+  type: SchemaType,
+  after: (prefix: Doc) => Doc,
+): Doc {
+  const codec = schemaCodecDoc(scope, type);
+  return ifFits(
+    [label, " ", codec, " & {"],
+    after([label, " ", codec, " & ", metadataObject(scope, type, true)]),
+    [
+      label,
+      indent([
+        hard,
+        "& ",
+        codec,
+        hard,
+        "& ",
+        after(metadataObject(scope, type, false)),
+      ]),
+    ],
+  );
+}
+/** The Schema type with metadata that a result type or a type alias is, or undefined. */
+function metadataSchema(type: Type): SchemaType | undefined {
+  return type.kind === "schema" && hasSchemaMetadata(type) ? type : undefined;
+}
+/** The colon and result type of a function declaration. */
+export function resultAnnotationDoc(
+  scope: EmitNames,
+  type: FunctionType,
+): Doc {
+  const schema = type.execution === "effect"
+    ? undefined
+    : metadataSchema(type.result);
+  return schema === undefined
+    ? [": ", resultTypeDoc(scope, type, true)]
+    : schemaLabelDoc(scope, ":", schema, (prefix) => prefix);
+}
+/**
+ * The type argument of `Schema.make` for a Schema type with metadata. The
+ * parenthesized intersection sits on its own lines. It hugs its record when
+ * the first line fits, as `deno fmt` does.
+ */
+export function schemaViewArgument(scope: EmitNames, type: SchemaType): Doc {
+  const codec = schemaCodecDoc(scope, type);
+  return [
+    "<",
+    indent([
+      hard,
+      ifFits(
+        ["(", codec, " & {"],
+        ["(", codec, " & ", metadataObject(scope, type, true), ")"],
+        [
+          "(",
+          indent([
+            hard,
+            "& ",
+            codec,
+            hard,
+            "& ",
+            metadataObject(scope, type, false),
+          ]),
+          hard,
+          ")",
+        ],
+      ),
+    ]),
+    hard,
+    ">",
+  ];
+}
+/**
+ * The type argument of `Schema.make` that removes the constructor default of
+ * `source`: the codec of `source`, its make input, and
+ * `WithoutConstructorDefault`, one for each line.
+ */
+export function withoutConstructorDefaultArgument(
+  scope: EmitNames,
+  source: SchemaType,
+): Doc {
+  const first: Doc = hasSchemaMetadata(source)
+    ? [
+      "(",
+      ifFits(
+        // `deno fmt` hugs a parenthesized member only 4 columns earlier.
+        [schemaCodecDoc(scope, source), " & {    "],
+        [
+          schemaCodecDoc(scope, source),
+          " & ",
+          metadataObject(scope, source, true),
+        ],
+        [
+          indent([
+            hard,
+            "& ",
+            schemaCodecDoc(scope, source),
+            hard,
+            "& ",
+            metadataObject(scope, source, false),
+          ]),
+          hard,
+        ],
+      ),
+      ")",
+    ]
+    : schemaCodecDoc(scope, source);
+  const schema = scope.effect("Schema");
+  return [
+    "<",
+    indent([
+      hard,
+      "(",
+      indent([
+        hard,
+        "& ",
+        first,
+        hard,
+        "& ",
+        objectTypeDoc([
+          [
+            'readonly "~type.make.in": ',
+            typeDoc(scope, source.makeInput ?? source.decoded, undefined),
+          ],
+        ], false),
+        hard,
+        `& ${schema}.WithoutConstructorDefault`,
+      ]),
+      hard,
+      ")",
+    ]),
+    hard,
+    ">",
+  ];
+}
 /** The readonly record type that prints each field type with `print`. */
 function recordTypeDoc(
   type: Extract<Type, {
@@ -519,35 +719,9 @@ export function typeDoc(
     ];
   }
   if (type.kind === "schema") {
-    const codec: Doc = [
-      `${scope.effect("Schema")}.Codec`,
-      typeArguments([
-        typeDoc(scope, type.decoded, undefined),
-        typeDoc(scope, type.encoded, undefined),
-        requirementUnion(scope, type.decodeRequirements) ?? "never",
-        requirementUnion(scope, type.encodeRequirements) ?? "never",
-      ]),
-    ];
-    if (!hasSchemaMetadata(type)) {
-      return codec;
-    }
-    return [
-      "(",
-      codec,
-      ' & { readonly "~type.make.in": ',
-      typeDoc(scope, type.makeInput ?? type.decoded, undefined),
-      '; readonly "~type.optionality": "',
-      trueFlag(type.optionalKey) || trueFlag(type.decodedOptionalKey)
-        ? "optional"
-        : "required",
-      '"; readonly "~encoded.optionality": "',
-      trueFlag(type.optionalKey) || trueFlag(type.encodedOptionalKey)
-        ? "optional"
-        : "required",
-      '"; readonly "~type.constructor.default": "',
-      trueFlag(type.constructorDefault) ? "with-default" : "no-default",
-      '" })',
-    ];
+    return hasSchemaMetadata(type)
+      ? [schemaCodecDoc(scope, type), " & ", metadataObject(scope, type, true)]
+      : schemaCodecDoc(scope, type);
   }
   if (type.kind === "record") {
     return recordTypeDoc(

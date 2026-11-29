@@ -92,6 +92,8 @@ import { methodOfCapability, serviceOfCapability } from "./identity.ts";
 import {
   bracketsBreak,
   channelTypeArguments,
+  hasSchemaMetadata,
+  schemaLabelDoc,
   typeArguments,
   typeDoc,
 } from "./types.ts";
@@ -1746,13 +1748,20 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   ): Doc {
     const typed = typeDoc(exprEmitterScope, type, " =");
     const chain = value.chain ?? value.called;
+    const declare = (prefix: Doc): Doc =>
+      chain !== undefined && chain.heads.length > 1
+        ? chainDeclaration(prefix, chain)
+        : assignment(prefix, free(value), bracketsBreak(type));
+    if (type.kind === "schema" && hasSchemaMetadata(type)) {
+      return [
+        schemaLabelDoc(exprEmitterScope, ["const ", name, ":"], type, declare),
+        ";",
+      ];
+    }
     return exprEmitterTyped(
       ["const ", name],
       typed,
-      (prefix) =>
-        chain !== undefined && chain.heads.length > 1
-          ? chainDeclaration(prefix(typed), chain)
-          : assignment(prefix(typed), free(value), bracketsBreak(type)),
+      (prefix) => declare(prefix(typed)),
     );
   }
   /**
@@ -1788,6 +1797,17 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   ): Doc {
     const typed = typeDoc(exprEmitterScope, type, " =");
     const doc = free(value);
+    if (type.kind === "schema" && hasSchemaMetadata(type)) {
+      return [
+        schemaLabelDoc(
+          exprEmitterScope,
+          [declared, ":"],
+          type,
+          (prefix) => [prefix, " = ", doc],
+        ),
+        ";",
+      ];
+    }
     return exprEmitterTyped(declared, typed, (prefix) =>
       ifFits(
         [
