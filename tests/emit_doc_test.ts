@@ -199,6 +199,29 @@ Deno.test("ifFits restarts the measure at a through line, at the current indenta
   assertEquals(render(doc, 9).text, "\n  abno");
 });
 
+Deno.test("ifFits past the width measures on at a through line after an empty text", () => {
+  const probe = (first: string): Doc => [first, indent([through, "123"])];
+  assertEquals(
+    render(["abcdefghijkl", ifFits(probe(""), "yes", "no")], 10).text,
+    "abcdefghijklyes",
+  );
+  assertEquals(
+    render(["abcdefghijkl", ifFits(probe("x"), "yes", "no")], 10).text,
+    "abcdefghijklno",
+  );
+});
+
+Deno.test("ifFits counts a flat line that ends at the width as fitting", () => {
+  assertEquals(
+    render(ifFits(["123456789", line], "yes", "no"), 10).text,
+    "yes",
+  );
+  assertEquals(
+    render(ifFits(["1234567890", line], "yes", "no"), 10).text,
+    "no",
+  );
+});
+
 Deno.test("a group measures the chosen branch of an ifFits", () => {
   const doc = group(
     [ifFits("xxxx", "a", "bbbbbbbbbb"), line, "c"],
