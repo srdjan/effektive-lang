@@ -4091,6 +4091,59 @@ Deno.test("a union result of an effect that does not fit takes one line for each
   );
 });
 
+const LONG_UNION_TYPES =
+  "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaa = { a: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbbb = { b: Int }\ntype Cccccccccccccccccccccccc = { c: Int }\n";
+
+Deno.test("a union option parameter that does not fit in its brackets takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      LONG_UNION_TYPES +
+        "export const f = (x: Option<Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc>): Int => 1\n",
+    ),
+    "export const f = (\n  x: Option.Option<\n    | Aaaaaaaaaaaaaaaaaaaaaaaa\n    | Bbbbbbbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccccccc\n  >,\n): Int => 1;\n",
+  );
+});
+
+Deno.test("a union tuple element that does not fit takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      LONG_UNION_TYPES +
+        "export const f = (x: [Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc, Int]): Int => 1\n",
+    ),
+    "export const f = (\n  x: readonly [\n    | Aaaaaaaaaaaaaaaaaaaaaaaa\n    | Bbbbbbbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccccccc,\n    Int,\n  ],\n): Int => 1;\n",
+  );
+});
+
+Deno.test("a union option result that does not fit in its brackets takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      LONG_UNION_TYPES +
+        "export const f = (x: Int): Option<Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc> => None\n",
+    ),
+    "export const f = (\n  x: Int,\n): Option.Option<\n  | Aaaaaaaaaaaaaaaaaaaaaaaa\n  | Bbbbbbbbbbbbbbbbbbbbbbbbb\n  | Cccccccccccccccccccccccc\n> => Option.none();\n",
+  );
+});
+
+Deno.test("a union stream element that does not fit in its brackets takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      LONG_UNION_TYPES +
+        "export const f = (s: Stream<Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc>): Int => 1\n",
+    ),
+    "export const f = (\n  s: Stream.Stream<\n    | Aaaaaaaaaaaaaaaaaaaaaaaa\n    | Bbbbbbbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccccccc\n  >,\n): Int => 1;\n",
+  );
+});
+
+Deno.test("a union option field of a record type that does not fit in its brackets takes one line for each member (F37)", () => {
+  assertStringIncludes(
+    oneModule(
+      LONG_UNION_TYPES +
+        "export type R = { run: (x: Int) => Int, field: Option<Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc> }\nexport const f = (r: R): Int => 1\n",
+    ),
+    "  readonly field: Option.Option<\n    | Aaaaaaaaaaaaaaaaaaaaaaaa\n    | Bbbbbbbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccccccc\n  >;\n};\n",
+  );
+});
+
 Deno.test("a function member of a union alias keeps its parentheses (F37)", () => {
   const text = oneModule(
     `export type Int = int

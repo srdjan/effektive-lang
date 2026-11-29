@@ -69,6 +69,7 @@ export function typeArguments(args: readonly Doc[]): Doc {
  * the brackets closed.
  */
 function singleArgument(
+  scope: EmitNames,
   element: Type,
   inner: Doc,
   trail: TypeTrail | undefined,
@@ -80,8 +81,17 @@ function singleArgument(
   return ifFits(
     [beside, trail],
     beside,
-    ["<", indent([soft, inner]), soft, ">"],
+    ["<", indent([soft, bracketedType(scope, element, inner)]), soft, ">"],
   );
+}
+/**
+ * A type on lines of its own inside brackets. `deno fmt` puts each member of a
+ * union that does not fit there on a line of its own after a bar.
+ */
+function bracketedType(scope: EmitNames, type: Type, doc: Doc): Doc {
+  return type.kind === "union"
+    ? argumentUnion(typeUnionMembers(scope, type))
+    : doc;
 }
 /**
  * The type argument of a one-argument type that is a field type of a record.
@@ -96,13 +106,19 @@ function fieldTypeDoc(scope: EmitNames, type: Type): Doc {
   if (type.kind === "array") {
     return [
       "ReadonlyArray",
-      fieldArgument(type.element, fieldTypeDoc(scope, type.element)),
+      fieldArgument(
+        type.element,
+        bracketedType(scope, type.element, fieldTypeDoc(scope, type.element)),
+      ),
     ];
   }
   if (type.kind === "option") {
     return [
       `${scope.effect("Option")}.Option`,
-      fieldArgument(type.element, fieldTypeDoc(scope, type.element)),
+      fieldArgument(
+        type.element,
+        bracketedType(scope, type.element, fieldTypeDoc(scope, type.element)),
+      ),
     ];
   }
   return typeDoc(scope, type, undefined);
@@ -132,7 +148,15 @@ function resultValueTypeDoc(
     : `${scope.effect("Option")}.Option`;
   const beside: Doc = ["<", typeDoc(scope, type.element, undefined), ">"];
   const broken = group(
-    ["<", indent([soft, fieldTypeDoc(scope, type.element)]), soft, ">"],
+    [
+      "<",
+      indent([
+        soft,
+        bracketedType(scope, type.element, fieldTypeDoc(scope, type.element)),
+      ]),
+      soft,
+      ">",
+    ],
     true,
     undefined,
   );
@@ -452,6 +476,7 @@ export function typeDoc(
     return [
       "ReadonlyArray",
       singleArgument(
+        scope,
         type.element,
         typeDoc(scope, type.element, inner),
         trail,
@@ -459,13 +484,17 @@ export function typeDoc(
     ];
   }
   if (type.kind === "tuple") {
-    return tupleTypeDoc(type, (t) => typeDoc(scope, t, ","));
+    return tupleTypeDoc(
+      type,
+      (t) => bracketedType(scope, t, typeDoc(scope, t, ",")),
+    );
   }
   if (type.kind === "option") {
     const option = scope.effect("Option");
     return [
       `${option}.Option`,
       singleArgument(
+        scope,
         type.element,
         typeDoc(scope, type.element, inner),
         trail,
@@ -476,6 +505,7 @@ export function typeDoc(
     return [
       `${scope.effect("SynchronizedRef")}.SynchronizedRef`,
       singleArgument(
+        scope,
         type.element,
         typeDoc(scope, type.element, inner),
         trail,
@@ -544,7 +574,13 @@ export function typeDoc(
       `${scope.effect("Stream")}.Stream`,
       deferredArguments(
         scope,
-        [typeDoc(scope, type.element, undefined)],
+        [
+          bracketedType(
+            scope,
+            type.element,
+            typeDoc(scope, type.element, undefined),
+          ),
+        ],
         type.effects,
       ),
     ];
