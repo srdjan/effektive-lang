@@ -73,4 +73,4 @@ F4 and F5 are not production defects. Only forged IR reaches either cost, and th
 
 Wave 4 found two compiler defects, and both have a fix and a test. F7: a newline after a comma in a type application, as in `Effect<Int,\n Boom>`, dropped the failure type without a diagnostic. F8: a union alias with two alias paths back to itself made `checkProject` run for about 78 s and then throw `RangeError`. Two other candidates are deliberate rules. F6: an effectful step, such as `setRef`, clears the derived refinement facts (`clearDerivedFacts`). F9: a value of `type Int = int` does not fit `int where ...`, because `Int` has identity by name.
 
-Current: wave 4, the batch BP2-13. BP2-12, BP2-15, and BP2-16 are complete. Remaining: D5 and the fix of F3, BP2-17 to BP2-43, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
+Wave 4, the batches BP2-12, BP2-13, BP2-15, and BP2-16, is complete. Each bug row fails its test when its fix is reverted, or has a recorded reason. Next: wave 5, from BP2-17. Remaining: D5 and the fix of F3, BP2-17 to BP2-43, the rest of DL1 and DL2+, and the rest of GS1 and GS2+.
