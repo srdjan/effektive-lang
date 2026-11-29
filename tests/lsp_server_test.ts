@@ -1523,6 +1523,29 @@ Deno.test("L4: #logged and GeneratedTexts.#entries prune when modules disappear 
   assertEquals(resultOf(h.responses(4)[0]), null);
 });
 
+Deno.test("an orphan that joined a project and lost it again logs once more", () => {
+  const root = "/work/relog";
+  const good = "type Int = int\nexport const x = (): Int => 1\n";
+  const orphanUri = uriOf(`${root}/orphan.eff`);
+  const configUri = uriOf(`${root}/effektive.json`);
+  const h = makeHarness({ files: { [`${root}/other.eff`]: good } });
+  h.start();
+  h.deliver(didOpen(orphanUri, 1, good));
+  h.files.set(`${root}/effektive.json`, "{}");
+  h.deliver(watched({ uri: configUri, type: 1 }));
+  h.deliver(didOpen(uriOf(`${root}/other.eff`), 1, good));
+  h.deliver(didClose(orphanUri));
+  h.files.delete(`${root}/effektive.json`);
+  h.deliver(watched({ uri: configUri, type: 3 }));
+  h.clearSent();
+  h.deliver(didOpen(orphanUri, 2, good));
+  assertEquals(h.logs(), [{
+    type: 3,
+    message:
+      `${orphanUri} is not in an Effektive project; it gets no diagnostics`,
+  }]);
+});
+
 Deno.test("L4: removing a nested project preserves GeneratedTexts subscriptions covered by the outer project", () => {
   const root = "/work/outer";
   const v1 = "type Int = int\nexport const x = (): Int => 1\n";
