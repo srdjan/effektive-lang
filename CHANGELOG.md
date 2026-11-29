@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The emitted TypeScript moves the type of a module constant below its colon when the type does not fit beside it, as `deno fmt` does, as in `export const <long name>:\n  Schema.Codec<Text, Text, never, never> = Schema.toType(Text);`. A short value that does not fit moves below its `=`. Before, the type broke at its brackets, and `deno fmt` changed it.
 - The emitted TypeScript keeps a conditional with a parenthesized alternate on one line up to the opening bracket of the inner call, as `deno fmt` does, as in `return ttt ? [] : (yield* g(`. A conditional whose alternate calls a lifted arrow puts `?` and `:` on lines of their own. Before, `deno fmt` changed both forms.
 - The emitted TypeScript keeps the array body of a curried arrow beside the last arrow, as `deno fmt` does, as in `() => () => [` with the elements below it. Before, the body moved to a line of its own, and `deno fmt` changed it.
 - The emitted TypeScript puts each element of a tuple type that does not fit on a line of its own, as `deno fmt` does, as in `(): readonly [` with the elements below it. An element that does not fit on its line breaks its type argument. Before, the tuple stayed on one line and broke inside an element, and `deno fmt` changed it.

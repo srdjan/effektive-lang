@@ -46,7 +46,6 @@ import {
   callArguments,
   emitted,
   flush,
-  free,
   plainEmitted,
   PREC,
 } from "./emitted.ts";
@@ -745,16 +744,11 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
   }
   function declarationEmitterConstantDeclaration(d: ConstantDecl): Doc {
     const value = declarationEmitterExpr.fit(d.value, d.type, "pure");
-    return [
-      declarationEmitterExportKeyword(d.id),
-      "const ",
-      d.name,
-      ": ",
-      constantTypeDoc(declarationEmitterScope, d),
-      " = ",
-      free(value),
-      ";",
-    ];
+    return declarationEmitterExpr.binding(
+      [declarationEmitterExportKeyword(d.id), "const ", d.name],
+      d.type,
+      value,
+    );
   }
   function declarationEmitterCheckKind(
     type: Type,

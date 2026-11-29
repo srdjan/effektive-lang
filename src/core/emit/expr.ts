@@ -736,6 +736,7 @@ export type ExprEmitter = {
     parameters: Doc,
     body: Emitted,
   ) => Doc;
+  readonly binding: (declared: Doc, type: Type, value: Emitted) => Doc;
   readonly functionTypeOf: (type: Type) => FunctionType | undefined;
   readonly fit: (e: Expr, expected: Type | undefined, mode: Mode) => Emitted;
   readonly adaptedInput: (
@@ -1714,21 +1715,59 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   ): Doc {
     const typed = typeDoc(exprEmitterScope, type, true);
     const chain = value.chain ?? value.called;
-    const declare = (prefix: Doc): Doc =>
-      chain !== undefined && chain.heads.length > 1
-        ? chainDeclaration(prefix, chain)
-        : assignment(prefix, free(value), bracketsBreak(type));
-    // `deno fmt` moves a type below a head that is too wide for its first
-    // line, and indents the `=` and the value with it.
-    const head: Doc = ["const ", name, ":"];
+    return exprEmitterTyped(
+      ["const ", name],
+      typed,
+      (prefix) =>
+        chain !== undefined && chain.heads.length > 1
+          ? chainDeclaration(prefix(typed), chain)
+          : assignment(prefix(typed), free(value), bracketsBreak(type)),
+    );
+  }
+  /**
+   * `<declared>: <type><rest>;`, where `declared` ends with the name. `deno
+   * fmt` moves a type below a head that is too wide for its first line, and
+   * indents the `=` and the value with it.
+   */
+  function exprEmitterTyped(
+    declared: Doc,
+    typed: Doc,
+    declare: (prefix: (type: Doc) => Doc) => Doc,
+  ): Doc {
+    const head: Doc = [declared, ":"];
     return [
       ifFits(
         [head, " ", group(typed, true, undefined), " ="],
-        declare([head, " ", typed]),
-        [head, indent([hard, declare(typed)])],
+        declare((type) => [head, " ", type]),
+        [head, indent([hard, declare((type) => type)])],
       ),
       ";",
     ];
+  }
+  /**
+   * A constant of a module. Its value prints in break mode, so each statement
+   * of a value that spans lines is measured on its own line. When the opening
+   * of the value does not fit beside `=`, a type that can break breaks, and
+   * the value moves below `=` only after a type that cannot break.
+   */
+  function exprEmitterBinding(
+    declared: Doc,
+    type: Type,
+    value: Emitted,
+  ): Doc {
+    const typed = typeDoc(exprEmitterScope, type, true);
+    const doc = free(value);
+    return exprEmitterTyped(declared, typed, (prefix) =>
+      ifFits(
+        [
+          prefix(group(typed, true, undefined)),
+          " = ",
+          group(doc, true, undefined),
+          ";",
+        ],
+        [prefix(typed), " = ", doc],
+        [prefix(typed), " =", indent([hard, doc])],
+      ));
   }
   function exprEmitterBuiltinCall(
     e: Extract<Expr, {
@@ -2715,6 +2754,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     arrow: exprEmitterArrow,
     arrowBlock: exprEmitterArrowBlock,
     arrowDeclaration: exprEmitterArrowDeclaration,
+    binding: exprEmitterBinding,
     functionTypeOf: exprEmitterFunctionTypeOf,
     fit: exprEmitterFit,
     adaptedInput: exprEmitterAdaptedInput,

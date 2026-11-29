@@ -4111,3 +4111,35 @@ Deno.test("a conditional whose alternate calls a lifted arrow puts the question 
     "      flag\n        ? effFn\n        : (($t0) => () => Effect.succeed($t0()))(\n          makePure(\n            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n",
   );
 });
+
+Deno.test("a constant type that does not fit beside its colon moves below it like deno fmt (F45)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Text = string\nexport const aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Schema<Text> = schema()\n",
+    ),
+    "export const aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\n  Schema.Codec<Text, Text, never, never> = Schema.toType(Text);\n",
+  );
+});
+
+Deno.test("a constant value that does not fit moves below its equals sign like deno fmt (F45)", () => {
+  const text = oneModule(
+    "type Int = int\nexport const cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc: Int = 1\nexport const dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd: Int = 1\n",
+  );
+  assertStringIncludes(
+    text,
+    "export const cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc: Int =\n  1;\n",
+  );
+  assertStringIncludes(
+    text,
+    "export const dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd:\n  Int = 1;\n",
+  );
+});
+
+Deno.test("a constant type whose opening bracket fits beside its colon breaks at its brackets like deno fmt (F45)", () => {
+  assertStringIncludes(
+    oneModule(
+      "type Int = int\nexport const cccccccccccccccccccccccccccccccccccccccccccccccccc: Int[] = [1, 2, 3]\n",
+    ),
+    "export const cccccccccccccccccccccccccccccccccccccccccccccccccc: ReadonlyArray<\n  Int\n> = [1, 2, 3];\n",
+  );
+});
