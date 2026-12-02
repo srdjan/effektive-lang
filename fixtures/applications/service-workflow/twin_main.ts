@@ -3,8 +3,11 @@
 // one `{"twin","events"}` line for each twin log, then one `{"result"}` line.
 // Usage: twin_main.ts '<fault plan>' '<request>'. The fault plan is a JSON
 // object: `store` is "sqlite" (default) or "memory", `catalog` lists
-// `{call,status}` faults, and `writes` lists the numbered store writes that
-// fail with a retryable error.
+// `{call,status}` faults, `faults` lists `{phase,n,position}` write or commit
+// faults of the SQLite store (see StoreFault), and `op` is "submit" (default)
+// or "price", which calls only Catalog.price for the `sku` of the request. The
+// catalog twin serves both stores. A `phases` line gives the statement kinds
+// of the store, so that both stores can be compared.
 import { DatabaseSync } from "node:sqlite";
 import { Cause, Effect, Exit, Layer, Option, Schema } from "effect";
 import { Catalog } from "./contracts.ts";
@@ -23,7 +26,14 @@ const Plan = Schema.Struct({
   catalog: Schema.optionalKey(
     Schema.Array(Schema.Struct({ call: Schema.Number, status: Schema.Number })),
   ),
-  writes: Schema.optionalKey(Schema.Array(Schema.Number)),
+  faults: Schema.optionalKey(
+    Schema.Array(Schema.Struct({
+      phase: Schema.Literals(["write", "commit"]),
+      n: Schema.Number,
+      position: Schema.Literals(["before", "after"]),
+    })),
+  ),
+  op: Schema.optionalKey(Schema.Literals(["submit", "price"])),
 });
 const [planText = "{}", requestText = "{}"] = Deno.args;
 const plan = Schema.decodeUnknownSync(Plan)(JSON.parse(planText));
@@ -31,7 +41,14 @@ const request: unknown = JSON.parse(requestText);
 
 const print = (line: unknown) => console.log(JSON.stringify(line));
 
-async function runOnSqlite() {
+const Sku = Schema.Struct({ sku: Schema.String });
+
+interface Outcome {
+  readonly exit: Exit.Exit<unknown, object>;
+  readonly rows: readonly unknown[];
+}
+
+async function runOnSqlite(): Promise<Outcome> {
   const dir = await Deno.makeTempDir({ dir: ".", prefix: "twin-" });
   const databasePath = `${Deno.cwd()}/${dir}/orders.sqlite`;
   const database = new DatabaseSync(databasePath);
@@ -46,7 +63,7 @@ async function runOnSqlite() {
       databasePath,
       catalogUrl: catalog.url,
     });
-    const wrap = faultStoreConnection(plan.writes ?? [], store);
+    const wrap = faultStoreConnection(plan.faults ?? [], store);
     // The same Runtime service, with each leased connection wrapped.
     const runtime = Layer.effect(Runtime)(Effect.gen(function* () {
       const inner = yield* Runtime;
@@ -62,9 +79,16 @@ async function runOnSqlite() {
     const price = Layer.effect(Catalog)(Catalog.use(Effect.succeed)).pipe(
       Layer.provide(base.layer),
     );
-    const exit = await Effect.runPromiseExit(
-      submit(request).pipe(Effect.provide(Layer.merge(runtime, price))),
-    );
+    // The `price` operation calls only the catalog, so the store stays untouched.
+    const exit = plan.op === "price"
+      ? await Effect.runPromiseExit(
+        Catalog.use((service) =>
+          service.price(Schema.decodeUnknownSync(Sku)(request).sku)
+        ).pipe(Effect.provide(price)),
+      )
+      : await Effect.runPromiseExit(
+        submit(request).pipe(Effect.provide(Layer.merge(runtime, price))),
+      );
     // Reopen the file independently of the driver.
     const reopened = new DatabaseSync(databasePath);
     const rows = reopened.prepare("select sku, quantity, total from orders")
@@ -72,6 +96,7 @@ async function runOnSqlite() {
     reopened.close();
     print({ twin: "catalog", events: catalog.events });
     print({ twin: "store", events: store });
+    print({ twin: "phases", events: store.map((event) => event.phase) });
     return { exit, rows };
   } finally {
     await catalog.shutdown();
@@ -79,20 +104,47 @@ async function runOnSqlite() {
   }
 }
 
-async function runInMemory() {
-  const driver = makeDriver();
-  const exit = await Effect.runPromiseExit(
-    submit(request).pipe(Effect.provide(driver.layer)),
-  );
-  print({ twin: "store", events: driver.events });
-  return { exit, rows: driver.committed };
+async function runInMemory(): Promise<Outcome> {
+  const catalog = startCatalogTwin(plan.catalog ?? []);
+  try {
+    // The in-memory driver quotes through the real HTTP code of the catalog twin.
+    const base = makeIntegrationDriver({
+      databasePath: "unused.sqlite",
+      catalogUrl: catalog.url,
+    });
+    const driver = makeDriver({
+      price: (sku) =>
+        Catalog.use((service) => service.price(sku)).pipe(
+          Effect.provide(base.layer),
+        ),
+    });
+    const exit = await Effect.runPromiseExit(
+      submit(request).pipe(Effect.provide(driver.layer)),
+    );
+    print({ twin: "catalog", events: catalog.events });
+    print({ twin: "store", events: driver.events });
+    print({
+      twin: "phases",
+      events: driver.events.flatMap((event) => {
+        const phase = /^(begin|write|commit|rollback):/.exec(event)?.[1];
+        return phase === undefined ? [] : [phase];
+      }),
+    });
+    return { exit, rows: driver.committed };
+  } finally {
+    await catalog.shutdown();
+  }
 }
 
 const { exit, rows } = plan.store === "memory"
   ? await runInMemory()
   : await runOnSqlite();
 if (Exit.isSuccess(exit)) {
-  print({ result: { outcome: "success", receipt: exit.value, rows } });
+  print({
+    result: plan.op === "price"
+      ? { outcome: "success", price: exit.value, rows }
+      : { outcome: "success", receipt: exit.value, rows },
+  });
 } else {
   const error = Cause.findErrorOption(exit.cause);
   print({

@@ -12,8 +12,8 @@
     "integration_runtime_test.ts": "sha256:5b0ae0ce373032de236fb2c99de406a3b2b6cc6761af4581ff38d43765e51497",
     "main.ts": "sha256:bc576e95b10ffc886d5e0c07fcd050f75011c976c0c2d72b018f463e21f001dc",
     "runtime_test.ts": "sha256:28f92066547ae86b121192092814ed870d2af430e9ae9c962d7c3a6466b1b08e",
-    "twin_main.ts": "sha256:b3ac5ef30ca9a944ad63cd505b8c0279dd3642ae5f657eb55c17d3634c8d567b",
-    "twins.ts": "sha256:0dc5a6bc2efe90416ccf6fbf1a1aa913bb31346ea8fd310827a602ecdcc1b257",
+    "twin_main.ts": "sha256:87d2d1f1767350f4ee6b4f4aad25ed3d4dec865af8bfc12a28deaac8dff938de",
+    "twins.ts": "sha256:ccbe4dabc073f7a4f7670c158702668b0ad3e8ab01b43fcf9a7a6f74bbfd1dde",
     "workflow.eff": "sha256:ee574ea2e853975d12e94fae6dc0f786d5b36c3dcf9fc88180a4ca6567de3f48"
   },
   "scenario": "applications/service-workflow-store-conformance",
@@ -46,7 +46,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"twin\":\"store\",\"events\":[\"quote:book\",\"connect\",\"lease:1\",\"leased:1\",\"begin:1\",\"write:1\",\"commit:1\",\"release:1\",\"released:1\"]}\n{\"result\":{\"outcome\":\"success\",\"receipt\":{\"sku\":\"book\",\"quantity\":2,\"total\":24},\"rows\":[{\"sku\":\"book\",\"quantity\":2,\"total\":24}]}}\n"
+      "stdout": "{\"twin\":\"catalog\",\"events\":[{\"call\":1,\"request\":\"GET /price?sku=book\",\"status\":200}]}\n{\"twin\":\"store\",\"events\":[\"quote:book\",\"connect\",\"lease:1\",\"leased:1\",\"begin:1\",\"write:1\",\"commit:1\",\"release:1\",\"released:1\"]}\n{\"twin\":\"phases\",\"events\":[\"begin\",\"write\",\"commit\"]}\n{\"result\":{\"outcome\":\"success\",\"receipt\":{\"sku\":\"book\",\"quantity\":2,\"total\":24},\"rows\":[{\"sku\":\"book\",\"quantity\":2,\"total\":24}]}}\n"
     },
     {
       "argv": [
@@ -57,10 +57,22 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"twin\":\"catalog\",\"events\":[{\"call\":1,\"request\":\"GET /price?sku=book\",\"status\":200}]}\n{\"twin\":\"store\",\"events\":[{\"call\":1,\"phase\":\"begin\",\"result\":\"ok\"},{\"call\":2,\"phase\":\"write\",\"result\":\"ok\"},{\"call\":3,\"phase\":\"commit\",\"result\":\"ok\"}]}\n{\"result\":{\"outcome\":\"success\",\"receipt\":{\"sku\":\"book\",\"quantity\":2,\"total\":24},\"rows\":[{\"sku\":\"book\",\"quantity\":2,\"total\":24}]}}\n"
+      "stdout": "{\"twin\":\"catalog\",\"events\":[{\"call\":1,\"request\":\"GET /price?sku=book\",\"status\":200}]}\n{\"twin\":\"store\",\"events\":[{\"call\":1,\"phase\":\"begin\",\"result\":\"ok\"},{\"call\":2,\"phase\":\"write\",\"result\":\"ok\"},{\"call\":3,\"phase\":\"commit\",\"result\":\"ok\"}]}\n{\"twin\":\"phases\",\"events\":[\"begin\",\"write\",\"commit\"]}\n{\"result\":{\"outcome\":\"success\",\"receipt\":{\"sku\":\"book\",\"quantity\":2,\"total\":24},\"rows\":[{\"sku\":\"book\",\"quantity\":2,\"total\":24}]}}\n"
     }
   ],
   "twins": {
+    "memory-catalog": [
+      {
+        "call": 1,
+        "request": "GET /price?sku=book",
+        "status": 200
+      }
+    ],
+    "memory-phases": [
+      "begin",
+      "write",
+      "commit"
+    ],
     "memory-store": [
       "quote:book",
       "connect",
@@ -78,6 +90,11 @@
         "request": "GET /price?sku=book",
         "status": 200
       }
+    ],
+    "sqlite-phases": [
+      "begin",
+      "write",
+      "commit"
     ],
     "sqlite-store": [
       {

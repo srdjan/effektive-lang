@@ -9,8 +9,8 @@
     "main.ts": "sha256:dfc6fcedacff0f203f42775a75a170866a65b3493c1048c9b2133e40d7ec66e3",
     "reference.ts": "sha256:b5ec1701ded0d5ed03f8beec7cf1c2e6afefb6a1e5618e9ce8fbeb5d1154ff72",
     "runtime_test.ts": "sha256:31a815620e6c5de35a80785096f8da800aee7e39ad2032c6be37abc07dc89c7a",
-    "twin_main.ts": "sha256:8168988c9a8a3ff4c0a28dfcd75ff3a32307aedd12749a2b2125319db713ea5f",
-    "twins.ts": "sha256:9ac21c039f36d6df98615481538b8df6b6a5a3e7c5cb37cd5e383d5f11b442e7",
+    "twin_main.ts": "sha256:525118149815300cdb0a4f9b843cb41bdfb1efc85f8018c059a7710dc4644d26",
+    "twins.ts": "sha256:265175245318cf2035948cfb0385b7594ae07e941ee89c59bd4e826dd82a7815",
     "worker.eff": "sha256:6c869e7b5d86e5a0197b13caae745f4c9ce9a46ec2e240c68388e37095a3fbf8"
   },
   "scenario": "applications/scheduled-worker-reports-a-fatal-failure",
@@ -41,11 +41,17 @@
       "exit": 1,
       "files": {},
       "kind": "app",
-      "stdout": "{\"twin\":\"jobs\",\"events\":[{\"call\":1,\"op\":\"open\",\"job\":1,\"at\":0,\"result\":\"ok\"},{\"call\":1,\"op\":\"execute\",\"job\":1,\"at\":0,\"result\":\"Fatal\"},{\"call\":1,\"op\":\"close\",\"job\":1,\"at\":0,\"result\":\"ok\"}]}\n{\"twin\":\"clock\",\"events\":[]}\n{\"result\":{\"outcome\":\"failure\",\"error\":{\"_tag\":\"contracts#JobFailure\",\"kind\":\"Fatal\",\"id\":1},\"active\":0}}\n"
+      "stdout": "{\"twin\":\"jobs\",\"events\":[{\"call\":1,\"op\":\"open\",\"job\":1,\"at\":0,\"result\":\"ok\"},{\"call\":1,\"op\":\"execute\",\"job\":1,\"at\":0,\"result\":\"Fatal\"},{\"call\":1,\"op\":\"close\",\"job\":1,\"at\":0,\"result\":\"ok\"}]}\n{\"twin\":\"clock\",\"events\":[]}\n{\"twin\":\"job-table\",\"events\":[{\"job\":1,\"state\":\"closed\"}]}\n{\"result\":{\"outcome\":\"failure\",\"error\":{\"_tag\":\"contracts#JobFailure\",\"kind\":\"Fatal\",\"id\":1},\"active\":0}}\n"
     }
   ],
   "twins": {
     "clock": [],
+    "job-table": [
+      {
+        "job": 1,
+        "state": "closed"
+      }
+    ],
     "jobs": [
       {
         "at": 0,

@@ -3,7 +3,7 @@
 // server: the real HTTP code of integration_driver.ts calls it. The store
 // fault plan wraps the connection of the real SQLite driver, so each statement
 // that is not a fault still reaches the real database.
-import { Effect } from "effect";
+import { Effect, Stream } from "effect";
 import type * as SqlConnection from "effect/sql/SqlConnection";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 
@@ -37,7 +37,11 @@ export function startCatalogTwin(faults: readonly CatalogFault[]) {
         : price === undefined
         ? 404
         : 200;
-      events.push({ call, request: `GET ${url.pathname}?sku=${sku}`, status });
+      events.push({
+        call,
+        request: `${request.method} ${url.pathname}${url.search}`,
+        status,
+      });
       return status === 200
         ? Response.json({ price })
         : new Response(null, { status });
@@ -50,57 +54,110 @@ export function startCatalogTwin(faults: readonly CatalogFault[]) {
   };
 }
 
+/** The kind of one SQL statement, from its first word. */
+export type StatementKind =
+  | "begin"
+  | "commit"
+  | "rollback"
+  | "read"
+  | "write";
+
 export interface StoreEvent {
   readonly call: number;
-  readonly phase: "begin" | "write" | "commit" | "rollback";
-  readonly result: "ok" | "fault";
+  readonly phase: StatementKind;
+  /**
+   * `fault-before`: the statement never reached SQLite. `fault-after`: the real
+   * statement ran, then the call failed. `error`: the real statement failed.
+   */
+  readonly result: "ok" | "fault-before" | "fault-after" | "error";
 }
 
 /**
- * Wraps a connection. The numbered write statements in `faults` fail with a
- * retryable error before they reach SQLite. Every other statement runs on the
- * real connection. The log holds each statement and its result.
+ * The numbered write or commit statement fails with a retryable error. At
+ * `before` the statement does not reach SQLite. At `after` the real statement
+ * runs and takes effect, then the call fails.
+ */
+export interface StoreFault {
+  readonly phase: "write" | "commit";
+  /** The number of the statement among the statements of the same kind, from 1. */
+  readonly n: number;
+  readonly position: "before" | "after";
+}
+
+const kindOf = (sql: string): StatementKind => {
+  const word = sql.trimStart().split(/\s/, 1)[0]?.toLowerCase();
+  return word === "begin" || word === "commit" || word === "rollback"
+    ? word
+    : word === "select"
+    ? "read"
+    : "write";
+};
+
+const busy = () =>
+  new SqlError({
+    reason: new ConnectionError({ cause: "busy", operation: "write" }),
+  });
+
+/**
+ * Wraps a connection. Each of its six methods logs each statement with its
+ * kind and result, and applies the fault plan. Every statement that is not a
+ * fault runs on the real connection.
  */
 export function faultStoreConnection(
-  faults: readonly number[],
+  faults: readonly StoreFault[],
   events: StoreEvent[],
 ) {
   let calls = 0;
-  let writes = 0;
+  const counts: Partial<Record<StatementKind, number>> = {};
   return (connection: SqlConnection.Connection): SqlConnection.Connection => {
+    const track = <A>(
+      sql: string,
+      run: () => Effect.Effect<A, SqlError>,
+    ): Effect.Effect<A, SqlError> =>
+      Effect.suspend(() => {
+        const phase = kindOf(sql);
+        const call = ++calls;
+        const n = counts[phase] = (counts[phase] ?? 0) + 1;
+        const fault = faults.find((entry) =>
+          entry.phase === phase && entry.n === n
+        );
+        const log = (result: StoreEvent["result"]) =>
+          Effect.sync(() => events.push({ call, phase, result }));
+        if (fault?.position === "before") {
+          return log("fault-before").pipe(Effect.andThen(Effect.fail(busy())));
+        }
+        return run().pipe(
+          Effect.tapError(() => log("error")),
+          Effect.flatMap((value) =>
+            fault === undefined
+              ? log("ok").pipe(Effect.as(value))
+              : log("fault-after").pipe(Effect.andThen(Effect.fail(busy())))
+          ),
+        );
+      });
     const execute: SqlConnection.Connection["execute"] = (
       sql,
       params,
       transformRows,
-    ) => {
-      const command = sql.toUpperCase();
-      const phase = command === "BEGIN" || command === "COMMIT" ||
-          command === "ROLLBACK"
-        ? command.toLowerCase() as "begin" | "commit" | "rollback"
-        : "write";
-      const call = ++calls;
-      if (phase === "write" && faults.includes(++writes)) {
-        events.push({ call, phase, result: "fault" });
-        return Effect.fail(
-          new SqlError({
-            reason: new ConnectionError({ cause: "busy", operation: "write" }),
-          }),
-        );
-      }
-      return connection.execute(sql, params, transformRows).pipe(
-        Effect.tap(() =>
-          Effect.sync(() => events.push({ call, phase, result: "ok" }))
-        ),
-        Effect.tapError(() =>
-          Effect.sync(() => events.push({ call, phase, result: "fault" }))
-        ),
-      );
-    };
+    ) => track(sql, () => connection.execute(sql, params, transformRows));
     return {
-      ...connection,
       execute,
-      executeRaw: (sql, params) => execute(sql, params, undefined),
-      executeUnprepared: execute,
+      executeRaw: (sql, params) =>
+        track(sql, () => connection.executeRaw(sql, params)),
+      executeUnprepared: (sql, params, transformRows) =>
+        track(
+          sql,
+          () => connection.executeUnprepared(sql, params, transformRows),
+        ),
+      executeValues: (sql, params) =>
+        track(sql, () => connection.executeValues(sql, params)),
+      executeValuesUnprepared: (sql, params) =>
+        track(sql, () => connection.executeValuesUnprepared(sql, params)),
+      // The real stream is one execute, so a stream goes through the wrapped execute.
+      executeStream: (sql, params, transformRows) =>
+        Stream.fromEffect(execute(sql, params, transformRows)).pipe(
+          Stream.flatMap(Stream.fromIterable),
+        ),
     };
   };
 }

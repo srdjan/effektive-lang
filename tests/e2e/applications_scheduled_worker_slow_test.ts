@@ -34,16 +34,21 @@ Deno.test("scheduled worker completes three runs and waits between them", async 
         { op: "wait", millis: 5, at: 0 },
         { op: "wait", millis: 5, at: 5 },
       ]);
+      assertEquals(run.twins["job-table"], [
+        { job: 1, state: "closed" },
+        { job: 2, state: "closed" },
+        { job: 3, state: "closed" },
+      ]);
     },
   );
   assertReceipt(receipt);
 });
 
-Deno.test("scheduled worker opens one job after a retried open fails once", async () => {
+Deno.test("scheduled worker opens one job after an open fails before it creates a job", async () => {
   const receipt = await runScenario(
     {
       surface: "applications",
-      name: "scheduled-worker-retries-a-failed-open",
+      name: "scheduled-worker-open-fails-before-effect",
       source: SOURCE,
     },
     async (project) => {
@@ -64,6 +69,7 @@ Deno.test("scheduled worker opens one job after a retried open fails once", asyn
         { call: 1, op: "execute", job: 1, at: 3, result: "ok" },
         { call: 1, op: "close", job: 1, at: 3, result: "ok" },
       ]);
+      assertEquals(run.twins["job-table"], [{ job: 1, state: "closed" }]);
     },
   );
   assertReceipt(receipt);
@@ -92,7 +98,41 @@ Deno.test("scheduled worker stops on a fatal job failure and releases the job", 
         { call: 1, op: "execute", job: 1, at: 0, result: "Fatal" },
         { call: 1, op: "close", job: 1, at: 0, result: "ok" },
       ]);
+      assertEquals(run.twins["job-table"], [{ job: 1, state: "closed" }]);
     },
   );
   assertReceipt(receipt);
+});
+
+// Ignored until the user decides: law R fails here. Observed on 2026-12-02: the
+// failed open created job 1, the retried open created job 2, the worker ran and
+// closed job 1, and job 2 stays "created" in the job table (two jobs, not one).
+// The committed receipt records that observed behavior.
+Deno.test({
+  name:
+    "scheduled worker leaves exactly one job when an open fails after it created a job (law R fails: two jobs)",
+  ignore: true,
+  fn: async () => {
+    const receipt = await runScenario(
+      {
+        surface: "applications",
+        name: "scheduled-worker-open-fails-after-effect",
+        source: SOURCE,
+      },
+      async (project) => {
+        await buildApplication(project);
+        const run = await runApplication(project, "twin_main.ts", [
+          '{"open":[{"call":1,"kind":"Transient","position":"after"}]}',
+          '{"runs":1,"delayMillis":0,"retries":2,"retryMillis":3}',
+        ]);
+        assertEquals(run.exit, 0, run.stderr);
+        assertEquals(
+          run.resultLine,
+          '{"result":{"outcome":"success","completed":1,"last":10,"active":0}}',
+        );
+        assertEquals(run.twins["job-table"], [{ job: 1, state: "closed" }]);
+      },
+    );
+    assertReceipt(receipt);
+  },
 });

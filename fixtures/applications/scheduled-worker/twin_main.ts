@@ -2,22 +2,25 @@
 // Runs the compiled scheduled worker against its twins on a virtual clock and
 // prints JSON lines: one `{"twin","events"}` line for each twin log, then one
 // `{"result"}` line. Usage: twin_main.ts '<fault plan>' '<policy>'. The fault
-// plan is a JSON object with `open` and `execute` lists of `{call,kind}`.
+// plan is a JSON object with `open` and `execute` lists of `{call,kind}`; an
+// `open` fault can add `"position":"after"` (see JobFault). The `job-table` line
+// gives the job table at the end of the run.
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { makeDriver } from "./driver.ts";
 import { makeClockTwin, makeJobSystemTwin } from "./twins.ts";
 import { runWorker } from "./worker.ts";
 
-const Fault = Schema.Array(
-  Schema.Struct({
-    call: Schema.Number,
-    kind: Schema.Literals(["Transient", "Fatal"]),
-  }),
-);
+const fault = {
+  call: Schema.Number,
+  kind: Schema.Literals(["Transient", "Fatal"]),
+};
 const Plan = Schema.Struct({
-  open: Schema.optionalKey(Fault),
-  execute: Schema.optionalKey(Fault),
+  open: Schema.optionalKey(Schema.Array(Schema.Struct({
+    ...fault,
+    position: Schema.optionalKey(Schema.Literals(["before", "after"])),
+  }))),
+  execute: Schema.optionalKey(Schema.Array(Schema.Struct(fault))),
 });
 const [planText = "{}", policyText = "{}"] = Deno.args;
 const plan = Schema.decodeUnknownSync(Plan)(JSON.parse(planText));
@@ -47,6 +50,7 @@ const exit = await Effect.runPromiseExit(
 const print = (line: unknown) => console.log(JSON.stringify(line));
 print({ twin: "jobs", events: jobs.events });
 print({ twin: "clock", events: clock.events });
+print({ twin: "job-table", events: jobs.table() });
 if (Exit.isSuccess(exit)) {
   print({
     result: {

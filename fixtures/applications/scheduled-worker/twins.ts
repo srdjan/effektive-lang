@@ -6,10 +6,15 @@
 import { Clock as EffectClock, Effect } from "effect";
 import { JobFailure } from "./contracts.ts";
 
-/** The numbered call of the operation fails with a failure of this kind. */
+/**
+ * The numbered call of the operation fails with a failure of this kind. At
+ * `before` (the default) the job system does nothing. At `after` the operation
+ * takes effect first: `open` creates the job, then the call fails.
+ */
 export interface JobFault {
   readonly call: number;
   readonly kind: "Transient" | "Fatal";
+  readonly position?: "before" | "after";
 }
 
 export interface JobFaultPlan {
@@ -20,36 +25,92 @@ export interface JobFaultPlan {
 export interface JobEvent {
   readonly call: number;
   readonly op: "open" | "execute" | "close";
+  /** The job of the call. A failed `open` before its effect creates none, so it names the requested id. */
   readonly job: number;
   /** Virtual milliseconds of the Effect clock. */
   readonly at: number;
   readonly result: "ok" | "Transient" | "Fatal";
 }
 
-/** A job table with a numbered call log for each operation and a fault plan. */
+/** One job of the job table: its last state. */
+export interface JobRow {
+  readonly job: number;
+  readonly state: "created" | "executed" | "closed";
+}
+
+/**
+ * A job system twin: a job table, a numbered call log for each operation, and
+ * a fault plan. Each `open` call creates a new job, so a repeated `open` call
+ * leaves a second job in the table. `execute` and `close` act on the job that
+ * the caller names.
+ */
 export function makeJobSystemTwin(plan: JobFaultPlan) {
   const events: JobEvent[] = [];
+  const table: { job: number; state: JobRow["state"] }[] = [];
   const calls = { open: 0, execute: 0, close: 0 };
-  const run = (
-    op: JobEvent["op"],
-    job: number,
+  const failure = (fault: JobFault, job: number) =>
+    Effect.fail(new JobFailure({ kind: fault.kind, id: job }));
+  const call = (op: JobEvent["op"], faults: readonly JobFault[] | undefined) =>
+    Effect.gen(function* () {
+      const number = ++calls[op];
+      return {
+        call: number,
+        at: yield* EffectClock.currentTimeMillis,
+        fault: faults?.find((entry) => entry.call === number),
+      };
+    });
+  const step = (
+    op: "execute" | "close",
+    id: number,
+    state: JobRow["state"],
     faults: readonly JobFault[] | undefined,
   ) =>
     Effect.gen(function* () {
-      const call = ++calls[op];
-      const at = yield* EffectClock.currentTimeMillis;
-      const fault = faults?.find((entry) => entry.call === call);
-      events.push({ call, op, job, at, result: fault?.kind ?? "ok" });
-      return fault === undefined
-        ? undefined
-        : yield* Effect.fail(new JobFailure({ kind: fault.kind, id: job }));
+      const { call: number, at, fault } = yield* call(op, faults);
+      const row = table.find((entry) => entry.job === id);
+      if (row === undefined) return yield* Effect.die(`no job ${id}`);
+      events.push({
+        call: number,
+        op,
+        job: id,
+        at,
+        result: fault?.kind ?? "ok",
+      });
+      if (fault !== undefined) return yield* failure(fault, id);
+      row.state = state;
     });
   return {
     events,
-    open: (id: number) => run("open", id, plan.open),
+    /** A copy of the job table. */
+    table: (): readonly JobRow[] => table.map((row) => ({ ...row })),
+    open: (id: number) =>
+      Effect.gen(function* () {
+        const { call: number, at, fault } = yield* call("open", plan.open);
+        if (fault !== undefined && fault.position !== "after") {
+          events.push({
+            call: number,
+            op: "open",
+            job: id,
+            at,
+            result: fault.kind,
+          });
+          return yield* failure(fault, id);
+        }
+        const job = table.length + 1;
+        table.push({ job, state: "created" });
+        events.push({
+          call: number,
+          op: "open",
+          job,
+          at,
+          result: fault?.kind ?? "ok",
+        });
+        if (fault !== undefined) return yield* failure(fault, job);
+      }),
     execute: (id: number) =>
-      run("execute", id, plan.execute).pipe(Effect.as(id * 10)),
-    close: (id: number) => run("close", id, undefined).pipe(Effect.orDie),
+      step("execute", id, "executed", plan.execute).pipe(Effect.as(id * 10)),
+    close: (id: number) =>
+      step("close", id, "closed", undefined).pipe(Effect.orDie),
   };
 }
 
