@@ -53,7 +53,7 @@ Deno.test("invalid requests fail before any service or provider is invoked", asy
     const input of [{}, { sku: "book", quantity: "2" }, {
       sku: "book",
       quantity: 1.5,
-    }]
+    }, { sku: "book", quantity: 2 ** 53 }]
   ) {
     const error = failure(
       await run(Effect.exit(submit(input).pipe(Effect.provide(driver.layer)))),
@@ -72,6 +72,21 @@ Deno.test("invalid requests fail before any service or provider is invoked", asy
     assert(error instanceof InvalidOrder && error.reason === "request");
   }
   assertEquals(driver.events, []);
+});
+
+Deno.test("a field that changes when read again is decoded once", async () => {
+  const driver = makeDriver();
+  const quantities = [1, 1000];
+  const input = {
+    sku: "book",
+    get quantity() {
+      return quantities.shift();
+    },
+  };
+  const operation = submit(input).pipe(Effect.provide(driver.layer));
+  const clean = { sku: "book", quantity: 1, total: 12 };
+  assertEquals(await run(operation), clean);
+  assertEquals(driver.committed, [clean]);
 });
 
 Deno.test("catalog rejection and invalid prices start no transaction", async () => {
