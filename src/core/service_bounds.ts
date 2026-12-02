@@ -10,6 +10,7 @@ import {
   makeDiagnosticWithRelated,
   type RelatedSpan,
 } from "./diagnostics.ts";
+import { effectName, requirementNames } from "./contract_names.ts";
 import { contractOrigins } from "./contract_origins.ts";
 import {
   isTypeId,
@@ -19,6 +20,7 @@ import {
 } from "./ids.ts";
 import {
   type CapabilityId,
+  type ErrorId,
   type LocalId,
   SCOPE_CAPABILITY,
   type ServiceId,
@@ -45,8 +47,10 @@ import { emptySet, setFrom } from "./runtime.ts";
 type BoundedFunction = {
   readonly signature: Pick<
     FunctionSignature,
-    "id" | "name" | "nameSpan" | "parameters" | "exported"
+    "id" | "name" | "nameSpan" | "parameters" | "exported" | "written"
   >;
+  /** The failures of the function: the written clause, else the inferred set. */
+  readonly failures: readonly ErrorId[];
   readonly requirements: readonly CapabilityId[];
   readonly result: TypeRef;
   readonly table: BodyTable;
@@ -346,6 +350,9 @@ export function architectureRuleDiagnostics(
     return found;
   }
 
+  const requiresWrittenContracts = input.rules.some((rule) =>
+    rule.writtenContracts !== undefined
+  );
   for (const fn of input.functions) {
     if (!fn.signature.exported) continue;
     const solved = input.solved.get(fn.signature.id);
@@ -385,6 +392,38 @@ export function architectureRuleDiagnostics(
           `\`${fn.signature.name}\` violates the \`architecture\` pure rule for \`${input.module}\`: pure modules cannot perform effects, fail, or require services`,
           fn.signature.nameSpan,
           related,
+        );
+      }
+    }
+    if (requiresWrittenContracts) {
+      const written = fn.signature.written;
+      const requirementClause = requirementNames(
+        input.resolution,
+        fn.requirements,
+      );
+      const missing = [
+        {
+          clause: "fails",
+          written: written.fails,
+          names: fn.failures.map((id) =>
+            effectName(input.resolution, id) ?? shortName(id)
+          ),
+        },
+        {
+          clause: "with",
+          written: written.uses,
+          names: requirementClause.every((name) => name !== undefined)
+            ? requirementClause
+            : fn.requirements.map(shortName),
+        },
+      ].filter((part) => !part.written);
+      for (const part of missing) {
+        diagnostics[diagnostics.length] = makeDiagnostic(
+          "requirement-contract/004",
+          `\`${fn.signature.name}\` has no \`${part.clause}\` clause, which the \`architecture\` rule for \`${input.module}\` requires: write \`${part.clause} ${
+            part.names.length === 0 ? "never" : part.names.join(" | ")
+          }\``,
+          fn.signature.nameSpan,
         );
       }
     }

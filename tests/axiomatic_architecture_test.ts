@@ -1087,3 +1087,137 @@ export const allFn = (xs: Effect<Int>[]): Int[] => all(xs)
     );
   }
 });
+
+const WRITTEN_CONTRACTS = JSON.stringify({
+  architecture: [{ from: "core", writtenContracts: true }],
+});
+
+const FAILING_EXPORT = `export type Int = int
+export error Bad = { reason: string }
+export const f = (n: Int): Int =>`;
+
+const POOL_PORTS = `export type Int = int
+export service Pool {
+  idempotent query(n: Int): Int
+}
+`;
+
+Deno.test("writtenContracts requires a written fails clause and names the inferred one", () => {
+  const revision = check({
+    "effektive.json": WRITTEN_CONTRACTS,
+    "core.eff":
+      `${FAILING_EXPORT} if (n < 0) { fail(Bad({ reason: "n" })) } else { n }\n`,
+  });
+  assertEquals(revision.diagnostics, [{
+    code: "requirement-contract/004",
+    category: "requirement-contract",
+    severity: "error",
+    message:
+      "`f` has no `fails` clause, which the `architecture` rule for `core` requires: write `fails Bad`",
+    span: { source: "core.eff", start: 73, end: 74 },
+  }]);
+});
+
+Deno.test("writtenContracts names an empty inferred failure set as fails never", () => {
+  const revision = check({
+    "effektive.json": WRITTEN_CONTRACTS,
+    "core.eff": "export type Int = int\nexport const g = (n: Int): Int => n\n",
+  });
+  assertEquals(revision.diagnostics, [{
+    code: "requirement-contract/004",
+    category: "requirement-contract",
+    severity: "error",
+    message:
+      "`g` has no `fails` clause, which the `architecture` rule for `core` requires: write `fails never`",
+    span: { source: "core.eff", start: 35, end: 36 },
+  }]);
+});
+
+Deno.test("writtenContracts accepts an export that writes its fails clause", () => {
+  const revision = check({
+    "effektive.json": WRITTEN_CONTRACTS,
+    "core.eff": `${
+      FAILING_EXPORT.replace("Int =>", "Int fails Bad =>")
+    } if (n < 0) { fail(Bad({ reason: "n" })) } else { n }\n`,
+  });
+  assertEquals(revision.diagnostics, []);
+});
+
+Deno.test("writtenContracts keeps a written fails clause as the checked bound", () => {
+  const revision = check({
+    "effektive.json": WRITTEN_CONTRACTS,
+    "core.eff": `export type Int = int
+export error Bad = { reason: string }
+export error Worse = { reason: string }
+export const f = (n: Int): Int fails Bad => if (n < 0) { fail(Bad({ reason: "n" })) } else { fail(Worse({ reason: "n" })) }
+`,
+  });
+  assertEquals(revision.diagnostics, [{
+    code: "failure-contract/001",
+    category: "failure-contract",
+    severity: "error",
+    message:
+      "the body can fail with Worse, which the `fails` clause does not list",
+    span: { source: "core.eff", start: 144, end: 223 },
+    related: [{
+      message: "can fail with `Worse` here",
+      span: { source: "core.eff", start: 193, end: 221 },
+    }],
+  }]);
+});
+
+Deno.test("writtenContracts requires a written with clause in a module with service headers", () => {
+  const revision = check({
+    "effektive.json": WRITTEN_CONTRACTS,
+    "ports.eff": POOL_PORTS,
+    "core.eff": `imports Pool from "./ports.eff"
+import { Int } from "./ports.eff"
+export const f = (n: Int): Int fails never => Pool.query(n)
+`,
+  });
+  assertEquals(revision.diagnostics, [{
+    code: "requirement-contract/004",
+    category: "requirement-contract",
+    severity: "error",
+    message:
+      "`f` has no `with` clause, which the `architecture` rule for `core` requires: write `with Pool`",
+    span: { source: "core.eff", start: 79, end: 80 },
+  }]);
+});
+
+Deno.test("writtenContracts leaves a module that no rule matches alone", () => {
+  const revision = check({
+    "effektive.json": WRITTEN_CONTRACTS,
+    "other.eff":
+      `${FAILING_EXPORT} if (n < 0) { fail(Bad({ reason: "n" })) } else { n }\n`,
+  });
+  assertEquals(revision.diagnostics, []);
+});
+
+Deno.test("writtenContracts leaves exported constants and local functions alone", () => {
+  const revision = check({
+    "effektive.json": WRITTEN_CONTRACTS,
+    "core.eff": `export type Int = int
+export const answer: Int = 42
+const helper = (n: Int): Int => n
+`,
+  });
+  assertEquals(revision.diagnostics, []);
+});
+
+Deno.test("writtenContracts must be boolean", () => {
+  const updated = Program(undefined).update({
+    set: {
+      "effektive.json":
+        '{"architecture": [{"from": "core", "writtenContracts": "yes"}]}',
+    },
+  });
+  assertEquals(updated, {
+    ok: false,
+    error: {
+      tag: "invalid-shape",
+      path: "effektive.json",
+      message: "architecture entry 1 `writtenContracts` must be boolean",
+    },
+  });
+});

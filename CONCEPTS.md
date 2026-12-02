@@ -226,7 +226,7 @@ Unannotated methods default to non-idempotent writes; `retry` and replayable `la
 
 ### Architecture rule
 
-A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, or `forbidScope` across exported contracts (`requirement-contract/004`).
+A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, or `writtenContracts` across exported contracts (`requirement-contract/004`). `writtenContracts: true` requires each exported function to write its `fails` clause, and its `with` clause in a module with service headers.
 
 ### Design matrix
 

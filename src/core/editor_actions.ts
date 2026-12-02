@@ -1,15 +1,14 @@
 // Contract edits come from checked body effect sets, never diagnostic prose.
 import type { EditorOffset, EditorPath } from "./editor.ts";
 import type { NodeId, SyntaxTree } from "./syntax.ts";
-import { emptyMap, emptySet, setFrom } from "./runtime.ts";
+import { setFrom } from "./runtime.ts";
 import { isSourcePath } from "./paths.ts";
 import type { FunctionBody } from "./check_project.ts";
 import type { Revision } from "./db.ts";
 import { diagnosticDelta } from "./diagnostic_delta.ts";
 import type { SourceEdit } from "./source.ts";
 import { reviseWithEdits } from "./editor_rename.ts";
-import { capabilityOfService } from "./ids.ts";
-import { EFFECT_ERROR_IDS } from "./resolve.ts";
+import { effectName, requirementNames } from "./contract_names.ts";
 import {
   arrowHeaderOf,
   diagnosticInside,
@@ -42,81 +41,6 @@ function missingEntries(
       ? body.requirements.filter((id) => !signature.requirements.includes(id))
       : [],
   };
-}
-function effectName(
-  revision: Revision,
-  module: string,
-  id: string,
-): string | undefined {
-  for (const entry of EFFECT_ERROR_IDS) {
-    const name = entry[0];
-    const effectId = entry[1];
-    if (id === effectId) {
-      return name;
-    }
-  }
-  const namespace = revision.resolution(module)?.namespace;
-  for (const entry of namespace ?? []) {
-    const name = entry[0];
-    const binding = entry[1];
-    const target = binding.target;
-    if (
-      target.kind !== "builtin" && target.kind !== "builtin-type" &&
-      target.kind !== "field" && target.kind !== "unresolved" &&
-      target.id === id
-    ) {
-      return name;
-    }
-    if (target.kind === "service") {
-      for (const method of binding.service?.entry.methodList ?? []) {
-        if (capabilityOfService(target.id, method.name) === id) {
-          return `${name}.${method.name}`;
-        }
-      }
-    }
-  }
-  return undefined;
-}
-/**
- * Names for missing requirements. A service name replaces its methods when
- * every method is missing. It takes the place of the first of those methods.
- */
-function requirementNames(
-  revision: Revision,
-  module: string,
-  ids: readonly string[],
-): (string | undefined)[] {
-  const missing = setFrom(ids);
-  let whole = emptyMap<string, string>();
-  let covered = emptySet<string>();
-  for (const entry of revision.resolution(module)?.namespace ?? []) {
-    const name = entry[0];
-    const binding = entry[1];
-    if (binding.target.kind !== "service") {
-      continue;
-    }
-    const prefix = capabilityOfService(binding.target.id, "");
-    const methods = (binding.service?.entry.methodList ?? []).map((m) =>
-      prefix + m.name
-    );
-    if (
-      methods.length === 0 || !methods.every((m) => missing.has(m)) ||
-      methods.some((m) => covered.has(m))
-    ) {
-      continue;
-    }
-    whole = whole.set(ids.find((id) => methods.includes(id)) ?? "", name);
-    for (const m of methods) {
-      covered = covered.add(m);
-    }
-  }
-  return ids.flatMap((id) => {
-    const service = whole.get(id);
-    if (service !== undefined) {
-      return [service];
-    }
-    return covered.has(id) ? [] : [effectName(revision, module, id)];
-  });
 }
 const CONTRACT_CODES: readonly string[] = [
   "failure-contract/001",
@@ -171,9 +95,12 @@ export function contractActionsAt(
       continue;
     }
     const failureNames = missingFailures.map((id) =>
-      effectName(revision, module.module, id)
+      effectName(revision.resolution(module.module), id)
     );
-    const useNames = requirementNames(revision, module.module, missingUses);
+    const useNames = requirementNames(
+      revision.resolution(module.module),
+      missingUses,
+    );
     if ([...failureNames, ...useNames].some((n) => n === undefined)) {
       continue;
     }
@@ -274,7 +201,7 @@ export function failsClauseActionsAt(
       return [];
     }
     const names = fn.failures.map((id) =>
-      effectName(revision, module.module, id)
+      effectName(revision.resolution(module.module), id)
     );
     if (names.some((n) => n === undefined)) {
       return [];

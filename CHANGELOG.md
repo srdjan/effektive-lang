@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An `architecture` rule in `effektive.json` accepts `writtenContracts: true`. Each exported function in a matching module must write its `fails` clause, and its `with` clause in a module with service headers. A missing clause gives `requirement-contract/004` with the inferred clause, as in `` `f` has no `fails` clause, which the `architecture` rule for `core` requires: write `fails Bad` ``. A written clause stays the checked bound, so a body change that adds a failure gives `failure-contract/001`.
+
 ## 0.18.1 - 2026-11-29
 
 - The emitted TypeScript keeps a type argument other than a record on one line when the type fits with its trail, as `deno fmt` does, as in `Option.Option<readonly [A, B]> =\n  Option.some<readonly [A, B]>([1, 2]);`. This covers each one-argument type in a binding, a parameter, and a tuple element. Before, a tuple broke inside the brackets, as `<readonly [\n  A,\n  B,\n]>`.

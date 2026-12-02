@@ -33,6 +33,7 @@ src/core/      The core library. It is synchronous and does no I/O. Program memo
   check_declarations.ts Declaration checker: types, errors, services, providers, and module constants.
   check_expr.ts  Body checker: expressions, calls, contracts, and the prelude dispatch.
   contract_origins.ts The nodes of a body that introduce a missing fails or with entry, for related locations.
+  contract_names.ts The visible names of failures and requirements, as a contract clause writes them.
   check_patterns.ts Match patterns, bindings, and coverage through PatternContext.
   check_refinements.ts RefinementChecker: the refinement facts of a body, the proof budget, and the proved, not-required, or failed decision of each obligation.
   body_env.ts    BodyEnv and ProofBudget: what the body checker reads from the module and the project.

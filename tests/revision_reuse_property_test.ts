@@ -397,6 +397,7 @@ type Rule = {
   allowServices?: string[];
   forbidServices?: string[];
   forbidScope?: true;
+  writtenContracts?: true;
 };
 type Draft = {
   host: Map<string, HostEntry>;
@@ -430,6 +431,7 @@ function draftRule(random: Random): Rule {
   if (random() < 0.5) rule.allowServices = take(random, SERVICES, 0, 2);
   if (random() < 0.5) rule.forbidServices = take(random, SERVICES, 0, 2);
   if (random() < 0.5) rule.forbidScope = true;
+  if (random() < 0.5) rule.writtenContracts = true;
   return rule;
 }
 
@@ -582,6 +584,14 @@ const CHANGES: Readonly<
     else delete rule.forbidScope;
     return next;
   },
+  architectureWritten(source) {
+    const next = copyDraft(source);
+    const rule = next.architecture?.[0];
+    if (rule === undefined) return undefined;
+    if (rule.writtenContracts === undefined) rule.writtenContracts = true;
+    else delete rule.writtenContracts;
+    return next;
+  },
   architectureRule(source, random) {
     const next = copyDraft(source);
     if (next.architecture === undefined) return undefined;
@@ -642,7 +652,7 @@ function runConfigKeys(seed: number): Tally {
 }
 
 const CONFIG_EXPECTED: Tally = {
-  copies: 720,
+  copies: 760,
   architectureAllow: 40,
   architectureDrop: 40,
   architectureForbid: 40,
@@ -651,6 +661,7 @@ const CONFIG_EXPECTED: Tally = {
   architecturePure: 40,
   architectureRule: 40,
   architectureScope: 40,
+  architectureWritten: 40,
   hostAdd: 40,
   hostInterface: 40,
   hostKey: 40,

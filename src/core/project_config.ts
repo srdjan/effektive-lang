@@ -45,6 +45,8 @@ export type ArchitectureRuleConfig = {
   readonly forbidServices?: readonly string[];
   /** Reject any exported declaration in matching modules that requires `Scope`. */
   readonly forbidScope?: true;
+  /** Require every exported function in matching modules to write its `fails` and, with service headers, its `with` clause. */
+  readonly writtenContracts?: true;
 };
 export type ProjectConfig = {
   /** Host modules by registry key. The import `host:providers` selects the key `providers`. */
@@ -70,6 +72,7 @@ export function configKey(config: ProjectConfig): ConfigKey {
       rule.allowServices ?? null,
       rule.forbidServices ?? null,
       rule.forbidScope ?? false,
+      rule.writtenContracts ?? false,
     ]) ?? null,
   ]);
 }
@@ -122,6 +125,7 @@ const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "allowServices",
   "forbidServices",
   "forbidScope",
+  "writtenContracts",
 ];
 const MODULE_SEGMENT_CHARACTERS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-";
@@ -412,6 +416,14 @@ export function parseConfig(
           `architecture entry ${i + 1} \`forbidScope\` must be boolean`,
         );
       }
+      const writtenContracts = entry["writtenContracts"];
+      if (
+        writtenContracts !== undefined && typeof writtenContracts !== "boolean"
+      ) {
+        return invalid(
+          `architecture entry ${i + 1} \`writtenContracts\` must be boolean`,
+        );
+      }
       const parseServiceList = (
         field: "allowServices" | "forbidServices",
       ): Result<readonly string[] | undefined, string> => {
@@ -464,6 +476,7 @@ export function parseConfig(
         built = { ...built, forbidServices: forbidServices.value };
       }
       if (forbidScope) built = { ...built, forbidScope: true };
+      if (writtenContracts) built = { ...built, writtenContracts: true };
       rules[rules.length] = built;
     }
     architecture = rules;
