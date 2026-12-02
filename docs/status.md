@@ -229,15 +229,13 @@ and automated release checks without adding new language forms.
 ### Open vibestack candidates
 
 The 2026-12-02 vibestack study (in git history) left these items open. VB5,
-VB6, and VB7 need a demonstrated application blocker. The VB1 editor gap is
-contract drift tooling, so it needs only a user selection.
+VB6, and VB7 need a demonstrated application blocker.
 
 | Item | Remaining boundary | Existing support |
 | --- | --- | --- |
 | VB5 (secret types) | Item 17 of the [Effect 4 feature list](#effect-4-features-to-surface-in-source) lists a `config` declaration and `Secret<T>`. The study gives a rule set: a value computed from a secret stays secret, and a `declassify` function is the one exit. The transpiler would map a secret to Effect `Redacted`. | None in source. |
 | VB6 (lifecycle machine declarations) | Effektive has no source form for step rules, reachability goals, or liveness. A reachability check would catch a guard that never allows its event. | Tagged records and `match` model lifecycle states. A `where` refinement checks a predicate at each construction. |
 | VB7 (principals and receipts, run-time part) | Run-time proof provenance and validation of authenticated input. The sealed restriction does not isolate generated TypeScript from unsound host code. | A `sealed type` gives its module the only construction authority. An import rule can forbid a direct import edge (`module/005`). |
-| VB1 editor gap | No editor action writes a missing `with` clause that the `writtenContracts` architecture key requires. | An editor action writes the inferred `fails` clause. |
 
 ## Open items
 

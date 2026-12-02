@@ -10,7 +10,7 @@ import {
   makeDiagnosticWithRelated,
   type RelatedSpan,
 } from "./diagnostics.ts";
-import { effectName, requirementNames } from "./contract_names.ts";
+import { clauseText, effectName, requirementNames } from "./contract_names.ts";
 import { contractOrigins } from "./contract_origins.ts";
 import {
   isTypeId,
@@ -403,14 +403,14 @@ export function architectureRuleDiagnostics(
       );
       const missing = [
         {
-          clause: "fails",
+          clause: "fails" as const,
           written: written.fails,
           names: fn.failures.map((id) =>
             effectName(input.resolution, id) ?? shortName(id)
           ),
         },
         {
-          clause: "with",
+          clause: "with" as const,
           written: written.uses,
           names: requirementClause.every((name) => name !== undefined)
             ? requirementClause
@@ -420,8 +420,8 @@ export function architectureRuleDiagnostics(
       for (const part of missing) {
         diagnostics[diagnostics.length] = makeDiagnostic(
           "requirement-contract/004",
-          `\`${fn.signature.name}\` has no \`${part.clause}\` clause, which the \`architecture\` rule for \`${input.module}\` requires: write \`${part.clause} ${
-            part.names.length === 0 ? "never" : part.names.join(" | ")
+          `\`${fn.signature.name}\` has no \`${part.clause}\` clause, which the \`architecture\` rule for \`${input.module}\` requires: write \`${
+            clauseText(part.clause, part.names)
           }\``,
           fn.signature.nameSpan,
         );

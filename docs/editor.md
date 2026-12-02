@@ -83,8 +83,8 @@ The LSP adapter exposes `textDocument/hover`, `definition`, `documentSymbol`,
 changes first. Edit requests additionally check current overlays and closed
 files against the indexed revision and return versioned `documentChanges`.
 A stale request or changed disk source cannot produce an edit.
-A contract quick fix has the code action kind `quickfix`, and the fails clause
-action has the kind `refactor.rewrite`. A request with `context.only` gets only
+A contract quick fix has the code action kind `quickfix`, and the clause
+actions have the kind `refactor.rewrite`. A request with `context.only` gets only
 the actions of the kinds that it names. Out-of-order
 `didChange` versions are ignored. Invalid project configuration disables edits;
 semantic highlighting can still fall back to the current lexical text.

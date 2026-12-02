@@ -9,8 +9,8 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   applySourceEdits,
+  clauseActionsAt,
   contractActionsAt,
-  failsClauseActionsAt,
   inlayHintsAt,
   Program,
   type Revision,
@@ -309,7 +309,7 @@ function runLawL2(
     tally(counts, template.label);
     if (gap === "" || gap === "/* c */") tally(counts, "glued gap");
   }
-  const fails = failsClauseActionsAt(revision, "m.eff", start);
+  const fails = clauseActionsAt(revision, "m.eff", start);
   assertEquals(
     fails.map((a) => a.title),
     template.fails === null ? [] : [template.fails],
@@ -492,7 +492,7 @@ function lawL1(seeds: readonly number[], steps: number) {
           a.function === `value:m#${name}`
         );
         const start = text.indexOf(`${name} =`);
-        const fails = failsClauseActionsAt(revision, "m.eff", start);
+        const fails = clauseActionsAt(revision, "m.eff", start);
         if (injection[0] !== "clean") {
           assert(
             revision.diagnostics.some((d) =>
@@ -587,12 +587,12 @@ function lawL3Queries(seeds: readonly number[], steps: number) {
       let revision = second;
       for (let i = 0; i < picked.length; i++) {
         const at = current.indexOf(`f${i} =`);
-        const [action] = failsClauseActionsAt(revision, "m.eff", at);
+        const [action] = clauseActionsAt(revision, "m.eff", at);
         if (action === undefined) continue;
         current = applySourceEdits(current, action.edits);
         revision = project(current, where);
         assertEquals(
-          failsClauseActionsAt(revision, "m.eff", current.indexOf(`f${i} =`)),
+          clauseActionsAt(revision, "m.eff", current.indexOf(`f${i} =`)),
           [],
           `${where}: a second fails query for f${i}`,
         );

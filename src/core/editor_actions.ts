@@ -8,8 +8,9 @@ import type { Revision } from "./db.ts";
 import { diagnosticDelta } from "./diagnostic_delta.ts";
 import type { SourceEdit } from "./source.ts";
 import { reviseWithEdits } from "./editor_rename.ts";
-import { effectName, requirementNames } from "./contract_names.ts";
+import { clauseText, effectName, requirementNames } from "./contract_names.ts";
 import {
+  ARCHITECTURE_CODES,
   arrowHeaderOf,
   diagnosticInside,
   resultEndOf,
@@ -165,12 +166,14 @@ export function contractActionsAt(
   return output;
 }
 /**
- * One action that writes the inferred failure set of the module-level function
- * whose header holds `start` as a `fails` clause. The header runs from the start
- * of the declaration to the end of its `=>` token, so `end` is not used. The
- * action needs a visible name for every error.
+ * The actions that write the omitted clauses of the module-level function whose
+ * header holds `start`: the inferred `fails` clause, then the inferred `with`
+ * clause of an export in a module with service headers. The header runs from the
+ * start of the declaration to the end of its `=>` token, so `end` is not used.
+ * An action needs a visible name for every entry. Architecture diagnostics do
+ * not stop an action, because they come from complete inferred sets.
  */
-export function failsClauseActionsAt(
+export function clauseActionsAt(
   revision: Revision,
   path: EditorPath,
   start: EditorOffset,
@@ -194,28 +197,47 @@ export function failsClauseActionsAt(
       signature.name,
     );
     if (
-      signature.annotation !== "arrow" || signature.written.fails ||
-      entry?.broken ||
-      diagnosticInside(revision, module.path, signature.span, undefined)
+      signature.annotation !== "arrow" || entry?.broken ||
+      diagnosticInside(
+        revision,
+        module.path,
+        signature.span,
+        ARCHITECTURE_CODES,
+      )
     ) {
-      return [];
-    }
-    const names = fn.failures.map((id) =>
-      effectName(revision.resolution(module.module), id)
-    );
-    if (names.some((n) => n === undefined)) {
       return [];
     }
     const at = resultEndOf(tree, signature.node);
     if (at === -1) {
       return [];
     }
-    const clause = ` fails ${names.length === 0 ? "never" : names.join(" | ")}`;
-    const edits: SourceEdit[] = [{
-      span: { source: path, start: at, end: at },
-      text: clause,
-    }];
-    return [{ title: `Write${clause}`, function: signature.id, edits: edits }];
+    const resolution = revision.resolution(module.module);
+    const write = (
+      keyword: "fails" | "with",
+      names: readonly (string | undefined)[],
+    ): readonly ContractAction[] => {
+      const known = names.filter((n) => n !== undefined);
+      if (known.length !== names.length) return [];
+      const clause = clauseText(keyword, known);
+      const edit = {
+        span: { source: path, start: at, end: at },
+        text: ` ${clause}`,
+      };
+      return [{
+        title: `Write ${clause}`,
+        function: signature.id,
+        edits: [edit],
+      }];
+    };
+    return [
+      ...(signature.written.fails ? [] : write(
+        "fails",
+        fn.failures.map((id) => effectName(resolution, id)),
+      )),
+      ...(signature.exported && !signature.written.uses
+        ? write("with", requirementNames(resolution, fn.requirements))
+        : []),
+    ];
   }
   return [];
 }

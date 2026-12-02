@@ -75,3 +75,10 @@ export function requirementNames(
     return covered.has(id) ? [] : [effectName(resolution, id)];
   });
 }
+/** One contract clause as source writes it: `fails never`, or `with A | B`. */
+export function clauseText(
+  keyword: "fails" | "with",
+  names: readonly string[],
+): string {
+  return `${keyword} ${names.length === 0 ? "never" : names.join(" | ")}`;
+}

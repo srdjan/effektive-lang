@@ -12,6 +12,7 @@
 
 import { BACKEND_UNAVAILABLE_TEXT } from "../core/typescript.ts";
 import {
+  clauseActionsAt,
   completionsAt,
   CONFIG_FILE,
   contractActionsAt,
@@ -19,7 +20,6 @@ import {
   documentSymbols,
   type EditorSymbol,
   type EditorSymbolKind,
-  failsClauseActionsAt,
   hoverAt,
   inlayHintsAt,
   isModulePath,
@@ -547,7 +547,7 @@ export function codeActionRequest(
     )
     : [];
   const rewrites = wantRewrite
-    ? failsClauseActionsAt(cursor.revision, cursor.path, cursor.offset)
+    ? clauseActionsAt(cursor.revision, cursor.path, cursor.offset)
     : [];
   if (fixes.length === 0 && rewrites.length === 0) return answer([]);
   if (!freshProject(cursor, ctx)) return answer([]);

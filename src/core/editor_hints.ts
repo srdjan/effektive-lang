@@ -22,6 +22,9 @@ type InlayHint = {
 };
 
 type IgnoredCodes = readonly string[];
+
+/** Architecture diagnostics come from complete inferred sets, so they keep the editor features. */
+export const ARCHITECTURE_CODES: IgnoredCodes = ["requirement-contract/004"];
 type DiagnosticFound = boolean;
 
 /**
@@ -85,7 +88,8 @@ export function diagnosticInside(
 /**
  * The hints whose position is inside `range` (inclusive) in the file `path`.
  * A function with a diagnostic inside its span gets no hint, because the
- * inferred sets of a broken body are unreliable.
+ * inferred sets of a broken body are unreliable. An architecture diagnostic
+ * does not count, because it comes from complete inferred sets.
  */
 export function inlayHintsAt(
   revision: Revision,
@@ -102,7 +106,14 @@ export function inlayHintsAt(
     const written = signature.written;
     const indexed = index?.byName.get(signature.name);
     if (indexed === undefined || indexed.broken) continue;
-    if (diagnosticInside(revision, module.path, signature.span, undefined)) {
+    if (
+      diagnosticInside(
+        revision,
+        module.path,
+        signature.span,
+        ARCHITECTURE_CODES,
+      )
+    ) {
       continue;
     }
     for (const parameter of signature.parameters) {

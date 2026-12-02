@@ -787,14 +787,18 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   inferred, so no fix adds one. A fix adds a missing service to the `with`
   clause of an export. Reliable written inline contracts receive validated
   source edits that preserve existing entries. Diagnostic prose is not parsed.
-- Fails clause action. A code action of the kind `refactor.rewrite` writes the
-  inferred failure set of a function as a `fails` clause. It writes
-  `fails never` for an empty set. Contract quick fixes have the kind
-  `quickfix`. A request with `context.only` gets only the kinds that it names.
+- Clause actions. A code action of the kind `refactor.rewrite` writes the
+  inferred failure set of a function as a `fails` clause. A second action writes
+  the inferred requirement set of an export in a module with service headers as
+  a `with` clause. Each action writes `never` for an empty set. The `fails`
+  action comes first. Contract quick fixes have the kind `quickfix`. A request
+  with `context.only` gets only the kinds that it names.
 - Inlay hints. A function with an inferred, non-empty `fails` or `with` set
   shows the inferred part, as the hover prints it, before `=>`. For an export,
   the hint shows the inferred failures after the result type and before a
   written `with` clause. Inline arrows and functions with errors have no hint.
+  An architecture diagnostic (`requirement-contract/004`) does not remove a
+  hint, because the checker computes it from complete inferred sets.
 
 Diagnostics follow a fixed order. The server publishes the open documents of the
 project first, sorted by path. An open document gets a message when the compile

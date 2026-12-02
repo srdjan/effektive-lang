@@ -10,7 +10,7 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   applySourceEdits,
-  failsClauseActionsAt,
+  clauseActionsAt,
   inlayHintsAt,
   Program,
   type Revision,
@@ -657,7 +657,8 @@ Deno.test("BP2-17.L1: the inferred clauses and input types, written out, check a
       assertEquals(left, [], `${where}: clauses left in ${written.text}`);
       // The action of a function writes the same `fails` clause as its hint.
       for (const one of placed) {
-        const action = failsClauseActionsAt(revision, "m.eff", one.start + 6);
+        const action = clauseActionsAt(revision, "m.eff", one.start + 6)
+          .filter((candidate) => candidate.title.startsWith("Write fails"));
         const hint = inlayHintsAt(revision, "m.eff", {
           start: 0,
           end: source.length,
