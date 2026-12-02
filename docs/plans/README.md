@@ -8,6 +8,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | --- | --- | --- |
 | — | [`docs/plans/2026-10-19-application-acceptance-rule.md`](2026-10-19-application-acceptance-rule.md) | Application acceptance rule and feature-selection stopping boundary |
 | TCM | [`docs/plans/2026-10-24-typescript-content-mappers.md`](2026-10-24-typescript-content-mappers.md) | Deferred TypeScript content mapper integration experiment and adoption assessment |
+| ET, ETD, ETR | [`docs/plans/2026-12-02-e2e-digital-twins.md`](2026-12-02-e2e-digital-twins.md) | Headless end-to-end scenarios with digital twins and receipts |
 
 ## Historical prefixes (in git history)
 

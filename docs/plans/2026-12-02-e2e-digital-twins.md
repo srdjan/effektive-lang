@@ -1,0 +1,286 @@
+# Headless end-to-end scenarios with digital twins
+
+Status: accepted direction, pilot not started. The ID prefix is `ET` for units,
+`ETD` for decisions, and `ETR` for review findings.
+
+## Purpose
+
+On 2026-12-02 the user changed the test approach of this project:
+
+- Never write unit tests after you write code.
+- Highly prefer end-to-end tests as the sole test mechanism. Use them to verify
+  complex features.
+- At the end of each end-to-end test, produce a verifiable and repeatable
+  artifact.
+- Fable and codex astra validate the correctness of the end-to-end tests.
+
+This plan turns that direction into rules, a harness, and scenarios for each
+public surface. It starts with one small pilot. The other surfaces start only
+after the reviews of the pilot.
+
+## Decisions (accepted 2026-12-02)
+
+| ID | Decision | Accepted option |
+| --- | --- | --- |
+| ETD1 | Existing tests | Freeze, then measure. Keep the 348 test files. Write no new unit test. ET6 measures the end-to-end suite alone, and the user then decides on migration. |
+| ETD2 | Gates | Keep the coverage floors and the mutation tool. Point the mutation tool at end-to-end scenarios after ET6 measures their run time. |
+| ETD3 | Surfaces | All headless surfaces: the command-line tool, the language server, the playground, and the compiled applications. |
+| ETD4 | Scope of the rule | This project and the global instructions. The project documents change in this plan. The global `CLAUDE.md` text in [Proposed global testing section](#proposed-global-testing-section) needs a separate user approval. |
+
+## Terms
+
+A scenario is one end-to-end test. It starts a public surface as a separate
+process, drives it through its public protocol, and records what a user or a
+client observes.
+
+A digital twin is a stateful, in-process replica of an external party. The twin
+replaces the external party, not the adapter. The real adapter code of the
+application runs against the twin. A twin records an ordered event log, and it
+accepts a scripted fault plan. It uses no wall clock and no unseeded random
+value.
+
+A receipt is the artifact of one scenario. It is a JSON file that the scenario
+compares byte for byte with the committed copy.
+
+## Rules
+
+These rules go into `AGENTS.md` and `docs/testing.md` with unit ET0.
+
+1. Write no unit test after you write code. Each new feature and each bug fix
+   gets an end-to-end scenario.
+2. Before you fix a bug, write a scenario that reproduces the bug. Run it, and
+   confirm that it fails for the reason of the bug.
+3. A scenario starts the surface as a separate process: the command-line tool,
+   the language server over stdio, the playground page in a headless browser,
+   or a compiled application.
+4. A scenario uses real files and real SQLite. Each other external party is a
+   digital twin.
+5. Each scenario writes a receipt. The committed receipt is the oracle.
+6. Each scenario also asserts its main claim as a literal value, for example
+   the exit code and one diagnostic line. A receipt update then cannot hide a
+   wrong behavior.
+7. A receipt holds no time, no absolute path, no process id, and no unseeded
+   random value.
+8. The gate never writes a receipt. Only `deno task e2e:update` writes
+   receipts. The reviewer reads each receipt diff, and the commit gives the
+   reason.
+9. The existing tests stay. Change or delete an existing test only when a
+   change of behavior breaks it.
+10. The coverage floors and the mutation register stay in force.
+
+## Receipt format
+
+The receipt of a scenario is `fixtures/e2e/<surface>/<scenario>/receipt.json`.
+The scenario inputs are in the same directory.
+
+```json
+{
+  "scenario": "cli/duplicate-field-host",
+  "inputs": {
+    "effektive.json": "sha256:<hex>",
+    "host.effi": "sha256:<hex>",
+    "main.eff": "sha256:<hex>"
+  },
+  "steps": [
+    {
+      "argv": ["check", "."],
+      "exit": 1,
+      "stdout": "<literal text>",
+      "stderr": "",
+      "files": { "<relative path>": "sha256:<hex>" }
+    }
+  ],
+  "twins": { "<twin name>": ["<event>"] }
+}
+```
+
+The `inputs` hashes bind the receipt to its inputs. A receipt that a person
+reads alone still names the exact inputs that gave its outputs. `files` lists
+each file that the step wrote, by relative path and hash. `twins` holds the
+event log of each twin, in call order. Keys are sorted, and the file ends with
+one newline.
+
+A scenario is repeatable when a fresh run gives the committed bytes. It is
+verifiable because a person can run `deno task e2e:update` on a clean tree and
+see an empty `git diff`.
+
+## Units
+
+The orchestrator (Opus) writes the shared documents. Sonnet executes each code
+unit. Fable and codex astra validate the scenarios at the two review points.
+
+| Unit | Model | Files | Acceptance check | Turn budget |
+| --- | --- | --- | --- | --- |
+| ET1 harness and pilot | Sonnet | `tests/support/e2e.ts`, `tests/e2e/cli_slow_test.ts`, `fixtures/e2e/cli/duplicate-field-host/`, `deno.json` (task `e2e:update`) | See [ET1](#et1-harness-and-pilot) | 40 |
+| ET0 rules | Opus | `AGENTS.md`, `docs/testing.md`, `docs/development.md` | `deno task check` passes | 15 |
+| ETV1 pilot review | Fable and codex astra | Read only | Findings listed as ETR rows with dispositions | 30 each |
+| ET2 command-line scenarios | Sonnet | `tests/e2e/cli_slow_test.ts`, `fixtures/e2e/cli/` | See [ET2](#et2-command-line-scenarios) | 40 |
+| ET3 language server scenarios | Sonnet | `tests/e2e/lsp_slow_test.ts`, `fixtures/e2e/lsp/` | See [ET3](#et3-language-server-scenarios) | 40 |
+| ET4 playground scenarios | Sonnet | `tests/e2e/playground_browser_test.ts`, `fixtures/e2e/playground/`, `deno.json` | See [ET4](#et4-playground-scenarios) | 60 |
+| ET5 application twins | Sonnet, one dispatch per application | `fixtures/applications/<app>/twins.ts`, `tests/e2e/applications_slow_test.ts`, `fixtures/e2e/applications/` | See [ET5](#et5-application-twins) | 60 each |
+| ETV2 full review | Fable and codex astra | Read only | Findings listed as ETR rows with dispositions | 40 each |
+| ET6 measurement | Sonnet | This plan, measurement section only | See [ET6](#et6-measurement) | 40 |
+
+The order is ET1, ET0, ETV1, then ET2 to ET5 in parallel, then ETV2, then ET6.
+ET2 to ET5 share `deno.json` and `docs/testing.md`. The orchestrator makes
+those edits.
+
+### ET1 harness and pilot
+
+The harness module `tests/support/e2e.ts` exports a small API:
+
+- Copy a scenario directory to a new temporary directory.
+- Run the command-line tool in that directory as a subprocess, with the
+  permissions of the `effektive` task.
+- Build a receipt from the steps, and replace the temporary path with `.`.
+- Compare the receipt with the committed file. With the `--update` argument,
+  write the file.
+
+The pilot scenario `cli/duplicate-field-host` has three inputs:
+
+- `effektive.json` maps host `x` to `./host.effi` and `./x.ts`.
+- `host.effi` declares `export type Dup = { a: int, a: int }`.
+- `main.eff` imports `Dup` from `host:x` and declares
+  `type Two = { a: int, b: int }` and
+  `export const widen = (x: Two): Dup => x`.
+
+On 2026-12-02 a manual run of `effektive check` on these inputs printed this
+text:
+
+```text
+host.effi:1:29: error declaration/010: the record type already has a field named `a`
+host.effi:1:21: note: first declared here
+main.eff:4:39: error type-mismatch/003: the function body has type Two, but Dup is expected
+2 modules, 2 diagnostics
+```
+
+Acceptance checks:
+
+1. The scenario asserts exit code 1 and the literal `declaration/010` line.
+2. The committed receipt equals a fresh run byte for byte.
+3. `deno task e2e:update` on a clean tree gives an empty `git diff`.
+4. A temporary edit that removes the duplicate-field diagnostic makes the
+   scenario fail. The executor removes the edit with the Edit tool, not with
+   git.
+5. `deno task check` passes.
+
+### ET2 command-line scenarios
+
+Each scenario copies a project, runs commands, and records the receipt. The
+set covers the three commands and the exit codes:
+
+1. `check` of a clean application project gives exit 0.
+2. `check` of a project with diagnostics gives exit 1 and sorted output.
+3. `check --fix` writes the missing contracts. The receipt holds the file
+   hashes.
+4. `build --tsc` of `fixtures/applications/order-lifecycle` writes each module,
+   and the strict target check passes.
+5. A bad `effektive.json` gives exit 2.
+6. `watch` builds once, gets one source edit, builds again, and stops on a
+   signal. The receipt holds both build results in order.
+
+### ET3 language server scenarios
+
+The editor-client twin is a scripted client over stdio. It reuses
+`tests/support/lsp_client.ts`. A session script opens a document, receives
+diagnostics, changes the document to fix the error, receives the empty
+diagnostics, asks for a hover, and shuts down. The receipt holds the message
+transcript. The harness replaces document URIs with relative paths and request
+ids with their order.
+
+### ET4 playground scenarios
+
+The scenario builds the playground, serves it on `127.0.0.1:8790`, and opens
+it in headless Chromium. It selects an example, makes an edit that gives a
+diagnostic, reads the diagnostic and the output pane, and fixes the edit. It
+then checks that the output recovers, and reads one hover. The receipt holds
+the visible text that the scenario read.
+
+The executor first proves that one headless library runs under Deno 2.9.8:
+`npm:playwright` or `jsr:@astral/astral`. The executor records the measured
+start time. The scenario runs under `deno task test:browser`, and `deno task
+release` runs that task. The fast and slow suites do not need a browser. A
+missing browser fails the task with the install command in the message.
+
+### ET5 application twins
+
+Each fixture application gets twins for its external parties. The executor
+first lists the external parties of the application. It names which parties
+already have an in-memory double, and which have a real local adapter.
+
+1. A twin replaces the external party. The adapter code of the application
+   runs unchanged against the twin. For an HTTP party, the twin is a loopback
+   server.
+2. A twin records each call and each result in order.
+3. A twin accepts a fault plan: fail call number N with a named error.
+4. A twin uses `TestClock` and a seeded random source.
+5. SQLite stays real. When a party has a real local adapter, one contract
+   scenario runs against the twin and the real adapter. The two event logs must
+   be equal. `fixtures/applications/portable-publisher/kv_contract.ts` shows
+   the pattern.
+6. The scenarios cover the replayability laws of `CONCEPTS.md` through fault
+   plans: the readonly law and law R.
+
+A party with no real counterpart in this repository has no conformance check.
+The plan records each such party as a limit.
+
+### ET6 measurement
+
+The executor measures and records numbers. It does not estimate.
+
+1. Coverage of the end-to-end suite alone, by directory, next to the coverage
+   of the full suite.
+2. The wall time of the end-to-end suite, minimum of three runs.
+3. Mutation with `--seed 1` on three modules that the scenarios reach, once
+   with the fast suite and once with each end-to-end test file. Record the
+   killed count, the survivor count, and the wall time of each run.
+
+The user then decides on ETD1 migration with these numbers.
+
+## Proposed global testing section
+
+ETD4 needs this text in the global `CLAUDE.md`. The orchestrator does not write
+it until the user approves it. It replaces the current `<testing>` section.
+
+```text
+<testing>
+  Write no unit test after you write code. Prefer headless end-to-end tests as
+  the sole test mechanism, and use them to verify complex features.
+
+  An end-to-end test starts the product surface as a separate process: a CLI,
+  an HTTP server, a language server, or a page in a headless browser. It
+  asserts what the user observes: output, status, response body, exit code,
+  diagnostic. Assert the exact expected value.
+
+  Replace each external party with a digital twin: a stateful in-process
+  replica with an ordered event log, a fault plan, a fixed clock, and seeded
+  randomness. The real adapter code runs against the twin. Use the real
+  service, in Testcontainers when needed, for a database or a queue that can
+  run locally. When a real local counterpart exists, run one contract test
+  against the twin and the real service.
+
+  At the end of each end-to-end test, write a receipt: a repeatable artifact
+  with the input hashes, each step and its observed result, and the twin event
+  logs. It holds no time, absolute path, or unseeded random value. The test
+  compares the receipt with the committed copy. Only an explicit update command
+  writes receipts.
+
+  Before you fix a bug, write an end-to-end test that reproduces the bug. Run
+  it and confirm that it fails for the reason of the bug. Then fix the bug and
+  confirm that the test passes.
+
+  Keep logic out of tests: no loops, branches, or computed expected values. A
+  table of literal cases is permitted. A census test and a property test are
+  exempt.
+
+  Find missing tests with mutation tests and property-based tests. Give each
+  surviving mutant a test, or record why no test can kill it.
+
+  Test real user flows in a browser UI with Playwright, against the running
+  application.
+</testing>
+```
+
+## Review record
+
+No review has run yet.
