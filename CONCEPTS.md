@@ -171,6 +171,27 @@ A test that generates its inputs from a literal table of seeds and asserts one l
 The test also asserts literal counts of each outcome, so it cannot pass with no effective input. `docs/testing.md` lists each property test and what it can miss.
 _Avoid: fuzz test_
 
+### Scenario
+
+An end-to-end test that starts one public surface as a separate process, drives it as a user or client would, and ends with a **Receipt**.
+
+The surfaces are the command-line tool, the language server, the playground page in a headless browser, and a compiled application. Each external party of an application is a **Digital twin**. A scenario also asserts its main claim as a literal value, so that an update of its receipt cannot hide a wrong behavior. New features and bug fixes get scenarios, not unit tests.
+_Avoid: e2e case, integration test_
+
+### Digital twin
+
+A stateful, in-process replica of an external party of an application, such as a job system or a remote catalog, that the real adapter code runs against.
+
+A twin replaces the party, not the adapter. It keeps an ordered event log, accepts a scripted fault plan that can fail a call before or after its effect, and uses no wall clock and no unseeded random value. Files and SQLite stay real, so they have no twin. When a party has a real local counterpart, a conformance **Scenario** compares the canonical logs of the twin and the real adapter.
+_Avoid: mock, fake, double (an in-memory double of a unit test is a different thing)_
+
+### Receipt
+
+The committed JSON artifact of one **Scenario**: the hashes of its inputs, each step and what the user observed, the files that each step changed, and the event log of each **Digital twin**.
+
+The scenario compares a fresh receipt byte for byte with the committed one, so a receipt holds no time, absolute path, process ID, port, or unseeded random value. Temporary roots appear as the token `<root>`. Only the explicit update task writes receipts, and the gate never does.
+_Avoid: snapshot, golden file_
+
 ## Function contracts
 
 ### Service header
