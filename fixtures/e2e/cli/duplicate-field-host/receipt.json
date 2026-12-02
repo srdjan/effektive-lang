@@ -1,0 +1,21 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:3878b4b9d6485f6455dd09f2eea911d65732b15b6bfa45a534370fdb8e4cbb8b",
+    "host.effi": "sha256:2ec37ee76a32a09d8886d876c19be53bb84d73ff62625d451bc10bf5e2d99da7",
+    "main.eff": "sha256:05d15ed8fdab8540cff7f944a5de90a9b5511971a47869da72a803f5f56bdf46"
+  },
+  "scenario": "cli/duplicate-field-host",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "stderr": "2 modules, 2 diagnostics\n",
+      "stdout": "host.effi:1:29: error declaration/010: the record type already has a field named `a`\nhost.effi:1:21: note: first declared here\nmain.eff:4:39: error type-mismatch/003: the function body has type Two, but Dup is expected\n"
+    }
+  ],
+  "twins": {}
+}

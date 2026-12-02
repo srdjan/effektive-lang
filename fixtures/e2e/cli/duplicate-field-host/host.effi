@@ -1,0 +1,1 @@
+export type Dup = { a: int, a: int }

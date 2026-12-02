@@ -1,6 +1,7 @@
 // The emitted fixture projects as a fixed point of `deno fmt`, as design record
 // D12 requires. The census covers each fixture project outside fixtures/errors
-// and one project of the single-file modules in fixtures/emit.
+// and fixtures/e2e, and one project of the single-file modules in fixtures/emit.
+// A scenario of fixtures/e2e can hold an invalid project, as fixtures/errors does.
 
 import { assertEquals } from "@std/assert";
 import { dirname } from "@std/path";
@@ -12,7 +13,9 @@ function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {
   const projects = new Map<string, Record<string, string>>();
   for (const config of listFixtures(".", /^effektive\.json$/)) {
     const root = dirname(config.path.slice("./".length));
-    if (!root.startsWith("errors/")) projects.set(root, projectFiles(root));
+    if (!root.startsWith("errors/") && !root.startsWith("e2e/")) {
+      projects.set(root, projectFiles(root));
+    }
   }
   const singles: Record<string, string> = { "effektive.json": "{}" };
   for (const file of listFixtures("emit", /\.eff$/)) {
