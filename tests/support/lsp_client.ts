@@ -68,6 +68,19 @@ export interface LspClientOptions {
   readonly cwd: string;
   /** The limit of each request, wait, and exit, in milliseconds. */
   readonly timeoutMs: number;
+  /** Adds `--quiet` to the `deno run` arguments. The default is off. */
+  readonly quiet?: boolean;
+  /** Environment variables for the server process, added to the inherited ones. */
+  readonly env?: Record<string, string>;
+  /**
+   * Sees each message that the client sends and each message that it receives,
+   * in wire order. A sent message is seen just before its write. A received
+   * message is seen before the client handles it. The value is the decoded JSON.
+   */
+  readonly onMessage?: (
+    direction: "send" | "receive",
+    message: unknown,
+  ) => void;
 }
 
 const DISPOSE_GRACE_MS = 2000;
@@ -115,6 +128,9 @@ export class LspClient {
   readonly #writer: WritableStreamDefaultWriter<Uint8Array>;
   readonly #timeoutMs: number;
   readonly #rootUri: string | null;
+  readonly #onMessage:
+    | ((direction: "send" | "receive", message: unknown) => void)
+    | undefined;
   readonly #pending = new Map<RequestId, Pending>();
   readonly #waiters = new Set<DiagnosticsWaiter>();
   readonly #reading: Promise<void>;
@@ -122,14 +138,16 @@ export class LspClient {
   #nextId = 1;
   #writeChain: Promise<void> = Promise.resolve();
   #closed = false;
-  #stderrTail = "";
+  #stderrText = "";
 
   constructor(options: LspClientOptions) {
     this.#timeoutMs = options.timeoutMs;
     this.#rootUri = pathToUri(options.cwd) ?? null;
+    this.#onMessage = options.onMessage;
     this.#process = new Deno.Command(options.executable ?? "deno", {
       args: [
         "run",
+        ...(options.quiet === true ? ["--quiet"] : []),
         "--allow-read",
         "--allow-write",
         "--config",
@@ -137,6 +155,7 @@ export class LspClient {
         join(ROOT, "src/lsp/main.ts"),
       ],
       cwd: options.cwd,
+      ...(options.env === undefined ? {} : { env: options.env }),
       stdin: "piped",
       stdout: "piped",
       stderr: "piped",
@@ -151,8 +170,10 @@ export class LspClient {
     try {
       for await (const chunk of this.#process.stdout) {
         for (const frame of decoder.push(chunk)) {
-          if (frame.ok) this.#dispatch(frame.value);
-          else this.frameErrors.push(frame.error);
+          if (frame.ok) {
+            this.#onMessage?.("receive", frame.value);
+            this.#dispatch(frame.value);
+          } else this.frameErrors.push(frame.error);
         }
       }
     } finally {
@@ -177,14 +198,17 @@ export class LspClient {
   async #drain(): Promise<void> {
     const decoder = new TextDecoder();
     for await (const chunk of this.#process.stderr) {
-      this.#stderrTail = (this.#stderrTail + decoder.decode(chunk, {
-        stream: true,
-      })).slice(-2000);
+      this.#stderrText += decoder.decode(chunk, { stream: true });
     }
   }
 
+  /** Everything that the server wrote to stderr. Complete after the process exits. */
+  get stderr(): string {
+    return this.#stderrText;
+  }
+
   #stderrNote(): string {
-    const text = this.#stderrTail.trim();
+    const text = this.#stderrText.slice(-2000).trim();
     return text === "" ? "" : `; last stderr: ${text}`;
   }
 
@@ -245,6 +269,7 @@ export class LspClient {
     }
     const frame = encodeMessage(message);
     const written = this.#writeChain.then(async () => {
+      this.#onMessage?.("send", message);
       try {
         await this.#writer.write(frame);
       } catch (error) {

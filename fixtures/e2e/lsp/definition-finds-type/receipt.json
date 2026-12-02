@@ -8,6 +8,7 @@
     {
       "direction": "send",
       "id": 1,
+      "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "initialize",
       "params": {
@@ -17,10 +18,11 @@
       }
     },
     {
+      "answers": "initialize",
       "direction": "receive",
       "id": 1,
+      "jsonrpc": "2.0",
       "kind": "lsp",
-      "method": "initialize",
       "result": {
         "capabilities": {
           "codeActionProvider": {
@@ -88,12 +90,14 @@
     },
     {
       "direction": "send",
+      "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "initialized",
       "params": {}
     },
     {
       "direction": "send",
+      "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "textDocument/didOpen",
       "params": {
@@ -107,6 +111,7 @@
     },
     {
       "direction": "receive",
+      "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "textDocument/publishDiagnostics",
       "params": {
@@ -118,6 +123,7 @@
     {
       "direction": "send",
       "id": 2,
+      "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "textDocument/definition",
       "params": {
@@ -131,10 +137,11 @@
       }
     },
     {
+      "answers": "textDocument/definition",
       "direction": "receive",
       "id": 2,
+      "jsonrpc": "2.0",
       "kind": "lsp",
-      "method": "textDocument/definition",
       "result": {
         "range": {
           "end": {
@@ -152,20 +159,27 @@
     {
       "direction": "send",
       "id": 3,
+      "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "shutdown"
     },
     {
+      "answers": "shutdown",
       "direction": "receive",
       "id": 3,
+      "jsonrpc": "2.0",
       "kind": "lsp",
-      "method": "shutdown",
       "result": null
     },
     {
       "direction": "send",
+      "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "exit"
+    },
+    {
+      "kind": "lsp-stderr",
+      "text": ""
     }
   ],
   "twins": {}

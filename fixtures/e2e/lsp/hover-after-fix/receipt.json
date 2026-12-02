@@ -1,0 +1,234 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.eff": "sha256:4593957a35ca62abe4d62ed6153f9d29ed7228c86a2fae5e2aa5df9f08347365"
+  },
+  "scenario": "lsp/hover-after-fix",
+  "steps": [
+    {
+      "direction": "send",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialize",
+      "params": {
+        "capabilities": {},
+        "processId": null,
+        "rootUri": "file://<root>"
+      }
+    },
+    {
+      "answers": "initialize",
+      "direction": "receive",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "capabilities": {
+          "codeActionProvider": {
+            "codeActionKinds": [
+              "quickfix",
+              "refactor.rewrite"
+            ]
+          },
+          "completionProvider": {
+            "triggerCharacters": [
+              "."
+            ]
+          },
+          "definitionProvider": true,
+          "documentSymbolProvider": true,
+          "hoverProvider": true,
+          "inlayHintProvider": true,
+          "positionEncoding": "utf-16",
+          "referencesProvider": true,
+          "renameProvider": {
+            "prepareProvider": true
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenModifiers": [
+                "declaration",
+                "readonly"
+              ],
+              "tokenTypes": [
+                "type",
+                "class",
+                "interface",
+                "parameter",
+                "variable",
+                "property",
+                "function",
+                "method",
+                "keyword",
+                "string",
+                "number",
+                "comment",
+                "operator"
+              ]
+            }
+          },
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "textDocumentSync": {
+            "change": 2,
+            "openClose": true,
+            "save": {
+              "includeText": false
+            }
+          }
+        },
+        "serverInfo": {
+          "name": "effektive"
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialized",
+      "params": {}
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "languageId": "effektive",
+          "text": "type Int = int\ntype Text = string\n\nexport const answer = (): Int => \"x\"\n",
+          "uri": "file://<root>/main.eff",
+          "version": 1
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "type-mismatch/003",
+            "message": "the function body has type string, but Int is expected",
+            "range": {
+              "end": {
+                "character": 36,
+                "line": 3
+              },
+              "start": {
+                "character": 33,
+                "line": 3
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 1
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Int = int\ntype Text = string\n\nexport const answer = (): Text => \"x\"\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 2
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [],
+        "uri": "file://<root>/main.eff",
+        "version": 2
+      }
+    },
+    {
+      "direction": "send",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/hover",
+      "params": {
+        "position": {
+          "character": 14,
+          "line": 3
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/hover",
+      "direction": "receive",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "contents": {
+          "kind": "markdown",
+          "value": "```effektive\nanswer(): Text\n```\n\n```typescript\n(): Text\n```"
+        },
+        "range": {
+          "end": {
+            "character": 19,
+            "line": 3
+          },
+          "start": {
+            "character": 13,
+            "line": 3
+          }
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "shutdown"
+    },
+    {
+      "answers": "shutdown",
+      "direction": "receive",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": null
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "exit"
+    },
+    {
+      "kind": "lsp-stderr",
+      "text": ""
+    }
+  ],
+  "twins": {}
+}

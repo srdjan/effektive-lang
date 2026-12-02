@@ -1,30 +1,22 @@
 // @light-fp adapter
 // The editor-client twin for the language server end-to-end scenarios. It
-// starts the real server as a subprocess in the scenario project, drives it
-// over stdio like an editor, and records each message that it sends and each
-// message that it receives as an observed step. The twin keeps the order of the
-// wire: a send is recorded when the twin writes it, and a receive is recorded
-// when the twin reads it. Each wait has a deadline. The server is always shut
-// down and reaped. Only two values vary between runs, and the twin normalizes
-// only these: a document URI has the temporary root, so it goes through
-// `project.scrub`, and a request id is its order of sending.
+// drives the real server over stdio through `LspClient`, the one transport of
+// the test suite. The server is a subprocess in the scenario project. The twin
+// records each message that it sends and each message that it receives as an
+// observed step, in wire order, with every field of the envelope. It checks
+// each received envelope and fails the scenario on a bad one. It records the
+// stderr of the server and fails the scenario when it is not empty. Each wait
+// has a deadline. The server is always shut down and reaped. Only two values
+// vary between runs, and the twin normalizes only these: a document URI has the
+// temporary root, so it goes through `project.scrub`, and a request id is its
+// order of sending.
 
-import { fromFileUrl, join } from "@std/path";
+import { join } from "@std/path";
 import { isRecord } from "../../src/core/mod.ts";
-import {
-  encodeMessage,
-  FrameDecoder,
-  type OutgoingMessage,
-} from "../../src/lsp/jsonrpc.ts";
 import { pathToUri } from "../../src/lsp/positions.ts";
-import {
-  type ObservedStep,
-  type Project,
-  subprocessEnvironment,
-} from "./e2e.ts";
-import { terminateProcess } from "./lsp_client.ts";
+import { type Project, subprocessEnvironment } from "./e2e.ts";
+import { LspClient } from "./lsp_client.ts";
 
-const REPOSITORY = fromFileUrl(new URL("../../", import.meta.url));
 // A hang guard, not a performance claim: no healthy wait takes this long.
 const DEFAULT_DEADLINE_MS = 60_000;
 
@@ -35,8 +27,6 @@ export interface Position {
 
 /** The editor side of one server session. */
 export interface Editor {
-  /** The document URI of a project file, with the real temporary root. */
-  uri(path: string): string;
   initialize(): Promise<unknown>;
   /** Opens a document and waits for the diagnostics of this version. */
   open(path: string, text: string, version: number): Promise<unknown>;
@@ -51,177 +41,118 @@ export interface EditorOptions {
   readonly deadlineMs?: number;
 }
 
-interface Waiter {
-  readonly accepts: (message: Record<string, unknown>) => boolean;
-  readonly resolve: (message: Record<string, unknown>) => void;
-  readonly reject: (error: Error) => void;
+const isId = (value: unknown): boolean =>
+  typeof value === "string" || typeof value === "number";
+
+const hasOnly = (
+  message: Record<string, unknown>,
+  allowed: readonly string[],
+): boolean => Object.keys(message).every((key) => allowed.includes(key));
+
+/**
+ * The reason that a received value is not a JSON-RPC 2.0 request, response, or
+ * notification with exactly the fields of its kind, or `undefined` when it is.
+ */
+export function envelopeProblem(value: unknown): string | undefined {
+  if (!isRecord(value)) return "the message is not an object";
+  if (value.jsonrpc !== "2.0") {
+    return `jsonrpc is ${JSON.stringify(value.jsonrpc)}, not "2.0"`;
+  }
+  if ("method" in value) {
+    if (typeof value.method !== "string") return "method is not a string";
+    if (!("id" in value)) {
+      return hasOnly(value, ["jsonrpc", "method", "params"])
+        ? undefined
+        : `a notification has the fields ${Object.keys(value).join(", ")}`;
+    }
+    if (!isId(value.id)) return "a request id is not a string or a number";
+    return hasOnly(value, ["jsonrpc", "id", "method", "params"])
+      ? undefined
+      : `a request has the fields ${Object.keys(value).join(", ")}`;
+  }
+  if (!("id" in value)) return "the message has no method and no id";
+  if (value.id !== null && !isId(value.id)) {
+    return "a response id is not a string, a number, or null";
+  }
+  if ("result" in value) {
+    return hasOnly(value, ["jsonrpc", "id", "result"])
+      ? undefined
+      : `a result response has the fields ${Object.keys(value).join(", ")}`;
+  }
+  if ("error" in value) {
+    const error = value.error;
+    if (
+      !isRecord(error) || typeof error.code !== "number" ||
+      typeof error.message !== "string" ||
+      !hasOnly(error, ["code", "message", "data"])
+    ) {
+      return "the error of a response is not { code, message, data? }";
+    }
+    return hasOnly(value, ["jsonrpc", "id", "error"])
+      ? undefined
+      : `an error response has the fields ${Object.keys(value).join(", ")}`;
+  }
+  return "a response has neither result nor error";
 }
 
 /**
  * Starts the server in `project.root`, hands an `Editor` to `drive`, and then
- * sends `shutdown` and `exit` and reaps the process. The shutdown is part of
- * the recorded steps. A failure in `drive` still reaps the process.
+ * sends `shutdown` and `exit` and reaps the process. The shutdown and the
+ * server stderr are part of the recorded steps. A failure in `drive` still reaps
+ * the process.
  */
 export async function withEditor(
   project: Project,
   drive: (editor: Editor) => Promise<void>,
   options: EditorOptions = {},
 ): Promise<void> {
-  const deadlineMs = options.deadlineMs ?? DEFAULT_DEADLINE_MS;
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--quiet",
-      "--config",
-      join(REPOSITORY, "deno.json"),
-      "--allow-read",
-      "--allow-write",
-      join(REPOSITORY, "src/lsp/main.ts"),
-    ],
-    cwd: project.root,
-    env: subprocessEnvironment(),
-    stdin: "piped",
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const writer = child.stdin.getWriter();
-  const waiters = new Set<Waiter>();
-  const inbox: Record<string, unknown>[] = [];
   const failures: string[] = [];
-  let stderrText = "";
-  let nextId = 1;
-  let closed = false;
+  const methodsById = new Map<number, string>();
 
   const normalize = (value: unknown): unknown =>
     JSON.parse(project.scrub(JSON.stringify(value)));
 
   const record = (
     direction: "send" | "receive",
-    message: Record<string, unknown>,
-    methodOfResponse: string | undefined,
+    value: unknown,
   ): void => {
-    const step: ObservedStep = {
-      kind: "lsp",
-      direction,
-      method: typeof message.method === "string"
-        ? message.method
-        : methodOfResponse ?? "(unknown response)",
-      ...(typeof message.id === "number" ? { id: message.id } : {}),
-      ...Object.fromEntries(
-        ["params", "result", "error"]
-          .filter((key) => message[key] !== undefined)
-          .map((key) => [key, normalize(message[key])]),
-      ),
-    };
-    project.record(step);
-  };
-
-  const methodsById = new Map<number, string>();
-
-  const read = (async () => {
-    const decoder = new FrameDecoder();
-    for await (const chunk of child.stdout) {
-      for (const frame of decoder.push(chunk)) {
-        if (!frame.ok) {
-          failures.push(`frame error: ${frame.error.message}`);
-          continue;
-        }
-        if (!isRecord(frame.value)) continue;
-        const message = frame.value;
-        record(
-          "receive",
-          message,
-          typeof message.id === "number"
-            ? methodsById.get(message.id)
-            : undefined,
-        );
-        inbox.push(message);
-        for (const waiter of [...waiters]) {
-          if (waiter.accepts(message)) {
-            waiters.delete(waiter);
-            waiter.resolve(message);
-          }
-        }
+    if (!isRecord(value)) {
+      failures.push(`${direction}: ${envelopeProblem(value)}`);
+      return;
+    }
+    if (direction === "send" && typeof value.id === "number") {
+      if (typeof value.method === "string") {
+        methodsById.set(value.id, value.method);
       }
     }
-    closed = true;
-    for (const waiter of waiters) {
-      waiter.reject(new Error(`the server closed its output: ${stderrText}`));
+    if (direction === "receive") {
+      const problem = envelopeProblem(value);
+      if (problem !== undefined) failures.push(`receive: ${problem}`);
     }
-    waiters.clear();
-  })();
-  const drain = (async () => {
-    const decoder = new TextDecoder();
-    for await (const chunk of child.stderr) {
-      stderrText += decoder.decode(chunk, { stream: true });
-    }
-  })();
-
-  /** Resolves with the first received message, new or already read, that `accepts`. */
-  const waitFor = (
-    description: string,
-    accepts: (message: Record<string, unknown>) => boolean,
-    skip: number,
-  ): Promise<Record<string, unknown>> => {
-    const seen = inbox.slice(skip).find(accepts);
-    if (seen !== undefined) return Promise.resolve(seen);
-    if (closed) {
-      return Promise.reject(new Error(`the server is closed: ${stderrText}`));
-    }
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        waiters.delete(waiter);
-        reject(new Error(`no ${description} within ${deadlineMs} ms`));
-      }, deadlineMs);
-      const waiter: Waiter = {
-        accepts,
-        resolve: (message) => {
-          clearTimeout(timer);
-          resolve(message);
-        },
-        reject: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-      };
-      waiters.add(waiter);
+    const answers = direction === "receive" && !("method" in value) &&
+        typeof value.id === "number"
+      ? methodsById.get(value.id)
+      : undefined;
+    project.record({
+      kind: "lsp",
+      direction,
+      ...Object.fromEntries(
+        ["jsonrpc", "id", "method", "params", "result", "error"]
+          .filter((key) => value[key] !== undefined)
+          .map((key) => [key, normalize(value[key])]),
+      ),
+      ...(answers === undefined ? {} : { answers }),
     });
   };
 
-  const send = async (message: OutgoingMessage): Promise<void> => {
-    record("send", message as unknown as Record<string, unknown>, undefined);
-    await writer.write(encodeMessage(message));
-  };
-
-  const notify = (method: string, params?: unknown): Promise<void> =>
-    send(
-      params === undefined
-        ? { jsonrpc: "2.0", method }
-        : { jsonrpc: "2.0", method, params },
-    );
-
-  const request = async (
-    method: string,
-    params?: unknown,
-  ): Promise<unknown> => {
-    const id = nextId++;
-    methodsById.set(id, method);
-    const skip = inbox.length;
-    await send(
-      params === undefined
-        ? { jsonrpc: "2.0", id, method }
-        : { jsonrpc: "2.0", id, method, params },
-    );
-    const response = await waitFor(
-      `response to ${method}`,
-      (message) => message.id === id && !("method" in message),
-      skip,
-    );
-    if ("error" in response) {
-      throw new Error(`${method} failed: ${JSON.stringify(response.error)}`);
-    }
-    return response.result;
-  };
+  const client = new LspClient({
+    executable: Deno.execPath(),
+    cwd: project.root,
+    timeoutMs: options.deadlineMs ?? DEFAULT_DEADLINE_MS,
+    quiet: true,
+    env: subprocessEnvironment(),
+    onMessage: record,
+  });
 
   const uri = (path: string): string => {
     const found = pathToUri(join(project.root, path));
@@ -229,35 +160,12 @@ export async function withEditor(
     return found;
   };
 
-  const published = (
-    documentUri: string,
-    version: number,
-    skip: number,
-  ): Promise<unknown> =>
-    waitFor(
-      `diagnostics of ${documentUri} version ${version}`,
-      (message) =>
-        message.method === "textDocument/publishDiagnostics" &&
-        isRecord(message.params) &&
-        message.params.uri === documentUri &&
-        message.params.version === version,
-      skip,
-    ).then((message) => (message.params as Record<string, unknown>));
-
   const editor: Editor = {
-    uri,
-    initialize: async () => {
-      const result = await request("initialize", {
-        processId: null,
-        rootUri: pathToUri(project.root) ?? null,
-        capabilities: {},
-      });
-      await notify("initialized", {});
-      return result;
-    },
+    initialize: async () => normalize(await client.initialize(undefined)),
     open: async (path, text, version) => {
-      const skip = inbox.length;
-      await notify("textDocument/didOpen", {
+      const published = client.waitForDiagnostics(uri(path), version);
+      published.catch(() => undefined);
+      await client.notify("textDocument/didOpen", {
         textDocument: {
           uri: uri(path),
           languageId: "effektive",
@@ -265,26 +173,31 @@ export async function withEditor(
           text,
         },
       });
-      return await published(uri(path), version, skip);
+      return normalize(await published);
     },
     change: async (path, text, version) => {
-      const skip = inbox.length;
-      await notify("textDocument/didChange", {
+      const published = client.waitForDiagnostics(uri(path), version);
+      published.catch(() => undefined);
+      await client.notify("textDocument/didChange", {
         textDocument: { uri: uri(path), version },
         contentChanges: [{ text }],
       });
-      return await published(uri(path), version, skip);
+      return normalize(await published);
     },
-    hover: (path, position) =>
-      request("textDocument/hover", {
-        textDocument: { uri: uri(path) },
-        position,
-      }),
-    definition: (path, position) =>
-      request("textDocument/definition", {
-        textDocument: { uri: uri(path) },
-        position,
-      }),
+    hover: async (path, position) =>
+      normalize(
+        await client.request("textDocument/hover", {
+          textDocument: { uri: uri(path) },
+          position,
+        }),
+      ),
+    definition: async (path, position) =>
+      normalize(
+        await client.request("textDocument/definition", {
+          textDocument: { uri: uri(path) },
+          position,
+        }),
+      ),
   };
 
   let outcome: { readonly failed: false } | {
@@ -293,29 +206,18 @@ export async function withEditor(
   } = { failed: false };
   try {
     await drive(editor);
-    await request("shutdown");
-    await notify("exit");
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const limit = new Promise<"deadline">((resolve) => {
-      timer = setTimeout(() => resolve("deadline"), deadlineMs);
-    });
-    try {
-      const status = await Promise.race([child.status, limit]);
-      if (status === "deadline") {
-        throw new Error(`the server did not exit in ${deadlineMs} ms`);
-      }
-      if (status.code !== 0) {
-        throw new Error(`the server exited with ${status.code}: ${stderrText}`);
-      }
-    } finally {
-      clearTimeout(timer);
+    const code = await client.shutdown();
+    if (code !== 0) throw new Error(`the server exited with ${code}`);
+    const stderr = project.scrub(client.stderr);
+    project.record({ kind: "lsp-stderr", text: stderr });
+    if (stderr !== "") throw new Error(`the server wrote to stderr: ${stderr}`);
+    if (client.frameErrors.length > 0) {
+      failures.push(...client.frameErrors.map((e) => `frame: ${e.message}`));
     }
   } catch (cause) {
     outcome = { failed: true, cause };
   } finally {
-    await terminateProcess(child);
-    await writer.close().catch(() => undefined);
-    await Promise.all([read, drain]);
+    await client.dispose();
   }
   if (outcome.failed) throw outcome.cause;
   if (failures.length > 0) throw new Error(failures.join("; "));

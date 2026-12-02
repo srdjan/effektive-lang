@@ -21,11 +21,16 @@ Deno.test("the editor sees an error in an open document and sees it clear after 
         await editor.initialize();
         const broken = await editor.open("main.eff", ERROR_TEXT, 1);
         assertEquals(
-          (broken as { diagnostics: { code: string; message: string }[] })
-            .diagnostics.map(({ code, message }) => ({ code, message })),
+          (broken as { diagnostics: unknown[] }).diagnostics,
           [{
             code: "type-mismatch/003",
             message: "the function body has type string, but Int is expected",
+            range: {
+              start: { line: 3, character: 33 },
+              end: { line: 3, character: 36 },
+            },
+            severity: 1,
+            source: "effektive",
           }],
         );
         const fixed = await editor.change("main.eff", FIXED_TEXT, 2);
@@ -74,12 +79,40 @@ Deno.test("the editor jumps from a use of a type name to its declaration", async
           character: 27,
         });
         assertEquals(definition, {
-          uri: editor.uri("main.eff"),
+          uri: "file://<root>/main.eff",
           range: {
             start: { line: 0, character: 5 },
             end: { line: 0, character: 8 },
           },
         });
+      }),
+  );
+  assertReceipt(receipt);
+});
+
+const RETYPED_TEXT =
+  'type Int = int\ntype Text = string\n\nexport const answer = (): Text => "x"\n';
+
+Deno.test("the editor sees the new type on hover after a fix of an error", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "lsp",
+      name: "hover-after-fix",
+      source: "e2e/lsp/diagnostics-then-fix",
+    },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        await editor.open("main.eff", ERROR_TEXT, 1);
+        await editor.change("main.eff", RETYPED_TEXT, 2);
+        const hover = await editor.hover("main.eff", {
+          line: 3,
+          character: 14,
+        });
+        assertEquals(
+          (hover as { contents: { value: string } }).contents.value,
+          "```effektive\nanswer(): Text\n```\n\n```typescript\n(): Text\n```",
+        );
       }),
   );
   assertReceipt(receipt);
