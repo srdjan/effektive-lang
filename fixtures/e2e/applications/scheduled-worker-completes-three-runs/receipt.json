@@ -1,0 +1,126 @@
+{
+  "inputs": {
+    ".gitignore": "sha256:b0af183cefd4a90d768ba4a9dfab95de9da82050567437f4387d1703d2e5e47d",
+    "README.md": "sha256:bb66207d6113a008699f566013a1045d4b647fbe51a943debf15d2a83281dc2a",
+    "contracts.eff": "sha256:473766dc9dafdedd345a55b54aa38f8aab43534f3efc36c1cdb0e482ccd09d65",
+    "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
+    "driver.ts": "sha256:867ba52c02be06cb4b9991fb1bfea601c7292e40063b26f110c9dd2754c0abbf",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:dfc6fcedacff0f203f42775a75a170866a65b3493c1048c9b2133e40d7ec66e3",
+    "reference.ts": "sha256:b5ec1701ded0d5ed03f8beec7cf1c2e6afefb6a1e5618e9ce8fbeb5d1154ff72",
+    "runtime_test.ts": "sha256:31a815620e6c5de35a80785096f8da800aee7e39ad2032c6be37abc07dc89c7a",
+    "twin_main.ts": "sha256:8168988c9a8a3ff4c0a28dfcd75ff3a32307aedd12749a2b2125319db713ea5f",
+    "twins.ts": "sha256:9ac21c039f36d6df98615481538b8df6b6a5a3e7c5cb37cd5e383d5f11b442e7",
+    "worker.eff": "sha256:6c869e7b5d86e5a0197b13caae745f4c9ce9a46ec2e240c68388e37095a3fbf8"
+  },
+  "scenario": "applications/scheduled-worker-completes-three-runs",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "contracts.ts": "sha256:1e5c68ad46667dd6240af4a169366a1f747ca01e902a918e3e88e094db4377fc",
+        "contracts.ts.map": "sha256:7beeb3ae57a4485a954e881410b8cc48689d3339e57a799d97feb62dc5ab66d7",
+        "worker.ts": "sha256:322e501dac38d49544b99dc4dd7f167b18cfa5e1e8a364641bb8620cdf21be8e",
+        "worker.ts.map": "sha256:c284652a49cbf8dfb37cb4dd0fab18f416b1ec2582bf0e2fcd75cea4da5f53a3"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "twin_main.ts",
+        "{}",
+        "{\"runs\":3,\"delayMillis\":5,\"retries\":2,\"retryMillis\":1}"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"twin\":\"jobs\",\"events\":[{\"call\":1,\"op\":\"open\",\"job\":1,\"at\":0,\"result\":\"ok\"},{\"call\":1,\"op\":\"execute\",\"job\":1,\"at\":0,\"result\":\"ok\"},{\"call\":1,\"op\":\"close\",\"job\":1,\"at\":0,\"result\":\"ok\"},{\"call\":2,\"op\":\"open\",\"job\":2,\"at\":5,\"result\":\"ok\"},{\"call\":2,\"op\":\"execute\",\"job\":2,\"at\":5,\"result\":\"ok\"},{\"call\":2,\"op\":\"close\",\"job\":2,\"at\":5,\"result\":\"ok\"},{\"call\":3,\"op\":\"open\",\"job\":3,\"at\":10,\"result\":\"ok\"},{\"call\":3,\"op\":\"execute\",\"job\":3,\"at\":10,\"result\":\"ok\"},{\"call\":3,\"op\":\"close\",\"job\":3,\"at\":10,\"result\":\"ok\"}]}\n{\"twin\":\"clock\",\"events\":[{\"op\":\"wait\",\"millis\":5,\"at\":0},{\"op\":\"wait\",\"millis\":5,\"at\":5}]}\n{\"result\":{\"outcome\":\"success\",\"completed\":3,\"last\":30,\"active\":0}}\n"
+    }
+  ],
+  "twins": {
+    "clock": [
+      {
+        "at": 0,
+        "millis": 5,
+        "op": "wait"
+      },
+      {
+        "at": 5,
+        "millis": 5,
+        "op": "wait"
+      }
+    ],
+    "jobs": [
+      {
+        "at": 0,
+        "call": 1,
+        "job": 1,
+        "op": "open",
+        "result": "ok"
+      },
+      {
+        "at": 0,
+        "call": 1,
+        "job": 1,
+        "op": "execute",
+        "result": "ok"
+      },
+      {
+        "at": 0,
+        "call": 1,
+        "job": 1,
+        "op": "close",
+        "result": "ok"
+      },
+      {
+        "at": 5,
+        "call": 2,
+        "job": 2,
+        "op": "open",
+        "result": "ok"
+      },
+      {
+        "at": 5,
+        "call": 2,
+        "job": 2,
+        "op": "execute",
+        "result": "ok"
+      },
+      {
+        "at": 5,
+        "call": 2,
+        "job": 2,
+        "op": "close",
+        "result": "ok"
+      },
+      {
+        "at": 10,
+        "call": 3,
+        "job": 3,
+        "op": "open",
+        "result": "ok"
+      },
+      {
+        "at": 10,
+        "call": 3,
+        "job": 3,
+        "op": "execute",
+        "result": "ok"
+      },
+      {
+        "at": 10,
+        "call": 3,
+        "job": 3,
+        "op": "close",
+        "result": "ok"
+      }
+    ]
+  }
+}

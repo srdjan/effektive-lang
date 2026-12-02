@@ -1,0 +1,93 @@
+{
+  "inputs": {
+    ".gitignore": "sha256:cdd2d88cbecf6269ed713debf8d49da4d536b1af49cf69f906ea5b9c72ae87ef",
+    "README.md": "sha256:93f4cde5d7dbf75e46a8b53592e73909804ca5e67f7d4d783e895f4e0bbd463f",
+    "adapter.ts": "sha256:a6859a0c67e64abc44f193bd61ec4ed469a79eff10b73d3477d37e6ff69ceb5a",
+    "contracts.eff": "sha256:906999b2bb76fc713ba07a24fd443f1b9e63d87e35c258267ea7b4631c1acb83",
+    "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
+    "driver.ts": "sha256:00b37f825379f7b9d0980c49620e449d222754b944f6da5b4e398b349dbfdb24",
+    "effektive.json": "sha256:4618307b93cf15736acead85e0cd9f6c0db2670d9bee6b1bc43a5de6723e6750",
+    "host.effi": "sha256:8add72134fc1cd2dc4c71df6d031831ac881e514a9840af574e161dc85c37510",
+    "integration_driver.ts": "sha256:cc18bc35549a391320ac6651d0775750eb499ce38e4ead4e8f642bcfc68d970f",
+    "integration_runtime_test.ts": "sha256:5b0ae0ce373032de236fb2c99de406a3b2b6cc6761af4581ff38d43765e51497",
+    "main.ts": "sha256:bc576e95b10ffc886d5e0c07fcd050f75011c976c0c2d72b018f463e21f001dc",
+    "runtime_test.ts": "sha256:28f92066547ae86b121192092814ed870d2af430e9ae9c962d7c3a6466b1b08e",
+    "twin_main.ts": "sha256:b3ac5ef30ca9a944ad63cd505b8c0279dd3642ae5f657eb55c17d3634c8d567b",
+    "twins.ts": "sha256:0dc5a6bc2efe90416ccf6fbf1a1aa913bb31346ea8fd310827a602ecdcc1b257",
+    "workflow.eff": "sha256:ee574ea2e853975d12e94fae6dc0f786d5b36c3dcf9fc88180a4ca6567de3f48"
+  },
+  "scenario": "applications/service-workflow-retries-a-failed-save",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "contracts.ts": "sha256:1c1a2d8b73d8575b0aaac7b40b09ebbd00090c3ece09a00b7aa6ec986df37150",
+        "contracts.ts.map": "sha256:7bc0237c1ce9d49fdf090c2847df4b787da0e872f59a2ea44e9b576824bbd1a9",
+        "host.effi.ts": "sha256:84cbc949f6ad25f260a957618352522dd243e7588b4c1b9d2101c13021715152",
+        "host.effi.ts.map": "sha256:5c8a1dc4a17d3056b3956ec590df33148230f4dac4298b0d2561a8a02f397734",
+        "workflow.ts": "sha256:6cc43b38b42dcf8669471a1dfc463c8d6c4b616dd6ad34d7905b14768b585ab0",
+        "workflow.ts.map": "sha256:202b34e49cc770efec57e4b6156596f4de1dec0ecb442bbbc125302da503395e"
+      },
+      "kind": "cli",
+      "stderr": "3 modules, 0 diagnostics, wrote 6 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "twin_main.ts",
+        "{\"writes\":[1]}",
+        "{\"sku\":\"book\",\"quantity\":2}"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"twin\":\"catalog\",\"events\":[{\"call\":1,\"request\":\"GET /price?sku=book\",\"status\":200}]}\n{\"twin\":\"store\",\"events\":[{\"call\":1,\"phase\":\"begin\",\"result\":\"ok\"},{\"call\":2,\"phase\":\"write\",\"result\":\"fault\"},{\"call\":3,\"phase\":\"rollback\",\"result\":\"ok\"},{\"call\":4,\"phase\":\"begin\",\"result\":\"ok\"},{\"call\":5,\"phase\":\"write\",\"result\":\"ok\"},{\"call\":6,\"phase\":\"commit\",\"result\":\"ok\"}]}\n{\"result\":{\"outcome\":\"success\",\"receipt\":{\"sku\":\"book\",\"quantity\":2,\"total\":24},\"rows\":[{\"sku\":\"book\",\"quantity\":2,\"total\":24}]}}\n"
+    }
+  ],
+  "twins": {
+    "catalog": [
+      {
+        "call": 1,
+        "request": "GET /price?sku=book",
+        "status": 200
+      }
+    ],
+    "store": [
+      {
+        "call": 1,
+        "phase": "begin",
+        "result": "ok"
+      },
+      {
+        "call": 2,
+        "phase": "write",
+        "result": "fault"
+      },
+      {
+        "call": 3,
+        "phase": "rollback",
+        "result": "ok"
+      },
+      {
+        "call": 4,
+        "phase": "begin",
+        "result": "ok"
+      },
+      {
+        "call": 5,
+        "phase": "write",
+        "result": "ok"
+      },
+      {
+        "call": 6,
+        "phase": "commit",
+        "result": "ok"
+      }
+    ]
+  }
+}
