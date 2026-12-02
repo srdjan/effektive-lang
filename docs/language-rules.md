@@ -593,6 +593,97 @@ The registry in `src/core/diagnostics.ts` describes every code. This table lists
 | Validator codes | The independent IR validator reports the category `validation` with the codes `validation/001` to `validation/009`. See the next section for the area of each code | [report.ts](../src/core/validate/report.ts) |
 | Validation areas | `validation/001` is Identity, `002` Types, `003` Contracts, `004` Execution, `005` Recovery, `006` Control, `007` Initialization, `008` Serialization, and `009` Import binding. Only `validateProject` reports `009`: it compares an import payload with the producer IR of the same call, skips `host:` and prelude imports and an absent producer, and ignores spans | [report.ts](../src/core/validate/report.ts), [validate_project.ts](../src/core/validate_project.ts) |
 
+### Diagnostic code census
+
+The table lists every registered code once. The registry in `src/core/diagnostics.ts` holds the condition text of each code. A test in `tests/diagnostics_test.ts` keeps the table equal to the registry.
+
+| Code | Rule | Repair |
+| --- | --- | --- |
+| `syntax/001` | [Lexer and parser](#lexer-and-parser) | Delete the character, or replace it with a character that the language uses. |
+| `syntax/002` | [Lexer and parser](#lexer-and-parser) | Write the closing quote on the line of the opening quote. |
+| `syntax/003` | [Lexer and parser](#lexer-and-parser) | Replace the escape sequence or the raw control character with a JSON escape sequence. |
+| `syntax/004` | [Lexer and parser](#lexer-and-parser) | Write the closing `*/` before the end of the file. |
+| `syntax/005` | [Lexer and parser](#lexer-and-parser) | Write a finite number, or a duration that is at most the largest safe integer in milliseconds. |
+| `syntax/006` | [Lexer and parser](#lexer-and-parser) | Remove the leading zero or the unknown suffix, and write a valid number or duration literal. |
+| `syntax/007` | [Lexer and parser](#lexer-and-parser) | Rename the identifier so that it is not a reserved JavaScript word. |
+| `syntax/008` | [Lexer and parser](#lexer-and-parser) | Add the token or the construct that the message names. |
+| `syntax/009` | [Lexer and parser](#lexer-and-parser) | Remove the token that cannot continue the construct, or reduce the nesting depth. |
+| `syntax/010` | [Lexer and parser](#lexer-and-parser) | Remove the unary `+`. Write a block item that starts with `-` as `(-x)`. |
+| `syntax/011` | [Lexer and parser](#lexer-and-parser) | Rewrite the pattern as a flat form that the language supports. |
+| `syntax/012` | [Lexer and parser](#lexer-and-parser) | Move the const declaration from the `.effi` file to a `.eff` file. |
+| `syntax/013` | [Lexer and parser](#lexer-and-parser) | Move the provider declaration to a `.effi` host interface file. |
+| `syntax/014` | [Lexer and parser](#lexer-and-parser) | Keep one spread in the record expression, and write it first. |
+| `unknown-name/001` | [Projects and names](#projects-and-names) | Declare the name, import it, or correct its spelling. |
+| `unknown-name/002` | [Projects and names](#projects-and-names) | Export the declaration from its module, or import a name that the module exports. |
+| `unknown-name/003` | [Projects and names](#projects-and-names) | Call a method that the service declares, or add the method to the service. |
+| `unknown-name/004` | [Projects and names](#projects-and-names) | Use a name of the kind that the position needs, and call a builtin directly. |
+| `syntax/015` | [Concise source forms](#concise-source-forms) | Add parentheses around the logical operands that mix with `??`. |
+| `type-mismatch/001` | [Declarations and types](#declarations-and-types) | Write the number of type arguments that the type takes, or none. |
+| `type-mismatch/002` | [Declarations and types](#declarations-and-types) | Remove `void` from the record field, array element, or tuple element. |
+| `type-mismatch/003` | [Declarations and types](#declarations-and-types) | Change the value, or the expected type, so that the value fits. |
+| `type-mismatch/004` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Pass the number of arguments that the callee declares. |
+| `type-mismatch/005` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Give each field of the record type once, and name only fields that it declares. |
+| `type-mismatch/006` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Read a field that the record type declares, from a value that is a record. |
+| `type-mismatch/007` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Give the operator an operand of the type that it needs, and use a boolean condition. |
+| `type-mismatch/008` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Call a function, and call each service method that you use. |
+| `type-mismatch/009` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Give every branch a result type that fits one common type. |
+| `type-mismatch/010` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Pass the prelude function or constructor an argument of the kind that it accepts. |
+| `type-mismatch/011` | [Inferred inputs and refinements](#inferred-inputs-and-refinements) | Annotate the callback parameter with a concrete type. |
+| `type-mismatch/012` | [Collections and traversal](#collections-and-traversal) | Give the bracket literal an expected type, and use compatible element types. |
+| `type-mismatch/013` | [Inferred inputs and refinements](#inferred-inputs-and-refinements) | Prove the predicate before the use, or convert the value to its plain body type. |
+| `type-mismatch/014` | [Inferred inputs and refinements](#inferred-inputs-and-refinements) | Use the inferred input with one type, or annotate the input. |
+| `failure-contract/001` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Add the listed errors to the `fails` clause, or handle them in the body. |
+| `failure-contract/002` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Remove the handler, or handle an error that the protected block can fail with. |
+| `failure-contract/003` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Keep one handler for the error in the catch clause. |
+| `failure-contract/004` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Remove the member that is not an error from the alias in the `fails` clause. |
+| `requirement-contract/001` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Add the listed service methods to the `with` clause, or remove their use. |
+| `requirement-contract/002` | [Projects and names](#projects-and-names) | Add a service header for the service, or provide the service in the module. |
+| `requirement-contract/003` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Mark the method `readonly` or `idempotent` only if its adapter keeps that guarantee. Else move the call out of `retry`. |
+| `requirement-contract/004` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Change the export so that it follows the `architecture` rule, or change the rule. |
+| `execution-mode/001` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Make the callback pure, with no failures and no requirements. |
+| `execution-mode/002` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Give the module constant a pure initializer, or write a function. |
+| `execution-mode/003` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Annotate the parameters and the result of the recursive function, or remove the self-call. |
+| `execution-mode/004` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Split the recursive group, or annotate its functions so that the modes settle. |
+| `execution-mode/005` | [Declarations and types](#declarations-and-types) | Remove the failure or requirement row from the pure function type, or remove `pure`. |
+| `pattern/001` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Add an arm for each missing value, or add a final wildcard or binding arm. |
+| `pattern/002` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Remove the arm that never runs, or move it before the arm that covers it. |
+| `pattern/003` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Use a constructor, a literal, or a tag that belongs to the type of the subject. |
+| `pattern/004` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Rewrite the pattern in a form that the subject type supports. |
+| `declaration/001` | [Projects and names](#projects-and-names) | Rename one of the declarations or bindings. |
+| `declaration/002` | [Projects and names](#projects-and-names) | Rename the declaration so that it does not use a reserved name. |
+| `declaration/003` | [Projects and names](#projects-and-names) | Name a service in the `provides` clause, and not a method. |
+| `declaration/004` | [Projects and names](#projects-and-names) | Rename the block binding, or move it before the first use of the outer name. |
+| `declaration/005` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Write a result annotation on the exported function. |
+| `declaration/006` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Write a type annotation on the exported constant. |
+| `declaration/007` | [Declarations and types](#declarations-and-types) | Break the cycle with a tagged record, an `Option`, an array, or an optional field. |
+| `declaration/009` | [Declarations and types](#declarations-and-types) | Rename the `_tag` field. |
+| `declaration/010` | [Declarations and types](#declarations-and-types) | Rename or remove one of the fields that share a name. |
+| `declaration/012` | [Declarations and types](#declarations-and-types) | Flatten the type declaration to at most 128 levels. |
+| `declaration/013` | [Declarations and types](#declarations-and-types) | Declare a named type for the primitive, and use that name here. |
+| `declaration/015` | [Declarations and types](#declarations-and-types) | Remove the function or deferred type from the field, or use an untagged record. |
+| `declaration/016` | [Declarations and types](#declarations-and-types) | Remove the opaque type from the field. |
+| `declaration/017` | [Declarations and types](#declarations-and-types) | Remove `sealed`, or give the type a body with identity. |
+| `declaration/018` | [Inferred inputs and refinements](#inferred-inputs-and-refinements) | Use a supported predicate on a type with identity, outside a host interface contract. |
+| `module/001` | [Projects and names](#projects-and-names) | Correct the import specifier or project entry, and give each file one module name. |
+| `module/002` | [Projects and names](#projects-and-names) | Create the file, register the host module, or correct the path. |
+| `module/003` | [Projects and names](#projects-and-names) | Remove one import to break the cycle between the modules. |
+| `module/004` | [Projects and names](#projects-and-names) | Remove one dependency to break the cycle between the module constants. |
+| `module/005` | [Projects and names](#projects-and-names) | Remove the import, or change the first matching project import rule. |
+| `sealed/001` | [Declarations and types](#declarations-and-types) | Construct the value in the declaring module, and import an exported constructor function. |
+| `sealed/002` | [Declarations and types](#declarations-and-types) | Update the record in the declaring module, and export a function for the update. |
+| `sealed/003` | [Declarations and types](#declarations-and-types) | Do the arithmetic in the declaring module, and export a function for it. |
+| `sealed/004` | [Declarations and types](#declarations-and-types) | Derive the Schema in the declaring module, and export it. |
+| `host-boundary/001` | [Spans and formatting](#spans-and-formatting) | Change the host TypeScript module to match the provider type in the `.effi` file. |
+| `validation/001` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/002` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/003` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/004` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/005` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/006` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/007` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/008` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+| `validation/009` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
+
 ### Independent validator
 
 | Rule | Choice | Evidence |

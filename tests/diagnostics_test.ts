@@ -89,3 +89,16 @@ Deno.test("dedupe removes equal code, span, and message and keeps the first", ()
     [other, a].sort((x, y) => x.message < y.message ? -1 : 1),
   );
 });
+
+Deno.test("the census table of docs/language-rules.md lists exactly the registered codes", async () => {
+  const rules = await Deno.readTextFile(
+    new URL("../docs/language-rules.md", import.meta.url),
+  );
+  const section = rules.split("\n### Diagnostic code census\n")[1]!.split(
+    "\n### ",
+  )[0]!;
+  const documented = [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((m) =>
+    m[1]!
+  );
+  assertEquals([...documented].sort(), [...registeredCodes()].sort());
+});
