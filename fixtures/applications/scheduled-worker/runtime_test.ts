@@ -11,7 +11,7 @@ import {
   Schema,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { InvalidPolicy, JobFailure, type Policy } from "./contracts.ts";
+import { InvalidPolicy, JobFailure, Jobs, type Policy } from "./contracts.ts";
 import { makeDriver } from "./driver.ts";
 import { nativeWorker } from "./reference.ts";
 import { runWorker } from "./worker.ts";
@@ -377,4 +377,97 @@ Deno.test("worker test assertion failures unblock release before joining childre
       }
     }
   }
+});
+
+// Replayability cases cover the in-memory double only. Each case observes the
+// sorted ids of the open jobs.
+const observed = (driver: ReturnType<typeof makeDriver>) =>
+  [...driver.active].sort((a, b) => a - b);
+
+// Finding: a failed open consumes id 1, so the retried open returns id 2 and the
+// observed ids are [2], not [1]. The user decides the disposition.
+Deno.test(
+  "replayability: Jobs.open keeps law R",
+  { ignore: true },
+  async () => {
+    const clean = makeDriver();
+    const id = await run(
+      Effect.gen(function* () {
+        const jobs = yield* Jobs;
+        return yield* jobs.open();
+      }).pipe(Effect.provide(clean.layer)),
+    );
+    assertEquals(id, 1);
+    assertEquals(observed(clean), [1]);
+    const replayed = makeDriver({
+      open: (id) =>
+        id === 1
+          ? Effect.fail(new JobFailure({ kind: "Transient", id }))
+          : Effect.void,
+    });
+    const [first, second] = await run(
+      Effect.gen(function* () {
+        const jobs = yield* Jobs;
+        const first = yield* Effect.exit(jobs.open());
+        return [first, yield* jobs.open()] as const;
+      }).pipe(Effect.provide(replayed.layer)),
+    );
+    const error = failure(first);
+    assertEquals({ kind: error.kind, id: error.id }, {
+      kind: "Transient",
+      id: 1,
+    });
+    assertEquals(observed(replayed), [1]);
+    assertEquals(second, 1);
+  },
+);
+
+Deno.test("replayability: Jobs.execute keeps law R", async () => {
+  const clean = makeDriver();
+  const result = await run(
+    Effect.gen(function* () {
+      const jobs = yield* Jobs;
+      const id = yield* jobs.open();
+      return yield* jobs.execute(id);
+    }).pipe(Effect.provide(clean.layer)),
+  );
+  assertEquals(result, 10);
+  assertEquals(observed(clean), [1]);
+  let failed = false;
+  const replayed = makeDriver({
+    execute: (id) =>
+      Effect.suspend(() => {
+        if (failed) return Effect.succeed(id * 10);
+        failed = true;
+        return Effect.fail(new JobFailure({ kind: "Transient", id }));
+      }),
+  });
+  const [first, second] = await run(
+    Effect.gen(function* () {
+      const jobs = yield* Jobs;
+      const id = yield* jobs.open();
+      const first = yield* Effect.exit(jobs.execute(id));
+      return [first, yield* jobs.execute(id)] as const;
+    }).pipe(Effect.provide(replayed.layer)),
+  );
+  const error = failure(first);
+  assertEquals({ kind: error.kind, id: error.id }, {
+    kind: "Transient",
+    id: 1,
+  });
+  assertEquals(second, 10);
+  assertEquals(observed(replayed), [1]);
+});
+
+Deno.test("replayability: Jobs.close keeps law R because it cannot fail with a typed error", async () => {
+  const driver = makeDriver();
+  await run(
+    Effect.gen(function* () {
+      const jobs = yield* Jobs;
+      const id = yield* jobs.open();
+      assertEquals(observed(driver), [1]);
+      yield* jobs.close(id);
+    }).pipe(Effect.provide(driver.layer)),
+  );
+  assertEquals(observed(driver), []);
 });

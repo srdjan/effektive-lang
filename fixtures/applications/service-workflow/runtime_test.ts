@@ -6,11 +6,19 @@ import {
   Effect,
   Exit,
   Fiber,
+  Layer,
   Option,
   Schema,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { CatalogFailure, InvalidOrder, StoreFailure } from "./contracts.ts";
+import { StoreLive } from "./adapter.ts";
+import {
+  Catalog,
+  CatalogFailure,
+  InvalidOrder,
+  Store,
+  StoreFailure,
+} from "./contracts.ts";
 import { makeDriver, sqlFailure } from "./driver.ts";
 import { submit } from "./workflow.ts";
 
@@ -522,4 +530,77 @@ Deno.test("workflow test assertion failures unblock cleanup before joining child
       }
     }
   }
+});
+
+// Replayability cases cover the in-memory doubles only. The file-backed SQLite
+// and loopback HTTP adapters stay unchecked.
+const order = { sku: "book", quantity: 2, total: 24 };
+const observed = (driver: ReturnType<typeof makeDriver>) => ({
+  committed: [...driver.committed],
+  active: driver.active.size,
+  staged: driver.staged.size,
+});
+
+Deno.test("replayability: Catalog.price keeps the readonly law", async () => {
+  const initial = { committed: [], active: 0, staged: 0 };
+  const quoted = makeDriver();
+  const price = await run(
+    Effect.gen(function* () {
+      const catalog = yield* Catalog;
+      return yield* catalog.price("book");
+    }).pipe(Effect.provide(quoted.layer)),
+  );
+  assertEquals(price, 12);
+  assertEquals(observed(quoted), initial);
+  const rejected = makeDriver({
+    price: (sku) => Effect.fail(new CatalogFailure({ sku })),
+  });
+  const exit = await run(
+    Effect.exit(
+      Effect.gen(function* () {
+        const catalog = yield* Catalog;
+        return yield* catalog.price("book");
+      }).pipe(Effect.provide(rejected.layer)),
+    ),
+  );
+  assert(failure(exit) instanceof CatalogFailure);
+  assertEquals(observed(rejected), initial);
+});
+
+Deno.test("replayability: Store.save keeps law R", async () => {
+  const provided = (driver: ReturnType<typeof makeDriver>) =>
+    Effect.provide(Layer.provide(StoreLive, driver.layer));
+  const clean = makeDriver();
+  const saved = await run(
+    Effect.gen(function* () {
+      const store = yield* Store;
+      return yield* store.save(order);
+    }).pipe(provided(clean)),
+  );
+  assertEquals(saved, order);
+  let failed = false;
+  const replayed = makeDriver({
+    execute: (phase) =>
+      Effect.suspend(() => {
+        if (phase !== "write" || failed) return Effect.void;
+        failed = true;
+        return Effect.fail(sqlFailure(true, "write"));
+      }),
+  });
+  const [first, second] = await run(
+    Effect.gen(function* () {
+      const store = yield* Store;
+      const first = yield* Effect.exit(store.save(order));
+      return [first, yield* store.save(order)] as const;
+    }).pipe(provided(replayed)),
+  );
+  const error = failure(first);
+  assertEquals({ kind: error.kind, stage: error.stage }, {
+    kind: "Transient",
+    stage: "write",
+  });
+  assertEquals(second, order);
+  const once = { committed: [order], active: 0, staged: 0 };
+  assertEquals(observed(clean), once);
+  assertEquals(observed(replayed), once);
 });

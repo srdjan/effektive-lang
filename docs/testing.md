@@ -48,6 +48,15 @@ boundaries, both signs, malformed overflow, and invalid encoder inputs.
 `tests/sourcemap_overflow_test.ts` covers safe and overflowing accumulated
 source-map positions. These tests cover only their listed inputs.
 
+`tests/replayability_census_test.ts` reads each `readonly` and `idempotent` marker
+of the service workflow and scheduled worker fixtures from the lowered IR. It
+compares them with a literal table. It checks that the `runtime_test.ts` of the
+fixture holds a test named `replayability: <Service>.<method> ...` for each
+marker. Those tests check the readonly law and law R (see "Replayability" in
+`CONCEPTS.md`) on the in-memory doubles only. The file-backed SQLite and
+loopback HTTP adapters stay unchecked. A test marked `ignore: true` records a
+failed law case that the user has not yet decided.
+
 ## What the strict target check catches
 
 The strict target check is `deno task effektive build --tsc`. It runs `deno check` on the emitted code with strict mode. The table below states, for each defect class, whether this check catches the defect and which other kept oracle can catch it.

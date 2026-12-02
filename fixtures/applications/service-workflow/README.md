@@ -45,7 +45,8 @@ awaits connection release. Interruption after COMMIT starts waits for commit and
 release; the committed row can remain. The application does not promise rollback
 for every cancellation or exactly-once submission.
 
-runtime_test.ts runs sixteen compiled application checks. The driver records one
+runtime_test.ts runs eighteen compiled application checks. Two check the
+replayability markers of Catalog.price and Store.save on the in-memory driver. The driver records one
 statement shape in memory and performs no database or network I/O. The checks
 establish the service workflow gate with a typed transaction adapter. The
 simulated COMMIT error precedes committed-state mutation and proves no retry. It

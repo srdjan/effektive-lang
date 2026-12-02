@@ -32,8 +32,10 @@ Cancellation waits for active resource release and timer cleanup. No shutdown
 or retry loop lives in the driver. Replaying one returned Effect resets source
 progress and retry budgets; the driver can still retain its own resource IDs.
 
-runtime_test.ts runs ten application checks, including a virtual-time comparison
-with reference.ts. The native reference uses Effect.repeat, Effect.retry and
+runtime_test.ts holds thirteen application checks, and twelve run. Three check
+the replayability markers of the Jobs methods on the in-memory driver. The check
+for Jobs.open is ignored because it fails: a failed open consumes a job ID. The
+checks include a virtual-time comparison with reference.ts. The native reference uses Effect.repeat, Effect.retry and
 Schedule composition for valid policies. It compares job times and results.
 
 The driver performs no network or database I/O. These checks establish the
