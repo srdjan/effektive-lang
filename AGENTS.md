@@ -16,6 +16,8 @@ Follow the formatter and linter selected for the implementation language, and co
 
 ## Testing Guidelines
 
+Write no unit test after you write code. Each new feature and each bug fix gets a headless end-to-end scenario in `tests/e2e/`. Before you fix a bug, write a scenario that reproduces the bug, and confirm that it fails for that reason. A scenario starts a public surface as a separate process. Each external party is a digital twin, and files and SQLite stay real. Each scenario writes a receipt in `fixtures/e2e/` and asserts its main claim as a literal value. Only `deno task e2e:update` writes receipts. The existing tests stay; change one only when a change of behavior breaks it. [docs/testing.md](docs/testing.md#end-to-end-scenarios) states the full rule.
+
 Tests use `Deno.test` and `@std/assert`. A fast test runs in under one second. A test that starts a subprocess goes in a file named `*_slow_test.ts`. Error fixtures follow the marker convention in `docs/development.md`. A test imports a name of an entry point through that entry point. [docs/testing.md](docs/testing.md) describes the test layers, each oracle, the coverage floors, and the mutation register. After a change of logic, run `deno task mutate` on the module.
 
 ## Commit & Pull Request Guidelines

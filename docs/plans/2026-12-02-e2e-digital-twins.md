@@ -1,6 +1,6 @@
 # Headless end-to-end scenarios with digital twins
 
-Status: accepted direction, pilot not started. The ID prefix is `ET` for units,
+Status: ET1 (harness and pilot) and ET0 (rules) are complete. ETV1 (pilot review) runs next. The ID prefix is `ET` for units,
 `ETD` for decisions, and `ETR` for review findings.
 
 ## Purpose

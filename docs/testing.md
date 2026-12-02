@@ -8,12 +8,47 @@ This file describes the test system. It states what each oracle proves and what 
 | --- | --- | --- |
 | Fast | `deno task test` | The suite runs with `--allow-read` only. A test starts no subprocess, and it runs in under one second. |
 | Slow | `deno task test:slow` | A test file is named `*_slow_test.ts`. A test can start a subprocess. |
+| End-to-end | `deno task test:slow` runs `tests/e2e/` | A scenario starts a public surface as a separate process and compares its receipt. See [End-to-end scenarios](#end-to-end-scenarios). |
 | Gate | `deno task check` | The task runs the format check, the lint, the type check, and both suites. Run it before each commit. |
 | Installation | `deno task test:installation` | The task checks reproducible packaging and offline installation. |
 | Editor | `deno task test:vscode` | The task runs installed VSIX acceptance in a local VS Code application. |
 | Browser | Browser automation or a manual session | A person or an agent runs a real user flow against the running page. |
 
 A fast test time varies with machine load, so one run proves little. To check the one-second rule, run the fast suite three times, and keep the minimum of each test.
+
+## End-to-end scenarios
+
+Write no unit test after you write code. Each new feature and each bug fix gets
+an end-to-end scenario. Before you fix a bug, write a scenario that reproduces
+the bug. Run it, and confirm that it fails for the reason of the bug.
+
+A scenario starts a public surface as a separate process: the command-line
+tool, the language server over stdio, the playground page in a headless
+browser, or a compiled application. A scenario file is in `tests/e2e/`, and its
+name ends in `_slow_test.ts`. Its inputs and its receipt are in
+`fixtures/e2e/<surface>/<scenario>/`. The harness is `tests/support/e2e.ts`.
+
+A scenario uses real files and real SQLite. Each other external party is a
+digital twin. A twin is a stateful, in-process replica of the external party.
+The real adapter code runs against the twin. A twin records an ordered event
+log, accepts a scripted fault plan, and uses no wall clock or unseeded random
+value.
+
+At the end, a scenario writes a receipt: the input hashes, each step and its
+observed result, the files that each step changed, and the twin event logs.
+The receipt holds no time, no absolute path, no process id, and no unseeded
+random value. The test compares the receipt byte for byte with the committed
+`receipt.json`. The scenario also asserts its main claim as a literal value,
+so that a receipt update cannot hide a wrong behavior.
+
+The gate never writes a receipt. Only `deno task e2e:update` writes receipts.
+The reviewer reads each receipt diff, and the commit gives the reason.
+
+The existing fast and slow tests stay. Change or delete one only when a change
+of behavior breaks it. The coverage floors and the mutation register stay in
+force. The 2026-12-02 end-to-end plan
+([ET](plans/2026-12-02-e2e-digital-twins.md)) measures the end-to-end suite
+alone before any migration.
 
 ## Time in tests
 
