@@ -11,3 +11,5 @@
 !/sqlite.ts
 !/kv_contract.ts
 !/sqlite_runtime_test.ts
+!/twin_main.ts
+!/twins.ts

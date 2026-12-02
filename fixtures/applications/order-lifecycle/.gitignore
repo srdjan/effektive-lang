@@ -5,3 +5,4 @@
 /deno.lock
 !/main.ts
 !/runtime_test.ts
+!/e2e_main.ts

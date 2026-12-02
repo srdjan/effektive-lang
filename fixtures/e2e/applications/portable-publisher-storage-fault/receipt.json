@@ -1,0 +1,101 @@
+{
+  "inputs": {
+    ".gitignore": "sha256:7cb0015e03e0dd594cf3f569d2733b56f5482248e1391e01976ead3bd68b608b",
+    "README.md": "sha256:00aaed8ff940bd33ad6984ba2dcdb35e96eeae290942793f90d483d2d7aee01c",
+    "backend.ts": "sha256:0152a47c23b4db866048b5995820c46df753634ee7fc8bb61d53226ded751efb",
+    "codecs.ts": "sha256:002f6b50f51ba4e0bafe09d78ead8b77095e451efa26b321219d4c6e73d06135",
+    "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
+    "domain.eff": "sha256:8dc72432453f2d70deb8268cdeb0592d084893e57cf759b308a2428d4bfcaa2e",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "feature.eff": "sha256:24ef93d095860e9f7026ad4f236ec47e7a66376ab91a713e9c418091a7c0c71e",
+    "grants.eff": "sha256:a9a7ad8ae595c606fe713ee964804982445a988189de31be0af69a487e9c557f",
+    "kv_contract.ts": "sha256:f515e413378a7cacc52d7a965fa602bd31104bb1138be87ad34376ffe9266f7f",
+    "lifecycle_test.ts": "sha256:6a0d05fb11618362dd005c981de8e1d3ffc2e03fc19951642cc805f67629582e",
+    "main.ts": "sha256:06b236a2526234c926f5e85e3c4df4500aa40ab9e4d42ccb3acabc43824e205c",
+    "memory.ts": "sha256:ba91653f2f1de811f70199115ca9f6fdf5a413d05becf3cc52cba25b9541f557",
+    "platform.eff": "sha256:293b5019138dc9a7417364cdc61807bbb6d1d50c48b9728570679eab4cce3f9d",
+    "ports.eff": "sha256:0c125bc4ae503efe3e66ae55da3ee6443a55865948288db74af48598806f0667",
+    "publisher.eff": "sha256:abf5174c2ac23ea214637b7a9ac96b58064d578d11724b47478a32953c7e3bb5",
+    "runner.ts": "sha256:8a7722123f3b0590b28713d1b5a2a5f06931b4fac4b532bcd8b42c6fe9d59292",
+    "runtime_test.ts": "sha256:c0ed0e426229c2f92a62209f3a408d0bb000ad1afba1d25ddbaae997e66d0de8",
+    "sqlite.ts": "sha256:f5598ff3e939be9c52c636bc98805e7ab4b9be82ee946d0d3e9fb693dfdcf03b",
+    "sqlite_runtime_test.ts": "sha256:d507fe02a6d99d323df65a7514d255f6491dc481ae076065629de8d624137afa",
+    "storage.eff": "sha256:44ea9b6625dd8f82cca454fb1eb7bad73f1fbd00c3c478607a3c7dfea12c2f7d",
+    "twin_main.ts": "sha256:0459e92c4e0a9436739161e589eed7ec60e43fb060406a0774967bbe8d91e5f3",
+    "twins.ts": "sha256:2f2c88c78031de897167fcd62b179836acebb2177fbe11811aafd57153081785"
+  },
+  "scenario": "applications/portable-publisher-storage-fault",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "domain.ts": "sha256:82d2cec9eb0502bd211120ab90f69e201a7f8e8c07d3abeb6deae505cec9a0a0",
+        "domain.ts.map": "sha256:8bd8570fb16547c83e6a5b157343cead164437fc6431c46ad73c7a8a98c0d061",
+        "feature.ts": "sha256:7e7d42e548e1e21fea2ac04a7bca258f6c6f5f140950f92cdf9e8ef9221c9c71",
+        "feature.ts.map": "sha256:f63347a4d922d562138c5b4d228f6cb57fe30b7f55e4f35422f6fb89c550a8e6",
+        "grants.ts": "sha256:728f667082ff3bcf68142a4049418ec9e232041185b3c5ecebc33a7f851c66a1",
+        "grants.ts.map": "sha256:9de9d625ff17c6ca78795ffbd02278a63215f208010e86659fe5a4ea83640bcc",
+        "platform.ts": "sha256:7b281924c78d532e3352763d2fc2ec1d2a11d34ff522f74f28a09373d82cd1c6",
+        "platform.ts.map": "sha256:a75bbd383086f6688dbe820699ba59832cbbad7d74f7084cb2190b287ee59f4b",
+        "ports.ts": "sha256:c19537b49b2e963b0c9bb0291a0cadea26400b4d6ef48994902aa076084e0594",
+        "ports.ts.map": "sha256:4d7be7305af282c64f2cbbade145dc27ceb76d8b00bce10a8f07ada4abf34f19",
+        "publisher.ts": "sha256:4e3a9f51bfc654dbc91e4617cd107377b7d463c59a7f69989c7302e48f047e6c",
+        "publisher.ts.map": "sha256:ea6a30ea0d9a1165619d714a3715b9ae96a71138391b1ff0a7b629f0239a48e2",
+        "storage.ts": "sha256:4b1cdccd213b55267bad362d25af2904334dcd51debea0099c4df6bdff791751",
+        "storage.ts.map": "sha256:d8eb8745e71ef98887aa92d639b7df4a79665ac989aac851141584af0a6a704c"
+      },
+      "kind": "cli",
+      "stderr": "7 modules, 0 diagnostics, wrote 14 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "twin_main.ts",
+        "publish",
+        "twin",
+        "{\"failCall\":2}"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"twin\":\"platform\",\"events\":[{\"op\":\"seed\",\"key\":\"articles/welcome\"},{\"op\":\"acquire\"},{\"call\":1,\"op\":\"get\",\"key\":\"articles/welcome\",\"outcome\":\"found:1\"},{\"call\":2,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"fault:PlatformUnavailable\"},{\"op\":\"release\"}]}\n{\"twin\":\"clock\",\"events\":[{\"op\":\"now\",\"millis\":1700000000000}]}\n{\"result\":\"failed\",\"error\":\"StorageUnavailable\",\"cause\":\"twin fault\",\"committed\":{\"kind\":\"draft\",\"id\":\"welcome\",\"revision\":0,\"title\":\"Portable publishing\",\"body\":\"One source workflow\"}}\n"
+    }
+  ],
+  "twins": {
+    "clock": [
+      {
+        "millis": 1700000000000,
+        "op": "now"
+      }
+    ],
+    "platform": [
+      {
+        "key": "articles/welcome",
+        "op": "seed"
+      },
+      {
+        "op": "acquire"
+      },
+      {
+        "call": 1,
+        "key": "articles/welcome",
+        "op": "get",
+        "outcome": "found:1"
+      },
+      {
+        "call": 2,
+        "key": "articles/welcome",
+        "op": "set",
+        "outcome": "fault:PlatformUnavailable"
+      },
+      {
+        "op": "release"
+      }
+    ]
+  }
+}
