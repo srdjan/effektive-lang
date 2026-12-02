@@ -1,0 +1,59 @@
+{
+  "inputs": {
+    ".gitignore": "sha256:05add3d45f159770f66eaeb41c9097cfa518678e444d3283fd886827996a5157",
+    "README.md": "sha256:8e1902950a107cf4e1a86bfa9c9ea22307d18e318c95b619c0ecbdda67c8bcc5",
+    "contracts.eff": "sha256:49ff0c0554f56705e34786e34803d3b60da38d53ecc69a71371c1749f6201c24",
+    "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
+    "driver.ts": "sha256:588c76a902f4adaf9e525c7852602afcdb35e84115aa083655b17fe9189681b7",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:d7868279400c99c1aa4cdfc9c2150a31a0d0ffa43531b8abdb8709e68fca0574",
+    "processor.eff": "sha256:68ec1b02bcb3bcced3d8cea9cde607d8fca5e97971abc2e425b2160e41e18d4c",
+    "runtime_test.ts": "sha256:49cc7a3ea361caf21582c5c90242e0a7a30fc0bc1757fe7a094ff832cfe16beb",
+    "twin_main.ts": "sha256:286c93946c89953959d316789f7fbc1499880b8ce0c3a6c9b2f218ae8eea3ab5",
+    "twins.ts": "sha256:f248b99f1817496a1b82bb3320960d53d577e56770faeb42e01a0857d315e466"
+  },
+  "scenario": "applications/stream-processor-input-fails-at-once",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "contracts.ts": "sha256:21b01939a6e9b7a930e664fc8ac3be69cbed8e8f80932a4e31544f1b95429b32",
+        "contracts.ts.map": "sha256:6acbeff5daea56c664d8a5988b30904372b8e39b8b78fbca825982a2f3064dfa",
+        "processor.ts": "sha256:f405d3b1b21f4f9036daf7c818e9b00449df4bd2a9981be032530dd0c2423e9a",
+        "processor.ts.map": "sha256:efc4a8100bacada5e3503b2a9f7807560b05af2b189d476147fe172b0dafc981"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "twin_main.ts",
+        "{\"failPull\":0}"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"twin\":\"stream\",\"events\":[\"open:input\",\"opened:input:1\",\"open:output\",\"opened:output:2\",\"pull:0\",\"done:pull:0\",\"close:output\",\"closed:output\",\"close:input\",\"closed:input\"]}\n{\"result\":\"failed\",\"error\":\"InputFailure\",\"stage\":\"pull\",\"batches\":[],\"active\":0}\n"
+    }
+  ],
+  "twins": {
+    "stream": [
+      "open:input",
+      "opened:input:1",
+      "open:output",
+      "opened:output:2",
+      "pull:0",
+      "done:pull:0",
+      "close:output",
+      "closed:output",
+      "close:input",
+      "closed:input"
+    ]
+  }
+}

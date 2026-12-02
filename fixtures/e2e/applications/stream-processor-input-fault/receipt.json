@@ -10,7 +10,7 @@
     "processor.eff": "sha256:68ec1b02bcb3bcced3d8cea9cde607d8fca5e97971abc2e425b2160e41e18d4c",
     "runtime_test.ts": "sha256:49cc7a3ea361caf21582c5c90242e0a7a30fc0bc1757fe7a094ff832cfe16beb",
     "twin_main.ts": "sha256:286c93946c89953959d316789f7fbc1499880b8ce0c3a6c9b2f218ae8eea3ab5",
-    "twins.ts": "sha256:d986dd26c3bfa952027762c25ee9d89594da194552d14a9306c239f6ded45752"
+    "twins.ts": "sha256:f248b99f1817496a1b82bb3320960d53d577e56770faeb42e01a0857d315e466"
   },
   "scenario": "applications/stream-processor-input-fault",
   "steps": [

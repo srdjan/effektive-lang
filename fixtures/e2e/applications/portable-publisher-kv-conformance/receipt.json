@@ -21,7 +21,7 @@
     "sqlite.ts": "sha256:f5598ff3e939be9c52c636bc98805e7ab4b9be82ee946d0d3e9fb693dfdcf03b",
     "sqlite_runtime_test.ts": "sha256:d507fe02a6d99d323df65a7514d255f6491dc481ae076065629de8d624137afa",
     "storage.eff": "sha256:44ea9b6625dd8f82cca454fb1eb7bad73f1fbd00c3c478607a3c7dfea12c2f7d",
-    "twin_main.ts": "sha256:0459e92c4e0a9436739161e589eed7ec60e43fb060406a0774967bbe8d91e5f3",
+    "twin_main.ts": "sha256:06c87d7da459b32ce5f3273b55b4cef227cba798f0a3fed43f2c768a04aa4308",
     "twins.ts": "sha256:2f2c88c78031de897167fcd62b179836acebb2177fbe11811aafd57153081785"
   },
   "scenario": "applications/portable-publisher-kv-conformance",
@@ -63,7 +63,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"twin\":\"platform\",\"events\":[{\"op\":\"acquire\"},{\"call\":1,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"wrote:1\"},{\"call\":2,\"op\":\"get\",\"key\":\"absent\",\"outcome\":\"absent\"},{\"call\":3,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"error:CompareConflict\"},{\"call\":4,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"wrote:2\"},{\"call\":5,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"error:CompareConflict\"},{\"call\":6,\"op\":\"get\",\"key\":\"articles/welcome\",\"outcome\":\"found:2\"},{\"call\":7,\"op\":\"set\",\"key\":\"\",\"outcome\":\"error:InvalidKey\"},{\"call\":8,\"op\":\"set\",\"key\":\"other\",\"outcome\":\"error:InvalidPayload\"},{\"op\":\"release\"}]}\n{\"result\":\"contract\",\"store\":\"key-value\",\"observed\":[\"get absent: absent\",\"create: v1\",\"create again: CompareConflict\",\"update: v2\",\"update with stale version: CompareConflict\",\"get: two@v2\",\"empty key: InvalidKey\",\"malformed payload: InvalidPayload\"]}\n"
+      "stdout": "{\"twin\":\"platform\",\"events\":[{\"op\":\"acquire\"},{\"call\":1,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"wrote:1\"},{\"call\":2,\"op\":\"get\",\"key\":\"absent\",\"outcome\":\"absent\"},{\"call\":3,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"error:CompareConflict\"},{\"call\":4,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"wrote:2\"},{\"call\":5,\"op\":\"set\",\"key\":\"articles/welcome\",\"outcome\":\"error:CompareConflict\"},{\"call\":6,\"op\":\"get\",\"key\":\"articles/welcome\",\"outcome\":\"found:2\"},{\"call\":7,\"op\":\"set\",\"key\":\"\",\"outcome\":\"error:InvalidKey\"},{\"call\":8,\"op\":\"set\",\"key\":\"other\",\"outcome\":\"error:InvalidPayload\"},{\"op\":\"release\"}]}\n{\"result\":\"contract\",\"store\":\"key-value\",\"observed\":[\"get absent: absent\",\"create: v1\",\"create again: CompareConflict\",\"update: v2\",\"update with stale version: CompareConflict\",\"get: two@v2\",\"empty key: InvalidKey\",\"malformed payload: InvalidPayload\"],\"calls\":[\"set articles/welcome: wrote@v1\",\"get absent: absent\",\"set articles/welcome: CompareConflict\",\"set articles/welcome: wrote@v2\",\"set articles/welcome: CompareConflict\",\"get articles/welcome: found@v2\",\"set : InvalidKey\",\"set other: InvalidPayload\"]}\n"
     },
     {
       "argv": [
@@ -77,7 +77,7 @@
         "publisher.sqlite": "sqlite"
       },
       "kind": "app",
-      "stdout": "{\"result\":\"contract\",\"store\":\"key-value\",\"observed\":[\"get absent: absent\",\"create: v1\",\"create again: CompareConflict\",\"update: v2\",\"update with stale version: CompareConflict\",\"get: two@v2\",\"empty key: InvalidKey\",\"malformed payload: InvalidPayload\"]}\n"
+      "stdout": "{\"result\":\"contract\",\"store\":\"key-value\",\"observed\":[\"get absent: absent\",\"create: v1\",\"create again: CompareConflict\",\"update: v2\",\"update with stale version: CompareConflict\",\"get: two@v2\",\"empty key: InvalidKey\",\"malformed payload: InvalidPayload\"],\"calls\":[\"set articles/welcome: wrote@v1\",\"get absent: absent\",\"set articles/welcome: CompareConflict\",\"set articles/welcome: wrote@v2\",\"set articles/welcome: CompareConflict\",\"get articles/welcome: found@v2\",\"set : InvalidKey\",\"set other: InvalidPayload\"]}\n"
     }
   ],
   "twins": {

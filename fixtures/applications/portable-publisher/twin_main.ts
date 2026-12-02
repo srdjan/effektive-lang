@@ -47,16 +47,49 @@ if (mode === "contract") {
     ordinals.set(value, known);
     return known;
   };
-  const observed = await withStore((kv) =>
+  // The canonical call log is the same for each store: the operation, the key,
+  // and the outcome with each version as its ordinal. It records what the
+  // store returns, so the SQLite store has a log of the same form as the twin.
+  const calls: string[] = [];
+  const logged = <A>(
+    label: string,
+    effect: Effect.Effect<A, unknown>,
+    show: (value: A) => string,
+  ) =>
+    effect.pipe(
+      Effect.tap((value) =>
+        Effect.sync(() => calls.push(`${label}: ${show(value)}`))
+      ),
+      Effect.tapError((error) =>
+        Effect.sync(() => calls.push(`${label}: ${errorName(error)}`))
+      ),
+    );
+  const observed = await withStore((store) =>
     Effect.gen(function* () {
+      const kv: KeyValue = {
+        get: (k) =>
+          logged(
+            `get ${k}`,
+            store.get(k),
+            (found) =>
+              Option.isSome(found)
+                ? `found@${version(found.value.version)}`
+                : "absent",
+          ),
+        set: (k, payload, expected) =>
+          logged(`set ${k}`, store.set(k, payload, expected), (v) =>
+            `wrote@${version(v)}`),
+      };
       const observe = <A>(
         label: string,
         effect: Effect.Effect<A, unknown>,
         show: (value: A) => string,
       ) =>
         Effect.match(effect, {
-          onSuccess: (value) => `${label}: ${show(value)}`,
-          onFailure: (error) => `${label}: ${errorName(error)}`,
+          onSuccess: (value) =>
+            `${label}: ${show(value)}`,
+          onFailure: (error) =>
+            `${label}: ${errorName(error)}`,
         });
       const shown = (
         found: Option.Option<{ payload: string; version: string }>,
@@ -99,7 +132,7 @@ if (mode === "contract") {
     })
   );
   if (store === "twin") printTwins(["platform", twin.events]);
-  print({ result: "contract", store: "key-value", observed });
+  print({ result: "contract", store: "key-value", observed, calls });
 } else {
   const clock = makeClockTwin(1700000000000);
   const runner = makeRunner({

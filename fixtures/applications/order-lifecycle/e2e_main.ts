@@ -1,7 +1,8 @@
 // @light-fp adapter
 // The entry module of the end-to-end scenarios. It takes one JSON order input
 // as its argument, decodes it, and walks the order through its states. Each
-// result is one JSON line. A rejected input exits with code 1.
+// result is one JSON line, and the final line names the state of the restored
+// order. A rejected input exits with code 1.
 import { Cause, Effect, Schema } from "effect";
 import {
   cancelAny,
@@ -42,4 +43,4 @@ console.log(JSON.stringify({
   restored: describe(restored),
   cancelShipped: cancelled._tag,
 }));
-console.log(JSON.stringify({ result: "shipped", id: restored.id }));
+console.log(JSON.stringify({ result: stateOf(restored), id: restored.id }));

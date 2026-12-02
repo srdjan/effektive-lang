@@ -5,7 +5,10 @@
 
 import { assertEquals } from "@std/assert";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
-import { runApplication } from "../support/e2e_applications.ts";
+import {
+  buildApplication,
+  runApplication,
+} from "../support/e2e_applications.ts";
 
 Deno.test("an order input is paid, shipped, encoded, and decoded again", async () => {
   const receipt = await runScenario(
@@ -15,13 +18,25 @@ Deno.test("an order input is paid, shipped, encoded, and decoded again", async (
       source: "applications/order-lifecycle",
     },
     async (project) => {
-      const build = await project.cli(["build", ".", "--tsc"]);
-      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      await buildApplication(project);
       const run = await runApplication(project, "e2e_main.ts", [
         '{"id":"o1","total":1000}',
       ]);
       assertEquals(run.step.exit, 0, run.stderr);
-      assertEquals(run.result, { result: "shipped", id: "o1" });
+      assertEquals(run.lines, [
+        {
+          states: ["pending", "paid", "shipped"],
+          encoded: {
+            _tag: "contracts#Shipped",
+            id: "o1",
+            receipt: { number: "R1" },
+            tracking: { code: "T1" },
+          },
+          restored: "T1",
+          cancelShipped: "Failure",
+        },
+        { result: "shipped", id: "o1" },
+      ]);
     },
   );
   assertReceipt(receipt);
@@ -35,16 +50,12 @@ Deno.test("an order input of the wrong shape is rejected with a schema error", a
       source: "applications/order-lifecycle",
     },
     async (project) => {
-      const build = await project.cli(["build", ".", "--tsc"]);
-      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      await buildApplication(project);
       const run = await runApplication(project, "e2e_main.ts", [
         '{"id":1,"total":"x"}',
       ]);
       assertEquals(run.step.exit, 1, run.stderr);
-      assertEquals(run.result, {
-        result: "rejected",
-        error: "SchemaError",
-      });
+      assertEquals(run.lines, [{ result: "rejected", error: "SchemaError" }]);
     },
   );
   assertReceipt(receipt);

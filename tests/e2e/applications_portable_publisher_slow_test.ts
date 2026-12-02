@@ -6,7 +6,23 @@
 
 import { assertEquals } from "@std/assert";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
-import { runApplication } from "../support/e2e_applications.ts";
+import {
+  buildApplication,
+  runApplication,
+} from "../support/e2e_applications.ts";
+
+const publishedResult = {
+  result: "published",
+  receipt: { id: "welcome", revision: 1, outcome: "published" },
+  committed: {
+    kind: "published",
+    id: "welcome",
+    revision: 1,
+    title: "Portable publishing",
+    body: "One source workflow",
+    publishedAt: 1700000000000,
+  },
+};
 
 Deno.test("a stored draft is published once against the key-value twin", async () => {
   const receipt = await runScenario(
@@ -16,27 +32,21 @@ Deno.test("a stored draft is published once against the key-value twin", async (
       source: "applications/portable-publisher",
     },
     async (project) => {
-      const build = await project.cli(["build", ".", "--tsc"]);
-      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      await buildApplication(project);
       const run = await runApplication(project, "twin_main.ts", [
         "publish",
         "twin",
         "{}",
       ]);
-      project.twin("platform", run.twins.platform ?? []);
-      project.twin("clock", run.twins.clock ?? []);
       assertEquals(run.step.exit, 0, run.stderr);
-      assertEquals(run.result?.receipt, {
-        id: "welcome",
-        revision: 1,
-        outcome: "published",
-      });
-      assertEquals(run.twins.platform?.at(-2), {
-        call: 2,
-        op: "set",
-        key: "articles/welcome",
-        outcome: "wrote:2",
-      });
+      assertEquals(run.result, publishedResult);
+      assertEquals(run.twins.platform, [
+        { op: "seed", key: "articles/welcome" },
+        { op: "acquire" },
+        { call: 1, op: "get", key: "articles/welcome", outcome: "found:1" },
+        { call: 2, op: "set", key: "articles/welcome", outcome: "wrote:2" },
+        { op: "release" },
+      ]);
     },
   );
   assertReceipt(receipt);
@@ -50,24 +60,37 @@ Deno.test("a storage fault on the write reaches the caller as a typed failure an
       source: "applications/portable-publisher",
     },
     async (project) => {
-      const build = await project.cli(["build", ".", "--tsc"]);
-      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      await buildApplication(project);
       const run = await runApplication(project, "twin_main.ts", [
         "publish",
         "twin",
         '{"failCall":2}',
       ]);
-      project.twin("platform", run.twins.platform ?? []);
-      project.twin("clock", run.twins.clock ?? []);
       assertEquals(run.step.exit, 1, run.stderr);
-      assertEquals(run.result?.error, "StorageUnavailable");
-      assertEquals(run.result?.cause, "twin fault");
-      assertEquals(run.twins.platform?.at(-2), {
-        call: 2,
-        op: "set",
-        key: "articles/welcome",
-        outcome: "fault:PlatformUnavailable",
+      assertEquals(run.result, {
+        result: "failed",
+        error: "StorageUnavailable",
+        cause: "twin fault",
+        committed: {
+          kind: "draft",
+          id: "welcome",
+          revision: 0,
+          title: "Portable publishing",
+          body: "One source workflow",
+        },
       });
+      assertEquals(run.twins.platform, [
+        { op: "seed", key: "articles/welcome" },
+        { op: "acquire" },
+        { call: 1, op: "get", key: "articles/welcome", outcome: "found:1" },
+        {
+          call: 2,
+          op: "set",
+          key: "articles/welcome",
+          outcome: "fault:PlatformUnavailable",
+        },
+        { op: "release" },
+      ]);
     },
   );
   assertReceipt(receipt);
@@ -81,21 +104,15 @@ Deno.test("a stored draft is published once against real SQLite", async () => {
       source: "applications/portable-publisher",
     },
     async (project) => {
-      const build = await project.cli(["build", ".", "--tsc"]);
-      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      await buildApplication(project);
       const run = await runApplication(project, "twin_main.ts", [
         "publish",
         "sqlite",
         "{}",
       ]);
-      project.twin("clock", run.twins.clock ?? []);
       assertEquals(run.step.exit, 0, run.stderr);
-      assertEquals(run.result?.receipt, {
-        id: "welcome",
-        revision: 1,
-        outcome: "published",
-      });
-      assertEquals(Object.keys(run.step.files), ["publisher.sqlite"]);
+      assertEquals(run.result, publishedResult);
+      assertEquals(run.step.files, { "publisher.sqlite": "sqlite" });
     },
   );
   assertReceipt(receipt);
@@ -109,8 +126,7 @@ Deno.test("the key-value twin and real SQLite give the same observable results",
       source: "applications/portable-publisher",
     },
     async (project) => {
-      const build = await project.cli(["build", ".", "--tsc"]);
-      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      await buildApplication(project);
       const twin = await runApplication(project, "twin_main.ts", [
         "contract",
         "twin",
@@ -121,20 +137,33 @@ Deno.test("the key-value twin and real SQLite give the same observable results",
         "sqlite",
         "{}",
       ]);
-      project.twin("platform", twin.twins.platform ?? []);
       assertEquals(twin.step.exit, 0, twin.stderr);
       assertEquals(sqlite.step.exit, 0, sqlite.stderr);
       assertEquals(twin.result, sqlite.result);
-      assertEquals(twin.result?.observed, [
-        "get absent: absent",
-        "create: v1",
-        "create again: CompareConflict",
-        "update: v2",
-        "update with stale version: CompareConflict",
-        "get: two@v2",
-        "empty key: InvalidKey",
-        "malformed payload: InvalidPayload",
-      ]);
+      assertEquals(twin.result, {
+        result: "contract",
+        store: "key-value",
+        observed: [
+          "get absent: absent",
+          "create: v1",
+          "create again: CompareConflict",
+          "update: v2",
+          "update with stale version: CompareConflict",
+          "get: two@v2",
+          "empty key: InvalidKey",
+          "malformed payload: InvalidPayload",
+        ],
+        calls: [
+          "set articles/welcome: wrote@v1",
+          "get absent: absent",
+          "set articles/welcome: CompareConflict",
+          "set articles/welcome: wrote@v2",
+          "set articles/welcome: CompareConflict",
+          "get articles/welcome: found@v2",
+          "set : InvalidKey",
+          "set other: InvalidPayload",
+        ],
+      });
     },
   );
   assertReceipt(receipt);
