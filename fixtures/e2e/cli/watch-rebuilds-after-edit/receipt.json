@@ -13,9 +13,27 @@
   "scenario": "cli/watch-rebuilds-after-edit",
   "steps": [
     {
+      "files": {
+        "contracts.ts": "sha256:ad2f2f8ee62b45678f6c5aa312a6be79f7cc46d228e7f168c0c5e3ffdc94db96",
+        "contracts.ts.map": "sha256:4c4908ee2c50371c8b0d86b703e1a4b0c2c43e022afdf90c1e1aba5df28c36f1",
+        "orders.ts": "sha256:4323f1745e61da36a1a2362be401363bd51c21d011aa0650e9857f8e5c02681a",
+        "orders.ts.map": "sha256:3c31f6f2e6e14cd8cc3c8a1fd5cc69713132f9281d92d7479f99dd1ddf4a9393"
+      },
+      "kind": "watch-build",
+      "line": "2 modules, 0 diagnostics, wrote 4 files"
+    },
+    {
       "kind": "edit",
       "path": "orders.eff",
       "sha256": "sha256:1f17a1206d222812e0e82eec5a97abc35262f429993657aa701124538f722150"
+    },
+    {
+      "files": {
+        "orders.ts": "sha256:4794f766ae127da025e72c577ce11a7e69398b6f49d3f9f2f54655d2d4b377e2",
+        "orders.ts.map": "sha256:403fe997a05e38288535d80611e3d681888aebe6895b9b0662563a603ecb6410"
+      },
+      "kind": "watch-build",
+      "line": "2 modules, 0 diagnostics, wrote 2 files"
     },
     {
       "argv": [
@@ -29,9 +47,9 @@
         "rechecked: orders",
         "2 modules, 0 diagnostics, wrote 2 files"
       ],
-      "files": {
-        "orders.ts": "sha256:4794f766ae127da025e72c577ce11a7e69398b6f49d3f9f2f54655d2d4b377e2",
-        "orders.ts.map": "sha256:403fe997a05e38288535d80611e3d681888aebe6895b9b0662563a603ecb6410"
+      "exit": {
+        "code": 143,
+        "signal": "SIGTERM"
       },
       "kind": "watch",
       "stdout": ""

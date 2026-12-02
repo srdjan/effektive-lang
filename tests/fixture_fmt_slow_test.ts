@@ -16,6 +16,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/check-sorted-diagnostics",
   "e2e/cli/check-fix-writes-contracts",
   "e2e/cli/config-error-exit-2",
+  "e2e/cli/build-tsc-rejects-host",
 ]);
 
 function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {

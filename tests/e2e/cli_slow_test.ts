@@ -4,7 +4,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
-import { startWatch } from "../support/e2e_cli.ts";
+import { withWatch } from "../support/e2e_cli.ts";
 
 Deno.test("cli check reports a repeated field in a host interface type", async () => {
   const receipt = await runScenario(
@@ -92,6 +92,22 @@ Deno.test("cli build --tsc writes a TypeScript file for each module of the appli
   assertReceipt(receipt);
 });
 
+Deno.test("cli build --tsc rejects a host module that does not satisfy its interface", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "build-tsc-rejects-host" },
+    async (project) => {
+      const step = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(step.exit, 1);
+      assertEquals(
+        step.stdout,
+        "main.eff:3:10: error host-boundary/001: The host module \"providers\" does not match its declaration file for UsersLive: TS2375 Type 'Layer<WrongUsers, never, never>' is not assignable to type 'Layer<Users, never, never>' with 'exactOptionalPropertyTypes: true'.\n",
+      );
+      assertEquals(step.stderr, "4 modules, 1 diagnostic, wrote 8 files\n");
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check exits 2 and names an effektive.json that is not an object", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "config-error-exit-2" },
@@ -107,7 +123,7 @@ Deno.test("cli check exits 2 and names an effektive.json that is not an object",
   assertReceipt(receipt);
 });
 
-Deno.test("cli watch rebuilds the application after a source edit", async () => {
+Deno.test("cli watch rebuilds the application after a source edit and ends on SIGTERM", async () => {
   const receipt = await runScenario(
     {
       surface: "cli",
@@ -115,27 +131,32 @@ Deno.test("cli watch rebuilds the application after a source edit", async () => 
       source: "applications/order-lifecycle",
     },
     async (project) => {
-      const watch = startWatch(project, ["watch", "."]);
-      try {
+      const exit = await withWatch(project, ["watch", "."], async (watch) => {
+        const first = await watch.build(/^\d+ modules?, /);
         assertEquals(
-          await watch.waitFor(/^\d+ modules?, /),
+          first.line,
           "2 modules, 0 diagnostics, wrote 4 files",
         );
+        assertEquals(first.written, [
+          "contracts.ts",
+          "contracts.ts.map",
+          "orders.ts",
+          "orders.ts.map",
+        ]);
         await watch.waitFor(/^watching /);
         await project.edit(
           "orders.eff",
           Deno.readTextFileSync(`${project.root}/orders.eff`) +
             "\nexport const stateAgain = (order: Order): StateName =>\n  stateOf(order)\n",
         );
+        const second = await watch.build(/^\d+ modules?, /);
         assertEquals(
-          await watch.waitFor(/^\d+ modules?, /),
+          second.line,
           "2 modules, 0 diagnostics, wrote 2 files",
         );
-      } catch (cause) {
-        await watch.abort();
-        throw cause;
-      }
-      await watch.finish();
+        assertEquals(second.written, ["orders.ts", "orders.ts.map"]);
+      });
+      assertEquals(exit, { code: 143, signal: "SIGTERM" });
     },
   );
   assertReceipt(receipt);
