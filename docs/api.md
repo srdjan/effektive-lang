@@ -178,7 +178,7 @@ scripts/       Scripts that the tasks run.
                rules_unfired.ts runs the fast suite with coverage and prints each validator rejection site that no fast test fires. It exits 1 when the list has a site.
                coverage.ts runs both suites with coverage, prints the line and branch percent by directory, and exits 1 when a floor in deno.json fails.
                mutate.ts flips one source site at a time in copies of HEAD, runs the tests, and reports which changes no test detects.
-               release.ts moves the Unreleased changelog entries under a new version heading, sets the version in deno.json, and runs the check and the coverage task.
+               release.ts moves the Unreleased changelog entries under a new version heading, sets the version in deno.json, and runs the check, the coverage task, and the browser scenarios.
                version_hook.ts is the script of the pre-commit hook: it moves the Unreleased entries under the heading of a new version when a commit changes the version and the changelog has no heading for it.
                package.ts builds deterministic local CLI/server bundles and a complete VSIX.
                package_vscode_smoke.ts tests the installed VSIX in isolated editor directories.

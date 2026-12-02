@@ -9,6 +9,7 @@ This file describes the test system. It states what each oracle proves and what 
 | Fast | `deno task test` | The suite runs with `--allow-read` only. A test starts no subprocess, and it runs in under one second. |
 | Slow | `deno task test:slow` | A test file is named `*_slow_test.ts`. A test can start a subprocess. |
 | End-to-end | `deno task test:slow` runs `tests/e2e/` | A scenario starts a public surface as a separate process and compares its receipt. See [End-to-end scenarios](#end-to-end-scenarios). |
+| Headless browser | `deno task test:browser` | The playground scenarios run in headless Chromium. Neither suite runs them, and `deno task release` does. |
 | Gate | `deno task check` | The task runs the format check, the lint, the type check, and both suites. Run it before each commit. |
 | Installation | `deno task test:installation` | The task checks reproducible packaging and offline installation. |
 | Editor | `deno task test:vscode` | The task runs installed VSIX acceptance in a local VS Code application. |

@@ -2,9 +2,9 @@
 // <version> is `X.Y.Z`. The task moves the entries of "Unreleased" in
 // CHANGELOG.md under a new heading `## <version> - <date>`, with today's UTC
 // date. It sets `version` in deno.json to <version>. Then it runs
-// `deno task check` and, when the check succeeds, `deno task coverage`. When
-// the check or the coverage run fails, the script writes the original texts
-// back and exits 1. The script refuses to run on a dirty working tree.
+// `deno task check` and, when the check succeeds, `deno task coverage` and
+// `deno task test:browser`. When one of these tasks fails, the script writes
+// the original texts back and exits 1. The script refuses to run on a dirty working tree.
 // It exits 2 when the version argument is missing. It never commits and never
 // pushes: the maintainer commits with the subject `vX.Y.Z` and pushes.
 
@@ -137,7 +137,7 @@ async function runTask(name: string): Promise<boolean> {
 }
 
 async function failedTask(): Promise<string | undefined> {
-  for (const name of ["check", "coverage"]) {
+  for (const name of ["check", "coverage", "test:browser"]) {
     if (!(await runTask(name))) return name;
   }
   return undefined;

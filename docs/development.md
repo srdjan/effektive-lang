@@ -26,9 +26,10 @@ Run every command from the repository root.
 | `deno task playground:build`  | Writes the playground page to `playground/dist/`. See [Playground](api.md#playground).                                                                  |
 | `deno task playground:serve`  | Builds the playground page, then serves it on `http://127.0.0.1:8790/`.                                                                                 |
 | `deno task package`           | Builds standalone CLI/server bundles and the complete local VSIX. See [installation](installation.md).                                                  |
-| `deno task release`           | Prepares a release: `<version>` as `X.Y.Z`. Moves the entries of "Unreleased" under a new dated heading, sets `version` in `deno.json`, and runs `deno task check` and `deno task coverage`. See [Release](#release). |
+| `deno task release`           | Prepares a release: `<version>` as `X.Y.Z`. Moves the entries of "Unreleased" under a new dated heading, sets `version` in `deno.json`, and runs `deno task check`, `deno task coverage`, and `deno task test:browser`. See [Release](#release). |
 | `deno task test:installation` | Checks reproducible packaging and isolated offline installation.                                                                                        |
 | `deno task test:vscode`       | Runs installed VSIX acceptance in a local VS Code application.                                                                                          |
+| `deno task test:browser`      | Runs the playground scenarios of `tests/e2e/playground_browser.ts` in headless Chromium through `playwright-core`. Neither test suite runs them. Needs a cached Playwright Chromium. |
 | `deno task fmt`               | Formats the source files.                                                                                                                               |
 | `deno task lint`              | Runs the linter.                                                                                                                                        |
 
@@ -187,8 +188,8 @@ The history shows this path for each version. It has no release tag.
    `deno.json`, and "Unreleased" must have entries. The task moves the entries
    under the heading `## X.Y.Z - YYYY-MM-DD` with the UTC date of today. It sets
    `version` in `deno.json`. It runs `deno task check`, which must exit 0. Then it
-   runs `deno task coverage`, which must exit 0. When the check or the coverage
-   run fails, the task restores both files and exits 1.
+   runs `deno task coverage` and `deno task test:browser`, which must exit 0.
+   When one of these tasks fails, the task restores both files and exits 1.
    `tests/docs_test.ts` fails when the newest versioned heading of
    `CHANGELOG.md` differs from `version`.
 4. Commit with the subject `vX.Y.Z`. The task never commits. Never push: the

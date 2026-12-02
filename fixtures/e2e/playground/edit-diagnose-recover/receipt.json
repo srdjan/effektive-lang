@@ -1,0 +1,42 @@
+{
+  "inputs": {
+    "collections.eff": "sha256:6b39f525c16cdfa53609c29cd4a69999f5f83fda7d785cd30e86a1f9da353ece",
+    "effektive.json": "sha256:3026bde5d1df1f291b61458053939f891803cc2263b803211e2a1bdde6221ddf",
+    "host/providers.effi": "sha256:606b9647ccf54e1730613d64d4576d8e5fc3e2eca5c777524336b6007a2077eb",
+    "log.eff": "sha256:3479a05dea40f5c947c625d0bec85be92f2c210f2c87361b9da1f265aee13a14",
+    "main.eff": "sha256:085b6ea33b572d422b82f479edbfbf53feb37d24f9511215fd9ec2df2e0250f4",
+    "pay.eff": "sha256:3bff13c661bd70d52ef426e2c944e2f0f10bc5859e185df406566a8221d2093c",
+    "users-live.ts": "sha256:1cfd0f5851982fa40c9a33e1efd1050575edb96c691c6e78346811421711b3c3",
+    "users-service.eff": "sha256:c14a4c0a15ec430e6a1c3d134f1018e6fffc7d167b6a3a42717b725b01617239",
+    "users.eff": "sha256:284bd78aae94425c38d18823317b616043ba98139d9a7a5343d836d6482303f8"
+  },
+  "scenario": "playground/edit-diagnose-recover",
+  "steps": [
+    {
+      "action": "select the example log.eff",
+      "kind": "browser",
+      "text": "Source\nlog.eff"
+    },
+    {
+      "action": "delete the Console service from the source",
+      "kind": "browser",
+      "text": "log.eff:4:3 unknown-name/001 unknown name `Console`"
+    },
+    {
+      "action": "read the output pane after the bad edit",
+      "kind": "browser",
+      "text": "This module has errors. This is the last good output.\n// Generated from log.eff by the Effektive compiler. Do not edit.\n\n\nimport { Context, Effect, Schema } from \"effect\";\n\n\nexport const Message = Schema.String;\nexport type Message = typeof Message.Type;\n\n\nexport class ConsoleUnavailable\n  extends Schema.TaggedError<ConsoleUnavailable>()(\n    \"log#ConsoleUnavailable\",\n    { message: Schema.String },\n  ) {}\n\n\nexport class Console extends Context.Service<Console, {\n  readonly print: (a: Message) => Effect.Effect<void, ConsoleUnavailable>;\n}>()(\"log#Console\") {}\n\n\nexport const log = (message: Message): Effect.Effect<\n  void,\n  ConsoleUnavailable,\n  Console\n> => Console.use(($s) => $s.print(message));\n//# sourceMappingURL=log.ts.map\n\n"
+    },
+    {
+      "action": "fix the source and read the output pane",
+      "kind": "browser",
+      "text": "// Generated from log.eff by the Effektive compiler. Do not edit.\n\n\nimport { Context, Effect, Schema } from \"effect\";\n\n\nexport const Message = Schema.String;\nexport type Message = typeof Message.Type;\n\n\nexport class ConsoleUnavailable\n  extends Schema.TaggedError<ConsoleUnavailable>()(\n    \"log#ConsoleUnavailable\",\n    { message: Schema.String },\n  ) {}\n\n\nexport class Console extends Context.Service<Console, {\n  readonly print: (a: Message) => Effect.Effect<void, ConsoleUnavailable>;\n}>()(\"log#Console\") {}\n\n\nexport const log = (message: Message): Effect.Effect<\n  void,\n  ConsoleUnavailable,\n  Console\n> => Console.use(($s) => $s.print(message));\n//# sourceMappingURL=log.ts.map\n\n"
+    },
+    {
+      "action": "hover the name log in the source",
+      "kind": "browser",
+      "text": "Contract\nlog(message: Message): void fails ConsoleUnavailable with Console.print\nBackend type\n(message: Message): Effect.Effect<void, ConsoleUnavailable, Console>"
+    }
+  ],
+  "twins": {}
+}
