@@ -18,9 +18,10 @@ export function makeDriver(options: DriverOptions = {}) {
   const jobs = Layer.succeed(Jobs)({
     open: () =>
       Effect.gen(function* () {
-        const id = ++opened;
+        const id = opened + 1;
         events.push(`open:${id}`);
         yield* options.open?.(id) ?? Effect.void;
+        opened = id;
         active.add(id);
         events.push(`acquired:${id}`);
         return id;
