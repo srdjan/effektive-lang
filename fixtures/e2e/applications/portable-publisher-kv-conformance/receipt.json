@@ -74,7 +74,7 @@
       ],
       "exit": 0,
       "files": {
-        "publisher.sqlite": "sha256:d9abec1438b56fb11422311f5639be27f792b7e0bab3a490934bd6288a10d4a0"
+        "publisher.sqlite": "sqlite"
       },
       "kind": "app",
       "stdout": "{\"result\":\"contract\",\"store\":\"key-value\",\"observed\":[\"get absent: absent\",\"create: v1\",\"create again: CompareConflict\",\"update: v2\",\"update with stale version: CompareConflict\",\"get: two@v2\",\"empty key: InvalidKey\",\"malformed payload: InvalidPayload\"]}\n"

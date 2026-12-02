@@ -9,8 +9,7 @@
 
 import { chromium, type Page } from "playwright-core";
 import { fromFileUrl } from "@std/path";
-import { subprocessEnvironment } from "./e2e.ts";
-import { terminateProcess } from "./lsp_client.ts";
+import { startProcess } from "./e2e.ts";
 
 const REPOSITORY = fromFileUrl(new URL("../../", import.meta.url));
 const SERVER_URL_LINE = /^http:\/\/127\.0\.0\.1:8790\/$/m;
@@ -28,7 +27,13 @@ interface Server {
  * exits first, the child is stopped and the error carries its output.
  */
 async function startServer(deadlineMs: number): Promise<Server> {
-  const child = new Deno.Command(Deno.execPath(), {
+  let out = "";
+  let err = "";
+  let announce: (line: string) => void = () => {};
+  const urlLine = new Promise<string>((resolve) => {
+    announce = resolve;
+  });
+  const running = startProcess({
     args: [
       "run",
       "--quiet",
@@ -41,50 +46,20 @@ async function startServer(deadlineMs: number): Promise<Server> {
       `${REPOSITORY}playground/serve.ts`,
     ],
     cwd: REPOSITORY,
-    env: subprocessEnvironment(),
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const abort = new AbortController();
-  let out = "";
-  let err = "";
-  let announce: (line: string) => void = () => {};
-  const urlLine = new Promise<string>((resolve) => {
-    announce = resolve;
+  }, (text) => {
+    out += text;
+    const found = SERVER_URL_LINE.exec(out);
+    if (found !== null) announce(found[0]);
+  }, (text) => {
+    err += text;
   });
-  const pump = (
-    stream: ReadableStream<Uint8Array>,
-    onText: (text: string) => void,
-  ) => {
-    const decoder = new TextDecoder();
-    return stream.pipeTo(
-      new WritableStream({
-        write: (chunk) => onText(decoder.decode(chunk, { stream: true })),
-      }),
-      { signal: abort.signal },
-    ).catch(() => undefined);
-  };
-  const pumps = [
-    pump(child.stdout, (text) => {
-      out += text;
-      const found = SERVER_URL_LINE.exec(out);
-      if (found !== null) announce(found[0]);
-    }),
-    pump(child.stderr, (text) => {
-      err += text;
-    }),
-  ];
-  const stop = async () => {
-    await terminateProcess(child);
-    abort.abort();
-    await Promise.all(pumps);
-  };
+  const stop = running.stop;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<"deadline">((resolve) => {
     timer = setTimeout(() => resolve("deadline"), deadlineMs);
   });
   try {
-    const outcome = await Promise.race([urlLine, child.status, limit]);
+    const outcome = await Promise.race([urlLine, running.child.status, limit]);
     if (outcome === "deadline" || typeof outcome !== "string") {
       await stop();
       throw new Error(

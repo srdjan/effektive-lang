@@ -8,7 +8,7 @@ import { assertReceipt, runScenario } from "../support/e2e.ts";
 import {
   buildApplication,
   runApplication,
-} from "../support/e2e_applications_twins.ts";
+} from "../support/e2e_applications.ts";
 
 const SOURCE = "applications/scheduled-worker";
 

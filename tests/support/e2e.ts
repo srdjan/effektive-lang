@@ -8,7 +8,14 @@
 // a subprocess, so it is a slow test.
 
 import { assertEquals } from "@std/assert";
-import { dirname, fromFileUrl, join, relative, resolve } from "@std/path";
+import {
+  dirname,
+  fromFileUrl,
+  join,
+  relative,
+  resolve,
+  toFileUrl,
+} from "@std/path";
 import { withTempDir } from "../../scripts/lib.ts";
 import { terminateProcess } from "./lsp_client.ts";
 
@@ -142,7 +149,8 @@ function changedFiles(
 
 /**
  * Replaces each temporary root with `<root>`. The longest root goes first: on
- * macOS `/var/...` is a suffix of `/private/var/...`.
+ * macOS `/var/...` is a suffix of `/private/var/...`. A root set holds the plain
+ * path and the URI-encoded path of each root.
  */
 function scrub(text: string, roots: readonly string[]): string {
   return [...roots]
@@ -194,21 +202,116 @@ function copyProject(from: string, to: string): void {
   }
 }
 
-async function drain(
+/**
+ * Reads `stream` to its end and returns the text. `onText` sees each decoded
+ * chunk as it arrives, for a caller that reads a long-lived process. When
+ * `signal` aborts, the read ends and returns the text so far.
+ */
+export async function drain(
   stream: ReadableStream<Uint8Array>,
   signal: AbortSignal,
+  onText: (text: string) => void = () => {},
 ): Promise<string> {
   const decoder = new TextDecoder();
   let text = "";
+  const add = (piece: string) => {
+    text += piece;
+    if (piece !== "") onText(piece);
+  };
   await stream.pipeTo(
     new WritableStream({
       write(chunk) {
-        text += decoder.decode(chunk, { stream: true });
+        add(decoder.decode(chunk, { stream: true }));
       },
     }),
     { signal },
   ).catch(() => undefined);
-  return text + decoder.decode();
+  add(decoder.decode());
+  return text;
+}
+
+/** The process to start: `command` defaults to the running `deno`, `env` to `subprocessEnvironment()`. */
+export interface ProcessSpec {
+  readonly command?: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly env?: Record<string, string>;
+}
+
+/** A running process with its output drains. */
+export interface RunningProcess {
+  readonly child: Deno.ChildProcess;
+  readonly stdout: Promise<string>;
+  readonly stderr: Promise<string>;
+  /** Stops and reaps the child, aborts both drains, and waits for them. Safe to call twice. */
+  stop(): Promise<void>;
+}
+
+/** Starts a process with piped output. `onStdout` and `onStderr` see each chunk of text. */
+export function startProcess(
+  spec: ProcessSpec,
+  onStdout?: (text: string) => void,
+  onStderr?: (text: string) => void,
+): RunningProcess {
+  const child = new Deno.Command(spec.command ?? Deno.execPath(), {
+    args: [...spec.args],
+    cwd: spec.cwd,
+    env: spec.env ?? subprocessEnvironment(),
+    stdout: "piped",
+    stderr: "piped",
+  }).spawn();
+  const abort = new AbortController();
+  const stdout = drain(child.stdout, abort.signal, onStdout);
+  const stderr = drain(child.stderr, abort.signal, onStderr);
+  let stopping: Promise<void> | undefined;
+  const stop = (): Promise<void> =>
+    stopping ??= (async () => {
+      await terminateProcess(child);
+      abort.abort();
+      await Promise.all([stdout, stderr]);
+    })();
+  return { child, stdout, stderr, stop };
+}
+
+/** What a finished one-shot process printed. */
+export interface ProcessResult {
+  readonly exit: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/**
+ * Runs a process to its end. One deadline covers the exit and both output
+ * drains, so a descendant that keeps the output open cannot hold the caller.
+ * On the deadline the child is stopped and reaped, the drains are aborted, and
+ * the error reads `<label> passed its deadline of <ms> ms`. Only the wait is
+ * bounded: a descendant can outlive the deadline, because Deno cannot kill a
+ * process group.
+ */
+export async function runProcess(
+  spec: ProcessSpec,
+  deadlineMs: number,
+  label: string,
+): Promise<ProcessResult> {
+  const running = startProcess(spec);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<"deadline">((resolve) => {
+    timer = setTimeout(() => resolve("deadline"), deadlineMs);
+  });
+  try {
+    const settled = await Promise.race([
+      Promise.all([running.child.status, running.stdout, running.stderr]),
+      limit,
+    ]);
+    if (settled === "deadline") {
+      await running.stop();
+      throw new Error(`${label} passed its deadline of ${deadlineMs} ms`);
+    }
+    const [status, stdout, stderr] = settled;
+    return { exit: status.code, stdout, stderr };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function runCli(
@@ -218,52 +321,32 @@ async function runCli(
   deadlineMs: number,
   before: ReadonlyMap<string, string>,
 ): Promise<CliStep> {
-  const child = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--quiet",
-      "--config",
-      `${REPOSITORY}deno.json`,
-      "--allow-read",
-      "--allow-write",
-      "--allow-run=deno",
-      `${REPOSITORY}src/cli/main.ts`,
-      ...argv,
-    ],
-    cwd: dir,
-    env: subprocessEnvironment(),
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const abort = new AbortController();
-  const stdout = drain(child.stdout, abort.signal);
-  const stderr = drain(child.stderr, abort.signal);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<"deadline">((resolve) => {
-    timer = setTimeout(() => resolve("deadline"), deadlineMs);
-  });
-  try {
-    const outcome = await Promise.race([child.status, limit]);
-    if (outcome === "deadline") {
-      await terminateProcess(child);
-      abort.abort();
-      await Promise.all([stdout, stderr]);
-      throw new Error(
-        `step ${argv.join(" ")} passed its deadline of ${deadlineMs} ms`,
-      );
-    }
-    const [out, err] = await Promise.all([stdout, stderr]);
-    return {
-      kind: "cli",
-      argv,
-      exit: outcome.code,
-      stdout: scrub(out, roots),
-      stderr: scrub(err, roots),
-      files: changedFiles(before, await hashFiles(dir)),
-    };
-  } finally {
-    clearTimeout(timer);
-  }
+  const result = await runProcess(
+    {
+      args: [
+        "run",
+        "--quiet",
+        "--config",
+        `${REPOSITORY}deno.json`,
+        "--allow-read",
+        "--allow-write",
+        "--allow-run=deno",
+        `${REPOSITORY}src/cli/main.ts`,
+        ...argv,
+      ],
+      cwd: dir,
+    },
+    deadlineMs,
+    `step ${argv.join(" ")}`,
+  );
+  return {
+    kind: "cli",
+    argv,
+    exit: result.exit,
+    stdout: scrub(result.stdout, roots),
+    stderr: scrub(result.stderr, roots),
+    files: changedFiles(before, await hashFiles(dir)),
+  };
 }
 
 /**
@@ -281,7 +364,11 @@ export function runScenario(
     : join(FIXTURES, options.source);
   return withTempDir("effektive-e2e-", async (dir) => {
     copyProject(origin, dir);
-    const roots = [...new Set([dir, Deno.realPathSync(dir)])];
+    const plain = [dir, Deno.realPathSync(dir)];
+    // An editor reports a path as a URI, so the encoded form of a root also goes.
+    const roots = [
+      ...new Set([...plain, ...plain.map((root) => toFileUrl(root).pathname)]),
+    ];
     const inputs = await hashFiles(dir);
     let state = inputs;
     const steps: Step[] = [];

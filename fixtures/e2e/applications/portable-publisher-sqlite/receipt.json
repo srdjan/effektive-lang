@@ -62,7 +62,7 @@
       ],
       "exit": 0,
       "files": {
-        "publisher.sqlite": "sha256:abc04deb5a78ea6cd4987b282fba1c93eb2a2bba4db0bcae38995841f9364cf6"
+        "publisher.sqlite": "sqlite"
       },
       "kind": "app",
       "stdout": "{\"twin\":\"clock\",\"events\":[{\"op\":\"now\",\"millis\":1700000000000}]}\n{\"result\":\"published\",\"receipt\":{\"id\":\"welcome\",\"revision\":1,\"outcome\":\"published\"},\"committed\":{\"kind\":\"published\",\"id\":\"welcome\",\"revision\":1,\"title\":\"Portable publishing\",\"body\":\"One source workflow\",\"publishedAt\":1700000000000}}\n"

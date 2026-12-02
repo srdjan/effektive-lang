@@ -7,8 +7,7 @@
 // stopped and reaped, so that no process outlives a test.
 
 import { fromFileUrl } from "@std/path";
-import { type FileHashes, type Project, subprocessEnvironment } from "./e2e.ts";
-import { terminateProcess } from "./lsp_client.ts";
+import { type FileHashes, type Project, startProcess } from "./e2e.ts";
 
 const REPOSITORY = fromFileUrl(new URL("../../", import.meta.url));
 // A hang guard, not a performance claim.
@@ -37,7 +36,9 @@ export function startWatch(
   argv: readonly string[],
   deadlineMs: number = DEFAULT_DEADLINE_MS,
 ): Watch {
-  const child = new Deno.Command(Deno.execPath(), {
+  let errText = "";
+  let outText = "";
+  const running = startProcess({
     args: [
       "run",
       "--quiet",
@@ -50,43 +51,16 @@ export function startWatch(
       ...argv,
     ],
     cwd: project.root,
-    env: subprocessEnvironment(),
-    stdout: "piped",
-    stderr: "piped",
-  }).spawn();
-  const abort = new AbortController();
-  const decoder = new TextDecoder();
-  let errText = "";
-  let outText = "";
-  const reading = child.stderr.pipeTo(
-    new WritableStream({
-      write(chunk) {
-        errText += decoder.decode(chunk, { stream: true });
-      },
-    }),
-    { signal: abort.signal },
-  ).catch(() => undefined);
-  const draining = child.stdout.pipeTo(
-    new WritableStream({
-      write(chunk) {
-        outText += decoder.decode(chunk, { stream: true });
-      },
-    }),
-    { signal: abort.signal },
-  ).catch(() => undefined);
+  }, (text) => {
+    outText += text;
+  }, (text) => {
+    errText += text;
+  });
   // The complete lines read so far, and how many the scenario consumed.
   const completeLines = (): string[] => errText.split("\n").slice(0, -1);
   let consumed = 0;
-  let stopped = false;
 
-  const stop = async (): Promise<void> => {
-    if (stopped) return;
-    stopped = true;
-    await terminateProcess(child);
-    abort.abort();
-    await Promise.all([reading, draining]);
-  };
-
+  const stop = running.stop;
   return {
     async waitFor(pattern) {
       const limit = Date.now() + deadlineMs;
