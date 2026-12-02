@@ -6,13 +6,16 @@
 import { assert, assertEquals } from "@std/assert";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
 import {
+  hoverText,
   replaceSource,
   visibleText,
   withPlayground,
 } from "../support/e2e_browser.ts";
 
-const GOOD_SOURCE =
-  "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const log = (message: Message): void with Console =>\n  Console.print(message)\n";
+// The fixed source renames the export `log` to `note`, so its output differs
+// from the output of the original example.
+const FIXED_SOURCE =
+  "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console =>\n  Console.print(message)\n";
 
 Deno.test("playground shows a diagnostic for a bad edit and recovers when the edit is fixed", async () => {
   const receipt = await runScenario(
@@ -58,7 +61,7 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           )}`,
         });
 
-        await replaceSource(page, GOOD_SOURCE);
+        await replaceSource(page, FIXED_SOURCE);
         await page.locator("#problems-region").waitFor({ state: "hidden" });
         await page.locator("#stale-banner").waitFor({ state: "hidden" });
         const recovered = await visibleText(page, "#output-pane .cm-content");
@@ -68,19 +71,23 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           text: recovered,
         });
 
-        await page.locator('#source-pane span:text-is("log")').first().hover();
+        await hoverText(page, "#source-pane .cm-content", "note");
         const tooltip = page.locator(".cm-tooltip .pg-hover");
         await tooltip.waitFor({ state: "visible" });
         project.record({
           kind: "browser",
-          action: "hover the name log in the source",
+          action: "hover the name note in the source",
           text: await tooltip.innerText(),
         });
         assert(
           recovered.split("\n").includes(
-            "export class Console extends Context.Service<Console, {",
+            "export const note = (message: Message): Effect.Effect<",
           ),
           recovered,
+        );
+        assertEquals(
+          await tooltip.innerText(),
+          "Contract\nnote(message: Message): void fails ConsoleUnavailable with Console.print\nBackend type\n(message: Message): Effect.Effect<void, ConsoleUnavailable, Console>",
         );
       });
     },

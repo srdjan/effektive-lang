@@ -114,3 +114,43 @@ export async function replaceSource(page: Page, text: string): Promise<void> {
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.insertText(text);
 }
+
+// Runs in the page, which the Deno type check cannot see, so it is a string.
+function textCenter(selector: string, wanted: string): string {
+  return `(() => {
+    const root = document.querySelector(${JSON.stringify(selector)});
+    const wanted = ${JSON.stringify(wanted)};
+    if (root === null) return null;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = (node.textContent ?? "").indexOf(wanted);
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + wanted.length);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }
+    return null;
+  })()`;
+}
+
+/**
+ * Moves the mouse over the first occurrence of `text` inside `selector`, as a
+ * user does. The text may be a bare text node that no element wraps, so the
+ * position comes from a text range.
+ */
+export async function hoverText(
+  page: Page,
+  selector: string,
+  text: string,
+): Promise<void> {
+  const box: unknown = await page.evaluate(textCenter(selector, text));
+  if (
+    typeof box !== "object" || box === null || !("x" in box) ||
+    !("y" in box) || typeof box.x !== "number" || typeof box.y !== "number"
+  ) {
+    throw new Error(`no text "${text}" inside ${selector}`);
+  }
+  await page.mouse.move(box.x, box.y);
+}
