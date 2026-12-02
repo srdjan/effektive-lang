@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The documents define the promise of each replayability modifier. `readonly` promises that a call has no observable effect. `idempotent` promises law R: a call that fails with an error that `retry` repeats, followed by a successful call with equal arguments, has the effect of one successful call. It does not promise that two successful calls have the effect of one call. Before, the documents named the modifiers only through retry safety.
 - An `architecture` rule in `effektive.json` accepts `writtenContracts: true`. Each exported function in a matching module must write its `fails` clause, and its `with` clause in a module with service headers. A missing clause gives `requirement-contract/004` with the inferred clause, as in `` `f` has no `fails` clause, which the `architecture` rule for `core` requires: write `fails Bad` ``. A written clause stays the checked bound, so a body change that adds a failure gives `failure-contract/001`.
 
 ## 0.18.1 - 2026-11-29

@@ -234,9 +234,10 @@ trace.
    the case.
 4. `readonly` law: `observe` gives equal values before and after one call, for
    success and for failure.
-5. `idempotent` law: the law that decision VBD5 selects. Option B of VBD5 needs
-   the fault hook. The service workflow driver already has phase hooks
-   (`options.execute`) of this kind.
+5. `idempotent` law (law R of VBD5): a call that fails through the fault hook,
+   followed by a successful call with equal arguments, gives the same `observe`
+   value as one successful call on a fresh Layer. The service workflow driver
+   already has phase hooks (`options.execute`) of this kind.
 6. Equal results of two calls is a separate `deterministic` property. It is not
    part of the `idempotent` law.
 7. Equality uses Effect `Equal` on the observed data. A fixed seed and a fixed
@@ -404,6 +405,13 @@ law. Recommendation: B. `retry` repeats only after a failure, and both gate
 applications rely on that law. Cost: the name `idempotent` then promises less
 than its usual meaning, and the documents and the website must say so.
 
+Correction, 2026-12-02: law B is too narrow. An idempotency-key adapter, such
+as the website example `idempotent charge(key: ChargeKey, amount)`, can fail
+after its effect when a reply is lost. A retry with the same key is still safe.
+The user then selected law R: a call that fails with a retried error, followed
+by a successful call with equal arguments, has the effect of one successful
+call. Rollback adapters and key-based adapters both satisfy law R.
+
 VBD6 (order). Options: (A) VB4, VB3, VB9, VB1, then VB2; (B) VB1 first.
 Recommendation: A. The first three items need only VBD1. VB1 and VB2 wait for
 VBD2, and VB2 also waits for VBD4 and VBD5.
@@ -420,7 +428,7 @@ reviews each diff and runs `deno task check` before each commit.
 | VB3 | Opus | `fixtures/applications/service-workflow/runtime_test.ts` | Both literal cases pass with recorded results | 20 |
 | VB9 | Opus | `docs/testing.md` | `deno task check` passes | 10 |
 | VB1 (design C) | Sonnet | `src/core/project_config.ts`, `src/core/service_bounds.ts`, `tests/axiomatic_architecture_test.ts`, documents | VB1 design C checks 1 to 5 | 40 |
-| VB8 | Opus | `docs/language-rules.md`, `CONCEPTS.md`, `../effektive/public/effektive-spec.html`, `../effektive/public/index.html` | The documents state law B of VBD5 | 20 |
+| VB8 | Opus | `docs/language-rules.md`, `CONCEPTS.md`, `../effektive/public/effektive-spec.html`, `../effektive/public/index.html` | The documents state law R of VBD5 | 20 |
 | VB2 | Sonnet | Test support module, two gate fixtures' tests, `docs/testing.md` | VB2 checks 1 to 5 | 60 |
 
 ## Review record

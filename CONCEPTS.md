@@ -223,6 +223,7 @@ An unresolved origin retains the requirements of the checked expression type.
 
 An optional contextual `readonly` or `idempotent` modifier on a `service` method declaration.
 Unannotated methods default to non-idempotent writes; `retry` and replayable `layer` method implementations reject incompatible operations (`requirement-contract/003`).
+`readonly` promises that a call has no observable effect. `idempotent` promises law R: a failed call that `retry` repeats, followed by a successful call with equal arguments, has the effect of one successful call.
 
 ### Architecture rule
 

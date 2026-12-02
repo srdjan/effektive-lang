@@ -50,7 +50,7 @@ Change accepted 2026-11-10: a core data operation can be selected without an app
 
 Exception, accepted 2026-10-27: Effektive hides the verbosity of Effect. Expose an Effect feature in source only when it carries user intent that the compiler cannot infer. Use every other Effect feature inside the transpiler only. Prefer to extend an existing source form over adding a builtin name. The candidate list is in [docs/status.md](docs/status.md#effect-4-features-to-surface-in-source).
 
-Change accepted 2026-12-02: verification tooling for contract drift and replayability can be selected without an application blocker. The [vibestack study](docs/plans/2026-12-02-vibestack-study.md) names these items (VB1 and VB2) and the decisions VBD1 to VBD6. Under VBD5, a method marked `idempotent` promises that a call that fails with a retried error leaves no observable effect.
+Change accepted 2026-12-02: verification tooling for contract drift and replayability can be selected without an application blocker. The [vibestack study](docs/plans/2026-12-02-vibestack-study.md) names these items (VB1 and VB2) and the decisions VBD1 to VBD6. Under VBD5 (law R), a method marked `idempotent` promises that a call that fails with a retried error, followed by a successful call with equal arguments, has the effect of one successful call.
 
 The website and canonical spec are in the sibling repository `../effektive/public/`.
 When a change affects source forms or project status, keep the website specification and its examples current.
