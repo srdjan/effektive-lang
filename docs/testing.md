@@ -84,6 +84,8 @@ aliases, internal directory links, and dangling links.
 
 A property test generates its inputs from a literal table of seeds, with `makeRandom` from `scripts/lib.ts`. It asserts literal counts of each outcome, so it cannot pass with no effective input. A failure message prints the seed and the step.
 
+A change of a generator can change the input that a seed produces, so a seed alone does not keep a found failure. When a property test finds a failing input, the commit that fixes the defect adds that input as a literal case to a fast test.
+
 | File | What it proves | What it can miss |
 | --- | --- | --- |
 | `tests/incremental_property_test.ts` | Eight seeds each compare 23 incremental revisions with fresh compilation and the older driver. Delayed queries preserve recorded results. | Each generated project has one feature module. Edits cover import policies and compatible host declarations, but exclude arbitrary configuration changes. |
