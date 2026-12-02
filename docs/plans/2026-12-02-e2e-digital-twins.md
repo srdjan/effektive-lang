@@ -1,6 +1,6 @@
 # Headless end-to-end scenarios with digital twins
 
-Status: ET1 (harness and pilot) and ET0 (rules) are complete. ETV1 (pilot review) runs next. The ID prefix is `ET` for units,
+Status: ET1 (harness and pilot), ET0 (rules), and ETV1 (pilot review) are complete. ET1b (harness hardening) runs next. The ID prefix is `ET` for units,
 `ETD` for decisions, and `ETR` for review findings.
 
 ## Purpose
@@ -114,6 +114,7 @@ unit. Fable and codex astra validate the scenarios at the two review points.
 | ET1 harness and pilot | Sonnet | `tests/support/e2e.ts`, `tests/e2e/cli_slow_test.ts`, `fixtures/e2e/cli/duplicate-field-host/`, `deno.json` (task `e2e:update`) | See [ET1](#et1-harness-and-pilot) | 40 |
 | ET0 rules | Opus | `AGENTS.md`, `docs/testing.md`, `docs/development.md` | `deno task check` passes | 15 |
 | ETV1 pilot review | Fable and codex astra | Read only | Findings listed as ETR rows with dispositions | 30 each |
+| ET1b harness hardening | Sonnet | `tests/support/e2e.ts`, `tests/e2e/`, `scripts/test_slow.ts`, `tests/fixture_fmt_slow_test.ts`, the pilot receipt | Each ETR row marked ET1b, with its probe result | 50 |
 | ET2 command-line scenarios | Sonnet | `tests/e2e/cli_slow_test.ts`, `fixtures/e2e/cli/` | See [ET2](#et2-command-line-scenarios) | 40 |
 | ET3 language server scenarios | Sonnet | `tests/e2e/lsp_slow_test.ts`, `fixtures/e2e/lsp/` | See [ET3](#et3-language-server-scenarios) | 40 |
 | ET4 playground scenarios | Sonnet | `tests/e2e/playground_browser_test.ts`, `fixtures/e2e/playground/`, `deno.json` | See [ET4](#et4-playground-scenarios) | 60 |
@@ -121,7 +122,7 @@ unit. Fable and codex astra validate the scenarios at the two review points.
 | ETV2 full review | Fable and codex astra | Read only | Findings listed as ETR rows with dispositions | 40 each |
 | ET6 measurement | Sonnet | This plan, measurement section only | See [ET6](#et6-measurement) | 40 |
 
-The order is ET1, ET0, ETV1, then ET2 to ET5 in parallel, then ETV2, then ET6.
+The order is ET1, ET0, ETV1, ET1b, then ET2 to ET5 in parallel, then ETV2, then ET6.
 ET2 to ET5 share `deno.json` and `docs/testing.md`. The orchestrator makes
 those edits.
 
@@ -283,4 +284,23 @@ it until the user approves it. It replaces the current `<testing>` section.
 
 ## Review record
 
-No review has run yet.
+ETV1 reviewed commit `ed771e07`. Fable gave the `F` rows and codex astra gave
+the `A` rows. Neither review found a blocker. Both reviews confirmed that a
+fault that removes `declaration/010` or its note makes the pilot fail.
+
+| ID | Finding | Disposition |
+| --- | --- | --- |
+| ETR-F1, ETR-A6 | `deno task test:slow -- --update` makes the gate write receipts | ET1b: `scripts/test_slow.ts` rejects `--update` with exit 2 |
+| ETR-A1, ETR-F8 | Replacing the temporary path with `.` turned malformed output such as `host<tmp>effi` back into `host.effi` | ET1b: replace each root with the token `<root>`, longest first |
+| ETR-A2 | `path in after` finds `Object.prototype` names, so the deletion of a file named `toString` is lost | ET1b: use own-key lookups |
+| ETR-A3, ETR-F7 | The copy builds paths as URLs (`input#part` gets the bytes of `input`), follows links, and skips `.effektive` | ET1b: a path-based copy that rejects links in inputs, skips only `receipt.json`, and records a step-created link as `link:<target>` |
+| ETR-A4 | A relative `DENO_COVERAGE_DIR` writes coverage files into the project and the receipt | ET1b: pass the absolute form to the child. `deno task coverage` already passes an absolute path |
+| ETR-A5, ETR-F9 | A hung subprocess hangs the gate | ET1b: each process step has a deadline, and the harness stops and reaps the child |
+| ETR-F5 | Without `--quiet`, Deno download lines can enter `stderr` | ET1b: add `--quiet` |
+| ETR-F2, ETR-F9 | An edit between steps is in no receipt field. The step type fits only the command-line tool | ET1b: tagged steps (`cli`, `edit`, and a generic observed step), and each step compares with the state after the previous step |
+| ETR-F3, ETR-A7 | Valid projects must be copied into `fixtures/e2e/` and then leave the format census | ET1b: a scenario can name a source project under `fixtures/`. The census skips only a literal list of invalid scenario projects |
+| ETR-F6 | A receipt with no scenario stays committed and unchecked | ET1b: a census test of `fixtures/e2e/` |
+| ETR-F9 | Twin logs are fixed to `{}` | ET1b: a scenario records twin logs as ordered event arrays |
+| ETR-F4 | New empty directories, mode changes, and writes outside the project are not in the receipt | Limit. The command-line tool writes only files inside the project |
+| ETR-F4 | The order of stdout lines relative to stderr lines is not in the receipt | Limit |
+| ETR-A4 | Linux was not tested | Limit |
