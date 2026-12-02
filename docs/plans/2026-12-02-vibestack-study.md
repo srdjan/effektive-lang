@@ -1,8 +1,9 @@
 # Vibestack study: features for Effektive
 
-Status: specification, revised after two reviews. No implementation is
-authorized. This document changes no code. The ID prefix is `VB` for
-candidates, `VBD` for decisions, and `VBR` for review findings.
+Status: specification, revised after two reviews. On 2026-12-02 the user
+accepted decisions VBD1 to VBD6 as recommended. The units run in the order of
+VBD6. The ID prefix is `VB` for candidates, `VBD` for decisions, and `VBR` for
+review findings.
 
 ## Purpose
 
@@ -409,16 +410,18 @@ VBD2, and VB2 also waits for VBD4 and VBD5.
 
 ## Implementation units (after approval)
 
-Each unit runs on Sonnet in its own dispatch. Opus reviews each diff and runs
-`deno task check`.
+Sonnet runs VB4, VB1, and VB2, each in its own dispatch. Opus does the
+one-file units VB3 and VB9 and the documentation unit VB8 directly. Opus
+reviews each diff and runs `deno task check` before each commit.
 
-| Unit | Files (probable) | Acceptance check | Turn budget |
-| --- | --- | --- | --- |
-| VB4 | `docs/language-rules.md`, one new fast test | VB4 checks | 30 |
-| VB3 | `fixtures/applications/service-workflow/runtime_test.ts` | Both literal cases pass with recorded results | 20 |
-| VB9 | `docs/testing.md` | `deno task check` passes | 10 |
-| VB1 (design C) | `src/core/project_config.ts`, `src/core/service_bounds.ts`, `tests/axiomatic_architecture_test.ts`, documents | VB1 design C checks 1 to 5 | 40 |
-| VB2 | Testing module, `deno.json`, two gate fixtures' tests, `docs/testing.md` | VB2 checks 1 to 5 | 60 |
+| Unit | Model | Files (probable) | Acceptance check | Turn budget |
+| --- | --- | --- | --- | --- |
+| VB4 | Sonnet | `docs/language-rules.md`, `tests/diagnostics_test.ts` | VB4 checks | 40 |
+| VB3 | Opus | `fixtures/applications/service-workflow/runtime_test.ts` | Both literal cases pass with recorded results | 20 |
+| VB9 | Opus | `docs/testing.md` | `deno task check` passes | 10 |
+| VB1 (design C) | Sonnet | `src/core/project_config.ts`, `src/core/service_bounds.ts`, `tests/axiomatic_architecture_test.ts`, documents | VB1 design C checks 1 to 5 | 40 |
+| VB8 | Opus | `docs/language-rules.md`, `CONCEPTS.md`, `../effektive/public/effektive-spec.html`, `../effektive/public/index.html` | The documents state law B of VBD5 | 20 |
+| VB2 | Sonnet | Test support module, two gate fixtures' tests, `docs/testing.md` | VB2 checks 1 to 5 | 60 |
 
 ## Review record
 
