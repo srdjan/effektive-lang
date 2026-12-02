@@ -1,0 +1,86 @@
+// End-to-end scenarios of the language server. Each test starts the real server
+// over stdio in a copy of a project, drives it with the editor-client twin of
+// tests/support/e2e_lsp.ts, and compares the receipt with the committed
+// receipt.json in fixtures/e2e/lsp/<name>/. `deno task e2e:update` rewrites the
+// receipts.
+
+import { assertEquals } from "@std/assert";
+import { assertReceipt, runScenario } from "../support/e2e.ts";
+import { withEditor } from "../support/e2e_lsp.ts";
+
+const ERROR_TEXT =
+  'type Int = int\ntype Text = string\n\nexport const answer = (): Int => "x"\n';
+const FIXED_TEXT =
+  "type Int = int\ntype Text = string\n\nexport const answer = (): Int => 42\n";
+
+Deno.test("the editor sees an error in an open document and sees it clear after the fix", async () => {
+  const receipt = await runScenario(
+    { surface: "lsp", name: "diagnostics-then-fix" },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        const broken = await editor.open("main.eff", ERROR_TEXT, 1);
+        assertEquals(
+          (broken as { diagnostics: { code: string; message: string }[] })
+            .diagnostics.map(({ code, message }) => ({ code, message })),
+          [{
+            code: "type-mismatch/003",
+            message: "the function body has type string, but Int is expected",
+          }],
+        );
+        const fixed = await editor.change("main.eff", FIXED_TEXT, 2);
+        assertEquals(
+          (fixed as { diagnostics: unknown[] }).diagnostics,
+          [],
+        );
+      }),
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("the editor sees the type of a name on hover", async () => {
+  const receipt = await runScenario(
+    { surface: "lsp", name: "hover-shows-type" },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        await editor.open("main.eff", FIXED_TEXT, 1);
+        const hover = await editor.hover("main.eff", {
+          line: 3,
+          character: 14,
+        });
+        assertEquals(
+          (hover as { contents: { value: string } }).contents.value,
+          "```effektive\nanswer(): Int\n```\n\n```typescript\n(): Int\n```",
+        );
+      }),
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("the editor jumps from a use of a type name to its declaration", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "lsp",
+      name: "definition-finds-type",
+      source: "e2e/lsp/hover-shows-type",
+    },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        await editor.open("main.eff", FIXED_TEXT, 1);
+        const definition = await editor.definition("main.eff", {
+          line: 3,
+          character: 27,
+        });
+        assertEquals(definition, {
+          uri: editor.uri("main.eff"),
+          range: {
+            start: { line: 0, character: 5 },
+            end: { line: 0, character: 8 },
+          },
+        });
+      }),
+  );
+  assertReceipt(receipt);
+});

@@ -1,0 +1,6 @@
+type Int = int
+type Text = string
+
+export const answer = (): Int => 42
+
+export const greeting = (name: Text): Text => name
