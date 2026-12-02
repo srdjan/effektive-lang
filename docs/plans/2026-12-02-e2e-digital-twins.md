@@ -1,6 +1,6 @@
 # Headless end-to-end scenarios with digital twins
 
-Status: ET1 (harness and pilot), ET0 (rules), ETV1 (pilot review), and ET1b (harness hardening) are complete. ET2 to ET5 run next. The ID prefix is `ET` for units,
+Status: ET0 to ET5, ETV1, and ETV2 are complete. The ETV2 fixes (ETF1 to ETF6) run next, then ET6. The ID prefix is `ET` for units,
 `ETD` for decisions, and `ETR` for review findings.
 
 ## Purpose
@@ -122,6 +122,18 @@ unit. Fable and codex astra validate the scenarios at the two review points.
 | ET5b application twins | Sonnet | `portable-publisher`, `stream-processor`, and `order-lifecycle`: the same file pattern | See [ET5](#et5-application-twins) | 70 |
 | ETV2 full review | Fable and codex astra | Read only | Findings listed as ETR rows with dispositions | 40 each |
 | ET6 measurement | Sonnet | This plan, measurement section only | See [ET6](#et6-measurement) | 40 |
+
+ETV2 fix units, with Sonnet as the executor. ETF1 runs first, because the others
+use its helpers. ETF2 to ETF6 then run in parallel.
+
+| Unit | Scope | Turn budget |
+| --- | --- | --- |
+| ETF1 | Harness: one deadline over exit and drains, encoded URI roots, shared spawn and drain, one application runner, the SQLite marker | 45 |
+| ETF2 | Command-line: target-check rejection, watch files and signal stop, `withWatch` | 40 |
+| ETF3 | Language server: `LspClient` as the transport with a recording hook, envelopes, stderr, literal severity and URI | 45 |
+| ETF4 | Playground: recovery to a different output, literal hover | 35 |
+| ETF5 | `service-workflow` and `scheduled-worker`: fault position, job table, canonical conformance logs, catalog method and path, the wrapper, readonly law, retry exhaustion | 70 |
+| ETF6 | `portable-publisher`, `stream-processor`, `order-lifecycle`: literal values, canonical conformance logs, `failPull` 0, no `??` in tests | 50 |
 
 The order is ET1, ET0, ETV1, ET1b, then ET2 to ET5 in parallel, then ETV2, then ET6.
 ET2 to ET5 share `deno.json` and `docs/testing.md`. The orchestrator makes
@@ -305,3 +317,30 @@ fault that removes `declaration/010` or its note makes the pilot fail.
 | ETR-F4 | New empty directories, mode changes, and writes outside the project are not in the receipt | Limit. The command-line tool writes only files inside the project |
 | ETR-F4 | The order of stdout lines relative to stderr lines is not in the receipt | Limit |
 | ETR-A4 | Linux was not tested | Limit |
+
+ETV2 reviewed commit `877ec07f` with all scenarios of ET2 to ET5. Fable gave
+the `F2` rows and codex astra gave the `A2` rows. Neither review found a
+blocker. The codex astra sandbox denied loopback networking and Chromium, so
+codex astra reviewed those parts by reading the code. Fable ran them.
+
+| ID | Finding | Disposition |
+| --- | --- | --- |
+| ETR-F2-4, ETR-A2-1 | A `build --tsc` that skips the strict target check passes every scenario | ETF2: a scenario whose host module fails the target check |
+| ETR-F2-3, ETR-A2-4 | The playground fix restores the original source, so a frozen output pane passes. The hover has no literal claim | ETF4: recover to a different output, and assert the hover text |
+| ETR-F2-1, ETR-F2-2, ETR-A2-5 | The law R faults happen before the effect. The job twin has no job table | ETF5: fault plans with a position before or after the effect, and a job table in the twin. A failed law case is marked `ignore: true` until the user decides it, as `docs/testing.md` states |
+| ETR-F2-1 | A commit that takes effect and then fails gives a permanent `StoreFailure` with the order stored | ETF5 asserts the current behavior literally. ETD5 asks the user whether the adapter must change |
+| ETR-F2-5, ETR-A2-6 | Conformance compares results only. The store logs use two forms, and the catalog twin logs every method as `GET` | ETF5 and ETF6: canonical logs, asserted equal and against one literal. The catalog twin records the real method and path |
+| ETR-F2-6, ETR-A2-3 | A receipt refresh can hide a wrong order state, tracking code, diagnostic severity, or stored draft | ETF3, ETF6: complete literal values |
+| ETR-A2-2, ETR-F2-13 | The language server twin drops the `jsonrpc` field and ignores stderr | ETF3: validate and record each envelope, and assert empty stderr |
+| ETR-A2-7 | `{"failPull":0}` makes the stream twin hang | ETF6 |
+| ETR-A2-8 | A descendant that keeps stdout open defeats the deadline | ETF1: one deadline covers the exit and the stream drains |
+| ETR-A2-9 | A temporary path with spaces gives encoded URIs that escape the root replacement | ETF1: replace the encoded URI form of each root too |
+| ETR-A2-10, ETR-F2-11 | `editor.uri` computes an expected value | ETF3: the literal `file://<root>/main.eff` |
+| ETR-F2-11 | `??` and `try` in test bodies | ETF2, ETF6: move them into helpers |
+| ETR-F2-7 | The first watch build is in no `files` field, and the stop on a signal is not observed | ETF2 |
+| ETR-F2-8 | The SQL wrapper leaves three connection methods unwrapped | ETF5 |
+| ETR-F2-9 | SQLite file bytes enter two receipts | ETF6: a fixed marker for the file and a literal of the stored rows |
+| ETR-F2-12, ETR-A2-12 | Duplicate helpers: two application runners, three drain copies, two spawn forms, five deadline races, and a second LSP transport | ETF1 |
+| ETR-A2-10 | The census matches text, so a commented-out test still counts | Limit |
+| ETR-F2-10 | The playground server prints its URL before it binds, uses port 8790, and builds into `playground/dist` | Limit. Run `test:browser` alone |
+| ETR-F2-Q6, ETR-A2-11 | Gaps: a dependent-module diagnostic, a hover on an unsaved buffer, a tab switch that keeps an edit, retry exhaustion | Retry exhaustion and the readonly law of `Catalog.price` go to ETF5. The other gaps stay open for ET6 |
