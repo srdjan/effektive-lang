@@ -1,0 +1,7 @@
+const id = (x: Int): Int => x
+
+const later = (): Int => id(1, 2)
+
+const earlier = (): Int => id()
+
+type Int = int

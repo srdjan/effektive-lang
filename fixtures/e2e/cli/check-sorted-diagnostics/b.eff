@@ -1,0 +1,5 @@
+const id = (x: Int): Int => x
+
+const bad = (): Int => id(1, 2)
+
+type Int = int

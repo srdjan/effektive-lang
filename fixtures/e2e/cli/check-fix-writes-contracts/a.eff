@@ -1,0 +1,6 @@
+export type Id = string
+export error Missing = { id: Id }
+export service Store {
+  find(id: Id): Id fails Missing
+}
+export const load = (id: Id): Id => Store.find(id)

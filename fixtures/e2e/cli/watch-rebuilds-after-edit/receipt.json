@@ -1,0 +1,40 @@
+{
+  "inputs": {
+    ".gitignore": "sha256:3d1d03ed16545f27bb8cacd7b34197986f974a92485e63419de60e863c0c24d9",
+    "README.md": "sha256:83dc7f21f23e7d20c72c2ce9b01d2666603605e21726f51d520e76b604e8ef42",
+    "contracts.eff": "sha256:157912150b76dcb20de61c09eb83ddf7755e57d2fd604ca510d0bd8a560358cb",
+    "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:26192dd57a627a5a728da48f7d9b12d8197853345557597390dd289adc15c085",
+    "orders.eff": "sha256:d1a471340950bbfde03a7b2245920177ce18438e43066f5144a170ec3e194893",
+    "runtime_test.ts": "sha256:114d94563785412374be6e88fe5511cc64323c4a81255d80d42e965f824f4781"
+  },
+  "scenario": "cli/watch-rebuilds-after-edit",
+  "steps": [
+    {
+      "kind": "edit",
+      "path": "orders.eff",
+      "sha256": "sha256:1f17a1206d222812e0e82eec5a97abc35262f429993657aa701124538f722150"
+    },
+    {
+      "argv": [
+        "watch",
+        "."
+      ],
+      "events": [
+        "rechecked: contracts, orders",
+        "2 modules, 0 diagnostics, wrote 4 files",
+        "watching .",
+        "rechecked: orders",
+        "2 modules, 0 diagnostics, wrote 2 files"
+      ],
+      "files": {
+        "orders.ts": "sha256:4794f766ae127da025e72c577ce11a7e69398b6f49d3f9f2f54655d2d4b377e2",
+        "orders.ts.map": "sha256:403fe997a05e38288535d80611e3d681888aebe6895b9b0662563a603ecb6410"
+      },
+      "kind": "watch",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

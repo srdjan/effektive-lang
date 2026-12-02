@@ -11,7 +11,12 @@ import { emitFiles, listFixtures, projectFiles } from "./helpers.ts";
 import { deno } from "./process_helpers.ts";
 import { withTemporary } from "./emit_slow_helpers.ts";
 
-const INVALID_SCENARIOS = new Set(["e2e/cli/duplicate-field-host"]);
+const INVALID_SCENARIOS = new Set([
+  "e2e/cli/duplicate-field-host",
+  "e2e/cli/check-sorted-diagnostics",
+  "e2e/cli/check-fix-writes-contracts",
+  "e2e/cli/config-error-exit-2",
+]);
 
 function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {
   const projects = new Map<string, Record<string, string>>();

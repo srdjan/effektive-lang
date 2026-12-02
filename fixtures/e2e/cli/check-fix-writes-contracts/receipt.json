@@ -1,0 +1,35 @@
+{
+  "inputs": {
+    "a.eff": "sha256:d5485fd17284c159ac62b51dbda04adfa5ec7568b9b3c9309825552f5a325024",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+  },
+  "scenario": "cli/check-fix-writes-contracts",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "a.eff": "sha256:dbf9d1c4f9c40193cbdb69811d36eae78315536a825f28a8831a0205854d8d7e"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, fixed 1 function in 1 file\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

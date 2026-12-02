@@ -4,6 +4,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
+import { startWatch } from "../support/e2e_cli.ts";
 
 Deno.test("cli check reports a repeated field in a host interface type", async () => {
   const receipt = await runScenario(
@@ -17,6 +18,124 @@ Deno.test("cli check reports a repeated field in a host interface type", async (
         ),
         step.stdout,
       );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check accepts the order lifecycle application", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "cli",
+      name: "check-clean-application",
+      source: "applications/order-lifecycle",
+    },
+    async (project) => {
+      const step = await project.cli(["check", "."]);
+      assertEquals(step.exit, 0);
+      assertEquals(step.stdout, "");
+      assertEquals(step.stderr, "2 modules, 0 diagnostics\n");
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check lists the diagnostics of every module in path and line order", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "check-sorted-diagnostics" },
+    async (project) => {
+      const step = await project.cli(["check", "."]);
+      assertEquals(step.exit, 1);
+      assertEquals(
+        step.stdout,
+        "a.eff:3:26: error type-mismatch/004: the function takes 1 argument, but 2 are given\n" +
+          "a.eff:5:28: error type-mismatch/004: the function takes 1 argument, but 0 are given\n" +
+          "b.eff:3:24: error type-mismatch/004: the function takes 1 argument, but 2 are given\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check --fix writes the missing contract and a second check accepts it", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "check-fix-writes-contracts" },
+    async (project) => {
+      const fix = await project.cli(["check", "--fix", "."]);
+      assertEquals(fix.exit, 0);
+      assert(
+        Deno.readTextFileSync(`${project.root}/a.eff`).split("\n").includes(
+          "export const load = (id: Id): Id with Store => Store.find(id)",
+        ),
+      );
+      const again = await project.cli(["check", "."]);
+      assertEquals(again.exit, 0);
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli build --tsc writes a TypeScript file for each module of the application", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "cli",
+      name: "build-tsc-application",
+      source: "applications/order-lifecycle",
+    },
+    async (project) => {
+      const step = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(step.exit, 0);
+      assertEquals(Object.keys(step.files).includes("orders.ts"), true);
+      assertEquals(Object.keys(step.files).includes("contracts.ts"), true);
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check exits 2 and names an effektive.json that is not an object", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "config-error-exit-2" },
+    async (project) => {
+      const step = await project.cli(["check", "."]);
+      assertEquals(step.exit, 2);
+      assertEquals(
+        step.stderr,
+        "effektive: effektive.json is not a valid project file: the top level must be an object\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli watch rebuilds the application after a source edit", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "cli",
+      name: "watch-rebuilds-after-edit",
+      source: "applications/order-lifecycle",
+    },
+    async (project) => {
+      const watch = startWatch(project, ["watch", "."]);
+      try {
+        assertEquals(
+          await watch.waitFor(/^\d+ modules?, /),
+          "2 modules, 0 diagnostics, wrote 4 files",
+        );
+        await watch.waitFor(/^watching /);
+        await project.edit(
+          "orders.eff",
+          Deno.readTextFileSync(`${project.root}/orders.eff`) +
+            "\nexport const stateAgain = (order: Order): StateName =>\n  stateOf(order)\n",
+        );
+        assertEquals(
+          await watch.waitFor(/^\d+ modules?, /),
+          "2 modules, 0 diagnostics, wrote 2 files",
+        );
+      } catch (cause) {
+        await watch.abort();
+        throw cause;
+      }
+      await watch.finish();
     },
   );
   assertReceipt(receipt);
