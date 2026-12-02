@@ -1,6 +1,6 @@
 # Headless end-to-end scenarios with digital twins
 
-Status: ET0 to ET5, ETV1, and ETV2 are complete. The ETV2 fixes (ETF1 to ETF6) run next, then ET6. The ID prefix is `ET` for units,
+Status: ET0 to ET5, ETV1, ETV2, the fixes ETF1 to ETF6, and the ET6 pilot measurement are complete. Decisions ETD1 (migration), ETD4 (global text), ETD5, and ETD6 wait for the user. The ID prefix is `ET` for units,
 `ETD` for decisions, and `ETR` for review findings.
 
 ## Purpose
@@ -250,6 +250,54 @@ The executor measures and records numbers. It does not estimate.
    killed count, the survivor count, and the wall time of each run.
 
 The user then decides on ETD1 migration with these numbers.
+
+## ET6 results (measured 2026-12-02, Deno 2.9.8, this machine)
+
+The end-to-end suite holds 33 scenarios in `tests/e2e/`: 32 pass and 1 is
+ignored (ETD6). The browser scenario runs apart and passes.
+
+Wall time of `deno test --allow-all tests/e2e/`: 17.24 s, 15.55 s, and
+15.60 s. The minimum is 15.55 s.
+
+Coverage of the end-to-end suite alone, with child processes, of the modules
+that the suite loads:
+
+| Directory | Lines | Branches |
+| --- | --- | --- |
+| `src/cli` | 75.1 % | 73.5 % |
+| `src/core` | 62.7 % | 78.8 % |
+| `src/core/check_builtins` | 42.7 % | 53.3 % |
+| `src/core/emit` | 66.4 % | 84.5 % |
+| `src/host` | 53.0 % | 59.7 % |
+| `src/lsp` | 52.8 % | 61.3 % |
+| Total | 60.9 % | 78.4 % |
+
+A module that no scenario loads is not in the report, so the total is higher
+than the share of all production lines. `src/core/validate/` and
+`playground/src/` are examples. This session did not measure the full suites.
+Their floors are 97 % of lines and 95 % of branches.
+
+Mutation with `--seed 1`, the same sampled mutants for both test sets:
+
+| Module (sites) | Sample | End-to-end killed / survived / time | Fast suite killed / survived / time |
+| --- | --- | --- | --- |
+| `src/cli/build.ts` (7) | all | 7 / 0 / 5 s (`cli_slow_test.ts`) | 7 / 0 / 18 s |
+| `src/lsp/features.ts` (108) | 20 | 3 / 17 / 4 s (`lsp_slow_test.ts`) | 18 / 2 / 64 s |
+| `src/core/type_lower.ts` (160) | 20 | 11 / 9 / 9 s (`cli_slow_test.ts`) | 20 / 0 / 20 s |
+
+A full mutation run and a fresh `deno task coverage` take more than two
+minutes each. They did not run. A sample of 20 mutants is small, so the
+kill rates are estimates for these three modules only.
+
+## Open decisions
+
+ETD5: a `service-workflow` commit that takes effect and then fails gives a
+permanent `StoreFailure`, with the order stored and no retry. The scenario
+`service-workflow-commit-fails-after-effect` asserts this behavior.
+
+ETD6: `scheduled-worker` `open()` is `idempotent`, but an open that creates a
+job and then fails with a retried error leaves a second job. This violates
+law R. The scenario `scheduled-worker-open-fails-after-effect` is ignored.
 
 ## Proposed global testing section
 
