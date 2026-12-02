@@ -71,8 +71,13 @@ export interface Project {
   cli(argv: readonly string[]): Promise<CliStep>;
   edit(path: string, text: string): Promise<void>;
   remove(path: string): Promise<void>;
+  /** Appends a step that another surface observed. */
   record(step: ObservedStep): void;
   twin(name: string, events: readonly unknown[]): void;
+  /** Replaces each temporary root in `text` with `<root>`. */
+  scrub(text: string): string;
+  /** The files that changed since the previous step. The next step compares with the state after this call. */
+  changes(): Promise<FileHashes>;
 }
 
 /**
@@ -323,6 +328,15 @@ export function runScenario(
       },
       twin(twinName, events) {
         twins[twinName] = events;
+      },
+      scrub(text) {
+        return scrub(text, roots);
+      },
+      async changes() {
+        const after = await hashFiles(dir);
+        const changed = changedFiles(state, after);
+        state = after;
+        return changed;
       },
     };
     await drive(project);
