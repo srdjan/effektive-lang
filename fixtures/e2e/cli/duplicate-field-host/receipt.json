@@ -13,6 +13,7 @@
       ],
       "exit": 1,
       "files": {},
+      "kind": "cli",
       "stderr": "2 modules, 2 diagnostics\n",
       "stdout": "host.effi:1:29: error declaration/010: the record type already has a field named `a`\nhost.effi:1:21: note: first declared here\nmain.eff:4:39: error type-mismatch/003: the function body has type Two, but Dup is expected\n"
     }

@@ -1,7 +1,9 @@
 // The emitted fixture projects as a fixed point of `deno fmt`, as design record
-// D12 requires. The census covers each fixture project outside fixtures/errors
-// and fixtures/e2e, and one project of the single-file modules in fixtures/emit.
-// A scenario of fixtures/e2e can hold an invalid project, as fixtures/errors does.
+// D12 requires. The census covers each fixture project outside fixtures/errors,
+// and one project of the single-file modules in fixtures/emit. It skips the
+// invalid scenario projects of fixtures/e2e, listed below. It never counts a
+// receipt.json as a project file. A scenario that names a `source` project has
+// no project of its own in fixtures/e2e.
 
 import { assertEquals } from "@std/assert";
 import { dirname } from "@std/path";
@@ -9,12 +11,16 @@ import { emitFiles, listFixtures, projectFiles } from "./helpers.ts";
 import { deno } from "./process_helpers.ts";
 import { withTemporary } from "./emit_slow_helpers.ts";
 
+const INVALID_SCENARIOS = new Set(["e2e/cli/duplicate-field-host"]);
+
 function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {
   const projects = new Map<string, Record<string, string>>();
   for (const config of listFixtures(".", /^effektive\.json$/)) {
     const root = dirname(config.path.slice("./".length));
-    if (!root.startsWith("errors/") && !root.startsWith("e2e/")) {
-      projects.set(root, projectFiles(root));
+    if (!root.startsWith("errors/") && !INVALID_SCENARIOS.has(root)) {
+      const files = projectFiles(root);
+      delete files["receipt.json"];
+      projects.set(root, files);
     }
   }
   const singles: Record<string, string> = { "effektive.json": "{}" };

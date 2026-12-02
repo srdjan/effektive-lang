@@ -16,6 +16,11 @@
 import { dirname } from "@std/path";
 import { runProcess, withTempDir } from "./lib.ts";
 
+if (Deno.args.includes("--update")) {
+  console.error("receipts update only through deno task e2e:update");
+  Deno.exit(2);
+}
+
 const PACKAGE_DIRS = ["npm", "remote", "dl", "gen/https"];
 
 /** A directory that is missing or does not move is skipped: the cache is optional. */

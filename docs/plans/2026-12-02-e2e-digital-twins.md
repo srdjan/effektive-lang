@@ -1,6 +1,6 @@
 # Headless end-to-end scenarios with digital twins
 
-Status: ET1 (harness and pilot), ET0 (rules), and ETV1 (pilot review) are complete. ET1b (harness hardening) runs next. The ID prefix is `ET` for units,
+Status: ET1 (harness and pilot), ET0 (rules), ETV1 (pilot review), and ET1b (harness hardening) are complete. ET2 to ET5 run next. The ID prefix is `ET` for units,
 `ETD` for decisions, and `ETR` for review findings.
 
 ## Purpose
@@ -117,8 +117,9 @@ unit. Fable and codex astra validate the scenarios at the two review points.
 | ET1b harness hardening | Sonnet | `tests/support/e2e.ts`, `tests/e2e/`, `scripts/test_slow.ts`, `tests/fixture_fmt_slow_test.ts`, the pilot receipt | Each ETR row marked ET1b, with its probe result | 50 |
 | ET2 command-line scenarios | Sonnet | `tests/e2e/cli_slow_test.ts`, `fixtures/e2e/cli/` | See [ET2](#et2-command-line-scenarios) | 40 |
 | ET3 language server scenarios | Sonnet | `tests/e2e/lsp_slow_test.ts`, `fixtures/e2e/lsp/` | See [ET3](#et3-language-server-scenarios) | 40 |
-| ET4 playground scenarios | Sonnet | `tests/e2e/playground_browser_test.ts`, `fixtures/e2e/playground/`, `deno.json` | See [ET4](#et4-playground-scenarios) | 60 |
-| ET5 application twins | Sonnet, one dispatch per application | `fixtures/applications/<app>/twins.ts`, `tests/e2e/applications_slow_test.ts`, `fixtures/e2e/applications/` | See [ET5](#et5-application-twins) | 60 each |
+| ET4 playground scenarios | Sonnet | `tests/e2e/playground_browser.ts`, `fixtures/e2e/playground/`, `deno.json` | See [ET4](#et4-playground-scenarios) | 60 |
+| ET5a application twins | Sonnet | `service-workflow` and `scheduled-worker`: `fixtures/applications/<app>/twins.ts`, `tests/e2e/applications_<app>_slow_test.ts`, `fixtures/e2e/applications/` | See [ET5](#et5-application-twins) | 70 |
+| ET5b application twins | Sonnet | `portable-publisher`, `stream-processor`, and `order-lifecycle`: the same file pattern | See [ET5](#et5-application-twins) | 70 |
 | ETV2 full review | Fable and codex astra | Read only | Findings listed as ETR rows with dispositions | 40 each |
 | ET6 measurement | Sonnet | This plan, measurement section only | See [ET6](#et6-measurement) | 40 |
 
