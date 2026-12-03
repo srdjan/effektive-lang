@@ -36,8 +36,10 @@ Gap item 9 (broader package interoperability) remains deferred.
 Release acceptance covers editor behavior, packaging, performance, and external integration.
 
 - A terser source form can qualify if it keeps source readable and contracts closed.
+  Each export must keep its result type.
 - Expose Effect in source only when the compiler cannot infer the user intent.
   Prefer to extend an existing form before adding a builtin.
+  The [candidate list](#effect-4-features-to-surface-in-source) names the features.
 - Core data operations can qualify. Each selection needs user approval.
   The scope is integer arithmetic, text, arrays, tuples, nullable unions, and unary operators.
 - Contract drift and replayability checks can qualify.

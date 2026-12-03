@@ -578,7 +578,7 @@ The rules for collection literals and the callbacks of `map`, `filter`, and `fol
 ## Diagnostics
 
 The [diagnostic registry](../src/core/diagnostics.ts) owns the codes and their meanings.
-Do not reuse retired codes.
+Do not reuse a retired code. The retired codes are `declaration/008`, `declaration/011`, and `declaration/014`.
 
 ### Diagnostic code census
 

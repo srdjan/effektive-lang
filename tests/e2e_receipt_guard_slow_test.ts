@@ -19,7 +19,9 @@ function runScenario(...args: readonly string[]): Promise<Deno.CommandOutput> {
 
 Deno.test("a scenario checks its receipt with write access denied", async () => {
   const result = await runScenario();
-  assertEquals(result.code, 0, new TextDecoder().decode(result.stdout));
+  const output = new TextDecoder().decode(result.stdout);
+  assertEquals(result.code, 0, output);
+  assertStringIncludes(output, "1 passed | 0 failed");
 });
 
 Deno.test("a direct test command cannot update an end-to-end receipt", async () => {

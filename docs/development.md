@@ -37,9 +37,11 @@ The [package exports](../deno.json) name the public TypeScript entry points.
 
 The [ignore rules](../.gitignore) exclude generated TypeScript under `fixtures/`.
 They make exceptions for hand-written drivers and golden outputs.
-Use `git check-ignore` to confirm the rule that applies to a new fixture.
+A new hand-written `.ts` fixture that no exception covers stays untracked without any message.
+The tests then pass in the working copy and fail under `git archive`.
+Use `git check-ignore` to confirm the rule that applies to a new fixture. Add an exception to `.gitignore`, or force the file with `git add -f`.
 
-The [canonical specification](../../effektive/public/effektive-spec.html) and its examples live in the sibling website.
+The canonical specification (`../effektive/public/effektive-spec.html`) and its examples live in the sibling website repository.
 Update them when a change affects a source form or the project status.
 Check the Effektive examples with the compiler.
 Run the site's strict checks for TypeScript panels.
@@ -138,7 +140,8 @@ The history shows this path for each version. It has no release tag.
 4. Commit with the subject `vX.Y.Z`. The task never commits. Never push: the
    maintainer pushes.
 
-The pre-commit hook in `.githooks/` runs `deno lint` before each commit and stops when lint fails.
+The pre-commit hook in `.githooks/` runs `scripts/check_agent_rules.ts` and `deno lint` before each commit. It stops when either check fails.
+The first check fails for a Deno version other than the pinned one, and for a fast test file in `tests/e2e/`.
 The lint configuration loads `jsr:@srdjan/light-fp-lint@0.8.2` from JSR.
 Each clone activates the hooks once with `git config core.hooksPath .githooks`.
 

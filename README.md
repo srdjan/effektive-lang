@@ -104,7 +104,7 @@ TypeScript.
 | [Language rules](docs/language-rules.md)                               | Learn the implemented syntax and contracts.                                              |
 | [Tool reference](docs/api.md)                                          | Use the command-line tool, editor, and playground.                                       |
 | [Architecture](docs/architecture.md)                                   | Follow the compiler pipeline and independent validation.                                 |
-| [Development guide](docs/development.md)                               | Find tasks, the repository layout, and fixture conventions.                              |
+| [Development guide](docs/development.md)                               | Find the check commands, release steps, and fixture conventions.                         |
 | [Changelog](CHANGELOG.md)                                              | Review changes between versions.                                                         |
 
 The [canonical specification](https://effektive.timok.deno.net/effektive-spec.html)

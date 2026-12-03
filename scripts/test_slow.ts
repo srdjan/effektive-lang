@@ -59,7 +59,8 @@ const code = await withTempDir("effektive-slow-deno-dir-", async (denoDir) => {
       "tests/**/*_slow_test.ts",
       ...Deno.args,
     ],
-    env: { DENO_DIR: denoDir },
+    // The gate compares receipts: a stray update variable cannot rewrite one.
+    env: { DENO_DIR: denoDir, EFFEKTIVE_E2E_UPDATE: "" },
   }).spawn();
   const status = await child.status;
   await Deno.remove(store, { recursive: true }).catch(() => undefined);
