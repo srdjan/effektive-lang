@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.19.1 - 2026-12-03
+
+- few fixes
+
 ## 0.19.0 - 2026-12-03
 
 - The editor offers the `fails` clause action and the inlay hint of a function under `writtenContracts: true`. Before, the `requirement-contract/004` diagnostic of the missing clause removed both, so they were absent for the functions that needed them.
