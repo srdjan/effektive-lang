@@ -277,6 +277,25 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
           "m#jobB  effect  S      .        W\n" +
           "legend: R=readonly  I=idempotent  W=write  S=Scope  .=none\n",
       );
+      await project.edit(
+        "m.eff",
+        'imports A from "./ports.eff"\n' +
+          'import { Int } from "./ports.eff"\n' +
+          "export const jobA = (n: Int): void => { forkScoped(A.writeA(n)) }\n" +
+          "export const jobB = (n: Int): void => { forkScoped(A.writeA(n)) }\n",
+      );
+      const shared = await project.cli(["check", ".", "--matrix"]);
+      assertEquals(shared.exit, 0, shared.stdout + shared.stderr);
+      assertEquals(
+        shared.stdout,
+        "Axiomatic Design Matrix (coupled): 2 exports, 2 dependencies\n" +
+          "FR      Mode    Scope  ports#A\n" +
+          "m#jobA  effect  S      W\n" +
+          "m#jobB  effect  S      W\n" +
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  .=none\n" +
+          "coupled pairs:\n" +
+          "  m#jobA <-> m#jobB on ports#A\n",
+      );
     },
   );
   assertReceipt(receipt);

@@ -17,6 +17,23 @@
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics\n",
       "stdout": "Axiomatic Design Matrix (uncoupled): 2 exports, 3 dependencies\nFR      Mode    Scope  ports#A  ports#B\nm#jobA  effect  S      W        .\nm#jobB  effect  S      .        W\nlegend: R=readonly  I=idempotent  W=write  S=Scope  .=none\n"
+    },
+    {
+      "kind": "edit",
+      "path": "m.eff",
+      "sha256": "sha256:19a94e90b10d4128542e4d217bd3be6d22977c0018471d09ad9de620d20120f4"
+    },
+    {
+      "argv": [
+        "check",
+        ".",
+        "--matrix"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics\n",
+      "stdout": "Axiomatic Design Matrix (coupled): 2 exports, 2 dependencies\nFR      Mode    Scope  ports#A\nm#jobA  effect  S      W\nm#jobB  effect  S      W\nlegend: R=readonly  I=idempotent  W=write  S=Scope  .=none\ncoupled pairs:\n  m#jobA <-> m#jobB on ports#A\n"
     }
   ],
   "twins": {}

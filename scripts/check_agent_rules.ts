@@ -2,6 +2,8 @@ const ROOT = new URL("../", import.meta.url);
 
 export const REQUIRED_DENO_VERSION = "2.9.8";
 
+const TEST_FILE = /(?:^|[_.])test\.(?:[cm]?[jt]s|[jt]sx)$/;
+
 /** Find scenario files that would run in the fast test suite. */
 function misplacedTests(directory: URL): string[] {
   return [...Deno.readDirSync(directory)].flatMap((entry) => {
@@ -9,7 +11,7 @@ function misplacedTests(directory: URL): string[] {
       const child = new URL(`${encodeURIComponent(entry.name)}/`, directory);
       return misplacedTests(child).map((name) => `${entry.name}/${name}`);
     }
-    return entry.isFile && entry.name.endsWith("_test.ts") &&
+    return entry.isFile && TEST_FILE.test(entry.name) &&
         !entry.name.endsWith("_slow_test.ts")
       ? [entry.name]
       : [];

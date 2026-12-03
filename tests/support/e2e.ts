@@ -7,7 +7,7 @@
 // `deno task e2e:update` writes a receipt. A test that imports this file starts
 // a subprocess, so it is a slow test.
 
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import {
   dirname,
   fromFileUrl,
@@ -453,14 +453,15 @@ export function serializeReceipt(receipt: Receipt): string {
   return JSON.stringify(sortKeys(receipt), null, 2) + "\n";
 }
 
-/**
- * Compares the receipt with the committed `receipt.json` of its scenario. With
- * `--update` in `Deno.args` it writes the file and does not fail.
- */
+/** Compares the receipt unless the update task grants write access. */
 export function assertReceipt(receipt: Receipt): void {
+  assert(
+    !Deno.args.includes("--update"),
+    "receipts update only through deno task e2e:update",
+  );
   const text = serializeReceipt(receipt);
   const path = join(FIXTURES, "e2e", receipt.scenario, RECEIPT);
-  if (Deno.args.includes("--update")) {
+  if (Deno.env.get("EFFEKTIVE_E2E_UPDATE") === "1") {
     Deno.writeTextFileSync(path, text);
     return;
   }
