@@ -536,7 +536,7 @@ export function codeActionRequest(
     cursor.starts,
     params.range.end,
   );
-  // Each kind checks an edited project, so a kind that `only` removes is skipped.
+  // A quick fix checks an edited project, so a kind that `only` removes is skipped.
   const fixes = wantQuickfix
     ? contractActionsAt(
       cursor.revision,

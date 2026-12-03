@@ -181,7 +181,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "requirement-contract/004": {
     description:
-      "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, or forbidden Scope).",
+      "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, forbidden Scope, or written contracts).",
   },
   "execution-mode/001": {
     description:
