@@ -262,7 +262,7 @@ legend: R=readonly  I=idempotent  W=write  S=Scope  .=none
 4 modules, 0 diagnostics
 ```
 
-Because `domain#calcSubtotal` and `storage#wireQuoteRepo` have `0` service dependencies, `storage#saveWithPool` depends only on `idempotent` `ports#DbPool`, and `quote` routes through abstract domain ports with subset-ordered dependencies, the design matrix is provably **decoupled**. If two exports share mutable (`W`/`I`) or read–write (`R`+`W`) dependencies without forming a subset chain, `--matrix` reports `(coupled)` (while shared `R`-only dependencies do not introduce coupling).
+Because `domain#calcSubtotal` and `storage#wireQuoteRepo` have `0` service dependencies, `storage#saveWithPool` depends only on `idempotent` `ports#DbPool`, and `quote` routes through abstract domain ports with subset-ordered dependencies, the design matrix is provably **decoupled**. If two exports share mutable (`W`/`I`) or read–write (`R`+`W`) dependencies without forming a subset chain, `--matrix` reports `(coupled)` (while shared `R`-only and per-call `Scope` dependencies do not introduce coupling).
 
 Now verify that the compiler rejects architectural, replay, and purity violations before any generated code runs.
 

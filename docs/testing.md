@@ -19,9 +19,23 @@ A fast test time varies with machine load, so one run proves little. To check th
 
 ## End-to-end scenarios
 
-Write no unit test after you write code. Each new feature and each bug fix gets
-an end-to-end scenario. Before you fix a bug, write a scenario that reproduces
-the bug. Run it, and confirm that it fails for the reason of the bug.
+Write no unit test after you write code for product behavior. Each new feature
+and each bug fix gets an end-to-end scenario. Before you fix a bug, write a
+scenario that reproduces the bug. Run it, and confirm that it fails for the
+reason of the bug.
+
+Three narrow cases still take targeted fast tests rather than end-to-end
+scenarios:
+
+1. **Independent IR validator changes** (`src/core/validate/`,
+   `src/core/validate_project.ts`): product entry points cannot load the
+   validator (`tests/core_boundary_slow_test.ts`), so no end-to-end scenario
+   reaches it, while `deno task rules:unfired` requires every validator
+   rejection site to fire in the fast suite.
+2. **Property-test regressions**: a seed failure found by a property test gets
+   a literal fast regression test (see [Property tests](#property-tests)).
+3. **Mutation kills**: a non-equivalent survivor surfaced by `deno task mutate`
+   that is not registered `slow-only` gets a targeted fast test.
 
 A scenario starts a public surface as a separate process: the command-line
 tool, the language server over stdio, the playground page in a headless

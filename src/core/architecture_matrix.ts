@@ -236,6 +236,7 @@ export function analyzeArchitectureMatrix(
         const accA = a.deps.get(col);
         const accB = b.deps.get(col);
         if (accA === undefined || accB === undefined) continue;
+        if (accA === "S") continue;
         if (accA === "R" && accB === "R") continue;
         sharedMutable[sharedMutable.length] = col;
       }
@@ -262,7 +263,9 @@ export function analyzeArchitectureMatrix(
       const access = row.deps.get(col);
       if (access === undefined) continue;
       totalCount = totalCount + 1;
-      if (access !== "R") nonReadonlyCount = nonReadonlyCount + 1;
+      if (access !== "R" && access !== "S") {
+        nonReadonlyCount = nonReadonlyCount + 1;
+      }
     }
     if (totalCount > 1 && nonReadonlyCount > 0) {
       hasSharedMutable = true;

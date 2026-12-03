@@ -979,15 +979,15 @@ const L2_SEEDS = [4, 21] as const;
 /** The literal counts of each verdict of the programs of one L2 seed. */
 const L2_VERDICTS: Readonly<Record<number, Record<string, number>>> = {
   4: {
-    accepted: 100,
-    "declaration/002": 47,
+    accepted: 99,
+    "declaration/002": 48,
     "syntax/007": 24,
     "syntax/008": 10,
     "unknown-name/004": 1,
   },
   21: {
-    accepted: 102,
-    "declaration/002": 46,
+    accepted: 101,
+    "declaration/002": 47,
     "syntax/007": 24,
     "syntax/008": 10,
   },
@@ -1306,7 +1306,7 @@ Deno.test("BP2-34.L5: the emitted text of the programs of L1, L2, and L3 has no 
     ...L3_SEEDS.map((seed) => programsOf([fieldsProgram], seed, L3_PROGRAMS)),
   ];
   const texts = groups.flatMap((programs) => build(programs).texts);
-  assertEquals(texts.length, 424);
+  assertEquals(texts.length, 422);
   texts.forEach((text, i) => {
     assertEquals(anyKeywords(`m${i}.ts`, text), 0, `text ${i}:\n${text}`);
   });

@@ -230,7 +230,6 @@ export function checkTypeDecl(
   }
   if (
     d.definition.kind === "alias" &&
-    d.definition.type.kind !== "primitive" &&
     hasIdentity(d.definition.type)
   ) {
     ctx = flag(

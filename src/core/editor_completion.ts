@@ -433,6 +433,8 @@ function addContextNames(
     for (const name of EFFECT_ERROR_IDS.keys()) {
       values = values.set(name, make(name, "class"));
     }
+  } else if (context === "with") {
+    values = values.set("Scope", make("Scope", "interface"));
   }
   return values;
 }

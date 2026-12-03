@@ -599,12 +599,14 @@ function forgedPattern(
     ...structuredClone(template),
     id: `type:main#N${index}`,
     name: `N${index}`,
-    definition: {
-      kind: "alias" as const,
-      type: index === length - 1
-        ? base
-        : { kind: "named" as const, id: `type:main#N${index + 1}` },
-    },
+    definition: index === length - 1 && base.kind === "primitive"
+      ? { kind: "nominal" as const, base }
+      : {
+        kind: "alias" as const,
+        type: index === length - 1
+          ? base
+          : { kind: "named" as const, id: `type:main#N${index + 1}` },
+      },
   }));
   Object.assign(head, {
     definition: {

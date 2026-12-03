@@ -243,3 +243,41 @@ Deno.test("cli build --tsc preserves source left-to-right evaluation order in pr
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli check --fix and build --tsc support reserved Scope in with and Effect requirement clauses under writtenContracts", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "written-contracts-scope" },
+    async (project) => {
+      const fix = await project.cli(["check", "--fix", "."]);
+      assertEquals(fix.exit, 0, fix.stdout + fix.stderr);
+      assert(
+        Deno.readTextFileSync(`${project.root}/m.eff`).includes(
+          "export const missingScope = (): void fails never with Scope | Audit => {",
+        ),
+        Deno.readTextFileSync(`${project.root}/m.eff`),
+      );
+      const build = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(build.exit, 0, build.stdout + build.stderr);
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check --matrix keeps the Scope column without coupling independent exports on Scope", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "matrix-scope-uncoupled" },
+    async (project) => {
+      const step = await project.cli(["check", ".", "--matrix"]);
+      assertEquals(step.exit, 0, step.stdout + step.stderr);
+      assertEquals(
+        step.stdout,
+        "Axiomatic Design Matrix (uncoupled): 2 exports, 3 dependencies\n" +
+          "FR      Mode    Scope  ports#A  ports#B\n" +
+          "m#jobA  effect  S      W        .\n" +
+          "m#jobB  effect  S      .        W\n" +
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  .=none\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

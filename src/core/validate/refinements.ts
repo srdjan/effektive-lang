@@ -528,7 +528,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
   }
 
   function recordField(expression: Expr, name: string): Expr | undefined {
-    if (expression.kind === "record") {
+    if (expression.kind === "record" || expression.kind === "error") {
       return expression.fields.find((field) => field.name === name)?.value;
     }
     if (expression.kind === "update") {

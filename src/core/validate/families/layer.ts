@@ -142,7 +142,7 @@ export function layer(
           ) {
             c = flagCore(
               c,
-              AREA.control,
+              AREA.contracts,
               `${path}.acquire.${method.name}`,
               `layer method ${method.name} cannot call non-replayable capability ${cap}`,
               e.acquire.span,

@@ -8,6 +8,7 @@
 import type { CheckedModule, FunctionBody } from "./check_project.ts";
 import type { Revision } from "./db.ts";
 import { moduleOfId, serviceOfCapability, shortName } from "./ids.ts";
+import { SCOPE_CAPABILITY } from "./ir.ts";
 import type { DeclEntry, FileIndex } from "./declaration_index.ts";
 import {
   bodyTablesOf,
@@ -106,6 +107,13 @@ function methodHover(
 ): SourceHover | undefined {
   if (occurrence.target.kind !== "cap") return undefined;
   const capabilityId = occurrence.target.id;
+  if (capabilityId === SCOPE_CAPABILITY) {
+    return {
+      span: occurrence.span,
+      contract: "Scope",
+      declaration: undefined,
+    };
+  }
   const serviceId = serviceOfCapability(capabilityId);
   if (serviceId === undefined) return undefined;
   const service = module.declarations.env.services.get(serviceId);

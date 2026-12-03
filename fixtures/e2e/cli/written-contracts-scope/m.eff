@@ -1,0 +1,13 @@
+imports Audit from "./ports.eff"
+import { Int } from "./ports.eff"
+
+export const runWithScope = (
+  job: Effect<void, never, Scope>,
+): void fails never with Audit.log | Scope => {
+  Audit.log(1)
+  forkScoped(run(job))
+}
+
+export const missingScope = (): void fails never with never => {
+  forkScoped(Audit.log(1))
+}

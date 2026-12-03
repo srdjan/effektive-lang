@@ -39,7 +39,12 @@ import type {
   TypeId,
   ValueId,
 } from "./ir.ts";
-import { SCHEMA_ERROR_ID, SCHEMA_ISSUE_ID, TIMEOUT_ERROR_ID } from "./ir.ts";
+import {
+  SCHEMA_ERROR_ID,
+  SCHEMA_ISSUE_ID,
+  SCOPE_CAPABILITY,
+  TIMEOUT_ERROR_ID,
+} from "./ir.ts";
 import type { ModuleInfo, Project } from "./project.ts";
 import type { Span } from "./source.ts";
 import {
@@ -213,6 +218,7 @@ const TARGET_NAMES: ReadonlySet<string> = setFrom([
   "SchemaError",
   "SchemaIssue",
   "TimeoutError",
+  "Scope",
   DEFECT_ARM,
   "ReadonlyArray",
   "Math",
@@ -1032,6 +1038,26 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       if (target !== undefined) {
         resolverSelf = resolverSet(qn, target);
       }
+      return resolverSelf;
+    }
+    if (context === "with" && nameTextOf(resolverTree, names[0]) === "Scope") {
+      const scopeTarget: Target = { kind: "cap", id: SCOPE_CAPABILITY };
+      resolverSelf = resolverSet(names[0], scopeTarget);
+      if (names.length >= 2) {
+        resolverSelf = resolverWrongKind(
+          names[1],
+          nameTextOf(resolverTree, names[1]) ?? "",
+          "`Scope` is a reserved capability and has no methods",
+        );
+      }
+      for (const extra of names.slice(2)) {
+        resolverSelf = resolverWrongKind(
+          extra,
+          nameTextOf(resolverTree, extra) ?? "",
+          "a qualified name has at most two parts: a service and a method",
+        );
+      }
+      resolverSelf = resolverSet(qn, scopeTarget);
       return resolverSelf;
     }
     const service = resolverServiceRef(names[0], context === "stage");

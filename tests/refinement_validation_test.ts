@@ -431,6 +431,19 @@ function zeroLiterals(root: Expr): void {
     Object.assign(literal, { value: 0, type: { kind: "literal", value: 0 } });
   }
 }
+Deno.test("independent validation accepts a refinement proved from a locally bound error record field", () => {
+  const lowered = lower(`
+type Int = int
+type Pos = int where n => n > 0
+error Boom = { code: Int }
+export const f = (): Pos => {
+  const b = Boom({ code: 1 })
+  Pos(b.code)
+}
+`);
+  assertEquals(messages(lowered.ir, lowered.sources), []);
+});
+
 Deno.test("independent validation stops after the aggregate proof step limit", () => {
   const lowered = lower(`
 type Positive = int where n => n > 0

@@ -1,0 +1,23 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:2dafdc97fd667a18c37b4c6995363c70bd341672f405e0c0bd1bb5d4c38915a9",
+    "ports.eff": "sha256:83967e8d8fe50db40c05c424aeae7e51aef7c3818df995769bf88211cd247b33"
+  },
+  "scenario": "cli/matrix-scope-uncoupled",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        ".",
+        "--matrix"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics\n",
+      "stdout": "Axiomatic Design Matrix (uncoupled): 2 exports, 3 dependencies\nFR      Mode    Scope  ports#A  ports#B\nm#jobA  effect  S      W        .\nm#jobB  effect  S      .        W\nlegend: R=readonly  I=idempotent  W=write  S=Scope  .=none\n"
+    }
+  ],
+  "twins": {}
+}

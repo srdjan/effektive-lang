@@ -2,7 +2,7 @@
 
 Select a builtin change only for a demonstrated application blocker or an
 explicitly accepted target. First check existing source compositions against
-the [application acceptance rule](plans/2026-10-19-application-acceptance-rule.md).
+the [stopping rule](status.md#stopping-rule).
 This checklist identifies the implementation seams; it selects no new features.
 
 ## Trace the contract before editing

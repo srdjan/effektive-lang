@@ -1,12 +1,16 @@
 // The visible names of failures and requirements, as a contract clause writes them.
 import { emptyMap, emptySet, setFrom } from "./runtime.ts";
 import { capabilityOfService } from "./ids.ts";
+import { SCOPE_CAPABILITY } from "./ir.ts";
 import { EFFECT_ERROR_IDS, type ModuleResolution } from "./resolve.ts";
 /** The name that the module uses for an error or capability, or undefined when it has none. */
 export function effectName(
   resolution: ModuleResolution | undefined,
   id: string,
 ): string | undefined {
+  if (id === SCOPE_CAPABILITY) {
+    return "Scope";
+  }
   for (const entry of EFFECT_ERROR_IDS) {
     const name = entry[0];
     const effectId = entry[1];

@@ -16,25 +16,27 @@ The reset added no source form and did not change the application stopping rule.
 
 ## Stopping rule
 
-The accepted
-[application acceptance rule](plans/2026-10-19-application-acceptance-rule.md)
-bounds gap work. Gap features stop when three complete applications compile with
-precise contracts and pass failure, cancellation, and cleanup checks. The three
-applications are a service workflow, a scheduled worker, and a stream processor.
-Application orchestration stays in `.eff`. Typed host adapters may supply
-drivers and the runtime entry point.
+The accepted application stopping rule (originally recorded in the 2026-10-19
+application acceptance rule plan, now retired to git history) bounds gap work.
+Gap features stop when three complete applications compile with precise
+contracts and pass failure, cancellation, and cleanup checks: a service
+workflow, a scheduled worker, and a stream processor. Application orchestration
+stays in `.eff`; typed host adapters supply drivers and the runtime entry point
+without concealing missing orchestration.
 
 All three application gates pass with existing language forms. The order
-lifecycle application is a witness for types with identity and tagged records.
-The portable publisher is an exploratory witness. Neither witness is a gate
-application, and both pass.
+lifecycle application is a witness for types with identity and tagged records,
+and the portable publisher is an exploratory witness; both pass.
 
-The stopping rule is satisfied, so automatic API parity additions stop. Select a
-new language feature only for a demonstrated application blocker or an explicit
-change to the accepted target. First try existing source compositions. Gap item 9
+Because the three application gates are satisfied, automatic API parity
+additions stop. Select a new gap feature only for a demonstrated application
+blocker (after checking existing source compositions and recording a minimal
+witness) or under an explicit target change accepted in `AGENTS.md` (terse
+closed-contract forms, Effect 4 user-intent forms, approved core data
+operations, or contract-drift/replayability verification tooling). Gap item 9
 (broader package interoperability) remains deferred by user instruction. Release
 acceptance (editor behavior, packaging, performance, external integration) is
-separate work. The full rule is in the linked plan.
+separate work.
 
 ## Application dispositions
 
@@ -84,7 +86,7 @@ application with real I/O is not measured.
 ## Remaining and deferred gaps
 
 The tables below record the boundaries that remain after all three
-[application gates](plans/2026-10-19-application-acceptance-rule.md) passed.
+[application gates](#stopping-rule) passed.
 They are a record of gaps, not an implementation queue.
 
 ### Open API and language gaps outside the accepted target
@@ -94,7 +96,7 @@ They are a record of gaps, not an implementation queue.
 | General Effect and concurrency APIs | Other first-class combinators and coordination primitives lack general source forms.                                                                                                                                                 | Effect values, collections, racing, timeout, repetition, defect recovery, outcome-aware cleanup, supervised fibers and scope-bound children cover the selected subset. (The Effect 4 gap audit coverage map is in git history.)                                                                                          |
 | Full Scope parity                   | Supplied close Exits, exit-aware scope finalizers, parallel finalization strategies, mandatory closure and static dependency-cycle detection remain outside the selected contract.                                                                                     | `scoped` closes its scope after the job ends, and `forkScoped` ties a child to that scope. The source has no explicit scope handle. See [Scopes and resources](language-rules.md#scopes-and-resources).                                                                                          |
 | General Stream and Sink APIs        | Other operators, arbitrary source Sink constructors, chunk-cost throttling and unrestricted nested group streams need additional source and lifetime rules.                                                                                                     | Leftovers and transduction are implemented. Aggregation and keyed groups were removed on 2026-11-02 by the simplification rebase. Selected external interruption has a source composition. (The 2026-10-18 stream and schedule investigation is in git history.)                                    |
-| Time control                        | `now()` reads the runtime clock (SL1). A source API that controls time, such as a test clock, remains a candidate without a demonstrated application blocker.                                                                                                                                                     | Primitive clock services and native virtual-time checks cover the selected applications. See the [accepted rule](plans/2026-10-19-application-acceptance-rule.md#feature-selection).                                                                                   |
+| Time control                        | `now()` reads the runtime clock (SL1). A source API that controls time, such as a test clock, remains a candidate without a demonstrated application blocker.                                                                                                                                                     | Primitive clock services and native virtual-time checks cover the selected applications. See the [stopping rule](#stopping-rule).                                                                                   |
 | Schema and recursion                | Recursive Option data in an alias, mutual recursion of aliases, arbitrary self-bearing transformations and general Schema AST construction remain unsupported. Tagged records support guarded and mutual recursion (see [Tagged record recursion](language-rules.md#declarations-and-types)). | Guarded recursion preserves separate decoded, encoded and make-input types through selected adapters. (The 2026-10-19 recursive field contract is in git history.)                                                              |
 | General language extensions         | User-defined generics, effect-row polymorphism, source purity assertions, macros and early returns remain deferred language extensions.                                                                                                                         | Builtin generic types and concrete source compositions cover the accepted applications. The [specification](../../effektive/public/effektive-spec.html#examples) retains the broader language boundary.                                                                |
 
@@ -183,13 +185,16 @@ user must change that instruction before broader interoperability work starts.
 
 ### Deferred TypeScript content mapper integration
 
-Deferred by the user on 2026-10-24. The
-[integration plan](plans/2026-10-24-typescript-content-mappers.md) preserves the
-TypeScript 7.1 content mapper analysis, a bounded experiment, acceptance checks,
-and unresolved mapping, import-identity and unsaved-project-state risks. The
-scope is integration with the existing compiler and language server. No
-experiment or adoption is authorized. Resume only when the user explicitly
-reopens the work. Broader package interoperability remains deferred separately.
+Deferred by the user on 2026-10-24 (plan prefix `TCM`, archived in git history).
+That note outlined an optional experiment for TypeScript 7.1 content mappers
+alongside the existing compiler and language server, with unresolved mapping,
+import-identity, and unsaved-project-state risks. No experiment or adoption is
+authorized. Note that `--tsc` runs `deno check` (Deno 2.9.8 embeds TypeScript
+6.0.3), while `typescript@5.9.3` in `deno.json` serves `scripts/mutate.ts` under
+a frozen lockfile; any future revisit must also account for `.eff`-defined
+services and current TypeScript / Deno toolchains. Resume only when the user
+explicitly reopens the work. Broader package interoperability remains deferred
+separately.
 
 ### Deferred imports in `check --fix`
 

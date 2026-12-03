@@ -1,0 +1,9 @@
+export type Int = int
+
+export service A {
+  writeA(n: Int): void
+}
+
+export service B {
+  writeB(n: Int): void
+}

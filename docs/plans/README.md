@@ -4,15 +4,13 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 
 ## Active plans
 
-| Prefix | Document | Scope |
-| --- | --- | --- |
-| — | [`docs/plans/2026-10-19-application-acceptance-rule.md`](2026-10-19-application-acceptance-rule.md) | Application acceptance rule and feature-selection stopping boundary |
-| TCM | [`docs/plans/2026-10-24-typescript-content-mappers.md`](2026-10-24-typescript-content-mappers.md) | Deferred TypeScript content mapper integration experiment and adoption assessment |
+None.
 
 ## Historical prefixes (in git history)
 
 | Prefix | Historical plan | Scope |
 | --- | --- | --- |
+| — | 2026-10-19 application acceptance rule | Application acceptance rule and stopping boundary (completed; live policy in `docs/status.md#stopping-rule`) |
 | R, P0, D | 2026-10-20 rederive review | Rederive review |
 | H, P, S, T, W, Q | 2026-10-20 hardening and pruning | Hardening and pruning |
 | FI | 2026-10-20 extreme identifier formatting | Extreme identifier formatting |
@@ -33,6 +31,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | MS | 2026-10-24 compiler boundaries and source forms | Compiler boundaries, IR v4, and concise source forms |
 | NI | 2026-10-24 implicit nominal ideation | Ideation for nominal identity on `type` declarations |
 | TI | 2026-10-24 type identity | Type identity work |
+| TCM | 2026-10-24 TypeScript content mappers | Deferred TypeScript 7.1 content mapper integration experiment (archived; summary in `docs/status.md`) |
 | TD | 2026-10-25 type identity rederive | Type identity rederive plan |
 | RV | 2026-10-25 architecture review | Architecture review |
 | RF | 2026-10-25 review follow-up | Follow-up work of the architecture review |

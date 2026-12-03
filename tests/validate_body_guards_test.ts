@@ -133,10 +133,12 @@ function forgeAliasChain(ir: ModuleIR, length: number, last: Type): void {
     ...structuredClone(template),
     id: `type:m#N${index}`,
     name: `N${index}`,
-    definition: {
-      kind: "alias",
-      type: index === length - 1 ? last : named(`N${index + 1}`),
-    },
+    definition: index === length - 1 && last.kind === "primitive"
+      ? { kind: "nominal", base: last }
+      : {
+        kind: "alias",
+        type: index === length - 1 ? last : named(`N${index + 1}`),
+      },
   }));
   Object.assign(typeOf(ir, "A"), {
     definition: { kind: "alias", type: named("N0") },

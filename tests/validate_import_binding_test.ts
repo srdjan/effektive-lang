@@ -312,6 +312,18 @@ Deno.test("a type that a producer carries from a third module is compared with t
   );
 });
 
+Deno.test("a forged import binding name that disagrees with the producer export name is rejected", () => {
+  assertEquals(
+    forgedLines((payload) => {
+      const bindings = payload.bindings as { name: string; target: string }[];
+      bindings[0] = { ...bindings[0]!, name: "Renamed" };
+    }),
+    [
+      "validation/009 imports[0]: the import of lib in main differs from the producer lib at type:lib#Count: the import binds Renamed, the producer exports Count",
+    ],
+  );
+});
+
 Deno.test("a module under the key of a host or prelude import does not become its producer", () => {
   const loaded = Program(undefined).update({ set: exampleFiles() });
   assert(loaded.ok);

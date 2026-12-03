@@ -18,6 +18,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/check-fix-with-architecture-rule",
   "e2e/cli/checker-edge-cases",
   "e2e/cli/contract-origins-and-retry-notes",
+  "e2e/cli/written-contracts-scope",
   "e2e/cli/config-error-exit-2",
   "e2e/cli/build-tsc-rejects-host",
 ]);
@@ -62,7 +63,7 @@ Deno.test("deno fmt keeps the emitted fixture modules", async () => {
       )
       .map(([path]) => path)
       .sort();
-    assertEquals(emitted.size, 91);
+    assertEquals(emitted.size, 93);
     assertEquals(changed, []);
   });
 });

@@ -1,0 +1,11 @@
+imports A from "./ports.eff"
+imports B from "./ports.eff"
+import { Int } from "./ports.eff"
+
+export const jobA = (n: Int): void => {
+  forkScoped(A.writeA(n))
+}
+
+export const jobB = (n: Int): void => {
+  forkScoped(B.writeB(n))
+}

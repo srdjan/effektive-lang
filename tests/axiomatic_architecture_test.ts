@@ -334,7 +334,7 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     const diags = validateModule(ir, sources);
     assert(
       diags.some((d) =>
-        d.code === "validation/006" &&
+        d.code === "validation/003" &&
         d.message.includes("cannot call non-replayable capability")
       ),
       JSON.stringify(diags),
@@ -401,7 +401,7 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
     const diags = validateModule(ir, sources);
     assert(
       diags.some((d) =>
-        d.code === "validation/006" &&
+        d.code === "validation/003" &&
         d.message.includes("cannot call non-replayable capability")
       ),
       JSON.stringify(diags),

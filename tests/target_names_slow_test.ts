@@ -349,8 +349,8 @@ Deno.test("no accepted binding name captures a name that the generated TypeScrip
     await check(dir, built.paths);
   });
   // Literal counts: a reservation of every name cannot make the test vacuous.
-  assertEquals(accepted.length, 2385);
-  assertEquals(reservedVariants, 428);
-  assertEquals(reserved.size, 17);
+  assertEquals(accepted.length, 2357);
+  assertEquals(reservedVariants, 456);
+  assertEquals(reserved.size, 18);
   assertEquals(parserReserved.size, 2);
 });

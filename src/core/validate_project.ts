@@ -149,12 +149,19 @@ function importDifference(
       return `${id}: the import has an export, the producer has none`;
     }
   }
+  const known = knownDeclarations(producer);
   for (const binding of imp.bindings) {
     if (!exported.has(binding.target)) {
       return `${binding.target}: the import binds ${binding.name}, the producer has no such export`;
     }
+    const found = known.get(binding.target);
+    if (
+      isRecord(found) && typeof found.name === "string" &&
+      found.name !== binding.name
+    ) {
+      return `${binding.target}: the import binds ${binding.name}, the producer exports ${found.name}`;
+    }
   }
-  const known = knownDeclarations(producer);
   for (const payload of payloadEntries(imp)) {
     const id = payload[0];
     const entry = payload[1];

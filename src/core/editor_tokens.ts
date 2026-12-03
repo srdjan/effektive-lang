@@ -1,4 +1,5 @@
 import type { EditorPath, EditorText } from "./editor.ts";
+import { SCOPE_CAPABILITY } from "./ir.ts";
 import type { Revision } from "./db.ts";
 import type { FileIndex } from "./declaration_index.ts";
 import type { Diagnostic } from "./diagnostics.ts";
@@ -94,7 +95,9 @@ function resolvedKind(
   if (target.kind === "builtin-type") return "type";
   if (target.kind === "error") return "class";
   if (target.kind === "service") return "interface";
-  if (target.kind === "cap") return "method";
+  if (target.kind === "cap") {
+    return target.id === SCOPE_CAPABILITY ? "interface" : "method";
+  }
   if (target.kind === "field") return "property";
   if (target.kind === "builtin") return "function";
   if (target.kind === "local") {

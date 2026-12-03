@@ -465,7 +465,6 @@ const both = (): [Int, Int] => all(jobs)
 
 const CHECK_INT: Type = { kind: "named", id: "type:m#Int" };
 const CHECK_STRING: Type = { kind: "primitive", name: "string" };
-const CHECK_UNKNOWN: Type = { kind: "primitive", name: "unknown" };
 
 const checkLowered = (() => {
   const checked = checkProject(memoryHost(CHECK_FILES), "", ["m.eff"]);
@@ -526,11 +525,30 @@ Deno.test("an opaque type with an alias definition is rejected", () => {
   assertEquals(
     forgedCheck((ir) => {
       Object.assign(importOf(ir, "host:files").types[0], {
-        definition: { kind: "alias", type: CHECK_UNKNOWN },
+        definition: {
+          kind: "alias",
+          type: { kind: "named", id: "type:host#Text" },
+        },
       });
     }),
     [
       "validation/002 imports[0].types[0].definition: an opaque type needs an unknown nominal base",
+    ],
+  );
+});
+
+Deno.test("a transparent alias wrapping a primitive body is rejected", () => {
+  assertEquals(
+    forgedCheck((ir) => {
+      const text = importOf(ir, "host:files").types.find((t) =>
+        t.name === "Text"
+      );
+      Object.assign(text!, {
+        definition: { kind: "alias", type: CHECK_STRING },
+      });
+    }),
+    [
+      "validation/002 imports[0].types[1].definition: a transparent alias cannot wrap a body with identity",
     ],
   );
 });

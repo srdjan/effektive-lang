@@ -137,7 +137,7 @@
     },
     "builtin-types": {
       "name": "support.type.builtin.effektive",
-      "match": "\\b(?:string|boolean|int|number|void|never|unknown|Option|Effect|Layer|Stream|Sink|Schema|SchemaOptional|SchemaEncodedOptional|SchemaDecodedOptional|SchemaConstructorDefault|SchemaOptionalConstructorDefault|SchemaEncodedOptionalConstructorDefault|SchemaDecodedOptionalConstructorDefault|SchemaIssue|SchemaError|Duration|Instant|Ref|RetrySchedule|TimeoutError)\\b"
+      "match": "\\b(?:string|boolean|int|number|void|never|unknown|Option|Effect|Layer|Stream|Sink|Schema|SchemaOptional|SchemaEncodedOptional|SchemaDecodedOptional|SchemaConstructorDefault|SchemaOptionalConstructorDefault|SchemaEncodedOptionalConstructorDefault|SchemaDecodedOptionalConstructorDefault|SchemaIssue|SchemaError|Duration|Instant|Ref|RetrySchedule|TimeoutError|Scope)\\b"
     },
     "builtin-functions": {
       "patterns": [
