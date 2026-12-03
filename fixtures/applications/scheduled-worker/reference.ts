@@ -26,7 +26,7 @@ export const nativeWorker = (policy: Policy) =>
           : Cause.done(meta.attempt),
     ));
     const attempt = Effect.acquireUseRelease(
-      Jobs.use((jobs) => jobs.open()),
+      Jobs.use((jobs) => jobs.open(completed + 1)),
       (id) => Jobs.use((jobs) => jobs.execute(id)),
       (id) => Jobs.use((jobs) => jobs.close(id)),
     ).pipe(

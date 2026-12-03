@@ -8,9 +8,9 @@ export const retryPolicy = (policy: Policy): RetrySchedule<JobFailure> =>
       Some(policy.retryMillis)
     } else { None })
 
-const attempt = () =>
+const attempt = (key: Int) =>
   using (job = {
-      const id = Jobs.open()
+      const id = Jobs.open(key)
       {
         execute: () => Jobs.execute(id),
         close: () => Jobs.close(id)
@@ -25,8 +25,8 @@ const cycle = (policy: Policy, completed: Int, last: Option<Int>): Report =>
   if (completed >= policy.runs) {
     { completed, last }
   } else {
-    const value = retry(attempt(), { schedule: retryPolicy(policy) })
     const count = completed + 1
+    const value = retry(attempt(count), { schedule: retryPolicy(policy) })
     if (count < policy.runs) { Clock.wait(policy.delayMillis) }
     cycle(policy, count, Some(value))
   }

@@ -25,6 +25,8 @@ including the zero-job branch. runs counts successful jobs. retries counts
 additional attempts per job. The first job starts immediately; delayMillis
 applies only between successful jobs. retryMillis applies after a transient
 failure when a retry remains. A Fatal JobFailure stops without retrying.
+open takes an idempotency key, the run number. When an open fails after the job
+system created the job, the retry with the same key gets that job, so law R holds.
 A zero-job policy returns an empty report and opens no resources.
 
 The entry point can shut down the worker by interrupting its root Effect.

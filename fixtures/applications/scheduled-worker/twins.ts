@@ -40,13 +40,14 @@ export interface JobRow {
 
 /**
  * A job system twin: a job table, a numbered call log for each operation, and
- * a fault plan. Each `open` call creates a new job, so a repeated `open` call
- * leaves a second job in the table. `execute` and `close` act on the job that
- * the caller names.
+ * a fault plan. An `open` call with the key of a job that is not closed creates
+ * no job and names that job, so a retry after a fault at `after` keeps one job.
+ * Any other `open` call creates a new job. `execute` and `close` act on the job
+ * that the caller names.
  */
 export function makeJobSystemTwin(plan: JobFaultPlan) {
   const events: JobEvent[] = [];
-  const table: { job: number; state: JobRow["state"] }[] = [];
+  const table: { job: number; state: JobRow["state"]; key: number }[] = [];
   const calls = { open: 0, execute: 0, close: 0 };
   const failure = (fault: JobFault, job: number) =>
     Effect.fail(new JobFailure({ kind: fault.kind, id: job }));
@@ -82,11 +83,18 @@ export function makeJobSystemTwin(plan: JobFaultPlan) {
   return {
     events,
     /** A copy of the job table. */
-    table: (): readonly JobRow[] => table.map((row) => ({ ...row })),
-    open: (id: number) =>
+    table: (): readonly JobRow[] =>
+      table.map(({ job, state }) => ({ job, state })),
+    open: (id: number, key: number) =>
       Effect.gen(function* () {
         const { call: number, at, fault } = yield* call("open", plan.open);
-        if (fault !== undefined && fault.position !== "after") {
+        const held = table.find((row) =>
+          row.key === key && row.state !== "closed"
+        );
+        if (
+          held === undefined && fault !== undefined &&
+          fault.position !== "after"
+        ) {
           events.push({
             call: number,
             op: "open",
@@ -96,8 +104,8 @@ export function makeJobSystemTwin(plan: JobFaultPlan) {
           });
           return yield* failure(fault, id);
         }
-        const job = table.length + 1;
-        table.push({ job, state: "created" });
+        const job = held?.job ?? table.length + 1;
+        if (held === undefined) table.push({ job, state: "created", key });
         events.push({
           call: number,
           op: "open",

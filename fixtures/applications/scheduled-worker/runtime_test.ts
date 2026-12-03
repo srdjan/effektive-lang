@@ -389,7 +389,7 @@ Deno.test("replayability: Jobs.open keeps law R", async () => {
   const id = await run(
     Effect.gen(function* () {
       const jobs = yield* Jobs;
-      return yield* jobs.open();
+      return yield* jobs.open(1);
     }).pipe(Effect.provide(clean.layer)),
   );
   assertEquals(id, 1);
@@ -404,8 +404,8 @@ Deno.test("replayability: Jobs.open keeps law R", async () => {
   const [first, second] = await run(
     Effect.gen(function* () {
       const jobs = yield* Jobs;
-      const first = yield* Effect.exit(jobs.open());
-      return [first, yield* jobs.open()] as const;
+      const first = yield* Effect.exit(jobs.open(1));
+      return [first, yield* jobs.open(1)] as const;
     }).pipe(Effect.provide(replayed.layer)),
   );
   const error = failure(first);
@@ -422,7 +422,7 @@ Deno.test("replayability: Jobs.execute keeps law R", async () => {
   const result = await run(
     Effect.gen(function* () {
       const jobs = yield* Jobs;
-      const id = yield* jobs.open();
+      const id = yield* jobs.open(1);
       return yield* jobs.execute(id);
     }).pipe(Effect.provide(clean.layer)),
   );
@@ -440,7 +440,7 @@ Deno.test("replayability: Jobs.execute keeps law R", async () => {
   const [first, second] = await run(
     Effect.gen(function* () {
       const jobs = yield* Jobs;
-      const id = yield* jobs.open();
+      const id = yield* jobs.open(1);
       const first = yield* Effect.exit(jobs.execute(id));
       return [first, yield* jobs.execute(id)] as const;
     }).pipe(Effect.provide(replayed.layer)),
@@ -459,7 +459,7 @@ Deno.test("replayability: Jobs.close keeps law R because it cannot fail with a t
   await run(
     Effect.gen(function* () {
       const jobs = yield* Jobs;
-      const id = yield* jobs.open();
+      const id = yield* jobs.open(1);
       assertEquals(observed(driver), [1]);
       yield* jobs.close(id);
     }).pipe(Effect.provide(driver.layer)),
