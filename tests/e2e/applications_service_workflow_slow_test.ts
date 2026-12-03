@@ -74,7 +74,7 @@ Deno.test("service workflow stops with a permanent failure when a commit fails a
         '{"faults":[{"phase":"commit","n":1,"position":"after"}]}',
         BOOK,
       ]);
-      // Observed on 2026-12-02 (decision ETD5 is open): the real COMMIT ran, the
+      // The user kept this behavior on 2026-12-02: the real COMMIT ran, the
       // adapter reports a permanent failure, and the order stays stored.
       assertEquals(run.exit, 1, run.stderr);
       assertEquals(run.twins.store, [

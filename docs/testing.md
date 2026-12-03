@@ -47,9 +47,16 @@ The reviewer reads each receipt diff, and the commit gives the reason.
 
 The existing fast and slow tests stay. Change or delete one only when a change
 of behavior breaks it. The coverage floors and the mutation register stay in
-force. The 2026-12-02 end-to-end plan
-([ET](plans/2026-12-02-e2e-digital-twins.md)) measures the end-to-end suite
-alone before any migration.
+force. On 2026-12-02 the user kept them frozen (decision ETD1 of the
+end-to-end plan, in git history). The plan measured that the end-to-end suite
+alone kills fewer sampled mutants than the fast suite: 3 of 20 against 18 of
+20 in `src/lsp/features.ts`.
+
+No scenario covers these behaviors yet: a diagnostic in a dependent module, a
+hover on an unsaved buffer, and a playground tab switch that keeps an edit. The
+scenarios run on macOS only. The receipt census matches test files by text.
+The playground scenario binds port 8790, so two browser runs cannot run at the
+same time.
 
 ## Time in tests
 
