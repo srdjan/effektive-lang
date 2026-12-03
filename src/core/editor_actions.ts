@@ -47,6 +47,10 @@ const CONTRACT_CODES: readonly string[] = [
   "failure-contract/001",
   "requirement-contract/001",
 ];
+const IGNORED_BODY_CODES: readonly string[] = [
+  ...CONTRACT_CODES,
+  ...ARCHITECTURE_CODES,
+];
 /**
  * Missing fails/with only, for written clauses of inline contracts with reliable bodies.
  * An action adds no diagnostic. With `allowCallerGaps`, it may add contract diagnostics:
@@ -85,7 +89,12 @@ export function contractActionsAt(
     }
     // Other body errors can make the inferred effect set incomplete.
     if (
-      diagnosticInside(revision, module.path, signature.span, CONTRACT_CODES)
+      diagnosticInside(
+        revision,
+        module.path,
+        signature.span,
+        IGNORED_BODY_CODES,
+      )
     ) {
       continue;
     }

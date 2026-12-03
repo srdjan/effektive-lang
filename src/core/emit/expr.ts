@@ -2521,6 +2521,20 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         last = i;
       }
     }
+    if (e.kind === "call" && e.callee.kind === "reference") {
+      const builtin = knownBuiltinInstanceName(e.callee.target);
+      if (
+        builtin === "filter" && children.length === 2 &&
+        !exprEmitterIsTrivial(children[0]) && !exprEmitterIsTrivial(children[1])
+      ) {
+        last = Math.max(last, 0);
+      } else if (
+        builtin === "fold" && children.length === 3 &&
+        !exprEmitterIsTrivial(children[1]) && !exprEmitterIsTrivial(children[2])
+      ) {
+        last = Math.max(last, 1);
+      }
+    }
     const expected = exprEmitterExpectedChildren(e);
     if (last < 0) {
       const leaf = exprEmitterLeaf(

@@ -146,35 +146,41 @@ export function provideLayerStructural(
   kid: (expr: Expr, expected: Type | undefined) => Emitted,
 ): Emitted {
   const layer = c.scope.effect("Layer");
-  if (
-    mode === "gen" && e.provider.execution === "effect" &&
-    !isStableValue(e.target)
-  ) {
-    const effect = c.scope.effect("Effect");
+  if (!isStableValue(e.provider) && !isStableValue(e.target)) {
     const providerName = c.scope.temp();
     const targetName = c.scope.temp();
-    const gen = plainEmitted([
-      `${effect}.gen(function* () `,
-      braces([
-        [`const ${providerName} = `, free(kid(e.provider, undefined)), ";"],
-        [`const ${targetName} = `, free(kid(e.target, undefined)), ";"],
-        [
-          "return ",
-          `${layer}.provide`,
-          callArguments([
-            plainEmitted(targetName),
-            plainEmitted(providerName),
-          ]),
-          ";",
-        ],
-      ]),
-      ")",
-    ]);
-    return emitted(
-      ["yield* ", at(gen, PREC.conditional)],
-      PREC.yield,
-      undefined,
-    );
+    const effectful = mode === "gen" &&
+      (e.provider.execution === "effect" || e.target.execution === "effect");
+    const emitOperand = effectful
+      ? (operand: Expr) => kid(operand, undefined)
+      : (operand: Expr) => c.pure(operand, undefined);
+    const statements: Doc[] = [
+      [`const ${providerName} = `, free(emitOperand(e.provider)), ";"],
+      [`const ${targetName} = `, free(emitOperand(e.target)), ";"],
+      [
+        "return ",
+        `${layer}.provide`,
+        callArguments([
+          plainEmitted(targetName),
+          plainEmitted(providerName),
+        ]),
+        ";",
+      ],
+    ];
+    if (effectful) {
+      const effect = c.scope.effect("Effect");
+      const gen = plainEmitted([
+        `${effect}.gen(function* () `,
+        braces(statements),
+        ")",
+      ]);
+      return emitted(
+        ["yield* ", at(gen, PREC.conditional)],
+        PREC.yield,
+        undefined,
+      );
+    }
+    return plainEmitted(["(() => ", braces(statements), ")()"]);
   }
   return plainEmitted([
     `${layer}.provide`,

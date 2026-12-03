@@ -44,7 +44,8 @@ There is no delta-token support.
 Contract actions apply to written inline function contracts whose checked
 bodies and parsed headers are reliable. An action adds a failure only to a
 written `fails` clause, because the compiler infers an omitted `fails` clause.
-An action adds a missing service to the `with` clause of an export. It preserves
+An action adds a missing service to a written `with` clause (or inserts a
+`with` clause on an export whose omitted set is closed). It preserves
 existing entries and resolves effect identities through visible names. When every method of a service
 is missing, an action adds the service name. Each action checks the edited
 project before it is returned. An action must remove at least one diagnostic and must
@@ -63,13 +64,16 @@ stops both actions, except an architecture diagnostic (`requirement-contract/004
 Each action needs a visible name for each entry, and it adds no import. After
 the edit, a new failure in the body gives `failure-contract/001`.
 
-An inlay hint shows the inferred part of a function contract. The hint covers
-an exported function and a local function. For an export it shows the inferred
-failures, such as ` fails UserMissing`, at the end of the result type and before
-a written `with` clause. A function with a diagnostic inside its span has no
-hint. This includes a resolver diagnostic, such as an unknown name. An
-architecture diagnostic (`requirement-contract/004`) does not hide the hint. A reserved
-error has its source name in the hint, such as `SchemaError`.
+An inlay hint shows the inferred part of a function contract: inferred
+parameter types (`: <type>` after an unannotated parameter) and inferred
+non-empty `fails` or `with` clauses. The hint covers an exported function and a
+local function. For an export, inferred failures appear at the end of the result
+type and before a written `with` clause, and in a module with service headers an
+omitted `with` clause also shows its inferred requirements. A function with a
+diagnostic inside its span has no hint. This includes a resolver diagnostic,
+such as an unknown name. An architecture diagnostic (`requirement-contract/004`)
+does not hide the hint. A reserved error has its source name in the hint, such
+as `SchemaError`.
 
 A contract diagnostic carries related locations: each node of the body that
 introduces a missing `fails` or `with` entry. The language server sends them as

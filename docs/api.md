@@ -123,7 +123,7 @@ src/core/      The core library. It is synchronous and does no I/O. Program memo
     calls.ts       The simple calls: tables of the structural and leaf kinds that print as callee(operands).
     fields.ts      Own-field construction, optional reads and declared schema input adapters.
     shape.ts       The shape table of every IR expression kind: children, deferred children, and leaf effects.
-    helper_declarations.ts The declarations of the generated helpers: `$int`, `$rem`, `$div`, `$round`, `$at`, `$sort`, `$schedule`, `$unmatched`, `$Int`, `$hostCheck`, and `$outcome`.
+    helper_declarations.ts The declarations of the generated helpers: `$int`, `$rem`, `$div`, `$round`, `$at`, `$sort`, `$schedule`, `$unmatched`, `$Int`, `$hostCheck`, `$Outcome`, and `$outcome`.
     type_query.ts  EffectModule and resolvedAs: questions about an IR type that need no emitter state.
     types.ts       The type printer and the schema printer.
     expr.ts        The expression scheme: pure, inGen, asEffect.
@@ -271,10 +271,10 @@ project file. Every other problem is a diagnostic. `checkAnalysis(analysis)`
 does the same for an analysis that exists already.
 
 For each module, the result holds `declarations`, `functions`, `constants`,
-`modes`, `interface`, `hash`, and `diagnostics`. A module sees
+`solved`, `interface`, `hash`, and `diagnostics`. A module sees
 the finished interfaces of the modules that it imports. These interfaces carry
-the computed execution modes. The `modes` map holds the invocation mode of every
-function.
+the computed execution modes. The `solved` map holds the invocation mode and
+solved effect sets of every function.
 
 Each function and constant has a body table. The table maps a syntax node id to
 `{ type, failures, requirements, mode }`. The failure and requirement sets are
@@ -341,8 +341,9 @@ The IR holds the declarations in source order, the sorted export identities, and
 one `Import` for each import declaration. The `module` of an `Import` is the
 module name for a relative import. It is the import string, such as
 `host:providers`, for a host import. A module that uses `map`, `filter`, `fold`,
-`all`, `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, or `sort`
-has one more `Import` with the module `effektive:prelude`.
+`all`, `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, `sort`,
+or lowered `concat` / `traverse` instances has one more `Import` with the module
+`effektive:prelude`.
 
 Each distinct closed instance of a builtin gets the identity
 `value:<module>#$builtin/<name>/<hash>`. The hash is the first 12 hex digits of
@@ -387,8 +388,8 @@ modes from the children of each node, with the equations of the spec. It
 compares the result with the recorded annotation. After a disagreement it
 continues with the recomputed value, so one fault gives one diagnostic. It
 reimplements type compatibility and does not call the checker. A test checks
-that `src/core/validate/` imports only contract types, `source.ts`,
-`diagnostics.ts`, `runtime.ts`, and its own files.
+that `src/core/validate/` imports only contract types (including type-only
+`predicates.ts`), `source.ts`, `diagnostics.ts`, `runtime.ts`, and its own files.
 
 Each code names a validation area. `validation/001` is Identity, `002` is Types,
 `003` is Contracts, `004` is Execution, `005` is Recovery, `006` is Control,
@@ -601,7 +602,7 @@ task runs in the repository directory, so pass an explicit root, for example
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `deno task effektive check [root]`            | Prints the diagnostics of the project.                                                                    |
 | `deno task effektive check [root] --fix`      | Adds the missing entries to the written `fails` and `with` clauses of functions, writes the changed `.eff` files, then prints the remaining diagnostics. It writes no `.ts` file. It writes only names that the module can see, and it adds no import. |
-| `deno task effektive check [root] --matrix`   | Checks the project and, when no diagnostic is reported, prints the IR-derived Axiomatic Design FR × DP coupling matrix. |
+| `deno task effektive check [root] --matrix`   | Checks the project and, when no diagnostic is reported, prints the checked-contract Axiomatic Design FR × DP coupling matrix. |
 | `deno task effektive build [root]`            | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks, and `<name>.effi.ts` for each imported `.effi` file. |
 | `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files and the host modules, and maps each error to the source.    |
 | `deno task effektive watch [root] [--tsc]`    | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
@@ -670,8 +671,8 @@ note lines keep the order of the related locations. They do not join the sort.
 The summary counts diagnostics, not note lines.
 
 The message is one line. Stdout holds only diagnostics and their note lines,
-except for `--help`, which prints the usage on stdout. A summary line and all
-other messages go to stderr.
+except for `--help` (usage) and `check --matrix` (the design matrix when no
+diagnostic is reported). A summary line and all other messages go to stderr.
 
 The exit code is 0 when there is no diagnostic. It is 1 when there is at least
 one diagnostic or a build step fails. It is 2 for a usage or configuration
@@ -785,9 +786,10 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
 - Full semantic tokens. A fixed legend includes declaration and readonly
   modifiers; lexical fallback covers broken regions. There are no delta tokens.
 - Contract quick fixes. Missing entries of a written `fails` clause and of a
-  `with` clause come from checked body effects. An omitted `fails` clause is
-  inferred, so no fix adds one. A fix adds a missing service to the `with`
-  clause of an export. Reliable written inline contracts receive validated
+  written or closed `with` clause come from checked body effects. An omitted
+  `fails` clause is inferred, so no fix adds one. A fix adds missing services
+  to a written `with` clause (or inserts a `with` clause on an export whose
+  omitted set is closed). Reliable written inline contracts receive validated
   source edits that preserve existing entries. Diagnostic prose is not parsed.
 - Clause actions. A code action of the kind `refactor.rewrite` writes the
   inferred failure set of a function as a `fails` clause. A second action writes
@@ -795,12 +797,14 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   a `with` clause. Each action writes `never` for an empty set. The `fails`
   action comes first. Contract quick fixes have the kind `quickfix`. A request
   with `context.only` gets only the kinds that it names.
-- Inlay hints. A function with an inferred, non-empty `fails` or `with` set
-  shows the inferred part, as the hover prints it, before `=>`. For an export,
-  the hint shows the inferred failures after the result type and before a
-  written `with` clause. Inline arrows and functions with errors have no hint.
-  An architecture diagnostic (`requirement-contract/004`) does not remove a
-  hint, because the checker computes it from complete inferred sets.
+- Inlay hints. A function with an inferred parameter type shows `: <type>` after
+  the parameter name, and a function with an inferred, non-empty `fails` or
+  `with` set shows the inferred part, as the hover prints it, before `=>`
+  (including inferred `with` requirements on exports in modules with service
+  headers). For an export, the failure hint appears after the result type and
+  before a written `with` clause. Inline arrows and functions with errors have
+  no hint. An architecture diagnostic (`requirement-contract/004`) does not
+  remove a hint, because the checker computes it from complete inferred sets.
 
 Diagnostics follow a fixed order. The server publishes the open documents of the
 project first, sorted by path. An open document gets a message when the compile

@@ -78,7 +78,7 @@ export function parse(
 
 type Group = { readonly sig: boolean; readonly unmatched: number };
 
-/** Deepest nesting of expressions and types that the parser accepts. A parenthesis counts twice. */
+/** Deepest nesting of expressions and types that the parser accepts. Expression parentheses count twice; type parentheses count once. */
 const MAX_NESTING = 512;
 
 type Parser = {

@@ -66,7 +66,7 @@ The existing skip rules still apply to confirmed missing files, cycles, and link
 
 The one table that lists every prelude operation, with a flag that tells whether a source binding may shadow it.
 
-The prelude name type and the name sets all derive from this table. The checker keeps one row for each prelude name except `None`. A row holds a prologue and a handler. A name without a row is a compile error. A row may state that the handler tests its own argument count.
+The prelude name type and the name sets all derive from this table. The checker keeps one family row for each prelude name except the option constructors `Some` and `None`. A row holds a prologue and a handler. A name without a row is a compile error. A row may state that the handler tests its own argument count.
 
 ### Stage set
 
@@ -252,7 +252,7 @@ A project policy rule in `effektive.json` (`architecture` array) matching module
 
 ### Design matrix
 
-The IR-derived FR × DP table printed by `effektive check --matrix` (`analyzeArchitectureMatrix`), classifying exported functions by execution mode, replayability (`R`/`I`/`W`), `Scope` use, and overall coupling (`uncoupled`, `decoupled`, or `coupled`).
+The checked-contract FR × DP table printed by `effektive check --matrix` (`analyzeArchitectureMatrix`), classifying exported functions by execution mode, replayability (`R`/`I`/`W`), `Scope` use, and overall coupling (`uncoupled`, `decoupled`, or `coupled`).
 
 ## Inferred inputs
 

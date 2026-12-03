@@ -1,0 +1,23 @@
+{
+  "inputs": {
+    "deep.eff": "sha256:a1c0a7c0b8d3076b6cfc01ebc7aac73d5057b0fdd16b90c40b3421fc99b95f32",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "ok.eff": "sha256:df55dc4d39fa407cede8d6eef307a3805c22f35190b86a3c1836cda4d3811b6c",
+    "ports.eff": "sha256:01b4a77cb44b1412c5120c67704ba943f070300cda54843e663fd3182b008ede"
+  },
+  "scenario": "cli/checker-edge-cases",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "3 modules, 1 diagnostic\n",
+      "stdout": "deep.eff:3:13: error declaration/012: the type `DeepTag` is nested deeper than 128 levels, counting the levels inside its aliases\n"
+    }
+  ],
+  "twins": {}
+}

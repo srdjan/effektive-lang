@@ -2250,8 +2250,11 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       } else if (bindWillReject && domain.kind === "unsupported") {
         fitting = literalFitsAnyMember(env, subject, p.value, emptySet());
       }
-      if (!fitting) ctx = foreign(`the literal ${JSON.stringify(p.value)}`);
-      else tracker = reach(`L:${JSON.stringify(p.value)}`).next;
+      if (!fitting) {
+        ctx = foreign(`the literal ${JSON.stringify(p.value)}`);
+      } else {
+        tracker = reach(`L:${JSON.stringify(p.value)}`).next;
+      }
       return { added: added, tracker: tracker };
     }
     if (p.kind === "duration") {
@@ -2273,8 +2276,11 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       return { added: added, tracker: tracker };
     }
     if (p.kind === "none") {
-      if (domain.kind !== "option") ctx = foreign("None");
-      else tracker = reach("none").next;
+      if (domain.kind !== "option") {
+        ctx = foreign("None");
+      } else {
+        tracker = reach("none").next;
+      }
       return { added: added, tracker: tracker };
     }
     if (p.kind === "bind") {

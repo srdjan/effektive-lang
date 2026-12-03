@@ -177,7 +177,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "requirement-contract/003": {
     description:
-      "A `retry` body requires a capability that is not declared `readonly` or `idempotent`, or requires an unscoped `Scope`.",
+      "A `retry` body or callback, or a `readonly`/`idempotent` `layer` method, requires a capability that does not satisfy its replayability rule, or `retry` requires an unscoped `Scope`.",
   },
   "requirement-contract/004": {
     description:
@@ -185,7 +185,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "execution-mode/001": {
     description:
-      "A callback of map, filter, or fold is not pure, or has failures or requirements.",
+      "A callback of `sort`, `retrySchedule`, or `schemaRecursive` is not pure, or has failures or requirements.",
   },
   "execution-mode/002": {
     description:

@@ -338,7 +338,7 @@ export function transferredRequirements(
     if (
       fact?.kind === "some" || fact?.kind === "make-ref" ||
       (fact?.kind === "builtin" &&
-        (fact.name === "filter" || fact.name === "sort"))
+        (fact.name === "filter" || fact.name === "sort" || fact.name === "at"))
     ) {
       const inner = argsOf(factNode)[0];
       if (inner === undefined) {

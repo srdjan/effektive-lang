@@ -1,0 +1,18 @@
+export type Int = int
+export type Bool = boolean
+
+export service Forbidden {
+  op(): Int
+}
+
+export service Allowed {
+  send(x: Option<Effect<Int, never, Forbidden.op>>): void
+}
+
+export service Pool {
+  idempotent query(n: Int): Int
+}
+
+export service Repo {
+  idempotent save(n: Int): Int
+}

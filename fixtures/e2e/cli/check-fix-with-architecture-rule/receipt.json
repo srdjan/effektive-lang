@@ -1,0 +1,24 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:4d250ad3b7d780236054756fdf1a7ae657eae76857286aee6f54ee70a1371fc9",
+    "m.eff": "sha256:33a3319bf8372e47bb1f0c9011e850b30519f49d595f762d9631bad3635c19d2"
+  },
+  "scenario": "cli/check-fix-with-architecture-rule",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 1,
+      "files": {
+        "m.eff": "sha256:305dcc4220c1740ac46689a65d8bfca4608f2a4fe8cc55597e794631a84eccae"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 1 diagnostic, fixed 1 function in 1 file\n",
+      "stdout": "m.eff:7:14: error requirement-contract/004: `f` has no `fails` clause, which the `architecture` rule for `m` requires: write `fails never`\n"
+    }
+  ],
+  "twins": {}
+}

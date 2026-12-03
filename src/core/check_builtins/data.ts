@@ -1,5 +1,5 @@
 // The pure data builtins: `div`, the rounding builtins `trunc`, `floor`,
-// `round`, and `ceil`, `text`, and `len`. Each one is a builtin instance with a
+// `round`, and `ceil`, `text`, `len`, and `at`. Each one is a builtin instance with a
 // closed function type, as the collection builtins are, and lowering turns it
 // into a call of that instance. A closed unit value (`Duration`, `Instant`) is
 // not an argument of a numeric builtin or of `text`, although it widens to

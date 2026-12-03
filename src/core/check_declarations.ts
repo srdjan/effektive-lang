@@ -766,7 +766,7 @@ function createModuleChecker(
   ): ModuleChecker {
     const memo = TypeDepthMemo();
     for (const info of typeInfos) {
-      if (info.kind !== "alias") {
+      if (info.kind !== "alias" && info.kind !== "tagged") {
         continue;
       }
       if (guardedAliases.has(info.id)) {

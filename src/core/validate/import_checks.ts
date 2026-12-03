@@ -111,7 +111,9 @@ function checkDataShape(
       `takes ${count} ${parameter} parameter${count === 1 ? "" : "s"}`,
     );
   }
-  if (!same(env, type.result, INT)) report = wrong(report, "returns an int");
+  if (!same(env, type.result, INT)) {
+    report = wrong(report, "returns an int");
+  }
   return requirePure(report, type, wrong);
 }
 
@@ -333,7 +335,9 @@ function checkCallbackShape(
       same(env, callback.parameters[1], first.element) &&
       same(env, callback.result, accumulator) &&
       same(env, type.result, accumulator);
-    if (!ok) return wrong(report, "does not keep one accumulator type");
+    if (!ok) {
+      return wrong(report, "does not keep one accumulator type");
+    }
     return report;
   }
   const ok = callback.parameters.length === 1 &&

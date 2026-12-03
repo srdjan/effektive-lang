@@ -2,7 +2,7 @@
 title: A compile-time check of an Effect parser mirrors the parser and proves agreement with a differential test
 date: 2026-10-27
 category: architecture-patterns
-module: src/core/cron.ts, src/core/check_builtins/schedule.ts, src/core/validate/families/schedule.ts, src/core/emit/families/schedule.ts
+module: historical (removed src/core/cron.ts, src/core/check_builtins/schedule.ts, src/core/validate/families/schedule.ts, src/core/emit/families/schedule.ts)
 problem_type: architecture_pattern
 component: type_checker
 related_components: [validator, emitter, testing_framework]
@@ -12,7 +12,7 @@ applies_when:
   - "You want an invalid literal to be a compile-time diagnostic instead of a typed failure or a defect"
   - "The Effect constructor keeps a parse error in its error channel even after the value is valid"
   - "The independent IR validator must check the same literal again"
-retire_when: "The pinned effect version changes. Re-run tests/schedule_cron_slow_test.ts against the new version, and compare Cron.parse and DateTime.zoneFromString with src/core/cron.ts."
+retire_when: "Retained as a historical pattern after the 2026-11-02 removal of scheduleCron; re-verify against the pinned Effect version if a future builtin mirrors an Effect literal parser."
 tags: [cron, schedule-cron, effect-target, compile-time-check, differential-test, validator-independence, time-zone, error-channel]
 ---
 

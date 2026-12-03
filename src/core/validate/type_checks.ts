@@ -233,7 +233,9 @@ function checkTypeIdsWithMode(
       let found = false;
       if (t.id.startsWith("type:")) found = world.types.has(t.id);
       else if (t.id.startsWith("error:")) found = world.errors.has(t.id);
-      if (!found) return fail(state, at, `the type ${t.id} is not declared`);
+      if (!found) {
+        return fail(state, at, `the type ${t.id} is not declared`);
+      }
       return state;
     }
     if (t.kind === "retry-schedule") {

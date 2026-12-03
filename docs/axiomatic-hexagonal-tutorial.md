@@ -15,7 +15,7 @@ The complete runnable project is in [fixtures/axiomatic-hexagonal/](../fixtures/
 | Scoped resources and composable layers (`using ... finally`, `layer(...)`, `provide(...)`) | **Information Axiom** (deterministic system range) | Connection handles cannot escape `using` and clean up on success, failure, defect, and interruption; `layer(...)` captures upstream services cleanly; vertical `provide(depLayer, targetLayer)` wires layers in source order (`provider` before `target`). | `Effect.acquireUseRelease`, `Effect.context`, `Layer.provide` |
 | Structured concurrency (`map` + `forkScoped`) | **Independence Axiom** (zero orphan tasks) | Concurrent item reservations run in parallel and interrupt siblings on first failure; `forkScoped` rejects typed failures and binds background work to the caller's `Scope`. | `Effect.forEach(..., { concurrency })`, `Effect.forkScoped`, `Scope.Scope` |
 | Replayability in use cases and adapters (`readonly`, `idempotent`, `retry`, `layer(...)`) | **Information Axiom** (eliminates accidental duplicate side effects) | `retry` rejects unannotated port calls (`requirement-contract/003`), and `layer(...)` checks that any method declared `readonly` or `idempotent` calls only compatible (`readonly`/`idempotent`) capabilities. | `Effect.retry`, checked adapter methods |
-| Design matrix analysis (`effektive check --matrix`) | **Independence Axiom** (empirical coupling check) | Inspects the lowered IR of all exports and reports read/idempotent/write/Scope matrix columns and whether independent entry points stay `decoupled` or are `coupled`. | Lowered IR summary |
+| Design matrix analysis (`effektive check --matrix`) | **Independence Axiom** (empirical coupling check) | Inspects the checked contracts of exported functions and reports read/idempotent/write/Scope matrix columns and whether independent entry points stay `decoupled` or are `coupled`. | Checked-contract summary |
 
 ## Architectural matrix: Quote Creation
 
@@ -162,7 +162,7 @@ export service DbPool {
 
 Look closely at the port declarations:
 
-- `QuoteRepoPort.save` and `DbPool.acquire` are marked `idempotent`, certifying that transient failures can be retried safely without duplicating state and enabling checked `idempotent` adapter layers.
+- `QuoteRepoPort.save` and `DbPool.acquire` are marked `idempotent`, certifying that transient failures can be retried safely without duplicating state and enabling checked `idempotent` adapter layers. (Replayability is checked on service method capabilities such as `DbPool.acquire`; operations on returned `PoolConn` handles rely on the host adapter keeping law R.)
 - `InventoryPort.reserve` intentionally omits `readonly` and `idempotent`. Reserving inventory mutates stock levels, so the compiler forbids putting it inside a `retry` block.
 - `DbPool` lives as an infrastructure port separate from the quote use case.
 
@@ -196,8 +196,8 @@ export const wireQuoteRepo = (
 Here:
 
 - `imports DbPool` (together with `effektive.json`'s `allowServices` and `forbidScope`) restricts `storage.eff` to infrastructure pool acquisition alone with no leaked `Scope`.
-- `conn` cannot escape the `using` block by return, closure capture, or service call; once `DbPool.acquire()` succeeds, `conn.close()` runs deterministically on success, `PersistenceError`, defect, or interruption, and `using` discharges its own resource scope automatically without needing an outer `scoped(...)`.
-- `QuoteRepoFromPool` implements `QuoteRepoPort.save` directly via `layer(QuoteRepoPort, { ... })` with no wrapper `() =>` thunk: parameter `total` is inferred as `Cents`, `DbPool` is automatically captured via `Effect.context` into `Layer<QuoteRepoPort, never, DbPool>`, and the compiler verifies that `QuoteRepoPort.save` (declared `idempotent`) only calls `idempotent` or `readonly` capabilities (`DbPool.acquire`).
+- `conn` cannot escape the `using` block by return, closure capture, or service call; once `DbPool.acquire()` succeeds, `conn.close()` runs deterministically on success, `PersistenceError`, defect, or interruption, and `using` brackets its resource via `Effect.acquireUseRelease` without introducing a `Scope` requirement.
+- `QuoteRepoFromPool` implements `QuoteRepoPort.save` directly via `layer(QuoteRepoPort, { ... })` with no wrapper `() =>` thunk: parameter `total` is inferred as `Cents`, `DbPool` is automatically captured via `Effect.context` into `Layer<QuoteRepoPort, never, DbPool>`, and the compiler verifies that `QuoteRepoPort.save` (declared `idempotent`) only requires `idempotent` or `readonly` service capabilities (`DbPool.acquire`; handle methods such as `conn.insertQuote` are outside service-capability replayability checks and stay the adapter's responsibility).
 - `wireQuoteRepo` composes layers vertically inside `.eff`: `pool |> provide(QuoteRepoFromPool)` evaluates `provide(pool, QuoteRepoFromPool)` in left-to-right source order (`provider` before `target`) and lowers cleanly to Effect's `Layer.provide(QuoteRepoFromPool, pool)`.
 
 ## Step 4: Decoupled use case and structured concurrency (`quote.eff`)
@@ -248,7 +248,7 @@ First check the complete project and ask the compiler to compute the **Axiomatic
 deno task effektive check "$quote_dir" --matrix
 ```
 
-The compiler verifies all contracts and architecture rules, then outputs the IR-derived FR x DP matrix:
+The compiler verifies all contracts and architecture rules, then outputs the checked-contract FR x DP matrix for exported functions:
 
 ```text
 Axiomatic Design Matrix (decoupled): 5 exports, 5 dependencies

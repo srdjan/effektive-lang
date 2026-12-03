@@ -15,7 +15,12 @@ import {
 } from "../ir.ts";
 import type { ContractEntry } from "../contract_origins.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
-import { literalOf, recordFieldParts } from "../syntax_queries.ts";
+import {
+  arrowBody,
+  literalOf,
+  recordFieldParts,
+  unparen,
+} from "../syntax_queries.ts";
 import {
   combine,
   EFFECT_ONLY,
@@ -394,7 +399,12 @@ function callOptions(
             `the ${call} \`${name}\` result`,
           );
           if (call === "retry") {
-            c = checkRetrySafety(c, value, value, cb.requirements);
+            const unwrapped = unparen(c.tree, value);
+            const originRoot =
+              kindOf(c.tree, unwrapped) === SyntaxKind.ArrowExpr
+                ? arrowBody(c.tree, unwrapped) ?? value
+                : value;
+            c = checkRetrySafety(c, value, originRoot, cb.requirements);
           }
           own[own.length] = invocationOf(cb);
         }

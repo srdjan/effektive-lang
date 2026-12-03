@@ -1,0 +1,36 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:7b95be82cc378e050d85747bca4321cd21cd4668113edf81befbc70961926bca",
+    "main.ts": "sha256:50ae18888b2b38461c5c002a62822014608d77cf8a15d3b1e5294395794b8ae0"
+  },
+  "scenario": "cli/emit-eval-order",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "m.ts": "sha256:176c6b8ecacd2a1cdad816b7ce032c8195c840b2e263aeabd1d60af7650f2d83",
+        "m.ts.map": "sha256:b760467154b65e56f67a46432e84f0afadaf52f6bb3491f7df3c1e8158594292"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"wiredPure\":\"division by zero\",\"wiredMixed\":\"division by zero\",\"mixedLog\":[],\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[]}\n"
+    }
+  ],
+  "twins": {}
+}

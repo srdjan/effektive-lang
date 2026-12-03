@@ -97,7 +97,11 @@ export type NodeFact =
   | { readonly kind: "none" }
   | { readonly kind: "fail" }
   | { readonly kind: "retry"; readonly times: number | undefined }
-  | { readonly kind: "provide" }
+  | {
+    readonly kind: "provide";
+    readonly supplied?: readonly CapabilityId[];
+    readonly job?: NodeId;
+  }
   | { readonly kind: "defer" }
   | { readonly kind: "timeout" }
   | { readonly kind: "repeat"; readonly options: boolean }

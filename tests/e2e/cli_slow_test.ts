@@ -4,6 +4,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
+import { runApplication } from "../support/e2e_applications.ts";
 import { withWatch } from "../support/e2e_cli.ts";
 
 Deno.test("cli check reports a repeated field in a host interface type", async () => {
@@ -157,6 +158,86 @@ Deno.test("cli watch rebuilds the application after a source edit and ends on SI
         assertEquals(second.written, ["orders.ts", "orders.ts.map"]);
       });
       assertEquals(exit, { code: 143, signal: "SIGTERM" });
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check reports exact contract origins without blaming uninvoked closures or discharged provide jobs, and attaches retry callback notes", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "contract-origins-and-retry-notes" },
+    async (project) => {
+      const step = await project.cli(["check", "."]);
+      assertEquals(step.exit, 1);
+      assertEquals(
+        step.stdout,
+        "m.eff:17:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
+          "m.eff:17:26: note: requires `S.op` here\n" +
+          "m.eff:20:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
+          "m.eff:20:18: note: requires `S.op` here\n" +
+          "m.eff:23:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
+          "m.eff:23:11: note: requires `S.op` here\n" +
+          "m.eff:26:28: error requirement-contract/003: `retry` cannot replay S.unsafe, which is not declared `readonly` or `idempotent`\n" +
+          "m.eff:26:33: note: requires `S.unsafe` here\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check --fix repairs a missing written clause even when an architecture rule reports requirement-contract/004", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "check-fix-with-architecture-rule" },
+    async (project) => {
+      const fix = await project.cli(["check", "--fix", "."]);
+      assertEquals(fix.exit, 1);
+      assert(
+        Deno.readTextFileSync(`${project.root}/m.eff`).split("\n").includes(
+          "export const f = (): Int with S => S.op()",
+        ),
+        Deno.readTextFileSync(`${project.root}/m.eff`),
+      );
+      assertEquals(
+        fix.stdout,
+        "m.eff:7:14: error requirement-contract/004: `f` has no `fails` clause, which the `architecture` rule for `m` requires: write `fails never`\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check handles at provenance, branching layers, and deep tagged records", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "checker-edge-cases" },
+    async (project) => {
+      const step = await project.cli(["check", "."]);
+      assertEquals(step.exit, 1);
+      assertEquals(
+        step.stdout,
+        "deep.eff:3:13: error declaration/012: the type `DeepTag` is nested deeper than 128 levels, counting the levels inside its aliases\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli build --tsc preserves source left-to-right evaluation order in provide-layer, effectful fold, and effectful filter", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "emit-eval-order" },
+    async (project) => {
+      const build = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        wiredPure: "division by zero",
+        wiredMixed: "division by zero",
+        mixedLog: [],
+        foldOrder: "division by zero",
+        foldLog: [],
+        filterOrder: "division by zero",
+        filterLog: [],
+      }]);
     },
   );
   assertReceipt(receipt);

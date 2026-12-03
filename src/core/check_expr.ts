@@ -2809,6 +2809,92 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return finish(node, table.unit, subject);
   }
 
+  /** Joins branching layer-acquisition method records, preserving captured requirements across branches. */
+  function joinLayerMethodRecords(
+    branches: readonly { readonly node: NodeId; readonly type: TypeRef }[],
+    expected: TypeRef,
+  ): TypeRef {
+    const expectedNode = table.node(table.unfold(expected));
+    if (expectedNode.kind !== "record") {
+      for (const branch of branches) {
+        checker = checkFit(branch.node, branch.type, expected, "the branch");
+      }
+      return expected;
+    }
+    let collected = emptyMap<string, readonly CapabilityId[]>();
+    for (const branch of branches) {
+      const branchNode = table.node(table.unfold(branch.type));
+      let branchExpected = expected;
+      if (branchNode.kind === "record") {
+        let relaxed = false;
+        const fields = expectedNode.fields.map((field) => {
+          const declaredFn = table.node(table.unfold(field.type));
+          const actual = branchNode.fields.find((f) => f.name === field.name);
+          const actualFn = actual === undefined
+            ? undefined
+            : table.node(table.unfold(actual.type));
+          if (
+            declaredFn.kind === "function" && actualFn?.kind === "function" &&
+            actualFn.requirements.length > 0
+          ) {
+            relaxed = true;
+            const existing = collected.get(field.name) ?? [];
+            collected = collected.set(field.name, [
+              ...existing,
+              ...actualFn.requirements,
+            ]);
+            const spec = {
+              execution: declaredFn.execution,
+              parameters: declaredFn.parameters,
+              result: declaredFn.result,
+              failures: declaredFn.failures,
+              requirements: actualFn.requirements,
+            };
+            return {
+              ...field,
+              type: table.function(
+                declaredFn.borrows === undefined
+                  ? spec
+                  : { ...spec, borrows: declaredFn.borrows },
+              ),
+            };
+          }
+          return field;
+        });
+        if (relaxed) branchExpected = table.record(fields);
+      }
+      checker = checkFit(
+        branch.node,
+        branch.type,
+        branchExpected,
+        "the branch",
+      );
+    }
+    if (collected.size === 0) return expected;
+    return table.record(expectedNode.fields.map((field) => {
+      const requirements = collected.get(field.name);
+      const declaredFn = table.node(table.unfold(field.type));
+      if (requirements === undefined || declaredFn.kind !== "function") {
+        return field;
+      }
+      const spec = {
+        execution: declaredFn.execution,
+        parameters: declaredFn.parameters,
+        result: declaredFn.result,
+        failures: declaredFn.failures,
+        requirements: requirements,
+      };
+      return {
+        ...field,
+        type: table.function(
+          declaredFn.borrows === undefined
+            ? spec
+            : { ...spec, borrows: declaredFn.borrows },
+        ),
+      };
+    }));
+  }
+
   /**
    * The common type of branch results. With an expected type each branch must fit
    * it and the result is the expected type. Without one, literals widen and the
@@ -2820,6 +2906,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     expected: TypeRef | undefined,
   ): TypeRef {
     if (expected !== undefined) {
+      if (layerMethodRecords.has(expected)) {
+        return joinLayerMethodRecords(branches, expected);
+      }
       for (const branch of branches) {
         checker = checkFit(branch.node, branch.type, expected, "the branch");
       }
