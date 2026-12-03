@@ -14,7 +14,7 @@ describes the definition and document symbol features.
 | `completionsAt(revision, path, offset)` | Visible names, prefix replacement spans, record fields and service methods. No automatic imports. |
 | `semanticClassifications(revision, path, text)` | Classified source spans with declaration/readonly modifiers. Stale or broken regions use lexical information. |
 | `contractActionsAt(revision, path, start, end)` | Validated missing entries for a written `fails` clause and for a `with` clause, from checked body effects. |
-| `failsClauseActionsAt(revision, path, start, end)` | One validated action that writes the inferred failure set of the function whose header holds `start` as a `fails` clause. |
+| `clauseActionsAt(revision, path, start)` | Actions that write the omitted clauses of the function whose header holds `start`: the inferred `fails` clause, and the inferred `with` clause of an export in a module with service headers. |
 
 Paths are root-relative and offsets/spans count UTF-16 code units. Core queries
 have no filesystem or LSP dependency. The occurrence index is held in a weak
@@ -54,19 +54,21 @@ When a written clause holds only `never`, as in `fails never`, the action
 replaces `never` with the missing entries.
 
 A second action writes the inferred failure set of a function as a `fails`
-clause, such as `fails StoreUnavailable | UserMissing`. It is offered when the
-cursor is in the header of a module-level function that has a written result
-type, no `fails` clause, and no diagnostic. An empty set gives `fails never`.
-The action needs a visible name for each error, and it adds no import. It
-checks the edited project: the failure set, the service set, and the execution
-mode must not change, and no diagnostic may appear. After the edit, a new
-failure in the body gives `failure-contract/001`.
+clause, such as `fails StoreUnavailable | UserMissing`. A third action writes
+the inferred services of an export as a `with` clause, in a module with service
+headers. Each action is offered when the cursor is in the header of a
+module-level function that has a written result type and omits that clause. An
+empty set gives `fails never` or `with never`. A diagnostic inside the function
+stops both actions, except an architecture diagnostic (`requirement-contract/004`).
+Each action needs a visible name for each entry, and it adds no import. After
+the edit, a new failure in the body gives `failure-contract/001`.
 
 An inlay hint shows the inferred part of a function contract. The hint covers
 an exported function and a local function. For an export it shows the inferred
 failures, such as ` fails UserMissing`, at the end of the result type and before
 a written `with` clause. A function with a diagnostic inside its span has no
-hint. This includes a resolver diagnostic, such as an unknown name. A reserved
+hint. This includes a resolver diagnostic, such as an unknown name. An
+architecture diagnostic (`requirement-contract/004`) does not hide the hint. A reserved
 error has its source name in the hint, such as `SchemaError`.
 
 A contract diagnostic carries related locations: each node of the body that

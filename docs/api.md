@@ -66,7 +66,7 @@ src/core/      The core library. It is synchronous and does no I/O. Program memo
   graph.ts       Strongly connected components of an integer graph.
   initialization.ts The reference edges of the declarations of a module and the initialization cycle diagnostics.
   interface.ts   Module interfaces, their hashes, and the reachable modules. Also fnv1a64, the synchronous content hash.
-  analyze.ts     Public entry: load a project, resolve it, collect diagnostics.
+  analyze.ts     Front-end step: load a project, resolve it, collect diagnostics.
   db.ts          Program: revisions, parse memo, check memo with module cutoff, and lazy IR. Also diffFiles: the set and remove lists that turn one file map into another, for Program.update.
   editor.ts      sourceHoverAt, definitionAt, and documentSymbols over a revision.
   editor_index.ts Revision-scoped resolver identities, occurrences and lexical scopes.
@@ -75,7 +75,7 @@ src/core/      The core library. It is synchronous and does no I/O. Program memo
   editor_completion.ts Visible names, record fields and service-method completion.
   editor_hints.ts Inlay hints for the inferred fails and with sets of exported and local functions.
   editor_tokens.ts Semantic classifications with lexical recovery.
-  editor_actions.ts Validated missing fails/with actions from checked body effects.
+  editor_actions.ts Validated missing fails/with entries from checked body effects, and actions that write omitted fails/with clauses.
   editor_signature.ts signatureHelpAt: signature help for ordinary calls from checked callee types.
   ids.ts         Constructors, tests, and parts of identities: module, name, method, capability, local, service, and reserved error.
   util.ts        Small pure helpers of the front end and the edges: compareText, errorMessage, isRecord, and sortedUnique.
@@ -203,9 +203,11 @@ an end position is exclusive.
 
 ## Using the front end
 
-`analyzeProject(host, root, entries)` loads a project, resolves every name, and
-returns all diagnostics. The `host` value reads files. The `root` value is the
-project directory. The `entries` value is a list of root-relative paths.
+`analyzeProject(host, root, entries, parseFile)` loads a project, resolves every
+name, and returns all diagnostics. The `host` value reads files. The `root`
+value is the project directory. The `entries` value is a list of root-relative
+paths. The `parseFile` value replaces the parser for memoization, and
+`undefined` selects the default parser.
 
 The function reads `effektive.json` in the root. A missing or malformed file
 gives an error value, not an exception. The function follows imports from the
@@ -982,7 +984,9 @@ sidebar. The URL hash holds the active file, for example
 
 Fast tests cover the compile facade, the highlighter, and the page model without
 a browser. The slow test `tests/playground_build_slow_test.ts` runs the build.
-No automated test covers the page in a browser. On 2026-10-16, a manual browser
+The headless browser scenario `tests/e2e/playground_browser.ts` checks that the
+page shows a diagnostic for a bad edit, recovers after the fix, and shows a
+hover. `deno task test:browser` runs it. On 2026-10-16, a manual browser
 review at 375 and 1280 pixels passed the playground acceptance checks (in git
 history). Three later commits changed the page: the 720 pixel threshold, the
 hover feedback, and the wrap indent. An automated browser review on 2026-10-21

@@ -26,7 +26,9 @@ the bug. Run it, and confirm that it fails for the reason of the bug.
 A scenario starts a public surface as a separate process: the command-line
 tool, the language server over stdio, the playground page in a headless
 browser, or a compiled application. A scenario file is in `tests/e2e/`, and its
-name ends in `_slow_test.ts`. Its inputs and its receipt are in
+name ends in `_slow_test.ts`. The exception is the playground file
+`playground_browser.ts`, which `deno task test:browser` runs. The inputs and
+the receipt of a scenario are in
 `fixtures/e2e/<surface>/<scenario>/`. The harness is `tests/support/e2e.ts`.
 
 A scenario uses real files and real SQLite. Each other external party is a
@@ -97,8 +99,7 @@ compares them with a literal table. It checks that the `runtime_test.ts` of the
 fixture holds a test named `replayability: <Service>.<method> ...` for each
 marker. Those tests check the readonly law and law R (see "Replayability" in
 `CONCEPTS.md`) on the in-memory doubles only. The file-backed SQLite and
-loopback HTTP adapters stay unchecked. A test marked `ignore: true` records a
-failed law case that the user has not yet decided.
+loopback HTTP adapters stay unchecked.
 
 ## What the strict target check catches
 

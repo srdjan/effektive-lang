@@ -81,7 +81,7 @@ The method has one precondition: no stage handler may read the effect sets or th
 - A new stage handler may need the effect sets or the mode of its first argument. Then keep the stage-set call correct. Compute that decision from the type, or record it as a fact before the quiet call.
 - Test each stage kind with an effectful left value and with independent validation, as `tests/lower_stage_effects_test.ts` does. A quiet left value does not reach the stage-set path.
 - An exhaustive switch shows that each kind has a case label. It does not show that the case holds the right rule. When two stages keep parallel rules, compare them arm by arm, or remove one copy.
-- To verify a change like this with `deno task behavior:capture`, hold the test set constant on both sides. Some tests have an expected result that the fix changes, such as the `scoped` case that first pinned the wrong diagnostics. Remove each such test from both sides. Keep the other new tests on both sides.
+- To compare test results before and after a change like this, hold the test set constant on both sides. Some tests have an expected result that the fix changes, such as the `scoped` case that first pinned the wrong diagnostics. Remove each such test from both sides. Keep the other new tests on both sides.
 
 ## Related Issues
 

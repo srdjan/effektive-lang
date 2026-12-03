@@ -99,7 +99,7 @@ The validator still checks each capture initializer against its binding contract
 The validator independently reconstructs obligations and checks Boolean splits and contradiction witnesses.
 The validator also checks entry validation against body parameter contracts.
 Interfaces and hashes include finalized contracts and predicates.
-Incremental cache keys include the solver rules version. Source text supplies assumptions and body requirements.
+Source text supplies assumptions and body requirements.
 Compiler APIs remain synchronous.
 
 Hover, parameter hints, and signature help show inferred body requirements.

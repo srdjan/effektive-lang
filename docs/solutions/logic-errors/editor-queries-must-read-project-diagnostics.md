@@ -34,7 +34,7 @@ The gap became visible only through a test. Case W10 of the plan gives a functio
 
 ## Solution
 
-`diagnosticInside(revision, path, span, ignored)` (`src/core/editor_hints.ts:47`) reads `revision.diagnostics` and keeps the entries whose source is the file and whose span lies inside `span`. `inlayHintsAt`, `contractActionsAt`, and `failsClauseActionsAt` all call it. `contractActionsAt` passes its two contract codes as `ignored`, because those are the diagnostics that it repairs.
+`diagnosticInside(revision, path, span, ignored)` in `src/core/editor_hints.ts` reads `revision.diagnostics` and keeps the entries whose source is the file and whose span lies inside `span`. `inlayHintsAt`, `contractActionsAt`, and `clauseActionsAt` all call it. `contractActionsAt` passes its two contract codes as `ignored`, because those are the diagnostics that it repairs. `inlayHintsAt` and `clauseActionsAt` pass the architecture code `requirement-contract/004`, because that diagnostic comes from complete inferred sets.
 
 ```ts
 // Before: misses resolver diagnostics.

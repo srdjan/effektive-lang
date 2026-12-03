@@ -2,7 +2,7 @@
 title: The checker must not take a builtin result type from the expected hint when the validator derives it
 date: 2026-10-19
 category: logic-errors
-module: src/core/check_builtins/schedule.ts and src/core/validate/expr.ts
+module: src/core/validate/expr.ts
 problem_type: logic_error
 component: type_checker
 symptoms:

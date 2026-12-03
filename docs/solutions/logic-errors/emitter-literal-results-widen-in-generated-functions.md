@@ -37,19 +37,24 @@ The Effektive checker accepts a literal result for a literal-union result type. 
 
 ## Solution
 
-`ExprEmitter.structural` emits a literal with `as const` when its slot type admits a literal (`src/core/emit/expr.ts:735-741`):
+`exprEmitterStructural` in `src/core/emit/expr.ts` emits a literal with `as const` when its slot type admits a literal:
 
 ```ts
-case "literal":
+if (e.kind === "literal") {
   // TypeScript widens a literal that a generated function returns, such
   // as a match arm or an `Effect.gen` body, unless it is `as const`.
   return expected !== undefined && e.value !== null &&
-      this.admitsLiteral(expected)
-    ? emitted([this.literal(e.value), " as const"], PREC.relational)
-    : emitted(this.literal(e.value));
+      exprEmitterAdmitsLiteral(expected)
+    ? emitted(
+      [exprEmitterLiteral(e.value), " as const"],
+      PREC.relational,
+      undefined,
+    )
+    : plainEmitted(exprEmitterLiteral(e.value));
+}
 ```
 
-`admitsLiteral` (`src/core/emit/expr.ts:927`) resolves aliases and returns true for a literal type or a union with a literal member. The emitted forms become `((x) => "a" as const)($t0)`, `Effect.succeed("a" as const)`, `return "a" as const;`, and `Effect.succeed({ kind: "a" as const })`. A literal without a literal slot, such as the operand in `k === "a"`, stays plain.
+`exprEmitterAdmitsLiteral` in `src/core/emit/expr.ts` resolves aliases and returns true for a literal type or a union with a literal member. The emitted forms become `((x) => "a" as const)($t0)`, `Effect.succeed("a" as const)`, `return "a" as const;`, and `Effect.succeed({ kind: "a" as const })`. A literal without a literal slot, such as the operand in `k === "a"`, stays plain.
 
 ## Why This Works
 

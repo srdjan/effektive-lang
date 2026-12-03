@@ -32,7 +32,7 @@ Before you delete a test that names a removed builtin, name the rule that its as
 
 Prove that the rebuilt test guards the rule. Break the rule in the source and run the test: it must fail. For example, emit `Effect.forkChild` in place of `forkScoped`. The rebuilt test in `tests/emit_concurrency_slow_test.ts:441` then waits forever. Alternatively, run `deno task mutate --only <path:line>` on the site of the rule.
 
-Pin the removal itself. Add a `tests/removed_<family>_names_test.ts` that asserts the exact unknown-name diagnostic for each removed name, and a test that a module can declare those names again. Six such files exist, one for each group except G1.
+The removal plan also added six `tests/removed_<family>_names_test.ts` files that asserted the unknown-name diagnostic for each removed name. Commit 41776ff8 deleted them as tombstone tests on 2026-11-23.
 
 After each group, search the live docs for every removed name. The live docs are the Markdown files in the repository (outside the dated draft notes of the website spec). Do not accept a handback's claim that the docs are current.
 
