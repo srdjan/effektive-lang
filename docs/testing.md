@@ -276,7 +276,6 @@ The tool exits 0 when each survivor has a row and each row matches one site. It 
 A timeout does not establish that a regression detects the fault.
 Each timeout needs an isolated rerun with the exact `--only` site before acceptance.
 An unexplained timeout keeps the phase open, even when the command exits zero.
-The [mutation review note](solutions/workflow-issues/mutation-equivalent-rows-need-a-differential-probe.md) records this distinction.
 
 ## Platform and browser acceptance
 

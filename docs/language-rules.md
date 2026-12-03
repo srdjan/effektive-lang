@@ -577,21 +577,8 @@ The rules for collection literals and the callbacks of `map`, `filter`, and `fol
 
 ## Diagnostics
 
-### Diagnostic codes by phase
-
-The registry in `src/core/diagnostics.ts` describes every code. This table lists which part of the implementation added each group of codes.
-
-| Rule | Choice | Evidence |
-| --- | --- | --- |
-| Parser codes | The lexer and the parser report the `syntax` codes. The parser reads `.eff` source files and `.effi` host interface files | 2026-10-16-phase-a |
-| Name and module codes | The project loader and module graph in `src/core/project.ts` report `module/001` to `module/003`. Optional import rules report `module/005` for a forbidden direct edge. The name resolver in `src/core/resolve.ts` reports `unknown-name/001` to `/004` and `declaration/001` to `/004`. The declaration index reports nothing; it marks a declaration broken | 2026-10-16-phase-a, portable extensions plan |
-| Declaration checker codes | The declaration checker reports `type-mismatch/001`, `type-mismatch/002`, `type-mismatch/003`, `type-mismatch/010`, `failure-contract/004`, `declaration/005` to `declaration/007`, `declaration/009`, `declaration/010`, `declaration/012`, `declaration/013`, and `declaration/015` to `declaration/018`. Decisions D21 and D26 added `declaration/012` and `declaration/013` on 2026-10-17. The data type plan added `declaration/014` and `declaration/015` on 2026-10-23. The companion plan added `declaration/016` on 2026-10-23. The nominal keyword plan deleted `declaration/008` and does not reuse its number. It changed `declaration/014` to report a nominal body that holds a record. The type identity plan (2026-10-24) deleted `declaration/014` and does not reuse its number. It added `declaration/017`, which rejects `sealed` on a transparent alias. The inferred input plan (2026-10-25) deleted `declaration/011`, the missing parameter annotation, and does not reuse its number. It added `declaration/018`, which rejects an unsupported refinement predicate, a refinement of a type without identity, and a refinement in a host interface contract | 2026-10-17-d21-d23, 2026-10-23-nominal-data-types, 2026-10-23-nominal-keyword, 2026-10-24-type-identity, 2026-10-25-inferred-input-contracts, [architecture.md](architecture.md) |
-| Body checker codes | The body checker reports `declaration/001` (for duplicate record-binding fields), `type-mismatch/003` to `type-mismatch/013`, `failure-contract/001` to `/004`, `requirement-contract/001`, `requirement-contract/003`, `execution-mode/001` to `/003`, and `pattern/001` to `/004`. Input inference reports `type-mismatch/011` and `type-mismatch/014` | 2026-10-16-phase-a |
-| Project checker codes | The project checker in `src/core/check_project.ts` (with `src/core/service_bounds.ts`) reports `module/004`, `requirement-contract/002`, `requirement-contract/004`, `execution-mode/003` for a recursive module-level function without explicit annotations, and `execution-mode/004`. The body checker reports `execution-mode/003` for a local function that refers to itself | 2026-10-16-phase-a, [service_bounds.ts](../src/core/service_bounds.ts) |
-| Portable extension codes | `execution-mode/005` rejects nonempty rows on a pure function type. `sealed/001` rejects foreign construction, `002` updates, `003` arithmetic, and `004` schema authority violations. Widening uses existing type mismatch codes | portable extensions plan |
-| Host boundary code | The `deno check` mapping reports `host-boundary/001` | 2026-10-16-phase-a |
-| Validator codes | The independent IR validator reports the category `validation` with the codes `validation/001` to `validation/009`. See the next section for the area of each code | [report.ts](../src/core/validate/report.ts) |
-| Validation areas | `validation/001` is Identity, `002` Types, `003` Contracts, `004` Execution, `005` Recovery, `006` Control, `007` Initialization, `008` Serialization, and `009` Import binding. Only `validateProject` reports `009`: it compares an import payload with the producer IR of the same call, skips `host:` and prelude imports and an absent producer, and ignores spans | [report.ts](../src/core/validate/report.ts), [validate_project.ts](../src/core/validate_project.ts) |
+The [diagnostic registry](../src/core/diagnostics.ts) owns the codes and their meanings.
+Do not reuse retired codes.
 
 ### Diagnostic code census
 

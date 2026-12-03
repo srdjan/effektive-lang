@@ -1,11 +1,6 @@
 # Architecture
 
-This document describes the pipeline, the layering rules, the invariants, and
-the decision record of the Effektive compiler. [api.md](api.md#source-file-map) holds
-the source file map and the public interfaces. [language-rules.md](language-rules.md) holds
-the language rules. [testing.md](testing.md) holds the test layers and what each
-oracle proves. The original design discussion of 2026-10-16 is preserved in git
-history.
+See the [public interfaces](api.md), [language rules](language-rules.md), and [test oracles](testing.md).
 
 ## Pipeline
 
@@ -99,18 +94,13 @@ The independent validator and the IR contract remain unchanged.
 
 ## Layering rules
 
-Each layer depends only on the layers below it. The core has no I/O. It reads
-files through `SourceHost`. Seven tests enforce the rules.
+The core has no I/O. Adapters supply file access through `SourceHost`.
+Use the package entry points to cross the core boundary.
+The independent validator is a test oracle.
 
-| Rule | Test |
-| --- | --- |
-| `src/core` calls no Deno or global host API, and imports only relative files. | `tests/core_boundary_test.ts`, "src/core uses no host API, no global API, and no non-relative import" |
-| The frontend entry point and the editor queries cannot reach the emitter, `typescript.ts`, or `src/host/`. | `tests/core_boundary_test.ts`, "the frontend and source queries cannot reach TypeScript output or host adapters" |
-| `src/host/`, `src/cli/`, `src/lsp/`, and `playground/src/` import the core only through `frontend.ts`, `typescript.ts`, or `mod.ts`. | `tests/core_boundary_test.ts`, "host, CLI, LSP and playground adapters use public core entry points" |
-| A test imports a name of an entry point only from `frontend.ts`, `typescript.ts`, `mod.ts`, `ir.ts`, `validate/index.ts`, or `validate_project.ts`. | `tests/core_boundary_test.ts`, "no test imports an entry-point name from a private core module" |
-| No module that the CLI, the language server, or the playground loads reaches `validate/` or `validate_project.ts`. | `tests/core_boundary_slow_test.ts`, one test for each product entry point, read from `deno info --json` |
-| The validator imports only `ir.ts`, `source.ts`, `diagnostics.ts`, `runtime.ts`, and its own files, plus a type-only import of `predicates.ts`. | `tests/validate_test.ts`, "src/core/validate imports only contract types, runtime primitives, and its own files" |
-| The emitter families never import `emit/expr.ts`, and the value imports of the emitter reach only an allowlist of core modules. | `tests/emit_families_test.ts`, "src/core/emit/families imports only ir.ts, ids.ts, and emit files other than expr.ts"; `tests/emit_families_test.ts`, "the value imports of src/core/emit reach only the allowed core modules" |
+The [core boundary tests](../tests/core_boundary_test.ts) enforce dependency direction and public imports.
+The [product graph tests](../tests/core_boundary_slow_test.ts) keep the validator outside product paths.
+The [validator tests](../tests/validate_test.ts) and [emitter tests](../tests/emit_families_test.ts) check their imports.
 
 ## Invariants
 

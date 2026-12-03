@@ -1,195 +1,17 @@
 # API and editors
 
 This file describes the public interfaces of the core library, the command-line
-tool, the language server, the VS Code client, and the playground. It also holds
-the map of the source files. [Development](development.md) gives the commands
-and the repository layout.
+tool, the language server, the VS Code client, and the playground.
+[Development](development.md) gives the task commands.
 
-## Source file map
+## Source and types
 
+The [architecture](architecture.md#pipeline) identifies each compiler stage and its owner.
+The TypeScript entry points provide the current signatures and return types.
+
+```sh
+deno doc src/core/frontend.ts src/core/typescript.ts
 ```
-src/core/      The core library. It is synchronous and does no I/O. Program memoizes its queries.
-  type_kinds.ts  isDeferredKind, isContainerKind, and childTypes: the kind guards that the IR Type and the checker TypeNode share.
-  ir.ts          Typed IR model. This file is the authored contract. The sibling repository effektive publishes a copy.
-  runtime.ts     Native collection constructors, deterministic native operations, and bounded index iterators. No compiler algorithms.
-  source.ts      The Result type of an expected failure, caught (the one catch of a synchronous throw), SourceHost, line tables, positions, and span helpers.
-  diagnostics.ts Diagnostic type, the registry of codes, sort and dedupe.
-  lex.ts         Lexer: typed arrays of tokens plus trivia.
-  syntax.ts      Syntax tree types and the printer.
-  syntax_queries.ts Pure child, type/pattern-kind, literal, operator, arrow-body and initializer queries shared by the front end.
-  parse.ts       Parser with recovery.
-  declaration_index.ts Declaration index of one file: names, kinds, export flags, spans, and methods.
-  paths.ts       Path helpers and the generated-file header: joinPath, normalizeRelative, moduleNameOf, generatedPathOf, sourceMapPathOf, modulePathsOf, fileNameOf, generatedHeader, generatedSourceOf, the extension tests, fileModeOf, relativeSpecifier, and the prelude and host label tests.
-  project_config.ts effektive.json reader, its validation, import-rule globs, and `architecture` rules.
-  project.ts     Module loader: module graph, cycles, order.
-  resolve.ts     Names to identities, scopes, prelude, side table of targets.
-  types.ts       Interned types and compatibility.
-  type_ir.ts     Conversion between IR type trees and interned types, and loadGraph: the registration of an imported graph.
-  recursion_guard.ts Rule 11: the guard that a recursive data alias or tagged group needs, and the tag walk.
-  referenced_ids.ts The ids that an IR type or declaration mentions. The interface and the emitter export rule share it.
-  type_show.ts   Readable forms of types for messages, and effectText.
-  signatures.ts  Signature model: function and constant signatures, module declarations, and execution modes.
-  type_lower.ts  Type lowering: the builtin type rows, TypeLowerer, and the recursion check of type groups.
-  check_declarations.ts Declaration checker: types, errors, services, providers, and module constants.
-  check_expr.ts  Body checker: expressions, calls, contracts, and the prelude dispatch.
-  contract_origins.ts The nodes of a body that introduce a missing fails or with entry, for related locations.
-  contract_names.ts The visible names of failures and requirements, as a contract clause writes them.
-  check_patterns.ts Match patterns, bindings, and coverage through PatternContext.
-  check_refinements.ts RefinementChecker: the refinement facts of a body, the proof budget, and the proved, not-required, or failed decision of each obligation.
-  body_env.ts    BodyEnv and ProofBudget: what the body checker reads from the module and the project.
-  check_binary.ts Pure operand rules and result types of the binary operators.
-  check_builtins/ Source-checker builtin families; shared dispatch and body-table writes stay in check_expr.ts.
-    context.ts     Shared argument, function, literal-field and local-use shapes, invocation effects, the shared views, and the checker operations.
-    rows.ts        The row shape of a builtin: its prologue and its handler, and the prologue helpers.
-    registry.ts    createFamilyRows and familyRowTables: fresh family row registries.
-    collections.ts Collection callbacks, `sort` and its key function, traversal and grouped effects through a family-specific context.
-    data.ts        The pure data builtins `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, and `at`: argument types, the closed unit rule, and the builtin instance fact.
-    effect.ts      Effect construction, execution, failures and retry options through EffectContext.
-    layer.ts       Layer construction, merging and provision through LayerContext.
-    ref.ts         Mutable reference construction, reads, writes and pure update callbacks.
-    schema.ts      Schema metadata, exhaustive handlers, defaults, directional effects and recursion through SchemaContext.
-    scope.ts       Scope operations, resource lifetimes and borrowed parameters through ScopeContext.
-    stream.ts      Stream/Sink callbacks and execution through StreamContext.
-  check_project.ts Project driver: paired declaration entries and body results, modes, interfaces, the shared per-module step, and one driver for a fresh check and a revision.
-  service_bounds.ts The service-bound and `architecture` policies: requirement-contract/002 for service headers and requirement-contract/004 for effektive.json architectural rules.
-  architecture_matrix.ts analyzeArchitectureMatrix, formatArchitectureMatrix: Axiomatic Design FR x DP coupling analysis over checked contracts.
-  requirement_provenance.ts Requirements carried by produced values and locally produced components that cross module bounds.
-  effect_set.ts  Effect sets: failures, requirements, mode, their union, and the sorted-set union.
-  tables.ts      Side tables of a body: node info and lowering facts.
-  patterns.ts    Pattern domains of match subjects.
-  predicates.ts  The predicate model of refinements: terms, builders, normalization, the comparison bounds, solver limits, and proof certificates.
-  predicate_source.ts predicateFromSource: the predicate of a refinement written in source.
-  linear.ts      Linear integer expressions and the difference-constraint test that the refinement modules share.
-  infer_inputs.ts inferFunctionInputs, inferArrowInputs, withInferredInputs: syntax traversal, partial callable evidence, callbacks, and source diagnostics for inferred input contracts.
-  infer_contracts.ts InputContractResolver: origins, demands, deferred calls, tagged issues, and finite worklist resolution with an explicit TypeTable.
-  modes.ts       The mode fixed point of recursive groups.
-  graph.ts       Strongly connected components of an integer graph.
-  initialization.ts The reference edges of the declarations of a module and the initialization cycle diagnostics.
-  interface.ts   Module interfaces, their hashes, and the reachable modules. Also fnv1a64, the synchronous content hash.
-  analyze.ts     Front-end step: load a project, resolve it, collect diagnostics.
-  db.ts          Program: revisions, parse memo, check memo with module cutoff, and lazy IR. Also diffFiles: the set and remove lists that turn one file map into another, for Program.update.
-  editor.ts      sourceHoverAt, definitionAt, and documentSymbols over a revision.
-  editor_index.ts Revision-scoped resolver identities, occurrences and lexical scopes.
-  editor_rename.ts References, prepare-rename and re-resolved rename edits.
-  diagnostic_delta.ts Diagnostics that an edit adds and removes, by code, source, and moved span.
-  editor_completion.ts Visible names, record fields and service-method completion.
-  editor_hints.ts Inlay hints for the inferred fails and with sets of exported and local functions.
-  editor_tokens.ts Semantic classifications with lexical recovery.
-  editor_actions.ts Validated missing fails/with entries from checked body effects, and actions that write omitted fails/with clauses.
-  editor_signature.ts signatureHelpAt: signature help for ordinary calls from checked callee types.
-  ids.ts         Constructors, tests, and parts of identities: module, name, method, capability, local, service, and reserved error.
-  util.ts        Small pure helpers of the front end and the edges: compareText, errorMessage, isRecord, and sortedUnique.
-  content_id.ts  canonicalJson: the text that content identities hash. Emitted builtin names depend on it.
-  frontend.ts    Checking, IR, and source editor queries, with no backend dependency.
-  typescript.ts  TypeScript output caches, emitProject, backend hover, maps, diagnostic mapping.
-  mod.ts         Aggregate public API.
-  sha256.ts      Synchronous SHA-256 over the UTF-8 bytes of a string.
-  lower.ts       Checked modules to typed IR: pipelines, builtin specialization, imports.
-  serialize.ts   Canonical JSON of a module IR, with the set and number checks.
-  validate/      The independent IR validator. It imports contract types and native runtime primitives.
-    index.ts       validateModule: the public entry.
-    world_table.ts The lookup tables of a module (World, buildWorld) and the check context (Ctx).
-    prelude.ts     The prelude declarations (reserved errors, Duration, Instant) and the reserved-error test.
-    guards.ts      The isRecord type guard that the serializer and the certificate checks share.
-    results.ts     The result types Out and Comp that expr.ts and the families share.
-    type_checks.ts Type identity and record field checks.
-    declaration_checks.ts Declaration header checks.
-    recursion_checks.ts The recursion guard.
-    import_checks.ts Import shape checks.
-    expr.ts        Bottom-up recomputation of types, sets, and modes of each body.
-    expr_walk.ts   The child expressions of a node, and a walk over them.
-    builtins.ts    Builtin metadata and collection shapes used only by the validator.
-    families/      The builtin families of the validator, behind the validator-owned ValidatorCore in context.ts.
-    typing.ts      Type compatibility, including the lift rule.
-    type_children.ts The child types of a type with their IR path suffixes, and the bounded walk that reports depth.
-    sets.ts        Sorted effect sets and the combine rule.
-    serialization.ts Sorted sets, finite numbers, and spans against the source texts.
-    report.ts      The eight area codes and the diagnostic collector.
-    predicates.ts  verifyCertificate: the independent check of a proof certificate.
-    refinements.ts RefinementValidator: the refinement obligations of a body, reconstructed from the IR. checkRefinementDeclaration checks one declared predicate.
-  validate_project.ts validateProject: validates the output of lowerProject. No entry point exports it.
-  emit/          The Effect-TS emitter.
-    emit.ts        emitModule: the emitter of one module. emitProject is in typescript.ts.
-    emitted_module.ts The EmittedModule and HostAssertionRecord data of one emitted module.
-    emitted.ts     The printed-expression values that expr.ts and the builtin families share: precedence levels, Emitted, and its helpers.
-    families/      The emitter of each builtin family, behind the emitter-owned context in context.ts.
-    spans.ts       The span table: generated position to source span, and host import spans.
-    sourcemap.ts   Version 3 source maps and the base64 VLQ coding.
-    tsc.ts         Parser for deno check output and the mapping of its errors.
-    doc.ts         The printer: documents, layout at 80 columns, span tags.
-    module_state.ts ModuleState: names, fresh names, imports, host bindings, specifiers.
-    identity.ts    Identity helpers that throw an internal failure for a malformed identity.
-    failure.ts     internal: the branded invariant fault that the emitter maps into its public Result.
-    calls.ts       The simple calls: tables of the structural and leaf kinds that print as callee(operands).
-    fields.ts      Own-field construction, optional reads and declared schema input adapters.
-    shape.ts       The shape table of every IR expression kind: children, deferred children, and leaf effects.
-    helper_declarations.ts The declarations of the generated helpers: `$int`, `$rem`, `$div`, `$round`, `$at`, `$sort`, `$schedule`, `$unmatched`, `$Int`, `$hostCheck`, `$Outcome`, and `$outcome`.
-    type_query.ts  EffectModule and resolvedAs: questions about an IR type that need no emitter state.
-    types.ts       The type printer and the schema printer.
-    expr.ts        The expression scheme: pure, inGen, asEffect.
-    decls.ts       Declarations, their order, the export rule, and predicateDoc: exact integer comparisons that print a refinement predicate.
-    walk.ts        Traversals of the IR.
-src/cli/       The command-line tool. The Layout section of development.md says where Deno APIs may appear.
-  main.ts        main(args, io) returns the exit code, the watch loop over an injected event source, the rounds of `check --fix`, and the printing of a build outcome: diagnostics on stdout, the rest on stderr. The last lines wire the real io.
-  args.ts        The command line: commands, root, and flags.
-  session.ts     One project directory and one program: sync, then build.
-  build.ts       One build: write the files, run deno check.
-  tsc.ts         The generated deno check configuration and the mapping of its output.
-  format.ts      The output line of a diagnostic.
-src/host/      The host adapters that the command-line tool and the language server share.
-  generation.ts  A tagged generation result over the revision's four lazy queries; the narrow source port of file writing.
-  io.ts          The ports: file system, deno check runner, and watch source.
-  deno_io.ts     The real ports: Deno file system, subprocess, and Deno.watchFs with the debouncing of its events.
-  memory_io.ts   The in-memory ports: a file system in a map, a recorded deno check runner, and a scripted watch source; the shared fake of the HostIo contract.
-  workspace.ts   Source/configuration walks and separate local target-check inputs.
-  disk_program.ts DiskProgram: the program of the files on disk; one read, one diff, one update for the CLI session and the language server.
-  outputs.ts     writeGenerated: the write of the .ts and .ts.map files, shared by build and the language server.
-  save_round.ts  runSaveRound: the removal of stale outputs and the write, with the removal rule of each caller.
-  ports.ts       The shared failure port type: FileFailure.
-  version.ts     The release version constant, kept in sync with deno.json.
-src/lsp/       The language server. See "Language server".
-  main.ts        The stdio entry: reads frames, writes frames, and ends the process.
-  server.ts      LanguageServer: lifecycle, dispatch, and the flush schedule.
-  projects.ts    Project discovery, the overlay's tagged update state, diagnostic flushes and disk-only save rounds.
-  handler.ts     The types of a request handler: ServerContext, RequestFailure, and RequestHandler.
-  features.ts    The handlers: hover, definition, symbols, generated text, save, stats, references, validated versioned rename and actions, completion, signature help, semantic tokens, and inlay hints.
-  generated_texts.ts  GeneratedTexts: the subscriptions and received results of the generated-text protocol.
-  jsonrpc.ts     Content-Length frames and the message shapes.
-  protocol.ts    The subset of the protocol: types, the narrowing of incoming params, and the names of the custom methods, shared with the client.
-  positions.ts   Positions, ranges, and the conversion between URIs and paths.
-editors/vscode/ The VS Code client. See "VS Code client". Plain JavaScript client; release packaging bundles the server.
-playground/    The browser playground. See "Playground". The page is in src/, the build in build.ts.
-  build.ts       build(outDir): bundles the page, copies the static files, and writes examples.json.
-  serve.ts       Builds the playground and serves the output on 127.0.0.1:8790.
-  src/           The page script and its parts.
-    app.ts         The page: file tabs, regions, Problems list, TypeScript pane, and URL hash.
-    compile.ts     The compile facade: one Program across edits, turned into plain data for the page.
-    editor.ts      The CodeMirror extensions of the source editor and of the TypeScript pane.
-    highlight.ts   Syntax highlighting ranges from the core lexer.
-    model.ts       The page logic without a DOM: tabs, Problems, error counts, and hover texts.
-scripts/       Scripts that the tasks run.
-               lib.ts holds the repository root, the process runner, the temporary directory helper, the fixture JSON writer, the revision export, and the fast suite arguments that the scripts share.
-               golden_update.ts writes the golden files.
-               surface_update.ts writes the command-line and language server records in fixtures/surface/.
-               test_slow.ts runs the slow tests with a fresh DENO_DIR.
-               check_agent_rules.ts checks the Deno version and end-to-end test placement.
-               validate_fixtures.ts builds the forged IR fixtures in memory.
-               lex_snapshot.ts writes the lexer snapshot of a random corpus in fixtures/lex.
-               site_ir.ts writes the standalone typed IR for the website from ir.ts and predicates.ts.
-               rules_unfired.ts runs the fast suite with coverage and prints each validator rejection site that no fast test fires. It exits 1 when the list has a site.
-               coverage.ts runs both suites with coverage, prints the line and branch percent by directory, and exits 1 when a floor in deno.json fails.
-               mutate.ts flips one source site at a time in copies of HEAD, runs the tests, and reports which changes no test detects.
-               release.ts moves the Unreleased changelog entries under a new version heading, sets the version in deno.json, and runs the check, the coverage task, and the browser scenarios.
-               version_hook.ts is the script of the pre-commit hook: it moves the Unreleased entries under the heading of a new version when a commit changes the version and the changelog has no heading for it.
-               package.ts builds deterministic local CLI/server bundles and a complete VSIX.
-               package_vscode_smoke.ts tests the installed VSIX in isolated editor directories.
-tests/         Deno tests and test helpers.
-fixtures/      Input files for the tests. The Layout section of development.md lists each directory.
-docs/          Architecture, language rules, API reference, guides, and live plans.
-```
-
-[Development, Layout](development.md#layout) states the rule for file access
-and Deno APIs in the core.
 
 ## Using the parser
 
@@ -998,10 +820,6 @@ hover feedback, and the wrap indent. An automated browser review on 2026-10-21
 passed at 375, 720, and 1280 pixels after them, and the workbench layout passed
 an automated browser review at 375, 800, and 1280 pixels on 2026-10-26 (both
 recorded in git history). These reviews do not replace a manual review.
-
-The [builtin-change checklist](builtin-changes.md) traces recognition, source
-checking, facts, lowering, independent validation, emission and verification for
-one builtin change.
 
 Historical API migration notes between earlier versions of the frontend,
 TypeScript, and IR APIs are preserved in git history (see also

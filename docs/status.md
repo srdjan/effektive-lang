@@ -31,12 +31,18 @@ and the portable publisher is an exploratory witness; both pass.
 Because the three application gates are satisfied, automatic API parity
 additions stop. Select a new gap feature only for a demonstrated application
 blocker (after checking existing source compositions and recording a minimal
-witness) or under an explicit target change accepted in `AGENTS.md` (terse
-closed-contract forms, Effect 4 user-intent forms, approved core data
-operations, or contract-drift/replayability verification tooling). Gap item 9
-(broader package interoperability) remains deferred by user instruction. Release
-acceptance (editor behavior, packaging, performance, external integration) is
-separate work.
+witness) or under an accepted target below.
+Gap item 9 (broader package interoperability) remains deferred.
+Release acceptance covers editor behavior, packaging, performance, and external integration.
+
+- A terser source form can qualify if it keeps source readable and contracts closed.
+- Expose Effect in source only when the compiler cannot infer the user intent.
+  Prefer to extend an existing form before adding a builtin.
+- Core data operations can qualify. Each selection needs user approval.
+  The scope is integer arithmetic, text, arrays, tuples, nullable unions, and unary operators.
+- Contract drift and replayability checks can qualify.
+  The 2026-12-02 vibestack study records this decision.
+  [Replayability](../CONCEPTS.md#replayability) states the law for `idempotent` methods.
 
 ## Application dispositions
 
