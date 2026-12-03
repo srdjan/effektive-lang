@@ -13,7 +13,8 @@
     "dist/"
   ],
   "tasks": {
-    "check": "deno fmt --check && deno lint && deno check 'src/**/*.ts' 'playground/**/*.ts' 'tests/**/*.ts' 'scripts/**/*.ts' && deno task test && deno task test:slow",
+    "check": "deno task check:agent-rules && deno fmt --check && deno lint && deno check 'src/**/*.ts' 'playground/**/*.ts' 'tests/**/*.ts' 'scripts/**/*.ts' && deno task test && deno task test:slow",
+    "check:agent-rules": "deno run --allow-read scripts/check_agent_rules.ts",
     "test": "deno test --allow-read --parallel --ignore='**/*_slow_test.ts' tests/",
     "test:slow": "deno run --allow-run --allow-read --allow-write scripts/test_slow.ts",
     "e2e:update": "deno test --allow-all tests/e2e/ tests/e2e/playground_browser.ts -- --update",

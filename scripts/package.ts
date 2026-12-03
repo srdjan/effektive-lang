@@ -2,9 +2,10 @@
 // so identical source and locked dependencies produce identical VSIX bytes.
 import { join, resolve } from "@std/path";
 import { errorMessage } from "../src/core/mod.ts";
+import { REQUIRED_DENO_VERSION } from "./check_agent_rules.ts";
 import { prettyJson, ROOT, runProcess } from "./lib.ts";
 
-export const REQUIRED_DENO_VERSION = "2.9.8";
+export { REQUIRED_DENO_VERSION };
 const encoder = new TextEncoder();
 
 /** The release version. `deno.json` is its only source. */

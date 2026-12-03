@@ -1,10 +1,12 @@
 #!/bin/sh
-# Runs lint before each commit and stops when lint fails.
+# Runs agent-rule checks and lint before each commit.
 # Completes a bare version commit. When a commit changes `version` in deno.json
 # and the CHANGELOG.md has no heading for it, the hook moves the entries of
 # "Unreleased" under that heading and stages CHANGELOG.md.
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+
+deno run --no-config --allow-read "$root/scripts/check_agent_rules.ts" || exit $?
 
 marker="$(git rev-parse --git-dir)/version-hook-staged"
 rm -f "$marker"

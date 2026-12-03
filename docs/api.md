@@ -172,6 +172,7 @@ scripts/       Scripts that the tasks run.
                golden_update.ts writes the golden files.
                surface_update.ts writes the command-line and language server records in fixtures/surface/.
                test_slow.ts runs the slow tests with a fresh DENO_DIR.
+               check_agent_rules.ts checks the Deno version and end-to-end test placement.
                validate_fixtures.ts builds the forged IR fixtures in memory.
                lex_snapshot.ts writes the lexer snapshot of a random corpus in fixtures/lex.
                site_ir.ts writes the standalone typed IR for the website from ir.ts and predicates.ts.
