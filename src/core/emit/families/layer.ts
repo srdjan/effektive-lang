@@ -142,15 +142,15 @@ export function layerStructural(
 export function provideLayerStructural(
   c: ExprCore,
   e: ExprOf<Extract<LayerStructuralKind, "provide-layer">>,
-  mode: "pure" | "gen",
+  _mode: "pure" | "gen",
   kid: (expr: Expr, expected: Type | undefined) => Emitted,
 ): Emitted {
   const layer = c.scope.effect("Layer");
   if (!isStableValue(e.provider) && !isStableValue(e.target)) {
     const providerName = c.scope.temp();
     const targetName = c.scope.temp();
-    const effectful = mode === "gen" &&
-      (e.provider.execution === "effect" || e.target.execution === "effect");
+    const effectful = e.provider.execution === "effect" ||
+      e.target.execution === "effect";
     const emitOperand = effectful
       ? (operand: Expr) => kid(operand, undefined)
       : (operand: Expr) => c.pure(operand, undefined);

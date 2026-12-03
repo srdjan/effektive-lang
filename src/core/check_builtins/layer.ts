@@ -94,13 +94,11 @@ function provideCall(
   const supplied = providerType.kind === "provider"
     ? providerType.provides
     : [];
-  if (supplied.length > 0) {
-    c = c.fact(node, {
-      kind: "provide",
-      supplied: supplied,
-      job: args[1].node,
-    });
-  }
+  c = c.fact(node, {
+    kind: "provide",
+    supplied: supplied,
+    job: args[1].node,
+  });
   const acquisition: EffectSet = providerType.kind === "provider"
     ? {
       failures: providerType.failures,
