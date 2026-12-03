@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-03
+
 - The editor offers the `fails` clause action and the inlay hint of a function under `writtenContracts: true`. Before, the `requirement-contract/004` diagnostic of the missing clause removed both, so they were absent for the functions that needed them.
 - The editor offers a code action that writes the inferred `with` clause of an export in a module with service headers, as `Write with Pool`, or `Write with never` for an empty set. The `fails` clause action comes first. The diagnostic message of `requirement-contract/004` prints the clause in the same form.
 - The documents define the promise of each replayability modifier. `readonly` promises that a call has no observable effect. `idempotent` promises law R: a call that fails with an error that `retry` repeats, followed by a successful call with equal arguments, has the effect of one successful call. It does not promise that two successful calls have the effect of one call. Before, the documents named the modifiers only through retry safety.
