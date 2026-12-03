@@ -30,7 +30,7 @@ Executor handbacks also reported docs as updated when one stale mention remained
 
 Before you delete a test that names a removed builtin, name the rule that its assertion checks. If the rule stays, rebuild the test with a kept builtin as the probe. Examples of kept rules are channel combination, data-only results, borrowed captures, buffer bounds, concurrency bounds, call-only builtins, deferred channels, and scope lifetimes.
 
-Prove that the rebuilt test guards the rule. Break the rule in the source and run the test: it must fail. For example, emit `Effect.forkChild` in place of `forkScoped`. The rebuilt test in `tests/emit_concurrency_slow_test.ts:441` then waits forever. Alternatively, run `deno task mutate --only <path:line>` on the site of the rule.
+Prove that the rebuilt test guards the rule. Break the rule in the source and run the test: it must fail. For example, emit `Effect.forkChild` in place of `forkScoped`. The rebuilt test "forkScoped outlives its spawning fiber and closes with its scope" in `tests/emit_concurrency_slow_test.ts` then waits forever. Alternatively, run `deno task mutate --only <path:line>` on the site of the rule.
 
 The removal plan also added six `tests/removed_<family>_names_test.ts` files that asserted the unknown-name diagnostic for each removed name. Commit 41776ff8 deleted them as tombstone tests on 2026-11-23.
 
@@ -54,7 +54,7 @@ all({ spawner: defer(() => { forkScoped(defer(() => Child.run())); 1 }), other: 
 
 A first rebuild used `race`. It failed with `type-mismatch/010` and `/012`, because the racers had different requirement sets. A concurrent `all` record accepts members with different requirements.
 
-The G7 executor deleted the `mergeStreams` tests. The rebuilt test "a buffered stream defers production and keeps the source order" (`tests/emit_stream_slow_test.ts:316`) keeps the runtime check of `bufferStream`.
+The G7 executor deleted the `mergeStreams` tests. The rebuilt test "a buffered stream defers production and keeps the source order" (in `tests/emit_stream_slow_test.ts`) keeps the runtime check of `bufferStream`.
 
 ## Related
 

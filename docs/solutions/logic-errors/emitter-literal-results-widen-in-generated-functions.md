@@ -62,7 +62,7 @@ if (e.kind === "literal") {
 
 These positions did not fail before the fix: a literal match without a binding, where the arm is a plain conditional branch, and `Option.match` handlers. The probable reason for `Option.match` is that the declared result type of the function gives the generic call a contextual return type; this was observed, not traced in the TypeScript checker. The fix adds `as const` there too, which is harmless.
 
-An earlier fix used a different tool for the same widening. The `some` case emits an explicit type argument, `Option.some<T>(...)` (`src/core/emit/expr.ts:818-832`), because inferring `some` can widen tuple payloads and record discriminants. A type argument fits a single generic call. It does not fit an arm wrapper, a block wrapper, or an `Effect.gen` body, which have no single type-argument slot, so EX3 puts the fix on the literal itself.
+An earlier fix used a different tool for the same widening. The `some` case emits an explicit type argument, `Option.some<T>(...)` (`exprEmitterStructural` in `src/core/emit/expr.ts`), because inferring `some` can widen tuple payloads and record discriminants. A type argument fits a single generic call. It does not fit an arm wrapper, a block wrapper, or an `Effect.gen` body, which have no single type-argument slot, so EX3 puts the fix on the literal itself.
 
 ## Prevention
 

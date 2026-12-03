@@ -33,7 +33,7 @@ was that the type measures its fit with the flat branch, and that the choice
 applies only after the type breaks.
 
 The printer adds the id to `broke` when it starts the group in break mode,
-before it pushes the content (`src/core/emit/doc.ts:746` and `:758`). Each
+before it pushes the content (`render` in `src/core/emit/doc.ts`). Each
 inner group of the type then measured the rest with the broken branch. That
 branch ends with a hard line when the value does not fit, so the inner type
 group fitted and stayed flat. The value then moved below `=`, and `deno fmt`
@@ -67,7 +67,7 @@ the value beside `=`. The printer adds the id when it prints the empty group,
 and only then evaluates the `ifFits` from the printed column.
 
 A forced group counts as a must-break group in `hasHardLine`
-(`src/core/emit/doc.ts:489`). The empty group therefore forces an enclosing
+(`src/core/emit/doc.ts`). The empty group therefore forces an enclosing
 group to break. `exprEmitterBinding` serves only module constants, which have
 no enclosing group.
 
@@ -90,8 +90,8 @@ sweep went from 0 to 3 changes: `ttt ? ggg : (($t0: Int) => ...);` broke
 before `?` and `:`, although it fits in 80 columns.
 
 The fix puts the branch behind a one-option `alt`. `hasHardLine` returns false
-for an `alt` (`src/core/emit/doc.ts:471`). `conditionalChain` already used
-`alt([ifFits(...)])` in the same way (`src/core/emit/expr.ts:282`).
+for an `alt` (`src/core/emit/doc.ts`). `conditionalChain` already used
+`alt([ifFits(...)])` in the same way (`src/core/emit/expr.ts`).
 
 ```ts
 const beside = ifFits(
@@ -102,10 +102,9 @@ const beside = ifFits(
 ```
 
 The forced bracket still breaks. In flat mode, the printer prints the option
-of an `alt` flat (`src/core/emit/doc.ts:872`). In break mode, it prints the
-option flat when its first line fits (`:876`), and otherwise in break mode.
-In both modes, an inner group with a requested break goes to break mode
-(`:744`).
+of an `alt` flat (`render` in `src/core/emit/doc.ts`). In break mode, it prints the
+option flat when its first line fits, and otherwise in break mode.
+In both modes, an inner group with a requested break goes to break mode.
 
 With the `alt`, the f51/s sweep gave 0 changes. The c41 grid went from 88 to
 38 changes (the 38 are finding F66, fixed later), the F50 sweep from 1 to 0,

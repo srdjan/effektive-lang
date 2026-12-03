@@ -43,7 +43,7 @@ git worktree remove --force $S/base
 git worktree remove --force $S/head
 ```
 
-A survivor line has the form `src/core/check_declarations.ts:265 boolean-return: return false; -> true`. The line number moves when the change adds or removes lines above it, so the diff drops it. The operator and the code text identify the mutant.
+A survivor line has the form `src/core/check_declarations.ts:<line> boolean-return: return false; -> true`. The line number moves when the change adds or removes lines above it, so the diff drops it. The operator and the code text identify the mutant.
 
 The tool reads the committed `HEAD` of its directory, so each revision needs its own worktree. Both runs exit 1 when old survivors have no register row, so read the survivor lines, not the exit code.
 

@@ -47,23 +47,23 @@ type would show a failure that the compiler already excluded.
 ## Guidance
 
 - Put the mirror in one module that imports nothing: `src/core/cron.ts`. Its
-  functions `cronExpressionProblem` (`src/core/cron.ts:81`) and `cronZoneProblem`
-  (`src/core/cron.ts:101`) return a reason or `undefined`. Copy the Effect rules in
+  functions `cronExpressionProblem` and `cronZoneProblem`
+  return a reason or `undefined`. Copy the Effect rules in
   their order, from `dist/Cron.js` (`parse`, `parseSegment`, `splitStep`,
   `splitRange`, `aliasOrValue`) and from `zoneFromString`. The order matters.
   For example, the step check runs before the value check, and the weekday
   range check runs before 7 becomes 0, so `mon-sun` fails and `sun-7` passes.
 - Call the mirror from both the checker (`scheduleCronCall`,
-  `src/core/check_builtins/schedule.ts:74`) and the validator (`scheduleCron`,
-  `src/core/validate/families/schedule.ts:127`). The validator independence test allows
+  `src/core/check_builtins/schedule.ts`) and the validator (`scheduleCron`,
+  `src/core/validate/families/schedule.ts`). The validator independence test allows
   only listed modules outside `src/core/validate/`. Add the mirror to that list
-  (`tests/validate_test.ts:1629`). A dependency-free mirror of a target parser is
+  (the test "src/core/validate imports only contract types, runtime primitives, and its own files" in `tests/validate_test.ts`). A dependency-free mirror of a target parser is
   not checker policy, so this keeps the rule that the validator imports no
   checker code.
 - Prove the mirror with a differential test against the pinned target. The
   root `deno.json` has no `effect` import, so the test runs `Cron.parse` in a
   subprocess with the target import map
-  (`tests/schedule_cron_slow_test.ts:19`). It compares validity only, not
+  (`tests/schedule_cron_slow_test.ts`). It compares validity only, not
   Effect's messages. Keep the inputs in one list (`tests/cron_cases.ts`), and
   add each rule and each edge case: separators inside an item (`1/2/3`,
   `1-2-3`), `*` inside a range, alias lookups of object keys (`constructor`,
@@ -72,7 +72,7 @@ type would show a failure that the compiler already excluded.
   `Schedule.fromStepWithMetadata` and `Cron.next`, as the body of
   `Schedule.cron` does (`dist/Schedule.js:404-416`). Call
   `Cron.parseUnsafe` inside `Effect.suspend`
-  (`src/core/emit/families/schedule.ts:54`). The compiler check makes a parse failure
+  (`src/core/emit/families/schedule.ts`). The compiler check makes a parse failure
   impossible except for an ICU difference between hosts, which then becomes a
   defect at the first step.
 

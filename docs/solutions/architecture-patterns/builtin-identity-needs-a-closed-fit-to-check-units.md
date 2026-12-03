@@ -29,13 +29,13 @@ Two existing rules cause this:
 
 - **Implicit fit.** A named target takes an unnamed value through the body of an
   untagged identity when the identity has no predicate and the module "owns" it
-  (`TypeTable.assignable`, `src/core/types.ts` near line 981). "Owns" means
-  `ownsSealed` (`src/core/types.ts:698-700`), which returns true for every identity that
+  (`TypeTable.assignable`, `src/core/types.ts`). "Owns" means
+  `ownsSealed` (`src/core/types.ts`), which returns true for every identity that
   is not sealed. So a non-sealed identity accepts any unnamed `int` in any
   module. `docs/language-rules.md` documents this as "An unnamed value fits an
   untagged identity whose body it fits".
-- **NI25 adoption.** `adoptedNumericIdentity` (`src/core/check_binary.ts:52`, validator
-  mirror `src/core/validate/expr.ts:169`) gives `Identity op int` the identity type for
+- **NI25 adoption.** `adoptedNumericIdentity` (`src/core/check_binary.ts`, validator
+  mirror in `src/core/validate/expr.ts`) gives `Identity op int` the identity type for
   `+`, `-` and `*`. So `5s + 3` would type as `Duration` and silently add 3
   milliseconds.
 
@@ -85,14 +85,14 @@ the existing rules gave wrong results for it:
 
 The fix is an `instantArithmetic` rule that runs before `durationArithmetic`
 and before the shared-identity rule, in the checker
-(`src/core/check_binary.ts`, called near line 309) and in the validator
+(`unitArithmetic` in `src/core/check_binary.ts`, which `arithmeticResult` calls; it replaced the separate unit rules in 1b6b5619) and in the validator
 (`src/core/validate/expr.ts`). Order the unit rules from the type whose
 operators produce the other type to the base type.
 
 Comparisons need the same care. `comparisonClass` widens an identity to its
 base, so `Duration < int` type-checked before SL1. A comparison with a closed
 unit operand now needs two values of the same closed unit type
-(`closedUnitsDiffer`, `src/core/check_binary.ts` near line 195, with a validator
+(`closedUnitsDiffer`, `src/core/check_binary.ts`, with a validator
 mirror). That change broke one fixture, which now compares with `0ms`.
 
 Tests that prove the type is closed must assert diagnostics for a bare literal,

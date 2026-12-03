@@ -35,7 +35,7 @@ tags: [performance, regression, bisect, alternating-runs, payload-hash, program-
 
 ## Solution
 
-The module step returns only the checked module and its type graph (`src/core/check_project.ts:551`). The memo computes the payload hash itself, at the two points where it records an entry. These are a fresh check and an interface refresh (`src/core/db.ts:404` and `src/core/db.ts:416`):
+The module step returns only the checked module and its type graph (`ModuleStep` in `src/core/check_project.ts`). The memo computes the payload hash itself, at the two points where it records an entry. These are a fresh check and an interface refresh (the `settled` callback in `Program`, `src/core/db.ts`):
 
 ```ts
 // src/core/db.ts:132
@@ -45,7 +45,7 @@ function payloadOf(step: ModuleStep, fallback: string): string {
 }
 ```
 
-Before the fix, `withInterface` in `check_project.ts` computed `payloadHash(built.value.payload)` for every module and stored it on the step. `payloadHash` is the FNV-1a 64 of the canonical JSON of the whole payload with its spans (`src/core/interface.ts:96`).
+Before the fix, `withInterface` in `check_project.ts` computed `payloadHash(built.value.payload)` for every module and stored it on the step. `payloadHash` is the FNV-1a 64 of the canonical JSON of the whole payload with its spans (`src/core/interface.ts`).
 
 The cause was found with a timer of only the medium `check` stage (60 iterations and 15 warm-ups, with no incremental path), printing the median of the `check` samples. Each bisect step timed the base and the candidate in alternation, two runs each, and marked the candidate slow above a ratio of 1.085. Eight steps over 152 commits found one step: every earlier commit gave 1.000 to 1.008, and the culprit gave 1.19.
 
