@@ -140,14 +140,9 @@ The history shows this path for each version. It has no release tag.
 4. Commit with the subject `vX.Y.Z`. The task never commits. Never push: the
    maintainer pushes.
 
-The pre-commit hook in `.githooks/` runs `scripts/check_agent_rules.ts` and `deno lint` before each commit. It stops when either check fails.
-The first check fails for a Deno version other than the pinned one, and for a fast test file in `tests/e2e/`.
+`deno task check:agent-rules` runs `scripts/check_agent_rules.ts`, the first step of `deno task check`.
+It fails for a Deno version other than the pinned one, and for a fast test file in `tests/e2e/`.
 The lint configuration loads `jsr:@srdjan/light-fp-lint@0.8.2` from JSR.
-Each clone activates the hooks once with `git config core.hooksPath .githooks`.
-
-The hooks also complete a bare version commit.
-If `version` changes and `CHANGELOG.md` has no matching heading, the pre-commit hook moves the entries of "Unreleased" under that heading.
-The hook then stages `CHANGELOG.md`.
 
 ## Root lock
 
