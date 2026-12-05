@@ -218,129 +218,113 @@ function InputEngine(
     expected: TypeRef | undefined,
   ): TypeRef | undefined {
     const kind = kindOf(inputEngineTree, node);
-    if (kind === SyntaxKind.NameExpr || kind === SyntaxKind.Name) {
-      return inputEngineNameType(inputEngineTargets.get(node));
-    }
-    if (kind === SyntaxKind.ParenExpr) {
-      const inner = kidsOf(inputEngineTree, node)[0];
-      return inner === undefined
-        ? undefined
-        : inputEngineInfer(inner, expected).type;
-    }
-    if (kind === SyntaxKind.FieldExpr) {
-      return inputEngineField(node, expected);
-    }
-    if (kind === SyntaxKind.CallExpr) {
-      return inputEngineCall(node, expected);
-    }
-    if (kind === SyntaxKind.PipeExpr) {
-      return inputEnginePipe(node, expected);
-    }
-    if (kind === SyntaxKind.BinaryExpr) {
-      return inputEngineBinary(node, expected);
-    }
-    if (kind === SyntaxKind.UnaryExpr) {
-      return inputEngineUnary(node, expected);
-    }
-    if (kind === SyntaxKind.OptionFallbackExpr) {
-      return inputEngineOptionFallback(node, expected);
-    }
-    if (kind === SyntaxKind.Block) {
-      return inputEngineBlock(node, expected);
-    }
-    if (kind === SyntaxKind.IfExpr) {
-      return inputEngineIfExpr(node, expected);
-    }
-    if (kind === SyntaxKind.MatchExpr) {
-      return inputEngineMatchExpr(node, expected);
-    }
-    if (kind === SyntaxKind.TryExpr) {
-      return inputEngineTryExpr(node, expected);
-    }
-    if (kind === SyntaxKind.UsingExpr) {
-      return inputEngineUsingExpr(node, expected);
-    }
-    if (kind === SyntaxKind.ArrowExpr) {
-      return inputEngineArrow(node, expected);
-    }
-    if (kind === SyntaxKind.RecordExpr) {
-      return inputEngineRecord(node, expected);
-    }
-    if (kind === SyntaxKind.ListExpr) {
-      return inputEngineList(node, expected);
-    }
-    if (kind === SyntaxKind.LiteralExpr) {
-      return inputEngineLiteralType(node);
-    }
-    if (
-      kind === SyntaxKind.Error ||
-      kind === SyntaxKind.ArgList ||
-      kind === SyntaxKind.PipeStage ||
-      kind === SyntaxKind.RecordField ||
-      kind === SyntaxKind.ShorthandField ||
-      kind === SyntaxKind.SpreadField ||
-      kind === SyntaxKind.SpreadElement ||
-      kind === SyntaxKind.MatchArm ||
-      kind === SyntaxKind.CatchClause ||
-      kind === SyntaxKind.Handler ||
-      kind === SyntaxKind.FinallyClause ||
-      kind === SyntaxKind.ResourceAcquire ||
-      kind === SyntaxKind.ResourceUse ||
-      kind === SyntaxKind.ResourceRelease
-    ) {
-      for (const child of kidsOf(inputEngineTree, node)) {
-        inputEngineSelf = inputEngineVisit(child, undefined);
+    switch (kind) {
+      case SyntaxKind.NameExpr:
+      case SyntaxKind.Name:
+        return inputEngineNameType(inputEngineTargets.get(node));
+      case SyntaxKind.ParenExpr: {
+        const inner = kidsOf(inputEngineTree, node)[0];
+        return inner === undefined
+          ? undefined
+          : inputEngineInfer(inner, expected).type;
       }
-      return undefined;
+      case SyntaxKind.FieldExpr:
+        return inputEngineField(node, expected);
+      case SyntaxKind.CallExpr:
+        return inputEngineCall(node, expected);
+      case SyntaxKind.PipeExpr:
+        return inputEnginePipe(node, expected);
+      case SyntaxKind.BinaryExpr:
+        return inputEngineBinary(node, expected);
+      case SyntaxKind.UnaryExpr:
+        return inputEngineUnary(node, expected);
+      case SyntaxKind.OptionFallbackExpr:
+        return inputEngineOptionFallback(node, expected);
+      case SyntaxKind.Block:
+        return inputEngineBlock(node, expected);
+      case SyntaxKind.IfExpr:
+        return inputEngineIfExpr(node, expected);
+      case SyntaxKind.MatchExpr:
+        return inputEngineMatchExpr(node, expected);
+      case SyntaxKind.TryExpr:
+        return inputEngineTryExpr(node, expected);
+      case SyntaxKind.UsingExpr:
+        return inputEngineUsingExpr(node, expected);
+      case SyntaxKind.ArrowExpr:
+        return inputEngineArrow(node, expected);
+      case SyntaxKind.RecordExpr:
+        return inputEngineRecord(node, expected);
+      case SyntaxKind.ListExpr:
+        return inputEngineList(node, expected);
+      case SyntaxKind.LiteralExpr:
+        return inputEngineLiteralType(node);
+      case SyntaxKind.Error:
+      case SyntaxKind.ArgList:
+      case SyntaxKind.PipeStage:
+      case SyntaxKind.RecordField:
+      case SyntaxKind.ShorthandField:
+      case SyntaxKind.SpreadField:
+      case SyntaxKind.SpreadElement:
+      case SyntaxKind.MatchArm:
+      case SyntaxKind.CatchClause:
+      case SyntaxKind.Handler:
+      case SyntaxKind.FinallyClause:
+      case SyntaxKind.ResourceAcquire:
+      case SyntaxKind.ResourceUse:
+      case SyntaxKind.ResourceRelease: {
+        for (const child of kidsOf(inputEngineTree, node)) {
+          inputEngineSelf = inputEngineVisit(child, undefined);
+        }
+        return undefined;
+      }
+      case SyntaxKind.Token:
+      case SyntaxKind.Missing:
+      case SyntaxKind.Module:
+      case SyntaxKind.ImportDecl:
+      case SyntaxKind.TypeDecl:
+      case SyntaxKind.RefinementClause:
+      case SyntaxKind.ErrorDecl:
+      case SyntaxKind.ServiceDecl:
+      case SyntaxKind.ServiceMethod:
+      case SyntaxKind.ProviderDecl:
+      case SyntaxKind.ConstDecl:
+      case SyntaxKind.ParamList:
+      case SyntaxKind.Param:
+      case SyntaxKind.FailsClause:
+      case SyntaxKind.WithClause:
+      case SyntaxKind.ProvidesClause:
+      case SyntaxKind.QualifiedName:
+      case SyntaxKind.NamedType:
+      case SyntaxKind.EffectType:
+      case SyntaxKind.StreamType:
+      case SyntaxKind.SinkType:
+      case SyntaxKind.SchemaType:
+      case SyntaxKind.LayerType:
+      case SyntaxKind.TypeArgs:
+      case SyntaxKind.LiteralType:
+      case SyntaxKind.RecordType:
+      case SyntaxKind.FieldType:
+      case SyntaxKind.TupleType:
+      case SyntaxKind.ArrayType:
+      case SyntaxKind.UnionType:
+      case SyntaxKind.FunctionType:
+      case SyntaxKind.ParenType:
+      case SyntaxKind.WildcardPattern:
+      case SyntaxKind.LiteralPattern:
+      case SyntaxKind.NamePattern:
+      case SyntaxKind.CtorPattern:
+      case SyntaxKind.RecordPattern:
+      case SyntaxKind.PatternField:
+      case SyntaxKind.SpreadPattern:
+      case SyntaxKind.RecordBinding:
+      case SyntaxKind.BindingField:
+      case SyntaxKind.ShorthandBinding:
+        return undefined;
+      default: {
+        const unreachable: never = kind;
+        return unreachable;
+      }
     }
-    if (
-      kind === SyntaxKind.Token ||
-      kind === SyntaxKind.Missing ||
-      kind === SyntaxKind.Module ||
-      kind === SyntaxKind.ImportDecl ||
-      kind === SyntaxKind.TypeDecl ||
-      kind === SyntaxKind.RefinementClause ||
-      kind === SyntaxKind.ErrorDecl ||
-      kind === SyntaxKind.ServiceDecl ||
-      kind === SyntaxKind.ServiceMethod ||
-      kind === SyntaxKind.ProviderDecl ||
-      kind === SyntaxKind.ConstDecl ||
-      kind === SyntaxKind.ParamList ||
-      kind === SyntaxKind.Param ||
-      kind === SyntaxKind.FailsClause ||
-      kind === SyntaxKind.WithClause ||
-      kind === SyntaxKind.ProvidesClause ||
-      kind === SyntaxKind.QualifiedName ||
-      kind === SyntaxKind.NamedType ||
-      kind === SyntaxKind.EffectType ||
-      kind === SyntaxKind.StreamType ||
-      kind === SyntaxKind.SinkType ||
-      kind === SyntaxKind.SchemaType ||
-      kind === SyntaxKind.LayerType ||
-      kind === SyntaxKind.TypeArgs ||
-      kind === SyntaxKind.LiteralType ||
-      kind === SyntaxKind.RecordType ||
-      kind === SyntaxKind.FieldType ||
-      kind === SyntaxKind.TupleType ||
-      kind === SyntaxKind.ArrayType ||
-      kind === SyntaxKind.UnionType ||
-      kind === SyntaxKind.FunctionType ||
-      kind === SyntaxKind.ParenType ||
-      kind === SyntaxKind.WildcardPattern ||
-      kind === SyntaxKind.LiteralPattern ||
-      kind === SyntaxKind.NamePattern ||
-      kind === SyntaxKind.CtorPattern ||
-      kind === SyntaxKind.RecordPattern ||
-      kind === SyntaxKind.PatternField ||
-      kind === SyntaxKind.SpreadPattern ||
-      kind === SyntaxKind.RecordBinding ||
-      kind === SyntaxKind.BindingField ||
-      kind === SyntaxKind.ShorthandBinding
-    ) {
-      return undefined;
-    }
-    const unreachable: never = kind;
-    return unreachable;
   }
   function inputEngineLiteralType(node: NodeId): TypeRef | undefined {
     if (isDurationLiteral(inputEngineTree, node)) {
@@ -587,11 +571,7 @@ function InputEngine(
     args: readonly NodeId[],
     expectedAt: (index: number, argument: NodeId) => TypeRef | undefined,
   ): InputEngine {
-    for (const index of args.keys()) {
-      const argument = args[index];
-      if (argument === undefined) {
-        continue;
-      }
+    for (const [index, argument] of args.entries()) {
       inputEngineSelf = inputEngineVisit(argument, expectedAt(index, argument));
     }
     return inputEngineSelf;
@@ -927,11 +907,7 @@ function InputEngine(
   ): TypeRef | undefined {
     const items = kidsOf(inputEngineTree, node);
     let type: TypeRef | undefined;
-    for (const index of items.keys()) {
-      const item = items[index];
-      if (item === undefined) {
-        continue;
-      }
+    for (const [index, item] of items.entries()) {
       if (kindOf(inputEngineTree, item) === SyntaxKind.ConstDecl) {
         inputEngineSelf = inputEngineBinding(item);
         continue;
@@ -1245,11 +1221,7 @@ function InputEngine(
     const header = functionParts(inputEngineTree, node);
     const params = paramNodes(inputEngineTree, header.paramList);
     const parameterEvidence: (TypeRef | undefined)[] = [];
-    for (const index of params.keys()) {
-      const param = params[index];
-      if (param === undefined) {
-        continue;
-      }
+    for (const [index, param] of params.entries()) {
       const parts = paramParts(inputEngineTree, param);
       const nameNode = parts.name;
       const typeNode = parts.type;
@@ -1291,11 +1263,7 @@ function InputEngine(
     let baseType: TypeRef | undefined;
     let evidence = emptyMap<string, ExpressionEvidence>();
     const fields = kidsOf(inputEngineTree, node);
-    for (const index of fields.keys()) {
-      const field = fields[index];
-      if (field === undefined) {
-        continue;
-      }
+    for (const [index, field] of fields.entries()) {
       if (kindOf(inputEngineTree, field) === SyntaxKind.SpreadField) {
         const spreadNode = kidsOf(inputEngineTree, field)[0];
         if (spreadNode !== undefined) {
@@ -1373,11 +1341,7 @@ function InputEngine(
         : unrefined;
     }
     const elements = kidsOf(inputEngineTree, node);
-    for (const index of elements.keys()) {
-      const element = elements[index];
-      if (element === undefined) {
-        continue;
-      }
+    for (const [index, element] of elements.entries()) {
       if (kindOf(inputEngineTree, element) === SyntaxKind.SpreadElement) {
         const spreadNode = kidsOf(inputEngineTree, element)[0];
         if (spreadNode !== undefined) {
