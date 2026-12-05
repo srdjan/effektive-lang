@@ -178,7 +178,10 @@ each item.
 Rederive each unit from its contract and the Phase 1 tests without reading the
 old control flow. Keep the result only when the AST branch count or the
 illegal-state count falls and coverage holds. Check: `deno task check`,
-`deno task test`, and `deno task coverage`.
+`deno task test`, and `deno task coverage`. Green tests and killed mutants do
+not show that behavior is kept: run the same input matrix through the old and
+the new tree, and require 0 differences. Pin each difference in a scenario
+before the repair.
 
 ## 9. What not to touch
 
