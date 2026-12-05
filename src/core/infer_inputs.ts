@@ -394,84 +394,86 @@ function InputEngine(
   }
   function inputEngineKnownType(node: NodeId): TypeRef | undefined {
     const inner = unparen(inputEngineTree, node);
-    const kind = kindOf(inputEngineTree, inner);
-    if (kind === SyntaxKind.LiteralExpr) {
-      return inputEngineLiteralType(inner);
-    }
-    if (kind === SyntaxKind.NameExpr || kind === SyntaxKind.Name) {
-      const named = inputEngineNameType(inputEngineTargets.get(inner));
-      if (inputEngineResolver.isConcrete(named)) {
-        return named;
+    switch (kindOf(inputEngineTree, inner)) {
+      case SyntaxKind.LiteralExpr:
+        return inputEngineLiteralType(inner);
+      case SyntaxKind.NameExpr:
+      case SyntaxKind.Name: {
+        const named = inputEngineNameType(inputEngineTargets.get(inner));
+        return inputEngineResolver.isConcrete(named)
+          ? named
+          : inputEngineOriginType(inner);
       }
-      const origin = inputEngineOriginOf(inner);
-      return origin === undefined
-        ? undefined
-        : inputEngineResolver.knownType(origin);
-    }
-    if (kind === SyntaxKind.FieldExpr) {
-      const parts = memberAccessParts(inputEngineTree, inner);
-      const name = parts.member === undefined
-        ? undefined
-        : nameTextOf(inputEngineTree, parts.member);
-      if (parts.base !== undefined && name !== undefined) {
-        const fromBase = inputEngineResolver.fieldType(
-          inputEngineKnownType(parts.base),
-          name,
-        );
-        if (inputEngineResolver.isConcrete(fromBase)) {
-          return fromBase;
+      case SyntaxKind.FieldExpr: {
+        const parts = memberAccessParts(inputEngineTree, inner);
+        const name = parts.member === undefined
+          ? undefined
+          : nameTextOf(inputEngineTree, parts.member);
+        if (parts.base !== undefined && name !== undefined) {
+          const fromBase = inputEngineResolver.fieldType(
+            inputEngineKnownType(parts.base),
+            name,
+          );
+          if (inputEngineResolver.isConcrete(fromBase)) {
+            return fromBase;
+          }
         }
+        return inputEngineOriginType(inner);
       }
-      const origin = inputEngineOriginOf(inner);
-      return origin === undefined
-        ? undefined
-        : inputEngineResolver.knownType(origin);
-    }
-    if (kind === SyntaxKind.CallExpr) {
-      const callee = kidsOf(inputEngineTree, inner)[0];
-      if (callee === undefined) {
+      case SyntaxKind.CallExpr: {
+        const callee = kidsOf(inputEngineTree, inner)[0];
+        if (callee === undefined) {
+          return undefined;
+        }
+        const target = inputEngineTargets.get(callee);
+        if (target?.kind === "type" || target?.kind === "error") {
+          return inputEngineTable.named(target.id);
+        }
+        const calleeType = target === undefined
+          ? inputEngineKnownType(callee)
+          : inputEngineNameType(target);
+        return inputEngineCallableEvidence(callee, calleeType)?.result;
+      }
+      case SyntaxKind.PipeExpr: {
+        const stage = pipeParts(inputEngineTree, inner).stage;
+        const callee = stage === undefined
+          ? undefined
+          : stageParts(inputEngineTree, stage).callee;
+        const target = callee === undefined
+          ? undefined
+          : inputEngineTargets.get(callee);
+        if (target?.kind === "type" || target?.kind === "error") {
+          return inputEngineTable.named(target.id);
+        }
+        return callee === undefined
+          ? undefined
+          : inputEngineCallableEvidence(callee, inputEngineNameType(target))
+            ?.result;
+      }
+      case SyntaxKind.BinaryExpr: {
+        const operator = operatorOf(inputEngineTree, inner);
+        if (!isArithmeticOperator(operator)) {
+          return undefined;
+        }
+        const operands = kidsOf(inputEngineTree, inner);
+        return operands[0] === undefined || operands[1] === undefined
+          ? undefined
+          : inputEngineArithmeticResult(
+            operator,
+            inputEngineKnownType(operands[0]),
+            inputEngineKnownType(operands[1]),
+          );
+      }
+      default:
         return undefined;
-      }
-      const target = inputEngineTargets.get(callee);
-      if (target?.kind === "type" || target?.kind === "error") {
-        return inputEngineTable.named(target.id);
-      }
-      const calleeType = target === undefined
-        ? inputEngineKnownType(callee)
-        : inputEngineNameType(target);
-      return inputEngineCallableEvidence(callee, calleeType)?.result;
     }
-    if (kind === SyntaxKind.PipeExpr) {
-      const stage = pipeParts(inputEngineTree, inner).stage;
-      const callee = stage === undefined
-        ? undefined
-        : stageParts(inputEngineTree, stage).callee;
-      const target = callee === undefined
-        ? undefined
-        : inputEngineTargets.get(callee);
-      if (target?.kind === "type" || target?.kind === "error") {
-        return inputEngineTable.named(target.id);
-      }
-      return callee === undefined
-        ? undefined
-        : inputEngineCallableEvidence(callee, inputEngineNameType(target))
-          ?.result;
-    }
-    if (kind === SyntaxKind.BinaryExpr) {
-      const operator = operatorOf(inputEngineTree, inner);
-      if (!isArithmeticOperator(operator)) {
-        return undefined;
-      }
-      const operands = kidsOf(inputEngineTree, inner);
-      return operands[0] === undefined || operands[1] === undefined
-        ? undefined
-        : inputEngineArithmeticResult(
-          operator,
-          inputEngineKnownType(operands[0]),
-          inputEngineKnownType(operands[1]),
-        );
-    }
-    return undefined;
+  }
+  /** The known type of the input path that `node` reads, if any. */
+  function inputEngineOriginType(node: NodeId): TypeRef | undefined {
+    const origin = inputEngineOriginOf(node);
+    return origin === undefined
+      ? undefined
+      : inputEngineResolver.knownType(origin);
   }
   function inputEngineNameType(
     target: Target | undefined,
