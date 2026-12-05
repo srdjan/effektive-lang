@@ -4,7 +4,9 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 
 ## Active plans
 
-None.
+| Prefix | Plan | Scope |
+| --- | --- | --- |
+| IIR, IIT | [2026-12-05 inferred inputs rederive](2026-12-05-inferred-inputs-rederive.md) | Tests, then a measured rederive of the inferred input contracts |
 
 ## Historical prefixes (in git history)
 
