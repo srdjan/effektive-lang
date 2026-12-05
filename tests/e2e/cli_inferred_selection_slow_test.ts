@@ -29,7 +29,8 @@ Deno.test("cli check selects the one inferred input contract that widens to ever
           "m.eff:49:50: error type-mismatch/014: the inferred input `input` has conflicting requirements at `input`: A and B\n" +
           "m.eff:53:42: error type-mismatch/003: argument 1 has type int, but { run: Fn, value: Int } is expected\n" +
           "m.eff:53:53: error type-mismatch/003: argument 1 has type int, but Fn is expected\n" +
-          "m.eff:53:67: error type-mismatch/003: argument 1 has type int, but Fn is expected\n",
+          "m.eff:53:67: error type-mismatch/003: argument 1 has type int, but Fn is expected\n" +
+          "m.eff:58:40: error type-mismatch/003: argument 1 has type int, but Pt[] is expected\n",
       );
     },
   );

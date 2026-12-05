@@ -51,3 +51,8 @@ const deferSel = (input): Int => { const f: Fn = input.run; input.run(input.valu
 const hofSel = (job): Int => { const f: Fn = job; hof((v) => job(v)) }
 const nestedSel = (job): Int => { const f: Fn = job; job(job(1)) }
 const deferProbe = (): Int => { deferSel(0); hofSel(0); nestedSel(0) }
+type Pt = { x: Int }
+const pa1 = (v: { x: Int }[]): Int => 1
+const pa2 = (v: Pt[]): Int => 1
+const arraySel = (input): Int => { pa1(input); pa2(input) }
+const arrayProbe = (): Int => arraySel(0)
