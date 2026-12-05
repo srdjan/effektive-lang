@@ -1,0 +1,31 @@
+type Int = int
+const c1 = (a, d: Duration) => a + d
+const p1 = (d: Duration) => c1(true, d)
+const c2 = (d: Duration, b) => d + b
+const p2 = (d: Duration) => c2(d, true)
+const c3 = (a) => a + 5s
+const p3 = () => c3(true)
+const c4 = (a, d: Duration) => a + (d + d)
+const p4 = (d: Duration) => c4(true, d)
+const c5 = (a, d: Duration) => a - d
+const p5 = (d: Duration) => c5(true, d)
+const c6 = (a) => a - 5s
+const p6 = () => c6(true)
+const c7 = (a, b) => a - b
+const p7 = () => c7(true, true)
+const c8 = (a, t: Instant) => a - (t - 5s)
+const p8 = (t: Instant) => c8(true, t)
+const c9 = (a, n: Int) => a - (n * 2)
+const p9 = (n: Int) => c9(true, n)
+const c10 = (a, t: Instant): Duration => a + t
+const p10 = (t: Instant) => c10(true, t)
+const c11 = (a, n: Int): Duration => a + n
+const p11 = (n: Int) => c11(true, n)
+const c12 = (a, t: Instant): Instant => a - t
+const p12 = (t: Instant) => c12(true, t)
+const c13 = (d: Duration, b): Instant => d - b
+const p13 = (d: Duration) => c13(d, true)
+const c14 = (n: Int, b): Duration => n / b
+const p14 = (n: Int) => c14(n, true)
+const c15 = (a, d: Duration): Duration => a / d
+const p15 = (d: Duration) => c15(true, d)

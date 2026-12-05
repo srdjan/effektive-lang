@@ -9,7 +9,37 @@ Deno.test("cli check reports the exact diagnostics of inferred input contracts",
       assertEquals(step.exit, 1);
       assertEquals(
         step.stdout,
-        "callback.eff:2:33: error type-mismatch/008: a value of type unknown is not a function\n" +
+        "arithmetic.eff:2:32: error type-mismatch/007: the operator `+` does not accept operands of type unknown and Duration\n" +
+          "arithmetic.eff:3:32: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:4:32: error type-mismatch/007: the operator `+` does not accept operands of type Duration and unknown\n" +
+          "arithmetic.eff:5:35: error type-mismatch/003: argument 2 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:6:19: error type-mismatch/007: the operator `+` does not accept operands of type unknown and Duration\n" +
+          "arithmetic.eff:7:21: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:8:32: error type-mismatch/007: the operator `+` does not accept operands of type unknown and Duration\n" +
+          "arithmetic.eff:9:32: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:10:32: error type-mismatch/007: the operator `-` does not accept operands of type unknown and Duration\n" +
+          "arithmetic.eff:11:32: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:12:19: error type-mismatch/007: the operator `-` does not accept operands of type unknown and Duration\n" +
+          "arithmetic.eff:13:21: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:14:22: error type-mismatch/007: the operator `-` does not accept operands of type unknown and unknown\n" +
+          "arithmetic.eff:15:21: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:15:27: error type-mismatch/003: argument 2 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:17:31: error type-mismatch/003: argument 1 has type boolean, but Instant is expected\n" +
+          "arithmetic.eff:18:27: error type-mismatch/007: the operator `-` does not accept operands of type unknown and Int\n" +
+          "arithmetic.eff:19:27: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:20:42: error type-mismatch/003: the function body has type Instant, but Duration is expected\n" +
+          "arithmetic.eff:21:33: error type-mismatch/003: argument 1 has type boolean, but Duration is expected\n" +
+          "arithmetic.eff:22:38: error type-mismatch/007: the operator `+` does not accept operands of type Duration and Int\n" +
+          "arithmetic.eff:23:29: error type-mismatch/003: argument 1 has type boolean, but Duration is expected\n" +
+          "arithmetic.eff:24:41: error type-mismatch/003: the function body has type Duration, but Instant is expected\n" +
+          "arithmetic.eff:25:33: error type-mismatch/003: argument 1 has type boolean, but Instant is expected\n" +
+          "arithmetic.eff:26:42: error type-mismatch/003: the function body has type Duration, but Instant is expected\n" +
+          "arithmetic.eff:27:37: error type-mismatch/003: argument 2 has type boolean, but Duration is expected\n" +
+          "arithmetic.eff:28:38: error type-mismatch/003: the function body has type number, but Duration is expected\n" +
+          "arithmetic.eff:29:32: error type-mismatch/003: argument 2 has type boolean, but int is expected\n" +
+          "arithmetic.eff:30:43: error type-mismatch/003: the function body has type number, but Duration is expected\n" +
+          "arithmetic.eff:31:34: error type-mismatch/003: argument 1 has type boolean, but Duration is expected\n" +
+          "callback.eff:2:33: error type-mismatch/008: a value of type unknown is not a function\n" +
           "callback.eff:2:33: error type-mismatch/011: the parameter `callback` needs a type annotation because its callback type cannot be inferred\n" +
           "conflict.eff:5:43: error type-mismatch/014: the inferred input `input` has conflicting requirements at `input`: Right and Left\n" +
           "conflict.eff:5:56: error type-mismatch/003: argument 1 has type Right, but Left is expected\n" +
