@@ -164,6 +164,15 @@ Phase 2 (IIR6) is done in `8b965ee4`. The complexity of
 `inputEngineKnownType` fell from 33 to 31. The IIR1 deletion moved to Phase 3
 (see IIR1).
 
+IIR2 is done. The first rederive changed 313 of 2,335 cases of a differential
+probe, and no test failed. `952d9749` pins the three changed rules in
+`cli/inferred-input-diagnostics`. The kept version gives 0 differences. The
+complexity of the arithmetic units fell from 68 to 33. The LCOV branch count
+of `infer_inputs.ts` fell from 926 to 832. The uncovered set stayed at 58
+lines and 66 branches, so branch coverage fell from 92.9% to 92.1%. The plan
+keeps its `{ left, right }` shape, because both call sites in
+`inputEngineBinary` read the two fields.
+
 Phase 3 (IIR2, then IIR3, then IIR4, then IIR5, then IIR1), one commit for
 each item.
 Rederive each unit from its contract and the Phase 1 tests without reading the

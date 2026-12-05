@@ -41,6 +41,57 @@ import { kindOf, type NodeId, nodeSpan, SyntaxKind } from "./syntax.ts";
 import { showType } from "./type_show.ts";
 import { typeToIr } from "./type_ir.ts";
 import { literalFitsPrimitive, type TypeRef, type TypeTable } from "./types.ts";
+type UnitClass = "instant" | "duration";
+type RuleClass = UnitClass | "integral";
+type OperandClass = RuleClass | "other" | "unknown";
+type ArithmeticRule = {
+  readonly operator: ArithmeticOperator;
+  readonly left: RuleClass;
+  readonly right: RuleClass;
+  readonly result: UnitClass;
+};
+type ArithmeticPlan = {
+  readonly left: TypeRef | undefined;
+  readonly right: TypeRef | undefined;
+};
+/** The arithmetic mixes that involve an Instant or a Duration and give one. */
+const ARITHMETIC_RULES: readonly ArithmeticRule[] = [
+  { operator: "+", left: "instant", right: "duration", result: "instant" },
+  { operator: "+", left: "duration", right: "instant", result: "instant" },
+  { operator: "-", left: "instant", right: "duration", result: "instant" },
+  { operator: "-", left: "instant", right: "instant", result: "duration" },
+  { operator: "+", left: "duration", right: "duration", result: "duration" },
+  { operator: "-", left: "duration", right: "duration", result: "duration" },
+  { operator: "*", left: "duration", right: "integral", result: "duration" },
+  { operator: "*", left: "integral", right: "duration", result: "duration" },
+  { operator: "/", left: "duration", right: "integral", result: "duration" },
+];
+const NO_DEMAND: ArithmeticPlan = { left: undefined, right: undefined };
+const UNIT_IDS: Readonly<Record<UnitClass, TypeId>> = {
+  instant: INSTANT_ID,
+  duration: DURATION_ID,
+};
+function isUnitClass(operandClass: OperandClass): boolean {
+  return operandClass === "instant" || operandClass === "duration";
+}
+function ruleAdmits(ruleClass: RuleClass, known: OperandClass): boolean {
+  return known === "unknown" || known === "other" || known === ruleClass;
+}
+function admittedRules(
+  rules: readonly ArithmeticRule[],
+  left: OperandClass,
+  right: OperandClass,
+): readonly ArithmeticRule[] {
+  return rules.filter((rule) =>
+    ruleAdmits(rule.left, left) && ruleAdmits(rule.right, right)
+  );
+}
+function commonClass(classes: readonly RuleClass[]): RuleClass | undefined {
+  const first = classes[0];
+  return classes.every((operandClass) => operandClass === first)
+    ? first
+    : undefined;
+}
 type InputInference = {
   readonly types: readonly TypeRef[];
   readonly diagnostics: readonly Diagnostic[];
@@ -366,32 +417,6 @@ function InputEngine(
     }
     return current;
   }
-  function inputEngineIsUnit(
-    type: TypeRef | undefined,
-    unit: TypeId,
-  ): boolean {
-    if (!inputEngineResolver.isConcrete(type)) {
-      return false;
-    }
-    const node = inputEngineTable.node(
-      inputEngineTable.unfoldTransparent(type),
-    );
-    return node.kind === "named" && node.id === unit;
-  }
-  function inputEngineIsIntegral(type: TypeRef | undefined): boolean {
-    if (
-      !inputEngineResolver.isConcrete(type) ||
-      inputEngineIsUnit(type, DURATION_ID) ||
-      inputEngineIsUnit(type, INSTANT_ID)
-    ) {
-      return false;
-    }
-    return inputEngineTable.isAssignableIn(
-      inputEngineBenv.env.module,
-      type,
-      inputEngineTable.int,
-    );
-  }
   function inputEngineKnownType(node: NodeId): TypeRef | undefined {
     const inner = unparen(inputEngineTree, node);
     switch (kindOf(inputEngineTree, inner)) {
@@ -689,133 +714,90 @@ function InputEngine(
       expected,
     );
   }
+  function inputEngineOperandClass(type: TypeRef | undefined): OperandClass {
+    if (!inputEngineResolver.isConcrete(type)) {
+      return "unknown";
+    }
+    const node = inputEngineTable.node(
+      inputEngineTable.unfoldTransparent(type),
+    );
+    if (node.kind === "named" && node.id === INSTANT_ID) {
+      return "instant";
+    }
+    if (node.kind === "named" && node.id === DURATION_ID) {
+      return "duration";
+    }
+    return inputEngineTable.isAssignableIn(
+        inputEngineBenv.env.module,
+        type,
+        inputEngineTable.int,
+      )
+      ? "integral"
+      : "other";
+  }
+  function inputEngineClassType(
+    operandClass: RuleClass | undefined,
+  ): TypeRef | undefined {
+    if (operandClass === undefined) {
+      return undefined;
+    }
+    return operandClass === "integral"
+      ? inputEngineTable.int
+      : inputEngineTable.named(UNIT_IDS[operandClass]);
+  }
+  /**
+   * The demand on each operand. The first source that applies wins: the
+   * admitted rules that give the expected unit, if any; the admitted rules,
+   * if one operand is an Instant; the rules that give the expected unit.
+   */
   function inputEngineArithmeticPlan(
     operator: ArithmeticOperator,
     expected: TypeRef | undefined,
     leftType: TypeRef | undefined,
     rightType: TypeRef | undefined,
-  ): {
-    readonly left: TypeRef | undefined;
-    readonly right: TypeRef | undefined;
-  } {
-    const concrete = inputEngineResolver.isConcrete(expected)
+  ): ArithmeticPlan {
+    const left = inputEngineOperandClass(leftType);
+    const right = inputEngineOperandClass(rightType);
+    const base = inputEngineResolver.isConcrete(expected)
       ? inputEngineUnrefined(expected)
       : undefined;
-    const duration = inputEngineTable.named(DURATION_ID);
-    const instant = inputEngineTable.named(INSTANT_ID);
-    const leftInstant = inputEngineIsUnit(leftType, INSTANT_ID);
-    const rightInstant = inputEngineIsUnit(rightType, INSTANT_ID);
-    const expInstant = inputEngineIsUnit(concrete, INSTANT_ID);
-    const leftDuration = inputEngineIsUnit(leftType, DURATION_ID);
-    const rightDuration = inputEngineIsUnit(rightType, DURATION_ID);
-    const expDuration = inputEngineIsUnit(concrete, DURATION_ID);
-    if (leftInstant || rightInstant || expInstant) {
-      if (operator === "+") {
-        if (leftInstant || rightDuration) {
-          return { left: instant, right: duration };
-        }
-        if (rightInstant || leftDuration) {
-          return { left: duration, right: instant };
-        }
-        return { left: undefined, right: undefined };
-      }
-      if (operator === "-") {
-        if (expInstant) {
-          return { left: instant, right: duration };
-        }
-        if (expDuration || rightInstant) {
-          return { left: instant, right: instant };
-        }
-        if (leftInstant && rightDuration) {
-          return { left: instant, right: duration };
-        }
-        return { left: undefined, right: undefined };
-      }
-      return { left: undefined, right: undefined };
+    const target = inputEngineOperandClass(base);
+    const rules = ARITHMETIC_RULES.filter((rule) => rule.operator === operator);
+    const admitted = admittedRules(rules, left, right);
+    const fits = admitted.filter((rule) => rule.result === target);
+    if (fits.length > 0) {
+      return inputEnginePlanOf(fits);
     }
-    if (leftDuration || rightDuration || expDuration) {
-      if (operator === "+") {
-        return expDuration
-          ? { left: duration, right: duration }
-          : { left: undefined, right: undefined };
-      }
-      if (operator === "-") {
-        return expDuration && (leftDuration || rightDuration)
-          ? { left: duration, right: duration }
-          : { left: undefined, right: undefined };
-      }
-      if (operator === "*") {
-        if (!expDuration) {
-          return { left: undefined, right: undefined };
-        }
-        if (leftDuration) {
-          return { left: duration, right: inputEngineTable.int };
-        }
-        if (rightDuration) {
-          return { left: inputEngineTable.int, right: duration };
-        }
-        if (inputEngineIsIntegral(leftType)) {
-          return { left: undefined, right: duration };
-        }
-        if (inputEngineIsIntegral(rightType)) {
-          return { left: duration, right: undefined };
-        }
-        return { left: undefined, right: undefined };
-      }
-      if (operator === "/") {
-        return expDuration
-          ? { left: duration, right: inputEngineTable.int }
-          : { left: undefined, right: undefined };
-      }
-      return { left: undefined, right: undefined };
+    if (left === "instant" || right === "instant") {
+      return inputEnginePlanOf(admitted);
     }
-    return { left: concrete, right: concrete };
+    if (isUnitClass(target)) {
+      return inputEnginePlanOf(rules.filter((rule) => rule.result === target));
+    }
+    return target === "unknown" || isUnitClass(left) || isUnitClass(right)
+      ? NO_DEMAND
+      : { left: base, right: base };
+  }
+  function inputEnginePlanOf(
+    candidates: readonly ArithmeticRule[],
+  ): ArithmeticPlan {
+    return {
+      left: inputEngineClassType(commonClass(candidates.map((r) => r.left))),
+      right: inputEngineClassType(commonClass(candidates.map((r) => r.right))),
+    };
   }
   function inputEngineArithmeticResult(
     operator: ArithmeticOperator,
     leftType: TypeRef | undefined,
     rightType: TypeRef | undefined,
   ): TypeRef | undefined {
-    const duration = inputEngineTable.named(DURATION_ID);
-    const instant = inputEngineTable.named(INSTANT_ID);
-    const leftInstant = inputEngineIsUnit(leftType, INSTANT_ID);
-    const rightInstant = inputEngineIsUnit(rightType, INSTANT_ID);
-    const leftDuration = inputEngineIsUnit(leftType, DURATION_ID);
-    const rightDuration = inputEngineIsUnit(rightType, DURATION_ID);
-    if (leftInstant || rightInstant) {
-      if (operator === "-" && leftInstant && rightInstant) {
-        return duration;
-      }
-      if (
-        (operator === "+" &&
-          ((leftInstant && rightDuration) || (leftDuration && rightInstant))) ||
-        (operator === "-" && leftInstant && rightDuration)
-      ) {
-        return instant;
-      }
-      return undefined;
-    }
-    if (leftDuration || rightDuration) {
-      if (
-        (operator === "+" || operator === "-") && leftDuration && rightDuration
-      ) {
-        return duration;
-      }
-      if (
-        operator === "*" &&
-        ((leftDuration && inputEngineIsIntegral(rightType)) ||
-          (inputEngineIsIntegral(leftType) && rightDuration))
-      ) {
-        return duration;
-      }
-      if (
-        operator === "/" && leftDuration && inputEngineIsIntegral(rightType)
-      ) {
-        return duration;
-      }
-      return undefined;
-    }
-    return undefined;
+    const left = inputEngineOperandClass(leftType);
+    const right = inputEngineOperandClass(rightType);
+    return inputEngineClassType(
+      ARITHMETIC_RULES.find((rule) =>
+        rule.operator === operator && rule.left === left && rule.right === right
+      )?.result,
+    );
   }
   function inputEngineBinary(
     node: NodeId,
@@ -862,10 +844,7 @@ function InputEngine(
     let contextual: TypeRef | undefined;
     if (operator === "-" && inputEngineResolver.isConcrete(expected)) {
       const base = inputEngineUnrefined(expected);
-      if (
-        !inputEngineIsUnit(base, DURATION_ID) &&
-        !inputEngineIsUnit(base, INSTANT_ID)
-      ) {
+      if (!isUnitClass(inputEngineOperandClass(base))) {
         contextual = base;
       }
     }
