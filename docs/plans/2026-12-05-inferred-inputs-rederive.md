@@ -44,16 +44,18 @@ Tests that name the subsystem: `tests/inferred_inputs_test.ts` (60 cases),
 
 ## 3. Findings, ranked by leverage
 
-IIR1 (dead engine state, mechanical). `inputEngineSelf` is assigned once at
-`infer_inputs.ts:1362` and reassigned at 20 sites to the return value of
-`inputEngineVisit`. That function returns `inputEngineSelf`, so each
-reassignment stores the same object. The `visit` method returns the engine
-itself, and `emptyMap()` returns a native `Map`, so `x = x.set(...)` mutates in
-place. The API looks persistent but is not. Proposal: delete the 20
-reassignments. Then make `visit` return `void`, or make the engine an explicit
-fold `infer(state, node, expected) -> { state, type }`. Risk: low for the
-deletion, medium for the fold. The fold needs a benchmark because copies can
-cost time.
+IIR1 (hidden engine state, type-driven). `inputEngineSelf` is reassigned at
+19 sites to the return value of `inputEngineVisit`,
+`inputEngineVisitArguments`, or `inputEngineBinding`. Each of them returns
+`inputEngineSelf`, so each reassignment stores the same object. `emptyMap()`
+returns a native `Map`, so `x = x.set(...)` mutates in place. The API looks
+persistent but is not. The reassignments are not dead code: Light FP lint
+rejects a discarded call result (`no-discarded-values`) and a `void` return
+type (`type-forms`). A deletion attempt on 2026-12-05 gave 23 lint errors, so
+the deletion step is withdrawn. Proposal: make the engine an explicit fold,
+`infer(state, node, expected) -> { state, type }`, so each call returns the
+state that the caller uses. Risk: medium. The fold needs a benchmark because
+copies can cost time.
 
 IIR2 (arithmetic plan, type-driven). `inputEngineArithmeticPlan` and
 `inputEngineArithmeticResult` have complexity 33 and 28. The plan returns the
@@ -155,11 +157,15 @@ on each new `tests/e2e/cli_inferred_*_slow_test.ts` file, `deno task check`,
 then `deno task coverage`. Expected: branch coverage rises in both files, and
 no source line changes.
 
-Phase 2 (IIR1 deletion, IIR6). Check: `deno task check` and `deno task test`.
-Expected: 20 fewer reassignments and a lower complexity for
-`inputEngineKnownType`.
+Phase 1 is done in `55e8d9cf`. Branch coverage rose from 91.5% to 92.9% in
+`infer_inputs.ts` and from 93.3% to 95.8% in `infer_contracts.ts`.
 
-Phase 3 (IIR2, then IIR3, then IIR4, then IIR5), one commit for each item.
+Phase 2 (IIR6) is done in `8b965ee4`. The complexity of
+`inputEngineKnownType` fell from 33 to 31. The IIR1 deletion moved to Phase 3
+(see IIR1).
+
+Phase 3 (IIR2, then IIR3, then IIR4, then IIR5, then IIR1), one commit for
+each item.
 Rederive each unit from its contract and the Phase 1 tests without reading the
 old control flow. Keep the result only when the AST branch count or the
 illegal-state count falls and coverage holds. Check: `deno task check`,
