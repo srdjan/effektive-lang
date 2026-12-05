@@ -1,0 +1,3 @@
+import { Positive } from "./domain.eff"
+export opaque type Conn
+export service Numbers { bad(): Positive }

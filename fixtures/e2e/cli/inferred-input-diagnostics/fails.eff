@@ -1,0 +1,4 @@
+type Text = string
+error Other = {}
+const consume = (value: Text): Text => value
+export const entry = (input): Text fails Other => consume(input.name)

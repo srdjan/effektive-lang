@@ -1,0 +1,36 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:5adb7fd9c3922358406a9df3ef3200193bdd1ad508358b7d5bbe62a10f27620d",
+    "main.mts": "sha256:f7a4129acaa3ff81167aa142b444f2549f699f6df4e4afe0bdbf87a3d9a590be"
+  },
+  "scenario": "cli/inferred-entry-validation",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "m.ts": "sha256:b0f1de9e2ad57d63ae19b349acbe7abaa668bcdd23b26d539abe54df32781afd",
+        "m.ts.map": "sha256:c3527b21b0a8326539485f76ce373ca0b6445e30599a0e7a88a2b14dadcec0b2"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.mts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"valid\":{\"ok\":5},\"missing\":{\"failure\":\"SchemaError\",\"message\":\"Missing key\\n  at [\\\"amount\\\"]\"},\"extra\":{\"failure\":\"SchemaError\",\"message\":\"Expected no excess property\\n  at [\\\"tip\\\"]\"},\"text\":{\"failure\":\"SchemaError\",\"message\":\"Expected number\\n  at [\\\"amount\\\"]\"},\"zero\":{\"failure\":\"SchemaError\",\"message\":\"expected Positive\\n  at [\\\"amount\\\"]\"},\"bothInvalid\":{\"failure\":\"SchemaError\",\"message\":\"expected Positive\\n  at [\\\"amount\\\"]\"},\"secondInvalid\":{\"failure\":\"SchemaError\",\"message\":\"expected Positive\\n  at [\\\"limit\\\"]\"},\"bothValid\":{\"ok\":1}}\n"
+    }
+  ],
+  "twins": {}
+}

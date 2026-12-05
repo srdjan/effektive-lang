@@ -1,0 +1,2 @@
+export sealed type Secret = string
+export const takeSecret = (value: Secret): Secret => value

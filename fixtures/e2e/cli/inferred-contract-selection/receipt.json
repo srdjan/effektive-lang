@@ -1,0 +1,21 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:3878b4b9d6485f6455dd09f2eea911d65732b15b6bfa45a534370fdb8e4cbb8b",
+    "m.eff": "sha256:c87bb8feae57afa27965aab223a60260f1b6e617e4d21b14fb363afba05357ad"
+  },
+  "scenario": "cli/inferred-contract-selection",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 17 diagnostics\n",
+      "stdout": "m.eff:15:40: error type-mismatch/003: argument 1 has type int, but Alias is expected\nm.eff:18:40: error type-mismatch/003: argument 1 has type string, but never is expected\nm.eff:22:40: error type-mismatch/003: argument 1 has type int, but A | B is expected\nm.eff:26:42: error type-mismatch/003: argument 1 has type int, but Stream<A | B, never, never> is expected\nm.eff:30:38: error type-mismatch/003: argument 1 has type int, but Sink<A | B | C, Int, never, never> is expected\nm.eff:34:36: error type-mismatch/003: argument 1 has type int, but Ref<Base> is expected\nm.eff:36:30: error type-mismatch/001: RetrySchedule needs a declared error type\nm.eff:38:40: error type-mismatch/003: argument 1 has type int, but RetrySchedule<AliasBoom> is expected\nm.eff:42:42: error type-mismatch/003: argument 1 has type int, but Schema<Base, Base, never, never> is expected\nm.eff:43:23: error unknown-name/001: unknown type `Nope`\nm.eff:46:36: error type-mismatch/003: argument 1 has type int, but Stream<<error>, never, never> is expected\nm.eff:49:39: error type-mismatch/014: the inferred input `input` has conflicting requirements at `input`: A and B\nm.eff:49:50: error type-mismatch/003: argument 1 has type A, but B is expected\nm.eff:49:50: error type-mismatch/014: the inferred input `input` has conflicting requirements at `input`: A and B\nm.eff:53:42: error type-mismatch/003: argument 1 has type int, but { run: Fn, value: Int } is expected\nm.eff:53:53: error type-mismatch/003: argument 1 has type int, but Fn is expected\nm.eff:53:67: error type-mismatch/003: argument 1 has type int, but Fn is expected\n"
+    }
+  ],
+  "twins": {}
+}

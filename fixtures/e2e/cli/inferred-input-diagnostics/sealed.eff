@@ -1,0 +1,2 @@
+import { Secret, takeSecret } from "./sealed_dep.eff"
+export const reveal = (input): Secret => takeSecret(input)

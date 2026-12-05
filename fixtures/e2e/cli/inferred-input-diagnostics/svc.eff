@@ -1,0 +1,7 @@
+type Int = int
+export service Ledger {
+  record(entry): Int
+  explicit(entry: unknown): Int
+}
+export const viaDefault = (): Int with Ledger.record => Ledger.record(1)
+export const viaExplicit = (): Int with Ledger.explicit => Ledger.explicit(1)

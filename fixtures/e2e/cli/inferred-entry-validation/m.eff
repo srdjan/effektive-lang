@@ -1,0 +1,10 @@
+export type Positive = int where n => n > 0
+
+const charge = (amount: Positive): Positive => amount
+
+export const submit = (input): Positive => charge(input.amount)
+
+export const transfer = (from, to): Positive => {
+  const received = charge(to.limit)
+  charge(from.amount)
+}

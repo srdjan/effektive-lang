@@ -1,0 +1,5 @@
+type Left = string
+type Right = string
+const left = (value: Left): Left => value
+const right = (value: Right): Right => value
+const conflict = (input): Left => { right(input); left(input) }

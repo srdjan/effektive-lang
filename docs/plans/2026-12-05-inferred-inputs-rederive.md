@@ -68,7 +68,10 @@ complexity 49. Each case has the form `sn.kind === tn.kind && recurse(...)`.
 The order of the `&&` terms selects which recursion runs first and where
 `MAX_DEPTH` stops. Proposal: a `switch` on the pair of kinds, an explicit depth
 argument, and a `cutoff` result variant. Risk: high, because the order is
-observable. Phase 1 must add characterization tests first.
+observable. Phase 1 must add characterization tests first. Phase 1 showed
+that lines 509-510 (opaque nominal) and 526-527 (container kind mismatch) are
+unreachable: assignability fails first for those shapes, and the `&&` skips
+the check. Delete them in this rewrite.
 
 IIR4 (overloaded evidence, type-driven). `TypeRef | undefined` means "no
 evidence" at some sites and "unknown or error" at others. `inputEngineTable.unknown`
@@ -81,7 +84,9 @@ IIR5 (resolver worklist, mechanical). The resolver queue at
 `infer_contracts.ts:306-360` pushes to an array during its own `for...of`
 loop, which drives a fixpoint. Six captured variables hold the state.
 Proposal: an explicit loop over a queue value, with the state in one record.
-Risk: medium, because the result depends on the iteration order.
+Risk: medium, because the result depends on the iteration order. Phase 1
+found no source shape that reaches lines 319-320 (skip when not queued) or
+434-435 (no candidate). Prove each unreachable before deletion.
 
 IIR6 (known type, mechanical). `inputEngineKnownType` has complexity 33: an
 `if` chain on the syntax kind with repeated origin fallbacks. Proposal: a
@@ -89,28 +94,36 @@ IIR6 (known type, mechanical). `inputEngineKnownType` has complexity 33: an
 
 ## 4. Test-correctness findings (prerequisites)
 
+Each new test is a CLI end-to-end scenario under `tests/e2e/`, as
+`docs/testing.md` requires. The existing fast tests stay unchanged.
+
 IIT1. Diagnostics are checked with `codes(project).includes(...)` at 17 sites
 in `tests/inferred_inputs_test.ts`. These checks catch a missing code only.
-Replace each with an exact assertion of code, message, and span. The conflict
-case near line 252 ("reports both uses") is the first to change.
+Pin the exact `check` output (position, code, and message) of the same rules
+in the scenario `cli/inferred-input-diagnostics`. The conflict that reports
+both uses comes first.
 
-IIT2. Add literal cases for the widening rules in `infer_contracts.ts:487-526`:
-identical types, the error kind, `never`, union source and target, an opaque
-nominal, and a container kind mismatch. All are reachable and uncovered.
+IIT2. Pin the widening rules in `infer_contracts.ts:487-526`: identical types,
+the error kind, `never`, union source and target, an opaque nominal, and a
+container kind mismatch. All are reachable and uncovered.
 
-IIT3. Add literal cases for the no-adoption comparison of `stream`, `sink`,
-`ref`, `retry-schedule`, and `schema` (`infer_contracts.ts:549-584`, 36
-uncovered lines). These cases are the characterization tests for IIR3.
+IIT3. Pin the no-adoption comparison of `stream`, `sink`, `ref`,
+`retry-schedule`, and `schema` (`infer_contracts.ts:549-584`, 36 uncovered
+lines). These cases are the characterization tests for IIR3.
 
-IIT4. Add a diamond case: one callee deferred from two callers. It reaches the
-re-enqueue path (`infer_contracts.ts:247-249`) and the skip paths (319-325).
+IIT4. Pin a callee deferred twice and a contract processed twice. A nested
+call such as `job(job(1))` reaches the re-enqueue path
+(`infer_contracts.ts:247-249`). A diamond does not, because each arrow has
+its own resolver. Lines 324-325 are reached; 319-320 are not (see IIR5).
+IIT2, IIT3, and IIT4 share the scenario `cli/inferred-contract-selection`.
 
-IIT5. Add one end-to-end scenario under `tests/e2e/` for an inferred exported
-entry, per `docs/testing.md`. It runs the built entry with bad input and
-asserts `SchemaError`, parameter order, closed records, and no coercion.
+IIT5. Pin the entry validation of a built inferred export in the scenario
+`cli/inferred-entry-validation`: `SchemaError`, parameter order, closed
+records, and no coercion.
 
-IIT6. Add cases for a declaration without a body (parameters default to
-`unknown`) and for a host refinement rejected on an inferred input.
+IIT6. Pin a declaration without a body (parameters default to `unknown`) and
+a host refinement rejected on an inferred input, in
+`cli/inferred-input-diagnostics`.
 
 ## 5. Architecture findings
 
@@ -137,11 +150,10 @@ with a fixed clock.
 
 ## 8. Phased plan
 
-Phase 1 (IIT1-IIT6). Add the tests. Check: `deno test --allow-read
-tests/inferred_inputs_test.ts tests/inferred_contracts_property_test.ts
-tests/input_inference_property_test.ts tests/inferred_editor_test.ts`, then
-`deno task coverage`. Expected: branch coverage rises in both files, and no
-source line changes.
+Phase 1 (IIT1-IIT6). Add the three scenarios. Check: `deno test --allow-all`
+on each new `tests/e2e/cli_inferred_*_slow_test.ts` file, `deno task check`,
+then `deno task coverage`. Expected: branch coverage rises in both files, and
+no source line changes.
 
 Phase 2 (IIR1 deletion, IIR6). Check: `deno task check` and `deno task test`.
 Expected: 20 fewer reassignments and a lower complexity for

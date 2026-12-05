@@ -1,0 +1,31 @@
+{
+  "inputs": {
+    "callback.eff": "sha256:32998f2f06f3989a41c114d6a1632343b98676c1a347a81e9fe8a66d2a033923",
+    "conflict.eff": "sha256:904d8c447cac7de66fc0f0f4dfc2543f3ce6141c855c8729c912e926ab0f59d5",
+    "deferred.eff": "sha256:13d2be211a94e9548fc691e6711dd717a983fce48663693e204abb5cd5fa3c4e",
+    "domain.eff": "sha256:314dff92bab180dda894dc5d0d0412e51a498e4b9d450c603b02cb254552d236",
+    "effektive.json": "sha256:3878b4b9d6485f6455dd09f2eea911d65732b15b6bfa45a534370fdb8e4cbb8b",
+    "fails.eff": "sha256:8051603f5c5e7d1057684dcafcedd7065259833aa9ff498332aa27f55f2b47b8",
+    "host.effi": "sha256:cd82d13339eaa586a5ef22e4d98a1fd91e0f484130426b9d6785071a9cd923f0",
+    "opaque.eff": "sha256:57ea9a83612be60a7c3fb5018d89e372c6348b095c57c01683b4ca5005ef2079",
+    "recursive.eff": "sha256:3e956a80d72c797ad86e2ca4a05091a4d660867ffc73c2b7de8d7530824f0208",
+    "sealed.eff": "sha256:53301ed709ec21677b95f1fd208e2700499f8fa4f653804570adc0d98b048acc",
+    "sealed_dep.eff": "sha256:bfebb2f2a14c3f1492a0d1f394ef37a70e2eb25c8aae9050624bcd385cf2dd59",
+    "svc.eff": "sha256:740e2215c5abfc2c11fd9c2ed946b893f8bbb94fa558e6eaf76471fa0e0053be"
+  },
+  "scenario": "cli/inferred-input-diagnostics",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "11 modules, 13 diagnostics\n",
+      "stdout": "callback.eff:2:33: error type-mismatch/008: a value of type unknown is not a function\ncallback.eff:2:33: error type-mismatch/011: the parameter `callback` needs a type annotation because its callback type cannot be inferred\nconflict.eff:5:43: error type-mismatch/014: the inferred input `input` has conflicting requirements at `input`: Right and Left\nconflict.eff:5:56: error type-mismatch/003: argument 1 has type Right, but Left is expected\nconflict.eff:5:56: error type-mismatch/014: the inferred input `input` has conflicting requirements at `input`: Right and Left\ndeferred.eff:4:23: error type-mismatch/010: the inferred input `job` has no compiler-derived schema; use a concrete annotation or a source-owned decoder\nfails.eff:4:1: error failure-contract/001: an exported function with an inferred input contract must list SchemaError in its `fails` clause\nfails.eff:4:23: note: this input is checked, so the function can fail with `SchemaError`\nhost.effi:3:26: error declaration/018: host interfaces must expose unrefined data; use a checked source entry\nopaque.eff:2:22: error type-mismatch/010: the inferred input `input` has no compiler-derived schema; use a concrete annotation or a source-owned decoder\nrecursive.eff:2:7: error execution-mode/003: `loop` is recursive, so it needs explicit parameter and result annotations\nsealed.eff:2:24: error type-mismatch/010: the inferred input `input` has no compiler-derived schema; use a concrete annotation or a source-owned decoder\nsvc.eff:6:71: error type-mismatch/003: argument 1 has type int, but unknown is expected\nsvc.eff:7:76: error type-mismatch/003: argument 1 has type int, but unknown is expected\n"
+    }
+  ],
+  "twins": {}
+}

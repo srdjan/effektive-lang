@@ -1,0 +1,2 @@
+type Int = int
+const call = (callback): Int => callback(1)

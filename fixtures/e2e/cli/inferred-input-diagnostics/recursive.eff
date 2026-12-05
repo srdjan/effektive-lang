@@ -1,0 +1,2 @@
+type Int = int
+const loop = (input): Int => loop(input)

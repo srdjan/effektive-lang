@@ -21,6 +21,8 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/written-contracts-scope",
   "e2e/cli/config-error-exit-2",
   "e2e/cli/build-tsc-rejects-host",
+  "e2e/cli/inferred-input-diagnostics",
+  "e2e/cli/inferred-contract-selection",
 ]);
 
 function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {
@@ -63,7 +65,7 @@ Deno.test("deno fmt keeps the emitted fixture modules", async () => {
       )
       .map(([path]) => path)
       .sort();
-    assertEquals(emitted.size, 93);
+    assertEquals(emitted.size, 94);
     assertEquals(changed, []);
   });
 });

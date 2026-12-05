@@ -1,0 +1,53 @@
+type Int = int
+type Base = string
+type Alias = Base
+type A = { a: Int }
+type B = { b: Int }
+type C = { c: Int }
+error Boom = {}
+type AliasBoom = Boom
+type Fn = (value: Int) => Int
+const hof = (f: (v: Int) => Int): Int => f(1)
+const ni = (v: Int): Int => 1
+const al1 = (v: Alias): Int => 1
+const al2 = (v: Base): Int => 1
+const aliasSel = (input): Int => { al1(input); al2(input) }
+const aliasProbe = (): Int => aliasSel(0)
+const nv = (v: never): Int => 1
+const neverSel = (input): Int => { ni(input); nv(input) }
+const neverProbe = (): Int => neverSel("x")
+const u2 = (v: A | B): Int => 1
+const u3 = (v: A | B | C): Int => 1
+const unionSel = (input): Int => { u3(input); u2(input) }
+const unionProbe = (): Int => unionSel(0)
+const s2 = (v: Stream<A | B>): Int => 1
+const s3 = (v: Stream<A | B | C>): Int => 1
+const streamSel = (input): Int => { s3(input); s2(input) }
+const streamProbe = (): Int => streamSel(0)
+const k2 = (v: Sink<A | B, Int>): Int => 1
+const k3 = (v: Sink<A | B | C, Int>): Int => 1
+const sinkSel = (input): Int => { k2(input); k3(input) }
+const sinkProbe = (): Int => sinkSel(0)
+const r1 = (v: Ref<Alias>): Int => 1
+const r2 = (v: Ref<Base>): Int => 1
+const refSel = (input): Int => { r2(input); r1(input) }
+const refProbe = (): Int => refSel(0)
+const t1 = (v: RetrySchedule<Boom>): Int => 1
+const t2 = (v: RetrySchedule<AliasBoom>): Int => 1
+const retrySel = (input): Int => { t2(input); t1(input) }
+const retryProbe = (): Int => retrySel(0)
+const c1 = (v: Schema<Alias, Alias>): Int => 1
+const c2 = (v: Schema<Base, Base>): Int => 1
+const schemaSel = (input): Int => { c2(input); c1(input) }
+const schemaProbe = (): Int => schemaSel(0)
+const e1 = (v: Stream<Nope>): Int => 1
+const e2 = (v: Stream<Int>): Int => 1
+const errSel = (input): Int => { e1(input); e2(input) }
+const errProbe = (): Int => errSel(0)
+const ab = (v: A): Int => 1
+const bb = (v: B): Int => 1
+const plainBad = (input): Int => { ab(input); bb(input) }
+const deferSel = (input): Int => { const f: Fn = input.run; input.run(input.value) }
+const hofSel = (job): Int => { const f: Fn = job; hof((v) => job(v)) }
+const nestedSel = (job): Int => { const f: Fn = job; job(job(1)) }
+const deferProbe = (): Int => { deferSel(0); hofSel(0); nestedSel(0) }
