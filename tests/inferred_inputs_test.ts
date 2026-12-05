@@ -1654,3 +1654,143 @@ Deno.test("inference over recovered and ill-typed bodies keeps the checker diagn
     assertEquals(checked.value.diagnostics.map((d) => d.code), codes, body);
   }
 });
+
+Deno.test("an Instant minus an unknown input demands nothing without an expected type", () => {
+  const project = checkText(`
+const gap = (t: Instant, n) => t - n
+`);
+  assertEquals(parameterTypes(project, "m", "gap"), ["Instant", "unknown"]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("a Duration plus an unknown input demands nothing under an expected int", () => {
+  const project = checkText(`
+type Int = int
+const widen = (d: Duration, n): Int => d + n
+`);
+  assertEquals(parameterTypes(project, "m", "widen"), ["Duration", "unknown"]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("a Duration minus an unknown input demands nothing without an expected Duration", () => {
+  const project = checkText(`
+const shrink = (d: Duration, n) => d - n
+`);
+  assertEquals(parameterTypes(project, "m", "shrink"), ["Duration", "unknown"]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("Instant minus Duration gives an Instant that demands a Duration from a later input", () => {
+  const project = checkText(`
+const shifted = (t: Instant, d) => (t - 5s) + d
+`);
+  assertEquals(parameterTypes(project, "m", "shifted"), [
+    "Instant",
+    "Duration",
+  ]);
+  assertEquals(codes(project), []);
+});
+
+Deno.test("Instant plus Instant has no result type and demands nothing from a later input", () => {
+  const project = checkText(`
+const doubled = (t: Instant, u: Instant, d) => (t + u) + d
+`);
+  assertEquals(parameterTypes(project, "m", "doubled"), [
+    "Instant",
+    "Instant",
+    "unknown",
+  ]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("Instant minus int has no result type and demands nothing from a later input", () => {
+  const project = checkText(`
+type Int = int
+const skewed = (t: Instant, n: Int, d) => (t - n) + d
+`);
+  assertEquals(parameterTypes(project, "m", "skewed"), [
+    "Instant",
+    "Int",
+    "unknown",
+  ]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("Instant times Duration has no result type and demands nothing from a later input", () => {
+  const project = checkText(`
+const scaled = (t: Instant, d) => (t * 5s) + d
+`);
+  assertEquals(parameterTypes(project, "m", "scaled"), ["Instant", "unknown"]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("Duration minus Instant has a result type of unknown that leaves the next demand to the expected int", () => {
+  const project = checkText(`
+type Int = int
+const mixed = (d: Duration, t: Instant, n): Int => (d - t) + n
+`);
+  assertEquals(parameterTypes(project, "m", "mixed"), [
+    "Duration",
+    "Instant",
+    "Int",
+  ]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("Duration minus Duration gives a Duration that demands an int from a later factor", () => {
+  const project = checkText(`
+const span = (a: Duration, b: Duration, n): Duration => (a - b) * n
+`);
+  assertEquals(parameterTypes(project, "m", "span"), [
+    "Duration",
+    "Duration",
+    "int",
+  ]);
+  assertEquals(codes(project), []);
+});
+
+Deno.test("Duration plus int has no result type and demands nothing from a later factor", () => {
+  const project = checkText(`
+type Int = int
+const offset = (d: Duration, n: Int, x): Duration => (d + n) * x
+`);
+  assertEquals(parameterTypes(project, "m", "offset"), [
+    "Duration",
+    "Int",
+    "unknown",
+  ]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("int plus Duration has no result type and demands nothing from a later factor", () => {
+  const project = checkText(`
+type Int = int
+const lead = (n: Int, d: Duration, x): Duration => (n + d) * x
+`);
+  assertEquals(parameterTypes(project, "m", "lead"), [
+    "Int",
+    "Duration",
+    "unknown",
+  ]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("Duration times Duration has no result type and demands nothing from a later factor", () => {
+  const project = checkText(`
+const square = (d: Duration, x): Duration => (d * d) * x
+`);
+  assertEquals(parameterTypes(project, "m", "square"), ["Duration", "unknown"]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
+
+Deno.test("Duration divided by Duration has no result type and demands nothing from a later factor", () => {
+  const project = checkText(`
+const ratio = (a: Duration, b: Duration, x): Duration => (a / b) * x
+`);
+  assertEquals(parameterTypes(project, "m", "ratio"), [
+    "Duration",
+    "Duration",
+    "unknown",
+  ]);
+  assertEquals(codes(project), ["type-mismatch/007"]);
+});
