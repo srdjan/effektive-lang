@@ -142,7 +142,6 @@ export function layerStructural(
 export function provideLayerStructural(
   c: ExprCore,
   e: ExprOf<Extract<LayerStructuralKind, "provide-layer">>,
-  _mode: "pure" | "gen",
   kid: (expr: Expr, expected: Type | undefined) => Emitted,
 ): Emitted {
   const layer = c.scope.effect("Layer");
@@ -151,9 +150,8 @@ export function provideLayerStructural(
     const targetName = c.scope.temp();
     const effectful = e.provider.execution === "effect" ||
       e.target.execution === "effect";
-    const emitOperand = effectful
-      ? (operand: Expr) => kid(operand, undefined)
-      : (operand: Expr) => c.pure(operand, undefined);
+    const emitOperand = (operand: Expr) =>
+      effectful ? kid(operand, undefined) : c.pure(operand, undefined);
     const statements: Doc[] = [
       [`const ${providerName} = `, free(emitOperand(e.provider)), ";"],
       [`const ${targetName} = `, free(emitOperand(e.target)), ";"],

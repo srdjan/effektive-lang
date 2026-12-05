@@ -15,6 +15,9 @@ import {
   type ValueId,
 } from "./ir.ts";
 
+/** The source name of the reserved capability `SCOPE_CAPABILITY`. */
+export const SCOPE_NAME = "Scope";
+
 const SERVICE_PREFIX = "service:";
 const CAPABILITY_PREFIX = "cap:";
 

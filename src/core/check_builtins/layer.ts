@@ -6,7 +6,11 @@ import type { CapabilityId, Replayability, ServiceId } from "../ir.ts";
 import { SCOPE_CAPABILITY } from "../ir.ts";
 import type { ContractEntry } from "../contract_origins.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
-import { arrowBody, recordFieldParts, unparen } from "../syntax_queries.ts";
+import {
+  arrowBodyOrSelf,
+  recordFieldParts,
+  unparen,
+} from "../syntax_queries.ts";
 import {
   combine,
   EFFECT_ONLY,
@@ -158,10 +162,7 @@ function methodReplayabilityError(
   bodyRoot: NodeId,
   incompatible: readonly CapabilityId[],
 ): LayerContext {
-  const unwrapped = unparen(c.tree, bodyRoot);
-  const originRoot = kindOf(c.tree, unwrapped) === SyntaxKind.ArrowExpr
-    ? arrowBody(c.tree, unwrapped)
-    : bodyRoot;
+  const originRoot = arrowBodyOrSelf(c.tree, bodyRoot);
   const related = originRoot === undefined ? [] : c.originsOf(
     originRoot,
     incompatible.map((cap) => ({

@@ -1366,7 +1366,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return layerStructural(exprEmitterSelf, e);
     }
     if (e.kind === "provide-layer") {
-      return provideLayerStructural(exprEmitterSelf, e, mode, kid);
+      return provideLayerStructural(exprEmitterSelf, e, kid);
     }
     if (e.kind === "schema") {
       return schemaStructural(exprEmitterSelf, e, kid);

@@ -277,6 +277,17 @@ export function arrowBody(tree: SyntaxTree, node: NodeId): NodeId | undefined {
   }).pop();
 }
 
+/** The body of `node` when it is an arrow inside any parentheses, else `node`. An arrow without a body gives undefined. */
+export function arrowBodyOrSelf(
+  tree: SyntaxTree,
+  node: NodeId,
+): NodeId | undefined {
+  const unwrapped = unparen(tree, node);
+  return kindOf(tree, unwrapped) === SyntaxKind.ArrowExpr
+    ? arrowBody(tree, unwrapped)
+    : node;
+}
+
 /**
  * The parts of a function-shaped node (an arrow, a function type, a method, a
  * signature): its parameter list, its first type child, and its `fails` and

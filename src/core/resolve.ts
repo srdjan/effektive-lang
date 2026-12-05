@@ -30,6 +30,7 @@ import {
   declarationId,
   type DeclarationPrefix,
   localId,
+  SCOPE_NAME,
 } from "./ids.ts";
 import type {
   CapabilityId,
@@ -1040,7 +1041,9 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       }
       return resolverSelf;
     }
-    if (context === "with" && nameTextOf(resolverTree, names[0]) === "Scope") {
+    if (
+      context === "with" && nameTextOf(resolverTree, names[0]) === SCOPE_NAME
+    ) {
       const scopeTarget: Target = { kind: "cap", id: SCOPE_CAPABILITY };
       resolverSelf = resolverSet(names[0], scopeTarget);
       if (names.length >= 2) {

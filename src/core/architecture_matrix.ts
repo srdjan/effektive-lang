@@ -4,7 +4,7 @@
 // service-method replayability (`readonly` / `idempotent` / write / `Scope`).
 
 import type { CheckedProject } from "./check_project.ts";
-import { serviceOfCapability, shortName } from "./ids.ts";
+import { SCOPE_NAME, serviceOfCapability, shortName } from "./ids.ts";
 import {
   type CapabilityId,
   type ErrorId,
@@ -19,6 +19,11 @@ import { type NodeId, type SyntaxTree, walk } from "./syntax.ts";
 import { compareText } from "./util.ts";
 
 export type CapabilityAccess = "R" | "I" | "W" | "S";
+
+/** True when the access can change shared state: neither a read nor the Scope. */
+function isMutating(access: CapabilityAccess): boolean {
+  return access !== "R" && access !== "S";
+}
 
 export type MatrixRow = {
   readonly module: string;
@@ -72,7 +77,7 @@ function serviceLabel(serviceId: string): string {
 }
 
 function columnLabel(capability: CapabilityId): string {
-  if (capability === SCOPE_CAPABILITY) return "Scope";
+  if (capability === SCOPE_CAPABILITY) return SCOPE_NAME;
   const serviceId = serviceOfCapability(capability);
   return serviceId === undefined
     ? shortName(capability)
@@ -236,8 +241,7 @@ export function analyzeArchitectureMatrix(
         const accA = a.deps.get(col);
         const accB = b.deps.get(col);
         if (accA === undefined || accB === undefined) continue;
-        if (accA === "S") continue;
-        if (accA === "R" && accB === "R") continue;
+        if (!isMutating(accA) && !isMutating(accB)) continue;
         sharedMutable[sharedMutable.length] = col;
       }
       if (
@@ -263,7 +267,7 @@ export function analyzeArchitectureMatrix(
       const access = row.deps.get(col);
       if (access === undefined) continue;
       totalCount = totalCount + 1;
-      if (access !== "R" && access !== "S") {
+      if (isMutating(access)) {
         nonReadonlyCount = nonReadonlyCount + 1;
       }
     }

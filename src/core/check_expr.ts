@@ -2203,17 +2203,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           const declaredFn = table.node(table.unfold(declared.type));
           const infoFn = table.node(table.unfold(info.type));
           if (declaredFn.kind === "function" && infoFn.kind === "function") {
-            const spec = {
-              execution: declaredFn.execution,
-              parameters: declaredFn.parameters,
-              result: declaredFn.result,
-              failures: declaredFn.failures,
-              requirements: infoFn.requirements,
-            };
-            expectedField = table.function(
-              declaredFn.borrows === undefined
-                ? spec
-                : { ...spec, borrows: declaredFn.borrows },
+            expectedField = functionWithRequirements(
+              declaredFn,
+              infoFn.requirements,
             );
           }
         }
@@ -2821,46 +2813,35 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       }
       return expected;
     }
-    const withRequirements = (
-      declared: FunctionNode,
-      requirements: readonly CapabilityId[],
-    ): TypeRef => {
-      const spec = {
-        execution: declared.execution,
-        parameters: declared.parameters,
-        result: declared.result,
-        failures: declared.failures,
-        requirements: requirements,
-      };
-      return table.function(
-        declared.borrows ? { ...spec, borrows: declared.borrows } : spec,
-      );
+    const retarget = (
+      field: RecordField,
+      requirements: readonly CapabilityId[] | undefined,
+    ): RecordField => {
+      const declaredFn = table.node(table.unfold(field.type));
+      return requirements === undefined || declaredFn.kind !== "function"
+        ? field
+        : {
+          ...field,
+          type: functionWithRequirements(declaredFn, requirements),
+        };
     };
     let collected = emptyMap<string, readonly CapabilityId[]>();
     for (const branch of branches) {
       const branchNode = table.node(table.unfold(branch.type));
       let branchExpected = expected;
       if (branchNode.kind === "record") {
-        const fields = expectedNode.fields.map((field) => {
-          const declaredFn = table.node(table.unfold(field.type));
+        branchExpected = table.record(expectedNode.fields.map((field) => {
           const actual = branchNode.fields.find((f) => f.name === field.name);
           const actualFn = actual === undefined
             ? undefined
             : table.node(table.unfold(actual.type));
-          if (declaredFn.kind !== "function" || actualFn?.kind !== "function") {
-            return field;
-          }
-          const existing = collected.get(field.name) ?? [];
+          if (actualFn?.kind !== "function") return field;
           collected = collected.set(field.name, [
-            ...existing,
+            ...(collected.get(field.name) ?? []),
             ...actualFn.requirements,
           ]);
-          return {
-            ...field,
-            type: withRequirements(declaredFn, actualFn.requirements),
-          };
-        });
-        branchExpected = table.record(fields);
+          return retarget(field, actualFn.requirements);
+        }));
       }
       checker = checkFit(
         branch.node,
@@ -2869,17 +2850,30 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         "the branch",
       );
     }
-    return table.record(expectedNode.fields.map((field) => {
-      const requirements = collected.get(field.name);
-      const declaredFn = table.node(table.unfold(field.type));
-      if (requirements === undefined || declaredFn.kind !== "function") {
-        return field;
-      }
-      return {
-        ...field,
-        type: withRequirements(declaredFn, requirements),
-      };
-    }));
+    return table.record(
+      expectedNode.fields.map((field) =>
+        retarget(field, collected.get(field.name))
+      ),
+    );
+  }
+
+  /** `declared` with its requirements replaced by `requirements`. */
+  function functionWithRequirements(
+    declared: FunctionNode,
+    requirements: readonly CapabilityId[],
+  ): TypeRef {
+    const spec = {
+      execution: declared.execution,
+      parameters: declared.parameters,
+      result: declared.result,
+      failures: declared.failures,
+      requirements: requirements,
+    };
+    return table.function(
+      declared.borrows === undefined
+        ? spec
+        : { ...spec, borrows: declared.borrows },
+    );
   }
 
   /**

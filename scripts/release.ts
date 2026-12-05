@@ -15,7 +15,7 @@ import { ROOT, runProcess } from "./lib.ts";
 const VERSION_TEXT = /^\d+\.\d+\.\d+$/;
 const CONFIG_VERSION = /^( {2}"version": ")(\d+\.\d+\.\d+)(")/m;
 const UNRELEASED = "## Unreleased\n";
-export const VERSION_MODULE_PATH = "src/host/version.ts";
+const VERSION_MODULE_PATH = "src/host/version.ts";
 
 /** Formats the pure version module kept in sync with `deno.json`. */
 export function versionModuleText(version: string): string {

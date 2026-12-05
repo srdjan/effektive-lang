@@ -7,7 +7,12 @@
 
 import type { CheckedModule, FunctionBody } from "./check_project.ts";
 import type { Revision } from "./db.ts";
-import { moduleOfId, serviceOfCapability, shortName } from "./ids.ts";
+import {
+  moduleOfId,
+  SCOPE_NAME,
+  serviceOfCapability,
+  shortName,
+} from "./ids.ts";
 import { SCOPE_CAPABILITY } from "./ir.ts";
 import type { DeclEntry, FileIndex } from "./declaration_index.ts";
 import {
@@ -110,7 +115,7 @@ function methodHover(
   if (capabilityId === SCOPE_CAPABILITY) {
     return {
       span: occurrence.span,
-      contract: "Scope",
+      contract: SCOPE_NAME,
       declaration: undefined,
     };
   }

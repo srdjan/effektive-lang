@@ -16,10 +16,9 @@ import {
 import type { ContractEntry } from "../contract_origins.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
 import {
-  arrowBody,
+  arrowBodyOrSelf,
   literalOf,
   recordFieldParts,
-  unparen,
 } from "../syntax_queries.ts";
 import {
   combine,
@@ -399,12 +398,12 @@ function callOptions(
             `the ${call} \`${name}\` result`,
           );
           if (call === "retry") {
-            const unwrapped = unparen(c.tree, value);
-            const originRoot =
-              kindOf(c.tree, unwrapped) === SyntaxKind.ArrowExpr
-                ? arrowBody(c.tree, unwrapped) ?? value
-                : value;
-            c = checkRetrySafety(c, value, originRoot, cb.requirements);
+            c = checkRetrySafety(
+              c,
+              value,
+              arrowBodyOrSelf(c.tree, value) ?? value,
+              cb.requirements,
+            );
           }
           own[own.length] = invocationOf(cb);
         }

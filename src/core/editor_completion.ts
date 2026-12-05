@@ -8,6 +8,7 @@ import {
 } from "./runtime.ts";
 import { isIdentPart, TokenKind, TriviaKind } from "./lex.ts";
 import type { Revision } from "./db.ts";
+import { SCOPE_NAME } from "./ids.ts";
 import type { ModuleInfo } from "./project.ts";
 import {
   bodyTablesOf,
@@ -434,7 +435,7 @@ function addContextNames(
       values = values.set(name, make(name, "class"));
     }
   } else if (context === "with") {
-    values = values.set("Scope", make("Scope", "interface"));
+    values = values.set(SCOPE_NAME, make(SCOPE_NAME, "interface"));
   }
   return values;
 }
