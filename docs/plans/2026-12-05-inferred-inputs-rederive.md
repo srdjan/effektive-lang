@@ -173,6 +173,19 @@ lines and 66 branches, so branch coverage fell from 92.9% to 92.1%. The plan
 keeps its `{ left, right }` shape, because both call sites in
 `inputEngineBinary` read the two fields.
 
+IIR3 is done. `variantChildren` gives the children of each structural kind
+as covariant, contravariant, or invariant, as the identity assignability
+rule states. A probe of 7,766 selection pairs gives 0 differences.
+`infer_contracts.ts` falls from 168 to 154 AST branches. Its maximum
+complexity falls from 69 to 32, and its uncovered branches from 12 to 11.
+`a22818e3` pins the refusal of adoption inside an array, which no test held.
+The IIR3 finding was wrong on two points. The `&&` order is not observable,
+because each term is a pure check. The rewrite keeps the guards of lines
+509-510 and 526-527: the opaque check now selects no body, and the kind check
+narrows the source node. Assignability needs the same kind, arity, and
+fields, so the kind check is unreachable. The mutation register records it
+as equivalent.
+
 Phase 3 (IIR2, then IIR3, then IIR4, then IIR5, then IIR1), one commit for
 each item.
 Rederive each unit from its contract and the Phase 1 tests without reading the

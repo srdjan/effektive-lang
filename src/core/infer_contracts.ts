@@ -2,13 +2,74 @@ import { isErrorId } from "./ids.ts";
 import { emptyMap, emptySet } from "./runtime.ts";
 import type { LocalId } from "./ir.ts";
 import type { NodeId } from "./syntax.ts";
-import { childTypes, isContainerKind } from "./type_kinds.ts";
+import { childTypes } from "./type_kinds.ts";
 import {
   flattenUnion,
   MAX_DEPTH,
+  type TypeNode,
   type TypeRef,
   type TypeTable,
 } from "./types.ts";
+/** How the no-adoption check compares a child pair, as in the identity assignability rule. */
+type Variance = "covariant" | "contravariant" | "invariant";
+type VariantChild = { readonly type: TypeRef; readonly variance: Variance };
+type StructuralNode = Exclude<
+  TypeNode,
+  {
+    readonly kind:
+      | "error"
+      | "union"
+      | "named"
+      | "primitive"
+      | "literal"
+      | "provider";
+  }
+>;
+function covariant(type: TypeRef): VariantChild {
+  return { type: type, variance: "covariant" };
+}
+function contravariant(type: TypeRef): VariantChild {
+  return { type: type, variance: "contravariant" };
+}
+function invariant(type: TypeRef): VariantChild {
+  return { type: type, variance: "invariant" };
+}
+/** The children of a structural node, in the order the no-adoption check compares them. */
+function variantChildren(node: StructuralNode): readonly VariantChild[] {
+  switch (node.kind) {
+    case "record":
+    case "array":
+    case "tuple":
+    case "option":
+      return childTypes(node).map(covariant);
+    case "function":
+      return [covariant(node.result), ...node.parameters.map(contravariant)];
+    case "effect":
+      return [covariant(node.result)];
+    case "stream":
+      return [covariant(node.element)];
+    case "sink":
+      return [
+        contravariant(node.input),
+        covariant(node.result),
+        covariant(node.leftover),
+      ];
+    case "ref":
+      return [invariant(node.element)];
+    case "retry-schedule":
+      return [invariant(node.error)];
+    case "schema":
+      return [
+        invariant(node.decoded),
+        invariant(node.encoded),
+        invariant(node.makeInput ?? node.decoded),
+      ];
+    default: {
+      const unreachable: never = node;
+      return unreachable;
+    }
+  }
+}
 type Root = {
   readonly id: LocalId;
   readonly name: string;
@@ -488,10 +549,10 @@ export function InputContractResolver(
     }
     const sn = inputContractResolverTable.node(su);
     const tn = inputContractResolverTable.node(tu);
-    if (sn.kind === "error" || tn.kind === "error") {
-      return true;
-    }
-    if (sn.kind === "primitive" && sn.name === "never") {
+    if (
+      sn.kind === "error" || tn.kind === "error" ||
+      (sn.kind === "primitive" && sn.name === "never")
+    ) {
       return true;
     }
     if (sn.kind === "union") {
@@ -505,10 +566,10 @@ export function InputContractResolver(
       );
     }
     if (sn.kind === "named") {
-      if (!isErrorId(sn.id) && inputContractResolverTable.isOpaque(sn.id)) {
-        return false;
-      }
-      const body = inputContractResolverTable.nominalBodyOf(sn.id);
+      const body =
+        !isErrorId(sn.id) && inputContractResolverTable.isOpaque(sn.id)
+          ? undefined
+          : inputContractResolverTable.nominalBodyOf(sn.id);
       return body !== undefined &&
         inputContractResolverWidensTo(body, tu, depth + 1);
     }
@@ -521,67 +582,31 @@ export function InputContractResolver(
     ) {
       return true;
     }
-    if (isContainerKind(tn)) {
-      if (!isContainerKind(sn) || sn.kind !== tn.kind) {
-        return false;
-      }
-      const sc = childTypes(sn);
-      const tc = childTypes(tn);
-      return sc.every((child, index) =>
-        inputContractResolverNoAdoption(child, tc[index], depth + 1)
-      );
+    if (
+      sn.kind === "primitive" || sn.kind === "literal" ||
+      sn.kind === "provider" || sn.kind !== tn.kind
+    ) {
+      return false;
     }
-    if (tn.kind === "function") {
-      return sn.kind === "function" &&
-        inputContractResolverNoAdoption(sn.result, tn.result, depth + 1) &&
-        tn.parameters.every((parameter, index) =>
-          inputContractResolverNoAdoption(
-            parameter,
-            sn.parameters[index],
-            depth + 1,
-          )
-        );
-    }
-    if (tn.kind === "effect") {
-      return sn.kind === "effect" &&
-        inputContractResolverNoAdoption(sn.result, tn.result, depth + 1);
-    }
-    if (tn.kind === "stream") {
-      return sn.kind === "stream" &&
-        inputContractResolverNoAdoption(sn.element, tn.element, depth + 1);
-    }
-    if (tn.kind === "sink") {
-      return sn.kind === "sink" &&
-        inputContractResolverNoAdoption(tn.input, sn.input, depth + 1) &&
-        inputContractResolverNoAdoption(sn.result, tn.result, depth + 1) &&
-        inputContractResolverNoAdoption(sn.leftover, tn.leftover, depth + 1);
-    }
-    if (tn.kind === "ref") {
-      return sn.kind === "ref" &&
-        inputContractResolverNoAdoption(sn.element, tn.element, depth + 1) &&
-        inputContractResolverNoAdoption(tn.element, sn.element, depth + 1);
-    }
-    if (tn.kind === "retry-schedule") {
-      return sn.kind === "retry-schedule" &&
-        inputContractResolverNoAdoption(sn.error, tn.error, depth + 1) &&
-        inputContractResolverNoAdoption(tn.error, sn.error, depth + 1);
-    }
-    if (tn.kind === "schema") {
-      const snInput = sn.kind === "schema"
-        ? sn.makeInput ?? sn.decoded
-        : undefined;
-      const tnInput = tn.makeInput ?? tn.decoded;
-      return sn.kind === "schema" &&
-        snInput !== undefined &&
-        inputContractResolverNoAdoption(sn.decoded, tn.decoded, depth + 1) &&
-        inputContractResolverNoAdoption(tn.decoded, sn.decoded, depth + 1) &&
-        inputContractResolverNoAdoption(sn.encoded, tn.encoded, depth + 1) &&
-        inputContractResolverNoAdoption(tn.encoded, sn.encoded, depth + 1) &&
-        inputContractResolverNoAdoption(snInput, tnInput, depth + 1) &&
-        inputContractResolverNoAdoption(tnInput, snInput, depth + 1);
-    }
-    const unreachable: never = tn;
-    return unreachable;
+    const sourceChildren = variantChildren(sn);
+    return variantChildren(tn).every((child, index) =>
+      inputContractResolverChildNoAdoption(
+        sourceChildren[index],
+        child,
+        depth + 1,
+      )
+    );
+  }
+  function inputContractResolverChildNoAdoption(
+    source: VariantChild,
+    target: VariantChild,
+    depth: number,
+  ): boolean {
+    const forward = target.variance === "contravariant" ||
+      inputContractResolverNoAdoption(source.type, target.type, depth);
+    return forward &&
+      (target.variance === "covariant" ||
+        inputContractResolverNoAdoption(target.type, source.type, depth));
   }
   function inputContractResolverSatisfiesFields(
     type: TypeRef,

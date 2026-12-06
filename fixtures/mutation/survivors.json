@@ -691,5 +691,86 @@
     "operator": "logical",
     "class": "equivalent",
     "reason": "An expression with a chain has the open text of a parenthesis. The mutant differs only when huggedArrow finds an arrow and headOf finds no head for the same expression without a chain. Both functions walk the same last part, and the parentheses that at() adds do not change whether headOf finds a head, and the arrow comes from a call argument list whose first text is an open parenthesis. So headOf is defined whenever huggedArrow is defined. The sweep of about 2500 sources emitted the same text with the mutant. This is tested, not proved."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverNoAdoption",
+    "offset": 530,
+    "text": "sn.kind === \"error\" || tn.kind === \"error\" ||\n      (sn.kind === \"primitive\" && sn.name === \"never\")",
+    "operator": "logical",
+    "class": "slow-only",
+    "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_selection_slow_test.ts kills it with errSel, which joins Stream<Nope> and Stream<Int>. Run with --tests tests/e2e/cli_inferred_selection_slow_test.ts."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverNoAdoption",
+    "offset": 530,
+    "text": "sn.kind === \"error\" || tn.kind === \"error\"",
+    "operator": "logical",
+    "class": "slow-only",
+    "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_selection_slow_test.ts kills it with errSel, which joins Stream<Nope> and Stream<Int>. Run with --tests tests/e2e/cli_inferred_selection_slow_test.ts."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverNoAdoption",
+    "offset": 583,
+    "text": "sn.kind === \"primitive\"",
+    "operator": "comparison",
+    "class": "slow-only",
+    "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_selection_slow_test.ts kills it with neverSel, which joins a never demand and an Int demand. Run with --tests tests/e2e/cli_inferred_selection_slow_test.ts."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverNoAdoption",
+    "offset": 1468,
+    "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"provider\" || sn.kind !== tn.kind",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "The kind-mismatch guard runs only after assignability holds for the pair, and assignability needs the same structural kind, with the same arity and fields. A selection probe of 7,766 type pairs, with tuples, options, arrays, records, and functions of other arities against each other, never reached it. The guard stays because it narrows the source node for variantChildren."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverNoAdoption",
+    "offset": 1468,
+    "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"provider\"",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "The kind-mismatch guard runs only after assignability holds for the pair, and assignability needs the same structural kind, with the same arity and fields. A selection probe of 7,766 type pairs, with tuples, options, arrays, records, and functions of other arities against each other, never reached it. The guard stays because it narrows the source node for variantChildren."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverNoAdoption",
+    "offset": 1468,
+    "text": "sn.kind === \"primitive\" || sn.kind === \"literal\"",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "The kind-mismatch guard runs only after assignability holds for the pair, and assignability needs the same structural kind, with the same arity and fields. A selection probe of 7,766 type pairs, with tuples, options, arrays, records, and functions of other arities against each other, never reached it. The guard stays because it narrows the source node for variantChildren."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverNoAdoption",
+    "offset": 1586,
+    "text": "return false;",
+    "operator": "boolean-return",
+    "class": "equivalent",
+    "reason": "The kind-mismatch guard runs only after assignability holds for the pair, and assignability needs the same structural kind, with the same arity and fields. A selection probe of 7,766 type pairs, with tuples, options, arrays, records, and functions of other arities against each other, never reached it. The guard stays because it narrows the source node for variantChildren."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverChildNoAdoption",
+    "offset": 153,
+    "text": "target.variance === \"contravariant\"",
+    "operator": "comparison",
+    "class": "slow-only",
+    "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_selection_slow_test.ts kills it with arraySel, which must select Pt[] over { x: Int }[]. Run with --tests tests/e2e/cli_inferred_selection_slow_test.ts."
+  },
+  {
+    "file": "src/core/infer_contracts.ts",
+    "declaration": "InputContractResolver.inputContractResolverChildNoAdoption",
+    "offset": 275,
+    "text": "forward &&\n      (target.variance === \"covariant\" ||\n        inputContractResolverNoAdoption(target.type, source.type, depth))",
+    "operator": "logical",
+    "class": "slow-only",
+    "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_selection_slow_test.ts kills it with arraySel, which must select Pt[] over { x: Int }[]. Run with --tests tests/e2e/cli_inferred_selection_slow_test.ts."
   }
 ]
