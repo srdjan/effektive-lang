@@ -27,8 +27,8 @@ Deno.test("service workflow rejects erased result, failure and retained service 
   // The service headers bound the requirements, so a written `with` clause is
   // an optional checked bound. Each case below changes that written bound.
   const bounded = files["workflow.eff"].replace(
-    "(input: unknown): Receipt =>",
-    "(input: unknown): Receipt\n  with Catalog | Runtime =>",
+    "(input: unknown): Receipt ~>",
+    "(input: unknown): Receipt\n  with Catalog | Runtime ~>",
   );
   for (
     const [error, remaining] of [

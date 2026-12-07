@@ -31,15 +31,15 @@ Deno.test("scheduled worker contracts reject lost channels", () => {
   // The service headers bound the requirements, so a written `with` clause is
   // an optional checked bound. Each case below changes that written bound.
   const bounded = files["worker.eff"].replace(
-    "(input: unknown): Report => {",
-    "(input: unknown): Report\n  with Jobs | Clock => {",
+    "(input: unknown): Report ~> {",
+    "(input: unknown): Report\n  with Jobs | Clock ~> {",
   );
   const cases: readonly (readonly [string, string, readonly Expected[]])[] = [
     [
       "lost JobFailure",
       bounded.replace(
-        "(input: unknown): Report\n  with Jobs | Clock => {",
-        "(input: unknown): Report\n  fails SchemaError | InvalidPolicy\n  with Jobs | Clock => {",
+        "(input: unknown): Report\n  with Jobs | Clock ~> {",
+        "(input: unknown): Report\n  fails SchemaError | InvalidPolicy\n  with Jobs | Clock ~> {",
       ),
       [[
         "failure-contract/001",
@@ -49,8 +49,8 @@ Deno.test("scheduled worker contracts reject lost channels", () => {
     [
       "lost Clock.wait",
       bounded.replace(
-        "with Jobs | Clock => {",
-        "with Jobs => {",
+        "with Jobs | Clock ~> {",
+        "with Jobs ~> {",
       ),
       [[
         "requirement-contract/001",

@@ -552,8 +552,8 @@ Deno.test("watch builds once, then rebuilds for each event and prints the rechec
       m.files.set(
         users,
         original.replace(
-          "(): Name[] =>",
-          "(): Name[] fails StoreUnavailable | UserMissing =>",
+          "(): Name[] ~>",
+          "(): Name[] fails StoreUnavailable | UserMissing ~>",
         ),
       );
     },

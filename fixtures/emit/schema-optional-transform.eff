@@ -11,8 +11,8 @@ const integer: Schema<Int> = schema()
 const shifted: Schema<Int, Int, Read.next, Write.previous> = schemaTransform(
   integer,
   integer,
-  (value: Int): Option<Int> with Read.next => Read.next(value),
-  (value: Int): Option<Int> with Write.previous => Write.previous(value)
+  (value: Int): Option<Int> with Read.next ~> Read.next(value),
+  (value: Int): Option<Int> with Write.previous ~> Write.previous(value)
 )
 
 export const optionField: SchemaEncodedOptional<Option<Int>, Int, Read.next, Write.previous> =
@@ -36,15 +36,15 @@ export const normalizedField: SchemaOptional<Int> = schemaOptionalTransform(
 export const normalizedRecord: Schema<OptionalRecord> =
   schemaStruct({ score: normalizedField })
 
-export const readOption = (input: unknown): OptionRecord fails SchemaError with Read.next =>
+export const readOption = (input: unknown): OptionRecord fails SchemaError with Read.next ~>
   schemaDecode(optionRecord, input)
-export const writeOption = (value: OptionRecord): WireRecord fails SchemaError with Write.previous =>
+export const writeOption = (value: OptionRecord): WireRecord fails SchemaError with Write.previous ~>
   schemaEncode(optionRecord, value)
-export const readDefault = (input: unknown): DefaultRecord fails SchemaError =>
+export const readDefault = (input: unknown): DefaultRecord fails SchemaError ~>
   schemaDecode(defaultRecord, input)
-export const writeDefault = (value: DefaultRecord): WireRecord fails SchemaError =>
+export const writeDefault = (value: DefaultRecord): WireRecord fails SchemaError ~>
   schemaEncode(defaultRecord, value)
-export const readNormalized = (input: unknown): OptionalRecord fails SchemaError =>
+export const readNormalized = (input: unknown): OptionalRecord fails SchemaError ~>
   schemaDecode(normalizedRecord, input)
-export const writeNormalized = (value: OptionalRecord): OptionalRecord fails SchemaError =>
+export const writeNormalized = (value: OptionalRecord): OptionalRecord fails SchemaError ~>
   schemaEncode(normalizedRecord, value)

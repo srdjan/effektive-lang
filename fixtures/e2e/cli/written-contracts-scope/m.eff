@@ -3,7 +3,7 @@ import { Int } from "./ports.eff"
 
 export const runWithScope = (
   job: Effect<void, never, Scope>,
-): void fails never with Audit.log | Scope => {
+): void fails never with Audit.log | Scope ~> {
   Audit.log(1)
   forkScoped(run(job))
 }

@@ -28,15 +28,15 @@ Deno.test("recursive adapters reject callback captures and unsupported self path
   const cases: readonly (readonly [string, readonly Expected[]])[] = [
     [
       fixture.replace(
-        "=> Defaults.children()",
-        "=> { const captured = self; Defaults.children() }",
+        "~> Defaults.children()",
+        "~> { const captured = self; Defaults.children() }",
       ),
       guard,
     ],
     [
       fixture.replace(
-        "=> run(pending)",
-        "=> { const captured = self; run(pending) }",
+        "~> run(pending)",
+        "~> { const captured = self; run(pending) }",
       ),
       guard,
     ],

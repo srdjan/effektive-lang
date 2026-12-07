@@ -273,7 +273,7 @@ Deno.test("definition of an imported value goes to the other module", () => {
 Deno.test("definition of a type goes to the type declaration", () => {
   const at = offsetOf(
     USERS_TEXT,
-    "(id: UserId): User =>",
+    "(id: UserId): User ~>",
     "(id: UserId): ".length + 1,
   );
   assertEquals(definitionAt(examples, USERS, at), USER_TYPE_SPAN);

@@ -1,7 +1,7 @@
 {
   "inputs": {
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "main.eff": "sha256:b4ab512c2465f84eb7f168d0502632837532c078352dc4a3d4f6d65b73b5132b"
+    "main.eff": "sha256:0b5b4ced2e3ac5c126ebcc911d2c7b77bce949875e3682132042d2eb012432b3"
   },
   "scenario": "lsp/semantic-effect-modifier",
   "steps": [
@@ -104,7 +104,7 @@
       "params": {
         "textDocument": {
           "languageId": "effektive",
-          "text": "type Order = { id: string, status: \"pending\" | \"paid\" }\n\nservice Orders {\n  idempotent save(order: Order): void\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) => {\n  Orders.save(order)\n  order\n}\n\nexport const settle = (order: Order): Order\n  with Orders.save => {\n  const keep = (kept: Order) => saveOrder(kept)\n  keep(markPaid(order))\n}\n",
+          "text": "type Order = { id: string, status: \"pending\" | \"paid\" }\n\nservice Orders {\n  idempotent save(order: Order): void\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) ~> {\n  Orders.save(order)\n  order\n}\n\nexport const settle = (order: Order): Order\n  with Orders.save ~> {\n  const keep = (kept: Order) ~> saveOrder(kept)\n  keep(markPaid(order))\n}\n",
           "uri": "file://<root>/main.eff",
           "version": 1
         }

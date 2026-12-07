@@ -6,23 +6,23 @@ import { PublishReceipt, PublishFailure, publishArticleFeature, publishAllFeatur
 
 const clockLive = layer(Clock, {
   const time = Time.acquire()
-  { now: () => time.nowMillis() }
+  { now: () ~> time.nowMillis() }
 })
 
 const lexicalLive = layer(Lexical, {
   const lexical = TextRules.acquire()
   {
-    isBlank: value => lexical.isBlank(value),
-    isWellFormed: value => lexical.isWellFormed(value)
+    isBlank: value ~> lexical.isBlank(value),
+    isWellFormed: value ~> lexical.isWellFormed(value)
   }
 })
 
 const applicationLive = mergeLayers(articleStoreLive, clockLive, lexicalLive)
 
 export const publishArticle = (rawId: Text): PublishReceipt
-  with Platform | ArticleJson | TextRules | Time =>
+  with Platform | ArticleJson | TextRules | Time ~>
   provide(applicationLive, publishArticleFeature(rawId))
 
 export const publishAll = (rawIds: Text[]): PublishReceipt[]
-  with Platform | ArticleJson | TextRules | Time =>
+  with Platform | ArticleJson | TextRules | Time ~>
   provide(applicationLive, publishAllFeature(rawIds))

@@ -2,49 +2,49 @@ type Int = int
 type Bool = boolean
 error E = { code: Int }
 
-const mkE = (): Int => { sleep(1ms)
+const mkE = (): Int ~> { sleep(1ms)
   1 }
-const mkF = (): Int fails E => { sleep(1ms)
+const mkF = (): Int fails E ~> { sleep(1ms)
   fail(E({ code: 1 })) }
-const chooseE = (): (e: E) => Bool => { sleep(1ms)
+const chooseE = (): (e: E) ~> Bool ~> { sleep(1ms)
   (e: E) => false }
-const chooseN = (): (n: Int) => Bool => { sleep(1ms)
+const chooseN = (): (n: Int) ~> Bool ~> { sleep(1ms)
   (n: Int) => false }
-const pick = (): pure (e: E) => Bool => { sleep(1ms)
+const pick = (): pure (e: E) => Bool ~> { sleep(1ms)
   (e: E) => false }
-const mkS = (): RetrySchedule<E> => { sleep(1ms)
+const mkS = (): RetrySchedule<E> ~> { sleep(1ms)
   retrySchedule((error: E, attempt: Int) => None) }
-const mkStep = (): pure (error: E, attempt: Int) => Option<Duration> => { sleep(1ms)
+const mkStep = (): pure (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
   (error: E, attempt: Int) => None }
-const failing = (): Int fails E => fail(E({ code: 1 }))
+const failing = (): Int fails E ~> fail(E({ code: 1 }))
 
-export const retryJobEffectCallback = (): Int => retry(mkE(), { times: 0 })
-export const retryWhile = (): Int fails E => retry(mkF(), { while: chooseE() })
-export const retryTimesWhile = (): Int fails E => retry(failing(), { times: 1, while: pick() })
-export const retryUntilJob = (): Int fails E => retry(mkF(), { until: (e: E) => true })
-export const retryScheduleOption = (): Int fails E => retry(failing(), { schedule: mkS() })
-export const repeatJob = (): Int => repeat(mkE(), { times: 0 })
-export const repeatForever = (): never => repeat(mkE())
-export const repeatUntil = (): Int => repeat(1, { until: chooseN() })
-export const scheduleStep = (): RetrySchedule<E> => retrySchedule(mkStep())
+export const retryJobEffectCallback = (): Int ~> retry(mkE(), { times: 0 })
+export const retryWhile = (): Int fails E ~> retry(mkF(), { while: chooseE() })
+export const retryTimesWhile = (): Int fails E ~> retry(failing(), { times: 1, while: pick() })
+export const retryUntilJob = (): Int fails E ~> retry(mkF(), { until: (e: E) => true })
+export const retryScheduleOption = (): Int fails E ~> retry(failing(), { schedule: mkS() })
+export const repeatJob = (): Int ~> repeat(mkE(), { times: 0 })
+export const repeatForever = (): never ~> repeat(mkE())
+export const repeatUntil = (): Int ~> repeat(1, { until: chooseN() })
+export const scheduleStep = (): RetrySchedule<E> ~> retrySchedule(mkStep())
 
 service Clock { now(): Int }
 const live = layer(Clock, { now: () => 1 })
-const mkL = (): Layer<Clock> => { sleep(1ms)
+const mkL = (): Layer<Clock> ~> { sleep(1ms)
   layer(Clock, { now: () => 1 }) }
-const mkJ = (): Int with Clock.now => { sleep(1ms)
+const mkJ = (): Int with Clock.now ~> { sleep(1ms)
   Clock.now() }
 const stepOf = (n: Int): pure (error: E, attempt: Int) => Option<Duration> =>
   (error: E, attempt: Int) => None
 const stepNone = (error: E, attempt: Int): Option<Duration> => None
 
-export const timeoutJob = (): Int fails TimeoutError => timeout(mkE(), 1s)
-export const uninterruptibleJob = (): Int => uninterruptible(mkE())
-export const provideJob = (): Int => provide(live, mkJ())
-export const provideLayer = (): Int => provide(mkL(), Clock.now())
-export const provideBoth = (): Int => provide(mkL(), mkJ())
+export const timeoutJob = (): Int fails TimeoutError ~> timeout(mkE(), 1s)
+export const uninterruptibleJob = (): Int ~> uninterruptible(mkE())
+export const provideJob = (): Int ~> provide(live, mkJ())
+export const provideLayer = (): Int ~> provide(mkL(), Clock.now())
+export const provideBoth = (): Int ~> provide(mkL(), mkJ())
 export const scheduleComputedStep = (n: Int): RetrySchedule<E> => retrySchedule(stepOf(n))
 export const scheduleNamedStep = (): RetrySchedule<E> => retrySchedule(stepNone)
-export const usingResource = (): Int =>
+export const usingResource = (): Int ~>
   using (job = { sleep(1ms)
-    { read: () => 1, close: () => sleep(1ms) } }) { job.read() } finally { job.close() }
+    { read: () => 1, close: () ~> sleep(1ms) } }) { job.read() } finally { job.close() }

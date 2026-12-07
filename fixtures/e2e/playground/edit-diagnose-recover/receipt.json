@@ -3,12 +3,12 @@
     "collections.eff": "sha256:6b39f525c16cdfa53609c29cd4a69999f5f83fda7d785cd30e86a1f9da353ece",
     "effektive.json": "sha256:3026bde5d1df1f291b61458053939f891803cc2263b803211e2a1bdde6221ddf",
     "host/providers.effi": "sha256:606b9647ccf54e1730613d64d4576d8e5fc3e2eca5c777524336b6007a2077eb",
-    "log.eff": "sha256:3479a05dea40f5c947c625d0bec85be92f2c210f2c87361b9da1f265aee13a14",
-    "main.eff": "sha256:085b6ea33b572d422b82f479edbfbf53feb37d24f9511215fd9ec2df2e0250f4",
-    "pay.eff": "sha256:3bff13c661bd70d52ef426e2c944e2f0f10bc5859e185df406566a8221d2093c",
+    "log.eff": "sha256:b4345bd1ae9d30501996a1afa2c8254034aea34a12cee2a4a4741cea64fa73db",
+    "main.eff": "sha256:bc724646ed8ee193bad45d670b8f9a514a105863362c417367f4b1ea221ab576",
+    "pay.eff": "sha256:7ba5bb89b4647cf5405b1d1954fc00d909a6094f07bb283b980f21b89c69d017",
     "users-live.ts": "sha256:1cfd0f5851982fa40c9a33e1efd1050575edb96c691c6e78346811421711b3c3",
     "users-service.eff": "sha256:c14a4c0a15ec430e6a1c3d134f1018e6fffc7d167b6a3a42717b725b01617239",
-    "users.eff": "sha256:284bd78aae94425c38d18823317b616043ba98139d9a7a5343d836d6482303f8"
+    "users.eff": "sha256:68a3d9eedce44895e6cdf7a7f24eee85b64a07aa3d2ac61353a06aa174415cf4"
   },
   "scenario": "playground/edit-diagnose-recover",
   "steps": [

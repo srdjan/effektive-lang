@@ -1,7 +1,7 @@
 error Missing = { id: string }
 
 const find = (id: Text): Text
-  fails Missing => fail(Missing({ id }))
+  fails Missing ~> fail(Missing({ id }))
 
 const bad = (id: Text): Text =>
   try {

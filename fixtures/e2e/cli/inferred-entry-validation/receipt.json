@@ -2,7 +2,7 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:5adb7fd9c3922358406a9df3ef3200193bdd1ad508358b7d5bbe62a10f27620d",
+    "m.eff": "sha256:d1956182d5b15bd98fef1276cdb8d13fe4ac5ec35961f3d8615b226edbc64443",
     "main.mts": "sha256:f7a4129acaa3ff81167aa142b444f2549f699f6df4e4afe0bdbf87a3d9a590be"
   },
   "scenario": "cli/inferred-entry-validation",

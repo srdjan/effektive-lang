@@ -5,22 +5,22 @@ import { PlatformUnavailable } from "./platform.eff"
 export error GrantDenied = { id: Text }
 export error Revoked = {}
 
-export type PublishOperation = (id: Text) => PublishReceipt
+export type PublishOperation = (id: Text) ~> PublishReceipt
   fails PublishFailure | PlatformUnavailable
 
 export type PublishGrant = {
-  use: () => PublishReceipt
+  use: () ~> PublishReceipt
     fails PublishFailure | PlatformUnavailable | Revoked,
-  revoke: () => void
+  revoke: () ~> void
 }
 
-export const grantPublishOne = (publish: PublishOperation, id: Text, authorizedIds: Text[]): PublishGrant => {
+export const grantPublishOne = (publish: PublishOperation, id: Text, authorizedIds: Text[]): PublishGrant ~> {
     const authorized = authorizedIds |> fold(false, (found, candidate) => found || candidate === id)
     if (authorized) {
       const live = makeRef(true)
       ({
-        use: () => if (getRef(live)) { publish(id) } else { fail(Revoked({})) },
-        revoke: () => setRef(live, false)
+        use: () ~> if (getRef(live)) { publish(id) } else { fail(Revoked({})) },
+        revoke: () ~> setRef(live, false)
       })
     } else { fail(GrantDenied({ id })) }
   }

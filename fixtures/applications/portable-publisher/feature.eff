@@ -9,7 +9,7 @@ export type PublishFailure = MissingArticle | InvalidArticle | RevisionExhausted
 
 const receipt = (article: Published, outcome: PublishOutcome) => { id: article.id, revision: article.revision, outcome }
 
-const settleConflict = (id: ArticleId) =>
+const settleConflict = (id: ArticleId) ~>
   match ArticleStore.load(id) {
     Some(observed) => match observed.article {
       Published(article) => receipt(article, "settled"),
@@ -18,7 +18,7 @@ const settleConflict = (id: ArticleId) =>
     None => fail(PublishConflict({ id }))
   }
 
-const publishReady = (ready: ReadyDraft, token: SnapshotToken) => {
+const publishReady = (ready: ReadyDraft, token: SnapshotToken) ~> {
     const plan = planPublication(ready, Clock.now())
     try {
       ArticleStore.publish(plan, token)
@@ -28,18 +28,18 @@ const publishReady = (ready: ReadyDraft, token: SnapshotToken) => {
     }
   }
 
-const publishDraft = (draft: Draft, token: SnapshotToken) =>
+const publishDraft = (draft: Draft, token: SnapshotToken) ~>
   match assessDraft(draft, Lexical.isBlank(draft.title), Lexical.isBlank(draft.body)) {
     InvalidDraft(invalid) => fail(InvalidArticle({ field: invalid.field, reason: invalid.reason })),
     ExhaustedDraft(exhausted) => fail(RevisionExhausted({ id: exhausted.id })),
     ReadyDraft(ready) => publishReady(ready, token)
   }
 
-const checkedId = (raw: Text) =>
+const checkedId = (raw: Text) ~>
   articleId(raw, Lexical.isBlank(raw), Lexical.isWellFormed(raw)) ??
     fail(InvalidArticle({ field: "id", reason: "must be nonblank, well-formed Unicode" }))
 
-const publishWithStore = (id: ArticleId) =>
+const publishWithStore = (id: ArticleId) ~>
   match ArticleStore.load(id) {
     Some(observed) => match observed.article {
       Published(article) => receipt(article, "already-published"),
@@ -49,9 +49,9 @@ const publishWithStore = (id: ArticleId) =>
   }
 
 export const publishArticleFeature = (rawId: Text): PublishReceipt
-  with Lexical | Clock | ArticleStore =>
+  with Lexical | Clock | ArticleStore ~>
   publishWithStore(checkedId(rawId))
 
 export const publishAllFeature = (rawIds: Text[]): PublishReceipt[]
-  with Lexical | Clock | ArticleStore =>
-  map(rawIds, rawId => publishWithStore(checkedId(rawId)), { concurrency: 1 })
+  with Lexical | Clock | ArticleStore ~>
+  map(rawIds, rawId ~> publishWithStore(checkedId(rawId)), { concurrency: 1 })

@@ -32,8 +32,8 @@ Deno.test("stream processor rejects erased exported failure, service and result 
   // The service headers bound the requirements, so a written `with` clause is
   // an optional checked bound. Each case below changes that written bound.
   const exported = source.slice(start).replace(
-    "(): void =>",
-    "(): void\n  with " + services.join(" | ") + " =>",
+    "(): void ~>",
+    "(): void\n  with " + services.join(" | ") + " ~>",
   );
   for (const failure of failures) {
     const erased = exported.replace(

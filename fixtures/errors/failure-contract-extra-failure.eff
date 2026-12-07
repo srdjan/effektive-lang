@@ -6,7 +6,7 @@ service Store {
 
 const lookup = (id: Text): Text
   fails Missing
-  with Store.find => Store.find(id)
+  with Store.find ~> Store.find(id)
 
 export const broken = (id: Text): Text
   fails Other with Store.find =>

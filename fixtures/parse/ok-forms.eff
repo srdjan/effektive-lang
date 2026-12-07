@@ -12,7 +12,7 @@ type Pair = [int, string]
 type Pairs = Pair[]
 type Profile = { name: string, nickname?: string, tags: string[], }
 type Shape = { kind: "circle", radius: number } | { kind: "square", side: number }
-type Callback = (id: Id, n: int) => string fails E | F with S.m | T
+type Callback = (id: Id, n: int) ~> string fails E | F with S.m | T
 type Grouped = (A | B)[]
 type Nested = Option<Option<int>>
 type Flag = true | false

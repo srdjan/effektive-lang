@@ -1,7 +1,7 @@
 {
   "inputs": {
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:989d9c080eeb276ff720c857cf5e5a6e3e5fe4343f8a9c1655bee01ddc9a9d52"
+    "m.eff": "sha256:8fe9f939f7eae03b154c14fdef6d13a3105cdb819cc191fabda021987880b18b"
   },
   "scenario": "cli/contract-origins-and-retry-notes",
   "steps": [

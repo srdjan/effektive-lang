@@ -198,14 +198,14 @@ Deno.test("fails clause: W0 the users example gets its inferred failures", () =>
   assertEquals(failsActionsAt(files, at, "users.eff"), [[
     "Write fails StoreUnavailable | UserMissing",
     users.replace(
-      "(id: UserId): User =>",
-      "(id: UserId): User fails StoreUnavailable | UserMissing =>",
+      "(id: UserId): User ~>",
+      "(id: UserId): User fails StoreUnavailable | UserMissing ~>",
     ),
   ], [
     "Write with Users.find",
     users.replace(
-      "(id: UserId): User =>",
-      "(id: UserId): User with Users.find =>",
+      "(id: UserId): User ~>",
+      "(id: UserId): User with Users.find ~>",
     ),
   ]]);
   const loaded = Program("").update({

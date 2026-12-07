@@ -2,14 +2,14 @@ imports Allowed from "./ports.eff"
 imports Pool from "./ports.eff"
 import { Bool, Forbidden, Int, Repo } from "./ports.eff"
 
-export const forwardAt = (xs: Effect<Int, never, Forbidden.op>[]): void =>
+export const forwardAt = (xs: Effect<Int, never, Forbidden.op>[]): void ~>
   Allowed.send(at(xs, 0))
 
 export const branchLayer = (flag: Bool): Layer<Repo, never, Pool> =>
   layer(
     Repo,
     if (flag) {
-      { save: n => Pool.query(n) }
+      { save: n ~> Pool.query(n) }
     } else {
       { save: n => n }
     },

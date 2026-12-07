@@ -14,7 +14,7 @@
     "runtime_test.ts": "sha256:28f92066547ae86b121192092814ed870d2af430e9ae9c962d7c3a6466b1b08e",
     "twin_main.ts": "sha256:87d2d1f1767350f4ee6b4f4aad25ed3d4dec865af8bfc12a28deaac8dff938de",
     "twins.ts": "sha256:ccbe4dabc073f7a4f7670c158702668b0ad3e8ab01b43fcf9a7a6f74bbfd1dde",
-    "workflow.eff": "sha256:ee574ea2e853975d12e94fae6dc0f786d5b36c3dcf9fc88180a4ca6567de3f48"
+    "workflow.eff": "sha256:fb633d174fcdba15b97ffeb7aeec638b369ff7d18b3148113560c9892a30475d"
   },
   "scenario": "applications/service-workflow-saves-an-order",
   "steps": [

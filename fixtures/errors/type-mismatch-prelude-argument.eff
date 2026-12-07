@@ -14,6 +14,6 @@ const fromSpread = (): never fails Boom =>
     // error: type-mismatch/010
     Boom({ ...record, message: "y" })
   )
-const fine = (): never fails Boom => fail(Boom(({ message: "z" })))
+const fine = (): never fails Boom ~> fail(Boom(({ message: "z" })))
 
 type Int = int

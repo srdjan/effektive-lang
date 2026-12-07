@@ -11,8 +11,8 @@ export type StoredArticle = {
   publishedAt?: Instant
 }
 export type ArticleCodec = {
-  encode: (article: StoredArticle) => Payload,
-  decode: (payload: Payload) => Option<StoredArticle>
+  encode: (article: StoredArticle) ~> Payload,
+  decode: (payload: Payload) ~> Option<StoredArticle>
 }
 
 export service ArticleJson {
@@ -25,7 +25,7 @@ const keyOf = (id: ArticleId) => Key("articles/" + id)
 
 const unavailable = (cause: unknown) => StorageUnavailable({ cause })
 
-const readEntry = (store: KeyValue, id: ArticleId) => {
+const readEntry = (store: KeyValue, id: ArticleId) ~> {
     const key = keyOf(id)
     try {
       match store.get(key) {
@@ -38,10 +38,10 @@ const readEntry = (store: KeyValue, id: ArticleId) => {
     }
   }
 
-const decodeStored = (serializer: ArticleCodec, key: Key, payload: Payload) =>
+const decodeStored = (serializer: ArticleCodec, key: Key, payload: Payload) ~>
   serializer.decode(payload) ?? fail(Corrupt({ key: Text(key), reason: "invalid article payload" }))
 
-const toArticle = (lexical: LexicalOps, key: Key, expectedId: ArticleId, stored: StoredArticle) => {
+const toArticle = (lexical: LexicalOps, key: Key, expectedId: ArticleId, stored: StoredArticle) ~> {
     const { id, revision, kind, title, body, publishedAt: publicationTime } = stored
     if (lexical.isBlank(id)) {
       fail(Corrupt({ key: Text(key), reason: "blank article id" }))
@@ -83,7 +83,7 @@ const toArticle = (lexical: LexicalOps, key: Key, expectedId: ArticleId, stored:
     }
   }
 
-const load = (store: KeyValue, serializer: ArticleCodec, lexical: LexicalOps, id: ArticleId) =>
+const load = (store: KeyValue, serializer: ArticleCodec, lexical: LexicalOps, id: ArticleId) ~>
   if (lexical.isBlank(Text(id))) {
     fail(Corrupt({ key: Text(keyOf(id)), reason: "blank article id" }))
   } else { match readEntry(store, id) {
@@ -103,7 +103,7 @@ const storedPublished = (article: Published): StoredArticle => {
   publishedAt: article.publishedAt
 }
 
-const write = (store: KeyValue, serializer: ArticleCodec, plan: PublishPlan, token: SnapshotToken) => {
+const write = (store: KeyValue, serializer: ArticleCodec, plan: PublishPlan, token: SnapshotToken) ~> {
     const key = keyOf(plan.next.id)
     const payload = serializer.encode(storedPublished(plan.next))
     try {
@@ -122,7 +122,7 @@ export const articleStoreLive: Layer<ArticleStore, PlatformUnavailable, Platform
   const serializer = ArticleJson.acquire()
   const lexical = TextRules.acquire()
   {
-    load: id => load(store, serializer, lexical, id),
-    publish: (plan, token) => write(store, serializer, plan, token)
+    load: id ~> load(store, serializer, lexical, id),
+    publish: (plan, token) ~> write(store, serializer, plan, token)
   }
 })

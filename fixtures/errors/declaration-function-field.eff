@@ -1,20 +1,20 @@
 type Count = int
 
-type Step = (n: Count) => Count
+type Step = (n: Count) ~> Count
 
 type Steps = Step[]
 
 // error: declaration/015
-type Direct = { run: (n: Count) => Count }
+type Direct = { run: (n: Count) ~> Count }
 
 // error: declaration/015
-error Failed = { run: (n: Count) => Count }
+error Failed = { run: (n: Count) ~> Count }
 
 type Wrapped = {
   // error: declaration/015
   maybe: Option<Step>,
   // error: declaration/015
-  many: ((n: Count) => Count)[],
+  many: ((n: Count) ~> Count)[],
   // error: declaration/015
   nested: { inner: Step },
   // error: declaration/015

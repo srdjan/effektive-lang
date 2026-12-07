@@ -8,7 +8,7 @@ export service S {
   unsafe(e: E): Bool
 }
 
-const makeLayer = (): Layer<S> with S.op => {
+const makeLayer = (): Layer<S> with S.op ~> {
   const n = S.op()
   layer(S, { op: () => n, read: () => n, unsafe: (_e) => false })
 }

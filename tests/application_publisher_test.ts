@@ -67,13 +67,13 @@ Deno.test("portable publisher rejects erased failures, services, and result cont
     'import { MissingArticle, PublishConflict } from "./feature.eff"',
   ].join("\n") + "\n" +
     original.replaceAll(
-      "  with Platform | ArticleJson | TextRules | Time =>",
+      "  with Platform | ArticleJson | TextRules | Time ~>",
       `  fails ${members.join(" | ")} | PlatformUnavailable\n` +
-        "  with Platform | ArticleJson | TextRules | Time =>",
+        "  with Platform | ArticleJson | TextRules | Time ~>",
     );
   const without = (kind: "fails" | "with", name: string) =>
     expanded.replaceAll(
-      new RegExp(`${kind} ([^\\n]+?)(?= =>|\\n)`, "g"),
+      new RegExp(`${kind} ([^\\n]+?)(?= ~>|\\n)`, "g"),
       (_clause, names: string) => {
         const remaining = names.split(" | ").filter((item) => item !== name);
         return remaining.length ? `${kind} ${remaining.join(" | ")}` : "";
@@ -107,9 +107,9 @@ Deno.test("portable publisher rejects erased failures, services, and result cont
   ) rejected(without("fails", failure), "failure-contract");
   rejected(
     original.replaceAll(
-      "  with Platform | ArticleJson | TextRules | Time =>",
+      "  with Platform | ArticleJson | TextRules | Time ~>",
       "  fails PlatformUnavailable\n" +
-        "  with Platform | ArticleJson | TextRules | Time =>",
+        "  with Platform | ArticleJson | TextRules | Time ~>",
     ),
     "failure-contract",
   );

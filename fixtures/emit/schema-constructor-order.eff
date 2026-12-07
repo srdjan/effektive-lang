@@ -60,7 +60,7 @@ export const requiredBridge: SchemaDecodedOptionalConstructorDefault<D,Text,Read
 export const requiredRecord: Schema<Optional,RequiredTextWire,Read.parse,Write.print,Input> = schemaStruct({ settings: requiredBridge })
 
 export const waiting = (pending: Effect<M,SchemaIssue>): Schema<Required,OptionalWire,Read.parse | Defaults.next,Write.print,Input> =>
-  schemaStruct({ settings: schemaDefaultKey(schemaConstructorDefault(child, (): M fails SchemaIssue => run(pending)), (): D with Defaults.next => Defaults.next()) })
-export const makeDecoded = (input: Input): Required fails SchemaIssue => schemaMake(decodedRecord, input)
-export const makeOption = (input: OptionRecord): OptionRecord fails SchemaIssue => schemaMake(optionRecord, input)
-export const readDecoded = (input: unknown): Required fails SchemaError with Read.parse | Defaults.next => schemaDecode(decodedRecord, input)
+  schemaStruct({ settings: schemaDefaultKey(schemaConstructorDefault(child, (): M fails SchemaIssue ~> run(pending)), (): D with Defaults.next => Defaults.next()) })
+export const makeDecoded = (input: Input): Required fails SchemaIssue ~> schemaMake(decodedRecord, input)
+export const makeOption = (input: OptionRecord): OptionRecord fails SchemaIssue ~> schemaMake(optionRecord, input)
+export const readDecoded = (input: unknown): Required fails SchemaError with Read.parse | Defaults.next ~> schemaDecode(decodedRecord, input)

@@ -181,14 +181,14 @@ Deno.test("check --fix writes requirements when the users module removes its ser
     "7 modules, 0 diagnostics, fixed 4 functions in 1 file\n",
   );
   const fixed = r.m.files.get(`${ROOT}/users.eff`) ?? "";
-  assert(fixed.includes("(id: UserId): User with Users.find =>"));
+  assert(fixed.includes("(id: UserId): User with Users.find ~>"));
   assert(
     fixed.includes(
-      "(id: UserId, name: Name): User with Users.save | Users.find =>",
+      "(id: UserId, name: Name): User with Users.save | Users.find ~>",
     ),
   );
-  assert(fixed.includes("(id: UserId): Name with Users.find =>"));
-  assert(fixed.includes("(): Name[] with Users.all =>"));
+  assert(fixed.includes("(id: UserId): Name with Users.find ~>"));
+  assert(fixed.includes("(): Name[] with Users.all ~>"));
 });
 
 Deno.test("check --fix reports a fixed file that cannot be written and exits 1", async () => {

@@ -6,5 +6,5 @@ service Console {
   print(message: Message): void fails ConsoleUnavailable
 }
 
-export const log = (message: Message): void with Console =>
+export const log = (message: Message): void with Console ~>
   Console.print(message)

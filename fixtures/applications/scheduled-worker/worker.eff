@@ -8,12 +8,12 @@ export const retryPolicy = (policy: Policy): RetrySchedule<JobFailure> =>
       Some(policy.retryMillis)
     } else { None })
 
-const attempt = (key: Int) =>
+const attempt = (key: Int) ~>
   using (job = {
       const id = Jobs.open(key)
       {
-        execute: () => Jobs.execute(id),
-        close: () => Jobs.close(id)
+        execute: () ~> Jobs.execute(id),
+        close: () ~> Jobs.close(id)
       }
     }) {
       job.execute()
@@ -21,7 +21,7 @@ const attempt = (key: Int) =>
       job.close()
     }
 
-const cycle = (policy: Policy, completed: Int, last: Option<Int>): Report =>
+const cycle = (policy: Policy, completed: Int, last: Option<Int>): Report ~>
   if (completed >= policy.runs) {
     { completed, last }
   } else {
@@ -31,7 +31,7 @@ const cycle = (policy: Policy, completed: Int, last: Option<Int>): Report =>
     cycle(policy, count, Some(value))
   }
 
-export const runWorker = (input: unknown): Report => {
+export const runWorker = (input: unknown): Report ~> {
     const policy: Policy = schemaDecode(input)
     if (policy.runs < 0 || policy.delayMillis < 0ms || policy.retries < 0 || policy.retryMillis < 0ms) {
       fail(InvalidPolicy({}))

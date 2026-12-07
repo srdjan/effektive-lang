@@ -2,7 +2,7 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:7b95be82cc378e050d85747bca4321cd21cd4668113edf81befbc70961926bca",
+    "m.eff": "sha256:c2fe213a3bd14d96af6834bdb2d1789534daf692246d4f13dc897acbbd5b18a1",
     "main.ts": "sha256:50ae18888b2b38461c5c002a62822014608d77cf8a15d3b1e5294395794b8ae0"
   },
   "scenario": "cli/emit-eval-order",

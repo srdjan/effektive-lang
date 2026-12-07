@@ -48,19 +48,19 @@ export const blockIf = (k: Kind): Kind =>
     const m = 1
     "b"
   } else { "a" }
-export const byNameEffect = (v: AB): Kind fails Bad =>
+export const byNameEffect = (v: AB): Kind fails Bad ~>
   match v {
     A(x) => "a",
     B(y) => fail(Bad({ reason: "b" }))
   }
-export const effectIf = (k: Kind): Kind fails Bad =>
+export const effectIf = (k: Kind): Kind fails Bad ~>
   if (k === "a") { "b" } else { fail(Bad({ reason: "b" })) }
-export const effectBlock = (k: Kind): Kind fails Bad => {
+export const effectBlock = (k: Kind): Kind fails Bad ~> {
   const r = byNameEffect(B({}))
   "a"
 }
 // A record field needs `as const` too: Effect.succeed infers the record type.
-export const recordEffect = (v: AB): Shape fails Bad =>
+export const recordEffect = (v: AB): Shape fails Bad ~>
   match v {
     A(x) => ({ kind: "a" }),
     B(y) => fail(Bad({ reason: "b" }))

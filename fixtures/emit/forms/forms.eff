@@ -12,7 +12,7 @@ type Raw = { raw: unknown, nothing: Nada, small: Small, flags: Flags, mixed: Mix
 type Pair = [int, string]
 type Profile = { name: string, nickname?: string, tags: string[], pair: Pair, maybe: Option<string> }
 type Shape = { kind: "circle", radius: number } | { kind: "square", side: number }
-type Callback = (n: int) => int
+type Callback = (n: int) ~> int
 type CbBox = { run: Callback, label: string }
 type Id = string
 
@@ -59,12 +59,12 @@ export const nestedBlockPure = (o: Option<IntVal>): IntVal =>
   }
 export const brand = (s: StrVal): Id => Id(s)
 export const unb = (i: Id): StrVal => StrVal(i)
-export const cbCall = (b: CbBox, x: IntVal): IntVal => b.run(x)
+export const cbCall = (b: CbBox, x: IntVal): IntVal ~> b.run(x)
 export const mkBox = (): CbBox => ({ run: (n) => n + 1, label: "l" })
 
 export const lookup = (id: Id): Profile
   fails NotFound
-  with Store.find =>
+  with Store.find ~>
   match Store.find(id) {
     Some(p) => p,
     None => fail(NotFound({ id }))
@@ -72,12 +72,12 @@ export const lookup = (id: Id): Profile
 
 export const both = (id: Id, b: BoolVal): StrVal
   fails NotFound | Other
-  with Store.find =>
+  with Store.find ~>
   if (b) { fail(NotFound({ id })) } else { fail(Other({ why: "w" })) }
 
 export const lookup2 = (id: Id, b: BoolVal): StrVal
   fails Other
-  with Store.find =>
+  with Store.find ~>
   try {
     both(id, b)
   } catch {
@@ -87,39 +87,39 @@ export const lookup2 = (id: Id, b: BoolVal): StrVal
 
 export const hoist = (id: Id, n: IntVal): IntVal
   fails NotFound
-  with Store.find | Store.count =>
+  with Store.find | Store.count ~>
   Store.count() + n
 
 export const hoist2 = (id: Id): IntVal
   fails NotFound
-  with Store.find | Store.count =>
+  with Store.find | Store.count ~>
   add(lookup(id).tags |> map((t) => 1) |> fold(0, (a, b) => a + b), Store.count())
 
 export const add = (a: IntVal, b: IntVal): IntVal => a + b
 
 export const ifEff = (id: Id, b: BoolVal): StrVal
   fails NotFound
-  with Store.find =>
+  with Store.find ~>
   if (b) { lookup(id).name } else { "none" }
 
 export const andEff = (a: BoolVal): BoolVal
-  with Store.count =>
+  with Store.count ~>
   a && Store.count() > 1
 
 export const matchEff = (id: Id): IntVal
-  with Store.count =>
+  with Store.count ~>
   match Store.count() { 1 => 10, _ => 20 }
 
 export const nestedEff = (id: Id): IntVal
   fails NotFound
-  with Store.find | Store.count => {
+  with Store.find | Store.count ~> {
   const n = Store.count()
   const p = lookup(id)
   n + 1
 }
 
 export const pureBlockEff = (id: Id): IntVal
-  with Store.count => {
+  with Store.count ~> {
   const n = Store.count()
   const m = match Some(n) {
     Some(x) => { const q = x + 1
@@ -130,12 +130,12 @@ export const pureBlockEff = (id: Id): IntVal
 }
 
 export const unitF = (): void
-  with Store.tick => {
+  with Store.tick ~> {
   Store.tick()
 }
 
 export const retried = (): IntVal
-  with Store.count =>
+  with Store.count ~>
   retry(Store.count(), { times: 3 })
 
 export const fnArg = (xs: IntVal[]): IntVal[] => xs |> map((x) => x * 2)
@@ -144,20 +144,20 @@ const cfg: IntVal = base + 1
 const base: IntVal = 1
 export const useCfg = (): IntVal => cfg
 
-export const applyTwice = (f: Callback, x: IntVal): IntVal => f(f(x))
+export const applyTwice = (f: Callback, x: IntVal): IntVal ~> f(f(x))
 const addOne = (n: IntVal): IntVal => n + 1
-export const useLift = (x: IntVal): IntVal => applyTwice(addOne, x)
-export const useLiftClosure = (x: IntVal): IntVal => applyTwice((n) => n * 2, x)
+export const useLift = (x: IntVal): IntVal ~> applyTwice(addOne, x)
+export const useLiftClosure = (x: IntVal): IntVal ~> applyTwice((n) => n * 2, x)
 
-export const mkEmpty = (): StrVal fails Empty => fail(Empty({}))
+export const mkEmpty = (): StrVal fails Empty ~> fail(Empty({}))
 export const withNick = (p: Profile): Profile => ({ ...p, nickname: "k" })
-const readCount = (): IntVal with Store.count => Store.count()
-export const retryNamed = (): IntVal with Store.count => retry(readCount(), { times: 1 })
+const readCount = (): IntVal with Store.count ~> Store.count()
+export const retryNamed = (): IntVal with Store.count ~> retry(readCount(), { times: 1 })
 const two = (): IntVal => 2
-export const retryPure = (): IntVal => retry(2, { times: 1 })
-export const retryPureNamed = (): IntVal => retry(two(), { times: 1 })
+export const retryPure = (): IntVal ~> retry(2, { times: 1 })
+export const retryPureNamed = (): IntVal ~> retry(two(), { times: 1 })
 export const caught = (id: Id): StrVal
-  with Store.find =>
+  with Store.find ~>
   try { lookup(id).name } catch { NotFound(e) => "missing" }
 export const pureEval = (x: IntVal): IntVal => {
   add(x, 1)
@@ -167,22 +167,22 @@ export const optMatch = (p: Profile): StrVal =>
   match p.nickname { Some(n) => n, None => "anon" }
 export const statusName = (s: Status): StrVal =>
   match s { "pending" => "p", "paid" => "q" }
-export const adder = (n: IntVal): (x: IntVal) => IntVal => (x) => x + n
+export const adder = (n: IntVal): (x: IntVal) ~> IntVal => (x) => x + n
 export const sumAll = (xs: IntVal[]): IntVal => xs |> fold(0, (a, b) => a + b)
 export const names = (ps: Profile[]): StrVal[] => ps |> map((p) => p.name)
 export const sumRec = (xs: IntVal[]): Acc =>
   xs |> fold({ n: 0, label: "x" }, (acc, x) => ({ n: acc.n + x, label: acc.label }))
-const pair = (a: IntVal, b: IntVal): IntVal with Store.count => a + b + Store.count()
-export const hoistOrder = (x: IntVal): IntVal with Store.count => pair(add(x, 1), Store.count())
-export const adderShort = (n: IntVal): (x: IntVal) => IntVal => (x) => x + n
-export const adderBlock = (n: IntVal): (x: IntVal) => IntVal => (x) => {
+const pair = (a: IntVal, b: IntVal): IntVal with Store.count ~> a + b + Store.count()
+export const hoistOrder = (x: IntVal): IntVal with Store.count ~> pair(add(x, 1), Store.count())
+export const adderShort = (n: IntVal): (x: IntVal) ~> IntVal => (x) => x + n
+export const adderBlock = (n: IntVal): (x: IntVal) ~> IntVal => (x) => {
   const y = x + n
   y * 2
 }
 export const statusLong = (s: Status, longerNameForTheSubject: StrVal): StrVal =>
   match s { "pending" => "pendingpendingpendingpending", "paid" => "paidpaidpaidpaidpaidpaid" }
 export const matchLongEff = (id: Id): IntVal
-  with Store.count | Store.tick =>
+  with Store.count | Store.tick ~>
   match Store.count() {
     1 => 1000000000,
     2 => 2000000000,
@@ -190,7 +190,7 @@ export const matchLongEff = (id: Id): IntVal
     _ => 4000000000
   }
 export const shapeEff = (s: Shape): IntVal
-  with Store.count =>
+  with Store.count ~>
   match s {
     { kind: "circle", ...c } => Store.count() + 1,
     { kind: "square", ...q } => Store.count() + 2
@@ -198,9 +198,9 @@ export const shapeEff = (s: Shape): IntVal
 
 // Long expressions and broken arrow chains (A6c). The printer lays out each of
 // them as `deno fmt` does, so that the emitted file is a fixed point of it.
-type WideF = (z: int) => int
-type WideG = (gammaValueNumberThree: int, delta: int) => int
-type WideH = (zzzz: int, yyyyy: int, xxxxxx: int) => int
+type WideF = (z: int) ~> int
+type WideG = (gammaValueNumberThree: int, delta: int) ~> int
+type WideH = (zzzz: int, yyyyy: int, xxxxxx: int) ~> int
 
 export const wideCond = (alphaValueNumberOne: IntVal, betaValueNumberTwo: IntVal, gammaValueNumberThree: IntVal): BoolVal =>
   alphaValueNumberOne > betaValueNumberTwo && betaValueNumberTwo > gammaValueNumberThree && gammaValueNumberThree > 0 && alphaValueNumberOne < 1000
@@ -259,15 +259,15 @@ export const wideFold = (xs: IntVal[]): IntVal =>
   xs |> fold(0, (accumulatorValueNumberOne, currentValueNumberTwo) => accumulatorValueNumberOne + currentValueNumberTwo + accumulatorValueNumberOne + currentValueNumberTwo + 1)
 
 export const wideGenIf = (alphaValueNumberOne: IntVal, betaValueNumberTwo: IntVal, gammaValueNumberThree: IntVal): StrVal
-  with Store.count =>
+  with Store.count ~>
   if (alphaValueNumberOne > betaValueNumberTwo && betaValueNumberTwo > gammaValueNumberThree && gammaValueNumberThree > Store.count()) { "a" } else { "b" }
 
 export const wideGenAnd = (alphaValueNumberOne: IntVal, betaValueNumberTwo: IntVal, gammaValueNumberThree: IntVal): BoolVal
-  with Store.count =>
+  with Store.count ~>
   alphaValueNumberOne > betaValueNumberTwo && Store.count() > 1 && betaValueNumberTwo > gammaValueNumberThree && gammaValueNumberThree > Store.count() && alphaValueNumberOne < 1000
 
 export const wideGenSum = (alphaValueNumberOne: IntVal, betaValueNumberTwo: IntVal, gammaValueNumberThree: IntVal): IntVal
-  with Store.count =>
+  with Store.count ~>
   alphaValueNumberOne + betaValueNumberTwo + gammaValueNumberThree + Store.count() + alphaValueNumberOne + betaValueNumberTwo
 
 export const wideChain = (alphaValueNumberOne: IntVal, betaValueNumberTwo: IntVal, gammaValueNumberThree: IntVal): WideG => (gammaValueNumberThree, delta) => alphaValueNumberOne
@@ -330,4 +330,4 @@ type NumVal = number
 type StrVal = string
 type BoolVal = boolean
 
-export const mk = (a: IntVal, b: IntVal, c: IntVal, d: IntVal, e: IntVal): () => IntVal => () => a
+export const mk = (a: IntVal, b: IntVal, c: IntVal, d: IntVal, e: IntVal): () ~> IntVal => () => a

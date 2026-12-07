@@ -48,10 +48,10 @@ export const piped = (): Pin => ({ id: UserId("p1") }) |> Pin
 export const reject = (user: User): Rejected =>
   Rejected({ user, reason: "no" })
 
-export const decodeUser = (input: unknown): User fails SchemaError =>
+export const decodeUser = (input: unknown): User fails SchemaError ~>
   schemaDecode(userSchema, input)
 
-export const encodeUser = (user: User): User fails SchemaError =>
+export const encodeUser = (user: User): User fails SchemaError ~>
   schemaEncode(userSchema, user)
 
 export const circle = (): Shape => Circle({ radius: "r" })

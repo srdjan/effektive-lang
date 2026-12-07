@@ -7,7 +7,7 @@ const storageRetry: RetrySchedule<StoreFailure> =
   retrySchedule((error, attempt) =>
     if (error.kind === "Transient" && attempt <= 2) { Some(attempt * 5ms) } else { None })
 
-export const submit = (input: unknown): Receipt => {
+export const submit = (input: unknown): Receipt ~> {
     const request: Request = schemaDecode(input)
     if (request.sku === "" || request.quantity < 1 || request.quantity > 100) {
       fail(InvalidOrder({ reason: "request" }))

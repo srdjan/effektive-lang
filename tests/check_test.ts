@@ -586,8 +586,8 @@ Deno.test("a missing mode entry is a Result error that names every function", ()
         "const markPaid = (order: Order): Order =>",
       )
       .replace(
-        "const saveOrder = (order: Order) => {",
-        "const saveOrder = (order: Order): Order => {",
+        "const saveOrder = (order: Order) ~> {",
+        "const saveOrder = (order: Order): Order ~> {",
       );
   }, new Map()).modules.get("pay")!.interface;
   assert(!annotated.ok);
@@ -720,8 +720,8 @@ Deno.test("a header edit that adds a failure changes the users interface hash", 
   const after = checkExamples((files) => {
     const text = files["users.eff"];
     const edited = text.replace(
-      "export const displayName = (id: UserId): Name =>",
-      "export const displayName = (id: UserId): Name\n  fails StoreUnavailable | UserMissing =>",
+      "export const displayName = (id: UserId): Name ~>",
+      "export const displayName = (id: UserId): Name\n  fails StoreUnavailable | UserMissing ~>",
     );
     assertNotEquals(edited, text);
     files["users.eff"] = edited;

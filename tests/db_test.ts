@@ -211,8 +211,8 @@ Deno.test("an interface edit in users.eff rechecks main.eff", () => {
   const session = new Session(files);
   const first = session.apply(files);
   const edited = files[USERS].replace(
-    "(): Name[] =>",
-    "(): Name[] fails StoreUnavailable | UserMissing =>",
+    "(): Name[] ~>",
+    "(): Name[] fails StoreUnavailable | UserMissing ~>",
   );
   assertNotEquals(edited, files[USERS]);
   const second = session.apply({ [USERS]: edited });
@@ -263,8 +263,8 @@ Deno.test("differential: a sequence of edits equals a run from scratch after eac
 
   // An interface edit in users.eff.
   const iface = body.replace(
-    "(): Name[] =>",
-    "(): Name[] fails StoreUnavailable | UserMissing =>",
+    "(): Name[] ~>",
+    "(): Name[] fails StoreUnavailable | UserMissing ~>",
   );
   const edited = session.apply({ [USERS]: iface });
   assertEquals(edited.rechecked, ["users", "main"]);
@@ -398,8 +398,8 @@ Deno.test("counts: a body edit parses and checks one module, an interface edit c
     lowerings: 0,
   });
   const iface = body.replace(
-    "(): Name[] =>",
-    "(): Name[] fails StoreUnavailable | UserMissing =>",
+    "(): Name[] ~>",
+    "(): Name[] fails StoreUnavailable | UserMissing ~>",
   );
   updated(program, { [USERS]: iface });
   // users and main check again.
@@ -470,8 +470,8 @@ Deno.test("revisionDelta: no change and a body edit change nothing, an interface
     modeChanged: [],
   });
   const iface = body.replace(
-    "(): Name[] =>",
-    "(): Name[] fails StoreUnavailable | UserMissing =>",
+    "(): Name[] ~>",
+    "(): Name[] fails StoreUnavailable | UserMissing ~>",
   );
   const changed = updated(program, { [USERS]: iface });
   const delta = revisionDelta(edited, changed);

@@ -2,10 +2,10 @@ import { Text, Bool } from "./domain.eff"
 
 export type Int = int
 export type LexicalOps = {
-  isBlank: (value: Text) => Bool,
-  isWellFormed: (value: Text) => Bool
+  isBlank: (value: Text) ~> Bool,
+  isWellFormed: (value: Text) ~> Bool
 }
-export type TimeOps = { nowMillis: () => Instant }
+export type TimeOps = { nowMillis: () ~> Instant }
 
 export type Key = string
 export type Payload = string
@@ -14,8 +14,8 @@ export type Version = string
 export type Entry = { payload: Payload, version: Version }
 // Reads detach snapshots; conflicts write nothing; uncertain writes may have committed.
 export type KeyValue = {
-  get: (key: Key) => Option<Entry> fails InvalidKey | PlatformUnavailable,
-  set: (key: Key, payload: Payload, expected: Option<Version>) => Version
+  get: (key: Key) ~> Option<Entry> fails InvalidKey | PlatformUnavailable,
+  set: (key: Key, payload: Payload, expected: Option<Version>) ~> Version
     fails InvalidKey | InvalidPayload | PlatformUnavailable | CompareConflict | WriteUncertain
 }
 

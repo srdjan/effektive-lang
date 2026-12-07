@@ -6,8 +6,8 @@ type B = { b: Int }
 type C = { c: Int }
 error Boom = {}
 type AliasBoom = Boom
-type Fn = (value: Int) => Int
-const hof = (f: (v: Int) => Int): Int => f(1)
+type Fn = (value: Int) ~> Int
+const hof = (f: (v: Int) ~> Int): Int ~> f(1)
 const ni = (v: Int): Int => 1
 const al1 = (v: Alias): Int => 1
 const al2 = (v: Base): Int => 1
@@ -47,9 +47,9 @@ const errProbe = (): Int => errSel(0)
 const ab = (v: A): Int => 1
 const bb = (v: B): Int => 1
 const plainBad = (input): Int => { ab(input); bb(input) }
-const deferSel = (input): Int => { const f: Fn = input.run; input.run(input.value) }
-const hofSel = (job): Int => { const f: Fn = job; hof((v) => job(v)) }
-const nestedSel = (job): Int => { const f: Fn = job; job(job(1)) }
+const deferSel = (input): Int ~> { const f: Fn = input.run; input.run(input.value) }
+const hofSel = (job): Int ~> { const f: Fn = job; hof((v) ~> job(v)) }
+const nestedSel = (job): Int ~> { const f: Fn = job; job(job(1)) }
 const deferProbe = (): Int => { deferSel(0); hofSel(0); nestedSel(0) }
 type Pt = { x: Int }
 const pa1 = (v: { x: Int }[]): Int => 1

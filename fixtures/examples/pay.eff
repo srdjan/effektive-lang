@@ -20,10 +20,10 @@ service Payments {
   idempotent charge(amount: Cents): ChargeId fails PaymentDeclined
 }
 
-const findOrder = (id: OrderId) =>
+const findOrder = (id: OrderId) ~>
   Orders.find(id) ?? fail(OrderNotFound({ id }))
 
-const chargeOrder = (order: Order) => {
+const chargeOrder = (order: Order) ~> {
   retry(Payments.charge(order.totalCents), { times: 2 })
   order
 }
@@ -31,13 +31,13 @@ const chargeOrder = (order: Order) => {
 const markPaid = (order: Order) =>
   { ...order, status: "paid" }
 
-const saveOrder = (order: Order) => {
+const saveOrder = (order: Order) ~> {
   Orders.save(order)
   order
 }
 
 export const pay = (id: OrderId): Order
-  with Orders | Payments =>
+  with Orders | Payments ~>
   id
     |> findOrder
     |> chargeOrder
