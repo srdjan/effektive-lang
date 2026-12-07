@@ -58,6 +58,7 @@ export const TokenKind = {
   KwFinally: 47,
   KwWith: 48,
   Percent: 49,
+  EffectArrow: 50,
 } as const;
 
 export type TokenKind = (typeof TokenKind)[keyof typeof TokenKind];
@@ -98,10 +99,10 @@ export type LexerStatus = boolean;
 export type TokenDescription = string;
 export type LexerNumber = number;
 
-/** The kind that has the number `value`. The numbers run from Eof to Percent without gaps. */
+/** The kind that has the number `value`. The numbers run from Eof to EffectArrow without gaps. */
 export function tokenKind(value: LexerNumber): TokenKind | undefined {
   return Number.isInteger(value) && value >= TokenKind.Eof &&
-      value <= TokenKind.Percent
+      value <= TokenKind.EffectArrow
     ? value as TokenKind
     : undefined;
 }
@@ -164,6 +165,7 @@ const OPERATOR_KIND_VALUES: readonly TokenKind[] = [
   TokenKind.Eq,
   TokenKind.QuestionQuestion,
   TokenKind.Arrow,
+  TokenKind.EffectArrow,
   TokenKind.EqEqEq,
   TokenKind.BangEqEq,
   TokenKind.Lt,
@@ -371,6 +373,7 @@ const TOKEN_NAMES: readonly TokenDescription[] = [
   "`finally`",
   "`with`",
   "`%`",
+  "`~>`",
 ];
 
 /** A short name for messages. */
@@ -971,6 +974,11 @@ export function lex(source: LexerText, text: LexerText): Lexed {
         tokenCount = appendToken(scanned.kind, index, scanned.end);
         index = scanned.end;
       }
+      continue;
+    }
+    if (code === 0x7e && next === 0x3e) {
+      tokenCount = appendToken(TokenKind.EffectArrow, index, index + 2);
+      index = index + 2;
       continue;
     }
     if (code === 0x21) {

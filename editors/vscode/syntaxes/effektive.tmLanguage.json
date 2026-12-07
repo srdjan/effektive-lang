@@ -166,6 +166,10 @@
           "match": "=>"
         },
         {
+          "name": "keyword.operator.arrow.effect.effektive",
+          "match": "~>"
+        },
+        {
           "name": "keyword.operator.spread.effektive",
           "match": "\\.\\.\\."
         },

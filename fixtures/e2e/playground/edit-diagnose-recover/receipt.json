@@ -36,6 +36,11 @@
       "action": "hover the name note in the source",
       "kind": "browser",
       "text": "Contract\nnote(message: Message): void fails ConsoleUnavailable with Console.print\nBackend type\n(message: Message): Effect.Effect<void, ConsoleUnavailable, Console>"
+    },
+    {
+      "action": "write the effect arrow and read its highlighted token",
+      "kind": "browser",
+      "text": "~>"
     }
   ],
   "twins": {}

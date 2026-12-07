@@ -14,6 +14,9 @@ import {
 
 // The fixed source renames the export `log` to `note`, so its output differs
 // from the output of the original example.
+const EFFECT_ARROW_SOURCE =
+  "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console.print ~>\n  Console.print(message)\n";
+
 const FIXED_SOURCE =
   "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console =>\n  Console.print(message)\n";
 
@@ -88,6 +91,21 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
         assertEquals(
           await tooltip.innerText(),
           "Contract\nnote(message: Message): void fails ConsoleUnavailable with Console.print\nBackend type\n(message: Message): Effect.Effect<void, ConsoleUnavailable, Console>",
+        );
+
+        await replaceSource(page, EFFECT_ARROW_SOURCE);
+        await page.locator("#problems-region").waitFor({ state: "hidden" });
+        const arrow = page.locator("#source-pane .pg-effect-arrow");
+        await arrow.waitFor({ state: "visible" });
+        project.record({
+          kind: "browser",
+          action: "write the effect arrow and read its highlighted token",
+          text: await arrow.innerText(),
+        });
+        assertEquals(await arrow.innerText(), "~>");
+        assertEquals(
+          await page.locator("#source-pane .pg-effect-arrow").count(),
+          1,
         );
       });
     },

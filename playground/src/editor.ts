@@ -59,6 +59,7 @@ const KIND_MARKS: Readonly<Record<HighlightKind, Decoration>> = {
   number: Decoration.mark({ class: "pg-number" }),
   comment: Decoration.mark({ class: "pg-comment" }),
   operator: Decoration.mark({ class: "pg-operator" }),
+  "effect-arrow": Decoration.mark({ class: "pg-effect-arrow" }),
 };
 
 function buildMarks(text: string): DecorationSet {
@@ -382,6 +383,7 @@ const theme: Extension = EditorView.theme({
   ".pg-number": { color: "var(--code-number)" },
   ".pg-comment": { color: "var(--code-comment)" },
   ".pg-operator": { color: "var(--code-operator)" },
+  ".pg-effect-arrow": { color: "var(--code-effect-arrow)" },
   ".pg-hover": { padding: "0.5rem 0.75rem", maxWidth: "100%" },
   ".pg-hover-block + .pg-hover-block": { marginTop: "0.5rem" },
   ".pg-hover-label": {

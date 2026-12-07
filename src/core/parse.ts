@@ -531,8 +531,12 @@ function createParser(
     return parserSkipNl();
   }
 
+  function parserIsArrowKind(k: TokenKind | undefined): boolean {
+    return k === TokenKind.Arrow || k === TokenKind.EffectArrow;
+  }
+
   function parserExpectArrow(): Parser {
-    if (parserLa() !== TokenKind.Arrow) return parserMissing("`=>`");
+    if (!parserIsArrowKind(parserLa())) return parserMissing("`=>`");
     owner = parserSkipNl();
     return parserTok();
   }
@@ -1161,7 +1165,7 @@ function createParser(
         const open = parserNextNonNewline(parserPos + 1);
         if (
           parserKinds[open] === TokenKind.LParen &&
-          parserParenFollowedBy(open, false)
+          parserParenFollowedBy(open, false, false)
         ) {
           owner = parserBegin();
           owner = parserTok();
@@ -1218,7 +1222,7 @@ function createParser(
       );
       return parserEnd(SyntaxKind.TupleType);
     } else if (k === TokenKind.LParen) {
-      if (parserParenFollowedBy(parserPos, false)) {
+      if (parserParenFollowedBy(parserPos, false, true)) {
         owner = parserBegin();
         owner = parserParseFunctionType();
       } else {
@@ -1284,12 +1288,18 @@ function createParser(
     return parserEnd(SyntaxKind.RecordType);
   }
 
-  function parserParenFollowedBy(p: number, allowColon: boolean): boolean {
+  function parserParenFollowedBy(
+    p: number,
+    allowColon: boolean,
+    allowEffectArrow: boolean,
+  ): boolean {
     const m = parserMatch[p];
     if (m < 0) return false;
     const q = parserNextNonNewline(m + 1);
     const k = parserKinds[q];
-    return k === TokenKind.Arrow || (allowColon && k === TokenKind.Colon);
+    return k === TokenKind.Arrow ||
+      (allowEffectArrow && k === TokenKind.EffectArrow) ||
+      (allowColon && k === TokenKind.Colon);
   }
 
   function parserParseExpr(): Parser {
@@ -1447,7 +1457,7 @@ function createParser(
         return parserParseUsing();
       }
       const next = parserNextNonNewline(parserPos + 1);
-      if (parserKinds[next] === TokenKind.Arrow) {
+      if (parserIsArrowKind(tokenKind(parserKinds[next]))) {
         return parserParseArrow();
       }
       owner = parserBegin();
@@ -1462,7 +1472,7 @@ function createParser(
       return parserEnd(SyntaxKind.NameExpr);
     }
     if (k === TokenKind.LParen) {
-      if (parserParenFollowedBy(parserPos, true)) {
+      if (parserParenFollowedBy(parserPos, true, true)) {
         owner = parserParseArrow();
       } else {
         owner = parserBegin();

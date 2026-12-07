@@ -4,9 +4,9 @@ import { lex, TokenKind, tokenKind, TriviaKind } from "../src/core/frontend.ts";
 
 Deno.test("tokenKind returns defined kinds and rejects invalid indices", () => {
   assertEquals(tokenKind(0), 0);
-  assertEquals(tokenKind(49), 49);
+  assertEquals(tokenKind(50), 50);
   assertEquals(tokenKind(-1), undefined);
-  assertEquals(tokenKind(50), undefined);
+  assertEquals(tokenKind(51), undefined);
   assertEquals(tokenKind(1.5), undefined);
   assertEquals(tokenKind(NaN), undefined);
 });

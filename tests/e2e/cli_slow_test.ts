@@ -24,6 +24,30 @@ Deno.test("cli check reports a repeated field in a host interface type", async (
   assertReceipt(receipt);
 });
 
+Deno.test("cli build writes the same TypeScript for a module with ~> and the same module with =>", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "effect-arrow-same-output" },
+    async (project) => {
+      const tilde = await project.cli(["build", "tilde", "--tsc"]);
+      assertEquals(tilde.exit, 0, tilde.stdout + tilde.stderr);
+      assertEquals(tilde.stderr, "1 module, 0 diagnostics, wrote 2 files\n");
+      const arrow = await project.cli(["build", "arrow", "--tsc"]);
+      assertEquals(arrow.exit, 0, arrow.stdout + arrow.stderr);
+      assertEquals(arrow.stderr, "1 module, 0 diagnostics, wrote 2 files\n");
+      const generated = Deno.readTextFileSync(`${project.root}/tilde/m.ts`);
+      assert(
+        generated.includes("export const lookup"),
+        generated,
+      );
+      assertEquals(
+        generated,
+        Deno.readTextFileSync(`${project.root}/arrow/m.ts`),
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check accepts the order lifecycle application", async () => {
   const receipt = await runScenario(
     {

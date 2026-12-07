@@ -30,7 +30,8 @@ export type HighlightKind =
   | "string"
   | "number"
   | "comment"
-  | "operator";
+  | "operator"
+  | "effect-arrow";
 
 /** A range of the text. `to` is exclusive. Ranges do not overlap. */
 type HighlightRange = {
@@ -146,7 +147,8 @@ function isWhereFunctionSuffix(text: string): boolean {
     if (end === undefined) return false;
     index = skipWhitespace(text, end);
   }
-  return text.slice(index, index + 2) === "=>";
+  const arrow = text.slice(index, index + 2);
+  return arrow === "=>" || arrow === "~>";
 }
 
 function startsDeclarationAfter(kind: TokenKind | undefined): boolean {
@@ -262,6 +264,8 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       result = "string";
     } else if (kind === TokenKind.Number) {
       result = "number";
+    } else if (kind === TokenKind.EffectArrow) {
+      result = "effect-arrow";
     } else if (kind !== undefined && OPERATOR_KINDS.has(kind)) {
       result = "operator";
     } else if (kind === TokenKind.Ident) {

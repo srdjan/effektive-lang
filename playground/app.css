@@ -38,6 +38,7 @@
   --code-type: #8fd3c8;
   --code-number: #f4a6b7;
   --code-operator: #d6dcec;
+  --code-effect-arrow: #d2b4ff;
   /* The error underline. It reaches 3:1 against --code-bg. */
   --code-error: #ff8a8a;
   --code-raised: #1f2b4d;

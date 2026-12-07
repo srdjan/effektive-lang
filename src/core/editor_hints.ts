@@ -61,9 +61,10 @@ export function arrowHeaderOf(
     if (kindOf(tree, child) === SyntaxKind.ArrowExpr) arrow = child;
   }
   if (arrow === undefined) return undefined;
-  const token = [...childrenOf(tree, arrow)].find((n) =>
-    nodeText(tree, n) === "=>"
-  );
+  const token = [...childrenOf(tree, arrow)].find((n) => {
+    const text = nodeText(tree, n);
+    return text === "=>" || text === "~>";
+  });
   return { arrow: arrow, token: token };
 }
 

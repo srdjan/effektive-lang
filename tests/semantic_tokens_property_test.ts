@@ -503,6 +503,7 @@ const KIND_CLASSES: readonly (readonly [
   ["KwFinally", "finally", "keyword"],
   ["KwWith", "with", "keyword"],
   ["Percent", "%", "operator"],
+  ["EffectArrow", "~>", "operator"],
 ];
 
 /** The class of the semantic token editor for a one-token text. */
@@ -519,6 +520,7 @@ function editorClassOf(sample: string): EditorClass {
 function playgroundClassOf(sample: string): EditorClass {
   const found = highlightTokens(sample);
   const kind = found.length === 1 ? found[0].kind : "none";
+  if (kind === "effect-arrow") return "operator";
   return kind === "keyword" || kind === "string" || kind === "number" ||
       kind === "operator"
     ? kind
@@ -556,7 +558,7 @@ Deno.test("BP2-24.L3: the editor and the playground give each token kind the sam
     keyword: 13,
     string: 1,
     number: 1,
-    operator: 20,
+    operator: 21,
     none: 15,
   });
 });
