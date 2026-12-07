@@ -215,6 +215,16 @@ from 155 to 152 AST branches. No check observes the queue order: a reversed
 order changes no probe and no test, and only one fast test sees a blocked
 re-queue.
 
+IIR7 is done. The L5 debounce property depended on wall time: the source
+starts its 20 ms gap timer, and `debounceBatches` starts its 4 ms quiet timer
+next. A stall of more than 16 ms between the two puts the quiet deadline
+after the gap, and the groups join. A 20 ms stall at that point made the test
+fail. The probable cause of the failure under load is such a stall, but it is
+not confirmed. `debounceBatches` now takes a `Schedule` port, with the real
+timer as the default. The test runs on a virtual clock that fires timers in
+deadline order. With a 20 ms or a 100 ms stall the test passes, and with a
+quiet time longer than the gap it fails. The literal counts do not change.
+
 Phase 3 (IIR2, then IIR3, then IIR4, then IIR5, then IIR1), one commit for
 each item.
 Rederive each unit from its contract and the Phase 1 tests without reading the

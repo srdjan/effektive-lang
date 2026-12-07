@@ -190,31 +190,40 @@ const WATCH_DEBOUNCE_MS = 100;
 /** A fallback rescan when the platform does not deliver file system events. */
 const WATCH_POLL_MS = 1_000;
 
+/** Runs `callback` after `ms` milliseconds and returns a function that cancels it. */
+export type Schedule = (callback: () => void, ms: number) => () => void;
+
+/** The schedule of the real clock. */
+const realSchedule: Schedule = (callback, ms) => {
+  const id = setTimeout(callback, ms);
+  return () => clearTimeout(id);
+};
+
 /** Waits for `pending`, or gives `timeout` after `ms` milliseconds. */
 async function raceTimeout<T, Timeout extends string>(
   pending: Promise<T>,
   ms: number,
   timeout: Timeout,
+  schedule: Schedule = realSchedule,
 ): Promise<T | Timeout> {
-  let id: ReturnType<typeof setTimeout> | undefined;
-  const timer = new Promise<Timeout>((resolve) => {
-    id = setTimeout(() => resolve(timeout), ms);
-  });
+  const timer = Promise.withResolvers<Timeout>();
+  const cancel = schedule(() => timer.resolve(timeout), ms);
   try {
-    return await Promise.race([pending, timer]);
+    return await Promise.race([pending, timer.promise]);
   } finally {
-    clearTimeout(id);
+    cancel();
   }
 }
 
 /**
  * Debouncing of file system events. An editor save often gives several events
  * in a row. This joins the events that arrive within `delayMs` of the previous
- * one into one batch of sorted, unique paths.
+ * one into one batch of sorted, unique paths. `schedule` measures the quiet time.
  */
 export async function* debounceBatches(
   source: AsyncIterable<readonly string[]>,
   delayMs: number,
+  schedule: Schedule = realSchedule,
 ): AsyncGenerator<readonly string[]> {
   const iterator = source[Symbol.asyncIterator]();
   let pending: Promise<IteratorResult<readonly string[]>> | undefined;
@@ -232,7 +241,7 @@ export async function* debounceBatches(
       let ended = false;
       while (true) {
         pending = iterator.next();
-        const raced = await raceTimeout(pending, delayMs, "quiet");
+        const raced = await raceTimeout(pending, delayMs, "quiet", schedule);
         if (raced === "quiet") break;
         pending = undefined;
         if (raced.done) {

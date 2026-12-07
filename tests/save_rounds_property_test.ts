@@ -26,7 +26,11 @@ import { makeRandom } from "../scripts/lib.ts";
 import { describeConfigError, Program } from "../src/core/frontend.ts";
 import { main } from "../src/cli/main.ts";
 import { Session } from "../src/cli/session.ts";
-import { debounceBatches, writeAll } from "../src/host/deno_io.ts";
+import {
+  debounceBatches,
+  type Schedule,
+  writeAll,
+} from "../src/host/deno_io.ts";
 import { memoryIo } from "../src/host/memory_io.ts";
 import { ownedByRoot } from "../src/host/save_round.ts";
 import { type FileTree, linkedMemoryFs } from "./support/file_trees.ts";
@@ -775,9 +779,54 @@ const EVENT_PATHS: readonly string[] = [
 const DELAY_MS = 4;
 const GAP_MS = 20;
 
+/**
+ * A fixed clock. `run` lets the promise work settle, then fires the timer with
+ * the earliest deadline, and repeats until `work` settles. Wall time and
+ * machine load do not change the order.
+ */
+function virtualClock() {
+  let now = 0;
+  let order = 0;
+  let timers: {
+    readonly at: number;
+    readonly order: number;
+    readonly callback: () => void;
+  }[] = [];
+  const schedule: Schedule = (callback, ms) => {
+    const timer = { at: now + ms, order: order++, callback };
+    timers = [...timers, timer];
+    return () => {
+      timers = timers.filter((other) => other !== timer);
+    };
+  };
+  async function run<T>(work: Promise<T>): Promise<T> {
+    let settled = false;
+    const result = work.finally(() => {
+      settled = true;
+    });
+    result.catch(() => {});
+    while (!settled) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (settled) break;
+      const next = [...timers].sort((a, b) =>
+        a.at - b.at || a.order - b.order
+      )[0];
+      if (next === undefined) {
+        throw new Error("the work waits, and the virtual clock has no timer");
+      }
+      timers = timers.filter((timer) => timer !== next);
+      now = next.at;
+      next.callback();
+    }
+    return await result;
+  }
+  return { schedule, run };
+}
+
 /** A source that yields each batch at once, and waits `GAP_MS` before the first batch of a group. */
 function scriptedSource(
   groups: readonly (readonly (readonly string[])[])[],
+  schedule: Schedule,
 ): AsyncIterable<readonly string[]> {
   const items = groups.flatMap((group, groupIndex) =>
     group.map((batch, index) => ({
@@ -796,9 +845,7 @@ function scriptedSource(
           }
           const result = { value: item.batch, done: false } as const;
           return item.wait
-            ? new Promise((resolve) =>
-              setTimeout(() => resolve(result), GAP_MS)
-            )
+            ? new Promise((resolve) => schedule(() => resolve(result), GAP_MS))
             : Promise.resolve(result);
         },
       };
@@ -824,6 +871,7 @@ const L5A_COUNTS: readonly (readonly [string, number])[] = [
 
 Deno.test("BP2-40.L5: debounceBatches keeps each path, sorted and unique, in each batch", async () => {
   const counts: Counts = new Map();
+  const clock = virtualClock();
   const runs: Promise<void>[] = [];
   for (const seed of L5_SEEDS) {
     const random = makeRandom(seed);
@@ -844,7 +892,11 @@ Deno.test("BP2-40.L5: debounceBatches keeps each path, sorted and unique, in eac
         const where = `seed ${seed} sequence ${sequence}`;
         const batches: (readonly string[])[] = [];
         for await (
-          const batch of debounceBatches(scriptedSource(groups), DELAY_MS)
+          const batch of debounceBatches(
+            scriptedSource(groups, clock.schedule),
+            DELAY_MS,
+            clock.schedule,
+          )
         ) batches.push(batch);
         const input = groups.flat(2);
         assertEquals(
@@ -877,7 +929,7 @@ Deno.test("BP2-40.L5: debounceBatches keeps each path, sorted and unique, in eac
       })());
     }
   }
-  await Promise.all(runs);
+  await clock.run(Promise.all(runs));
   assertEquals(sorted(counts), L5A_COUNTS);
 });
 
