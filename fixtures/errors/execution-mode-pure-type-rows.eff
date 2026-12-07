@@ -2,4 +2,4 @@ type Int = int
 error Stop = {}
 
 // error: execution-mode/005
-type Bad = pure () => Int fails Stop
+type Bad = () => Int fails Stop

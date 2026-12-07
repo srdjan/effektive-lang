@@ -538,7 +538,7 @@ function scopedProgram(field: string, wrap: string, record: string): string {
     .replace("USE", "file.read()")
     .replace("END", "1");
   return `type Text = string
-service Files { open(): { read: () => Text, close: () => void } }
+service Files { open(): { read: () ~> Text, close: () ~> void } }
 const probe = () => using (file = Files.open()) { ${text} } finally { file.close() }
 `;
 }

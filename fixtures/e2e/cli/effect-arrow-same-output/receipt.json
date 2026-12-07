@@ -1,7 +1,7 @@
 {
   "inputs": {
     "arrow/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "arrow/m.eff": "sha256:67b6737e50ac53b6b2ce0224e01ade7a02b063f982caf9f1f0c5974acf40e16a",
+    "arrow/m.eff": "sha256:fe698521b505fcfa0fc9e01dc96b22f8fdee1e4fb9f7c9ca4058b02e2a0201ef",
     "tilde/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "tilde/m.eff": "sha256:9a9c4f87c542959ecec039ad82d3763bdafe395e9cadbde5f2fc6ed8449a80f2"
   },

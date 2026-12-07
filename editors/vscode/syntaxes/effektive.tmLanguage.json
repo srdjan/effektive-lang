@@ -119,10 +119,6 @@
         },
         {
           "name": "storage.modifier.effektive",
-          "match": "\\bpure\\b(?=\\s*\\((?:[^()\\n]|\\([^()\\n]*\\))*(?:\\)\\s*=>|\\n|$))"
-        },
-        {
-          "name": "storage.modifier.effektive",
           "match": "\\b(?:readonly|idempotent)\\b(?=\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*\\()"
         },
         {

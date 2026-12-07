@@ -11,7 +11,7 @@ export type PayFailure = NotFound | Declined
 `,
       "pay.eff":
         `import { Declined, NotFound, PayFailure, Text } from "./errors.eff"
-type Charge = (id: Text) => Text fails PayFailure
+type Charge = (id: Text) ~> Text fails PayFailure
 service Bank {
   charge(id: Text): Text fails PayFailure
 }

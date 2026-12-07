@@ -158,7 +158,7 @@ Deno.test("the validator rejects a forged non-string message", () => {
 Deno.test("the validator rejects a forged non-data field", () => {
   const source = `${TYPES}export const g = (msg: Text): void =>
   log(msg, { fields: { n: 1 } })
-export const h = (f: (x: Id) => Id): (x: Id) => Id => f\n`;
+export const h = (f: (x: Id) ~> Id): (x: Id) ~> Id => f\n`;
   const ir = loweredModule(source);
   const fn = allExprs(ir, "reference").find((r) => r.type.kind === "function");
   assert(fn !== undefined);

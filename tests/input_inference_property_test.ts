@@ -62,9 +62,12 @@ function contractOf(
   return hover.contract;
 }
 
-/** The parameter list of a contract: `f(a: Int): Int` gives `a: Int`. */
+/** The parameter list of a contract: `f(a: Int) => Int` gives `a: Int`. */
 function parametersOf(contract: string): string {
-  return contract.slice(contract.indexOf("(") + 1, contract.indexOf("):"));
+  return contract.slice(
+    contract.indexOf("(") + 1,
+    contract.search(/\) [=~]>/),
+  );
 }
 
 type Prim = "Int" | "Text";
@@ -178,7 +181,7 @@ function callbackShape(random: Random): Shape {
         : annotation === "after"
         ? `{\n  const r = ${call}\n  const fn: Cb = cb\n  r\n}`
         : call;
-      return `${TYPES}export type Cb = (${namesOf(prims)}) => Int\n` +
+      return `${TYPES}export type Cb = (${namesOf(prims)}) ~> Int\n` +
         `const f = (${header}): Int => ${body}\n`;
     },
     parameters: resolved
@@ -337,7 +340,7 @@ Deno.test("BP2-18.L2: each way to bind a callback infers the same input type", (
         const where = `seed ${seed}, step ${step}, ${binding.name}, (${
           namesOf(prims)
         }), position ${position}`;
-        const source = `${TYPES}export type Cb = (${namesOf(prims)}) => Int\n${
+        const source = `${TYPES}export type Cb = (${namesOf(prims)}) ~> Int\n${
           binding.make(prims, args)
         }`;
         const compiled = compile({ "m.eff": source });
@@ -399,7 +402,7 @@ const LEAVES: Readonly<Record<Chain["leaf"], string>> = {
 
 /** The chain, with each function called by the next: `leaf`, `hop1`, to `hop<depth>`. */
 function chainSource(chain: Chain): string {
-  let text = `${TYPES}export type Fn = (n: Int) => Int\n${LEAVES[chain.leaf]}`;
+  let text = `${TYPES}export type Fn = (n: Int) ~> Int\n${LEAVES[chain.leaf]}`;
   chain.hops.forEach((hop, index) => {
     const next = index === 0 ? "leaf" : `hop${index}`;
     text += `const hop${index + 1} = (v, cb): Int => ${

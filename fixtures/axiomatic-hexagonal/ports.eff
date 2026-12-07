@@ -13,8 +13,8 @@ export service AuditPort {
 }
 
 export type PoolConn = {
-  insertQuote: (total: Cents) => QuoteId fails PersistenceError,
-  close: () => void
+  insertQuote: (total: Cents) ~> QuoteId fails PersistenceError,
+  close: () ~> void
 }
 
 export service DbPool {

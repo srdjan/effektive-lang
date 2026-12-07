@@ -69,7 +69,7 @@ Deno.test("validator rejects a pure function type with a nonempty row", () => {
   const base = lowered(`
 type Int = int
 error Stop = {}
-export const apply = (callback: pure () => Int): Int => callback()
+export const apply = (callback: () => Int): Int => callback()
 `);
   const module = structuredClone(base.main);
   const apply = module.declarations.find((declaration) =>

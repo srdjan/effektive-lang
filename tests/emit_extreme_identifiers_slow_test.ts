@@ -80,7 +80,7 @@ function sources(width: number): Record<string, string> {
     ...(width === 120
       ? {
         evaluation:
-          `type Box = { ${field}: string }\nexport const read = (next: () => Box): Text => next().${field}`,
+          `type Box = { ${field}: string }\nexport const read = (next: () ~> Box): Text => next().${field}`,
       }
       : {}),
   };

@@ -61,13 +61,13 @@ export const list: Schema<Int[]> = schema()
 Deno.test("a Schema annotation over a function type still reports data only", () => {
   assertChecks(
     `export type Int = int
-export const s: Schema<() => Int> = schema()
+export const s: Schema<() ~> Int> = schema()
 `,
     [
       [
         "type-mismatch/010",
         "Schema decoded and encoded types must be data only",
-        "Schema<() => Int>",
+        "Schema<() ~> Int>",
       ],
       ["type-mismatch/010", "Schema data must be compiler-derived", "schema()"],
     ],
@@ -87,7 +87,7 @@ Deno.test("a Schema over an unknown type reports only the unknown name", () => {
 Deno.test("a poisoned resource use result keeps its data-only report", () => {
   assertChecks(
     `export type Int = int
-service Jobs { open(): { read: () => Int, close: () => void } }
+service Jobs { open(): { read: () ~> Int, close: () ~> void } }
 export const f = (): Int with Jobs.open => using (job = Jobs.open()) { Missing } finally { job.close() }
 `,
     [

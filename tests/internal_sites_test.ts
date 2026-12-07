@@ -295,7 +295,7 @@ error Stop = {}
 service Gate { pick(): Int fails Stop }
 const pure = (n: Int): Int => n + 1
 const other = (n: Int): Int => n + 2
-const choose = (): ((n: Int) => Int fails Stop) fails Stop with Gate.pick =>
+const choose = (): ((n: Int) ~> Int fails Stop) fails Stop with Gate.pick =>
   if (Gate.pick() > 0) { Gate.pick(); pure } else { other }
 `;
   const { ir } = lowerOk(text);

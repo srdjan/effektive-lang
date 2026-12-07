@@ -61,7 +61,7 @@ Deno.test("hover on a function name prints parameter types, failures, and requir
   assert(hover !== undefined);
   assertEquals(
     hover.contract,
-    "rename(id: UserId, name: Name): User fails StoreUnavailable | UserMissing with Users.find | Users.save",
+    "rename(id: UserId, name: Name) ~> User fails StoreUnavailable | UserMissing with Users.find | Users.save",
   );
   assertEquals(hover.span, spanOf(USERS, "rename"));
   const getUser = hoverAt(
@@ -73,7 +73,7 @@ Deno.test("hover on a function name prints parameter types, failures, and requir
   assert(getUser !== undefined);
   assertEquals(
     getUser.contract,
-    "getUser(id: UserId): User fails StoreUnavailable | UserMissing with Users.find",
+    "getUser(id: UserId) ~> User fails StoreUnavailable | UserMissing with Users.find",
   );
   const pure = hoverAt(
     examples,
@@ -82,7 +82,7 @@ Deno.test("hover on a function name prints parameter types, failures, and requir
     outputs,
   );
   assert(pure !== undefined);
-  assertEquals(pure.contract, "total(amounts: Amount[]): Amount");
+  assertEquals(pure.contract, "total(amounts: Amount[]) => Amount");
 });
 
 Deno.test("hover on a constant name prints name: type", () => {
@@ -101,7 +101,7 @@ Deno.test("hover on an expression prints its type and sets, and has no backend",
   assert(callee !== undefined);
   assertEquals(
     callee.contract,
-    "(UserId) => User fails StoreUnavailable | UserMissing with Users.find",
+    "(UserId) ~> User fails StoreUnavailable | UserMissing with Users.find",
   );
   assertEquals(callee.backend, undefined);
   assertEquals(callee.span, { source: USERS, start: call, end: call + 7 });
@@ -215,7 +215,7 @@ Deno.test("an inferred contract prints its backend header from the lowered type"
   const revision = loadModule(text);
   assertEquals(revision.diagnostics, []);
   const hover = hoverAt(revision, "m.eff", offsetOf(text, "bump", 1), outputs);
-  assertEquals(hover?.contract, "bump(n: Int): Int");
+  assertEquals(hover?.contract, "bump(n: Int) => Int");
   assertEquals(hover?.backend, {
     tag: "type",
     text: "(n: Int): Int",
@@ -480,7 +480,7 @@ export const run = (): Int with S.read | S.write | S.tick => {
   const rev = loadModule(source);
   assertEquals(
     hoverAt(rev, "m.eff", offsetOf(source, "read():", 1), outputs)?.contract,
-    "readonly S.read: () => Int",
+    "readonly S.read: () ~> Int",
   );
   assertEquals(
     hoverAt(
@@ -490,28 +490,28 @@ export const run = (): Int with S.read | S.write | S.tick => {
       outputs,
     )
       ?.contract,
-    "readonly S.read: () => Int",
+    "readonly S.read: () ~> Int",
   );
   assertEquals(
     hoverAt(rev, "m.eff", offsetOf(source, "S.read()", 3), outputs)?.contract,
-    "readonly S.read: () => Int",
+    "readonly S.read: () ~> Int",
   );
   assertEquals(
     hoverAt(rev, "m.eff", offsetOf(source, "write(n", 1), outputs)?.contract,
-    "idempotent S.write: (Int) => void",
+    "idempotent S.write: (Int) ~> void",
   );
   assertEquals(
     hoverAt(rev, "m.eff", offsetOf(source, "S.write(", 3), outputs)?.contract,
-    "idempotent S.write: (Int) => void",
+    "idempotent S.write: (Int) ~> void",
   );
   assertEquals(
     hoverAt(rev, "m.eff", offsetOf(source, "S.tick()", 3), outputs)?.contract,
-    "S.tick: () => void",
+    "S.tick: () ~> void",
   );
   // Imported service method hover resolves methodRef via ownerModule.
   assertEquals(
     hoverAt(examples, USERS, offsetOf(USERS_TEXT, "Users.find", 6), outputs)
       ?.contract,
-    "readonly Users.find: (UserId) => Option<User> fails StoreUnavailable",
+    "readonly Users.find: (UserId) ~> Option<User> fails StoreUnavailable",
   );
 });

@@ -34,7 +34,7 @@ export service Svc {
   tick(): Int
 }
 export service Db {
-  open(): { query: (sql: Text) => Int }
+  open(): { query: (sql: Text) ~> Int }
   close(): void
 }
 `;
@@ -868,7 +868,7 @@ Deno.test("BP2-17.L4: an arrow that omits fails and with takes the set of its bi
         ? ""
         : ` with ${services.map((call) => call.service).join(" | ")}`;
       types.push(
-        `type H${step} = (n: Int) => Int${failsClause}${withClause}\n`,
+        `type H${step} = (n: Int) ~> Int${failsClause}${withClause}\n`,
       );
       const statements = called.map((call) => `  ${call.text}\n`).join("");
       parts.push([
@@ -906,7 +906,7 @@ Deno.test("BP2-17.L4: an arrow that omits fails and with takes the set of its bi
   ]);
 
   const missingFails = compile(
-    HEAD + "type H = (n: Int) => Int with Svc.ping\n",
+    HEAD + "type H = (n: Int) ~> Int with Svc.ping\n",
     "const h: H = (n: Int): Int => Svc.ping(n)\n",
     0,
     0,
@@ -915,7 +915,7 @@ Deno.test("BP2-17.L4: an arrow that omits fails and with takes the set of its bi
     "failure-contract/001 the body can fail with Boom, which the `fails` clause does not list",
   ]);
   const missingWith = compile(
-    HEAD + "type H = (n: Int) => Int fails Boom\n",
+    HEAD + "type H = (n: Int) ~> Int fails Boom\n",
     "const h: H = (n: Int): Int => Svc.ping(n)\n",
     0,
     0,

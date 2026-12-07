@@ -16,7 +16,7 @@ export service Log {
   next(): Int fails Stop
   boom(which: Int): Int
 }
-export service Files { open(): { read: () => Int } }
+export service Files { open(): { read: () ~> Int } }
 const report = (o: Outcome): void with Log.seen | Log.defect => match o {
   { _tag: "Success", ...s } => Log.seen("Success", s.success),
   { _tag: "Failure", ...f } => Log.seen("Failure", f.failure.n),

@@ -60,7 +60,7 @@ Deno.test("contract actions: a function without a written result has none", () =
   );
   assertEquals(
     actionsAt(
-      PRELUDE + "export const f: () => Int = () => fail(Stop({}))\n",
+      PRELUDE + "export const f: () ~> Int = () => fail(Stop({}))\n",
       0,
       500,
     ),
@@ -68,7 +68,7 @@ Deno.test("contract actions: a function without a written result has none", () =
   );
   assertEquals(
     actionsAt(
-      PRELUDE + "export const f: () => Int = (): Int => fail(Stop({}))\n",
+      PRELUDE + "export const f: () ~> Int = (): Int => fail(Stop({}))\n",
       0,
       500,
     ),
@@ -356,7 +356,7 @@ Deno.test("fails clause: W12 a cursor in the first of two headers gives the acti
 });
 
 Deno.test("fails clause: W13 a binding type gives no action", () => {
-  const text = PRELUDE + "export const b: (n: Int) => Int = (n) => n\n";
+  const text = PRELUDE + "export const b: (n: Int) ~> Int = (n) => n\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), []);
 });
 
@@ -399,7 +399,7 @@ Deno.test("fails clause: W18 a cursor before the header gives no action", () => 
 
 Deno.test("fails clause: W19 an arrow with a binding type gives no action", () => {
   const text = PRELUDE +
-    "export const b: (n: Int) => Int = (n: Int): Int => n\n";
+    "export const b: (n: Int) ~> Int = (n: Int): Int => n\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), []);
 });
 

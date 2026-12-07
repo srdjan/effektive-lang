@@ -168,7 +168,7 @@ function functionHandler(random: Random): Program {
   ];
   return {
     variant: "function handler",
-    source: `${HEAD}export const main = (n: Int): pure (m: Int) => Int =>
+    source: `${HEAD}export const main = (n: Int): (m: Int) => Int =>
   try { risky(n)
     (m: Int) => m + ${a} } catch { E(e) => (m: Int) => m + ${b} }
 `,
@@ -187,7 +187,7 @@ function functionSlot(
       randomBetween(random, 1, 9),
       randomBetween(random, 10, 19),
     ];
-    const head = `${HEAD}type H = { run: () => Int }\n`;
+    const head = `${HEAD}type H = { run: () ~> Int }\n`;
     const slot = (source: string, call: (m: string) => string): Program => ({
       variant: `slot, ${form}`,
       source: head + source,
@@ -217,17 +217,17 @@ export const main = (k: Int, j: Int): H => {
         );
       case "array":
         return slot(
-          `export const main = (k: Int): (() => Int)[] => [() => k]\n`,
+          `export const main = (k: Int): (() ~> Int)[] => [() => k]\n`,
           (m) => run(`first(${m}.main(${a}))()`),
         );
       case "tuple":
         return slot(
-          `export const main = (k: Int): [() => Int, Int] => [() => k, 2]\n`,
+          `export const main = (k: Int): [() ~> Int, Int] => [() => k, 2]\n`,
           (m) => run(`${m}.main(${a})[0]()`),
         );
       case "field":
         return slot(
-          `type Fs = { fs: (() => Int)[] }
+          `type Fs = { fs: (() ~> Int)[] }
 export const main = (k: Int): Fs => ({ fs: [() => k] })
 `,
           (m) => run(`first(${m}.main(${a}).fs)()`),
@@ -270,11 +270,11 @@ function callbackLift(
       randomBetween(random, 1, 9),
       randomBetween(random, 10, 19),
     ];
-    const head = `${HEAD}type EffFn = () => Int
+    const head = `${HEAD}type EffFn = () ~> Int
 const pureFn = (): Int => ${a}
 const effFn = (): Int => { sleep(1ms)
   ${b} }
-const stepFn = (_acc: EffFn, _x: EffFn): pure () => Int => pureFn
+const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
 `;
     const [body, effect] = ((): [string, boolean] => {
       switch (form) {
@@ -507,8 +507,8 @@ ${types}export const main = (): Int => {
 }
 
 const FUNCTION_HEAD = `type Int = int
-type EffFn = () => Int
-type PureFn = pure () => Int
+type EffFn = () ~> Int
+type PureFn = () => Int
 const pureFn = (): Int => A
 const effFn = (): Int => { sleep(1ms)
   B }
@@ -1131,17 +1131,17 @@ const mkDur = (): Duration => { sleep(1ms)
   ${d.ms}ms }
 const mkErr = (): E => { sleep(1ms)
   E({ code: ${d.a} }) }
-const mkFn = (): pure (n: Int) => Int => { sleep(1ms)
+const mkFn = (): (n: Int) => Int => { sleep(1ms)
   (n: Int) => n + ${d.b} }
 const mkRef = (): Ref<Int> => { sleep(1ms)
   makeRef(${d.a}) }
-const mkWhile = (): pure (e: E) => Bool => { sleep(1ms)
+const mkWhile = (): (e: E) => Bool => { sleep(1ms)
   (e: E) => false }
-const mkUntil = (): pure (n: Int) => Bool => { sleep(1ms)
+const mkUntil = (): (n: Int) => Bool => { sleep(1ms)
   (n: Int) => true }
 const mkLayer = (): Layer<Clock> => { sleep(1ms)
   layer(Clock, { now: () => ${d.a} }) }
-const mkStep = (): pure (error: E, attempt: Int) => Option<Duration> => { sleep(1ms)
+const mkStep = (): (error: E, attempt: Int) => Option<Duration> => { sleep(1ms)
   (error: E, attempt: Int) => None }
 const mkEffect = (): Effect<Int> => { sleep(1ms)
   defer({ ${d.a} }) }

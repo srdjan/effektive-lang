@@ -146,7 +146,7 @@
       "result": {
         "contents": {
           "kind": "markdown",
-          "value": "```effektive\nanswer(): Int\n```\n\n```typescript\n(): Int\n```"
+          "value": "```effektive\nanswer() => Int\n```\n\n```typescript\n(): Int\n```"
         },
         "range": {
           "end": {

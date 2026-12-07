@@ -402,7 +402,7 @@ export const run = (): Int with Audit.write => Users.find()
 imports Users from "./services.eff"
 imports Audit from "./services.eff"
 import { Int } from "./services.eff"
-export const run: () => Int with Audit.write = () => Users.find()
+export const run: () ~> Int with Audit.write = () => Users.find()
 `,
     }),
     ["requirement-contract/001"],
@@ -429,9 +429,9 @@ export service Users { find(): Int }
     "main.eff": `
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
-type Job = () => Int with Users.find
+type Job = () ~> Int with Users.find
 export const make = (): Effect<Int, never, Users.find> => defer(Users.find())
-export const callback = (): () => Int with Users.find => () => Users.find()
+export const callback = (): () ~> Int with Users.find => () => Users.find()
 export const aliased = (): Job => () => Users.find()
 export const accept = (job: Effect<Int, never, Users.find>): Int => 1
 `,
@@ -872,7 +872,7 @@ export const blockUpdate = (target: Ref<Effect<Int, never, Users.read>>): void =
   updateRef(target, previous => { previous })
 export const inputUpdate = (
   target: Ref<Effect<Int, never, Users.read>>,
-  transform: (previous: Effect<Int, never, Users.read>) => Effect<Int, never, Users.read>
+  transform: (previous: Effect<Int, never, Users.read>) ~> Effect<Int, never, Users.read>
 ): void => updateRef(target, transform)
 export const aliasedUpdate = (target: Ref<Effect<Int, never, Users.read>>): void => {
   const unchanged = (previous: Effect<Int, never, Users.read>): Effect<Int, never, Users.read> => previous
@@ -935,7 +935,7 @@ export service Users { read(): Int }
     "main.eff": `
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
-export const api: { store: (target: Ref<Effect<Int, never, Users.read>>) => void } = {
+export const api: { store: (target: Ref<Effect<Int, never, Users.read>>) ~> void } = {
   store: target => {
     const payload = { job: defer(Users.read()) }
     setRef(target, payload.job)

@@ -30,6 +30,7 @@ import {
   kidsOfKind,
   literalOf,
   nameTextOf,
+  tokenKindOf,
 } from "./syntax_queries.ts";
 import {
   type Lowered,
@@ -516,7 +517,12 @@ function createTypeLowerer(
     return out;
   }
   function functionType(node: NodeId): Lowered {
-    const execution = hasModifier(tree, node, "pure") ? "pure" : "effect";
+    const execution =
+      childrenOf(tree, node).some((child) =>
+          tokenKindOf(tree, child) === TokenKind.Arrow
+        )
+        ? "pure"
+        : "effect";
     const kids = typeChildren(node);
     const parts = functionParts(tree, node);
     const paramList = parts.paramList;
@@ -541,7 +547,7 @@ function createTypeLowerer(
     ) {
       self = report(
         "execution-mode/005",
-        "a pure function type cannot declare failures or requirements",
+        "a `=>` function type is pure and cannot declare failures or requirements; write `~>`",
         spanOf(node),
         undefined,
       );

@@ -154,7 +154,7 @@ service Payments { charge(): Int }
 const runCharge = (): Int with Payments.charge => Payments.charge()
 export const indirect = (): Int with Payments.charge =>
   retry(runCharge(), { times: 2 })
-export const param = (job: () => Int with Payments.charge): Int with Payments.charge =>
+export const param = (job: () ~> Int with Payments.charge): Int with Payments.charge =>
   retry(job(), { times: 2 })
 export const piped = (): Int with Payments.charge =>
   Payments.charge() |> retry({ times: 2 })

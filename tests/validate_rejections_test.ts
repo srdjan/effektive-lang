@@ -1893,7 +1893,7 @@ type Empty = {}
 type Union = Box | Empty
 type Holder = { h: Handle }
 error Failed = { code: Int }
-type Fn = (x: Int) => Int
+type Fn = (x: Int) ~> Int
 const readBorrowed = (borrow handle: Handle): Text with Files.read => Files.read(handle)
 const useHandle = (): Text with Files.open | Files.read | Files.close =>
   using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }

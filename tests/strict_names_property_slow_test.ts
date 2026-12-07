@@ -222,10 +222,10 @@ function signature(params: number, result: SignatureResult): Maker {
     const args = names.map(() => randomBetween(random, 1, 9));
     const sum = params === 0 ? "0" : names.join(" + ");
     const type = result === "thunk"
-      ? "() => Int"
+      ? "() ~> Int"
       : result === "pure thunk"
-      ? "pure () => Int"
-      : "(d: Int) => Int";
+      ? "() => Int"
+      : "(d: Int) ~> Int";
     const body = result === "unary" ? `(d: Int) => d + ${sum}` : `() => ${sum}`;
     const call = (m: string) =>
       result === "thunk"

@@ -90,7 +90,7 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
         );
         assertEquals(
           await tooltip.innerText(),
-          "Contract\nnote(message: Message): void fails ConsoleUnavailable with Console.print\nBackend type\n(message: Message): Effect.Effect<void, ConsoleUnavailable, Console>",
+          "Contract\nnote(message: Message) ~> void fails ConsoleUnavailable with Console.print\nBackend type\n(message: Message): Effect.Effect<void, ConsoleUnavailable, Console>",
         );
 
         await replaceSource(page, EFFECT_ARROW_SOURCE);

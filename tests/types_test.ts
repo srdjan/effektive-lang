@@ -817,7 +817,7 @@ Deno.test("show prints readable names", () => {
   assertEquals(showType(t, t.option(t.named(USER))), "Option<User>");
   assertEquals(
     showType(t, effectFn(t, [t.int], t.string, [MISSING])),
-    "(int) => string fails Missing",
+    "(int) ~> string fails Missing",
   );
 });
 

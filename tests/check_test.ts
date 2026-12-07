@@ -448,7 +448,7 @@ Deno.test("a function without a result annotation has an open contract", () => {
 
 Deno.test("a binding annotation that is a function type supplies the signature", () => {
   const project = checkText(
-    "export const add: (a: Int, b: Int) => Int = (a, b) => a + b\ntype Int = int\n",
+    "export const add: (a: Int, b: Int) ~> Int = (a, b) => a + b\ntype Int = int\n",
     new Map([["value:m#add", "pure"]]),
   );
   assertEquals(project.diagnostics, []);

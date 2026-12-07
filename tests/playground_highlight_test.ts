@@ -87,14 +87,9 @@ Deno.test("sealed type modifiers are keywords and ordinary sealed names remain n
   ]);
 });
 
-Deno.test("pure function types are keywords and ordinary pure calls remain names", () => {
+Deno.test("pure is an ordinary name and never a keyword", () => {
   assert(
-    slices("type Fn = pure (value: Int) => Int\n").some(([word, kind]) =>
-      word === "pure" && kind === "keyword"
-    ),
-  );
-  assert(
-    slices("type Fn = pure\n(value: Int)\n=> Int\n").some(([word, kind]) =>
+    !slices("type Fn = pure (value: Int) => Int\n").some(([word, kind]) =>
       word === "pure" && kind === "keyword"
     ),
   );

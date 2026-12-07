@@ -79,7 +79,7 @@ for (const row of RECORD_ROWS) {
   Deno.test(`scoped operation record: ${row.name}`, () => {
     const text = `
 type Text = string
-service Files { open(): { read: () => Text, close: () => void } }
+service Files { open(): { read: () ~> Text, close: () ~> void } }
 const probe = () => using (file = Files.open()) { ${row.body} } finally { file.close() }
 `;
     assertEquals(reportsOf(single(text), "m.eff", RECORD), row.reports);
@@ -209,7 +209,7 @@ Deno.test("PRU3-6: binding-typed borrow arrow preserves borrow flag in checkBind
     "h.effi": "export opaque type Handle\n",
     "main.eff": `
 import { Handle } from "host:h"
-type Fn = (borrow h: Handle) => void
+type Fn = (borrow h: Handle) ~> void
 export const f: Fn = (borrow h: Handle): void => {}
 `,
   };
@@ -245,7 +245,7 @@ export service Files {
 `,
       "main.eff": `import { Handle, Files, Text } from "host:files"
 
-type BorrowFn = (borrow handle: Handle) => Text with Files.read
+type BorrowFn = (borrow handle: Handle) ~> Text with Files.read
 
 const impl = (borrow handle: Handle): Text with Files.read =>
   Files.read(handle)
@@ -283,7 +283,7 @@ function localBorrowDiagnostics(main: string): string[] {
 Deno.test("F3: a local arrow with a typed binding cannot declare a borrow parameter", () => {
   assertEquals(
     localBorrowDiagnostics(`
-type Fn = (borrow p: Handle) => Int
+type Fn = (borrow p: Handle) ~> Int
 export const run = (n: Int): Int => {
   const f: Fn = (borrow p: Handle): Int => n
   n

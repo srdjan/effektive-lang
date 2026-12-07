@@ -5,7 +5,7 @@ import { assertEquals } from "@std/assert";
 import { emitFiles } from "./helpers.ts";
 
 const SOURCE = `type Int = int
-export const make = (first: Int, second: Int, third: Int, fourth: Int): () => Int => () => first
+export const make = (first: Int, second: Int, third: Int, fourth: Int): () ~> Int => () => first
 `;
 
 Deno.test("a long signature with a thunk result prints the empty parameter list", () => {

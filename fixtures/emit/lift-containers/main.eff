@@ -11,8 +11,8 @@ const eff = (): Int ~> { sleep(1ms)
   1 }
 const mk = (): () ~> Int ~> { sleep(1ms)
   () => 1 }
-const pm = (): pure () => Int => () => 1
-const keep = (): pure () => Int => () => 1
+const pm = (): () => Int => () => 1
+const keep = (): () => Int => () => 1
 
 const stored: (() ~> Int)[] = [() => 1]
 export const moduleBinding = (): (() ~> Int)[] => stored
@@ -45,7 +45,7 @@ export const guarded = (): (() ~> Int)[] ~>
   try { const n = risky()
     [() => n] } catch { E(e) => [() => e.code] }
 export const fallback = (o: Option<(() ~> Int)[]>): (() ~> Int)[] => o ?? [() => 1]
-export const closureResult = (): pure () => (() ~> Int)[] => () => [() => 1]
+export const closureResult = (): () => (() ~> Int)[] => () => [() => 1]
 export const afterEffect = (): (() ~> Int)[] ~> { const n = eff()
   [keep(), () => n] }
 export const effectElement = (): (() ~> Int)[] ~> [mk(), pm()]

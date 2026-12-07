@@ -12,19 +12,19 @@ import { withTempDir } from "../scripts/lib.ts";
 const CLI = fromFileUrl(new URL("../src/cli/main.ts", import.meta.url));
 
 const PROGRAM = `type Int = int
-const make = (x: Int): pure () => Int => {
+const make = (x: Int): () => Int => {
   const y = x + 1
   () => y
 }
-const mk1 = (x: Int): pure (n: Int) => Int => {
+const mk1 = (x: Int): (n: Int) => Int => {
   const y = x + 1
   (n: Int) => y + n
 }
-const apply = (cb: () => Int): Int => cb()
-export const lifted = (x: Int): () => Int => make(x)
+const apply = (cb: () ~> Int): Int => cb()
+export const lifted = (x: Int): () ~> Int => make(x)
 export const applied = (x: Int): Int => apply(make(x))
 export const traversed = (x: Int, items: Int[]): Int[] => map(items, mk1(x), { concurrency: 1 })
-export const viaMatch = (o: Option<Int>): () => Int => match o {
+export const viaMatch = (o: Option<Int>): () ~> Int => match o {
   Some(n) => {
     const y = n + 1
     () => y

@@ -126,7 +126,7 @@ A value of a closed unit widens to `int`. Its arithmetic follows its own operato
 
 A function type that requires pure execution and empty failure and requirement sets.
 
-The form is `pure (value: T) => U`. Empty effect sets alone do not establish purity. An unmarked function type retains effect execution.
+The form is `(value: T) => U`. A `~>` arrow marks an effect function type, as in `(value: T) ~> U`. The `pure` modifier no longer exists. Empty effect sets alone do not establish purity.
 
 ### Companion module
 

@@ -548,7 +548,7 @@ type Cfg = { name: string, note?: string }
 error Boom = { code: int }
 error Bust = { reason: string }
 const limit = 10
-const twice: (x: Int) => Int = (x) => x + x
+const twice: (x: Int) ~> Int = (x) => x + x
 const area = (s: Shape): Num =>
   match s {
     { kind: "circle", ...c } => c.r * c.r,

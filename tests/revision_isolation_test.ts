@@ -204,7 +204,7 @@ Deno.test("retained definition kinds, sealing and predicates survive replacement
 
 Deno.test("retained function aliases keep original signature help", () => {
   const text =
-    "type N = int\ntype Handler = (value: N) => N\nexport const run = (handler: Handler): N => handler(1)\n";
+    "type N = int\ntype Handler = (value: N) ~> N\nexport const run = (handler: Handler): N => handler(1)\n";
   const program = Program(undefined);
   const first = update(program, { "effektive.json": "{}", "main.eff": text });
   const expected = fresh({ "main.eff": text });

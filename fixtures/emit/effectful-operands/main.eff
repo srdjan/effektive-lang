@@ -10,11 +10,11 @@ const chooseE = (): (e: E) ~> Bool ~> { sleep(1ms)
   (e: E) => false }
 const chooseN = (): (n: Int) ~> Bool ~> { sleep(1ms)
   (n: Int) => false }
-const pick = (): pure (e: E) => Bool ~> { sleep(1ms)
+const pick = (): (e: E) => Bool ~> { sleep(1ms)
   (e: E) => false }
 const mkS = (): RetrySchedule<E> ~> { sleep(1ms)
   retrySchedule((error: E, attempt: Int) => None) }
-const mkStep = (): pure (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
+const mkStep = (): (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
   (error: E, attempt: Int) => None }
 const failing = (): Int fails E ~> fail(E({ code: 1 }))
 
@@ -34,7 +34,7 @@ const mkL = (): Layer<Clock> ~> { sleep(1ms)
   layer(Clock, { now: () => 1 }) }
 const mkJ = (): Int with Clock.now ~> { sleep(1ms)
   Clock.now() }
-const stepOf = (n: Int): pure (error: E, attempt: Int) => Option<Duration> =>
+const stepOf = (n: Int): (error: E, attempt: Int) => Option<Duration> =>
   (error: E, attempt: Int) => None
 const stepNone = (error: E, attempt: Int): Option<Duration> => None
 

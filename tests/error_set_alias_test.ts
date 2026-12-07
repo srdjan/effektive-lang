@@ -75,7 +75,7 @@ export const pay = (): Text fails All => fail(Offline({}))
       "m.eff",
       "pay",
     ),
-    "pay(): Text fails Declined | NotFound | Offline",
+    "pay() ~> Text fails Declined | NotFound | Offline",
   );
 });
 
@@ -102,13 +102,13 @@ export const pay = (id: Text): Text fails PayFailure => fail(Declined({ id }))
   };
   assertEquals(
     contractOf(files, "pay.eff", "pay"),
-    "pay(id: Text): Text fails Declined | NotFound",
+    "pay(id: Text) ~> Text fails Declined | NotFound",
   );
 });
 
 Deno.test("an alias works in a function type and a service method", () => {
   assertEquals(
-    messages(`type Charge = (id: Text) => Text fails PayFailure
+    messages(`type Charge = (id: Text) ~> Text fails PayFailure
 service Bank {
   charge(id: Text): Text fails PayFailure
 }
@@ -144,7 +144,7 @@ Deno.test("hover over a function with an alias shows the expanded members", () =
       "m.eff",
       "pay",
     ),
-    "pay(id: Text): Text fails Declined | NotFound",
+    "pay(id: Text) ~> Text fails Declined | NotFound",
   );
 });
 

@@ -1284,10 +1284,10 @@ type Int = int
 type Text = string
 error Boom = { detail: Text }
 service Clock { tick(n: Int): Int fails Boom }
-type PureFn = pure () => Int
-type EffFn = () => Int fails Boom with Clock.tick
-type ParamPure = pure (n: Int) => Int
-type ParamEff = (n: Int) => Int fails Boom with Clock.tick
+type PureFn = () => Int
+type EffFn = () ~> Int fails Boom with Clock.tick
+type ParamPure = (n: Int) => Int
+type ParamEff = (n: Int) ~> Int fails Boom with Clock.tick
 
 const pureFn = (): Int => 7
 const effFn = (): Int fails Boom with Clock.tick => Clock.tick(10)
@@ -1301,7 +1301,7 @@ const nextFnEff = (_: EffFn): PureFn fails Boom with Clock.tick => {
   Clock.tick(88)
   pureFn
 }
-const getNextFn = (): (pure (f: EffFn) => PureFn) fails Boom with Clock.tick => {
+const getNextFn = (): ((f: EffFn) => PureFn) fails Boom with Clock.tick => {
   Clock.tick(77)
   (_) => pureFn
 }
@@ -1406,11 +1406,11 @@ Deno.test("B6.4: unannotated fold callback returning pureFn at EffFn passes stri
   const source = `
 type Int = int
 service Clock { tick(): Int }
-type PureFn = pure () => Int
-type EffFn = () => Int with Clock.tick
+type PureFn = () => Int
+type EffFn = () ~> Int with Clock.tick
 const pureFn = (): Int => 42
 const effFn = (): Int with Clock.tick => Clock.tick()
-const stepFn = (_acc: EffFn, _x: EffFn): pure () => Int => pureFn
+const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
 
 export const foldPure = (): EffFn => fold([effFn], effFn, (acc, _) => pureFn)
 export const foldEff = (): EffFn with Clock.tick =>
@@ -1457,15 +1457,15 @@ type Text = string
 service Log { log(msg: Text): void }
 const getXs = (): Int[] with Log.log => { Log.log("xs"); [10, 5] }
 const getInit = (): Int with Log.log => { Log.log("init"); 0 }
-const getStep = (): (pure (acc: Int, x: Int) => Int) with Log.log => {
+const getStep = (): ((acc: Int, x: Int) => Int) with Log.log => {
   Log.log("step")
   (acc, x) => acc + x
 }
-const makeThrowingStep = (): pure (acc: Int, x: Int) => Int => {
+const makeThrowingStep = (): (acc: Int, x: Int) => Int => {
   const _boom = div(1, 0)
   (acc, x) => acc + x
 }
-const makeOverflowStep = (): pure (acc: Int, x: Int) => Int => {
+const makeOverflowStep = (): (acc: Int, x: Int) => Int => {
   const _boom = 9007199254740991 + 1
   (acc, x) => acc + x
 }
@@ -1682,18 +1682,18 @@ Deno.test("emitted TypeScript for B6, B7, and B21 passes deno fmt --check", asyn
 type Text = string
 service Clock { tick(n: Int): Int }
 service Log { log(msg: Text): void }
-type PureFn = pure () => Int
-type EffFn = () => Int with Clock.tick
+type PureFn = () => Int
+type EffFn = () ~> Int with Clock.tick
 const pureFn = (): Int => 1
 const effFn = (): Int with Clock.tick => Clock.tick(0)
 const nextFn = (_: EffFn): PureFn => pureFn
 const nextFnEff = (_: EffFn): PureFn with Clock.tick => { Clock.tick(1); pureFn }
 const getInit = (): Int with Log.log => { Log.log("init"); 0 }
-const getStep = (): (pure (acc: Int, x: Int) => Int) with Log.log => {
+const getStep = (): ((acc: Int, x: Int) => Int) with Log.log => {
   Log.log("step")
   (acc, x) => acc + x
 }
-const makeStep = (): pure (acc: Int, x: Int) => Int => (acc, x) => acc + x
+const makeStep = (): (acc: Int, x: Int) => Int => (acc, x) => acc + x
 
 export const b6_1 = (): void => {
   const r = makeRef(effFn)
@@ -1752,17 +1752,17 @@ Deno.test("PRU4.1: shorthand { run } and { ...h, run } lift pure local functions
       "main.eff": `
 type Int = int
 service Clock { tick(n: Int): Int }
-type Handler = { run: () => Int with Clock.tick }
-type ParamHandler = { run: (n: Int) => Int with Clock.tick }
+type Handler = { run: () ~> Int with Clock.tick }
+type ParamHandler = { run: (n: Int) ~> Int with Clock.tick }
 
-export const fromShorthand = (run: pure () => Int): Handler => ({ run })
-export const fromExplicit = (run: pure () => Int): Handler => ({ run: run })
+export const fromShorthand = (run: () => Int): Handler => ({ run })
+export const fromExplicit = (run: () => Int): Handler => ({ run: run })
 export const fromLocal = (k: Int): Handler => {
   const run = (): Int => k + 1
   ({ run })
 }
-export const fromUpdate = (h: Handler, run: pure () => Int): Handler => ({ ...h, run })
-export const fromParam = (run: pure (n: Int) => Int): ParamHandler => ({ run })
+export const fromUpdate = (h: Handler, run: () => Int): Handler => ({ ...h, run })
+export const fromParam = (run: (n: Int) => Int): ParamHandler => ({ run })
 export const runAll = (): Int[] with Clock.tick => {
   const base: Handler = { run: () => Clock.tick(10) }
   const h1 = fromShorthand(() => 7)
@@ -2178,7 +2178,7 @@ export const catchLiteral = (): Tag with Gate.failer =>
   } catch {
     Boom(_) => "err"
   }
-export const catchPureFn = (): ((n: Int) => Int) with Gate.failer =>
+export const catchPureFn = (): ((n: Int) ~> Int) with Gate.failer =>
   try {
     Gate.failer()
     (n: Int) => n + 1

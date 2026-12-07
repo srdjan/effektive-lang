@@ -48,6 +48,22 @@ Deno.test("cli build writes the same TypeScript for a module with ~> and the sam
   assertReceipt(receipt);
 });
 
+Deno.test("cli check rejects an effectful callback for a parameter of a => function type", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "pure-callback-rejects-effect" },
+    async (project) => {
+      const step = await project.cli(["check", "."]);
+      assertEquals(step.exit, 1);
+      assertEquals(
+        step.stdout,
+        "m.eff:6:51: error type-mismatch/003: argument 1 has type (Id) ~> Id with Clock.now, but (Id) => Id is expected\n",
+      );
+      assertEquals(step.stderr, "1 module, 1 diagnostic\n");
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check accepts the order lifecycle application", async () => {
   const receipt = await runScenario(
     {

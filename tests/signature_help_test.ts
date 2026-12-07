@@ -99,7 +99,7 @@ Deno.test("signature help tolerates an incomplete argument list", () => {
 
 Deno.test("signature help does not treat a factory call as an alias", () => {
   const text = `type Int = int
-const make = (wrongName: Int): (value: Int) => Int => (value: Int): Int => value
+const make = (wrongName: Int): (value: Int) ~> Int => (value: Int): Int => value
 const topLevel = make(1)
 const use = (): Int => { const local = make(2); local(3) + topLevel(4) }
 const nested = (): Int => make(0)(1)

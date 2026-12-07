@@ -156,7 +156,7 @@ Deno.test("takeSink rejects invalid counts, erased leftovers, pipelines, and bor
       ["type-mismatch/010"],
     ],
     [
-      "service Jobs { open(): { read: () => Int, close: () => void } }\nconst bad = (s: Stream<Int>) => using (job = Jobs.open()) { runStream(transduceStream(s, sinkForEach((n: Int) => job.close())), takeSink(1)) } finally { job.close() }",
+      "service Jobs { open(): { read: () ~> Int, close: () ~> void } }\nconst bad = (s: Stream<Int>) => using (job = Jobs.open()) { runStream(transduceStream(s, sinkForEach((n: Int) => job.close())), takeSink(1)) } finally { job.close() }",
       ["type-mismatch/010"],
     ],
   ];
@@ -209,7 +209,7 @@ error OpenError = {}
 error ReadError = {}
 error CloseError = {}
 service Files {
-  open(): { read: () => Text fails ReadError, close: () => void fails CloseError } fails OpenError
+  open(): { read: () ~> Text fails ReadError, close: () ~> void fails CloseError } fails OpenError
 }
 const load = (): Text fails OpenError | ReadError | CloseError with Files.open =>
   using (file = Files.open()) { file.read() } finally { file.close() }
@@ -506,7 +506,7 @@ const bad = (): void fails Stop =>
 
 Deno.test("using rejects escaped operation records and fields", () => {
   const prefix =
-    `service Files { open(): { read: () => Text, close: () => void } }\n`;
+    `service Files { open(): { read: () ~> Text, close: () ~> void } }\n`;
   for (
     const use of [
       "file",
@@ -530,8 +530,8 @@ Deno.test("using rejects escaped operation records and fields", () => {
 
 Deno.test("using rejects operation records and results containing capabilities", () => {
   const programs = [
-    `service Files { open(): { bad: () => () => Text } }\nconst bad = () => using (file = Files.open()) { file.bad() } finally { file.bad() }\ntype Text = string`,
-    `service Files { open(): { read: () => Text, close: () => void } }\nconst bad = () => using (file = Files.open()) { () => file.read() } finally { file.close() }\ntype Text = string`,
+    `service Files { open(): { bad: () ~> () ~> Text } }\nconst bad = () => using (file = Files.open()) { file.bad() } finally { file.bad() }\ntype Text = string`,
+    `service Files { open(): { read: () ~> Text, close: () ~> void } }\nconst bad = () => using (file = Files.open()) { () => file.read() } finally { file.close() }\ntype Text = string`,
   ];
   for (const program of programs) {
     const project = checkText(program);
@@ -1068,7 +1068,7 @@ type Int = int
 
 Deno.test("a parameter of function type is effectful and makes map an effect", () => {
   const project = checkText(`
-const f = (xs: Int[], g: (x: Int) => Int): Int[] => map(xs, g)
+const f = (xs: Int[], g: (x: Int) ~> Int): Int[] => map(xs, g)
 type Int = int
 `);
   assertEquals(codes(project), []);
@@ -1449,11 +1449,11 @@ Deno.test("two errors with one short name print as module#Name in a fails list",
     "num.eff": "export type Int = int\n",
     "a.eff": `import { Int } from "./num.eff"
 export error E = { m: string }
-export const take = (j: () => Int fails E): Int => 0
+export const take = (j: () ~> Int fails E): Int => 0
 `,
     "b.eff": `import { Int } from "./num.eff"
 export error E = { m: string }
-export const make = (): () => Int fails E => () => 1
+export const make = (): () ~> Int fails E => () => 1
 `,
     "main.eff": `import { take } from "./a.eff"
 import { make } from "./b.eff"
@@ -1461,7 +1461,7 @@ const run = () => take(make())
 `,
   }, ["main.eff"]);
   assertEquals(messages(project), [
-    "type-mismatch/003 argument 1 has type () => Int fails b#E, but () => Int fails a#E is expected",
+    "type-mismatch/003 argument 1 has type () ~> Int fails b#E, but () ~> Int fails a#E is expected",
   ]);
 });
 
@@ -1469,13 +1469,13 @@ Deno.test("an array of a union or of a function prints its element in parenthese
   const project = checkText(`type A = int
 type B = string
 const take = (xs: (A | B)[]): A => 0
-const pick = (fs: (() => A)[]): A => 0
+const pick = (fs: (() ~> A)[]): A => 0
 const run = () => take(1)
 const go = () => pick(1)
 `);
   assertEquals(messages(project), [
     "type-mismatch/003 argument 1 has type int, but (A | B)[] is expected",
-    "type-mismatch/003 argument 1 has type int, but (() => A)[] is expected",
+    "type-mismatch/003 argument 1 has type int, but (() ~> A)[] is expected",
   ]);
 });
 
@@ -1751,9 +1751,9 @@ Deno.test("an invariant position and a function parameter follow identity", () =
 const ref = (r: Ref<Account>): Ref<Fields> => r
 const refBack = (r: Ref<Fields>): Ref<Account> => r
 const refShape = (r: Ref<Account>): Ref<{ id: UserId, name: Text }> => r
-const accepts = (f: (a: { id: UserId, name: Text }) => Text): (a: Account) => Text => f
-const rejects = (f: (a: Fields) => Text): (a: Account) => Text => f
-const returns = (f: (a: Text) => Account): (a: Text) => Fields => f
+const accepts = (f: (a: { id: UserId, name: Text }) ~> Text): (a: Account) ~> Text => f
+const rejects = (f: (a: Fields) ~> Text): (a: Account) ~> Text => f
+const returns = (f: (a: Text) ~> Account): (a: Text) ~> Fields => f
 `);
   assertEquals(codes(project), Array(4).fill("type-mismatch/003"));
 });
@@ -1821,7 +1821,7 @@ type Int = int
 
 Deno.test("a function-typed parameter can be called and makes the caller effectful", () => {
   const project = checkText(`
-const apply = (f: (n: Int) => Int, x: Int): Int => f(x)
+const apply = (f: (n: Int) ~> Int, x: Int): Int => f(x)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1830,7 +1830,7 @@ type Int = int
 
 Deno.test("an inline arrow gets parameter types from the expected function type", () => {
   const project = checkText(`
-const apply = (f: (n: Int) => Int, x: Int): Int => f(x)
+const apply = (f: (n: Int) ~> Int, x: Int): Int => f(x)
 const a = (): Int => apply((n) => n + 1, 1)
 const b = (): Int => apply((n) => "x", 1)
 type Int = int
@@ -2315,7 +2315,7 @@ type Int = int
 Deno.test("creating a closure is pure and invoking it carries the effects", () => {
   const project = checkText(`
 service S { a(): Int }
-const f = (): () => Int =>
+const f = (): () ~> Int =>
   () => S.a()
 type Int = int
 `);
@@ -2443,8 +2443,8 @@ type Int = int
 
 Deno.test("a binding annotation with a function type supplies the signature and the mode", () => {
   const project = checkText(`
-const inc: (n: Int) => Int = (n) => n + 1
-const bad: (n: Int) => Int = (n) => "x"
+const inc: (n: Int) ~> Int = (n) => n + 1
+const bad: (n: Int) ~> Int = (n) => "x"
 const use = (xs: Int[]): Int[] => xs |> map(inc)
 type Int = int
 `);

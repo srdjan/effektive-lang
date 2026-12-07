@@ -39,9 +39,9 @@ const makeJob = (): Int with Clock.now => { sleep(1ms)
 
 const SCHEDULE = `error E = { code: Int }
 const stepNone = (error: E, attempt: Int): Option<Duration> => None
-const makeStep = (n: Int): pure (error: E, attempt: Int) => Option<Duration> =>
+const makeStep = (n: Int): (error: E, attempt: Int) => Option<Duration> =>
   (error: E, attempt: Int) => None
-const makeStepE = (): pure (error: E, attempt: Int) => Option<Duration> => { sleep(1ms)
+const makeStepE = (): (error: E, attempt: Int) => Option<Duration> => { sleep(1ms)
   (error: E, attempt: Int) => None }
 `;
 

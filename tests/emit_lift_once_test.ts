@@ -7,7 +7,7 @@ import { emitFiles } from "./helpers.ts";
 
 const HEAD = `type Int = int
 const one = (): Int => 1
-const make = (x: Int): pure () => Int => {
+const make = (x: Int): () => Int => {
   const y = x + 1
   () => y
 }
@@ -23,7 +23,7 @@ function emit(text: string): string {
 
 Deno.test("a computed pure callback in a function result is bound once", () => {
   const output = emit(
-    HEAD + `export const main = (x: Int): () => Int => make(x)\n`,
+    HEAD + `export const main = (x: Int): () ~> Int => make(x)\n`,
   );
   assertStringIncludes(
     output,
@@ -35,7 +35,7 @@ Deno.test("a computed pure callback in a function result is bound once", () => {
 Deno.test("a computed pure callback passed to an effect callback parameter is bound once", () => {
   const output = emit(
     HEAD +
-      `const apply = (cb: () => Int): Int => cb()
+      `const apply = (cb: () ~> Int): Int => cb()
 export const main = (x: Int): Int => apply(make(x))\n`,
   );
   assertStringIncludes(
@@ -46,7 +46,7 @@ export const main = (x: Int): Int => apply(make(x))\n`,
 
 Deno.test("a named pure function in a function result is not bound", () => {
   const output = emit(
-    HEAD + `export const main = (): () => Int => one\n`,
+    HEAD + `export const main = (): () ~> Int => one\n`,
   );
   assertStringIncludes(
     output,
@@ -57,8 +57,8 @@ Deno.test("a named pure function in a function result is not bound", () => {
 Deno.test("a field read of a pure function in a function result is not bound", () => {
   const output = emit(
     HEAD +
-      `type R = { f: pure () => Int }
-export const main = (r: R): () => Int => r.f\n`,
+      `type R = { f: () => Int }
+export const main = (r: R): () ~> Int => r.f\n`,
   );
   assertStringIncludes(
     output,
@@ -70,7 +70,7 @@ Deno.test("named pure functions in the branches of a pure if are wrapped, not bo
   const output = emit(
     HEAD +
       `const two = (): Int => 2
-export const main = (x: Int): () => Int => if (x + 1 > 0) { one } else { two }\n`,
+export const main = (x: Int): () ~> Int => if (x + 1 > 0) { one } else { two }\n`,
   );
   assertStringIncludes(
     output,

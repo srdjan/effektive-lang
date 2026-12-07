@@ -742,7 +742,7 @@
     "events": [
       {
         "kind": "stdout",
-        "text": "execution-mode-pure-type-rows.eff:5:12: error execution-mode/005: a pure function type cannot declare failures or requirements\n"
+        "text": "execution-mode-pure-type-rows.eff:5:12: error execution-mode/005: a `=>` function type is pure and cannot declare failures or requirements; write `~>`\n"
       },
       {
         "kind": "stderr",
@@ -1931,7 +1931,7 @@
     "events": [
       {
         "kind": "stdout",
-        "text": "type-mismatch-layer-method-shape.eff:12:11: error type-mismatch/003: the field `save` has type pure (Int, Text) => Int, but (Int, Text) => Text is expected\n"
+        "text": "type-mismatch-layer-method-shape.eff:12:11: error type-mismatch/003: the field `save` has type (Int, Text) => Int, but (Int, Text) ~> Text is expected\n"
       },
       {
         "kind": "stdout",

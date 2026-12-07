@@ -230,7 +230,7 @@ Deno.test("an exported function infers its fails clause and closes its with clau
 
 Deno.test("a binding type annotation keeps the contract closed", () => {
   const project = check(`
-const read: (n: Int) => Int = (n) => Clock.now()
+const read: (n: Int) ~> Int = (n) => Clock.now()
 `);
   assertEquals(codes(project), [
     "failure-contract/001",

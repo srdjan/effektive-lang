@@ -114,7 +114,7 @@
         "result": {
           "contents": {
             "kind": "markdown",
-            "value": "```effektive\n(UserId) => Name fails StoreUnavailable with Users.find\n```"
+            "value": "```effektive\n(UserId) ~> Name fails StoreUnavailable with Users.find\n```"
           },
           "range": {
             "start": {

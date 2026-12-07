@@ -67,8 +67,9 @@ function functionContract(
   const parameters = signature.parameters.map((p) =>
     `${p.name}: ${showType(table, p.type.ref)}`
   ).join(", ");
+  const arrow = fn.mode === "pure" ? "=>" : "~>";
   return cleanErrors(
-    `${signature.name}(${parameters}): ${showType(table, fn.result)}${
+    `${signature.name}(${parameters}) ${arrow} ${showType(table, fn.result)}${
       effectText(fn.failures, fn.requirements)
     }`,
   );

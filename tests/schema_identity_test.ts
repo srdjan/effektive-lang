@@ -91,7 +91,7 @@ const integer: Schema<Int> = schema()
     ["type Loop = Loop", "declaration/007"],
     ["type Loop = { next: Loop }", "declaration/007"],
     ["type A = { children: B[] }\ntype B = A", "declaration/007"],
-    ["type Fn = () => Int\ntype Invalid = Schema<Fn>", "type-mismatch/010"],
+    ["type Fn = () ~> Int\ntype Invalid = Schema<Fn>", "type-mismatch/010"],
     [
       "const bad = schemaTransform(integer, integer, (n: Int): Option<Flag> => Some(true), (n: Int): Option<Int> => Some(n))",
       "type-mismatch/003",
@@ -121,7 +121,7 @@ const integer: Schema<Int> = schema()
     );
   }
   const deferred = checked(
-    `type Fn = () => int\ntype Tree = { callback: Fn, children: Tree[] }`,
+    `type Fn = () ~> int\ntype Tree = { callback: Fn, children: Tree[] }`,
   );
   assert(
     deferred.diagnostics.some((diagnostic) =>

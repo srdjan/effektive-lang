@@ -205,7 +205,7 @@ service Logger { log(n: Int): void }
 service S {
   a(): Int${MARK} fails${MARK} Err
 }
-type Callback = () => Int${callback}
+type Callback = () ~> Int${callback}
 export const f = (): Int${clauses(true)}${MARK} => {
   Logger.log(1)
   1
@@ -998,7 +998,7 @@ for (const seed of SEEDS) {
       const hasOutcome = pick(random, 3) !== 0;
       const module = `type Int = int
 service Logger { log(): void }
-service Jobs { open(): { read: () => Int, close: () => void } }
+service Jobs { open(): { read: () ~> Int, close: () ~> void } }
 const f = (${parameter}: Int): Int with Jobs.open | Logger.log => using (${resource} = Jobs.open()) { const ${local} = 2; ${local} } finally${
         hasOutcome ? ` (${outcome})` : ""
       } { const ${finalLocal} = 3; Logger.log() }

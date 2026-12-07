@@ -191,7 +191,7 @@
       "result": {
         "contents": {
           "kind": "markdown",
-          "value": "```effektive\nanswer(): Text\n```\n\n```typescript\n(): Text\n```"
+          "value": "```effektive\nanswer() => Text\n```\n\n```typescript\n(): Text\n```"
         },
         "range": {
           "end": {

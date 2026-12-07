@@ -625,7 +625,7 @@ function borrowProgram(links: number, borrow: boolean): string {
     (_, index) => `type F${index + 1} = F${index}`,
   ).join("\n");
   return `import { Handle, Files, Text } from "host:files"
-type F0 = (${qualifier}handle: Handle) => Text with Files.read
+type F0 = (${qualifier}handle: Handle) ~> Text with Files.read
 ${chain}
 const impl = (${qualifier}handle: Handle): Text with Files.read =>
   Files.read(handle)

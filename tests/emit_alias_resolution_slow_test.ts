@@ -7,7 +7,7 @@ Deno.test("pure functions lift through alias chains up to the accepted depth", a
   const depths = [63, 64, 70, 125];
   const source = [
     "type Int = int",
-    "type A0 = (n: Int) => Int",
+    "type A0 = (n: Int) ~> Int",
     ...Array.from({ length: 125 }, (_, i) => `type A${i + 1} = A${i}`),
     "const plain = (n: Int): Int => n",
     ...depths.map((depth) => `export const lifted${depth}: A${depth} = plain`),

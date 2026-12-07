@@ -507,7 +507,7 @@ const LATER_ROWS: readonly (readonly [
     "one: () => 1",
     "one: () => Cfg.limit()",
     [
-      "type-mismatch/003 the field `one` has type () => Int with Cfg.limit, but () => Int is expected",
+      "type-mismatch/003 the field `one` has type () ~> Int with Cfg.limit, but () => Int is expected",
     ],
   ],
   [
@@ -515,7 +515,7 @@ const LATER_ROWS: readonly (readonly [
     "one: () => 1, two: () => 2",
     "one: () => 1, two: () => Cfg.limit()",
     [
-      "type-mismatch/003 the field `two` has type () => Int with Cfg.limit, but () => Int is expected",
+      "type-mismatch/003 the field `two` has type () ~> Int with Cfg.limit, but () => Int is expected",
     ],
   ],
   [

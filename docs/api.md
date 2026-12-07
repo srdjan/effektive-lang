@@ -586,7 +586,9 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
 - Hover. The text has the source contract of the node. On the name of a function
   or constant, it also has the backend type, which is the TypeScript signature
   that the emitter prints. When the module has errors, the backend line says
-  that it is not available.
+  that it is not available. On a function name, the contract reads
+  `name(params) => Result` for a pure function and
+  `name(params) ~> Result fails ... with ...` for an effect function.
 - Definition. The server resolves types, errors, services, values, providers,
   service methods, and local bindings. It also finds declarations in `.effi`
   files. A builtin, a builtin type, and a field have no definition.

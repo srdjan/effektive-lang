@@ -293,7 +293,7 @@ const TEMPLATES: readonly Template[] = [
   ],
   // A function type alias and a function that returns a closure.
   ({ n, rng }) => [
-    `export type Op${n} = (n: int) => int`,
+    `export type Op${n} = (n: int) ~> int`,
     `export const adder${n} = (by: Int): Op${n} => (x) => x + by + ${
       pick(rng, 1, 9)
     }`,

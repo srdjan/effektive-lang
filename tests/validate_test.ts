@@ -268,7 +268,7 @@ type Int = int
 Deno.test("with-resource validation rejects scoped escape and channel mutation", () => {
   const lowered = lowerText(`
 error Stop = {}
-service Files { open(): { read: () => Text fails Stop, close: () => void } }
+service Files { open(): { read: () ~> Text fails Stop, close: () ~> void } }
 const load = (): Text fails Stop with Files.open =>
   using (file = Files.open()) { file.read() } finally { file.close() }
 type Text = string
@@ -658,7 +658,7 @@ type Int = int
     "effektive.json": "{}",
     "m.eff": `
 error Stop = {}
-service Files { open(): { read: () => Text fails Stop, close: () => void } }
+service Files { open(): { read: () ~> Text fails Stop, close: () ~> void } }
 export const load = (): Text fails Stop with Files.open =>
   using (file = Files.open()) { file.read() } finally { file.close() }
 type Text = string
@@ -2095,7 +2095,7 @@ Deno.test("data: a name pattern needs a subject of data and error types and a me
 Deno.test("data: a data or error field cannot hold a function or deferred type", () => {
   const lowered = lowerText(`
 type Count = int
-type Step = (n: Count) => Count
+type Step = (n: Count) ~> Count
 type Box = { count: Count }
 error Failed = { count: Count }
 type Boxed = Box | Failed
@@ -2346,7 +2346,7 @@ Deno.test("show prints a Schema make input after the requirement sets", () => {
 
 Deno.test("IR v4 scoped callbacks validate runtime shape, parameter arity and types", () => {
   const { ir, sources } = lowerText(`type Int = int
-service Jobs { open(): { read: () => Int, close: () => void } }
+service Jobs { open(): { read: () ~> Int, close: () ~> void } }
 const run = (): Int with Jobs.open => using (job = Jobs.open()) { job.read() } finally { job.close() }
 `);
   const index = decl(ir, "run");
@@ -2708,11 +2708,11 @@ service Clock {
   tick(n: Int): Int
 }
 
-type EffFn = () => Int with Clock.tick
+type EffFn = () ~> Int with Clock.tick
 
 const pureFn = (): Int => 1
 const effFn = (): Int with Clock.tick => Clock.tick(0)
-const stepFn = (_acc: EffFn, _x: EffFn): pure () => Int => pureFn
+const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
 
 export const foldUnann = (): EffFn =>
   fold([effFn], effFn, (acc, _) => pureFn)
@@ -2728,8 +2728,8 @@ export const foldNamed = (): EffFn =>
 
 Deno.test("B6.4 validator: forged fold callback with incompatible return type is still rejected", () => {
   const source = `type Int = int
-type PureFn = pure () => Int
-type EffFn = () => Int
+type PureFn = () => Int
+type EffFn = () ~> Int
 const pureFn: PureFn = () => 1
 const effFn: EffFn = () => 1
 export const f = (): EffFn => fold([effFn], effFn, (acc, _) => pureFn)

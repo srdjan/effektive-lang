@@ -974,7 +974,7 @@ function drawFold(random: Random, index: number): Fold {
     step = `getStep${index}()`;
     trace.push(`step${index}`);
     definitions +=
-      `const getStep${index} = (): (pure (acc: Int, x: Int) => Int) with Log.log => {
+      `const getStep${index} = (): ((acc: Int, x: Int) => Int) with Log.log => {
   Log.log("step${index}")
   (acc, x) => acc + x * ${weight}
 }\n`;
@@ -1064,24 +1064,24 @@ type Slot = {
 
 const FACTORY_HEAD = `type Int = int
 type Probe = { n: Int }
-const make = (p: Probe): pure () => Int => {
+const make = (p: Probe): () => Int => {
   const y = p.n + 1
   () => y
 }
-const mk1 = (p: Probe): pure (k: Int) => Int => {
+const mk1 = (p: Probe): (k: Int) => Int => {
   const y = p.n + 1
   (k: Int) => y + k
 }
-const apply2 = (cb: () => Int): Int => cb() + cb()
-const apply3 = (cb: () => Int): Int => cb() + cb() + cb()
-type Holder = { f: () => Int }
+const apply2 = (cb: () ~> Int): Int => cb() + cb()
+const apply3 = (cb: () ~> Int): Int => cb() + cb() + cb()
+type Holder = { f: () ~> Int }
 `;
 
 const SLOTS: readonly Slot[] = [
   {
     form: "result",
     definition: (name) =>
-      `export const ${name} = (p: Probe): () => Int => make(p)\n`,
+      `export const ${name} = (p: Probe): () ~> Int => make(p)\n`,
     run: (name, calls) =>
       `const cb = M.${name}(probe); const values: unknown[] = []; for (let i = 0; i < ${calls}; i++) values.push(await Effect.runPromise(cb()));`,
     value: (base, calls) => Array.from({ length: calls }, () => base + 1),
@@ -1107,7 +1107,7 @@ const SLOTS: readonly Slot[] = [
     form: "binding",
     definition: (name) =>
       `export const ${name} = (p: Probe): Int => {
-  const cb: () => Int = make(p)
+  const cb: () ~> Int = make(p)
   cb() + cb()
 }\n`,
     run: (name) => `const values = await Effect.runPromise(M.${name}(probe));`,
@@ -1116,7 +1116,7 @@ const SLOTS: readonly Slot[] = [
   {
     form: "branch",
     definition: (name) =>
-      `export const ${name} = (p: Probe, b: Int): () => Int => if (b > 0) { make(p) } else { make(p) }\n`,
+      `export const ${name} = (p: Probe, b: Int): () ~> Int => if (b > 0) { make(p) } else { make(p) }\n`,
     run: (name, calls) =>
       `const cb = M.${name}(probe, 1); const values: unknown[] = []; for (let i = 0; i < ${calls}; i++) values.push(await Effect.runPromise(cb()));`,
     value: (base, calls) => Array.from({ length: calls }, () => base + 1),

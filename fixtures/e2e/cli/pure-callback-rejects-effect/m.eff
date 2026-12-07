@@ -1,0 +1,6 @@
+export type Id = string
+service Clock { now(): Id }
+const stamp = (): Id with Clock.now ~> Clock.now()
+const apply = (callback: (x: Id) => Id): Id => callback("a")
+const pass = (x: Id): Id with Clock.now ~> stamp()
+export const bad = (): Id with Clock.now ~> apply(pass)

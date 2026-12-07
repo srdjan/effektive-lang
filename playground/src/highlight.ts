@@ -17,7 +17,6 @@ import {
   lex,
   OPERATOR_KINDS,
   PRELUDE_NAMES,
-  reverseIndices,
   TokenKind,
   tokenKind,
   TriviaKind,
@@ -45,27 +44,6 @@ type HighlightText = string;
 function isCapitalized(word: string): boolean {
   const first = word.charCodeAt(0);
   return first >= 0x41 && first <= 0x5a;
-}
-
-function functionTypeOpeners(
-  kinds: ArrayLike<number>,
-  count: number,
-): ReadonlySet<number> {
-  let openers = emptySet<number>();
-  const closes: boolean[] = [];
-  let next: TokenKind | undefined = TokenKind.Eof;
-  for (const i of reverseIndices(count)) {
-    const kind = tokenKind(kinds[i]);
-    if (kind === TokenKind.RParen) {
-      closes[closes.length] = next === TokenKind.Arrow;
-    } else if (kind === TokenKind.LParen) {
-      const close = closes[closes.length - 1];
-      if (close !== undefined) closes.length = closes.length - 1;
-      if (close) openers = openers.add(i);
-    }
-    if (kind !== TokenKind.Newline) next = kind;
-  }
-  return openers;
 }
 
 /** Token indexes of complete service headers in the leading header region. */
@@ -225,7 +203,6 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
   // words `where` and `using`, the modifiers, `imports`, and `from` have their
   // own rules below.
   const clause = contextualWordsOf(["clause"]);
-  const pureTypeOpeners = functionTypeOpeners(lexed.kinds, lexed.count);
   const serviceImports = serviceImportOpeners(
     text,
     lexed.kinds,
@@ -301,17 +278,7 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
         word === "where" &&
         isWhereFunctionSuffix(text.slice(lexed.ends[i]))
       ) result = "keyword";
-      else if (word === "pure") {
-        let open = lexed.count;
-        for (const offset of indices(lexed.count - i - 1)) {
-          const candidate = i + offset + 1;
-          if (tokenKind(lexed.kinds[candidate]) !== TokenKind.Newline) {
-            open = candidate;
-            break;
-          }
-        }
-        if (pureTypeOpeners.has(open)) result = "keyword";
-      } else if (
+      else if (
         declaration.has(word) &&
         (startsDeclaration || (word === "type" && afterTypeModifier))
       ) {

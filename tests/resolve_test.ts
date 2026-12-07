@@ -689,7 +689,7 @@ Deno.test("B20: finally and using share binder scopes appropriately", () => {
     checkModule(source).diagnostics.map((d) => d.code);
   const header = `type Int = int
 service Logger { log(): void }
-service Jobs { open(): { read: () => Int, close: () => void } }
+service Jobs { open(): { read: () ~> Int, close: () ~> void } }
 `;
 
   assertEquals(

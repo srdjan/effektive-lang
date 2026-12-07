@@ -7,7 +7,7 @@ import { compileAndRun } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
 export service Files {
-  open(): { wait: () => Int, close: () => void }
+  open(): { wait: () ~> Int, close: () ~> void }
   mark(): Int
 }
 export const fast = (): Int fails TimeoutError => timeout(7, 1s)

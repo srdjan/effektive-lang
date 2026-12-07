@@ -46,7 +46,7 @@ Deno.test("the server answers hover, definition, and save, and exits 0", async (
     assert(isRecord(hover) && isRecord(hover.contents));
     assertStringIncludes(
       String(hover.contents.value),
-      "main(): Name fails StoreUnavailable",
+      "main() ~> Name fails StoreUnavailable",
     );
     // Definition of the call of `displayName`: it lands in `users.eff`.
     const call = positionOf('displayName("u1")', 2);

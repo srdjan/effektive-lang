@@ -56,7 +56,7 @@ Deno.test("the editor sees the type of a name on hover", async () => {
         });
         assertEquals(
           (hover as { contents: { value: string } }).contents.value,
-          "```effektive\nanswer(): Int\n```\n\n```typescript\n(): Int\n```",
+          "```effektive\nanswer() => Int\n```\n\n```typescript\n(): Int\n```",
         );
       }),
   );
@@ -111,7 +111,7 @@ Deno.test("the editor sees the new type on hover after a fix of an error", async
         });
         assertEquals(
           (hover as { contents: { value: string } }).contents.value,
-          "```effektive\nanswer(): Text\n```\n\n```typescript\n(): Text\n```",
+          "```effektive\nanswer() => Text\n```\n\n```typescript\n(): Text\n```",
         );
       }),
   );
@@ -150,6 +150,18 @@ Deno.test("the editor marks a reference to an effectful function and leaves a pu
           "17:7 markPaid function readonly",
           "17:16 order parameter readonly",
         ]);
+        const hoverValue = async (line: number, character: number) =>
+          ((await editor.hover("main.eff", { line, character })) as {
+            contents: { value: string };
+          }).contents.value;
+        assertEquals(
+          (await hoverValue(6, 8)).split("\n")[1],
+          "markPaid(order: Order) => Order",
+        );
+        assertEquals(
+          (await hoverValue(9, 8)).split("\n")[1],
+          "saveOrder(order: Order) ~> Order with Orders.save",
+        );
       }),
   );
   assertReceipt(receipt);

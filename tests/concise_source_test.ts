@@ -61,7 +61,7 @@ export function equivalent(short: string, explicit: string) {
 Deno.test("bare lambdas preserve contextual checking, nesting, shadowing, and pipeline lowering", () => {
   const text = `type Int = int
 const values: Int[] = [1, 2]
-const nested: pure (x: Int) => pure (y: Int) => Int = x => y => x + y
+const nested: (x: Int) => (y: Int) => Int = x => y => x + y
 export const run = (): Int[] => values |> filter(value => value > 1) |> map(value => { const inner = map(values, value => value + 1); value + 1 })
 `;
   equivalent(text, text.replaceAll(/\b(x|y|value) =>/g, "($1) =>"));
@@ -279,7 +279,7 @@ Deno.test("record destructuring rejects unsupported shapes, duplicates and scope
   );
   const escaped = checked(
     `type Int = int
-service Files { open(): { read: () => Int, close: () => void } }
+service Files { open(): { read: () ~> Int, close: () ~> void } }
 const read = () => using (file = Files.open()) { const { read } = file; read() } finally { file.close() }
 `,
     false,
@@ -332,7 +332,7 @@ Deno.test("destructured names support shorthand rename expansion, field completi
 
 Deno.test("resource expressions preserve empty-channel execution, and accept acquisition blocks", () => {
   const prefix =
-    `type Int = int\nservice Jobs { open(): { read: () => Int, close: () => void } }\n`;
+    `type Int = int\nservice Jobs { open(): { read: () ~> Int, close: () ~> void } }\n`;
   const revision = checked(
     prefix +
       "export const run = (): Int with Jobs.open => using (job = { const temporary = 1; Jobs.open() }) { job.read() } finally { job.close() }",
@@ -355,7 +355,7 @@ Deno.test("resource expressions preserve empty-channel execution, and accept acq
 
 Deno.test("resource expressions retain scopes, data-only results, finalizer contracts and nested capture rejection", () => {
   const prefix =
-    "type Int = int\nservice Jobs { open(): { read: () => Int, close: () => void } }\n";
+    "type Int = int\nservice Jobs { open(): { read: () ~> Int, close: () ~> void } }\n";
   const NOT_DIRECT =
     "a scoped operation record may only be used as the direct receiver of an operation call";
   const NOT_RECORD =
@@ -420,7 +420,7 @@ Deno.test("resource expressions retain scopes, data-only results, finalizer cont
 
 Deno.test("resource expressions share one source identity across two scopes and distinct IR parameters", () => {
   const text =
-    "type Int = int\nservice Jobs { open(): { read: () => Int, close: () => void } }\nexport const run = (): Int with Jobs.open => using (job = Jobs.open()) { job.read() } finally { job.close() }";
+    "type Int = int\nservice Jobs { open(): { read: () ~> Int, close: () ~> void } }\nexport const run = (): Int with Jobs.open => using (job = Jobs.open()) { job.read() } finally { job.close() }";
   const revision = checked(text);
   const binding = text.indexOf("job =");
   assertEquals(referencesAt(revision, "m.eff", binding, undefined).length, 3);

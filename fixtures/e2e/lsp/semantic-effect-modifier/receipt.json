@@ -439,12 +439,90 @@
       "id": 3,
       "jsonrpc": "2.0",
       "kind": "lsp",
+      "method": "textDocument/hover",
+      "params": {
+        "position": {
+          "character": 8,
+          "line": 6
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/hover",
+      "direction": "receive",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "contents": {
+          "kind": "markdown",
+          "value": "```effektive\nmarkPaid(order: Order) => Order\n```\n\n```typescript\n(order: Order): Order\n```"
+        },
+        "range": {
+          "end": {
+            "character": 14,
+            "line": 6
+          },
+          "start": {
+            "character": 6,
+            "line": 6
+          }
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/hover",
+      "params": {
+        "position": {
+          "character": 8,
+          "line": 9
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/hover",
+      "direction": "receive",
+      "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "contents": {
+          "kind": "markdown",
+          "value": "```effektive\nsaveOrder(order: Order) ~> Order with Orders.save\n```\n\n```typescript\n(order: Order): Effect.Effect<Order, never, Orders>\n```"
+        },
+        "range": {
+          "end": {
+            "character": 15,
+            "line": 9
+          },
+          "start": {
+            "character": 6,
+            "line": 9
+          }
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
       "method": "shutdown"
     },
     {
       "answers": "shutdown",
       "direction": "receive",
-      "id": 3,
+      "id": 5,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "result": null

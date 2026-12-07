@@ -38,16 +38,16 @@ const tickOnce = (jobRuns: Ref<Int>): Int => {
   updateRef(jobRuns, (n) => n + 1)
   getRef(jobRuns)
 }
-const whileSmall = (optRuns: Ref<Int>): pure (n: Int) => Bool => {
+const whileSmall = (optRuns: Ref<Int>): (n: Int) => Bool => {
   updateRef(optRuns, (n) => n + 1)
   (n: Int) => n < 3
 }
 
-const makeStep = (stepRuns: Ref<Int>): pure (error: E, attempt: Int) => Option<Duration> => {
+const makeStep = (stepRuns: Ref<Int>): (error: E, attempt: Int) => Option<Duration> => {
   updateRef(stepRuns, (n) => n + 1)
   (error: E, attempt: Int) => if (attempt <= 2) { Some(0ms) } else { None }
 }
-const stepUpTo = (limit: Int): pure (error: E, attempt: Int) => Option<Duration> =>
+const stepUpTo = (limit: Int): (error: E, attempt: Int) => Option<Duration> =>
   (error: E, attempt: Int) => if (attempt <= limit) { Some(0ms) } else { None }
 
 export const retryDirect = (): Int fails E => {

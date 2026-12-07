@@ -414,7 +414,7 @@ Deno.test("census: each contract diagnostic of the error fixtures has a location
 Deno.test("B19: contractOrigins blames the call rather than an uninvoked callback closure", () => {
   const source = `type Int = int
 error E = {}
-const f = (cb: () => Int fails E): Int fails E => fail(E({}))
+const f = (cb: () ~> Int fails E): Int fails E => fail(E({}))
 export const g = (): Int fails never => f(() => fail(E({})))
 `;
   const result = checkProject(

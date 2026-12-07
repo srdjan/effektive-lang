@@ -172,7 +172,7 @@ Deno.test("the grammar does not highlight nominal", () => {
   assertEquals(found("const f = (nominal: Int): Int => nominal"), undefined);
 });
 
-Deno.test("the grammar highlights sealed, opaque, borrow, and pure only as modifiers", () => {
+Deno.test("the grammar highlights sealed, opaque, and borrow only as modifiers", () => {
   const matchers = collectMatches(
     readJson("syntaxes/effektive.tmLanguage.json"),
   ).map((match) => new RegExp(match));
@@ -191,9 +191,7 @@ Deno.test("the grammar highlights sealed, opaque, borrow, and pure only as modif
   assertEquals(found("(borrow handle: Handle): Text", "borrow"), "borrow");
   assertEquals(found("(borrow: Int): Int => borrow", "borrow"), undefined);
   assertEquals(found("const borrow = 1", "borrow"), undefined);
-  assertEquals(found("pure (value: Int) => Int", "pure"), "pure");
-  assertEquals(found("pure (\n  value: Int,\n) => Int", "pure"), "pure");
-  assertEquals(found("type Fn = pure (", "pure"), "pure");
+  assertEquals(found("type Fn = pure (", "pure"), undefined);
   assertEquals(found("const pure = 1", "pure"), undefined);
   assertEquals(found("const n = pure(1)", "pure"), undefined);
   assertEquals(found("  readonly find(id: Int): Int", "readonly"), "readonly");
@@ -966,23 +964,8 @@ Deno.test("tmLanguage highlights from only before a quoted module path", () => {
   assertEquals(grammarHits("from", "from"), []);
 });
 
-Deno.test("tmLanguage highlights single-line, nested, and multi-line pure types", () => {
-  const nested = "type F = pure (cb: pure (x: Int) => Int) => Int";
-  assertEquals(grammarHits(nested, "pure"), [
-    nested.indexOf("pure"),
-    nested.lastIndexOf("pure"),
-  ]);
-  assertEquals(grammarHits("type F = pure (", "pure"), [9]);
-  assertEquals(grammarHits("type F = pure (a: Int,", "pure"), [9]);
-  assertEquals(
-    grammarHits("type F = pure (\n  a: Int,\n  b: Int,\n) => Int", "pure"),
-    [9],
-  );
+Deno.test("tmLanguage treats pure as an ordinary name", () => {
+  assertEquals(grammarHits("type F = pure (a: Int) => Int", "pure"), []);
   assertEquals(grammarHits("const pure = 1", "pure"), []);
   assertEquals(grammarHits("const n = pure(1)", "pure"), []);
-  assertEquals(grammarHits("const n = pure(f(x))", "pure"), []);
-  assertEquals(
-    grammarHits("const n = pure(1) + ((x: Int) => x)(1)", "pure"),
-    [],
-  );
 });

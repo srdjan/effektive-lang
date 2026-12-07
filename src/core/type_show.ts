@@ -153,8 +153,8 @@ function print(table: TypeReader, names: Names, ref: TypeRef): string {
   if (node.kind === "function") {
     const parameters = node.parameters.map((p) => print(table, names, p))
       .join(", ");
-    const execution = node.execution === "pure" ? "pure " : "";
-    return `${execution}(${parameters}) => ${print(table, names, node.result)}${
+    const arrow = node.execution === "pure" ? "=>" : "~>";
+    return `(${parameters}) ${arrow} ${print(table, names, node.result)}${
       effectSuffix(
         listText(names, node.failures),
         listText(names, node.requirements),

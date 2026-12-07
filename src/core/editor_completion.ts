@@ -427,9 +427,6 @@ function addContextNames(
         values = values.set(name, make(name, "type"));
       }
     }
-    if (!values.has("pure")) {
-      values = values.set("pure", make("pure", "keyword"));
-    }
   } else if (context === "fails") {
     for (const name of EFFECT_ERROR_IDS.keys()) {
       values = values.set(name, make(name, "class"));

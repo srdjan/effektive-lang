@@ -174,7 +174,7 @@ const bad = (raw: unknown) => schemaDecode(raw)
     "effektive.json": "{}\n",
     "m.eff": `
 export type Int = int
-export type Fn = (x: Int) => Int
+export type Fn = (x: Int) ~> Int
 export const bad = (raw: unknown): Fn fails SchemaError => schemaDecode(raw)
 `,
   });
@@ -188,7 +188,7 @@ export const bad = (raw: unknown): Fn fails SchemaError => schemaDecode(raw)
     "effektive.json": "{}\n",
     "m.eff": `
 export type Int = int
-export type Fn = (x: Int) => Int
+export type Fn = (x: Int) ~> Int
 export const bad = (f: Fn): Fn fails SchemaError => schemaEncode(f)
 `,
   });

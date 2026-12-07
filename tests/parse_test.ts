@@ -738,7 +738,7 @@ Deno.test("a with clause parses after an arrow header, in a function type, and i
   assertEquals(countKind(arrow, SyntaxKind.FailsClause), 1);
   assertEquals(countKind(arrow, SyntaxKind.WithClause), 1);
   const functionType = parseClean(
-    "type Callback = (id: Id) => string fails E with S.m | T",
+    "type Callback = (id: Id) ~> string fails E with S.m | T",
   );
   assertEquals(countKind(functionType, SyntaxKind.FunctionType), 1);
   assertEquals(countKind(functionType, SyntaxKind.WithClause), 1);
@@ -1075,7 +1075,7 @@ service S {
     fails
       Err
 }
-type Callback = () => Int
+type Callback = () ~> Int
   fails
     Err
   with

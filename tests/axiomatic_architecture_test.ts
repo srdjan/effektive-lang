@@ -524,13 +524,13 @@ export const okInt: Int = 1
 export const okTag: Tag = "a"
 export const okErr: Boom = Boom({ msg: "ok" })
 export const okSched: RetrySchedule<Boom> = retrySchedule((_e, _n) => None)
-const helperFn: pure (x: Int) => Int = x => x + 1
-export const okFnConst: pure (x: Int) => Int = helperFn
+const helperFn: (x: Int) => Int = x => x + 1
+export const okFnConst: (x: Int) => Int = helperFn
 export const badEffect: Effect<Int, Boom> = defer(fail(Boom({ msg: "x" })))
 export const badStream: Stream<Int, Boom> = unfold(0, n => if (n < 1) { Some([n, n + 1]) } else { fail(Boom({ msg: "s" })) })
 export const badSink: Sink<Int, void, Int> = sinkForEach(_x => { log("sink") })
 export const badPureReturningEffect = (): Effect<Int, Boom> => defer(fail(Boom({ msg: "x" })))
-export const badPureReturningFallibleClosure = (): (() => Int fails Boom) => () => fail(Boom({ msg: "c" }))
+export const badPureReturningFallibleClosure = (): (() ~> Int fails Boom) ~> () ~> fail(Boom({ msg: "c" }))
 export const pureFnTuple = (x: Int): [Effect<Int, Boom>] => [defer(fail(Boom({ msg: "t" })))]
 export const badPureFn = (x: Int): Int => x + 1
 `,
@@ -917,7 +917,7 @@ export service S { idempotent get(): Int }
 export service Db { write(): void }
 export const testAfterLayer = (): void => {
   const _l: Layer<S> = layer(S, { get: () => 1 })
-  const _rec: { get: () => Int } = { get: () => { Db.write(); 1 } }
+  const _rec: { get: () ~> Int } = { get: () => { Db.write(); 1 } }
   log("ok")
 }
 `,

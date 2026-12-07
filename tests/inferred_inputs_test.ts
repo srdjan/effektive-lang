@@ -138,18 +138,18 @@ Deno.test("retains local function annotations for later calls and aliases", () =
   const project = checkText(`
 type Int = int
 const omitted = (input): Int => {
-  const fn: (n: Int) => Int = input
+  const fn: (n: Int) ~> Int = input
   const alias = fn
   alias(1)
 }
 const explicit = (input: unknown): Int => {
-  const fn: (n: Int) => Int = input
+  const fn: (n: Int) ~> Int = input
   fn(1)
 }
 `);
   assertEquals(codes(project), []);
   const omitted = parameterTypes(project, "m", "omitted");
-  assertEquals(omitted, ["(Int) => Int"]);
+  assertEquals(omitted, ["(Int) ~> Int"]);
   assertEquals(
     omitted,
     parameterTypes(project, "m", "explicit"),
@@ -168,7 +168,7 @@ const read = (input) => {
 `);
   assertEquals(codes(project), []);
   assertEquals(parameterTypes(project, "m", "read"), ["Input"]);
-  assertEquals(functionType(project, "m", "read"), "pure (Input) => Int");
+  assertEquals(functionType(project, "m", "read"), "(Input) => Int");
   assertValidProject(project);
 });
 
@@ -177,7 +177,7 @@ Deno.test("checks an incompatible annotated initializer after collecting its inp
 type Int = int
 const consume = (value: Int): Int => value
 const bad = (input): Int => {
-  const fn: (n: Int) => Int = consume(input)
+  const fn: (n: Int) ~> Int = consume(input)
   1
 }
 `);
@@ -190,13 +190,13 @@ Deno.test("keeps local annotation inference independent of callers", () => {
 type Int = int
 type Text = string
 const inferred = (input): Int => {
-  const fn: (n: Int) => Int = input
+  const fn: (n: Int) ~> Int = input
   fn(1)
 }
-const caller = (callback: (text: Text) => Int): Int => inferred(callback)
+const caller = (callback: (text: Text) ~> Int): Int => inferred(callback)
 `);
   assertEquals(codes(project), ["type-mismatch/003"]);
-  assertEquals(parameterTypes(project, "m", "inferred"), ["(Int) => Int"]);
+  assertEquals(parameterTypes(project, "m", "inferred"), ["(Int) ~> Int"]);
 });
 
 Deno.test("infers through forward calls and function aliases", () => {
@@ -288,7 +288,7 @@ const loop = (input): Int => loop(input)
 Deno.test("uses expected callback types to infer captured inputs", () => {
   const project = checkText(`
 type Int = int
-const apply = (callback: (value: Int) => Int): Int => callback(1)
+const apply = (callback: (value: Int) ~> Int): Int => callback(1)
 const captured = (input): Int => apply((value) => value + input)
 `);
   assertEquals(codes(project), []);
@@ -518,7 +518,7 @@ const call = (callback): Int => callback(1)
 Deno.test("resolves deferred inferred callbacks from later and nested contracts", () => {
   const project = checkText(`
 type Int = int
-type Fn = (value: Int) => Int
+type Fn = (value: Int) ~> Int
 type Callbacks = { run: Fn }
 const direct = (input): Int => { const fn: Fn = input; input(1) }
 const before = (input): Int => { input(1); const fn: Fn = input; 1 }
@@ -551,8 +551,8 @@ const pair = (callback, value): Int => {
 Deno.test("propagates deferred callback contracts through dependent calls", () => {
   const project = checkText(`
 type Int = int
-type Fn = (value: Int) => Int
-type Higher = (callback: Fn) => Int
+type Fn = (value: Int) ~> Int
+type Higher = (callback: Fn) ~> Int
 const chained = (higher, callback, value): Int => {
   callback(value)
   higher(callback)
@@ -572,8 +572,8 @@ const chained = (higher, callback, value): Int => {
 Deno.test("resolves a deferred inferred callback in a pipe stage as in a call", () => {
   const project = checkText(`
 type Int = int
-type Fn = (value: Int) => Int
-type Pair = (value: Int, extra: Int) => Int
+type Fn = (value: Int) ~> Int
+type Pair = (value: Int, extra: Int) ~> Int
 const piped = (callback, value): Int => {
   const fn: Fn = callback
   value |> callback
@@ -627,7 +627,7 @@ const piped = (callback): Int => 1 |> callback
 Deno.test("keeps deferred callback diagnostics and local identities independent", () => {
   const unresolved = checkText(`
 type Int = int
-type Fn = (value: Int) => Int
+type Fn = (value: Int) ~> Int
 const read = (input): Int => {
   const typed: Fn = input.known
   input.known(1)
@@ -643,8 +643,8 @@ const read = (input): Int => {
   const conflict = checkText(`
 type Int = int
 type Text = string
-type IntFn = (value: Int) => Int
-type TextFn = (value: Text) => Int
+type IntFn = (value: Int) ~> Int
+type TextFn = (value: Text) ~> Int
 const read = (input): Int => {
   const first: IntFn = input
   const second: TextFn = input
@@ -655,7 +655,7 @@ const read = (input): Int => {
 
   const shadowed = checkText(`
 type Int = int
-type Fn = (value: Int) => Int
+type Fn = (value: Int) ~> Int
 type Text = string
 const read = (input): Int => {
   const local = (input): Text => { const value: Text = input; value }
@@ -672,7 +672,7 @@ const read = (input): Int => {
 Deno.test("omitted and explicit unknown callbacks resolve equally", () => {
   const project = checkText(`
 type Int = int
-type Fn = (value: Int) => Int
+type Fn = (value: Int) ~> Int
 const omitted = (input): Int => { const fn: Fn = input; input(1) }
 const explicit = (input: unknown): Int => { const fn: Fn = input; input(1) }
 `);
@@ -718,7 +718,7 @@ const hidden = (): Positive fails SchemaError with Host => entry({ amount: Posit
 Deno.test("inferred exported contracts reject deferred schema inputs", () => {
   const project = checkText(`
 type Int = int
-type Job = (value: Int) => Int
+type Job = (value: Int) ~> Int
 const use = (job: Job): Int => job(1)
 export const entry = (job): Int fails SchemaError => use(job)
 `);
@@ -728,7 +728,7 @@ export const entry = (job): Int fails SchemaError => use(job)
 Deno.test("typed callback fields supply requirements to inferred arguments", () => {
   const project = checkText(`
 type Int = int
-type Callbacks = { run: (value: Int) => Int }
+type Callbacks = { run: (value: Int) ~> Int }
 const read = (callbacks: Callbacks, input): Int => callbacks.run(input)
 `);
   assertEquals(codes(project), []);
@@ -874,7 +874,7 @@ Deno.test("record destructuring infers shorthand, renamed, chained, annotated, a
 type Int = int
 type Text = string
 type User = { nick?: Text }
-type Runner = { run: (value: Int) => Int }
+type Runner = { run: (value: Int) ~> Int }
 const useInt = (value: Int): Int => value
 export const shorthand = (x): Int => {
   const { a } = x
@@ -1020,7 +1020,7 @@ type Flag = boolean
 type MaybeInt = Int | null
 error Boom = { delay: Duration }
 service Db {
-  open(): { query: (sql: Text) => Int }
+  open(): { query: (sql: Text) ~> Int }
   close(): void
   log(text: Text): void
 }
@@ -1247,8 +1247,8 @@ const usePos = (value: Pos): Pos => value
 const useUserId = (value: UserId): UserId => value
 const useMaybeUserId = (value: MaybeUserId): MaybeUserId => value
 const useIntId = (value: Int): Int => value
-const usePureFn = (fn: pure (value: Int) => Int): Int => fn(1)
-const useEffFn = (fn: (value: Int) => Int): Int => fn(1)
+const usePureFn = (fn: (value: Int) => Int): Int => fn(1)
+const useEffFn = (fn: (value: Int) ~> Int): Int => fn(1)
 const useIds = (items: UserId[]): UserId[] => items
 const useOptId = (value: Option<UserId>): Option<UserId> => value
 const useEffId = (job: Effect<UserId>): Effect<UserId> => job
@@ -1302,10 +1302,10 @@ const effectNarrow = (job): Effect<MaybeUserId> => { useEffId(job); job }
     "{ a: UserId }",
   ]);
   assertEquals(parameterTypes(project, "m", "pureThenEff"), [
-    "pure (Int) => Int",
+    "(Int) => Int",
   ]);
   assertEquals(parameterTypes(project, "m", "effThenPure"), [
-    "pure (Int) => Int",
+    "(Int) => Int",
   ]);
   assertEquals(parameterTypes(project, "m", "arrayNarrow"), ["UserId[]"]);
   assertEquals(parameterTypes(project, "m", "optionNarrow"), [
@@ -1365,7 +1365,7 @@ type Pos = int where n => n > 0
 type MaybeInt = Int | null
 error Boom = { code: Int }
 service Db {
-  open(): { query: (sql: Text) => Int }
+  open(): { query: (sql: Text) ~> Int }
   close(): void
   log(text: Text): void
 }
@@ -1385,7 +1385,7 @@ export const fieldOriginDur = (box, n): Duration => {
   useDur(box.d)
   box.d * n
 }
-export const callKnownDur = (box: { get: () => Duration }, n): Duration =>
+export const callKnownDur = (box: { get: () ~> Duration }, n): Duration =>
   box.get() * n
 export const ifKnownDur = (flag: Flag, n): Duration =>
   (if (flag) { 1s } else { 2s }) * n
@@ -1453,7 +1453,7 @@ const listUnannotated = (x) => {
     "Int",
   ]);
   assertEquals(parameterTypes(project, "m", "callKnownDur"), [
-    "{ get: () => Duration }",
+    "{ get: () ~> Duration }",
     "int",
   ]);
   assertEquals(parameterTypes(project, "m", "ifKnownDur"), ["Flag", "int"]);

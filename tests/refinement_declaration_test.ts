@@ -190,10 +190,10 @@ Deno.test("checked function capability survives IR and only discards", () => {
 Deno.test("omitted and explicit unknown parameters are inferred contracts", () => {
   const checked = checkDeclarations(`
 type Int = int
-type Mapper = (value) => Int
+type Mapper = (value) ~> Int
 export const omitted = (value): Int => 1
 export const explicit = (value: unknown): Int => 1
-export const bound: (value: Int) => Int = (value) => 1
+export const bound: (value: Int) ~> Int = (value) => 1
 service Inputs { read(value): Int }
 `);
   assertEquals(checked.declarations.diagnostics, []);

@@ -241,7 +241,7 @@ Deno.test("build --tsc accepts an effectful retry call with an effectful option"
     Deno.writeTextFileSync(
       `${dir}/main.eff`,
       "error Boom = {}\n" +
-        "service Jobs { readonly next(): Int fails Boom; keep(): pure (e: Boom) => Bool }\n" +
+        "service Jobs { readonly next(): Int fails Boom; keep(): (e: Boom) => Bool }\n" +
         "export const run = (): Int fails Boom with Jobs.next | Jobs.keep => retry(Jobs.next(), { while: Jobs.keep() })\n" +
         "\ntype Int = int\ntype Bool = boolean\n",
     );
@@ -393,7 +393,7 @@ Deno.test("build --tsc accepts scoped operation records", async () => {
     Deno.writeTextFileSync(
       `${dir}/main.eff`,
       [
-        "service Files { open(): { read: () => Text, close: () => void } }",
+        "service Files { open(): { read: () ~> Text, close: () ~> void } }",
         "export const load = (): Text with Files.open =>",
         "  using (file = Files.open()) { file.read() } finally { file.close() }",
         "",

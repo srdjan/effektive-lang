@@ -192,7 +192,7 @@ Deno.test("foreign sealed widening fails through aliases and nested variance", (
     "export const bad = (value: Positive[]): Int[] => value",
     "export const bad = (value: { item: Positive }): { item: Int } => value",
     "export const bad = (value: [Positive]): [Int] => value",
-    "type Source = pure (value: Int) => Positive\ntype Target = pure (value: Int) => Int\nexport const bad = (value: Source): Target => value",
+    "type Source = (value: Int) => Positive\ntype Target = (value: Int) => Int\nexport const bad = (value: Source): Target => value",
   ];
   for (const source of cases) {
     const project = consumer(source);

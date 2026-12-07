@@ -23,6 +23,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/build-tsc-rejects-host",
   "e2e/cli/inferred-input-diagnostics",
   "e2e/cli/inferred-contract-selection",
+  "e2e/cli/pure-callback-rejects-effect",
 ]);
 
 function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {

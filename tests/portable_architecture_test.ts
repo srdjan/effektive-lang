@@ -199,7 +199,7 @@ Deno.test("unmarked function parameters retain effect execution and map accepts 
       ...CONFIG,
       "main.eff": `
 type Int = int
-export const apply = (values: Int[], callback: (value: Int) => Int): Int[] =>
+export const apply = (values: Int[], callback: (value: Int) ~> Int): Int[] =>
   map(values, callback)
 `,
     }, ["main.eff"]),

@@ -658,13 +658,13 @@ service Store {
   put(value: Text): Text fails StoreDown
 }
 service Gate {
-  each(cb: () => Int fails BookMissing): Int fails BookMissing
+  each(cb: () ~> Int fails BookMissing): Int fails BookMissing
 }
 const raise = (n: Int): Int fails BookMissing => fail(BookMissing({ id: "r" }))
 const raiseBoom = (n: Int): Int fails Boom => fail(Boom({ id: "r" }))
-const each = (n: Int, cb: () => Int fails BookMissing): Int fails BookMissing => fail(BookMissing({ id: "e" }))
+const each = (n: Int, cb: () ~> Int fails BookMissing): Int fails BookMissing => fail(BookMissing({ id: "e" }))
 const mkStream = (n: Int): Stream<Int> fails BookMissing => fail(BookMissing({ id: "k" }))
-const useCb = (n: Int, cb: () => Text fails StoreDown with Store.get): Text fails StoreDown with Store.get => cb()
+const useCb = (n: Int, cb: () ~> Text fails StoreDown with Store.get): Text fails StoreDown with Store.get => cb()
 `;
 
 interface Statement {

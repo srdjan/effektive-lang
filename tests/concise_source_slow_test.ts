@@ -6,7 +6,7 @@ Deno.test("bare lambdas compile strictly and run collection pipelines and nested
     {
       "m.eff": `type Int = int
 export const result: Int[] = [1, 2, 3] |> filter(value => value > 1) |> map(value => value + 1)
-const nested: pure (x: Int) => pure (y: Int) => Int = x => y => x + y
+const nested: (x: Int) => (y: Int) => Int = x => y => x + y
 export const sum: Int = nested(2)(3)
 `,
     },
@@ -49,7 +49,7 @@ Deno.test("record destructuring evaluates once, reads fields in order, and prese
     {
       "m.eff": `type Int = int
 export type Article = { id: Int, revision: Int, name?: Int }
-export const read = (subject: pure () => Article): Int => { const { revision: expectedRevision, id } = subject(); id + expectedRevision }
+export const read = (subject: () => Article): Int => { const { revision: expectedRevision, id } = subject(); id + expectedRevision }
 export const optional = (article: Article): Option<Int> => { const { name: optional } = article; optional }
 `,
     },
@@ -75,7 +75,7 @@ Deno.test("using/finally releases exactly once across success, failures, defects
   const stdout = await compileStrictTarget(
     {
       "m.eff": `export error Stop = {}
-export service Jobs { open(): { run: () => Text fails Stop, wait: () => void, close: () => void fails Stop } fails Stop }
+export service Jobs { open(): { run: () ~> Text fails Stop, wait: () ~> void, close: () ~> void fails Stop } fails Stop }
 export const run = (): Text fails Stop with Jobs.open => using (job = Jobs.open()) { job.run() } finally { job.close() }
 export const wait = (): void fails Stop with Jobs.open => using (job = Jobs.open()) { job.wait() } finally { job.close() }
 type Text = string

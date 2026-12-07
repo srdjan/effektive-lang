@@ -102,7 +102,7 @@ export const empty = (): R => ({})
 export const full = (): R => ({ __proto__: "proto", constructor: "ctor", toString: "str", valueOf: "val", hasOwnProperty: "own" })
 export const changed = (): R => ({ ...full(), __proto__: "changed" })
 export const read = (value: R): Option<Text>[] => [value.__proto__, value.constructor, value.toString, value.valueOf, value.hasOwnProperty]
-export const once = (get: () => R): Option<Text> => get().__proto__
+export const once = (get: () ~> R): Option<Text> => get().__proto__
 export const nested = (): { inner: R } => ({ inner: {} })
 `,
     },

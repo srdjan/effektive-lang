@@ -102,7 +102,7 @@ Deno.test("hover on a function name has the contract, the backend type, and the 
   const [contract, backend] = hover.contents.value.split("\n\n");
   assertEquals(
     contract,
-    "```effektive\nrename(id: UserId, name: Name): User fails " +
+    "```effektive\nrename(id: UserId, name: Name) ~> User fails " +
       "StoreUnavailable | UserMissing with Users.find | Users.save\n```",
   );
   assert(backend.startsWith("```typescript\n(id: UserId, name: Name): "));

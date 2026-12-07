@@ -36,7 +36,7 @@ export const increment = (value: Int): Int => value + 1
 `,
     "main.eff": `
 import { Int, increment } from "./lib.eff"
-export const apply = (value: Int, callback: pure (value: Int) => Int): Int => callback(value)
+export const apply = (value: Int, callback: (value: Int) => Int): Int => callback(value)
 export const imported = (value: Int): Int => apply(value, increment)
 export const inline = (value: Int): Int => apply(value, (item) => item + 2)
 `,
@@ -52,12 +52,12 @@ export const inline = (value: Int): Int => apply(value, (item) => item + 2)
   assertEquals(callback.effects, { failures: [], requirements: [] });
 });
 
-Deno.test("pure functions fit unmarked function types without changing their effect default", () => {
+Deno.test("pure functions fit effect function types without changing their execution", () => {
   const project = checked({
     "main.eff": `
 type Int = int
 const increment = (value: Int): Int => value + 1
-export const applyEffect = (value: Int, callback: (value: Int) => Int): Int => callback(value)
+export const applyEffect = (value: Int, callback: (value: Int) ~> Int): Int => callback(value)
 export const lifted = (value: Int): Int => applyEffect(value, increment)
 `,
   }, ["main.eff"]);
@@ -76,7 +76,7 @@ Deno.test("pure function types reject effect functions and declared rows", () =>
 type Int = int
 service Clock { now(): Int }
 const effectful = (): Int with Clock.now => Clock.now()
-const apply = (callback: pure () => Int): Int => callback()
+const apply = (callback: () => Int): Int => callback()
 export const bad = (): Int with Clock.now => apply(effectful)
 `,
   }, ["main.eff"]);
@@ -90,7 +90,7 @@ type Int = int
 service Clock { now(): Int }
 const clock = layer(Clock, { now: () => 1 })
 const effectful = (): Int => provide(clock, Clock.now())
-const apply = (callback: pure () => Int): Int => callback()
+const apply = (callback: () => Int): Int => callback()
 export const bad = (): Int => apply(effectful)
 `,
   }, ["main.eff"]);
@@ -101,7 +101,7 @@ export const bad = (): Int => apply(effectful)
   const binding = checked({
     "main.eff": `
 type Int = int
-export const bad: pure () => Int = (): Int => run(defer(1))
+export const bad: () => Int = (): Int => run(defer(1))
 `,
   }, ["main.eff"]);
   assertEquals(binding.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -113,8 +113,8 @@ export const bad: pure () => Int = (): Int => run(defer(1))
 type Int = int
 error Stop = {}
 service Clock { now(): Int }
-export type Failing = pure () => Int fails Stop
-export type Requiring = pure () => Int with Clock.now
+export type Failing = () => Int fails Stop
+export type Requiring = () => Int with Clock.now
 `,
   }, ["main.eff"]);
   assertEquals(rows.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -150,42 +150,21 @@ export const provided = (): Int => provide(clock, Clock.now())
   assertEquals(ran.body.value.execution, "pure");
 });
 
-Deno.test("displayed function types include pure", () => {
+Deno.test("displayed function types show the arrow", () => {
   const project = checked({
     "main.eff": `
 type Int = int
-export const apply = (callback: pure (value: Int) => Int): pure (value: Int) => Int => callback
+export const apply = (callback: (value: Int) => Int): (value: Int) => Int => callback
 `,
   }, ["main.eff"]);
   assertEquals(project.diagnostics, []);
   const apply = project.modules.get("main")?.functions.get("value:main#apply");
   assert(apply !== undefined);
   const callback = apply.signature.parameters[0].type.ref;
-  assertEquals(showType(project.table, callback), "pure (Int) => Int");
+  assertEquals(showType(project.table, callback), "(Int) => Int");
 });
 
-Deno.test("editor tooling completes and highlights pure", () => {
-  const text = `
-type Int = int
-export const apply = (callback: pure (value: Int) => Int): Int => callback(1)
-`;
-  const loaded = Program("").update({
-    set: { "effektive.json": "{}", "main.eff": text },
-  });
-  assert(loaded.ok, JSON.stringify(loaded));
-  const pure = text.indexOf("pure");
-  assert(
-    completionsAt(loaded.value, "main.eff", pure + 2).some((item) =>
-      item.label === "pure"
-    ),
-  );
-  assertEquals(
-    semanticClassifications(loaded.value, "main.eff", text).find((item) =>
-      item.span.start === pure
-    )?.type,
-    "keyword",
-  );
-
+Deno.test("pure is an ordinary type name in editor tooling", () => {
   const bindingText = "type pure = int\nexport const value: pu = 1\n";
   const binding = Program("").update({
     set: { "effektive.json": "{}", "main.eff": bindingText },
@@ -194,6 +173,12 @@ export const apply = (callback: pure (value: Int) => Int): Int => callback(1)
   assertEquals(
     completionsAt(binding.value, "main.eff", bindingText.indexOf("pu =") + 2)
       .find((item) => item.label === "pure")?.kind,
+    "type",
+  );
+  assertEquals(
+    semanticClassifications(binding.value, "main.eff", bindingText).find((
+      item,
+    ) => item.span.start === bindingText.indexOf("pure"))?.type,
     "type",
   );
 });

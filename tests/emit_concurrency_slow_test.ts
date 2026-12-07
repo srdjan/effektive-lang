@@ -14,7 +14,7 @@ Deno.test("using releases after success, typed failure, and interruption", async
       [
         "export error Stop = {}",
         "export service Files {",
-        "  open(): { read: () => Text fails Stop, wait: () => void, close: () => void }",
+        "  open(): { read: () ~> Text fails Stop, wait: () ~> void, close: () ~> void }",
         "}",
         "export const load = (): Text fails Stop with Files.open =>",
         "  using (file = Files.open()) { file.read() } finally { file.close() }",
@@ -89,7 +89,7 @@ Deno.test("bounded traverse limits jobs and waits for scoped finalizers", async 
       [
         "export error Stop = {}",
         "export service Jobs {",
-        "  open(n: Int): { work: () => Int fails Stop, close: () => void }",
+        "  open(n: Int): { work: () ~> Int fails Stop, close: () ~> void }",
         "}",
         "export const bounded = (xs: Int[]): Int[] fails Stop with Jobs.open =>",
         "  map(xs, (n) => using (job = Jobs.open(n)) { job.work() } finally { job.close() }, { concurrency: 2 })",
@@ -187,7 +187,7 @@ Deno.test("unbounded traverse starts every job and waits for scoped finalizers",
       [
         "export error Stop = {}",
         "export service Jobs {",
-        "  open(n: Int): { work: () => Int fails Stop, close: () => void }",
+        "  open(n: Int): { work: () ~> Int fails Stop, close: () ~> void }",
         "}",
         "export const unbounded = (xs: Int[]): Int[] fails Stop with Jobs.open =>",
         '  map(xs, (n) => using (job = Jobs.open(n)) { job.work() } finally { job.close() }, { concurrency: "unbounded" })',

@@ -1161,18 +1161,6 @@ function createParser(
         parserStarts[parserPos],
         parserEnds[parserPos],
       );
-      if (name === "pure") {
-        const open = parserNextNonNewline(parserPos + 1);
-        if (
-          parserKinds[open] === TokenKind.LParen &&
-          parserParenFollowedBy(open, false, false)
-        ) {
-          owner = parserBegin();
-          owner = parserTok();
-          owner = parserSkipNl();
-          return parserParseFunctionType();
-        }
-      }
       const word = typeWord(name);
       const afterWord = parserSig
         ? parserPos + 1
@@ -1222,7 +1210,7 @@ function createParser(
       );
       return parserEnd(SyntaxKind.TupleType);
     } else if (k === TokenKind.LParen) {
-      if (parserParenFollowedBy(parserPos, false, true)) {
+      if (parserParenFollowedBy(parserPos, false)) {
         owner = parserBegin();
         owner = parserParseFunctionType();
       } else {
@@ -1291,14 +1279,12 @@ function createParser(
   function parserParenFollowedBy(
     p: number,
     allowColon: boolean,
-    allowEffectArrow: boolean,
   ): boolean {
     const m = parserMatch[p];
     if (m < 0) return false;
     const q = parserNextNonNewline(m + 1);
     const k = parserKinds[q];
-    return k === TokenKind.Arrow ||
-      (allowEffectArrow && k === TokenKind.EffectArrow) ||
+    return k === TokenKind.Arrow || k === TokenKind.EffectArrow ||
       (allowColon && k === TokenKind.Colon);
   }
 
@@ -1472,7 +1458,7 @@ function createParser(
       return parserEnd(SyntaxKind.NameExpr);
     }
     if (k === TokenKind.LParen) {
-      if (parserParenFollowedBy(parserPos, true, true)) {
+      if (parserParenFollowedBy(parserPos, true)) {
         owner = parserParseArrow();
       } else {
         owner = parserBegin();
