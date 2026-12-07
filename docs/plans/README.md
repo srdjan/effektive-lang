@@ -4,7 +4,9 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 
 ## Active plans
 
-None.
+| Prefix | Plan | Scope |
+| --- | --- | --- |
+| EA, EAD | [2026-12-07 effect arrow](2026-12-07-effect-arrow.md) | The `~>` effect arrow, its checker rule, and the editor aid |
 
 ## Historical prefixes (in git history)
 

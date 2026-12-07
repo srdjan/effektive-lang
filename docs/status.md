@@ -44,6 +44,8 @@ Release acceptance covers editor behavior, packaging, performance, and external 
   The scope is integer arithmetic, text, arrays, tuples, nullable unions, and unary operators.
 - Contract drift and replayability checks can qualify.
   The 2026-12-02 vibestack study records this decision.
+  The user selected the `~>` effect arrow under this target on 2026-12-07.
+  The [effect arrow plan](plans/2026-12-07-effect-arrow.md) records this decision.
   [Replayability](../CONCEPTS.md#replayability) states the law for `idempotent` methods.
 
 ## Application dispositions
