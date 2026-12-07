@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A function that runs effects takes the arrow `~>`, a pure function takes `=>`, and the checker reports a `=>` on a body that runs effects as `execution-mode/006` and a `~>` on a pure body as `execution-mode/007`. Before, `=>` marked both kinds of function.
+- A function type uses the same arrows, so `(x: A) => B` is a pure type and `(x: A) ~> B` is an effect type that takes `fails` and `with` rows, and the `pure` type modifier is removed. Before, a `pure` modifier marked a pure function type.
+- The editor marks each reference to a function that runs effects with the semantic token modifier `effect`, and hover prints `name(params) ~> Result` for it. Before, a reference to a pure function and to an effectful function looked equal.
+- A quick fix "Write `~>`" or "Write `=>`" replaces a wrong arrow, and `effektive check --fix` replaces each wrong arrow in a project.
+
 ## 0.19.2 - 2026-12-07
 
 ## 0.19.1 - 2026-12-03

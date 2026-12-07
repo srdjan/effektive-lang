@@ -6,7 +6,7 @@ The compiler infers requirements from the function body, independently of caller
 ```effektive
 export type Positive = int where n => n > 0
 const charge = (amount: Positive): Positive => amount
-export const submit = (input): Positive => charge(input.amount)
+export const submit = (input): Positive ~> charge(input.amount)
 ```
 
 The body contract of `input` is `{ amount: Positive }`.

@@ -624,7 +624,7 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   with `context.only` gets only the kinds that it names.
 - Inlay hints. A function with an inferred parameter type shows `: <type>` after
   the parameter name, and a function with an inferred, non-empty `fails` or
-  `with` set shows the inferred part, as the hover prints it, before `=>`
+  `with` set shows the inferred part, as the hover prints it, before the arrow
   (including inferred `with` requirements on exports in modules with service
   headers). For an export, the failure hint appears after the result type and
   before a written `with` clause. Inline arrows and functions with errors have

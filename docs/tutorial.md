@@ -98,7 +98,9 @@ export const inStock = (books: Book[]): Title[] =>
     |> map(book => book.title)
 ```
 
-The `|>` operator gives the value on its left to the stage on its right. `filter`, `map`, and `fold` accept a pure callback or an effectful callback. An effectful callback runs once for each element, in order. The first typed failure stops the call, and the enclosing function takes the failures and services of the callback.
+The arrow `=>` marks a pure function. The body of `inStock` runs no effect, so its arrow is `=>`. The compiler infers the mode of each body and checks the arrow that you write.
+
+The `|>` operator gives the value on its left to the stage on its right. `filter`, `map`, and `fold` accept a pure callback or an effectful callback. An effectful callback uses the arrow `~>`. It runs once for each element, in order. The first typed failure stops the call, and the enclosing function takes the failures and services of the callback.
 
 The callback `book => book.copies > 0` has one parameter without parentheses. This form is correct for one parameter without a type annotation. The compiler gets the type of `book` from `filter`. A parameter with an annotation, or two or more parameters, needs parentheses, as in `(sum, amount) => sum + amount`.
 
@@ -112,6 +114,8 @@ Add a function that finds a book or fails:
 export const findBook = (id: BookId): Book with Shelf.find ~>
   Shelf.find(id) ?? fail(BookMissing({ id }))
 ```
+
+The arrow `~>` marks a function that runs effects. `findBook` calls the service operation `Shelf.find` and can fail, so its arrow is `~>`. A `=>` on this body gives `execution-mode/006`, and a `~>` on a pure body gives `execution-mode/007`.
 
 The contract has three parts. The result is `Book`. The failure set holds every error that the function can raise.
 The `with` clause lists every required service operation. This module has no service header, so the exported function writes its requirements.
@@ -159,7 +163,7 @@ export const lend = (id: BookId): Book with Shelf.find | Shelf.save ~> {
 }
 ```
 
-`takeCopy` is not exported, so it needs no result type and no `with` clause. The compiler infers that it returns a `Book` and can fail with `NoCopies`.
+`takeCopy` is not exported, so it needs no result type and no `with` clause. The compiler infers that it returns a `Book` and can fail with `NoCopies`. It can fail, so its arrow is `~>`. Each function that calls it also uses `~>`.
 
 `Count = int` permits negative values, so the guard rejects both zero and negative inventory. An `if` guard can omit `else` when its body returns `void` (including failing branches such as `fail(...)`).
 
@@ -184,6 +188,8 @@ library.eff:45:3: note: requires `Shelf.save` here
 ```
 
 Put `Shelf.save` back before you continue.
+
+The compiler also compares each arrow with its body. Change the `~>` of `lend` to `=>` and check again. The compiler reports `execution-mode/006` on the arrow, with a note at each call that runs an effect. The editor offers the quick fix "Write `~>`", and `deno task effektive check "$tutorial_dir" --fix` replaces the arrow. Restore `~>` if you test this.
 
 ## Step 8: manage a resource
 
@@ -226,6 +232,8 @@ A `using` expression has three parts:
 1. The acquisition after `=` opens the ledger. It returns a record of operations.
 2. The block after `)` uses the resource. The value of this block is the value of the `using` expression.
 3. Once acquisition succeeds, the `finally` block releases the resource when the use block succeeds, fails, or is interrupted. If acquisition fails, neither the use block nor the `finally` block runs.
+
+Each function in the record calls a service operation, so each has the arrow `~>`. The function `record` has `~>` too, because `using` runs effects.
 
 The name `ledger` is visible only in the use block and in the `finally` block. The compiler does not let the resource escape: the code cannot return it, store it, or give it to another function. The `finally` block is necessary, and the compiler does not infer a close operation.
 

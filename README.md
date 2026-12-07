@@ -21,7 +21,7 @@ export service Shelf {
   find(id: BookId): Option<Book> fails StoreDown
 }
 
-export const findBook = (id: BookId): Book with Shelf.find =>
+export const findBook = (id: BookId): Book with Shelf.find ~>
   Shelf.find(id) ?? fail(BookMissing({ id }))
 ```
 
@@ -30,6 +30,9 @@ that it can fail with `BookMissing` or `StoreDown`. The `??` operator evaluates
 the fallback only when the service returns `None`. The compiler rejects
 undeclared service operations. A written `fails` clause rejects any other failure.
 
+The arrow `~>` marks a function that runs effects. The arrow `=>` marks a pure function.
+The compiler infers the mode of each function body and rejects a wrong arrow.
+
 ## Features
 
 | Capability            | What it gives you                                                                                                                                                                       |
@@ -37,8 +40,9 @@ undeclared service operations. A written `fails` clause rejects any other failur
 | Inferred contracts    | Exports name their result and infer failures. Service headers permit inferred requirements within the module's declared bound. Private functions infer omitted clauses.                 |
 | Architecture & replay | Module `imports` and `architecture` rules enforce purity and dependency bounds; `effektive check --matrix` checks coupling; `readonly`/`idempotent` modifiers guard `retry` and layers. |
 | Domain types          | `BookId` and `Title` have separate identities even though both contain strings, with optional `where` refinement predicates checked at construction.                                    |
+| Effect arrow          | `~>` marks a function that runs effects, and `=>` marks a pure function. The compiler checks each arrow, `check --fix` repairs it, and the editor marks effectful functions.            |
 | Effect runtime        | Concurrency, unified `map`, streams, layers, and auto-scoped `using` compile to Effect 4. Typed host adapters connect external packages.                                                |
-| Editor support        | The language server supplies diagnostics, navigation, rename, completion, and contract fixes. VS Code previews generated TypeScript.                                                    |
+| Editor support        | The language server supplies diagnostics, navigation, rename, completion, and quick fixes. VS Code previews generated TypeScript.                                                       |
 
 ## Requirements
 

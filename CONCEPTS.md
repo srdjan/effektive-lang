@@ -126,7 +126,9 @@ A value of a closed unit widens to `int`. Its arithmetic follows its own operato
 
 A function type that requires pure execution and empty failure and requirement sets.
 
-The form is `(value: T) => U`. A `~>` arrow marks an effect function type, as in `(value: T) ~> U`. The `pure` modifier no longer exists. Empty effect sets alone do not establish purity.
+The form is `(value: T) => U`. The [effect arrow](#effect-arrow) gives an effect function type, as in `(value: T) ~> U`. Only an effect function type takes `fails` and `with` rows.
+A pure function fits an effect function type. An effect function does not fit a pure function type.
+The `pure` modifier no longer exists. Empty effect sets alone do not establish purity.
 
 ### Companion module
 
@@ -219,6 +221,13 @@ The part of a function header that lists the errors that the body can raise.
 A written clause is a checked upper bound on the failure set of the body.
 `fails never` writes an empty set. An editor action writes the inferred set as a clause.
 _Avoid: error clause_
+
+### Effect arrow
+
+The arrow `~>` of a function that runs effects. A pure function uses the arrow `=>`.
+The compiler infers the mode of the body, and then compares the written arrow with that mode.
+A `=>` on a body with effect mode gives `execution-mode/006`. A `~>` on a pure body gives `execution-mode/007`.
+A quick fix in the editor and `effektive check --fix` replace the wrong arrow. A `match` arm and a `catch` handler keep `=>`, because an arm is not a function.
 
 ### Inferred contract
 
