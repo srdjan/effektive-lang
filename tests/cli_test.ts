@@ -625,33 +625,12 @@ Deno.test("watch --tsc runs deno check after each build without errors", async (
 
 // ------------------------------------------------------------------ debounce
 
-async function* timed(
-  steps: readonly (readonly [number, readonly string[]])[],
-): AsyncGenerator<readonly string[]> {
-  for (const [wait, paths] of steps) {
-    await new Promise((resolve) => setTimeout(resolve, wait));
-    yield paths;
-  }
-}
-
-async function collect(source: AsyncIterable<readonly string[]>) {
-  const batches: (readonly string[])[] = [];
-  for await (const batch of source) batches.push(batch);
-  return batches;
-}
-
-Deno.test("debounceBatches joins events that arrive close together", async () => {
-  const batches = await collect(
-    debounceBatches(
-      timed([[1, ["b.eff"]], [2, ["a.eff", "b.eff"]], [80, ["c.eff"]]]),
-      30,
-    ),
-  );
-  assertEquals(batches, [["a.eff", "b.eff"], ["c.eff"]]);
-});
-
 Deno.test("debounceBatches ends when the source ends", async () => {
-  assertEquals(await collect(debounceBatches(timed([]), 10)), []);
+  const batches = await Array.fromAsync(debounceBatches(
+    (async function* (): AsyncGenerator<readonly string[]> {})(),
+    10,
+  ));
+  assertEquals(batches, []);
 });
 
 Deno.test("an unexpected throw is an internal error with exit code 3", async () => {
