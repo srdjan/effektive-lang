@@ -400,9 +400,7 @@ export function InputContractResolver(
   function inputContractResolverPropagateDeferredCalls(): Set<DeferredCall> {
     let resolved = emptySet<DeferredCall>();
     for (const call of inputContractResolverPendingCalls) {
-      if (!inputContractResolverQueuedCalls.delete(call)) {
-        continue;
-      }
+      const _turn = inputContractResolverQueuedCalls.delete(call);
       for (const contract of inputContractResolverContractsFor(call.origin)) {
         let processed = inputContractResolverProcessed.get(call) ?? emptySet();
         if (processed.has(contract)) {
@@ -514,9 +512,6 @@ export function InputContractResolver(
         candidates[candidates.length] = fields;
         selected = inputContractResolverSelect(candidates);
       }
-    }
-    if (candidates.length === 0) {
-      return inputContractResolverTable.unknown;
     }
     if (selected !== undefined) {
       return selected;

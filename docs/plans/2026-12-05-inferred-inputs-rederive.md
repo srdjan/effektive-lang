@@ -202,6 +202,19 @@ Mutation found an older gap: no test held the type of a destructured field.
 Four cases in `cli/inferred-input-diagnostics` pin it and three new fallback
 branches. The uncovered branches of `infer_inputs.ts` fall from 66 to 65.
 
+IIR5 is done in a smaller form. Light FP lint blocks the proposed queue: a
+data type cannot hold a mutable `Set` (`readonly-data`), and a loop body
+cannot change the collection that it iterates (`statement-forms`). The pending
+array and the queued set are the lint-conforming form of one ordered queue, so
+they stay. The two unreachable branches are deleted. Each pending entry
+matches one addition to the queued set, and only its own turn deletes it, so
+the delete always succeeds. Each demand of a resolve step is direct or names a
+field, so a candidate always exists. With both points made to throw, the four
+probes, the fast suite, and the slow suite pass. `infer_contracts.ts` falls
+from 155 to 152 AST branches. No check observes the queue order: a reversed
+order changes no probe and no test, and only one fast test sees a blocked
+re-queue.
+
 Phase 3 (IIR2, then IIR3, then IIR4, then IIR5, then IIR1), one commit for
 each item.
 Rederive each unit from its contract and the Phase 1 tests without reading the
