@@ -233,8 +233,10 @@ record these boundaries with compiled checks.
 
 Editor behavior, packaging, performance and external integration acceptance are
 tracked separately from the application gates. The selected automated release
-checks pass. The manual editor and playground acceptance by the user remains
-pending (see the open items). The 2026-10-21 editor-release and
+checks pass. On 2026-12-07 the user accepted by hand the VS Code client
+(version 0.19.2 of the VSIX in VS Code 1.149.0) and the playground page. These
+were the two checks 5 of the 2026-10-16 language server and playground plans
+(in git history). The 2026-10-21 editor-release and
 save-transpilation plans and their release measurement notes (in git history)
 selected the editor capabilities, local installation, HTTP/SQLite integration,
 and automated release checks without adding new language forms.
@@ -252,9 +254,4 @@ VB6, and VB7 need a demonstrated application blocker.
 
 ## Open items
 
-The list gives the items that still need a person.
-
-| Item | State | Owner |
-| --- | --- | --- |
-| Hand test of the VS Code client | The installed VSIX passed automated references, rename, completion, semantic tokens, contract quick fixes, generated output, save, error recovery and restart on 2026-10-21; [installation evidence](installation.md). Manual user acceptance (check 5 of the 2026-10-16 language server plan in git history) remains pending. | User |
-| Playground acceptance | The user has not manually accepted the page (check 5 of the 2026-10-16 playground plan in git history). An automated browser review on 2026-10-21 (in git history) passed at 375, 720 and 1280 pixels, including keyboard navigation, type/syntax error recovery and screenshot inspection. It does not replace the user’s manual acceptance. | User |
+None. This section lists the items that still need a person.
