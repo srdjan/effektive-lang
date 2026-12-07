@@ -1,0 +1,229 @@
+---
+title: Effektive one-way language design - Plan
+type: fix
+date: 2026-12-07
+---
+
+# Effektive one-way language design - Plan
+
+## Goal Capsule
+
+Give readers one prescribed form for each operation. Distinct wire, failure, execution, and safety contracts retain explicit forms.
+
+This document is the plan authority for all 57 findings from the one-way audit at compiler commit `5d56a510`. The existing effect arrow plan owns its rollout. The [plan registry](README.md) tracks its current location.
+
+The language owner approves the proposed decisions before product edits. The main agent owns verification and local commits. The specification owner approves grammar and contract changes.
+
+---
+
+## Product Contract
+
+A programmer can write many current operations in more than one form. Some forms change meaning with type context. A declaration can also acquire a wire tag when a different declaration changes.
+
+Use the compiler to remove dedicated duplicate entry points. Use existing layout rules for lexical choices. Where constructs impose different contracts, state when each applies. Do not add a second language mode or a general equivalence checker.
+
+| Decision | Options | Recommendation |
+| --- | --- | --- |
+| OWD1 (enforcement) | Retire equivalent entry points, or keep all and teach a preferred form. | Retire duplicates that have a migration with the same observable behavior. Canonicalize layout in examples. |
+| OWD2 (calls and fallback) | Use direct calls and exhaustive matching, or keep pipelines and `??`. | Use direct calls. Use an exhaustive `match` for value fallback. Use `if` for Boolean decisions. |
+| OWD3 (record tags) | Declare a record's tag at its definition, or infer tags from union aliases. | Use `tagged type` and preserve each current tag string. Reject legacy unions that would silently lose inferred tags. |
+| OWD4 (service permissions) | Require a service header for live foreign requirements, or let ordinary imports authorize them. | Require the existing service header. Keep written bounds where programmers intend to detect drift. |
+| OWD5 (compatibility) | Migrate in independent commits, or add a compatibility language mode. | Maintain one grammar per commit. Provide specific diagnostics and safe edits. Get approval for each unavoidable observable change before accepting it. |
+
+The target preserves existing behavior after migration. A source incompatibility is expected when a grammar or builtin entry point retires. A changed wire value, failure, effect order, or service guarantee requires a separate decision.
+
+---
+
+## Planning Contract
+
+Start from clean local `main` after the in-progress effect arrow changes. Capture the compiler revision and the corresponding sibling site revision. Compare existing valid programs with their migrated sources through public commands.
+
+Use the existing checker, diagnostics, editor actions, and test harness. Each unit identifies code it deletes. Remove a migration helper when its source conversion is complete unless the editor reuses it. The ledger names one action for each audit entry. Layout and general compositions have a canonical recommendation. These cases do not require a compiler diagnostic. Reuse the current typed intermediate representation when the source change expresses the same contract. Record any public IR change before editing its version or consumers.
+
+A source rewrite must preserve names, evaluation order, the number of evaluations, and active and deferred effects. If a mechanical edit cannot preserve them, report the source location and require a manual migration. Do not update a receipt to accept an unexplained difference.
+
+Each unit below names its scope and gate. The turn budgets are limits on delegation, not estimates. Use two turns per named group. After the limit, the agent reports changed files, checks, and open issues. The main agent reviews the diff line by line and reruns the acceptance check.
+
+| Unit | Prerequisite | Owner and scope |
+| --- | --- | --- |
+| OW1 (baseline and arrows) | Existing effect arrow work | Main agent. Freeze evidence and close the arrow and empty-record specification differences. |
+| OW2 (expression syntax) | OW1 (baseline and arrows) | Syntax agent. Land arrow and record reductions, then conditional and fallback reductions. |
+| OW3 (direct calls) | OW1 (baseline and arrows) | Call checker agent. Prove safe migration, then remove stages and editor support. |
+| OW4 (contracts and imports) | OW1 (baseline and arrows) | Contract agent. Land permission rules, then contract spellings. |
+| OW5 (explicit tagging) | OW1 (baseline and arrows) | Type checker agent. Migrate checked tag identities, then delete tag inference. |
+| OW6 (effect and collection APIs) | OW3 (direct calls) | Runtime agent. Land races, retry options, and other API groups independently. |
+| OW7 (Schema and validation) | OW1 (baseline and arrows) for runners. OW4 (contracts and imports) and OW5 (explicit tagging) for contract checks. | Schema agent. Land explicit runners and default normalization independently. |
+| OW8 (public reference and closure) | OW2 through OW7 | Main agent. Close the ledger, verify applications, and align the sibling site. |
+
+Units that share parser, checker, or fixture files land in sequence on local `main`. Each unit that changes accepted source updates affected documentation and sibling examples before its gate. Independent read-only checks can run in parallel. Run gates that share a cache or port one at a time.
+
+---
+
+## Implementation Units
+
+### OW1. Baseline and arrows
+
+**Files.** Existing arrow plan, `docs/language-rules.md`, `tests/e2e/cli_slow_test.ts`, `tests/e2e/lsp_slow_test.ts`, `fixtures/e2e/`, and `../effektive/public/effektive-spec.html`.
+
+Capture exported contracts, generated outputs, diagnostics, and application receipts. Cover tracked source files, documentation blocks, generated test inputs, playground examples, and sibling site examples. Start with one fixture, then widen the same capture to the full corpus.
+
+Use the existing plan for exact body arrows. Verify both wrong-arrow diagnostics and the public fixes. The specification describes pure `=>` and effectful `~>` function types. The rules also state that bare `=> {}` returns `void` and `=> ({})` returns an empty record.
+
+### OW2. Expression syntax
+
+**Files.** `src/core/parse.ts`, `src/core/syntax.ts`, `src/core/check_expr.ts`, `src/core/check_patterns.ts`, `src/core/lower.ts`, `src/core/editor_actions.ts`, and the CLI and LSP scenario files.
+
+Require parentheses on arrow parameters. Teach a direct expression for a single result with the same scope and type. Use explicit record fields. Expand local destructuring to a single capture and ordered field reads.
+
+Use `if` for a Boolean decision and exhaustive `match` for data cases and lazy fallback. Keep `match` for a distinct literal domain when rewriting would lose coverage or narrowing. Use an omitted `else` for a void guard when the old else is empty. Keep blocks that introduce bindings or sequencing.
+
+The CLI scenario checks that a record initializer runs once and its fields are read in order. Another scenario checks one subject evaluation, a skipped fallback for a present value, and one fallback call for an absent value. Verify matching, narrowing, and short circuit behavior before retiring a form. Apply the same canonical rule in parser, editor, and playground paths.
+
+### OW3. Direct calls
+
+**Files.** `src/core/parse.ts`, `src/core/check_expr.ts`, `src/core/lower.ts`, `src/core/check_builtins/rows.ts`, `src/core/editor_actions.ts`, `src/cli/main.ts`, editor grammar and completion files, and `fixtures/e2e/cli/emit-eval-order/`.
+
+Convert each pipeline to calls. A stage usually inserts the left operand as the first argument. Bind the left operand before evaluating a receiver or argument when needed to keep the old order and timing. Check every suspending builtin stage. Compare inferred input evidence, origin spans, and refinement acceptance. Direct calls can suspend a job that the stage previously evaluated before the call.
+
+Extend the existing evaluation-order scenario with an effectful left operand and stage argument. Include a service method as a qualified stage. Assert the order of their events and the result. Test a failure that stops later evaluation. Test scoped jobs and a deferred value constructed before the stage. Keep the diagnostic for a retired pipe and remove stale completion, hover, and grammar entries.
+
+### OW4. Contracts and imports
+
+**Files.** `src/core/resolve.ts`, `src/core/service_bounds.ts`, `src/core/requirement_provenance.ts`, `src/core/check_project.ts`, `src/core/type_lower.ts`, `src/core/infer_inputs.ts`, `src/core/editor_actions.ts`, `src/cli/main.ts`, and the CLI and LSP scenario files.
+
+Apply the module service bound even when it has no headers. The bound includes local services and imported service headers. Preserve exempt input-only and transferred requirements, reserved capabilities, and service requirements that a provider discharges. Migrate each real consumer with the checker-derived requirement set. Split mixed imports and retain ordinary type bindings. Update the diagnostic text for a module without headers. A safe fix adds the known service header and retains the ordinary bindings that the module needs.
+
+Spell a written requirement with individual methods. Expand aliases to individual error identities in failure rows and type slots. Keep an explicit bound where a caller depends on drift detection. Use omission for inference. Migrate explicit `unknown` in inferable source parameters only where it selects the same inference rule. Keep `unknown` in raw data and host contracts where needed. Preserve exported requirement inference when adding a header to a module.
+
+Verify rejection of an ordinary import used to authorize a live foreign operation. Verify that transferring a foreign capability and providing it locally still pass. Adding a method must not widen a written bound. Compare inferred entry validation, published contracts, and architecture matrix results. Check transitive service calls, produced deferred values, and active provider acquisition requirements.
+
+### OW5. Explicit tagging
+
+**Files.** `src/core/parse.ts`, `src/core/check_declarations.ts`, `src/core/check_patterns.ts`, `src/core/type_lower.ts`, `src/core/interface.ts`, `src/core/emit/decls.ts`, and `tests/e2e/applications_order_lifecycle_slow_test.ts`.
+
+Use one declaration order, `[export] [sealed] tagged type`, where the existing file rules permit those modifiers. Require a record identity. Enumerate the actual tagged identities with the old checker. Mark their original declarations before removing union-driven tagging. Migrate declarations and remove automatic tagging in one unit.
+
+Preserve the existing `<module>#<Name>` wire tag, Schema, exported identity, sealed authority, and recursive guard. Use the existing `tagged: true` field in the typed intermediate representation. Migrate each contextually constructed tagged literal to its explicit constructor. Preserve contextual typing of each field. Cover `.effi` companion declarations where legal. Plain wire unions can use inline records with a written discriminator. If a legacy union would have added an implicit tag, reject the union and identify each declaration to mark. Reuse the current tag selection rule for this diagnostic. It must never set a tag.
+
+In a CLI scenario, an ambiguous legacy union fails before emission and names the required edits. A plain inline union keeps its written discriminator. An explicit tagged declaration keeps its old wire value when a union adds or removes it. Cover a cross-module constructor match, a tag without a union, and guarded recursion. Reject reserved `_tag` fields in tagged records and direct unguarded recursion.
+
+### OW6. Effect and collection APIs
+
+**Files.** `src/core/check_builtins/effect.ts`, `src/core/check_builtins/collections.ts`, `src/core/check_builtins/layer.ts`, `src/core/lower.ts`, `src/core/emit/families/effect.ts`, and the worker and workflow end-to-end scenarios.
+
+Use `race([a, b])` for two jobs. Effect 4.1.2 routes two-job races into its array operation. The compiler has separate paths for result joins and operands. Compare their accepted types, including different aliases that accept each other. Preserve current public IR compatibility or record the versioned migration before changing it.
+
+Use `while` for retry and repeat predicates. With both old keys present, `until` runs only after a true `while`. Preserve that order and its conditional effects. Check type and effect inference for a combined callback. Bind predicate factories once before wrapping them. Preserve their evaluation order with the schedule and other options.
+
+Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
+
+Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
+
+### OW7. Schema and validation
+
+**Files.** `src/core/check_builtins/schema.ts`, `src/core/emit/families/schema.ts`, `src/core/infer_inputs.ts`, `docs/inferred-input-contracts.md`, and the CLI and service workflow scenarios.
+
+Keep the two-argument `schemaDecode` and `schemaEncode` forms. Move a contextual identity Schema to a named, typed binding such as `const codec: Schema<User> = schema()`. Put a decoder of sealed data in its owning module. Allow a foreign caller to encode with the owner Schema where the sealed rule permits it. Keep argument and validation order.
+
+Land the runner change independently once the arrow baseline settles. Run the tagged union and directional capability checks on the revised tag and service rules.
+
+Use a generated entry check for inferred source input. Use an explicit Schema runner to decode wire values and choose where failures can be caught. Keep constructor defaults and wire defaults independent. Use one documented adapter order when both orders have the same presence and default rules.
+
+Test extra input fields, a wire decode inside `try`, distinct make and wire defaults, and effectful callbacks. Compare exact failures, issues, decoded and encoded data, and directional service requirements.
+
+### OW8. Public reference and closure
+
+**Files.** `docs/language-rules.md`, `docs/tutorial.md`, `docs/status.md`, `CONCEPTS.md`, `CHANGELOG.md`, `fixtures/website-examples.json`, `tests/website_examples_slow_test.ts`, and the sibling specification and examples.
+
+Teach the canonical forms in the reference, tutorial, playground, and editor. Describe the contract that warrants each retained form. Validate all embedded and standalone examples against the same compiler revision.
+
+Check the three gate applications and both additional witnesses. Review changes in wire data, errors, cancellation, cleanup, and service acquisition. A difference requires an explanation and an accepted disposition before the unit lands. Record evidence for all ledger entries. Put source migrations in the changelog and migration guide.
+
+---
+
+## Verification Contract
+
+| Gate | Pass condition |
+| --- | --- |
+| Behavior before edits | A public scenario reproduces a defect, demonstrates a duplicate, or distinguishes retained contracts. Each scenario asserts the relevant observable result exactly. |
+| CLI and editor | Targeted `deno test --allow-all` runs for `tests/e2e/cli_slow_test.ts` and `tests/e2e/lsp_slow_test.ts` pass. Use `deno task test:browser` for playground changes. |
+| Old and new comparison | Check source diagnostics and generated TypeScript. Compare exported interfaces, values, typed failures, defects, cancellation, service events, cleanup, and wire data where relevant. |
+| Full compiler | `deno task check` passes on each unit. Measure the small case before scaling. Obtain approval for runs that exceed two minutes. |
+| IR and coverage | Run `deno task rules:unfired` for affected validator rules and `deno task coverage` for the repository floors. Review directed mutation survivors under the existing policy. |
+| Applications | The service workflow, scheduled worker, and stream processor retain their gates. The order lifecycle and portable publisher retain their witness results. |
+| Site | Run the compiler's `tests/website_examples_slow_test.ts`. Run `deno task test` and `deno task typecheck` in the sibling repository. |
+| Receipts | Only `deno task e2e:update` writes receipts. Read each receipt diff and compare it with its literal assertion. |
+
+## Definition of Done
+
+All 57 findings have evidence for their disposition. Each retired form has an exact diagnostic and a safe edit or a named manual migration. A user can follow the migration without changing the program contract. The reference and compiler agree on accepted forms.
+
+Each unit has a local `main` commit. The final gates and five application checks pass on the combined revision. The language owner controls approval and release. Engineers keep both checkouts local.
+
+---
+
+## Appendix
+
+### Audit ledger
+
+The audit order fixes the identifiers. Retire means the compiler removes the form or implicit behavior. Canonicalize means the reference and examples use one form. Retain means the reference explains the distinct contract and a scenario verifies it.
+
+| Finding | Action | Closure check |
+| --- | --- | --- |
+| OWF01 (variant representation) | Retire | OW5 (explicit tagging). Declare tags at their records. Reject ambiguous legacy unions before emission. Plain inline variants retain their written wire fields. |
+| OWF02 (absence) | Retain | OW8 (public reference and closure). Use `Option` for application absence, `null` for present null data, and `?` for a missing field. Verify their distinct values. |
+| OWF03 (rejected outcomes) | Retain | OW8 (public reference and closure). Use return data for inspection and `fail` to leave the normal path with a typed error. Verify both channels. |
+| OWF04 (input validation) | Retain | OW7 (Schema and validation). Use inferred entry validation, wire decode, or a static refinement proof according to the boundary. |
+| OWF05 (input recovery boundary) | Retain | OW7 (Schema and validation). An explicit decode can fail inside a `try`. An entry check runs before the body. Check both. |
+| OWF06 (service dependencies) | Retire | OW4 (contracts and imports). Use a header for a live foreign requirement. Preserve ordinary imports that carry type or input-only references. |
+| OWF07 (function contracts) | Retain | OW4 (contracts and imports). Infer an open row. Write a row to impose an upper bound. Check rejection when the body grows beyond it. |
+| OWF08 (whole-service requirements) | Retire | OW4 (contracts and imports). Enumerate methods in `with`. Compare the old set and verify later method additions leave the written set fixed. |
+| OWF09 (provider location) | Retain | OW8 (public reference and closure). Use source Layers for source composition and registered providers for imported drivers. Document host-owned execution. Verify their boundaries. |
+| OWF10 (Layer composition) | Retain | OW6 (effect and collection APIs). Merge independent providers. Use `provide` for a dependency. Check lifetime and output capabilities. |
+| OWF11 (cleanup) | Retain | OW8 (public reference and closure). Use `using` for a borrowed resource, `try ... finally` for protected work, and `scoped` for a scope lifetime. Verify when cleanup runs. |
+| OWF12 (reference update) | Retain | OW6 (effect and collection APIs). Use `updateRef` for atomic change. Keep `getRef` and `setRef` for independent actions. Test concurrent writes. |
+| OWF13 (collection representation) | Retain | OW8 (public reference and closure). Use arrays for eager homogeneous values, tuples for fixed positions, and streams for demand. Explain bracket context. |
+| OWF14 (work scheduling) | Retain | OW6 (effect and collection APIs). Use blocks for sequence, `all` for independent jobs, and `map` for per-element work. Verify ordering and cancellation. |
+| OWF15 (validated construction) | Retain | OW7 (Schema and validation). Use a source constructor for a checked value and `schemaMake` for runtime make input. Verify error and wire contracts. |
+| OWF16 (optional wire fields) | Retain | OW7 (Schema and validation). Document each adapter's exact presence, null, direction, and service rules. Assert missing, null, and present inputs. |
+| OWF17 (Schema union choice) | Retain | OW7 (Schema and validation). Use tag dispatch for tagged branches and ordered attempts for overlapping wire alternatives. Verify dispatch and branch order. |
+| OWF18 (function body arrow) | Retire | OW1 (baseline and arrows). Require the existing exact arrow rule. Test both accepted modes and both wrong arrows. |
+| OWF19 (direct call or pipe) | Retire | OW3 (direct calls). Retire pipelines. Verify each migrated stage keeps evaluation and suspension order. |
+| OWF20 (lambda parentheses) | Retire | OW2 (expression syntax). Require parentheses around the single parameter. Verify identical inferred types. |
+| OWF21 (single expression body) | Canonicalize | OW2 (expression syntax). Use direct value bodies where the expression is equivalent. Retain blocks with scope or sequence needs. |
+| OWF22 (record body grouping) | Canonicalize | OW2 (expression syntax). Use a direct explicit record body. Keep grouping where an empty record would otherwise parse as a block. |
+| OWF23 (record field shorthand) | Retire | OW2 (expression syntax). Use explicit field names and values. Verify binding resolution. |
+| OWF24 (destructuring) | Retire | OW2 (expression syntax). Use a capture plus field reads where necessary. Verify one initializer and ordered reads. |
+| OWF25 (Boolean branching) | Retire | OW2 (expression syntax). Use `if` for a Boolean decision. Keep matching where values have data cases. Verify refinements. |
+| OWF26 (short circuit) | Canonicalize | OW2 (expression syntax). Use `&&` and `\|\|` for conditional Boolean combinations. Check skipped right-hand effects. |
+| OWF27 (void guard) | Retire | OW2 (expression syntax). Omit an empty else when the branch returns `void` or diverges. Verify the exact same result. |
+| OWF28 (absence fallback) | Retire | OW2 (expression syntax). Migrate `??` to explicit `match`. Verify subject and fallback evaluation. |
+| OWF29 (final match arm) | Canonicalize | OW8 (public reference and closure). Name the last case in an exhaustive known set. Use `_` for an intentional catch-all. Verify later variants require review in the first case. |
+| OWF30 (negation) | Canonicalize | OW8 (public reference and closure). Teach unary negation for negating. Keep arbitrary subtraction and comparison. Check accepted operand classes. |
+| OWF31 (contextual construction) | Retire | OW5 (explicit tagging). Use explicit construction for tagged variants. Keep ordinary literal assignability to an untagged identity. Check wire and refinement behavior. |
+| OWF32 (inferred parameter) | Retire | OW4 (contracts and imports). Omit an annotation when it selects checked inference. Verify the same accepted raw input. |
+| OWF33 (callback annotation) | Canonicalize | OW4 (contracts and imports). Use context for inline callbacks. State the contract on named arrows when they declare a signature. Check mismatches. |
+| OWF34 (local result annotation) | Canonicalize | OW4 (contracts and imports). Infer a local result when it supplies no information or bound. Keep required annotations. |
+| OWF35 (failure set alias) | Retire | OW4 (contracts and imports). Write error identities in failure rows. Preserve data aliases. Verify identical error sets. |
+| OWF36 (transparent aliases) | Canonicalize | OW8 (public reference and closure). Name a reusable contract. Inline an anonymous shape when it has no reusable role. Verify aliases carry no identity. |
+| OWF37 (empty type channels) | Canonicalize | OW4 (contracts and imports). Omit trailing defaults. Keep interior placeholders for a later slot. Compare interface types. |
+| OWF38 (set member order) | Canonicalize | OW8 (public reference and closure). Use canonical set order in the compiler output and examples. Verify ordered Schema execution keeps its separate rule. |
+| OWF39 (equal literal spellings) | Canonicalize | OW8 (public reference and closure). Use simple decimals and a readable exact duration unit in examples. Keep equivalent lexical spellings and duplicate-arm checks. |
+| OWF40 (formatting) | Canonicalize | OW8 (public reference and closure). Follow existing formatting rules. Keep structural newlines and grouping. |
+| OWF41 (immediate effect) | Canonicalize | OW6 (effect and collection APIs). Call the effectful operation directly. Keep `run` for deferred values. Verify the timing of both. |
+| OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use implicit suspension for inline jobs. Keep stored computations and verify when arguments run. |
+| OWF43 (race overload) | Retire | OW6 (effect and collection APIs). Use array form. Verify equal type acceptance and observable race outcomes for two jobs. |
+| OWF44 (retry predicates) | Retire | OW6 (effect and collection APIs). Use `while`. Preserve the old combined predicate order and short circuit effects. |
+| OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed counts and schedules for delays or failure-specific policy. Assert attempts and virtual time. |
+| OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` for one repeated job and blocks for distinct steps. Verify termination behavior. |
+| OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use flat merges for independent layers. Check sharing and evaluation before flattening. |
+| OWF48 (identity sort key) | Canonicalize | OW6 (effect and collection APIs). Use `sort(xs)` for natural order. Use a key function for a projection. Check order and equal keys. |
+| OWF49 (map and filter via fold) | Canonicalize | OW8 (public reference and closure). Teach `map` and `filter` for per-element work and `fold` for reduction. Keep general callbacks legal. |
+| OWF50 (record update or rebuild) | Canonicalize | OW8 (public reference and closure). Use spread for updates and a literal for new records. Check identity and absent fields. |
+| OWF51 (default log level) | Canonicalize | OW6 (effect and collection APIs). Omit an explicit default level when equivalent. Preserve structured fields. |
+| OWF52 (Schema runner arity) | Retire | OW7 (Schema and validation). Migrate the one-argument form to an explicit type-derived Schema and a two-argument runner. |
+| OWF53 (derivation or composition) | Canonicalize | OW7 (Schema and validation). Derive identity shapes. Compose directional or transformed shapes. Compare the simple identity witness. |
+| OWF54 (Schema rejection) | Retain | OW7 (Schema and validation). Return `None` for standard rejection. Fail with `SchemaIssue` for authored detail. Verify the exact issue. |
+| OWF55 (factory and defaults) | Canonicalize | OW7 (Schema and validation). Use constructor defaults for make input and wire defaults for decode. Keep factories for application decisions. |
+| OWF56 (default Schema options) | Canonicalize | OW7 (Schema and validation). Omit explicit default option keys. Verify missing, present, and null values. |
+| OWF57 (adapter order) | Canonicalize | OW7 (Schema and validation). Put the constructor adapter inside the wire adapter when both orders have the same semantics. Verify each default fires at its own boundary. |

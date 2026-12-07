@@ -7,6 +7,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | Prefix | Plan | Scope |
 | --- | --- | --- |
 | EA, EAD | [2026-12-07 effect arrow](2026-12-07-effect-arrow.md) | The `~>` effect arrow, its checker rule, and the editor aid |
+| OW, OWD, OWF | [2026-12-07 one-way language design](2026-12-07-1312-fix-one-way-language-design-plan.md) | Canonical source forms, contracts, and checks for all 57 audit entries |
 
 ## Historical prefixes (in git history)
 
