@@ -1,0 +1,10 @@
+type Id = string
+
+error Missing = { id: Id }
+
+service Store {
+  find(id: Id): Id fails Missing
+}
+
+// error: execution-mode/006
+const lookup = (id: Id): Id fails Missing with Store.find => Store.find(id)

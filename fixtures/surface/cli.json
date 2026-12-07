@@ -699,6 +699,48 @@
       }
     ]
   },
+  "errors-execution-mode-arrow-effect": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "execution-mode-arrow-effect.eff:10:59: error execution-mode/006: the function runs effects, so its arrow must be `~>`\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "execution-mode-arrow-effect.eff:10:62: note: can fail with `Missing` here\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "execution-mode-arrow-effect.eff:10:62: note: requires `Store.find` here\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-execution-mode-arrow-pure": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "execution-mode-arrow-pure.eff:4:28: error execution-mode/007: the function runs no effect, so its arrow must be `=>`\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-execution-mode-effectful-constant": {
     "args": [
       "check",

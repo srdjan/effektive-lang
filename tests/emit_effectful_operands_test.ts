@@ -7,7 +7,7 @@ import { emitFiles } from "./helpers.ts";
 
 const HEAD = `type Int = int
 type Bool = boolean
-const make = (): Int => { sleep(1ms)
+const make = (): Int ~> { sleep(1ms)
   1 }
 `;
 
@@ -21,7 +21,7 @@ function emit(text: string): string {
 
 Deno.test("a retry job suspends directly while an effectful while option binds first", () => {
   const output = emit(
-    HEAD + `export const main = (): Int => retry(make(), { times: 0 })\n`,
+    HEAD + `export const main = (): Int ~> retry(make(), { times: 0 })\n`,
   );
   assertStringIncludes(
     output,
@@ -31,9 +31,9 @@ Deno.test("a retry job suspends directly while an effectful while option binds f
 
 const SERVICE = `service Clock { now(): Int }
 const live = layer(Clock, { now: () => 1 })
-const makeLayer = (): Layer<Clock> => { sleep(1ms)
+const makeLayer = (): Layer<Clock> ~> { sleep(1ms)
   layer(Clock, { now: () => 1 }) }
-const makeJob = (): Int with Clock.now => { sleep(1ms)
+const makeJob = (): Int with Clock.now ~> { sleep(1ms)
   Clock.now() }
 `;
 
@@ -41,14 +41,14 @@ const SCHEDULE = `error E = { code: Int }
 const stepNone = (error: E, attempt: Int): Option<Duration> => None
 const makeStep = (n: Int): (error: E, attempt: Int) => Option<Duration> =>
   (error: E, attempt: Int) => None
-const makeStepE = (): (error: E, attempt: Int) => Option<Duration> => { sleep(1ms)
+const makeStepE = (): (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
   (error: E, attempt: Int) => None }
 `;
 
 Deno.test("a timeout duration is checked before timeout while its job is suspended", () => {
   const output = emit(
     HEAD +
-      `export const main = (): Int fails TimeoutError => timeout(make(), 1s)\n`,
+      `export const main = (): Int fails TimeoutError ~> timeout(make(), 1s)\n`,
   );
   assertStringIncludes(
     output,
@@ -58,7 +58,7 @@ Deno.test("a timeout duration is checked before timeout while its job is suspend
 
 Deno.test("an uninterruptible job suspends directly inside Effect.uninterruptible", () => {
   const output = emit(
-    HEAD + `export const main = (): Int => uninterruptible(make())\n`,
+    HEAD + `export const main = (): Int ~> uninterruptible(make())\n`,
   );
   assertStringIncludes(
     output,
@@ -69,7 +69,7 @@ Deno.test("an uninterruptible job suspends directly inside Effect.uninterruptibl
 Deno.test("an effectful provide layer is bound before provide", () => {
   const output = emit(
     HEAD + SERVICE +
-      `export const main = (): Int => provide(makeLayer(), makeJob())\n`,
+      `export const main = (): Int ~> provide(makeLayer(), makeJob())\n`,
   );
   assertStringIncludes(
     output,
@@ -81,7 +81,7 @@ Deno.test("an effectful provide layer is bound before provide", () => {
 Deno.test("an effectful provide layer is bound before inline provide job", () => {
   const output = emit(
     HEAD + SERVICE +
-      `export const main = (): Int => provide(makeLayer(), Clock.now())\n`,
+      `export const main = (): Int ~> provide(makeLayer(), Clock.now())\n`,
   );
   assertStringIncludes(
     output,
@@ -93,7 +93,7 @@ Deno.test("an effectful provide layer is bound before inline provide job", () =>
 Deno.test("an effectful retrySchedule step runs once, as the argument of the schedule helper", () => {
   const output = emit(
     HEAD + SCHEDULE +
-      `export const main = (): RetrySchedule<E> => retrySchedule(makeStepE())\n`,
+      `export const main = (): RetrySchedule<E> ~> retrySchedule(makeStepE())\n`,
   );
   assertStringIncludes(
     output,

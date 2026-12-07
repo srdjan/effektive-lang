@@ -1,0 +1,4 @@
+type Id = string
+
+// error: execution-mode/007
+const label = (id: Id): Id ~> id

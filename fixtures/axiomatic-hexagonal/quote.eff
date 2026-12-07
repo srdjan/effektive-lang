@@ -7,10 +7,10 @@ const persistenceRetry: RetrySchedule<PersistenceError> =
   retrySchedule((_err, attempt) =>
     if (attempt <= 2) { Some(attempt * 5ms) } else { None })
 
-export const createQuote = (items: LineItem[]): Quote => {
+export const createQuote = (items: LineItem[]): Quote ~> {
   map(
     items,
-    item => InventoryPort.reserve(item.sku, item.qty),
+    item ~> InventoryPort.reserve(item.sku, item.qty),
     { concurrency: "unbounded" },
   )
   const total = calcSubtotal(items)
@@ -22,5 +22,5 @@ export const createQuote = (items: LineItem[]): Quote => {
   { quoteId, total }
 }
 
-export const submitQuote = (input: unknown): Quote =>
+export const submitQuote = (input: unknown): Quote ~>
   createQuote(schemaDecode(input))

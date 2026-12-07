@@ -64,8 +64,8 @@ export const sortNums = (xs: Nums): Nums => sort(xs)
 export const sortTexts = (xs: Texts): Texts => sort(xs)
 export const byNum = (rows: NRows): NRows => sort(rows, (r) => r.v)
 export const byText = (rows: SRows): SRows => sort(rows, (r) => r.s)
-export const get = (): Entry => provide(StoreLive, Store.get())
-export const list = (): Entries => provide(StoreLive, Store.list())
+export const get = (): Entry ~> provide(StoreLive, Store.get())
+export const list = (): Entries ~> provide(StoreLive, Store.list())
 `;
 
 const HOST_INTERFACE = `export type Text = string

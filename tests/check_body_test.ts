@@ -86,7 +86,7 @@ const identity = (sink: Pairs): Pairs => sink
 const viaCall = (): Pairs => identity(takeSink(2))
 const batch = (source: Stream<Int>): Stream<Int[]> => transduceStream(source, pairs)
 const inline = (source: Stream<Int>): Stream<Int[]> => transduceStream(source, takeSink(2))
-const terminal = (source: Stream<Int>): Int[] => runStream(source, pairs)
+const terminal = (source: Stream<Int>): Int[] ~> runStream(source, pairs)
 `);
   assertEquals(codes(project), [], messages(project).join("\n"));
   assertEquals(fn(project, "m", "batch").mode, "pure");
@@ -106,10 +106,10 @@ service Factory {
   sink(): Sink<Int, Int, SinkStop, Add.add, Int>
 }
 const make = (): Stream<Int, SourceStop | SinkStop, Pull.next | Add.add>
-  fails BuildStop with Factory.source | Factory.sink =>
+  fails BuildStop with Factory.source | Factory.sink ~>
   transduceStream(Factory.source(), Factory.sink())
 const runIt = (): Int[] fails BuildStop | SourceStop | SinkStop
-  with Factory.source | Factory.sink | Pull.next | Add.add => runStream(make(), takeSink(2))
+  with Factory.source | Factory.sink | Pull.next | Add.add ~> runStream(make(), takeSink(2))
 `);
   assertEquals(codes(project), [], messages(project).join("\n"));
 });
@@ -120,7 +120,7 @@ Deno.test("Sink replay checks leftovers against sink input rather than original 
   const good = checkText(
     prefix + `
 const broad = (source: Stream<Text>, sink: Sink<Item, Item[], never, never, Item>): Stream<Item[]> => transduceStream(source, sink)
-const terminal = (source: Stream<Int>, sink: Sink<Int, Text, never, never, Text>): Text => runStream(source, sink)
+const terminal = (source: Stream<Int>, sink: Sink<Int, Text, never, never, Text>): Text ~> runStream(source, sink)
 `,
   );
   assertEquals(codes(good), [], messages(good).join("\n"));
@@ -156,7 +156,7 @@ Deno.test("takeSink rejects invalid counts, erased leftovers, pipelines, and bor
       ["type-mismatch/010"],
     ],
     [
-      "service Jobs { open(): { read: () ~> Int, close: () ~> void } }\nconst bad = (s: Stream<Int>) => using (job = Jobs.open()) { runStream(transduceStream(s, sinkForEach((n: Int) => job.close())), takeSink(1)) } finally { job.close() }",
+      "service Jobs { open(): { read: () ~> Int, close: () ~> void } }\nconst bad = (s: Stream<Int>) ~> using (job = Jobs.open()) { runStream(transduceStream(s, sinkForEach((n: Int) ~> job.close())), takeSink(1)) } finally { job.close() }",
       ["type-mismatch/010"],
     ],
   ];
@@ -211,7 +211,7 @@ error CloseError = {}
 service Files {
   open(): { read: () ~> Text fails ReadError, close: () ~> void fails CloseError } fails OpenError
 }
-const load = (): Text fails OpenError | ReadError | CloseError with Files.open =>
+const load = (): Text fails OpenError | ReadError | CloseError with Files.open ~>
   using (file = Files.open()) { file.read() } finally { file.close() }
 type Text = string
 `);
@@ -231,8 +231,8 @@ Deno.test("bounded map keeps callback failure and requirement channels", () => {
   const project = checkText(`
 error Stop = {}
 service S { step(n: Int): Int fails Stop }
-const f = (): Int[] fails Stop with S.step =>
-  map([1, 2], (n) => S.step(n), { concurrency: 2 })
+const f = (): Int[] fails Stop with S.step ~>
+  map([1, 2], (n) ~> S.step(n), { concurrency: 2 })
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -247,9 +247,9 @@ Deno.test("Stream and Sink defer channels until runStream", () => {
 error Stop = {}
 service Source { next(state: Int): Option<[Int, Int]> fails Stop }
 service Consumer { accept(value: Int): void fails Stop }
-const numbers: Stream<Int, Stop, Source.next> = unfold(0, (state) => Source.next(state))
-const sink: Sink<Int, void, Stop, Consumer.accept> = sinkForEach((value: Int) => Consumer.accept(value))
-const main = (): void fails Stop with Source.next | Consumer.accept => runStream(numbers, sink)
+const numbers: Stream<Int, Stop, Source.next> = unfold(0, (state) ~> Source.next(state))
+const sink: Sink<Int, void, Stop, Consumer.accept> = sinkForEach((value: Int) ~> Consumer.accept(value))
+const main = (): void fails Stop with Source.next | Consumer.accept ~> runStream(numbers, sink)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -264,7 +264,7 @@ Deno.test("runStream rejects an incompatible sink input", () => {
   const project = checkText(`
 const numbers = unfold(0, (n: Int): Option<[Int, Int]> => None)
 const sink = sinkForEach((s: Text): void => {})
-const main = (): void => runStream(numbers, sink)
+const main = (): void ~> runStream(numbers, sink)
 type Int = int
 type Text = string
 `);
@@ -300,7 +300,7 @@ Deno.test("traverse requires a positive bound or the unbounded literal", () => {
     ]
   ) {
     const project = checkText(
-      `const f = (): Int[] => map([1], (n) => n, ${option})\ntype Int = int`,
+      `const f = (): Int[] ~> map([1], (n) => n, ${option})\ntype Int = int`,
     );
     assertEquals(codes(project), [code], `${option}: ${messages(project)}`);
   }
@@ -314,11 +314,11 @@ type Int = int
 type Text = string
 type Jobs = [Effect<Int, Stop, Probe.number>, Effect<Text, never, Probe.text>]
 const jobs: Jobs = [defer(Probe.number()), defer(Probe.text())]
-const tuple = (): [Int, Text] fails Stop with Probe.number | Probe.text =>
+const tuple = (): [Int, Text] fails Stop with Probe.number | Probe.text ~>
   all(jobs, { concurrency: "unbounded" })
-const record = (): { number: Int, text: Text } fails Stop with Probe.number | Probe.text =>
+const record = (): { number: Int, text: Text } fails Stop with Probe.number | Probe.text ~>
   all({ number: Probe.number(), text: Probe.text() })
-const array = (): Int[] => all([1, 2])
+const array = (): Int[] ~> all([1, 2])
 `);
   assertEquals(codes(project), [], messages(project).join("\n"));
 });
@@ -329,7 +329,7 @@ type Int = int
 type Bool = boolean
 error Stop = {}
 service Source { next(n: Int): Option<[Int, Int]> fails Stop }
-const source = unfold(0, (n) => Source.next(n))
+const source = unfold(0, (n) ~> Source.next(n))
 const mapped: Stream<Bool, Stop, Source.next> = map(source, (n) => n < 3)
 `);
   assertEquals(codes(valid), [], messages(valid).join("\n"));
@@ -338,7 +338,7 @@ const mapped: Stream<Bool, Stop, Source.next> = map(source, (n) => n < 3)
 type Int = int
 service Probe { next(n: Int): Int }
 const source = unfold(0, (n): Option<[Int, Int]> => None)
-const bad = map(source, (n) => Probe.next(n))
+const bad = map(source, (n) ~> Probe.next(n))
 `);
   assertEquals(codes(effectful), [], messages(effectful).join("\n"));
 
@@ -362,10 +362,10 @@ Deno.test("stream observation composes from core forms", () => {
 type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
 service Worker { inspect(n: Int): void }
-const source = unfold(0, (n) => Source.next(n))
-const tapped = map(source, (n) => { Worker.inspect(n); n })
-const each = (): void with Source.next | Worker.inspect => runStream(source, sinkForEach((n: Int) => Worker.inspect(n)))
-const observed = (): Int[] with Source.next | Worker.inspect => runStream(tapped, takeSink(2))
+const source = unfold(0, (n) ~> Source.next(n))
+const tapped = map(source, (n) ~> { Worker.inspect(n); n })
+const each = (): void with Source.next | Worker.inspect ~> runStream(source, sinkForEach((n: Int) ~> Worker.inspect(n)))
+const observed = (): Int[] with Source.next | Worker.inspect ~> runStream(tapped, takeSink(2))
 `);
   assertEquals(codes(project), [], messages(project).join("\n"));
 });
@@ -374,7 +374,7 @@ Deno.test("bufferStream accepts a positive integer literal capacity and rejects 
   const header = `
 type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
-const source = unfold(0, (n) => Source.next(n))
+const source = unfold(0, (n) ~> Source.next(n))
 const dynamic = 2
 `;
   const valid = checkText(
@@ -409,9 +409,9 @@ Deno.test("stream mapping accepts literal concurrency and rejects invalid bounds
 type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
 service Worker { work(n: Int): Int }
-const source = unfold(0, (n) => Source.next(n))
-const mapped = map(source, (n) => Worker.work(n), { concurrency: 2 })
-const main = (): Int[] with Source.next | Worker.work => runStream(mapped, takeSink(2))
+const source = unfold(0, (n) ~> Source.next(n))
+const mapped = map(source, (n) ~> Worker.work(n), { concurrency: 2 })
+const main = (): Int[] with Source.next | Worker.work ~> runStream(mapped, takeSink(2))
 `);
   assertEquals(codes(valid), [], messages(valid).join("\n"));
   for (
@@ -423,7 +423,7 @@ const main = (): Int[] with Source.next | Worker.work => runStream(mapped, takeS
     const invalid = checkText(`
 type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
-const source = unfold(0, (n) => Source.next(n))
+const source = unfold(0, (n) ~> Source.next(n))
 const bad = ${expression}
 `);
     assert(
@@ -453,7 +453,7 @@ Deno.test("all rejects non-Effect entries and invalid concurrency", () => {
 type Int = int
 type NotJobs = { count: Int }
 const entry: NotJobs = { count: 1 }
-const bad = (): NotJobs => all(entry)
+const bad = (): NotJobs ~> all(entry)
 `);
   assert(
     codes(notEffects).includes("type-mismatch/010"),
@@ -475,7 +475,7 @@ Deno.test("scoped discharges a scope-bound fork after its parent finishes", () =
 service Child { run(): void; wait(): void; alive(): Bool }
 type Int = int
 type Bool = boolean
-const parent = (): Int with Child.run | Child.wait | Child.alive =>
+const parent = (): Int with Child.run | Child.wait | Child.alive ~>
   scoped({
     forkScoped(Child.run())
     Child.wait()
@@ -487,7 +487,7 @@ const parent = (): Int with Child.run | Child.wait | Child.alive =>
 
 Deno.test("forkScoped needs a scope and a job without typed failures", () => {
   const outside = checkText(
-    `export const outside = (): void => forkScoped(1)`,
+    `export const outside = (): void ~> forkScoped(1)`,
   );
   assert(
     codes(outside).includes("requirement-contract/001"),
@@ -495,7 +495,7 @@ Deno.test("forkScoped needs a scope and a job without typed failures", () => {
   );
   const failed = checkText(`
 error Stop = {}
-const bad = (): void fails Stop =>
+const bad = (): void fails Stop ~>
   scoped(forkScoped(fail(Stop())))
 `);
   assert(
@@ -517,7 +517,7 @@ Deno.test("using rejects escaped operation records and fields", () => {
     ]
   ) {
     const project = checkText(
-      `${prefix}const bad = () => using (file = Files.open()) { ${use} } finally { file.close() }\ntype Text = string`,
+      `${prefix}const bad = () ~> using (file = Files.open()) { ${use} } finally { file.close() }\ntype Text = string`,
     );
     assert(
       messages(project).some((m) =>
@@ -530,8 +530,8 @@ Deno.test("using rejects escaped operation records and fields", () => {
 
 Deno.test("using rejects operation records and results containing capabilities", () => {
   const programs = [
-    `service Files { open(): { bad: () ~> () ~> Text } }\nconst bad = () => using (file = Files.open()) { file.bad() } finally { file.bad() }\ntype Text = string`,
-    `service Files { open(): { read: () ~> Text, close: () ~> void } }\nconst bad = () => using (file = Files.open()) { () => file.read() } finally { file.close() }\ntype Text = string`,
+    `service Files { open(): { bad: () ~> () ~> Text } }\nconst bad = () ~> using (file = Files.open()) { file.bad() } finally { file.bad() }\ntype Text = string`,
+    `service Files { open(): { read: () ~> Text, close: () ~> void } }\nconst bad = () ~> using (file = Files.open()) { () ~> file.read() } finally { file.close() }\ntype Text = string`,
   ];
   for (const program of programs) {
     const project = checkText(program);
@@ -549,7 +549,7 @@ service Counter { next(): Int fails Stop }
 const make = (): Effect<Int, Stop, Counter.next> =>
   defer(Counter.next())
 const stored: Effect<Int, Stop, Counter.next> = make()
-const twice = (): Int fails Stop with Counter.next => {
+const twice = (): Int fails Stop with Counter.next ~> {
   const first = run(stored)
   const second = run(stored)
   first + second
@@ -570,14 +570,14 @@ type Int = int
 });
 
 Deno.test("run rejects a non-Effect value", () => {
-  const project = checkText("const f = (): Int => run(1)\ntype Int = int");
+  const project = checkText("const f = (): Int ~> run(1)\ntype Int = int");
   assertEquals(codes(project).includes("type-mismatch/010"), true);
 });
 
 Deno.test("Effect channels accept explicit never and default to empty", () => {
   const project = checkText(`
 const make = (): Effect<Int, never, never> => defer(1)
-const use = (value: Effect<Int>): Int => run(value)
+const use = (value: Effect<Int>): Int ~> run(value)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -589,7 +589,7 @@ error Stop = {}
 error Other = {}
 service Counter { next(): Int fails Stop }
 const make = (): Effect<Int, Stop, Counter.next> => defer(Counter.next())
-export const missing = (): Int fails Other => run(make())
+export const missing = (): Int fails Other ~> run(make())
 type Int = int
 `);
   assertEquals(codes(project), [
@@ -860,7 +860,7 @@ Deno.test("field reads and block bindings are recorded", () => {
 const USERS_BROKEN = `${exampleFiles()["users.eff"]}
 export const broken = (id: UserId): User
   fails StoreUnavailable
-  with Users => getUser(id)
+  with Users ~> getUser(id)
 `;
 
 Deno.test("the invalid example of the spec gives exactly one failure-contract diagnostic", () => {
@@ -877,7 +877,7 @@ service S {
   a(): Int
   b(): Int
 }
-const f = (): Int with S.a => S.a() + S.b()
+const f = (): Int with S.a ~> S.a() + S.b()
 type Int = int
 `);
   assertEquals(codes(project), ["requirement-contract/001"]);
@@ -888,8 +888,8 @@ Deno.test("a declared set may be wider than the body needs", () => {
   const project = checkText(`
 error E = { m: string }
 service S { a(): Int }
-const f = (): Int fails E with S.a => 1
-const g = (): Int fails E with S.a => f()
+const f = (): Int fails E with S.a ~> 1
+const g = (): Int fails E with S.a ~> f()
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -900,9 +900,9 @@ type Int = int
 Deno.test("an inferred arrow takes its sets from the body", () => {
   const project = checkText(`
 error E = { m: string }
-const f = (n: Int): Int fails E => fail(E({ m: "x" }))
-const g = (n: Int): Int fails E => {
-  const h = (k: Int) => f(k)
+const f = (n: Int): Int fails E ~> fail(E({ m: "x" }))
+const g = (n: Int): Int fails E ~> {
+  const h = (k: Int) ~> f(k)
   h(n)
 }
 type Int = int
@@ -913,9 +913,9 @@ type Int = int
 Deno.test("an arrow with a result annotation infers its sets and the closed contract of the function catches them", () => {
   const open = checkText(`
 error E = { m: string }
-const f = (n: Int): Int fails E => fail(E({ m: "x" }))
-const g = (n: Int): Int fails E => {
-  const h = (k: Int): Int => f(k)
+const f = (n: Int): Int fails E ~> fail(E({ m: "x" }))
+const g = (n: Int): Int fails E ~> {
+  const h = (k: Int): Int ~> f(k)
   h(n)
 }
 type Int = int
@@ -924,9 +924,9 @@ type Int = int
   const closed = checkText(`
 error E = { m: string }
 error Other = { m: string }
-const f = (n: Int): Int fails E => fail(E({ m: "x" }))
-export const g = (n: Int): Int fails Other => {
-  const h = (k: Int): Int => f(k)
+const f = (n: Int): Int fails E ~> fail(E({ m: "x" }))
+export const g = (n: Int): Int fails Other ~> {
+  const h = (k: Int): Int ~> f(k)
   h(n)
 }
 type Int = int
@@ -973,12 +973,12 @@ service S {
   step(n: Int): Int fails Stop
   keep(n: Int): Flag
 }
-const m = (xs: Int[]): Int[] fails Stop with S.step => map(xs, (x) => S.step(x))
-const f = (xs: Int[]): Int[] with S.keep => filter(xs, (x) => S.keep(x))
-const g = (xs: Int[]): Int fails Stop with S.step => fold(xs, 0, (a, x) => a + S.step(x))
-const pm = (xs: Int[]): Int[] fails Stop with S.step => xs |> map((x) => S.step(x))
-const pf = (xs: Int[]): Int[] with S.keep => xs |> filter((x) => S.keep(x))
-const pg = (xs: Int[]): Int fails Stop with S.step => xs |> fold(0, (a, x) => a + S.step(x))
+const m = (xs: Int[]): Int[] fails Stop with S.step ~> map(xs, (x) ~> S.step(x))
+const f = (xs: Int[]): Int[] with S.keep ~> filter(xs, (x) ~> S.keep(x))
+const g = (xs: Int[]): Int fails Stop with S.step ~> fold(xs, 0, (a, x) ~> a + S.step(x))
+const pm = (xs: Int[]): Int[] fails Stop with S.step ~> xs |> map((x) ~> S.step(x))
+const pf = (xs: Int[]): Int[] with S.keep ~> xs |> filter((x) ~> S.keep(x))
+const pg = (xs: Int[]): Int fails Stop with S.step ~> xs |> fold(0, (a, x) ~> a + S.step(x))
 type Int = int
 type Flag = boolean
 `);
@@ -999,7 +999,7 @@ Deno.test("an exported function that uses an effectful map needs its contract", 
 error Stop = { at: int }
 error Other = { at: int }
 service S { step(n: Int): Int fails Stop }
-export const bad = (xs: Int[]): Int[] fails Other => map(xs, (x) => S.step(x))
+export const bad = (xs: Int[]): Int[] fails Other ~> map(xs, (x) ~> S.step(x))
 type Int = int
 `);
   assertEquals(codes(project), [
@@ -1010,7 +1010,7 @@ type Int = int
 
 Deno.test("updateRef with a pure callback keeps its type and mode", () => {
   const project = checkText(`
-const f = (r: Ref<Int>): void => updateRef(r, (n) => n + 1)
+const f = (r: Ref<Int>): void ~> updateRef(r, (n) => n + 1)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1022,7 +1022,7 @@ Deno.test("updateRef carries the failures and requirements of an effectful callb
   const project = checkText(`
 error Stop = { at: int }
 service S { step(n: Int): Int fails Stop }
-const f = (r: Ref<Int>): void fails Stop with S.step => updateRef(r, (n) => S.step(n))
+const f = (r: Ref<Int>): void fails Stop with S.step ~> updateRef(r, (n) ~> S.step(n))
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1036,7 +1036,7 @@ Deno.test("an exported function that uses an effectful updateRef needs its contr
 error Stop = { at: int }
 error Other = { at: int }
 service S { step(n: Int): Int fails Stop }
-export const bad = (r: Ref<Int>): void fails Other => updateRef(r, (n) => S.step(n))
+export const bad = (r: Ref<Int>): void fails Other ~> updateRef(r, (n) ~> S.step(n))
 type Int = int
 `);
   assertEquals(codes(project), [
@@ -1050,10 +1050,10 @@ Deno.test("traverse carries callback failures and requirements", () => {
 error Stop = { at: int }
 error Other = { at: int }
 service S { step(n: Int): Int fails Stop }
-const good = (xs: Int[]): Int[] fails Stop with S.step =>
-  map(xs, (n) => S.step(n))
-export const missing = (xs: Int[]): Int[] fails Other =>
-  xs |> map((n) => S.step(n))
+const good = (xs: Int[]): Int[] fails Stop with S.step ~>
+  map(xs, (n) ~> S.step(n))
+export const missing = (xs: Int[]): Int[] fails Other ~>
+  xs |> map((n) ~> S.step(n))
 type Int = int
 `);
   assertEquals(codes(project), [
@@ -1068,7 +1068,7 @@ type Int = int
 
 Deno.test("a parameter of function type is effectful and makes map an effect", () => {
   const project = checkText(`
-const f = (xs: Int[], g: (x: Int) ~> Int): Int[] => map(xs, g)
+const f = (xs: Int[], g: (x: Int) ~> Int): Int[] ~> map(xs, g)
 type Int = int
 `);
   assertEquals(codes(project), []);
@@ -1088,8 +1088,8 @@ type Int = int
 Deno.test("an effectful module function may be a callback by reference", () => {
   const project = checkText(`
 service S { a(): Int }
-const bump = (n: Int): Int with S.a => n + S.a()
-const f = (xs: Int[]): Int[] with S.a => xs |> map(bump)
+const bump = (n: Int): Int with S.a ~> n + S.a()
+const f = (xs: Int[]): Int[] with S.a ~> xs |> map(bump)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1119,13 +1119,13 @@ Deno.test("an imported function keeps the mode from its interface", () => {
     "effektive.json": "{}",
     "lib.eff": `
 export const double = (n: Int): Int => n * 2
-export const loud = (n: Int): Int => retry(n, { times: 1 })
+export const loud = (n: Int): Int ~> retry(n, { times: 1 })
 export type Int = int
 `,
     "main.eff": `
 import { double, loud, Int } from "./lib.eff"
 const a = (xs: Int[]): Int[] => xs |> map(double)
-const b = (xs: Int[]): Int[] => xs |> map(loud)
+const b = (xs: Int[]): Int[] ~> xs |> map(loud)
 `,
   };
   const project = checkFiles(files, ["main.eff"]);
@@ -1142,8 +1142,8 @@ const b = (xs: Int[]): Int[] => xs |> map(loud)
 
 Deno.test("two mutually recursive functions where one performs an effect both end up effect", () => {
   const project = checkText(`
-const ping = (n: Int): Int => retry(pong(n), { times: 1 })
-const pong = (n: Int): Int => if (n === 0) { 0 } else { ping(n - 1) }
+const ping = (n: Int): Int ~> retry(pong(n), { times: 1 })
+const pong = (n: Int): Int ~> if (n === 0) { 0 } else { ping(n - 1) }
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1214,8 +1214,8 @@ Deno.test("the mode solver starts pure, converges, and reports a cap hit", () =>
 
 Deno.test("held diagnostics of a recursive group appear once", () => {
   const project = checkText(`
-const ping = (n: Int): Int => retry(pong(n), { times: 1 })
-const pong = (n: Int): Int => if (n === 0) { "zero" } else { ping(n - 1) }
+const ping = (n: Int): Int ~> retry(pong(n), { times: 1 })
+const pong = (n: Int): Int ~> if (n === 0) { "zero" } else { ping(n - 1) }
 type Int = int
 `);
   assertEquals(codes(project), ["type-mismatch/003"]);
@@ -1322,7 +1322,7 @@ type Bool = boolean
 Deno.test("never fits every branch", () => {
   const project = checkText(`
 error E = { m: string }
-const f = (flag: Bool): Int fails E =>
+const f = (flag: Bool): Int fails E ~>
   if (flag) { 1 } else { fail(E({ m: "no" })) }
 type Int = int
 type Bool = boolean
@@ -1594,7 +1594,7 @@ type Bool = boolean
 Deno.test("short-circuit operators union the effects of both operands", () => {
   const project = checkText(`
 service S { ok(): Bool }
-const f = (x: Bool): Bool with S.ok => x && S.ok()
+const f = (x: Bool): Bool with S.ok ~> x && S.ok()
 type Bool = boolean
 `);
   assertEquals(messages(project), []);
@@ -1783,9 +1783,9 @@ type Text = string
 Deno.test("fail needs a named error value and has type never", () => {
   const project = checkText(`
 error E = { m: string }
-const a = (): Int fails E => fail(E({ m: "x" }))
-const b = (e: E): Text fails E => fail(e)
-const c = (): Int => fail(1)
+const a = (): Int fails E ~> fail(E({ m: "x" }))
+const b = (e: E): Text fails E ~> fail(e)
+const c = (): Int ~> fail(1)
 type Int = int
 type Text = string
 `);
@@ -1821,7 +1821,7 @@ type Int = int
 
 Deno.test("a function-typed parameter can be called and makes the caller effectful", () => {
   const project = checkText(`
-const apply = (f: (n: Int) ~> Int, x: Int): Int => f(x)
+const apply = (f: (n: Int) ~> Int, x: Int): Int ~> f(x)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1830,9 +1830,9 @@ type Int = int
 
 Deno.test("an inline arrow gets parameter types from the expected function type", () => {
   const project = checkText(`
-const apply = (f: (n: Int) ~> Int, x: Int): Int => f(x)
-const a = (): Int => apply((n) => n + 1, 1)
-const b = (): Int => apply((n) => "x", 1)
+const apply = (f: (n: Int) ~> Int, x: Int): Int ~> f(x)
+const a = (): Int ~> apply((n) => n + 1, 1)
+const b = (): Int ~> apply((n) => "x", 1)
 type Int = int
 `);
   assertEquals(codes(project), ["type-mismatch/003"]);
@@ -1843,7 +1843,7 @@ Deno.test("a pipeline evaluates the left value once and passes it first", () => 
 service S { all(): Int[] }
 const add = (a: Int, b: Int): Int => a + b
 const f = (): Int => 1 |> add(2)
-const g = (): Int[] with S.all => S.all() |> map((n) => n + 1)
+const g = (): Int[] with S.all ~> S.all() |> map((n) => n + 1)
 const h = (x: Int): Int => x |> add
 type Int = int
 `);
@@ -1853,7 +1853,7 @@ type Int = int
 Deno.test("a service stage is a perform with the left value as the first argument", () => {
   const project = checkText(`
 service S { put(n: Int): void }
-const f = (n: Int): void with S.put => n |> S.put
+const f = (n: Int): void with S.put ~> n |> S.put
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1904,12 +1904,12 @@ type Int = int
 Deno.test("retry accepts direct expressions, checks options, and rejects pipeline stages", () => {
   const project = checkText(`
 const job = (): Int => 1
-const a = (): Int => retry(job(), { times: 2 })
-const b = (): Int => retry(job(), { times: 1.5 })
-const c = (n: Int): Int => retry(job(), { times: n })
-const d = (): Int => retry(job(), { count: 2 })
-const e = (): Int => job() |> retry({ times: 2 })
-const f = (): Int => retry(job())
+const a = (): Int ~> retry(job(), { times: 2 })
+const b = (): Int ~> retry(job(), { times: 1.5 })
+const c = (n: Int): Int ~> retry(job(), { times: n })
+const d = (): Int ~> retry(job(), { count: 2 })
+const e = (): Int ~> job() |> retry({ times: 2 })
+const f = (): Int ~> retry(job())
 type Int = int
 `);
   assertEquals(codes(project), [
@@ -1926,7 +1926,7 @@ Deno.test("retry unions the construction sets with the job's invocation sets", (
   const project = checkText(`
 error E = { m: string }
 service S { readonly a(): Int fails E }
-const f = (): Int fails E with S.a => retry(S.a(), { times: 0 })
+const f = (): Int fails E with S.a ~> retry(S.a(), { times: 0 })
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1939,7 +1939,7 @@ error Stop = {}
 service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
-const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
+const run = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1963,10 +1963,10 @@ export service Files {
 `,
     "main.eff": `
 import { Handle, Text, Files } from "host:files"
-const readBorrowed = (borrow handle: Handle): Text with Files.read => Files.read(handle)
-const good = (): Text with Files.open | Files.read | Files.close =>
+const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
+const good = (): Text with Files.open | Files.read | Files.close ~>
   using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
-const bad = (): Text with Files.open | Files.plain | Files.close =>
+const bad = (): Text with Files.open | Files.plain | Files.close ~>
   using (handle = Files.open()) { Files.plain(handle) } finally { Files.close(handle) }
 `,
   };
@@ -1976,7 +1976,7 @@ const bad = (): Text with Files.open | Files.plain | Files.close =>
     ...files,
     "main.eff": `
 import { Handle, Text, Files } from "host:files"
-const bad = (): Handle with Files.open | Files.close =>
+const bad = (): Handle with Files.open | Files.close ~>
   using (handle = Files.open()) { handle } finally { Files.close(handle) }
 `,
   }, ["main.eff"]);
@@ -2017,9 +2017,9 @@ Deno.test("provide with a host provider has the callback's failures and the acqu
     "main.eff": `
 import { Db, Down, Int } from "./svc.eff"
 import { DbLive } from "host:providers"
-export const run = (): Int fails Down =>
+export const run = (): Int fails Down ~>
   provide(DbLive, Db.read())
-export const bad = (): Int fails Down with Db.read =>
+export const bad = (): Int fails Down with Db.read ~>
   provide(DbLive, Db.read())
 `,
   }, ["main.eff"]);
@@ -2036,9 +2036,9 @@ Deno.test("provide needs a host provider and checks result types", () => {
     "main.eff": `
 import { Db, Down, Int } from "./svc.eff"
 import { DbLive } from "host:providers"
-export const a = (n: Int): Int fails Down => provide(n, 1)
-export const b = (): Int fails Down => provide(DbLive, (n: Int) => n)
-export const c = (): Int fails Down => provide(DbLive)
+export const a = (n: Int): Int fails Down ~> provide(n, 1)
+export const b = (): Int fails Down ~> provide(DbLive, (n: Int) => n)
+export const c = (): Int fails Down ~> provide(DbLive)
 `,
   }, ["main.eff"]);
   assertEquals(codes(project), [
@@ -2054,8 +2054,8 @@ Deno.test("a provide with empty sets still has effect mode", () => {
     "main.eff": `
 import { Down } from "./svc.eff"
 import { DbLive } from "host:providers"
-export const run = (): Int fails Down => provide(DbLive, 1)
-const quiet = (): Int => provide(DbLive, 1)
+export const run = (): Int fails Down ~> provide(DbLive, 1)
+const quiet = (): Int ~> provide(DbLive, 1)
 type Int = int
 `,
   }, ["main.eff"]);
@@ -2072,8 +2072,8 @@ Deno.test("catch removes handled tags and unions the handler sets", () => {
 error A = { m: string }
 error B = { m: string }
 error C = { m: string }
-const raise = (): Int fails A | B => fail(A({ m: "x" }))
-const f = (): Int fails C =>
+const raise = (): Int fails A | B ~> fail(A({ m: "x" }))
+const f = (): Int fails C ~>
   try { raise() } catch {
     A(a) => 1,
     B(b) => fail(C({ m: b.m }))
@@ -2088,8 +2088,8 @@ Deno.test("an unhandled tag continues to the caller", () => {
   const project = checkText(`
 error A = { m: string }
 error B = { m: string }
-const raise = (): Int fails A | B => fail(A({ m: "x" }))
-const f = (): Int fails A =>
+const raise = (): Int fails A | B ~> fail(A({ m: "x" }))
+const f = (): Int fails A ~>
   try { raise() } catch {
     A(a) => 1
   }
@@ -2102,8 +2102,8 @@ type Int = int
 Deno.test("successful and handled paths need a common type", () => {
   const project = checkText(`
 error A = { m: string }
-const raise = (): Int fails A => fail(A({ m: "x" }))
-const f = (): Int =>
+const raise = (): Int fails A ~> fail(A({ m: "x" }))
+const f = (): Int ~>
   try { raise() } catch {
     A(a) => "none"
   }
@@ -2115,7 +2115,7 @@ type Int = int
 Deno.test("handlers evaluate as effect mode even when nothing can fail", () => {
   const project = checkText(`
 error A = { m: string }
-const f = (): Int => try { 1 } catch { A(a) => 2 }
+const f = (): Int ~> try { 1 } catch { A(a) => 2 }
 type Int = int
 `);
   assertEquals(codes(project), ["failure-contract/002"]);
@@ -2125,7 +2125,7 @@ type Int = int
 Deno.test("a protected block with an error hides the unreachable handler diagnostic", () => {
   const project = checkText(`
 error A = { m: string }
-const f = (): Int => try { unknownName() } catch { A(a) => 2 }
+const f = (): Int ~> try { unknownName() } catch { A(a) => 2 }
 type Int = int
 `);
   assertEquals(messages(project), [
@@ -2243,7 +2243,7 @@ service S {
   find(): Option<Int>
   other(): Int
 }
-const f = (): Int with S.find | S.other =>
+const f = (): Int with S.find | S.other ~>
   match S.find() { Some(x) => x, None => S.other() }
 type Int = int
 `);
@@ -2316,7 +2316,7 @@ Deno.test("creating a closure is pure and invoking it carries the effects", () =
   const project = checkText(`
 service S { a(): Int }
 const f = (): () ~> Int =>
-  () => S.a()
+  () ~> S.a()
 type Int = int
 `);
   // The returned function has the default effect execution of an annotation, so
@@ -2327,8 +2327,8 @@ type Int = int
 Deno.test("a closure construction has pure mode and empty sets", () => {
   const project = checkText(`
 service S { a(): Int }
-const f = (): Int with S.a => {
-  const g = () => S.a()
+const f = (): Int with S.a ~> {
+  const g = () ~> S.a()
   g()
 }
 type Int = int
@@ -2431,7 +2431,7 @@ export const f = (n: Int): Int => n
 type Int = int
 `;
   const effectful = `
-export const f = (n: Int): Int => retry(n, { times: 1 })
+export const f = (n: Int): Int ~> retry(n, { times: 1 })
 type Int = int
 `;
   const a = checkFiles({ "effektive.json": "{}", "m.eff": base }, ["m.eff"]);
@@ -2456,7 +2456,7 @@ Deno.test("a service stage with extra arguments and a brand stage are performs a
   const project = checkText(`
 type Id = string
 service S { put(a: Int, b: Int): void }
-const f = (n: Int): void with S.put => n |> S.put(2)
+const f = (n: Int): void with S.put ~> n |> S.put(2)
 const g = (s: Text): Id => s |> Id
 type Int = int
 type Text = string
@@ -2954,7 +2954,7 @@ const foreign = (shape: Shape): Text =>
 
 Deno.test("a catch handler still names an error, not a data type", () => {
   const project = checkText(`${NAME_MATCH}
-const guarded = (): Text fails Broken =>
+const guarded = (): Text fails Broken ~>
   try { fail(Broken({ reason: "no" })) } catch { Circle(c) => c.radius }
 `);
   assertEquals(codes(project), ["unknown-name/004"]);
@@ -2969,8 +2969,8 @@ error Boom = Fields
 export const a = (account: Account): Fields => account
 export const b = (account: Account): Name => account.name
 export const c = (name: Name): Account => Account({ name })
-export const d = (name: Name): Name fails Boom => fail(Boom({ name }))
-export const e = (): Name fails Boom => try { d("x") } catch { Boom(x) => x.name }
+export const d = (name: Name): Name fails Boom ~> fail(Boom({ name }))
+export const e = (): Name fails Boom ~> try { d("x") } catch { Boom(x) => x.name }
 `);
   assertEquals(codes(project), ["syntax/008", "syntax/008"]);
 });
@@ -3032,7 +3032,7 @@ export service Rows { next(): Row }
 `,
     "main.eff": `
 import { Row, Rows } from "host:rows"
-export const first = (): Row with Rows.next => Rows.next()
+export const first = (): Row with Rows.next ~> Rows.next()
 `,
   }, ["main.eff"]);
   assertEquals(messages(project), []);
@@ -3052,7 +3052,7 @@ const integer: Schema<Int> = schema()
 const optional: SchemaOptional<Int> = schemaOptionalKey(integer)
 const optionalText: SchemaOptional<Text> = schemaOptionalKey(text)
 const nullable: Schema<Text | Nil> = schema()
-const failOther = (): Text fails Other => fail(Other({}))
+const failOther = (): Text fails Other ~> fail(Other({}))
 const sample = (): Text => "x"
 `;
 
@@ -3121,53 +3121,53 @@ const OPTIONAL_TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "decode fails with another error",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other => fail(Other({})), (value: Option<Int>): Option<Int> => value)",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})), (value: Option<Int>): Option<Int> => value)",
     expected: [
-      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other => fail(Other({})), (value: Option<Int>): Option<Int> => value)",
+      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})), (value: Option<Int>): Option<Int> => value)",
     ],
   },
   {
     name: "encode fails with another error",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> => value, (value: Option<Int>): Option<Int> fails Other => fail(Other({})))",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> => value, (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> => value, (value: Option<Int>): Option<Int> fails Other => fail(Other({})))",
+      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> => value, (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})))",
     ],
   },
   {
     name: "both fail with another error",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other => fail(Other({})), (value: Option<Int>): Option<Int> fails Other => fail(Other({})))",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})), (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other => fail(Other({})), (value: Option<Int>): Option<Int> fails Other => fail(Other({})))",
+      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})), (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})))",
     ],
   },
   {
     name: "decode fails with SchemaError",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaError => { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Option<Int>): Option<Int> => value)",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaError ~> { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Option<Int>): Option<Int> => value)",
     expected: [
-      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaError => { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Option<Int>): Option<Int> => value)",
+      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaError ~> { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Option<Int>): Option<Int> => value)",
     ],
   },
   {
     name: "decode fails with SchemaIssue",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaIssue => None, (value: Option<Int>): Option<Int> => value)",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaIssue ~> None, (value: Option<Int>): Option<Int> => value)",
     expected: [],
   },
   {
     name: "encode fails with SchemaIssue",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> => value, (value: Option<Int>): Option<Int> fails SchemaIssue => None)",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> => value, (value: Option<Int>): Option<Int> fails SchemaIssue ~> None)",
     expected: [],
   },
   {
     name: "decode fails with SchemaIssue and SchemaError",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaIssue | SchemaError => { const n = schemaDecode(integer, 1)\n None }, (value: Option<Int>): Option<Int> => value)",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaIssue | SchemaError ~> { const n = schemaDecode(integer, 1)\n None }, (value: Option<Int>): Option<Int> => value)",
     expected: [
-      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaIssue | SchemaError => { const n = schemaDecode(integer, 1)\n None }, (value: Option<Int>): Option<Int> => value)",
+      "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaIssue | SchemaError ~> { const n = schemaDecode(integer, 1)\n None }, (value: Option<Int>): Option<Int> => value)",
     ],
   },
   {
@@ -3257,7 +3257,7 @@ const OPTIONAL_TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "failure, inline, and result errors together",
     tail:
-      "const keep = (value: Option<Int>): Option<Text> fails Other => fail(Other({}))\nconst bad = schemaOptionalTransform(optional, optional, keep, (value: Option<Int>): Option<Int> => value)",
+      "const keep = (value: Option<Int>): Option<Text> fails Other ~> fail(Other({}))\nconst bad = schemaOptionalTransform(optional, optional, keep, (value: Option<Int>): Option<Int> => value)",
     expected: [
       "type-mismatch/003 | schemaOptionalTransform callbacks must return directional Option values | schemaOptionalTransform(optional, optional, keep, (value: Option<Int>): Option<Int> => value)",
       "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, keep, (value: Option<Int>): Option<Int> => value)",
@@ -3267,7 +3267,7 @@ const OPTIONAL_TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "both callbacks fail with another error and are not inline",
     tail:
-      "const keep = (value: Option<Int>): Option<Int> fails Other => fail(Other({}))\nconst bad = schemaOptionalTransform(optional, optional, keep, keep)",
+      "const keep = (value: Option<Int>): Option<Int> fails Other ~> fail(Other({}))\nconst bad = schemaOptionalTransform(optional, optional, keep, keep)",
     expected: [
       "type-mismatch/010 | schemaOptionalTransform callbacks may fail only with SchemaIssue | schemaOptionalTransform(optional, optional, keep, keep)",
       "type-mismatch/010 | schemaOptionalTransform needs inline callbacks | schemaOptionalTransform(optional, optional, keep, keep)",
@@ -3276,7 +3276,7 @@ const OPTIONAL_TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "service requirement is accepted",
     tail:
-      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> with Need.next => { const tick = Need.next(1)\n value }, (value: Option<Int>): Option<Int> => value)",
+      "const bad = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> with Need.next ~> { const tick = Need.next(1)\n value }, (value: Option<Int>): Option<Int> => value)",
     expected: [],
   },
   {
@@ -3306,9 +3306,9 @@ const OPTIONAL_TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "inferred type with services",
     tail:
-      "const shown: Int = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> with Need.next => { const tick = Need.next(1)\n value }, (value: Option<Int>): Option<Int> => value)",
+      "const shown: Int = schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> with Need.next ~> { const tick = Need.next(1)\n value }, (value: Option<Int>): Option<Int> => value)",
     expected: [
-      "type-mismatch/003 | the constant has type SchemaOptional<Int, Int, Need.next, never>, but Int is expected | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> with Need.next => { const tick = Need.next(1)\n value }, (value: Option<Int>): Option<Int> => value)",
+      "type-mismatch/003 | the constant has type SchemaOptional<Int, Int, Need.next, never>, but Int is expected | schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> with Need.next ~> { const tick = Need.next(1)\n value }, (value: Option<Int>): Option<Int> => value)",
     ],
   },
 ];
@@ -3369,45 +3369,45 @@ const OPTIONAL_FROM_REQUIRED_CASES: readonly SchemaCase[] = [
   {
     name: "decode fails with another error",
     tail:
-      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails Other => fail(Other({})), (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails Other ~> fail(Other({})), (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     expected: [
-      'type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails Other => fail(Other({})), (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails Other ~> fail(Other({})), (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     ],
   },
   {
     name: "encode fails with another error",
     tail:
-      "const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> => Some(value), (value: Option<Text>): Text fails Other => fail(Other({})))",
+      "const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> => Some(value), (value: Option<Text>): Text fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> => Some(value), (value: Option<Text>): Text fails Other => fail(Other({})))",
+      "type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> => Some(value), (value: Option<Text>): Text fails Other ~> fail(Other({})))",
     ],
   },
   {
     name: "decode fails with SchemaError",
     tail:
-      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaError => { const n = schemaDecode(text, value)\n Some(n) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaError ~> { const n = schemaDecode(text, value)\n Some(n) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     expected: [
-      'type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaError => { const n = schemaDecode(text, value)\n Some(n) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaError ~> { const n = schemaDecode(text, value)\n Some(n) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     ],
   },
   {
     name: "decode fails with SchemaIssue",
     tail:
-      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaIssue => None, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaIssue ~> None, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     expected: [],
   },
   {
     name: "encode fails with SchemaIssue",
     tail:
-      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> => Some(value), (value: Option<Text>): Text fails SchemaIssue => "x")',
+      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> => Some(value), (value: Option<Text>): Text fails SchemaIssue ~> "x")',
     expected: [],
   },
   {
     name: "decode fails with SchemaIssue and SchemaError",
     tail:
-      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaIssue | SchemaError => { const n = schemaDecode(text, value)\n None }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, value)\n None }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     expected: [
-      'type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaIssue | SchemaError => { const n = schemaDecode(text, value)\n None }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, value)\n None }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     ],
   },
   {
@@ -3489,7 +3489,7 @@ const OPTIONAL_FROM_REQUIRED_CASES: readonly SchemaCase[] = [
   {
     name: "failure, inline, and result errors together",
     tail:
-      'const keep = (value: Text): Text fails Other => fail(Other({}))\nconst bad = schemaOptionalFromRequired(text, optionalText, keep, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'const keep = (value: Text): Text fails Other ~> fail(Other({}))\nconst bad = schemaOptionalFromRequired(text, optionalText, keep, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     expected: [
       'type-mismatch/003 | schemaOptionalFromRequired decode must return optional target-encoded values and encode must return a required source-decoded value | schemaOptionalFromRequired(text, optionalText, keep, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
       'type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, keep, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
@@ -3499,7 +3499,7 @@ const OPTIONAL_FROM_REQUIRED_CASES: readonly SchemaCase[] = [
   {
     name: "both callbacks fail with another error and are not inline",
     tail:
-      "const keep = (value: Text): Option<Text> fails Other => fail(Other({}))\nconst bad = schemaOptionalFromRequired(text, optionalText, keep, keep)",
+      "const keep = (value: Text): Option<Text> fails Other ~> fail(Other({}))\nconst bad = schemaOptionalFromRequired(text, optionalText, keep, keep)",
     expected: [
       "type-mismatch/003 | schemaOptionalFromRequired decode must return optional target-encoded values and encode must return a required source-decoded value | schemaOptionalFromRequired(text, optionalText, keep, keep)",
       "type-mismatch/010 | schemaOptionalFromRequired callbacks may fail only with SchemaIssue | schemaOptionalFromRequired(text, optionalText, keep, keep)",
@@ -3510,7 +3510,7 @@ const OPTIONAL_FROM_REQUIRED_CASES: readonly SchemaCase[] = [
   {
     name: "service requirement is accepted",
     tail:
-      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> with Need.next => { const tick = Need.next(1)\n Some(value) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'const bad = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> with Need.next ~> { const tick = Need.next(1)\n Some(value) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     expected: [],
   },
   {
@@ -3540,9 +3540,9 @@ const OPTIONAL_FROM_REQUIRED_CASES: readonly SchemaCase[] = [
   {
     name: "inferred type with services",
     tail:
-      'const shown: Int = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> with Need.next => { const tick = Need.next(1)\n Some(value) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'const shown: Int = schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> with Need.next ~> { const tick = Need.next(1)\n Some(value) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     expected: [
-      'type-mismatch/003 | the constant has type SchemaDecodedOptional<Text, Text, Need.next, never>, but Int is expected | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> with Need.next => { const tick = Need.next(1)\n Some(value) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
+      'type-mismatch/003 | the constant has type SchemaDecodedOptional<Text, Text, Need.next, never>, but Int is expected | schemaOptionalFromRequired(text, optionalText, (value: Text): Option<Text> with Need.next ~> { const tick = Need.next(1)\n Some(value) }, (value: Option<Text>): Text => match value { Some(name) => name, None => "" })',
     ],
   },
 ];
@@ -3560,37 +3560,37 @@ const SCHEMA_DEFAULT_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "accepts SchemaIssue failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue => "x")',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue ~> "x")',
     expected: [],
   },
   {
     name: "accepts SchemaError failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaError => schemaDecode(text, "x"))',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaError ~> schemaDecode(text, "x"))',
     expected: [],
   },
   {
     name: "rejects SchemaIssue with SchemaError",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | SchemaError => { const n = schemaDecode(text, "x")\n "x" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, "x")\n "x" })',
     expected: [
-      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | SchemaError => { const n = schemaDecode(text, "x")\n "x" }',
+      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, "x")\n "x" }',
     ],
   },
   {
     name: "rejects another failure",
     tail:
-      "const bad = schemaDefaultKey(text, (): Text fails Other => fail(Other({})))",
+      "const bad = schemaDefaultKey(text, (): Text fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other ~> fail(Other({}))",
     ],
   },
   {
     name: "rejects another failure with SchemaIssue",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | Other => { fail(Other({}))\n "x" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | Other ~> { fail(Other({}))\n "x" })',
     expected: [
-      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | Other => { fail(Other({}))\n "x" }',
+      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | Other ~> { fail(Other({}))\n "x" }',
     ],
   },
   {
@@ -3626,10 +3626,10 @@ const SCHEMA_DEFAULT_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "callback returns the wrong type and fails",
     tail:
-      "const bad = schemaDefaultKey(text, (): Int fails Other => fail(Other({})))",
+      "const bad = schemaDefaultKey(text, (): Int fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/003 | schemaDefaultKey callback must return the decoded field type | (): Int fails Other => fail(Other({}))",
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other => fail(Other({}))",
+      "type-mismatch/003 | schemaDefaultKey callback must return the decoded field type | (): Int fails Other ~> fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other ~> fail(Other({}))",
     ],
   },
   {
@@ -3649,10 +3649,10 @@ const SCHEMA_DEFAULT_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "schema is optional and callback fails",
     tail:
-      "const bad = schemaDefaultKey(optionalText, (): Text fails Other => fail(Other({})))",
+      "const bad = schemaDefaultKey(optionalText, (): Text fails Other ~> fail(Other({})))",
     expected: [
       "type-mismatch/010 | `schemaDefaultKey` needs a Schema value | optionalText",
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other ~> fail(Other({}))",
     ],
   },
   {
@@ -3755,37 +3755,37 @@ const SCHEMA_DEFAULT_NULL_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "accepts SchemaIssue failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue => "x", { on: "null" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue ~> "x", { on: "null" })',
     expected: [],
   },
   {
     name: "accepts SchemaError failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaError => schemaDecode(text, "x"), { on: "null" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaError ~> schemaDecode(text, "x"), { on: "null" })',
     expected: [],
   },
   {
     name: "rejects SchemaIssue with SchemaError",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | SchemaError => { const n = schemaDecode(text, "x")\n "x" }, { on: "null" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, "x")\n "x" }, { on: "null" })',
     expected: [
-      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | SchemaError => { const n = schemaDecode(text, "x")\n "x" }',
+      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, "x")\n "x" }',
     ],
   },
   {
     name: "rejects another failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails Other => fail(Other({})), { on: "null" })',
+      'const bad = schemaDefaultKey(text, (): Text fails Other ~> fail(Other({})), { on: "null" })',
     expected: [
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other ~> fail(Other({}))",
     ],
   },
   {
     name: "rejects another failure with SchemaIssue",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | Other => { fail(Other({}))\n "x" }, { on: "null" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | Other ~> { fail(Other({}))\n "x" }, { on: "null" })',
     expected: [
-      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | Other => { fail(Other({}))\n "x" }',
+      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | Other ~> { fail(Other({}))\n "x" }',
     ],
   },
   {
@@ -3821,10 +3821,10 @@ const SCHEMA_DEFAULT_NULL_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "callback returns the wrong type and fails",
     tail:
-      'const bad = schemaDefaultKey(text, (): Int fails Other => fail(Other({})), { on: "null" })',
+      'const bad = schemaDefaultKey(text, (): Int fails Other ~> fail(Other({})), { on: "null" })',
     expected: [
-      "type-mismatch/003 | schemaDefaultKey callback must return the decoded field type | (): Int fails Other => fail(Other({}))",
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other => fail(Other({}))",
+      "type-mismatch/003 | schemaDefaultKey callback must return the decoded field type | (): Int fails Other ~> fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other ~> fail(Other({}))",
     ],
   },
   {
@@ -3846,10 +3846,10 @@ const SCHEMA_DEFAULT_NULL_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "schema is optional and callback fails",
     tail:
-      'const bad = schemaDefaultKey(optionalText, (): Text fails Other => fail(Other({})), { on: "null" })',
+      'const bad = schemaDefaultKey(optionalText, (): Text fails Other ~> fail(Other({})), { on: "null" })',
     expected: [
       "type-mismatch/010 | `schemaDefaultKey` needs a Schema value | optionalText",
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other ~> fail(Other({}))",
     ],
   },
   {
@@ -3949,11 +3949,11 @@ const SCHEMA_DEFAULT_NULL_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "nullable schema with a wrong callback",
     tail:
-      'const bad = schemaDefaultKey(nullable, (): Int fails Other => fail(Other({})), { on: "null" })',
+      'const bad = schemaDefaultKey(nullable, (): Int fails Other ~> fail(Other({})), { on: "null" })',
     expected: [
       "type-mismatch/010 | schemaDefaultKey needs nonnullable decoded and encoded field types | nullable",
-      "type-mismatch/003 | schemaDefaultKey callback must return the decoded field type | (): Int fails Other => fail(Other({}))",
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other => fail(Other({}))",
+      "type-mismatch/003 | schemaDefaultKey callback must return the decoded field type | (): Int fails Other ~> fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other ~> fail(Other({}))",
     ],
   },
 ];
@@ -3972,37 +3972,37 @@ const SCHEMA_DEFAULT_ENCODED_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "accepts SchemaIssue failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue => "x", { on: "encoded" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue ~> "x", { on: "encoded" })',
     expected: [],
   },
   {
     name: "accepts SchemaError failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaError => schemaDecode(text, "x"), { on: "encoded" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaError ~> schemaDecode(text, "x"), { on: "encoded" })',
     expected: [],
   },
   {
     name: "rejects SchemaIssue with SchemaError",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | SchemaError => { const n = schemaDecode(text, "x")\n "x" }, { on: "encoded" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, "x")\n "x" }, { on: "encoded" })',
     expected: [
-      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | SchemaError => { const n = schemaDecode(text, "x")\n "x" }',
+      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | SchemaError ~> { const n = schemaDecode(text, "x")\n "x" }',
     ],
   },
   {
     name: "rejects another failure",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails Other => fail(Other({})), { on: "encoded" })',
+      'const bad = schemaDefaultKey(text, (): Text fails Other ~> fail(Other({})), { on: "encoded" })',
     expected: [
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other ~> fail(Other({}))",
     ],
   },
   {
     name: "rejects another failure with SchemaIssue",
     tail:
-      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | Other => { fail(Other({}))\n "x" }, { on: "encoded" })',
+      'const bad = schemaDefaultKey(text, (): Text fails SchemaIssue | Other ~> { fail(Other({}))\n "x" }, { on: "encoded" })',
     expected: [
-      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | Other => { fail(Other({}))\n "x" }',
+      'type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails SchemaIssue | Other ~> { fail(Other({}))\n "x" }',
     ],
   },
   {
@@ -4038,10 +4038,10 @@ const SCHEMA_DEFAULT_ENCODED_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "callback returns the wrong type and fails",
     tail:
-      'const bad = schemaDefaultKey(text, (): Int fails Other => fail(Other({})), { on: "encoded" })',
+      'const bad = schemaDefaultKey(text, (): Int fails Other ~> fail(Other({})), { on: "encoded" })',
     expected: [
-      "type-mismatch/003 | schemaDefaultKey callback must return the encoded field type | (): Int fails Other => fail(Other({}))",
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other => fail(Other({}))",
+      "type-mismatch/003 | schemaDefaultKey callback must return the encoded field type | (): Int fails Other ~> fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other ~> fail(Other({}))",
     ],
   },
   {
@@ -4063,10 +4063,10 @@ const SCHEMA_DEFAULT_ENCODED_KEY_CASES: readonly SchemaCase[] = [
   {
     name: "schema is optional and callback fails",
     tail:
-      'const bad = schemaDefaultKey(optionalText, (): Text fails Other => fail(Other({})), { on: "encoded" })',
+      'const bad = schemaDefaultKey(optionalText, (): Text fails Other ~> fail(Other({})), { on: "encoded" })',
     expected: [
       "type-mismatch/010 | `schemaDefaultKey` needs a Schema value | optionalText",
-      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Text fails Other ~> fail(Other({}))",
     ],
   },
   {
@@ -4170,39 +4170,39 @@ const CONSTRUCTOR_DEFAULT_CASES: readonly SchemaCase[] = [
   {
     name: "accepts SchemaIssue failure",
     tail:
-      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaIssue => 1)",
+      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaIssue ~> 1)",
     expected: [],
   },
   {
     name: "rejects SchemaError failure",
     tail:
-      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaError => schemaDecode(integer, 1))",
+      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaError ~> schemaDecode(integer, 1))",
     expected: [
-      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails SchemaError => schemaDecode(integer, 1)",
+      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails SchemaError ~> schemaDecode(integer, 1)",
     ],
   },
   {
     name: "rejects SchemaIssue with SchemaError",
     tail:
-      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaIssue | SchemaError => { const n = schemaDecode(integer, 1)\n 1 })",
+      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaIssue | SchemaError ~> { const n = schemaDecode(integer, 1)\n 1 })",
     expected: [
-      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails SchemaIssue | SchemaError => { const n = schemaDecode(integer, 1)\n 1 }",
+      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails SchemaIssue | SchemaError ~> { const n = schemaDecode(integer, 1)\n 1 }",
     ],
   },
   {
     name: "rejects another failure",
     tail:
-      "const bad = schemaConstructorDefault(integer, (): Int fails Other => fail(Other({})))",
+      "const bad = schemaConstructorDefault(integer, (): Int fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails Other ~> fail(Other({}))",
     ],
   },
   {
     name: "rejects services",
     tail:
-      "const bad = schemaConstructorDefault(integer, (): Int with Need.next => Need.next(1))",
+      "const bad = schemaConstructorDefault(integer, (): Int with Need.next ~> Need.next(1))",
     expected: [
-      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int with Need.next => Need.next(1)",
+      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int with Need.next ~> Need.next(1)",
     ],
   },
   {
@@ -4239,7 +4239,7 @@ const CONSTRUCTOR_DEFAULT_CASES: readonly SchemaCase[] = [
   {
     name: "every rule fails at once",
     tail:
-      "const keep = (): Text fails Other => fail(Other({}))\nconst bad = schemaConstructorDefault(integer, keep)",
+      "const keep = (): Text fails Other ~> fail(Other({}))\nconst bad = schemaConstructorDefault(integer, keep)",
     expected: [
       "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | keep",
     ],
@@ -4252,9 +4252,9 @@ const CONSTRUCTOR_DEFAULT_CASES: readonly SchemaCase[] = [
   {
     name: "schema is optional and callback fails",
     tail:
-      "const bad = schemaConstructorDefault(optional, (): Int fails Other => fail(Other({})))",
+      "const bad = schemaConstructorDefault(optional, (): Int fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails Other => fail(Other({}))",
+      "type-mismatch/010 | schemaConstructorDefault needs an inline make-input callback with no services and only SchemaIssue failure | (): Int fails Other ~> fail(Other({}))",
     ],
   },
   {
@@ -4309,7 +4309,7 @@ const TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "accepts SchemaIssue callbacks",
     tail:
-      'const bad = schemaTransform(text, integer, (value: Text): Int fails SchemaIssue => 1, (value: Int): Text fails SchemaIssue => "x")',
+      'const bad = schemaTransform(text, integer, (value: Text): Int fails SchemaIssue ~> 1, (value: Int): Text fails SchemaIssue ~> "x")',
     expected: [],
   },
   {
@@ -4349,33 +4349,33 @@ const TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "decode fails with another error",
     tail:
-      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> fails Other => fail(Other({})), (value: Int): Option<Text> => None)",
+      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> fails Other ~> fail(Other({})), (value: Int): Option<Text> => None)",
     expected: [
-      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Option<Int> fails Other => fail(Other({})), (value: Int): Option<Text> => None)",
+      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Option<Int> fails Other ~> fail(Other({})), (value: Int): Option<Text> => None)",
     ],
   },
   {
     name: "encode fails with another error",
     tail:
-      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> => None, (value: Int): Option<Text> fails Other => fail(Other({})))",
+      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> => None, (value: Int): Option<Text> fails Other ~> fail(Other({})))",
     expected: [
-      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Option<Int> => None, (value: Int): Option<Text> fails Other => fail(Other({})))",
+      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Option<Int> => None, (value: Int): Option<Text> fails Other ~> fail(Other({})))",
     ],
   },
   {
     name: "decode fails with SchemaError",
     tail:
-      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaError => { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Int): Option<Text> => None)",
+      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaError ~> { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Int): Option<Text> => None)",
     expected: [
-      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaError => { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Int): Option<Text> => None)",
+      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaError ~> { const n = schemaDecode(integer, 1)\n Some(n) }, (value: Int): Option<Text> => None)",
     ],
   },
   {
     name: "decode fails with SchemaIssue and SchemaError",
     tail:
-      "const bad = schemaTransform(text, integer, (value: Text): Int fails SchemaIssue | SchemaError => { const n = schemaDecode(integer, 1)\n 1 }, (value: Int): Option<Text> => None)",
+      "const bad = schemaTransform(text, integer, (value: Text): Int fails SchemaIssue | SchemaError ~> { const n = schemaDecode(integer, 1)\n 1 }, (value: Int): Option<Text> => None)",
     expected: [
-      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Int fails SchemaIssue | SchemaError => { const n = schemaDecode(integer, 1)\n 1 }, (value: Int): Option<Text> => None)",
+      "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, (value: Text): Int fails SchemaIssue | SchemaError ~> { const n = schemaDecode(integer, 1)\n 1 }, (value: Int): Option<Text> => None)",
     ],
   },
   {
@@ -4433,9 +4433,9 @@ const TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "issue-failing decode returns an Option",
     tail:
-      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaIssue => None, (value: Int): Option<Text> => None)",
+      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaIssue ~> None, (value: Int): Option<Text> => None)",
     expected: [
-      "type-mismatch/003 | schema transformation callbacks must return Option or issue-failing values in their direction | schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaIssue => None, (value: Int): Option<Text> => None)",
+      "type-mismatch/003 | schema transformation callbacks must return Option or issue-failing values in their direction | schemaTransform(text, integer, (value: Text): Option<Int> fails SchemaIssue ~> None, (value: Int): Option<Text> => None)",
     ],
   },
   {
@@ -4465,7 +4465,7 @@ const TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "every rule fails at once",
     tail:
-      "const keep = (value: Text): Text fails Other => fail(Other({}))\nconst bad = schemaTransform(text, integer, keep, keep)",
+      "const keep = (value: Text): Text fails Other ~> fail(Other({}))\nconst bad = schemaTransform(text, integer, keep, keep)",
     expected: [
       "type-mismatch/003 | schema transformation callbacks must return Option or issue-failing values in their direction | schemaTransform(text, integer, keep, keep)",
       "type-mismatch/010 | schema transformations may fail only with SchemaIssue | schemaTransform(text, integer, keep, keep)",
@@ -4476,7 +4476,7 @@ const TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "service requirement is accepted",
     tail:
-      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> with Need.next => Some(Need.next(1)), (value: Int): Option<Text> => None)",
+      "const bad = schemaTransform(text, integer, (value: Text): Option<Int> with Need.next ~> Some(Need.next(1)), (value: Int): Option<Text> => None)",
     expected: [],
   },
   {
@@ -4506,9 +4506,9 @@ const TRANSFORM_CASES: readonly SchemaCase[] = [
   {
     name: "inferred type with services",
     tail:
-      "const shown: Text = schemaTransform(text, integer, (value: Text): Option<Int> with Need.next => Some(Need.next(1)), (value: Int): Option<Text> => None)",
+      "const shown: Text = schemaTransform(text, integer, (value: Text): Option<Int> with Need.next ~> Some(Need.next(1)), (value: Int): Option<Text> => None)",
     expected: [
-      "type-mismatch/003 | the constant has type Schema<Int, Text, Need.next, never>, but Text is expected | schemaTransform(text, integer, (value: Text): Option<Int> with Need.next => Some(Need.next(1)), (value: Int): Option<Text> => None)",
+      "type-mismatch/003 | the constant has type Schema<Int, Text, Need.next, never>, but Text is expected | schemaTransform(text, integer, (value: Text): Option<Int> with Need.next ~> Some(Need.next(1)), (value: Int): Option<Text> => None)",
     ],
   },
 ];
@@ -4906,19 +4906,19 @@ const MAKE_INPUT_CASES: readonly SchemaCase[] = [
   {
     name: "make",
     tail:
-      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = (): Pair fails SchemaIssue => schemaMake(pair, {})",
+      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = (): Pair fails SchemaIssue ~> schemaMake(pair, {})",
     expected: [],
   },
   {
     name: "decode",
     tail:
-      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = (): Pair fails SchemaError => schemaDecode(pair, {})",
+      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = (): Pair fails SchemaError ~> schemaDecode(pair, {})",
     expected: [],
   },
   {
     name: "encode",
     tail:
-      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = (): Pair fails SchemaError => schemaEncode(pair, { score: 1 })",
+      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = (): Pair fails SchemaError ~> schemaEncode(pair, { score: 1 })",
     expected: [],
   },
   {
@@ -4986,9 +4986,9 @@ const STRUCT_CASES: readonly SchemaCase[] = [
   {
     name: "inferred requirement type",
     tail:
-      "const shown: Text = schemaStruct({ a: schemaTransform(text, integer, (value: Text): Option<Int> with Need.next => Some(Need.next(1)), (value: Int): Option<Text> => None) })",
+      "const shown: Text = schemaStruct({ a: schemaTransform(text, integer, (value: Text): Option<Int> with Need.next ~> Some(Need.next(1)), (value: Int): Option<Text> => None) })",
     expected: [
-      "type-mismatch/003 | the constant has type Schema<{ a: Int }, { a: Text }, Need.next, never>, but Text is expected | schemaStruct({ a: schemaTransform(text, integer, (value: Text): Option<Int> with Need.next => Some(Need.next(1)), (value: Int): Option<Text> => None) })",
+      "type-mismatch/003 | the constant has type Schema<{ a: Int }, { a: Text }, Need.next, never>, but Text is expected | schemaStruct({ a: schemaTransform(text, integer, (value: Text): Option<Int> with Need.next ~> Some(Need.next(1)), (value: Int): Option<Text> => None) })",
     ],
   },
 ];
@@ -5159,7 +5159,7 @@ const ISSUE_AND_HINT_CASES: readonly SchemaCase[] = [
   },
   {
     name: "decode result type mismatch",
-    tail: "export const shown = (): Int fails Other => schemaDecode(text, 1)",
+    tail: "export const shown = (): Int fails Other ~> schemaDecode(text, 1)",
     expected: [
       "failure-contract/001 | the body can fail with SchemaError, which the `fails` clause does not list | schemaDecode(text, 1)",
       "type-mismatch/003 | the function body has type Text, but Int is expected | schemaDecode(text, 1)",
@@ -5168,7 +5168,7 @@ const ISSUE_AND_HINT_CASES: readonly SchemaCase[] = [
   {
     name: "decode rejects an optional descriptor",
     tail:
-      "export const bad = (): Text fails Other => schemaDecode(optionalText, 1)",
+      "export const bad = (): Text fails Other ~> schemaDecode(optionalText, 1)",
     expected: [
       "failure-contract/001 | the body can fail with SchemaError, which the `fails` clause does not list | schemaDecode(optionalText, 1)",
       "type-mismatch/010 | `schemaDecode` needs a Schema value | optionalText",
@@ -5176,7 +5176,7 @@ const ISSUE_AND_HINT_CASES: readonly SchemaCase[] = [
   },
   {
     name: "encode input mismatch",
-    tail: "export const bad = (): Text fails Other => schemaEncode(text, 1)",
+    tail: "export const bad = (): Text fails Other ~> schemaEncode(text, 1)",
     expected: [
       "failure-contract/001 | the body can fail with SchemaError, which the `fails` clause does not list | schemaEncode(text, 1)",
       "type-mismatch/003 | the schema encode input has type int, but Text is expected | 1",
@@ -5184,7 +5184,7 @@ const ISSUE_AND_HINT_CASES: readonly SchemaCase[] = [
   },
   {
     name: "make input mismatch",
-    tail: "export const bad = (): Text fails Other => schemaMake(text, 1)",
+    tail: "export const bad = (): Text fails Other ~> schemaMake(text, 1)",
     expected: [
       "failure-contract/001 | the body can fail with SchemaIssue, which the `fails` clause does not list | schemaMake(text, 1)",
       "type-mismatch/003 | the schema make input has type int, but Text is expected | 1",

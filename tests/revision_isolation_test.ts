@@ -135,7 +135,7 @@ Deno.test("retained imports keep alias and tagged definitions after edits and re
 
 Deno.test("retained error fields and editor completions keep the original contract", () => {
   const text =
-    "type N = int\nerror Stop = { code: N }\nconst raise = (): N fails Stop => fail(Stop({ code: 1 }))\nexport const run = (): N => try { raise() } catch { Stop(e) => e.code }\n";
+    "type N = int\nerror Stop = { code: N }\nconst raise = (): N fails Stop ~> fail(Stop({ code: 1 }))\nexport const run = (): N ~> try { raise() } catch { Stop(e) => e.code }\n";
   const program = Program(undefined);
   const first = update(program, { "effektive.json": "{}", "main.eff": text });
   const expected = fresh({ "main.eff": text });
@@ -204,7 +204,7 @@ Deno.test("retained definition kinds, sealing and predicates survive replacement
 
 Deno.test("retained function aliases keep original signature help", () => {
   const text =
-    "type N = int\ntype Handler = (value: N) ~> N\nexport const run = (handler: Handler): N => handler(1)\n";
+    "type N = int\ntype Handler = (value: N) ~> N\nexport const run = (handler: Handler): N ~> handler(1)\n";
   const program = Program(undefined);
   const first = update(program, { "effektive.json": "{}", "main.eff": text });
   const expected = fresh({ "main.eff": text });
@@ -321,7 +321,7 @@ Deno.test("span-only edits preserve interface cutoffs and unrelated edits preser
 
 Deno.test("retained finalizers can lazily intern function types after a later update", () => {
   const text =
-    "type N = int\nservice Jobs { close(): void }\nexport const run = (value: N): N with Jobs.close => try { value } finally { Jobs.close() }\n";
+    "type N = int\nservice Jobs { close(): void }\nexport const run = (value: N): N with Jobs.close ~> try { value } finally { Jobs.close() }\n";
   const program = Program(undefined);
   const first = update(program, { "effektive.json": "{}", "main.eff": text });
   const nextText = text.replace("type N = int", "type N = string");

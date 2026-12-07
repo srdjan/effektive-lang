@@ -10,8 +10,8 @@ import {
 const source = `type Text = string
 const consume = (value: Text): Text => value
 const local = (input): Text => consume(input.name)
-export const omitted = (input): Text fails SchemaError => consume(input.name)
-export const explicit = (input: unknown): Text fails SchemaError => consume(input.name)
+export const omitted = (input): Text fails SchemaError ~> consume(input.name)
+export const explicit = (input: unknown): Text fails SchemaError ~> consume(input.name)
 `;
 
 Deno.test("editor queries show finalized inferred input contracts", () => {
@@ -56,7 +56,7 @@ Deno.test("contract actions preserve inferred checked entry parameters", () => {
     const text = `type Text = string
 error Other = {}
 const consume = (value: Text): Text => value
-export const entry = (${parameter}): Text fails Other => consume(input.name)
+export const entry = (${parameter}): Text fails Other ~> consume(input.name)
 `;
     const loaded = Program(undefined).update({
       set: { "effektive.json": "{}", "m.eff": text },

@@ -303,8 +303,8 @@ const ERROR_HEAD = (field: string): string =>
 type Pos = int where n => n > 0
 error PlainErr = { ${field}: int }
 error PosErr = { ${field}: Pos }
-const failPlain = (n: Int): Int fails PlainErr => fail(PlainErr({ ${field}: n }))
-const failPos = (n: Pos): Int fails PosErr => fail(PosErr({ ${field}: n }))
+const failPlain = (n: Int): Int fails PlainErr ~> fail(PlainErr({ ${field}: n }))
+const failPos = (n: Pos): Int fails PosErr ~> fail(PosErr({ ${field}: n }))
 `;
 
 /** The lines that copy the error `depth` times, and the name of the last copy. */
@@ -362,7 +362,7 @@ Deno.test("BP2-13.L5: an error record field proves, aliases, and assumes a refin
         ? `if (${guard}) { Pos(${last}.${field}) } else { Pos(1) }`
         : `Pos(${use})`;
       const source = kind === "plain"
-        ? `${ERROR_HEAD(field)}export const f = (n: Int): Pos =>
+        ? `${ERROR_HEAD(field)}export const f = (n: Int): Pos ~>
   try {
     failPlain(n)
     Pos(1)
@@ -372,7 +372,7 @@ Deno.test("BP2-13.L5: an error record field proves, aliases, and assumes a refin
     }
   }
 `
-        : `${ERROR_HEAD(field)}export const f = (n: Pos): Pos =>
+        : `${ERROR_HEAD(field)}export const f = (n: Pos): Pos ~>
   try {
     failPos(n)
     Pos(1)
@@ -480,8 +480,8 @@ Deno.test("BP2-13.L5: a raw number does not fit a closed unit in a checked input
       const [name, head, argument, message] = pick(random, FORGED_ARGUMENTS);
       const unit = pick(random, UNITS);
       // `f` has an inferred input, so a call of `f` checks its argument raw.
-      const program = `${head}export const f = (x): Duration => h(x)
-export const g = (): Duration fails SchemaError => f(${
+      const program = `${head}export const f = (x): Duration ~> h(x)
+export const g = (): Duration fails SchemaError ~> f(${
         argument.replace("$", unit)
       })
 `;
@@ -521,7 +521,7 @@ export const g = (): Duration fails SchemaError => f(${
       const schemaType = result;
       const program = (input: string): string =>
         `${head}const sch: Schema<${schemaType}> = schema()
-export const f = (): ${result} fails ${error} => ${call.replace("$", input)}
+export const f = (): ${result} fails ${error} ~> ${call.replace("$", input)}
 `;
       const where = `seed ${seed}, step ${step}`;
       // The checker rejects a raw number where the unit is expected.
@@ -701,7 +701,7 @@ const FALLBACK_ROWS: readonly (readonly [string, string, string])[] = [
   ["nullable length", '(x: MaybeStr): ValidLen => x ?? "a"', "accept"],
   [
     "effect tautology",
-    "(): AnyInt with Source.readOpt => Source.readOpt() ?? $",
+    "(): AnyInt with Source.readOpt ~> Source.readOpt() ?? $",
     "accept",
   ],
   ["refined element", "(x: Option<Pos>): Pos => x ?? $", "accept"],
@@ -709,7 +709,7 @@ const FALLBACK_ROWS: readonly (readonly [string, string, string])[] = [
   ["nullable positive", "(x: MaybeInt): Pos => x ?? $", "reject"],
   [
     "effect positive",
-    "(): Pos with Source.readOpt => Source.readOpt() ?? $",
+    "(): Pos with Source.readOpt ~> Source.readOpt() ?? $",
     "reject",
   ],
 ];
@@ -752,12 +752,12 @@ const WIDENED = (kept: string, found: string): string =>
   `type-mismatch/003 the function body has type Ref<${found}>, but Ref<${kept}> is expected`;
 
 const WIDEN_ROWS: readonly (readonly [string, string])[] = [
-  ["(b: Box): Ref<Text> => makeRef(b.mode)", "accept"],
-  ["(b: Box): Ref<Num> => makeRef(b.k)", "accept"],
-  ["(b: OptBox): Ref<OptText> => makeRef(b.mode)", "accept"],
-  ["(t: Tag): Ref<Tag> => makeRef(t)", "accept"],
+  ["(b: Box): Ref<Text> ~> makeRef(b.mode)", "accept"],
+  ["(b: Box): Ref<Num> ~> makeRef(b.k)", "accept"],
+  ["(b: OptBox): Ref<OptText> ~> makeRef(b.mode)", "accept"],
+  ["(t: Tag): Ref<Tag> ~> makeRef(t)", "accept"],
   ["(m: Mode): Ref<Mode> => makeRef(m)", "accept"],
-  ['(): Ref<Text> => makeRef("a")', "accept"],
+  ['(): Ref<Text> ~> makeRef("a")', "accept"],
   [
     '(b: Box): Stream<Text> => unfold(b.mode, (s): Option<[Text, Text]> => if (s === "a") { Some([s, "b"]) } else { None })',
     "accept",
@@ -772,7 +772,7 @@ const WIDEN_ROWS: readonly (readonly [string, string])[] = [
   ],
   ["(b: Box): Ref<Mode> => makeRef(b.mode)", WIDENED("Mode", "string")],
   ["(b: Box): Ref<Ones> => makeRef(b.k)", WIDENED("Ones", "int")],
-  ["(t: Tag): Ref<Text> => makeRef(t)", WIDENED("Text", "Tag")],
+  ["(t: Tag): Ref<Text> ~> makeRef(t)", WIDENED("Text", "Tag")],
 ];
 
 Deno.test("BP2-13.L5: makeRef and unfold widen an inline literal union, and keep a literal identity, the same way in both implementations", () => {
@@ -869,14 +869,14 @@ const SINK_INPUT: Readonly<Record<string, string>> = {
 
 function sinkProgram(sink: string, guard: string): string {
   if (sink === "setRef") {
-    return `${PROOF_HEAD}export const f = (b: RawBox): void => {
+    return `${PROOF_HEAD}export const f = (b: RawBox): void ~> {
   const r = makeRef(Pos(1))
   if (${guard}) { setRef(r, b.n) } else {}
 }
 `;
   }
   const failure = sink === "schemaEncode" ? "SchemaError" : "SchemaIssue";
-  return `${PROOF_HEAD}export const f = (b: RawBox): Pos fails ${failure} =>
+  return `${PROOF_HEAD}export const f = (b: RawBox): Pos fails ${failure} ~>
   if (${guard}) { ${sink}(posSchema, b.n) } else { ${sink}(posSchema, 1) }
 `;
 }

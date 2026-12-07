@@ -8,23 +8,23 @@ Deno.test("checked record entries validate raw components during Effect executio
 type Int = int
 type Window = { low: Int, high: Int } where w => w.high > w.low
 const take = (value: Window): Window => value
-export const entry = (input): Window fails SchemaError => take(input)
-export const wrap = (raw: unknown): Window fails SchemaError => entry({ low: raw, high: 2 })
+export const entry = (input): Window fails SchemaError ~> take(input)
+export const wrap = (raw: unknown): Window fails SchemaError ~> entry({ low: raw, high: 2 })
 type Flag = boolean
-export const conditional = (flag: Flag, raw: unknown): Window fails SchemaError => entry(if (flag) { ({ low: raw, high: 2 }) } else { ({ low: raw, high: 3 }) })
+export const conditional = (flag: Flag, raw: unknown): Window fails SchemaError ~> entry(if (flag) { ({ low: raw, high: 2 }) } else { ({ low: raw, high: 3 }) })
 type Box = { window: Window }
 const takeBox = (value: Box): Box => value
-export const boxEntry = (input): Box fails SchemaError => takeBox(input)
-export const nested = (raw: unknown): Box fails SchemaError => boxEntry({ window: { low: raw, high: 2 } })
-export const wholeNested = (raw: unknown): Box fails SchemaError => boxEntry({ window: raw })
+export const boxEntry = (input): Box fails SchemaError ~> takeBox(input)
+export const nested = (raw: unknown): Box fails SchemaError ~> boxEntry({ window: { low: raw, high: 2 } })
+export const wholeNested = (raw: unknown): Box fails SchemaError ~> boxEntry({ window: raw })
 type OptionalWindow = { low: Int, high: Int, note?: Int } where w => w.high > w.low
 const takeOptional = (value: OptionalWindow): OptionalWindow => value
-export const optionalEntry = (input): OptionalWindow fails SchemaError => takeOptional(input)
-export const missingOptional = (raw: unknown): OptionalWindow fails SchemaError => optionalEntry({ low: raw, high: 2 })
+export const optionalEntry = (input): OptionalWindow fails SchemaError ~> takeOptional(input)
+export const missingOptional = (raw: unknown): OptionalWindow fails SchemaError ~> optionalEntry({ low: raw, high: 2 })
 type NamedWindow = { low: Int, high: Int, label: Int } where w => w.high > w.low
 const takeNamed = (value: NamedWindow): NamedWindow => value
-export const namedEntry = (input): NamedWindow fails SchemaError => takeNamed(input)
-export const partial = (raw: unknown): NamedWindow fails SchemaError => namedEntry({ low: 1, high: 2, label: raw })
+export const namedEntry = (input): NamedWindow fails SchemaError ~> takeNamed(input)
+export const partial = (raw: unknown): NamedWindow fails SchemaError ~> namedEntry({ low: 1, high: 2, label: raw })
 `,
     },
     ["main.eff"],

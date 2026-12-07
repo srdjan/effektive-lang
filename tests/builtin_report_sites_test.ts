@@ -97,9 +97,9 @@ const ROWS: readonly SiteRow[] = [
     builtin: "retry",
     change: "give the schedule an error type that the job does not fail with",
     valid:
-      `${STOP_JOBS}const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })\n`,
+      `${STOP_JOBS}const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })\n`,
     invalid:
-      `${STOP_JOBS}error Other = {}\nconst policy: RetrySchedule<Other> = retrySchedule((error: Other, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })\n`,
+      `${STOP_JOBS}error Other = {}\nconst policy: RetrySchedule<Other> = retrySchedule((error: Other, attempt: Int): Option<Duration> => None)\nconst run = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })\n`,
     code: "type-mismatch/003",
     fragment: "the retry schedule does not accept",
   },
@@ -139,7 +139,7 @@ const ROWS: readonly SiteRow[] = [
     valid:
       `${INT}error Stop = {}\nconst a = retrySchedule((e: Stop, attempt: Int): Option<Duration> => Some(attempt * 1ms))\n`,
     invalid:
-      `${INT}error Stop = {}\nservice Probe { n(): Int }\nconst a = retrySchedule((e: Stop, attempt: Int): Option<Duration> with Probe.n => Some(Probe.n() * 1ms))\n`,
+      `${INT}error Stop = {}\nservice Probe { n(): Int }\nconst a = retrySchedule((e: Stop, attempt: Int): Option<Duration> with Probe.n ~> Some(Probe.n() * 1ms))\n`,
     code: "execution-mode/001",
     fragment: "the retry schedule callback must be pure",
   },
@@ -147,16 +147,16 @@ const ROWS: readonly SiteRow[] = [
   {
     builtin: "scoped",
     change: "pipe a non-Effect value into scoped",
-    valid: `${INT}const a = (): Int => defer(1) |> scoped\n`,
-    invalid: `${INT}const a = (): Int => 1 |> scoped\n`,
+    valid: `${INT}const a = (): Int ~> defer(1) |> scoped\n`,
+    invalid: `${INT}const a = (): Int ~> 1 |> scoped\n`,
     code: "type-mismatch/010",
     fragment: "`scoped` needs an Effect value",
   },
   {
     builtin: "forkScoped",
     change: "pipe a non-Effect value into forkScoped",
-    valid: `${INT}const a = (): void => scoped(defer(1) |> forkScoped)\n`,
-    invalid: `${INT}const a = (): void => scoped(1 |> forkScoped)\n`,
+    valid: `${INT}const a = (): void ~> scoped(defer(1) |> forkScoped)\n`,
+    invalid: `${INT}const a = (): void ~> scoped(1 |> forkScoped)\n`,
     code: "type-mismatch/010",
     fragment: "`forkScoped` needs an Effect value",
   },
@@ -166,9 +166,9 @@ const ROWS: readonly SiteRow[] = [
     change: "acquire an int instead of a record of operations",
     host: true,
     valid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (): Text with Files.open | Files.read | Files.close =>\n  using (handle = Files.open()) { Files.read(handle) } finally { Files.close(handle) }\n',
+      'import { Handle, Text, Files } from "host:files"\nconst a = (): Text with Files.open | Files.read | Files.close ~>\n  using (handle = Files.open()) { Files.read(handle) } finally { Files.close(handle) }\n',
     invalid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (): Text with Files.close =>\n  using (handle = 1) { "x" } finally {  }\n',
+      'import { Handle, Text, Files } from "host:files"\nconst a = (): Text with Files.close ~>\n  using (handle = 1) { "x" } finally {  }\n',
     code: "type-mismatch/010",
     fragment:
       "acquisition must return a nonempty record of required operations",
@@ -178,7 +178,7 @@ const ROWS: readonly SiteRow[] = [
     change: "borrow an int instead of an opaque handle",
     host: true,
     valid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Text with Files.read => Files.read(handle)\n',
+      'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)\n',
     invalid:
       'import { Handle, Text, Files } from "host:files"\ntype Int = int\nconst a = (borrow n: Int): Text => "x"\n',
     code: "type-mismatch/010",
@@ -189,7 +189,7 @@ const ROWS: readonly SiteRow[] = [
     change: "return the borrowed handle",
     host: true,
     valid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Text with Files.read => Files.read(handle)\n',
+      'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)\n',
     invalid:
       'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Handle => handle\n',
     code: "type-mismatch/010",
@@ -308,33 +308,33 @@ const ROWS: readonly SiteRow[] = [
     builtin: "runStream",
     change: "replace the sink with an int",
     valid:
-      `${INT}const probe = (s: Stream<Int>, k: Sink<Int, Int[], never, never, Int>) => runStream(s, k)\n`,
+      `${INT}const probe = (s: Stream<Int>, k: Sink<Int, Int[], never, never, Int>) ~> runStream(s, k)\n`,
     invalid:
-      `${INT}const probe = (s: Stream<Int>, k: Sink<Int, Int[], never, never, Int>) => runStream(s, 1)\n`,
+      `${INT}const probe = (s: Stream<Int>, k: Sink<Int, Int[], never, never, Int>) ~> runStream(s, 1)\n`,
     code: "type-mismatch/010",
     fragment: "`runStream` needs a Sink as its second argument",
   },
   {
     builtin: "race",
     change: "make the second job return a text",
-    valid: `${INT}const probe = () => race(1, 2)\n`,
-    invalid: `${INT}const probe = () => race(1, "a")\n`,
+    valid: `${INT}const probe = () ~> race(1, 2)\n`,
+    invalid: `${INT}const probe = () ~> race(1, "a")\n`,
     code: "type-mismatch/010",
     fragment: "`race` needs compatible success types",
   },
   {
     builtin: "getRef",
     change: "replace the Ref with an int",
-    valid: `${INT}const probe = (ref: Ref<Int>): Int => getRef(ref)\n`,
-    invalid: `${INT}const probe = (ref: Ref<Int>): Int => getRef(1)\n`,
+    valid: `${INT}const probe = (ref: Ref<Int>): Int ~> getRef(ref)\n`,
+    invalid: `${INT}const probe = (ref: Ref<Int>): Int ~> getRef(1)\n`,
     code: "type-mismatch/010",
     fragment: "`getRef` needs a Ref value",
   },
   {
     builtin: "setRef",
     change: "replace the Ref with an int",
-    valid: `${INT}const probe = (ref: Ref<Int>): void => setRef(ref, 2)\n`,
-    invalid: `${INT}const probe = (ref: Ref<Int>): void => setRef(1, 2)\n`,
+    valid: `${INT}const probe = (ref: Ref<Int>): void ~> setRef(ref, 2)\n`,
+    invalid: `${INT}const probe = (ref: Ref<Int>): void ~> setRef(1, 2)\n`,
     code: "type-mismatch/010",
     fragment: "`setRef` needs a Ref value",
   },
@@ -342,9 +342,9 @@ const ROWS: readonly SiteRow[] = [
     builtin: "updateRef",
     change: "replace the Ref with an int",
     valid:
-      `${INT}const probe = (ref: Ref<Int>): void => updateRef(ref, (n) => n)\n`,
+      `${INT}const probe = (ref: Ref<Int>): void ~> updateRef(ref, (n) => n)\n`,
     invalid:
-      `${INT}const probe = (ref: Ref<Int>): void => updateRef(1, (n) => n)\n`,
+      `${INT}const probe = (ref: Ref<Int>): void ~> updateRef(1, (n) => n)\n`,
     code: "type-mismatch/010",
     fragment: "`updateRef` needs a Ref value",
   },
@@ -352,7 +352,7 @@ const ROWS: readonly SiteRow[] = [
   {
     builtin: "all",
     change: "replace the collection with an int",
-    valid: `${INT}const probe = () => all({ a: 1, b: 2 })\n`,
+    valid: `${INT}const probe = () ~> all({ a: 1, b: 2 })\n`,
     invalid: `${INT}const probe = () => all(1)\n`,
     code: "type-mismatch/010",
     fragment: "`all` needs a tuple, record, or array of Effect values",
@@ -361,9 +361,9 @@ const ROWS: readonly SiteRow[] = [
     builtin: "all",
     change: "make a record field optional",
     valid:
-      `${INT}type Jobs = { a: Effect<Int> }\nconst probe = (jobs: Jobs) => all(jobs)\n`,
+      `${INT}type Jobs = { a: Effect<Int> }\nconst probe = (jobs: Jobs) ~> all(jobs)\n`,
     invalid:
-      `${INT}type Jobs = { a?: Effect<Int> }\nconst probe = (jobs: Jobs) => all(jobs)\n`,
+      `${INT}type Jobs = { a?: Effect<Int> }\nconst probe = (jobs: Jobs) ~> all(jobs)\n`,
     code: "type-mismatch/010",
     fragment: "`all` requires every record field to be present",
   },

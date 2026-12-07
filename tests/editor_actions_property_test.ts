@@ -244,8 +244,9 @@ function functionText(
   gap: string,
   random: Random | undefined,
 ): string {
-  const line =
-    `export const ${name} = ${template.head}${gap}=> ${template.tail}\n`;
+  const line = `export const ${name} = ${template.head}${gap}${
+    template.tail === "n" ? "=>" : "~>"
+  } ${template.tail}\n`;
   if (random === undefined) return line;
   return insertTrivia(tokenize(line), random).text;
 }
@@ -461,9 +462,9 @@ function lawL1(seeds: readonly number[], steps: number) {
       }));
       const lines = picked.map(({ shape, injection }, i) => {
         const prefix = shape.exported ? "export const" : "const";
-        return `${prefix} f${i} = ${shape.head} => { ${
-          injection[1]
-        }\n  ${shape.last} }\n`;
+        return `${prefix} f${i} = ${shape.head} ${
+          shape.label === "inferred input" ? "=>" : "~>"
+        } { ${injection[1]}\n  ${shape.last} }\n`;
       });
       const text = PRELUDE + lines.join("");
       const revision = project(text, where);
@@ -666,7 +667,7 @@ function chainFiles(
       ? IMPORT_BASE
       : IMPORT_BASE + `import { f${i - 1} } from "./c${i - 1}.eff"\n`;
     files[`${ROOT}/c${i}.eff`] = imports +
-      `export const f${i} = (n: Id): Id fails ${written}${gap}=> ${body}\n`;
+      `export const f${i} = (n: Id): Id fails ${written}${gap}~> ${body}\n`;
   }
   return files;
 }

@@ -627,10 +627,10 @@ function borrowProgram(links: number, borrow: boolean): string {
   return `import { Handle, Files, Text } from "host:files"
 type F0 = (${qualifier}handle: Handle) ~> Text with Files.read
 ${chain}
-const impl = (${qualifier}handle: Handle): Text with Files.read =>
+const impl = (${qualifier}handle: Handle): Text with Files.read ~>
   Files.read(handle)
 const callBorrow: F${links} = impl
-export const run = (): Text with Files.open | Files.read | Files.close =>
+export const run = (): Text with Files.open | Files.read | Files.close ~>
   using (h = Files.open()) { callBorrow(h) } finally { Files.close(h) }
 `;
 }
@@ -695,8 +695,8 @@ const CLOSED_UNIT_CASES_PER_SEED = 40;
 /** The program of a case: a checked entry of the target type and a caller. */
 function closedUnitProgram(expression: string, target: Type): string {
   const text = sourceOf(target);
-  return `export const w = (d): ${text} => d
-export const c = (i: Instant): ${text} => w(${expression})
+  return `export const w = (d): ${text} ~> d
+export const c = (i: Instant): ${text} ~> w(${expression})
 `;
 }
 
@@ -736,8 +736,8 @@ function forgedCaller(
   target: Type,
 ): { readonly ir: ModuleIR; readonly program: string } {
   const text = sourceOf(target);
-  const program = `export const w = (d): ${text} => d
-export const c = (p: unknown): ${text} => w(p)
+  const program = `export const w = (d): ${text} ~> d
+export const c = (p: unknown): ${text} ~> w(p)
 `;
   const updated = Program("").update({
     set: new Map([["effektive.json", "{}"], ["main.eff", program]]),

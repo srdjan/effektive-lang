@@ -91,14 +91,14 @@ export const wrapper: Schema<Wrapper> = schema()
 export const tree: Schema<Tree> = schema()
 export const node: Schema<Node> = schema()
 
-export const readUserId = (input: unknown): UserId fails SchemaError => schemaDecode(userId, input)
-export const writeUserId = (value: UserId): UserId fails SchemaError => schemaEncode(userId, value)
-export const readStop = (input: unknown): Stop fails SchemaError => schemaDecode(stop, input)
-export const writeStop = (value: Stop): Stop fails SchemaError => schemaEncode(stop, value)
-export const readWrapper = (input: unknown): Wrapper fails SchemaError => schemaDecode(wrapper, input)
-export const readTree = (input: unknown): Tree fails SchemaError => schemaDecode(tree, input)
-export const writeTree = (value: Tree): Tree fails SchemaError => schemaEncode(tree, value)
-export const readNode = (input: unknown): Node fails SchemaError => schemaDecode(node, input)
+export const readUserId = (input: unknown): UserId fails SchemaError ~> schemaDecode(userId, input)
+export const writeUserId = (value: UserId): UserId fails SchemaError ~> schemaEncode(userId, value)
+export const readStop = (input: unknown): Stop fails SchemaError ~> schemaDecode(stop, input)
+export const writeStop = (value: Stop): Stop fails SchemaError ~> schemaEncode(stop, value)
+export const readWrapper = (input: unknown): Wrapper fails SchemaError ~> schemaDecode(wrapper, input)
+export const readTree = (input: unknown): Tree fails SchemaError ~> schemaDecode(tree, input)
+export const writeTree = (value: Tree): Tree fails SchemaError ~> schemaEncode(tree, value)
+export const readNode = (input: unknown): Node fails SchemaError ~> schemaDecode(node, input)
 `;
 
 Deno.test("identity Schemas over brands, errors, and recursive aliases pass strict checking and roundtrip", async () => {

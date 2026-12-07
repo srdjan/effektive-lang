@@ -331,8 +331,8 @@ const OTHER: readonly (readonly [string, readonly string[]])[] = [
 
 /** A program with the left value `lead` and one probe expression. */
 function stageProgram(prefix: string, value: string, probe: string): string {
-  return `${HEAD}const lead = () => { ${prefix}${value} }
-const probe = () => ${probe}
+  return `${HEAD}const lead = () ~> { ${prefix}${value} }
+const probe = () ${probe.startsWith("defer(") ? "=>" : "~>"} ${probe}
 `;
 }
 
@@ -505,7 +505,7 @@ const LATER_ROWS: readonly (readonly [
   [
     "one(): Int",
     "one: () => 1",
-    "one: () => Cfg.limit()",
+    "one: () ~> Cfg.limit()",
     [
       "type-mismatch/003 the field `one` has type () ~> Int with Cfg.limit, but () => Int is expected",
     ],
@@ -513,7 +513,7 @@ const LATER_ROWS: readonly (readonly [
   [
     "one(): Int\n  two(): Int",
     "one: () => 1, two: () => 2",
-    "one: () => 1, two: () => Cfg.limit()",
+    "one: () => 1, two: () ~> Cfg.limit()",
     [
       "type-mismatch/003 the field `two` has type () ~> Int with Cfg.limit, but () => Int is expected",
     ],
@@ -854,21 +854,29 @@ function moduleText(
     ...["S0", "S1", "S2"].map((name) => `imports ${name} from "./ports.eff"`),
     `import { Int } from "./ports.eff"`,
   ];
+  const runs = (index: number): boolean =>
+    exports[index].own.length > 0 ||
+    (exports[index].callee >= 0 && runs(exports[index].callee));
   for (const [index, item] of exports.entries()) {
     if (item.module !== module) continue;
     const callee = item.callee < 0 ? undefined : exports[item.callee];
+    const arrow = runs(index) ? "~>" : "=>";
     const callText = callee === undefined
       ? []
       : [item.hidden ? `via${index}()` : `${callee.name}()`];
     if (callee !== undefined && item.hidden) {
-      lines.push(`const via${index} = (): Int => ${callee.name}()`);
+      lines.push(
+        `const via${index} = (): Int ${
+          runs(item.callee) ? "~>" : "=>"
+        } ${callee.name}()`,
+      );
     }
     const calls = [
       ...item.own.map((at) => `${METHODS[at][0]}.${METHODS[at][1]}()`),
       ...callText,
     ];
     lines.push(
-      `export const ${item.name} = (): Int => ${
+      `export const ${item.name} = (): Int ${arrow} ${
         calls.length === 0 ? "0" : `{ ${calls.join("; ")}; 0 }`
       }`,
     );

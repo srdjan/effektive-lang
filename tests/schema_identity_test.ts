@@ -105,7 +105,7 @@ const integer: Schema<Int> = schema()
       "type-mismatch/010",
     ],
     [
-      'const bad = schemaTransform(integer, integer, (n: Int): Option<Int> fails SchemaError => fail(SchemaError({ message: "x" })), (n: Int): Option<Int> => Some(n))',
+      'const bad = schemaTransform(integer, integer, (n: Int): Option<Int> fails SchemaError ~> fail(SchemaError({ message: "x" })), (n: Int): Option<Int> => Some(n))',
       "type-mismatch/010",
     ],
     [

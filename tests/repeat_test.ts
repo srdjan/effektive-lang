@@ -27,27 +27,27 @@ const SIG = "(): Int fails Stop with Jobs.next";
 
 function repeatWith(options: string, signature = SIG): string[] {
   return diagnosticsOf(
-    `export const a = ${signature} => ${REPEAT}${options})\n`,
+    `export const a = ${signature} ~> ${REPEAT}${options})\n`,
   );
 }
 
 Deno.test("repeat(job) has the result type never and the job failures", () => {
   assertEquals(
     diagnosticsOf(
-      `export const a = (): never fails Stop with Jobs.next => repeat(Jobs.next())\n`,
+      `export const a = (): never fails Stop with Jobs.next ~> repeat(Jobs.next())\n`,
     ),
     [],
   );
   assertEquals(
     diagnosticsOf(
-      `export const a = (): never fails Other with Jobs.next => repeat(Jobs.next())\n`,
+      `export const a = (): never fails Other with Jobs.next ~> repeat(Jobs.next())\n`,
     ),
     [
       "failure-contract/001 the body can fail with Stop, which the `fails` clause does not list",
     ],
   );
   assertEquals(
-    diagnosticsOf(`export const a = (): Int => repeat(1)\n`),
+    diagnosticsOf(`export const a = (): Int ~> repeat(1)\n`),
     [],
   );
 });
@@ -76,7 +76,7 @@ Deno.test("while and until receive the job success type", () => {
 });
 
 Deno.test("an effectful while callback adds its failures and requirements", () => {
-  const options = "{ while: (n) => Gate.open(n) }";
+  const options = "{ while: (n) ~> Gate.open(n) }";
   assertEquals(
     repeatWith(
       options,
@@ -94,7 +94,7 @@ Deno.test("schedule is no option of repeat", () => {
   assertEquals(
     diagnosticsOf(
       `const r: RetrySchedule<Stop> = retrySchedule((e: Stop, n: Int): Option<Duration> => None)
-export const a = ${SIG} => ${REPEAT}{ schedule: r })\n`,
+export const a = ${SIG} ~> ${REPEAT}{ schedule: r })\n`,
     ),
     [
       "type-mismatch/010 `repeat` has no option `schedule`; the options are times, while, until",
@@ -129,13 +129,13 @@ Deno.test("an unknown key, a duplicate key, and an empty record are diagnostics"
 Deno.test("repeat is direct-only and rejects pipeline form", () => {
   assertEquals(
     diagnosticsOf(
-      `export const a = ${SIG} => Jobs.next() |> repeat({ times: 2 })\n`,
+      `export const a = ${SIG} ~> Jobs.next() |> repeat({ times: 2 })\n`,
     ),
     ["type-mismatch/010 `repeat` requires direct call syntax"],
   );
   assertEquals(
     diagnosticsOf(
-      `export const a = (): never fails Stop with Jobs.next => Jobs.next() |> repeat()\n`,
+      `export const a = (): never fails Stop with Jobs.next ~> Jobs.next() |> repeat()\n`,
     ),
     ["type-mismatch/010 `repeat` requires direct call syntax"],
   );
@@ -144,12 +144,12 @@ Deno.test("repeat is direct-only and rejects pipeline form", () => {
 Deno.test("repeat checks its argument count", () => {
   assertEquals(
     diagnosticsOf(
-      `export const a = (): Int => repeat(1, { times: 1 }, 3)\n`,
+      `export const a = (): Int ~> repeat(1, { times: 1 }, 3)\n`,
     ),
     ["type-mismatch/004 `repeat` takes a job and optional options"],
   );
   assertEquals(
-    diagnosticsOf(`export const a = (): Int => repeat()\n`),
+    diagnosticsOf(`export const a = (): Int ~> repeat()\n`),
     ["type-mismatch/004 `repeat` takes a job and optional options"],
   );
 });
@@ -157,8 +157,8 @@ Deno.test("repeat checks its argument count", () => {
 // ------------------------------------------------------------------ lowering
 
 const SOURCE =
-  `${HEAD}export const forever = (): never fails Stop with Jobs.next => repeat(Jobs.next())
-export const limited = ${SIG} => ${REPEAT}{ times: 2, until: (n) => n > 2 })
+  `${HEAD}export const forever = (): never fails Stop with Jobs.next ~> repeat(Jobs.next())
+export const limited = ${SIG} ~> ${REPEAT}{ times: 2, until: (n) => n > 2 })
 export const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, n: Int): Option<Duration> => None)
 `;
 

@@ -19,7 +19,7 @@ export service S { read(): Int fails Stop }
 export const value = (arg: Int): Int => arg
 `;
 const consumer = `import { Int, Stop, S, value } from "./lib.eff"
-export const use = (arg: Int): Int fails Stop with S.read => { const other = value(arg); S.read() + other }
+export const use = (arg: Int): Int fails Stop with S.read ~> { const other = value(arg); S.read() + other }
 `;
 
 Deno.test("revision index shares declaration identities across imports, locals, types and capabilities", () => {
@@ -396,32 +396,32 @@ Deno.test("contract actions derive and validate missing effects while preserving
   for (
     const [text, expected] of [
       [
-        "type Int = int\nerror Stop = {}\nerror Other = {}\nexport const f = (): Int fails Other => fail(Stop({}))\n",
-        "type Int = int\nerror Stop = {}\nerror Other = {}\nexport const f = (): Int fails Other | Stop => fail(Stop({}))\n",
+        "type Int = int\nerror Stop = {}\nerror Other = {}\nexport const f = (): Int fails Other ~> fail(Stop({}))\n",
+        "type Int = int\nerror Stop = {}\nerror Other = {}\nexport const f = (): Int fails Other | Stop ~> fail(Stop({}))\n",
       ],
       [
-        "type Int = int\nservice Clock { now(): Int }\nexport const f = (): Int => Clock.now()\n",
-        "type Int = int\nservice Clock { now(): Int }\nexport const f = (): Int with Clock => Clock.now()\n",
+        "type Int = int\nservice Clock { now(): Int }\nexport const f = (): Int ~> Clock.now()\n",
+        "type Int = int\nservice Clock { now(): Int }\nexport const f = (): Int with Clock ~> Clock.now()\n",
       ],
       [
-        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int => Svc.one() + Svc.two()\n",
-        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc => Svc.one() + Svc.two()\n",
+        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int ~> Svc.one() + Svc.two()\n",
+        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc ~> Svc.one() + Svc.two()\n",
       ],
       [
-        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int => Svc.one()\n",
-        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc.one => Svc.one()\n",
+        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int ~> Svc.one()\n",
+        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc.one ~> Svc.one()\n",
       ],
       [
-        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc.one => Svc.one() + Svc.two()\n",
-        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc.one | Svc.two => Svc.one() + Svc.two()\n",
+        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc.one ~> Svc.one() + Svc.two()\n",
+        "type Int = int\nservice Svc { one(): Int; two(): Int }\nexport const f = (): Int with Svc.one | Svc.two ~> Svc.one() + Svc.two()\n",
       ],
       [
-        "type Int = int\nservice Alpha { a(): Int; b(): Int }\nservice Beta { c(): Int; d(): Int }\nexport const f = (): Int => Alpha.a() + Alpha.b() + Beta.c()\n",
-        "type Int = int\nservice Alpha { a(): Int; b(): Int }\nservice Beta { c(): Int; d(): Int }\nexport const f = (): Int with Alpha | Beta.c => Alpha.a() + Alpha.b() + Beta.c()\n",
+        "type Int = int\nservice Alpha { a(): Int; b(): Int }\nservice Beta { c(): Int; d(): Int }\nexport const f = (): Int ~> Alpha.a() + Alpha.b() + Beta.c()\n",
+        "type Int = int\nservice Alpha { a(): Int; b(): Int }\nservice Beta { c(): Int; d(): Int }\nexport const f = (): Int with Alpha | Beta.c ~> Alpha.a() + Alpha.b() + Beta.c()\n",
       ],
       [
-        "type Int = int\nerror First = {}\nerror Second = {}\nservice Clock { now(): Int fails Second }\nconst f = (): Int fails First => Clock.now()\n",
-        "type Int = int\nerror First = {}\nerror Second = {}\nservice Clock { now(): Int fails Second }\nconst f = (): Int fails First | Second => Clock.now()\n",
+        "type Int = int\nerror First = {}\nerror Second = {}\nservice Clock { now(): Int fails Second }\nconst f = (): Int fails First ~> Clock.now()\n",
+        "type Int = int\nerror First = {}\nerror Second = {}\nservice Clock { now(): Int fails Second }\nconst f = (): Int fails First | Second ~> Clock.now()\n",
       ],
     ]
   ) {
@@ -461,7 +461,7 @@ Deno.test("references separate same-named local scopes and capability rename pre
  export service S { read(): Int }
  export const first = (x: Int): Int => x
  export const second = (x: Int): Int => x
- export const third = (): Int with S.read => S.read()
+ export const third = (): Int with S.read ~> S.read()
  `;
   const loaded = Program("").update({
     set: { "effektive.json": "{}", "m.eff": text },
@@ -507,11 +507,11 @@ Deno.test("member completion tolerates whitespace around the dot", () => {
 
 const hintSource = `import { Int, Stop, S } from "./lib.eff"
 const plain = (x: Int) => x
-const open = (x: Int) => { S.read() + x }
-const result = (x: Int): Int => { S.read() + x }
-const oneWritten = (x: Int): Int with S.read => { S.read() + x }
-export const shown = (x: Int): Int fails Stop with S.read => { S.read() + x }
-export const exported = (x: Int): Int with S.read => { S.read() + x }
+const open = (x: Int) ~> { S.read() + x }
+const result = (x: Int): Int ~> { S.read() + x }
+const oneWritten = (x: Int): Int with S.read ~> { S.read() + x }
+export const shown = (x: Int): Int fails Stop with S.read ~> { S.read() + x }
+export const exported = (x: Int): Int with S.read ~> { S.read() + x }
 `;
 
 function hints(range?: { start: number; end: number }) {
@@ -545,7 +545,7 @@ Deno.test("inlay hints show the inferred parts of local and exported functions, 
 });
 
 Deno.test("inlay hints name a reserved error by its source name", () => {
-  const text = "type Int = int\nexport const c = (n): Int => n + 1\n";
+  const text = "type Int = int\nexport const c = (n): Int ~> n + 1\n";
   const loaded = Program("").update({
     set: { "effektive.json": "{}", "m.eff": text },
   });
@@ -561,7 +561,7 @@ Deno.test("inlay hints name a reserved error by its source name", () => {
 
 Deno.test("inlay hints skip a function with an unknown name", () => {
   const text =
-    "type Int = int\nerror Stop = {}\nexport const f = (): Int => if (missing) { fail(Stop({})) } else { 1 }\n";
+    "type Int = int\nerror Stop = {}\nexport const f = (): Int ~> if (missing) { fail(Stop({})) } else { 1 }\n";
   const loaded = Program("").update({
     set: { "effektive.json": "{}", "m.eff": text },
   });
@@ -598,7 +598,7 @@ function hintsOf(
 
 Deno.test("inlay hints: a path without a module has none", () => {
   assertEquals(
-    hintsOf("type Int = int\nexport const c = (n): Int => n + 1\n", {
+    hintsOf("type Int = int\nexport const c = (n): Int ~> n + 1\n", {
       start: 0,
       end: 100,
     }, "gone.eff"),
@@ -607,7 +607,7 @@ Deno.test("inlay hints: a path without a module has none", () => {
 });
 
 Deno.test("inlay hints: a range that starts or ends at a hint keeps it", () => {
-  const text = "type Int = int\nexport const c = (n): Int => n + 1\n";
+  const text = "type Int = int\nexport const c = (n): Int ~> n + 1\n";
   const hint = { position: 40, label: " fails SchemaError" };
   assertEquals(hintsOf(text, { start: 40, end: 40 }), [hint]);
   assertEquals(hintsOf(text, { start: 40, end: 41 }), [hint]);
@@ -633,7 +633,7 @@ Deno.test("inlay hints: an inferred parameter of a primitive type has a hint", (
 Deno.test("inlay hints: a diagnostic at the first offset of the function hides its hints", () => {
   assertEquals(
     hintsOf(
-      "type Int = int\nerror Stop = {}\nexport const c = (n): Int fails Stop => n + 1\n",
+      "type Int = int\nerror Stop = {}\nexport const c = (n): Int fails Stop ~> n + 1\n",
     ),
     [],
   );
@@ -641,13 +641,13 @@ Deno.test("inlay hints: a diagnostic at the first offset of the function hides i
 
 Deno.test("completion after a with keyword offers services and no values", () => {
   const text =
-    "type Int = int\nservice Clock { now(): Int }\nconst other = (): Int => 1\nexport const f = (): Int with Cl => Clock.now()\n";
+    "type Int = int\nservice Clock { now(): Int }\nconst other = (): Int => 1\nexport const f = (): Int with Cl ~> Clock.now()\n";
   const loaded = Program("").update({
     set: { "effektive.json": "{}", "m.eff": text },
   });
   assert(loaded.ok);
   assertEquals(
-    completionsAt(loaded.value, "m.eff", text.indexOf("Cl =>") + 2).map((c) =>
+    completionsAt(loaded.value, "m.eff", text.indexOf("Cl ~>") + 2).map((c) =>
       c.label
     ),
     ["Clock"],
@@ -661,7 +661,7 @@ Deno.test("rename reports the failure of the first occurrence in path order, not
   const early =
     `${imports}// The prelude name below sits late in this file, behind a long comment line.
 // The prelude name below sits late in this file, behind a long comment line.
-export const r = (): Int => randomInt(1, 2)
+export const r = (): Int ~> randomInt(1, 2)
 `;
   const late =
     `${imports}export const q = (randomInt: (lo: Int, hi: Int) => Int): Int => pick(1, 2)

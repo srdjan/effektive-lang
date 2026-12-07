@@ -99,8 +99,8 @@ export const add = (left: Positive, right: Positive): Positive => left + right
 export const multiply = (left: Positive, right: Int): Int => Int(left) * right
 export const toInt = (value: Positive): Int => Int(value)
 export const positiveSchema: Schema<Positive> = schema()
-export const decodePositive = (input: Input): Positive fails SchemaError => schemaDecode(positiveSchema, input)
-export const makePositive = (input: Positive): Positive fails SchemaIssue => schemaMake(positiveSchema, input)
+export const decodePositive = (input: Input): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)
+export const makePositive = (input: Positive): Positive fails SchemaIssue ~> schemaMake(positiveSchema, input)
 `;
 
 function consumer(body: string) {
@@ -125,8 +125,8 @@ export const equal = (value: Positive): Flag => value === 1
 export const ordered = (value: Positive): Flag => value < 2
 export const read = (value: Article): Text => value.title
 export const convert = (value: Positive): Int => toInt(value)
-export const decoded = (input: Input): Positive fails SchemaError => decodePositive(input)
-export const written = (value: Positive): Positive fails SchemaError => schemaEncode(positiveSchema, value)
+export const decoded = (input: Input): Positive fails SchemaError ~> decodePositive(input)
+export const written = (value: Positive): Positive fails SchemaError ~> schemaEncode(positiveSchema, value)
 `);
   assertEquals(project.diagnostics, []);
 });
@@ -168,11 +168,11 @@ Deno.test("foreign sealed operations report their dedicated diagnostics", () => 
     ],
     [
       "sealed/004",
-      "export const bad = (input: Input): Positive fails SchemaError => schemaDecode(positiveSchema, input)",
+      "export const bad = (input: Input): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)",
     ],
     [
       "sealed/004",
-      "export const bad = (input: Positive): Positive fails SchemaIssue => schemaMake(positiveSchema, input)",
+      "export const bad = (input: Positive): Positive fails SchemaIssue ~> schemaMake(positiveSchema, input)",
     ],
   ] as const;
   for (const [code, source] of cases) {
@@ -206,7 +206,7 @@ Deno.test("foreign sealed widening fails through aliases and nested variance", (
 
 Deno.test("generic result joins cannot widen a foreign sealed type type", () => {
   const project = consumer(
-    "const bad = (value: Positive) => race(defer(() => value), defer(() => 1))",
+    "const bad = (value: Positive) ~> race(defer(() => value), defer(() => 1))",
   );
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
     "type-mismatch/010",
@@ -245,7 +245,7 @@ export const widen = (value: Count): Int => Int(value)
 export const add = (left: Count, right: Count): Count => left + right
 export const contextual = (): sealed => sealed(1)
 export const update = (row: Row, count: Count): Row => ({ ...row, count })
-export const decoded = (input: Count): Count fails SchemaError => schemaDecode(countSchema, input)
+export const decoded = (input: Count): Count fails SchemaError ~> schemaDecode(countSchema, input)
 `,
   }, ["main.eff"]);
   assertEquals(project.diagnostics, []);
@@ -437,7 +437,7 @@ export sealed type SecretList = Int[]
 export const ownedMap = (xs: SecretList): Int[] => map(xs, (x) => x + 1)
 export const ownedFilter = (xs: SecretList): Int[] => filter(xs, (x) => x > 0)
 export const ownedFold = (xs: SecretList): Int => fold(xs, 0, (acc, x) => acc + x)
-export const ownedTraverse = (xs: SecretList): Int[] => map(xs, (x) => x + 1, { concurrency: 1 })
+export const ownedTraverse = (xs: SecretList): Int[] ~> map(xs, (x) => x + 1, { concurrency: 1 })
 `;
   const ownerChecked = checkProject(
     memoryHost({ "effektive.json": "{}", "lib.eff": lib }),

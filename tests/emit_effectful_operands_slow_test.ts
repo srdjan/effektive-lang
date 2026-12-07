@@ -14,7 +14,7 @@ const PROGRAM = `type Int = int
 type Bool = boolean
 error E = { code: Int }
 
-const makeJob = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int, E> => {
+const makeJob = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int, E> ~> {
   updateRef(factoryRuns, (n) => n + 1)
   defer({
     updateRef(jobRuns, (n) => n + 1)
@@ -22,40 +22,40 @@ const makeJob = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int, E> => {
     if (seen < 3) { fail(E({ code: seen })) } else { seen }
   })
 }
-const makeTick = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int> => {
+const makeTick = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int> ~> {
   updateRef(factoryRuns, (n) => n + 1)
   defer({
     updateRef(jobRuns, (n) => n + 1)
     getRef(jobRuns)
   })
 }
-const failTwice = (jobRuns: Ref<Int>): Int fails E => {
+const failTwice = (jobRuns: Ref<Int>): Int fails E ~> {
   updateRef(jobRuns, (n) => n + 1)
   const seen = getRef(jobRuns)
   if (seen < 3) { fail(E({ code: seen })) } else { seen }
 }
-const tickOnce = (jobRuns: Ref<Int>): Int => {
+const tickOnce = (jobRuns: Ref<Int>): Int ~> {
   updateRef(jobRuns, (n) => n + 1)
   getRef(jobRuns)
 }
-const whileSmall = (optRuns: Ref<Int>): (n: Int) => Bool => {
+const whileSmall = (optRuns: Ref<Int>): (n: Int) => Bool ~> {
   updateRef(optRuns, (n) => n + 1)
   (n: Int) => n < 3
 }
 
-const makeStep = (stepRuns: Ref<Int>): (error: E, attempt: Int) => Option<Duration> => {
+const makeStep = (stepRuns: Ref<Int>): (error: E, attempt: Int) => Option<Duration> ~> {
   updateRef(stepRuns, (n) => n + 1)
   (error: E, attempt: Int) => if (attempt <= 2) { Some(0ms) } else { None }
 }
 const stepUpTo = (limit: Int): (error: E, attempt: Int) => Option<Duration> =>
   (error: E, attempt: Int) => if (attempt <= limit) { Some(0ms) } else { None }
 
-export const retryDirect = (): Int fails E => {
+export const retryDirect = (): Int fails E ~> {
   const jobRuns = makeRef(0)
   retry(failTwice(jobRuns), { times: 2 })
   getRef(jobRuns)
 }
-export const retryBound = (): [Int, Int] fails E => {
+export const retryBound = (): [Int, Int] fails E ~> {
   const factoryRuns = makeRef(0)
   const jobRuns = makeRef(0)
   const job = makeJob(factoryRuns, jobRuns)
@@ -63,31 +63,31 @@ export const retryBound = (): [Int, Int] fails E => {
   [getRef(factoryRuns), getRef(jobRuns)]
 }
 
-export const scheduleFactory = (): [Int, Int] fails E => {
+export const scheduleFactory = (): [Int, Int] fails E ~> {
   const stepRuns = makeRef(0)
   const jobRuns = makeRef(0)
   retry(failTwice(jobRuns), { schedule: retrySchedule(makeStep(stepRuns)) })
   [getRef(stepRuns), getRef(jobRuns)]
 }
-export const scheduleBound = (): [Int, Int] fails E => {
+export const scheduleBound = (): [Int, Int] fails E ~> {
   const stepRuns = makeRef(0)
   const jobRuns = makeRef(0)
   const step = makeStep(stepRuns)
   retry(failTwice(jobRuns), { schedule: retrySchedule(step) })
   [getRef(stepRuns), getRef(jobRuns)]
 }
-export const scheduleComputed = (): Int fails E => {
+export const scheduleComputed = (): Int fails E ~> {
   const jobRuns = makeRef(0)
   retry(failTwice(jobRuns), { schedule: retrySchedule(stepUpTo(2)) })
   getRef(jobRuns)
 }
-export const repeatOptionOnce = (): [Int, Int] => {
+export const repeatOptionOnce = (): [Int, Int] ~> {
   const optRuns = makeRef(0)
   const jobRuns = makeRef(0)
   repeat(tickOnce(jobRuns), { while: whileSmall(optRuns) })
   [getRef(optRuns), getRef(jobRuns)]
 }
-export const repeatBound = (): [Int, Int] => {
+export const repeatBound = (): [Int, Int] ~> {
   const factoryRuns = makeRef(0)
   const jobRuns = makeRef(0)
   const job = makeTick(factoryRuns, jobRuns)

@@ -1,7 +1,7 @@
 {
   "inputs": {
     "effektive.json": "sha256:4d250ad3b7d780236054756fdf1a7ae657eae76857286aee6f54ee70a1371fc9",
-    "m.eff": "sha256:16199a055a1cef6a14e2be0e3052daec1e6c32fb2101fbf860a0d37a36f04fa8",
+    "m.eff": "sha256:e00e11fcdd49a98242bfdb36e864ed9d9ef726e6432e8e37c712f1c5058462f2",
     "ports.eff": "sha256:0c1b52b100431a4dfcfc7cb5f1b70e0eecf420cd8b69c9dfa845c53a88f6ba16"
   },
   "scenario": "cli/written-contracts-scope",
@@ -14,7 +14,7 @@
       ],
       "exit": 0,
       "files": {
-        "m.eff": "sha256:795d517542e96aace8002da3afc71d2ebaee14d497713befc4d3c9d1d035e665"
+        "m.eff": "sha256:259d881483f474f0ad2a9d0667ae09927a44b299955df54830868384fbcb889b"
       },
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, fixed 1 function in 1 file\n",

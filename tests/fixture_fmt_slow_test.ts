@@ -12,6 +12,7 @@ import { deno } from "./process_helpers.ts";
 import { withTemporary } from "./emit_slow_helpers.ts";
 
 const INVALID_SCENARIOS = new Set([
+  "e2e/cli/arrow-mode-diagnostics",
   "e2e/cli/duplicate-field-host",
   "e2e/cli/check-sorted-diagnostics",
   "e2e/cli/check-fix-writes-contracts",
@@ -66,7 +67,7 @@ Deno.test("deno fmt keeps the emitted fixture modules", async () => {
       )
       .map(([path]) => path)
       .sort();
-    assertEquals(emitted.size, 97);
+    assertEquals(emitted.size, 95);
     assertEquals(changed, []);
   });
 });

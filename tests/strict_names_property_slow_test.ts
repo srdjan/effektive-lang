@@ -487,7 +487,7 @@ ${main}`,
 export const p: RetrySchedule<${inner}> = retrySchedule((e: ${inner}, attempt: Int): Option<Duration> => None)
 ${main}`,
       fails: `${HEAD}error ${inner} = { code: Int }
-export const f = (): Int fails ${inner} => fail(${inner}({ code: 1 }))
+export const f = (): Int fails ${inner} ~> fail(${inner}({ code: 1 }))
 ${main}`,
       "make input": `${HEAD}type ${inner} = { score?: Int }
 type D = { score: Int }
@@ -496,7 +496,7 @@ export service Read { parse(value: Text): Int }
 export service Write { print(value: Int): Text }
 const integer: Schema<Int> = schema()
 const text: Schema<Text> = schema()
-const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer, (value: Text): Option<Int> with Read.parse => Some(Read.parse(value)), (value: Int): Option<Text> with Write.print => Some(Write.print(value)))
+const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer, (value: Text): Option<Int> with Read.parse ~> Some(Read.parse(value)), (value: Int): Option<Text> with Write.print ~> Some(Write.print(value)))
 export const child: Schema<D, E, Read.parse, Write.print, ${inner}> = schemaStruct({ score: schemaConstructorDefault(shifted, (): Int => 4) })
 ${main}`,
     };
@@ -885,27 +885,28 @@ function namedProgram(
   value: number,
 ): Program {
   const head = HEAD + shape.extra;
+  const arrow = shape.effect ? "~>" : "=>";
   const signature = place === "parameter" ? `(${name}: Int)` : "(k: Int)";
   const source = ((): string => {
     switch (place) {
       case "parameter":
-        return `${head}export const main = ${signature}: Int => ${
+        return `${head}export const main = ${signature}: Int ${arrow} ${
           shape.body(name)
         }\n`;
       case "local":
-        return `${head}export const main = ${signature}: Int => {\n  const ${name} = k\n  ${
+        return `${head}export const main = ${signature}: Int ${arrow} {\n  const ${name} = k\n  ${
           shape.body(name)
         }\n}\n`;
       case "module":
-        return `${head}const ${name}: Int = ${value}\nexport const main = (k: Int): Int => ${
+        return `${head}const ${name}: Int = ${value}\nexport const main = (k: Int): Int ${arrow} ${
           shape.body(name)
         }\n`;
       case "type":
-        return `${head}type ${name} = { v: Int }\nexport const main = ${signature}: Int => {\n  const r: ${name} = { v: k }\n  ${
+        return `${head}type ${name} = { v: Int }\nexport const main = ${signature}: Int ${arrow} {\n  const r: ${name} = { v: k }\n  ${
           shape.body("r.v")
         }\n}\n`;
       case "error":
-        return `${head}error ${name} = { v: Int }\nexport const main = ${signature}: Int => {\n  const r = ${name}({ v: k })\n  ${
+        return `${head}error ${name} = { v: Int }\nexport const main = ${signature}: Int ${arrow} {\n  const r = ${name}({ v: k })\n  ${
           shape.body("r.v")
         }\n}\n`;
     }
@@ -1055,13 +1056,13 @@ function fieldsSource(
     const type = types[suffix];
     return [
       decode
-        ? `export const dec${suffix} = (input: unknown): ${type} fails SchemaError =>\n  schemaDecode(sch${suffix}, input)`
+        ? `export const dec${suffix} = (input: unknown): ${type} fails SchemaError ~>\n  schemaDecode(sch${suffix}, input)`
         : "",
       encode
-        ? `export const enc${suffix} = (input: ${type}): ${type} fails SchemaError =>\n  schemaEncode(sch${suffix}, input)`
+        ? `export const enc${suffix} = (input: ${type}): ${type} fails SchemaError ~>\n  schemaEncode(sch${suffix}, input)`
         : "",
       make
-        ? `export const mk${suffix} = (): ${type} fails SchemaIssue =>\n  schemaMake(sch${suffix}, { ${field}: "z" })`
+        ? `export const mk${suffix} = (): ${type} fails SchemaIssue ~>\n  schemaMake(sch${suffix}, { ${field}: "z" })`
         : "",
     ].filter((text) => text !== "");
   };

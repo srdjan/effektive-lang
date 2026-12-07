@@ -428,22 +428,26 @@ function generateGroup(random: () => number): Group {
     requirements: sortedSet(leaves.flatMap((l) => l.requirements)),
   };
   const groupClause = clause(all.failures, all.requirements);
+  const arrowOf = (leafTexts: readonly string[]): string =>
+    leafTexts.some((text) => text !== "0") ? "~>" : "=>";
+  const groupArrow = arrowOf(leaves.map((l) => l.text));
+  const helperArrow = arrowOf([helper.text]);
   const members = leaves.map((leaf, i) => {
     const next = (i + 1) % size;
     const other = Math.floor(random() * size);
     const exported = i === 0 && random() < 0.5 ? "export " : "";
     return `${exported}const g${i} = (n: Int): Int${
       exported === "" ? "" : groupClause
-    } =>\n  if (n === 0) { ${leaf.text} } else {\n    if (n === 1) { g${next}(n - 1) } else { g${other}(n - 1) }\n  }\n`;
+    } ${groupArrow}\n  if (n === 0) { ${leaf.text} } else {\n    if (n === 1) { g${next}(n - 1) } else { g${other}(n - 1) }\n  }\n`;
   });
   const text =
     `${PRELUDE}${
       members.join("")
-    }export const entry = (n: Int): Int${groupClause} => g0(n)\n` +
-    `const helper = (n: Int): Int => ${helper.text}\n` +
+    }export const entry = (n: Int): Int${groupClause} ${groupArrow} g0(n)\n` +
+    `const helper = (n: Int): Int ${helperArrow} ${helper.text}\n` +
     `export const solo = (n: Int): Int${
       clause(helper.failures, helper.requirements)
-    } => helper(n)\n`;
+    } ${helperArrow} helper(n)\n`;
   return {
     text,
     mode: leaves.some((l) => l.text !== "0") ? "effect" : "pure",

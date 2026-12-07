@@ -49,7 +49,7 @@ Deno.test("an effectful match step keeps the branch facts", () => {
 type Pair = { n: int }
 type Int = int
 service Log { write(n: Int): Int }
-const f = (p: Pair): Positive with Log.write => if (p.n > 1) { match (p.n) { 2 => Log.write(1), _ => Log.write(2) }; p.n - 1 } else { 1 }
+const f = (p: Pair): Positive with Log.write ~> if (p.n > 1) { match (p.n) { 2 => Log.write(1), _ => Log.write(2) }; p.n - 1 } else { 1 }
 `),
     [],
   );
@@ -281,7 +281,7 @@ Deno.test("a borrow parameter of a named type that is not opaque is rejected", (
 
 const CHECKED_ENTRY = `type Text = string
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails SchemaError => consume(input.name)
+export const entry = (input): Text fails SchemaError ~> consume(input.name)
 `;
 
 Deno.test("a checked entry parameter must have a schema-derivable type", () => {
@@ -406,23 +406,23 @@ service Source { next(n: Int): Option<[Int, Int]> fails Stop }
 service Accum { add(total: Int, n: Int): Int fails Stop }
 service Consumer { accept(n: Int): void fails Stop }
 
-const source = unfold(0, (n) => Source.next(n))
+const source = unfold(0, (n) ~> Source.next(n))
 
-const pull = (n: Int): Option<[Int, Int]> fails Stop with Source.next => Source.next(n)
+const pull = (n: Int): Option<[Int, Int]> fails Stop with Source.next ~> Source.next(n)
 const plusOne = (n: Int): Int => n + 1
-const bump = (n: Int): Int fails Stop with Accum.add => Accum.add(n, 1)
-const accept = (value: Int): void fails Stop with Consumer.accept => Consumer.accept(value)
+const bump = (n: Int): Int fails Stop with Accum.add ~> Accum.add(n, 1)
+const accept = (value: Int): void fails Stop with Consumer.accept ~> Consumer.accept(value)
 
 const mapped: Stream<Int, Stop, Source.next> = map(source, (n) => n + 1)
-const mappedEffect: Stream<Int, Stop, Source.next | Accum.add> = map(source, (n) => Accum.add(n, 1))
+const mappedEffect: Stream<Int, Stop, Source.next | Accum.add> = map(source, (n) ~> Accum.add(n, 1))
 const buffered = bufferStream(source, { capacity: 2 })
-const consumer = sinkForEach((value: Int) => Consumer.accept(value))
+const consumer = sinkForEach((value: Int) ~> Consumer.accept(value))
 
 type Pairs = Sink<Int, Int[], never, never, Int>
 const pairs: Pairs = takeSink(2)
 const batches: Stream<Int[], Stop, Source.next> = transduceStream(source, pairs)
 
-const ran = (): void fails Stop with Source.next | Consumer.accept => runStream(source, consumer)
+const ran = (): void fails Stop with Source.next | Consumer.accept ~> runStream(source, consumer)
 `;
 
 const SCHEMA_FAMILY_SOURCE = `type Text = string

@@ -88,7 +88,7 @@ Deno.test("a poisoned resource use result keeps its data-only report", () => {
   assertChecks(
     `export type Int = int
 service Jobs { open(): { read: () ~> Int, close: () ~> void } }
-export const f = (): Int with Jobs.open => using (job = Jobs.open()) { Missing } finally { job.close() }
+export const f = (): Int with Jobs.open ~> using (job = Jobs.open()) { Missing } finally { job.close() }
 `,
     [
       [
@@ -117,11 +117,11 @@ Deno.test("a guarded recursive alias with an unknown field keeps declaration/007
 Deno.test("B22: unresolved arguments do not cascade type-mismatch diagnostics in builtins", () => {
   const cases: readonly (readonly [string, string])[] = [
     ["all top-level", `const f = () => all(missing)\n`],
-    ["all record member", `const f = () => all({ a: missing })\n`],
-    ["all array member", `const f = () => all([missing])\n`],
+    ["all record member", `const f = () ~> all({ a: missing })\n`],
+    ["all array member", `const f = () ~> all([missing])\n`],
     ["at array", `const f = () => at(missing, 0)\n`],
-    ["race left", `const f = () => race(missing, 1)\n`],
-    ["race right", `const f = () => race(1, missing)\n`],
+    ["race left", `const f = () ~> race(missing, 1)\n`],
+    ["race right", `const f = () ~> race(1, missing)\n`],
     [
       "mergeLayers left",
       `type Int = int
@@ -224,7 +224,7 @@ Deno.test("PRU3-11: failure-contract/001 description matches inferred export fai
   // bufferStream error recovery returns table.error so downstream runStream does not cascade.
   const bufferDiags = formattedDiagsOf(`
 type Int = int
-const f = () => runStream(bufferStream(1, { capacity: 4 }), sinkForEach((_x: Int) => {}))
+const f = () ~> runStream(bufferStream(1, { capacity: 4 }), sinkForEach((_x: Int) => {}))
 `);
   assertEquals(bufferDiags.map((d) => d.split(" ")[0]), ["type-mismatch/010"]);
 
@@ -239,7 +239,7 @@ const f = (): Option<Text> => at(missing, 0)
   const retryDiags = formattedDiagsOf(`
 type Int = int
 error E = {}
-const f = (): Int fails never => retry(1, { times: fail(E({})) })
+const f = (): Int fails never ~> retry(1, { times: fail(E({})) })
 `);
   assert(
     retryDiags.some((d) => d.startsWith("failure-contract/001")),

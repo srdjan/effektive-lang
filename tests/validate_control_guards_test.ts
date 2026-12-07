@@ -30,12 +30,12 @@ service Check {
   next(value: Int): Int
   ok(value: Int): Flag
 }
-const afterIf = (n: Int, flag: Flag): Positive => {
+const afterIf = (n: Int, flag: Flag): Positive ~> {
   const seen = Check.ok(n)
   if (n > 0) {} else { fail(Boom({ code: 1 })) }
   if (flag) { Positive(n) } else { Positive(n) }
 }
-const afterMatch = (n: Int, m: Int): Positive => {
+const afterMatch = (n: Int, m: Int): Positive ~> {
   const seen = Check.next(n)
   if (n > 0) {} else { fail(Boom({ code: 1 })) }
   match (m) { 1 => Positive(n), _ => Positive(n) }
@@ -44,7 +44,7 @@ const thenFact = (n: Int): Positive =>
   if (n > 0) { Positive(n) } else { Positive(1) }
 const elseFact = (n: Int): Positive =>
   if (n <= 0) { Positive(1) } else { Positive(n) }
-const matchNever = (n: Int): Positive => {
+const matchNever = (n: Int): Positive ~> {
   match (n) { 1 => {}, _ => fail(Boom({ code: 1 })) }
   Positive(n)
 }
@@ -59,7 +59,7 @@ const cells = (t: Table): Int => match (t) { Cell(c) => c.v, Row(r) => r.w }
 const shaped = (s: Shape): Num =>
   match s { { kind: "circle", ...c } => c.r, { kind: "square" } => 4 }
 const counted = (n: Int): Int => match (n) { 1 => 1, _ => 2 }
-const failing = (p: Cell, flag: Flag): Cell =>
+const failing = (p: Cell, flag: Flag): Cell ~>
   if (flag) { p } else { fail(Boom({ code: 1 })) }
 `;
 

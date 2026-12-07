@@ -9,12 +9,12 @@ export service Ledger {
   close(id: LedgerId): void
 }
 
-const record = (book: Book) =>
+const record = (book: Book) ~>
   using (ledger = {
       const id = Ledger.open()
       {
-        write: () => Ledger.write(id, Line(book.title)),
-        close: () => Ledger.close(id)
+        write: () ~> Ledger.write(id, Line(book.title)),
+        close: () ~> Ledger.close(id)
       }
     }) {
     ledger.write()
@@ -22,7 +22,7 @@ const record = (book: Book) =>
     ledger.close()
   }
 
-export const checkout = (id: BookId): Book with Shelf | Ledger => {
+export const checkout = (id: BookId): Book with Shelf | Ledger ~> {
   const book = lend(id)
   record(book)
   book

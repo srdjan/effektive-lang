@@ -39,7 +39,7 @@ Deno.test("Some context infers local and checked entry inputs", () => {
 type Positive = int where n => n > 0
 const local = (input): Option<Positive> => Some(input)
 const piped = (input): Option<Positive> => input |> Some
-export const entry = (input): Option<Positive> fails SchemaError => Some(input)
+export const entry = (input): Option<Positive> fails SchemaError ~> Some(input)
 `);
   assertValidProject(project);
   assertEquals(parameterType(project, "local"), "Positive");
@@ -57,7 +57,7 @@ type Deleted = { value: Int }
 type Event = Created | Deleted
 const relational = (input): Window => Window({ low: input, high: input + 1 })
 const tagged = (input): Created => Created(input)
-export const entry = (input): Positive fails SchemaError => Positive(input)
+export const entry = (input): Positive fails SchemaError ~> Positive(input)
 `);
   assertValidProject(project);
   assertEquals(parameterType(project, "relational"), "Int");
@@ -69,16 +69,16 @@ Deno.test("checked entries accept raw Some payloads and reject known invalid val
   const source = `
 type Positive = int where n => n > 0
 const take = (value: Option<Positive>): Option<Positive> => value
-export const entry = (input): Option<Positive> fails SchemaError => take(input)
-const direct = (raw: unknown): Option<Positive> fails SchemaError => entry(Some(raw))
-const piped = (raw: unknown): Option<Positive> fails SchemaError => entry(raw |> Some)
+export const entry = (input): Option<Positive> fails SchemaError ~> take(input)
+const direct = (raw: unknown): Option<Positive> fails SchemaError ~> entry(Some(raw))
+const piped = (raw: unknown): Option<Positive> fails SchemaError ~> entry(raw |> Some)
 `;
   assertValidProject(check(source));
   const invalid = check(
     source + `
-const bad = (): Option<Positive> fails SchemaError => entry(Some(0))
+const bad = (): Option<Positive> fails SchemaError ~> entry(Some(0))
 const opaque = (): unknown => 1
-const local = (): Option<Positive> fails SchemaError =>
+const local = (): Option<Positive> fails SchemaError ~>
   entry(if (true) { const value: Positive = opaque(); Some(value) } else { Some(1) })
 `,
   );

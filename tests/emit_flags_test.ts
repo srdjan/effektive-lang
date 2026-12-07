@@ -92,7 +92,7 @@ Deno.test("host emission ignores a forged nonboolean opaque flag", () => {
     ].join("\n"),
     "main.eff": [
       'import { Row, Rows, RowsLive } from "host:p"',
-      "export const load = (): Row => provide(RowsLive, Rows.get())",
+      "export const load = (): Row ~> provide(RowsLive, Rows.get())",
       "",
     ].join("\n"),
   };

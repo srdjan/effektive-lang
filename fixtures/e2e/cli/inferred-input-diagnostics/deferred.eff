@@ -1,4 +1,4 @@
 type Int = int
 type Job = (value: Int) ~> Int
 const use = (job: Job): Int ~> job(1)
-export const entry = (job): Int fails SchemaError => use(job)
+export const entry = (job): Int fails SchemaError ~> use(job)

@@ -35,8 +35,8 @@ Deno.test("a computed pure callback in a function result is bound once", () => {
 Deno.test("a computed pure callback passed to an effect callback parameter is bound once", () => {
   const output = emit(
     HEAD +
-      `const apply = (cb: () ~> Int): Int => cb()
-export const main = (x: Int): Int => apply(make(x))\n`,
+      `const apply = (cb: () ~> Int): Int ~> cb()
+export const main = (x: Int): Int ~> apply(make(x))\n`,
   );
   assertStringIncludes(
     output,

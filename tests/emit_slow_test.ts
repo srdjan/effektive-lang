@@ -184,28 +184,28 @@ service Audit { note(n: Count): Count }
 const consume = (value: Count): Count => value
 const usePos = (value: Pos): Pos => value
 const readToString = (value: HasToString): Option<Text> => value.toString
-export const readPos = (x): Pos fails SchemaError => usePos(x)
-export const read = (input): Count fails SchemaError => consume(input.amount)
-export const pair = (first, second): Count fails SchemaError => {
+export const readPos = (x): Pos fails SchemaError ~> usePos(x)
+export const read = (input): Count fails SchemaError ~> consume(input.amount)
+export const pair = (first, second): Count fails SchemaError ~> {
   consume(first.amount)
   consume(second.amount)
 }
-export const effectfulBlock = (first, second): Count fails SchemaError with Audit.note => {
+export const effectfulBlock = (first, second): Count fails SchemaError with Audit.note ~> {
   const a = Audit.note(consume(first.amount))
   Audit.note(a + consume(second.amount))
 }
-export const mixed = (a: Count, input): Count fails SchemaError =>
+export const mixed = (a: Count, input): Count fails SchemaError ~>
   a + consume(input.amount)
-export const readSensitive = (input): Option<Text> fails SchemaError =>
+export const readSensitive = (input): Option<Text> fails SchemaError ~>
   readToString(input)
-export const readDeep = (input): Count fails SchemaError =>
+export const readDeep = (input): Count fails SchemaError ~>
   consume(input.nested.amount) + consume(input.nested.extra)
 export const many = (
   firstParameterOne,
   secondParameterTwo,
   thirdParameterThree,
   fourthParameterFour,
-): Count fails SchemaError =>
+): Count fails SchemaError ~>
   consume(firstParameterOne.amount) +
     consume(secondParameterTwo.amount) +
     consume(thirdParameterThree.amount) +
@@ -241,17 +241,17 @@ const tupSchema: Schema<TupBox> = schema()
 const taggedUnionSchema: Schema<TaggedUnion> = schema()
 const plainUnionSchema: Schema<PlainUnion> = schema()
 
-export const decodeWrapper = (input: unknown): Wrapper fails SchemaError =>
+export const decodeWrapper = (input: unknown): Wrapper fails SchemaError ~>
   schemaDecode(wrapperSchema, input)
-export const decodeOpt = (input: unknown): OptBox fails SchemaError =>
+export const decodeOpt = (input: unknown): OptBox fails SchemaError ~>
   schemaDecode(optSchema, input)
-export const decodeArr = (input: unknown): ArrBox fails SchemaError =>
+export const decodeArr = (input: unknown): ArrBox fails SchemaError ~>
   schemaDecode(arrSchema, input)
-export const decodeTup = (input: unknown): TupBox fails SchemaError =>
+export const decodeTup = (input: unknown): TupBox fails SchemaError ~>
   schemaDecode(tupSchema, input)
-export const decodeTagged = (input: unknown): TaggedUnion fails SchemaError =>
+export const decodeTagged = (input: unknown): TaggedUnion fails SchemaError ~>
   schemaDecode(taggedUnionSchema, input)
-export const decodePlain = (input: unknown): PlainUnion fails SchemaError =>
+export const decodePlain = (input: unknown): PlainUnion fails SchemaError ~>
   schemaDecode(plainUnionSchema, input)
 `,
     );

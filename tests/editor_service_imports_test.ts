@@ -21,7 +21,7 @@ export service Clock { now(): Int }
 
 const source = `imports Users from "./services.eff"
 import { Text } from "./services.eff"
-export const fetch = (id: Text): Text => Users.read(id)
+export const fetch = (id: Text): Text ~> Users.read(id)
 `;
 
 function load(main = source) {
@@ -173,7 +173,7 @@ imports Audit from "./services.eff"
 Deno.test("inlay hints show inferred exported requirements from service headers", () => {
   const hints = inlayHintsAt(load(), "m.eff", { start: 0, end: source.length });
   assertEquals(hints, [{
-    position: source.indexOf(": Text =>") + ": Text".length,
+    position: source.indexOf(": Text ~>") + ": Text".length,
     label: " with Users.read",
   }]);
   assert(
@@ -186,7 +186,7 @@ Deno.test("inlay hints show inferred exported requirements from service headers"
 Deno.test("contract actions cannot write around the service import bound", () => {
   const text = `imports Users from "./services.eff"
 import { Clock, Int } from "./services.eff"
-export const run = (): Int with never => Clock.now()
+export const run = (): Int with never ~> Clock.now()
 `;
   const revision = load(text);
   assert(

@@ -18,7 +18,7 @@ const EFFECT_ARROW_SOURCE =
   "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console.print ~>\n  Console.print(message)\n";
 
 const FIXED_SOURCE =
-  "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console =>\n  Console.print(message)\n";
+  "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console ~>\n  Console.print(message)\n";
 
 Deno.test("playground shows a diagnostic for a bad edit and recovers when the edit is fixed", async () => {
   const receipt = await runScenario(

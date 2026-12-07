@@ -730,8 +730,8 @@ export service Files {
 `,
     main: `import { Handle, Files, Text } from "host:h"
 ${aliasChain("L", local, "")}
-const g = (borrow h: ${localTail}): Text with Files.read => Files.read(h)
-export const run = (): Text with Files.open | Files.read | Files.close =>
+const g = (borrow h: ${localTail}): Text with Files.read ~> Files.read(h)
+export const run = (): Text with Files.open | Files.read | Files.close ~>
   using (h = Files.open()) { g(h) } finally { Files.close(h) }
 `,
   };

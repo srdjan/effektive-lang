@@ -163,17 +163,17 @@ const TEMPLATES: readonly Template[] = [
   ],
   // An inferred effectful helper and an exported user with an explicit contract.
   ({ n }) => [
-    `const look${n} = (id: Id) => Store.find(id)`,
+    `const look${n} = (id: Id) ~> Store.find(id)`,
     `export const peek${n} = (id: Id): Option<Item>
   fails NotFound
-  with Store.find =>
+  with Store.find ~>
   look${n}(id)`,
   ],
   // A match on an option.
   ({ n }) => [
     `export const get${n} = (id: Id): Item
   fails NotFound
-  with Store.find =>
+  with Store.find ~>
   match Store.find(id) {
     Some(item) => item,
     None => fail(NotFound({ id }))
@@ -198,7 +198,7 @@ const TEMPLATES: readonly Template[] = [
   // try and catch around an effectful call.
   ({ n, names }) => [
     `export const safe${n} = (id: Id): Text
-  with Store.find =>
+  with Store.find ~>
   try {
     ${names.get}(id).name
   } catch {
@@ -209,7 +209,7 @@ const TEMPLATES: readonly Template[] = [
   ({ n, rng }) => [
     `export const charge${n} = (item: Item): Item
   fails Declined
-  with Gate.charge => {
+  with Gate.charge ~> {
   retry(Gate.charge(item.qty), { times: ${pick(rng, 1, 4)} })
   item
 }`,
@@ -229,7 +229,7 @@ const TEMPLATES: readonly Template[] = [
   // An effectful pipeline from a service call.
   ({ n, rng }) => [
     `export const list${n} = (): Text[]
-  with Store.list =>
+  with Store.list ~>
   Store.list()
     |> filter((it) => it.qty > ${pick(rng, 1, 99)})
     |> map((it) => it.name)`,
@@ -238,7 +238,7 @@ const TEMPLATES: readonly Template[] = [
   ({ n, names }) => [
     `export const flow${n} = (id: Id): Item
   fails NotFound
-  with Store.find =>
+  with Store.find ~>
   id
     |> ${names.get}
     |> ${names.touch}`,
@@ -247,7 +247,7 @@ const TEMPLATES: readonly Template[] = [
   ({ n, names }) => [
     `export const upd${n} = (id: Id, name: Text): Item
   fails NotFound
-  with Store.find | Store.save => {
+  with Store.find | Store.save ~> {
   const item = ${names.get}(id)
   const next: Item = { ...item, name }
   Store.save(next)
@@ -257,13 +257,13 @@ const TEMPLATES: readonly Template[] = [
   // provide with a provider from the host module.
   ({ n, names }) => [
     `export const run${n} = (raw: Text): Text
-  fails NotFound =>
+  fails NotFound ~>
   provide(StoreLive, ${names.get}(Id(raw)).name)`,
   ],
   // provide with a second provider.
   ({ n, rng }) => [
     `export const pay${n} = (item: Item): Item
-  fails Declined =>
+  fails Declined ~>
   provide(GateLive, {
     retry(Gate.charge(item.qty), { times: ${pick(rng, 1, 3)} })
     item
@@ -334,7 +334,7 @@ function prologue(
     `export const link${index} = (n: Int): Int => n + ${index + 1}`,
     `export const ${names.get} = (id: Id): Item
   fails NotFound
-  with Store.find =>
+  with Store.find ~>
   match Store.find(id) {
     Some(item) => item,
     None => fail(NotFound({ id }))
@@ -415,7 +415,7 @@ import { StoreLive } from "host:providers"
 import { get${last}, link${moduleCount - 1} } from "./${last}.eff"
 
 export const main = (raw: Text): Text
-  fails NotFound =>
+  fails NotFound ~>
   provide(StoreLive, get${last}(Id(raw)).name)
 
 export const total = (n: Int): Int => link${moduleCount - 1}(n)
@@ -487,16 +487,18 @@ export function applyInterfaceEdit(text: string): string {
 }
 
 /**
- * A mode flip edit: toggles the body of `flip` between `n + 1` and
- * `retry(n + 1, { times: 1 })`. Both forms check with no diagnostic. The
+ * A mode flip edit: toggles `flip` between `=> n + 1` and
+ * `~> retry(n + 1, { times: 1 })`. Both forms check with no diagnostic. The
  * second has the mode `effect`, so each call changes the mode map and, because
  * the interface payload holds the mode, the interface hash of the module.
  */
 export function applyModeFlipEdit(text: string): string {
   return text.replace(
-    /(export const flip = \(n: Int\): Int => )(n \+ 1|retry\(n \+ 1, \{ times: 1 \}\))/,
+    /(export const flip = \(n: Int\): Int )(=> n \+ 1|~> retry\(n \+ 1, \{ times: 1 \}\))/,
     (_match, head: string, body: string) =>
-      `${head}${body === "n + 1" ? "retry(n + 1, { times: 1 })" : "n + 1"}`,
+      `${head}${
+        body === "=> n + 1" ? "~> retry(n + 1, { times: 1 })" : "=> n + 1"
+      }`,
   );
 }
 

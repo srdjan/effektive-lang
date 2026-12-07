@@ -12,10 +12,10 @@ export service Jobs { next(): Int fails Stop }
 
 Deno.test("race over an array has the success, failures and requirements of its jobs", () => {
   const source = `${HEAD}export const jobs = (): Int[] => [1]
-export const a = (): Int fails Stop with Jobs.next =>
+export const a = (): Int fails Stop with Jobs.next ~>
   race([Jobs.next(), 1])
 export error Other = {}
-export const missing = (): Int fails Other => race([Jobs.next()])
+export const missing = (): Int fails Other ~> race([Jobs.next()])
 `;
   assertEquals(diagnosticsOf(source), [
     "failure-contract/001 the body can fail with Stop, which the `fails` clause does not list",
@@ -34,16 +34,16 @@ Deno.test("defer(race([..])) produces an Effect value that a pure function can r
 
 Deno.test("race over an array suspends inline expressions and rejects non-arrays and mixed successes", () => {
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => race(1)\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int ~> race(1)\n`),
     ["type-mismatch/010 `race` needs an array of Effect values"],
   );
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => race([1, 2])\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int ~> race([1, 2])\n`),
     [],
   );
   assertEquals(
     diagnosticsOf(
-      `${HEAD}export const a = (): Int => race([1, "x"])\n`,
+      `${HEAD}export const a = (): Int ~> race([1, "x"])\n`,
     ),
     [
       "type-mismatch/010 `race` needs compatible success types",
@@ -55,13 +55,13 @@ Deno.test("race takes an array or two tasks and nothing else", () => {
   const message =
     "type-mismatch/004 `race` takes an array of tasks or two tasks";
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => race()\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int ~> race()\n`),
     [
       message,
     ],
   );
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => race(1, 2, 3)\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int ~> race(1, 2, 3)\n`),
     [message],
   );
 });
@@ -69,19 +69,19 @@ Deno.test("race takes an array or two tasks and nothing else", () => {
 Deno.test("race of two tasks returns the winning result directly", () => {
   assertEquals(
     diagnosticsOf(
-      `${HEAD}export const a = (): Int => race(1, 2)\n`,
+      `${HEAD}export const a = (): Int ~> race(1, 2)\n`,
     ),
     [],
   );
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => race(1, "x")\n`),
+    diagnosticsOf(`${HEAD}export const a = (): Int ~> race(1, "x")\n`),
     ["type-mismatch/010 `race` needs compatible success types"],
   );
 });
 
 // ------------------------------------------------------------------ validator
 
-const SOURCE = `${HEAD}export const a = (): Int => race([defer(1)])\n`;
+const SOURCE = `${HEAD}export const a = (): Int ~> race([defer(1)])\n`;
 
 function find(ir: ModuleIR): Extract<Expr, { kind: "race-all" }> {
   let found: Extract<Expr, { kind: "race-all" }> | undefined;

@@ -1,6 +1,8 @@
 // The origins of a missing contract entry: the nodes of one function body that
 // introduce a failure or a requirement which a written clause omits.
 
+import type { RelatedSpan } from "./diagnostics.ts";
+import { shortName } from "./ids.ts";
 import type { CapabilityId, ErrorId } from "./ir.ts";
 import type { Span } from "./source.ts";
 import {
@@ -16,7 +18,8 @@ import type { BodyTable } from "./tables.ts";
 
 export type ContractEntry =
   | { readonly kind: "failure"; readonly error: ErrorId }
-  | { readonly kind: "requirement"; readonly capability: CapabilityId };
+  | { readonly kind: "requirement"; readonly capability: CapabilityId }
+  | { readonly kind: "mode" };
 
 /**
  * The spans of the smallest nodes in the body at `root` that introduce `entry`,
@@ -34,6 +37,7 @@ export function contractOrigins(
   function carries(node: NodeId): boolean {
     const set = ownSet(node);
     if (set === undefined) return false;
+    if (entry.kind === "mode") return set.mode === "effect";
     return entry.kind === "failure"
       ? set.failures.includes(entry.error)
       : set.requirements.includes(entry.capability);
@@ -112,4 +116,39 @@ export function contractOrigins(
       candidate.start === span.start && candidate.end === span.end
     ) === index
   ).toSorted((a, b) => a.start - b.start);
+}
+
+/**
+ * The related locations of the entries of the body at `root`, in source order.
+ * A failure or a requirement gets a note of its own. The nodes with effect
+ * mode that no entry names, such as `sleep`, get the note "runs an effect here".
+ */
+export function originNotes(
+  tree: SyntaxTree,
+  body: BodyTable,
+  root: NodeId,
+  entries: readonly ContractEntry[],
+): RelatedSpan[] {
+  const notes: RelatedSpan[] = [];
+  for (const entry of entries) {
+    const message = originMessage(entry);
+    for (const span of contractOrigins(tree, body, root, entry)) {
+      const named = entry.kind === "mode" &&
+        notes.some((note) =>
+          note.span.start === span.start && note.span.end === span.end
+        );
+      if (!named) notes[notes.length] = { span: span, message: message };
+    }
+  }
+  return notes.sort((a, b) => a.span.start - b.span.start);
+}
+
+function originMessage(entry: ContractEntry): string {
+  if (entry.kind === "failure") {
+    return `can fail with \`${shortName(entry.error)}\` here`;
+  }
+  if (entry.kind === "requirement") {
+    return `requires \`${shortName(entry.capability)}\` here`;
+  }
+  return "runs an effect here";
 }

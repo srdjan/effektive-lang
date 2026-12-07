@@ -29,7 +29,7 @@ export const area = (shape: Shape): Text =>
     Square(s) => s.side
   }
 export const read = (c: Circle): Text => c.rad
-export const guarded = (): Text fails Broken => fail(Broken({ reason: "x" }))
+export const guarded = (): Text fails Broken ~> fail(Broken({ reason: "x" }))
 `;
 
 function load(text: string): Revision {

@@ -57,8 +57,8 @@ Deno.test("pure functions fit effect function types without changing their execu
     "main.eff": `
 type Int = int
 const increment = (value: Int): Int => value + 1
-export const applyEffect = (value: Int, callback: (value: Int) ~> Int): Int => callback(value)
-export const lifted = (value: Int): Int => applyEffect(value, increment)
+export const applyEffect = (value: Int, callback: (value: Int) ~> Int): Int ~> callback(value)
+export const lifted = (value: Int): Int ~> applyEffect(value, increment)
 `,
   }, ["main.eff"]);
   assertEquals(project.diagnostics, []);
@@ -75,9 +75,9 @@ Deno.test("pure function types reject effect functions and declared rows", () =>
     "main.eff": `
 type Int = int
 service Clock { now(): Int }
-const effectful = (): Int with Clock.now => Clock.now()
+const effectful = (): Int with Clock.now ~> Clock.now()
 const apply = (callback: () => Int): Int => callback()
-export const bad = (): Int with Clock.now => apply(effectful)
+export const bad = (): Int with Clock.now ~> apply(effectful)
 `,
   }, ["main.eff"]);
   assertEquals(effect.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -89,7 +89,7 @@ export const bad = (): Int with Clock.now => apply(effectful)
 type Int = int
 service Clock { now(): Int }
 const clock = layer(Clock, { now: () => 1 })
-const effectful = (): Int => provide(clock, Clock.now())
+const effectful = (): Int ~> provide(clock, Clock.now())
 const apply = (callback: () => Int): Int => callback()
 export const bad = (): Int => apply(effectful)
 `,
@@ -101,7 +101,7 @@ export const bad = (): Int => apply(effectful)
   const binding = checked({
     "main.eff": `
 type Int = int
-export const bad: () => Int = (): Int => run(defer(1))
+export const bad: () => Int = (): Int ~> run(defer(1))
 `,
   }, ["main.eff"]);
   assertEquals(binding.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -129,8 +129,8 @@ Deno.test("run and provide stay effectful while constructing defer stays pure", 
 type Int = int
 service Clock { now(): Int }
 const clock = layer(Clock, { now: () => 1 })
-export const ran = (): Int => run(defer(1))
-export const provided = (): Int => provide(clock, Clock.now())
+export const ran = (): Int ~> run(defer(1))
+export const provided = (): Int ~> provide(clock, Clock.now())
 `,
   }, ["main.eff"]);
   assertEquals(project.diagnostics, []);

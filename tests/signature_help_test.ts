@@ -6,13 +6,13 @@ import { makeHarness, uriOf } from "./lsp_helpers.ts";
 
 const dependency = `export type Text = string
 const consume = (value: Text): Text => value
-export const entry = (payload): Text fails SchemaError => consume(payload.name)
+export const entry = (payload): Text fails SchemaError ~> consume(payload.name)
 `;
 const consumer = `import { entry, Text } from "./dep.eff"
 const alias = (entry)
 const local = (left: Text, right: Text): Text => left
 const constantUse: Text = local("first", "second")
-const use = (raw: unknown): Text fails SchemaError => { const nestedAlias = entry; local(entry(raw), alias(raw)); nestedAlias(raw) }
+const use = (raw: unknown): Text fails SchemaError ~> { const nestedAlias = entry; local(entry(raw), alias(raw)); nestedAlias(raw) }
 `;
 
 function revision() {
@@ -101,8 +101,8 @@ Deno.test("signature help does not treat a factory call as an alias", () => {
   const text = `type Int = int
 const make = (wrongName: Int): (value: Int) ~> Int => (value: Int): Int => value
 const topLevel = make(1)
-const use = (): Int => { const local = make(2); local(3) + topLevel(4) }
-const nested = (): Int => make(0)(1)
+const use = (): Int ~> { const local = make(2); local(3) + topLevel(4) }
+const nested = (): Int ~> make(0)(1)
 `;
   const loaded = Program(undefined).update({
     set: { "effektive.json": "{}", "main.eff": text },
@@ -203,7 +203,7 @@ service S {
   idempotent write(id: Int): void
   tick(id: Int): void
 }
-const f = (): Int fails Stop with S.read | S.write | S.tick => {
+const f = (): Int fails Stop with S.read | S.write | S.tick ~> {
   S.write(1)
   S.tick(1)
   S.read(1)
@@ -245,12 +245,12 @@ const f = (): Int fails Stop with S.read | S.write | S.tick => {
       "svc.eff":
         "export type Id = string\nexport service Remote { readonly load(userId: Id): Id }\n",
       "main.eff":
-        'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id => Remote.load(id)\n',
+        'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id ~> Remote.load(id)\n',
     },
   });
   assert(cross.ok);
   const crossSource =
-    'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id => Remote.load(id)\n';
+    'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id ~> Remote.load(id)\n';
   assertEquals(
     signatureHelpAt(
       cross.value,

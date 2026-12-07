@@ -165,7 +165,7 @@ Deno.test("null default callbacks may fail only with SchemaIssue or SchemaError"
   ) {
     const accepted = checked(
       prefix +
-        `const ok = schemaDefaultKey(text, (): Text fails ${failures} => "Ada", { on: "null" })`,
+        `const ok = schemaDefaultKey(text, (): Text fails ${failures} ~> "Ada", { on: "null" })`,
     );
     assertEquals(accepted.diagnostics, [], failures);
   }
@@ -175,7 +175,7 @@ Deno.test("null default callbacks may fail only with SchemaIssue or SchemaError"
       ["SchemaIssue | SchemaError", '"Ada"'],
     ]
   ) {
-    const callback = `(): Text fails ${failures} => ${body}`;
+    const callback = `(): Text fails ${failures} ~> ${body}`;
     const source = prefix + "error Other = {}\n" +
       `const bad = schemaDefaultKey(text, ${callback}, { on: "null" })`;
     const { diagnostics } = checked(source);

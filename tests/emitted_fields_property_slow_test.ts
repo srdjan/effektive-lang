@@ -176,9 +176,9 @@ export const mk${index} = (): ${type} => (${literalSource(record.partial)})
 export const read${index} = (r: ${type}): Option<Text>[] => [${reads}]
 export const upd${index} = (r: ${type}): ${type} => ({ ...r, ${record.target}: "upd" })
 export const s${index}: Schema<${type}> = schemaStruct({ ${keys} })
-export const dec${index} = (input: unknown): ${type} fails SchemaError => schemaDecode(s${index}, input)
-export const enc${index} = (input: ${type}): ${type} fails SchemaError => schemaEncode(s${index}, input)
-export const entry${index} = (input): Option<Text>[] fails SchemaError => read${index}(input)
+export const dec${index} = (input: unknown): ${type} fails SchemaError ~> schemaDecode(s${index}, input)
+export const enc${index} = (input: ${type}): ${type} fails SchemaError ~> schemaEncode(s${index}, input)
+export const entry${index} = (input): Option<Text>[] fails SchemaError ~> read${index}(input)
 export error E${index} = { ${members} }
 export const mkE${index} = (): E${index} => E${index}(${
     literalSource(record.partial)
@@ -315,8 +315,8 @@ ${tagged.join("\n")}
 export type U2 = ${tagged.map((_, j) => `T${j}`).join(" | ")}
 const u1: Schema<U1> = schema()
 const u2: Schema<U2> = schema()
-export const decU1 = (input: unknown): U1 fails SchemaError => schemaDecode(u1, input)
-export const decU2 = (input: unknown): U2 fails SchemaError => schemaDecode(u2, input)
+export const decU1 = (input: unknown): U1 fails SchemaError ~> schemaDecode(u1, input)
+export const decU2 = (input: unknown): U2 fails SchemaError ~> schemaDecode(u2, input)
 `,
     cases,
   };
@@ -404,12 +404,12 @@ ${
     SHAPES.map((s, k) =>
       `const get${k} = (mode: Text): ${
         shapeType(s)
-      } => provide(FeedLive, Feed.m${k}(mode))
-export const texts${k} = (mode: Text): Option<Text>[] => {
+      } ~> provide(FeedLive, Feed.m${k}(mode))
+export const texts${k} = (mode: Text): Option<Text>[] ~> {
   const r = get${k}(mode);
   [r.meta.${t1}, r.meta.${t2}]
 }
-export const unknown${k} = (mode: Text): Option<unknown> => get${k}(mode).meta.${u}`
+export const unknown${k} = (mode: Text): Option<unknown> ~> get${k}(mode).meta.${u}`
     ).join("\n")
   }
 `;

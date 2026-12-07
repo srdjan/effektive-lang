@@ -60,7 +60,7 @@ const emptyBlock = (): void => {}
 const multiline = (x: int): int
   fails NotFound
   with Store.find | Store.save
-  => x
+  ~> x
 const arrowNl = (x: int): int =>
   x + 1
 const cond = (b: boolean): string =>
@@ -96,14 +96,14 @@ const matchBlock = (o: Option<int>): int =>
     },
     None => 0
   }
-const tried = (id: Id): string =>
+const tried = (id: Id): string ~>
   try {
     get(id).name
   } catch {
     NotFound(e) => "missing",
     Empty(e) => { "empty" },
   }
-const triedNl = (id: Id): string =>
+const triedNl = (id: Id): string ~>
   try { get(id).name }
   catch { NotFound(e) => "x" }
 const piped = (xs: int[]): int =>
@@ -121,8 +121,8 @@ const callNl = f(
 )
 const parens = (1 + 2) * 3
 const lambdaArg = f((x) => x, (y: int): int => y)
-const retried = (): int => retry(work(), { times: 2 })
-const provided = (): int => provide(Live, work())
+const retried = (): int ~> retry(work(), { times: 2 })
+const provided = (): int ~> provide(Live, work())
 const nested = (): int => {
   const inner = (z: int): int => { z }
   inner(1)

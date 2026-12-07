@@ -171,7 +171,7 @@ error Stop = {}
 service Counter { next(): Int fails Stop }
 const make = (): Effect<Int, Stop, Counter.next> =>
   defer(Counter.next())
-const use = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next =>
+const use = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next ~>
   run(stored)
 type Int = int
 `);
@@ -192,7 +192,7 @@ type Int = int
 
 Deno.test("run as a pipeline stage validates locally", () => {
   const lowered = lowerText(
-    "const f = (stored: Effect<Int>): Int => stored |> run\ntype Int = int",
+    "const f = (stored: Effect<Int>): Int ~> stored |> run\ntype Int = int",
   );
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
 });
@@ -201,7 +201,7 @@ Deno.test("stream buffering validates its bound", () => {
   const lowered = lowerText(`
 error Stop = {}
 service Source { next(state: Int): Option<[Int, Int]> fails Stop }
-const first = unfold(0, (state) => Source.next(state))
+const first = unfold(0, (state) ~> Source.next(state))
 const buffered = bufferStream(first, { capacity: 2 })
 type Int = int
 `);
@@ -220,7 +220,7 @@ Deno.test("race validates its result and deferred effect channels", () => {
   const lowered = lowerText(`
 error Stop = {}
 service Source { next(): Int fails Stop }
-const choice = (): Int fails Stop with Source.next => race(defer(Source.next()), defer(2))
+const choice = (): Int fails Stop with Source.next ~> race(defer(Source.next()), defer(2))
 type Int = int
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
@@ -239,7 +239,7 @@ type Int = int
 Deno.test("reference operations validate atomic pure updates", () => {
   const lowered = lowerText(`
 type Int = int
-const count = (): Int => {
+const count = (): Int ~> {
   const ref = makeRef(0)
   updateRef(ref, (n) => n + 1)
   getRef(ref)
@@ -269,7 +269,7 @@ Deno.test("with-resource validation rejects scoped escape and channel mutation",
   const lowered = lowerText(`
 error Stop = {}
 service Files { open(): { read: () ~> Text fails Stop, close: () ~> void } }
-const load = (): Text fails Stop with Files.open =>
+const load = (): Text fails Stop with Files.open ~>
   using (file = Files.open()) { file.read() } finally { file.close() }
 type Text = string
 `);
@@ -303,7 +303,7 @@ type Text = string
 
 Deno.test("bounded map validation rejects a mutated concurrency bound", () => {
   const lowered = lowerText(
-    "const f = (): Int[] => map([1, 2], (n) => n, { concurrency: 2 })\ntype Int = int",
+    "const f = (): Int[] ~> map([1, 2], (n) => n, { concurrency: 2 })\ntype Int = int",
   );
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
   const changed = copy(lowered.ir);
@@ -321,7 +321,7 @@ Deno.test("bounded map validation rejects a mutated concurrency bound", () => {
 
 Deno.test("unbounded map validation rejects a different string", () => {
   const lowered = lowerText(
-    'const f = (): Int[] => map([1, 2], (n) => n, { concurrency: "unbounded" })\ntype Int = int',
+    'const f = (): Int[] ~> map([1, 2], (n) => n, { concurrency: "unbounded" })\ntype Int = int',
   );
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
   const changed = copy(lowered.ir);
@@ -343,7 +343,7 @@ type Int = int
 type Text = string
 type Jobs = [Effect<Int>, Effect<Text>]
 const jobs: Jobs = [defer(1), defer("ok")]
-const collect = (): [Int, Text] => all(jobs, { concurrency: "unbounded" })
+const collect = (): [Int, Text] ~> all(jobs, { concurrency: "unbounded" })
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
   const changed = copy(lowered.ir);
@@ -380,7 +380,7 @@ type Int = int
 type Bool = boolean
 error Stop = {}
 service Source { next(n: Int): Option<[Int, Int]> fails Stop }
-const source = unfold(0, (n) => Source.next(n))
+const source = unfold(0, (n) ~> Source.next(n))
 const mapped: Stream<Bool, Stop, Source.next> = map(source, (n) => n < 3)
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
@@ -402,7 +402,7 @@ Deno.test("concurrent stream mapping validates literal bounds", () => {
   const lowered = lowerText(`
 type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
-const source = unfold(0, (n) => Source.next(n))
+const source = unfold(0, (n) ~> Source.next(n))
 const mapped = map(source, (n) => n, { concurrency: 2 })
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
@@ -418,9 +418,9 @@ Deno.test("stream validation recomputes deferred and active channels", () => {
 error Stop = {}
 service Source { next(state: Int): Option<[Int, Int]> fails Stop }
 service Consumer { accept(value: Int): void fails Stop }
-const numbers = unfold(0, (state) => Source.next(state))
-const sink = sinkForEach((value: Int) => Consumer.accept(value))
-const main = (): void fails Stop with Source.next | Consumer.accept => runStream(numbers, sink)
+const numbers = unfold(0, (state) ~> Source.next(state))
+const sink = sinkForEach((value: Int) ~> Consumer.accept(value))
+const main = (): void fails Stop with Source.next | Consumer.accept ~> runStream(numbers, sink)
 type Int = int
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
@@ -637,10 +637,10 @@ const EXTRA_PROGRAMS: Readonly<Record<string, Record<string, string>>> = {
     "m.eff": `
 service Source { next(state: Int): Option<[Int, Int]> }
 service Consumer { accept(value: Int): void }
-const source = unfold(0, (state) => Source.next(state))
+const source = unfold(0, (state) ~> Source.next(state))
 const mapped = map(source, (value) => value + 1)
-const sink = sinkForEach((value: Int) => Consumer.accept(value))
-export const main = (): void with Source.next | Consumer.accept => runStream(mapped, sink)
+const sink = sinkForEach((value: Int) ~> Consumer.accept(value))
+export const main = (): void with Source.next | Consumer.accept ~> runStream(mapped, sink)
 type Int = int
 `,
   },
@@ -649,8 +649,8 @@ type Int = int
     "m.eff": `
 error Stop = {}
 service S { step(n: Int): Int fails Stop }
-export const f = (): Int[] fails Stop with S.step =>
-  map([1, 2], (n) => S.step(n), { concurrency: 2 })
+export const f = (): Int[] fails Stop with S.step ~>
+  map([1, 2], (n) ~> S.step(n), { concurrency: 2 })
 type Int = int
 `,
   },
@@ -659,7 +659,7 @@ type Int = int
     "m.eff": `
 error Stop = {}
 service Files { open(): { read: () ~> Text fails Stop, close: () ~> void } }
-export const load = (): Text fails Stop with Files.open =>
+export const load = (): Text fails Stop with Files.open ~>
   using (file = Files.open()) { file.read() } finally { file.close() }
 type Text = string
 `,
@@ -684,7 +684,7 @@ type Int = int
 error A = { a: string }
 error B = { b: int }
 service S { go(): Int fails A | B }
-export const f = (): Text with S.go =>
+export const f = (): Text with S.go ~>
   try { S.go() + 1
  "x" } catch { A(e) => e.a, B(e) => "b" }
 export const h = (e: A | B): Text => match e { A(x) => x.a, B(y) => "b" }
@@ -717,9 +717,9 @@ service S {
   one(n: Int): Int
 }
 const inc = (n: Int): Int => n + 1
-export const f = (): Int[] fails E with S.all => S.all() |> map(inc)
-export const g = (n: Int): Int with S.one => n |> S.one |> inc
-export const k = (): Int fails F => F({ x: 1 }) |> fail
+export const f = (): Int[] fails E with S.all ~> S.all() |> map(inc)
+export const g = (n: Int): Int with S.one ~> n |> S.one |> inc
+export const k = (): Int fails F ~> F({ x: 1 }) |> fail
 type Int = int
 `,
   },
@@ -748,9 +748,9 @@ Deno.test("a stage with an effectful left value validates locally", () => {
       "  n(): Int",
       "}",
       "const plus = (x: Int, y: Int): Int => x + y",
-      "export const f = (): Int with S.mk => S.mk() |> run",
-      "export const g = (): Int with S.mk => run(S.mk())",
-      "export const h = (): Int with S.mk | S.n => S.mk() |> run |> plus(S.n())",
+      "export const f = (): Int with S.mk ~> S.mk() |> run",
+      "export const g = (): Int with S.mk ~> run(S.mk())",
+      "export const h = (): Int with S.mk | S.n ~> S.mk() |> run |> plus(S.n())",
       "type Int = int",
       "",
     ].join("\n"),
@@ -775,7 +775,7 @@ error Stop = {}
 service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
-export const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
+export const run = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })
 type Int = int
 `);
   assertEquals(validateModule(ir, sources), []);
@@ -789,7 +789,7 @@ type Int = int
 Deno.test("fork-scoped validation checks the reserved scope requirement", () => {
   const { ir, sources } = lowerText(`
 const job = defer(forkScoped(1))
-export const main = (): void => scoped(job)
+export const main = (): void ~> scoped(job)
 `);
   assertEquals(validateModule(ir, sources), []);
   const missing = copy(ir);
@@ -824,8 +824,8 @@ export service Files {
 `,
     "main.eff": `
 import { Handle, Text, Files } from "host:files"
-const readBorrowed = (borrow handle: Handle): Text with Files.read => Files.read(handle)
-export const load = (): Text with Files.open | Files.read | Files.close =>
+const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
+export const load = (): Text with Files.open | Files.read | Files.close ~>
   using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
 `,
   };
@@ -857,7 +857,7 @@ Deno.test("array and contextual tuple literals validate with ordered element eff
       'export const pair = (): [Int, Text] => [1, "a"]',
       "export const blank = (): Int[] => []",
       "export const nested = (): Int[][] => [[1, 2], [3]]",
-      "export const loaded = (): Int[] with S.read => [S.read(), 2]",
+      "export const loaded = (): Int[] with S.read ~> [S.read(), 2]",
       "type Int = int",
       "type Text = string",
       "",
@@ -886,9 +886,9 @@ Deno.test("traverse validates callback effects in direct and pipeline calls", ()
       "  all(): Int[]",
       "  step(n: Int): Int",
       "}",
-      "export const direct = (xs: Int[]): Int[] with S.step => map(xs, (n) => S.step(n))",
-      "export const piped = (xs: Int[]): Int[] with S.step => xs |> map((n) => S.step(n))",
-      "export const loaded = (): Int[] with S.all | S.step => S.all() |> map((n) => S.step(n))",
+      "export const direct = (xs: Int[]): Int[] with S.step ~> map(xs, (n) ~> S.step(n))",
+      "export const piped = (xs: Int[]): Int[] with S.step ~> xs |> map((n) ~> S.step(n))",
+      "export const loaded = (): Int[] with S.all | S.step ~> S.all() |> map((n) ~> S.step(n))",
       "export const pure = (xs: Int[]): Int[] => map(xs, (n) => n + 1)",
       "type Int = int",
       "",
@@ -919,7 +919,7 @@ Deno.test("a provider with acquisition failures validates with zero diagnostics"
     "db.eff":
       "export error Down = { why: string }\nexport service Db { q(): Int fails Down }\nexport type Int = int\n",
     "m.eff":
-      'import { Db, Down, Int } from "./db.eff"\nimport { DbLive } from "host:providers"\nexport const g = (): Int fails Down => provide(DbLive, Db.q())\nexport const h = (): Int fails Down => DbLive |> provide(Db.q())\n',
+      'import { Db, Down, Int } from "./db.eff"\nimport { DbLive } from "host:providers"\nexport const g = (): Int fails Down ~> provide(DbLive, Db.q())\nexport const h = (): Int fails Down ~> DbLive |> provide(Db.q())\n',
   }, ["db.eff", "m.eff"]);
   assertEquals(lowered.modules.size, 3);
   for (const [name, ir] of lowered.modules) {
@@ -942,7 +942,7 @@ Deno.test("a provider from a host module carries the service it provides", () =>
       'import { S } from "../s.eff"\nexport provider L provides S\n',
     "s.eff": "export service S { f(): Int }\ntype Int = int\n",
     "m.eff":
-      'import { L } from "host:p"\nexport const g = (): Int => provide(L, 1)\ntype Int = int\n',
+      'import { L } from "host:p"\nexport const g = (): Int ~> provide(L, 1)\ntype Int = int\n',
   }, ["s.eff", "m.eff"]);
   const m = lowered.modules.get("m");
   assert(m !== undefined);
@@ -1449,7 +1449,7 @@ Deno.test("contracts: provide removes the supplied capabilities", () => {
 
 Deno.test("contracts: an inferred function records exactly its body sets", () => {
   const { ir, sources } = lowerText(
-    "service S { go(): Int }\nconst inc = (x: Int) => x + S.go()\nexport const f = (x: Int): Int with S.go => inc(x)\ntype Int = int",
+    "service S { go(): Int }\nconst inc = (x: Int) ~> x + S.go()\nexport const f = (x: Int): Int with S.go ~> inc(x)\ntype Int = int",
   );
   assertEquals(codesOf(ir, sources), []);
   const copyIr = copy(ir);
@@ -1465,7 +1465,7 @@ Deno.test("contracts: an inferred function records exactly its body sets", () =>
 
 Deno.test("contracts: an inferred set is exact and a written set is an upper bound", () => {
   const { ir, sources } = lowerText(
-    "service S { go(): Int }\nservice T { go(): Int }\nconst open = (x: Int): Int => x + S.go()\nconst half = (x: Int): Int with S.go => x + S.go()\nexport const f = (x: Int): Int with S.go => open(x)\ntype Int = int",
+    "service S { go(): Int }\nservice T { go(): Int }\nconst open = (x: Int): Int ~> x + S.go()\nconst half = (x: Int): Int with S.go ~> x + S.go()\nexport const f = (x: Int): Int with S.go ~> open(x)\ntype Int = int",
   );
   assertEquals(codesOf(ir, sources), []);
   const requirementsOf = (name: string) =>
@@ -2291,8 +2291,8 @@ const integer: Schema<Int> = schema()
 export const shifted: Schema<Int, Int, Read.next, Write.previous> = schemaTransform(
   integer,
   integer,
-  (value: Int): Option<Int> with Read.next => Read.next(value),
-  (value: Int): Option<Int> with Write.previous => Write.previous(value)
+  (value: Int): Option<Int> with Read.next ~> Read.next(value),
+  (value: Int): Option<Int> with Write.previous ~> Write.previous(value)
 )
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
@@ -2347,7 +2347,7 @@ Deno.test("show prints a Schema make input after the requirement sets", () => {
 Deno.test("IR v4 scoped callbacks validate runtime shape, parameter arity and types", () => {
   const { ir, sources } = lowerText(`type Int = int
 service Jobs { open(): { read: () ~> Int, close: () ~> void } }
-const run = (): Int with Jobs.open => using (job = Jobs.open()) { job.read() } finally { job.close() }
+const run = (): Int with Jobs.open ~> using (job = Jobs.open()) { job.read() } finally { job.close() }
 `);
   const index = decl(ir, "run");
   for (
@@ -2372,7 +2372,7 @@ const run = (): Int with Jobs.open => using (job = Jobs.open()) { job.read() } f
 Deno.test("the validator widens a literal boolean Ref seed to boolean", () => {
   assertEquals(
     forgedModule(
-      `const update = (): void => {
+      `const update = (): void ~> {
   const ref = makeRef(false)
   setRef(ref, true)
 }
@@ -2471,7 +2471,7 @@ export service Files {
 `,
       "main.eff": `
 import { Files, Text } from "host:h"
-export const run = (): Text with Files.open | Files.read | Files.close => using (h = Files.open()) { Files.read(h) } finally { Files.close(h) }
+export const run = (): Text with Files.open | Files.read | Files.close ~> using (h = Files.open()) { Files.read(h) } finally { Files.close(h) }
 `,
     },
     ["main.eff"],
@@ -2493,7 +2493,7 @@ export service Files {
 `,
         "main.eff": `
 import { Files, Handle } from "host:h"
-export const use = (borrow h: Handle): void with Files.read => Files.read(h)
+export const use = (borrow h: Handle): void with Files.read ~> Files.read(h)
 `,
       },
       ["main.eff"],
@@ -2612,10 +2612,10 @@ type OptBox = { mode: "a" | "b" | null }
 type Tag = "a"
 type Mode = "a" | "b"
 
-export const refInlineUnion = (b: Box): Ref<Text> => makeRef(b.mode)
-export const refNullableUnion = (b: OptBox): Ref<OptText> => makeRef(b.mode)
-export const refIdentityLit = (t: Tag): Ref<Tag> => makeRef(t)
-export const refAliasUnion = (m: Mode): Ref<Mode> => makeRef(m)
+export const refInlineUnion = (b: Box): Ref<Text> ~> makeRef(b.mode)
+export const refNullableUnion = (b: OptBox): Ref<OptText> ~> makeRef(b.mode)
+export const refIdentityLit = (t: Tag): Ref<Tag> ~> makeRef(t)
+export const refAliasUnion = (m: Mode): Ref<Mode> ~> makeRef(m)
 
 export const unfoldInlineUnion = (b: Box): Stream<Text> =>
   unfold(b.mode, (s): Option<[Text, Text]> =>
@@ -2711,14 +2711,14 @@ service Clock {
 type EffFn = () ~> Int with Clock.tick
 
 const pureFn = (): Int => 1
-const effFn = (): Int with Clock.tick => Clock.tick(0)
+const effFn = (): Int with Clock.tick ~> Clock.tick(0)
 const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
 
 export const foldUnann = (): EffFn =>
   fold([effFn], effFn, (acc, _) => pureFn)
 
-export const foldEffUnann = (): EffFn with Clock.tick =>
-  fold([effFn], effFn, (acc, _) => { Clock.tick(1); pureFn })
+export const foldEffUnann = (): EffFn with Clock.tick ~>
+  fold([effFn], effFn, (acc, _) ~> { Clock.tick(1); pureFn })
 
 export const foldNamed = (): EffFn =>
   fold([effFn], effFn, stepFn)
@@ -2770,8 +2770,8 @@ Deno.test("replayability validator checks method declaration metadata and retry/
 error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, a: Int): Option<Duration> => None)
-export const runTimes = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { times: 2 })
-export const runSched = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
+export const runTimes = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { times: 2 })
+export const runSched = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })
 `;
   const lowered = loweredModule(safeSource);
   assertEquals(validateModule(lowered, new Map([["m.eff", safeSource]])), []);
@@ -2809,9 +2809,9 @@ export const runSched = (): Int fails Stop with Jobs.next => retry(Jobs.next(), 
 
   // Forged retry & retry-with-schedule referencing unscoped Scope.
   const unscopedSource = `type Int = int
-export const runTimes = (): void => retry(log("x"), { times: 2 })
+export const runTimes = (): void ~> retry(log("x"), { times: 2 })
 const policy: RetrySchedule<TimeoutError> = retrySchedule((e: TimeoutError, a: Int): Option<Duration> => None)
-export const runSched = (): Int fails TimeoutError => timeout(retry({ log("x"); 1 }, { schedule: policy }), 5ms)
+export const runSched = (): Int fails TimeoutError ~> timeout(retry({ log("x"); 1 }, { schedule: policy }), 5ms)
 `;
   const unscopedIr = cloneValidateIr(loweredModule(unscopedSource));
   for (const name of ["runTimes", "runSched"]) {

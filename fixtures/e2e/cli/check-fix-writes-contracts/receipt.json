@@ -1,6 +1,6 @@
 {
   "inputs": {
-    "a.eff": "sha256:d5485fd17284c159ac62b51dbda04adfa5ec7568b9b3c9309825552f5a325024",
+    "a.eff": "sha256:423ae4971e88793e72693740ae6376ff5f19a8097384601ccb51e87babdbed23",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
   },
   "scenario": "cli/check-fix-writes-contracts",
@@ -13,7 +13,7 @@
       ],
       "exit": 0,
       "files": {
-        "a.eff": "sha256:dbf9d1c4f9c40193cbdb69811d36eae78315536a825f28a8831a0205854d8d7e"
+        "a.eff": "sha256:1f3c58d85b9aaa4f44914668f7e6ce01775e38f9b49f2f2d39d7c35cf59c3528"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, fixed 1 function in 1 file\n",

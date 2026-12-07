@@ -6,8 +6,8 @@ import { assertEquals } from "@std/assert";
 import { compileAndRun } from "./target_helpers.ts";
 
 const SOURCE = `type Flag = boolean
-export const stamp = (): Instant => now()
-export const since = (start: Instant): Duration => now() - start
+export const stamp = (): Instant ~> now()
+export const since = (start: Instant): Duration ~> now() - start
 export const later = (a: Instant, d: Duration): Instant => a + d
 export const earlier = (a: Instant, d: Duration): Instant => a - d
 export const gap = (a: Instant, b: Instant): Duration => a - b

@@ -151,13 +151,13 @@ const DEFECT_ARM =
 const DEFECT: Template = {
   id: "defect",
   source: {
-    param: `${PRELUDE}export const f = (N: Text): Text =>\n  ${
+    param: `${PRELUDE}export const f = (N: Text): Text ~>\n  ${
       DEFECT_ARM.replace("V", "N")
     }\n`,
-    local: `${PRELUDE}export const f = (): Text => {\n  const N = "x"\n  ${
+    local: `${PRELUDE}export const f = (): Text ~> {\n  const N = "x"\n  ${
       DEFECT_ARM.replace("V", "N")
     }\n}\n`,
-    module: `${PRELUDE}const N: Text = "x"\nexport const f = (): Text =>\n  ${
+    module: `${PRELUDE}const N: Text = "x"\nexport const f = (): Text ~>\n  ${
       DEFECT_ARM.replace("V", "N")
     }\n`,
   },
@@ -208,11 +208,11 @@ const EFFECTFUL: Template = {
   id: "effectful",
   source: {
     param:
-      `${PRELUDE}${SERVICE}export const f = (N: Int): Int fails Oops with Env.get => Env.get(N)\n`,
+      `${PRELUDE}${SERVICE}export const f = (N: Int): Int fails Oops with Env.get ~> Env.get(N)\n`,
     local:
-      `${PRELUDE}${SERVICE}export const f = (): Int fails Oops with Env.get => {\n  const N = 1\n  Env.get(N)\n}\n`,
+      `${PRELUDE}${SERVICE}export const f = (): Int fails Oops with Env.get ~> {\n  const N = 1\n  Env.get(N)\n}\n`,
     module:
-      `${PRELUDE}${SERVICE}const N: Int = 1\nexport const f = (): Int fails Oops with Env.get => Env.get(N)\n`,
+      `${PRELUDE}${SERVICE}const N: Int = 1\nexport const f = (): Int fails Oops with Env.get ~> Env.get(N)\n`,
   },
 };
 
@@ -223,13 +223,13 @@ const SCHEMA: Template = {
   id: "schema",
   source: {
     type:
-      `${PRELUDE}export type N = { id: Text, nick?: Text }\nconst userSchema: Schema<N> = schema()\nexport const f = (src: unknown): N fails SchemaError =>\n  schemaDecode(userSchema, src)\n`,
+      `${PRELUDE}export type N = { id: Text, nick?: Text }\nconst userSchema: Schema<N> = schema()\nexport const f = (src: unknown): N fails SchemaError ~>\n  schemaDecode(userSchema, src)\n`,
     param:
-      `${PRELUDE}${USER}export const f = (N: unknown): User fails SchemaError =>\n  schemaDecode(userSchema, N)\n`,
+      `${PRELUDE}${USER}export const f = (N: unknown): User fails SchemaError ~>\n  schemaDecode(userSchema, N)\n`,
     local:
-      `${PRELUDE}${USER}export const f = (src: unknown): User fails SchemaError => {\n  const N = src\n  schemaDecode(userSchema, N)\n}\n`,
+      `${PRELUDE}${USER}export const f = (src: unknown): User fails SchemaError ~> {\n  const N = src\n  schemaDecode(userSchema, N)\n}\n`,
     module:
-      `${PRELUDE}${USER}const N: Text = "x"\nexport const f = (): User fails SchemaError =>\n  schemaDecode(userSchema, N)\n`,
+      `${PRELUDE}${USER}const N: Text = "x"\nexport const f = (): User fails SchemaError ~>\n  schemaDecode(userSchema, N)\n`,
   },
 };
 

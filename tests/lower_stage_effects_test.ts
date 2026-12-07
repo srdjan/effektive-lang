@@ -50,8 +50,8 @@ Deno.test("a retrySchedule stage keeps only its own sets", () => {
   const { stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
-const makeStep = () => { Cfg.limit(); ((e: Stop, attempt: Int): Option<Duration> => None) }
-const probe = () => makeStep() |> retrySchedule
+const makeStep = () ~> { Cfg.limit(); ((e: Stop, attempt: Int): Option<Duration> => None) }
+const probe = () ~> makeStep() |> retrySchedule
 `);
   assertEquals(stage.kind, "retry-schedule");
   assertEquals(stage.execution, "pure");
@@ -60,7 +60,7 @@ const probe = () => makeStep() |> retrySchedule
 
 Deno.test("direct-only effect builtins reject pipeline stages", () => {
   const text =
-    `type Int = int\nconst probe = () => 1 |> retry({ times: 2 }) |> defer\n`;
+    `type Int = int\nconst probe = () ~> 1 |> retry({ times: 2 }) |> defer\n`;
   const checked = checkModule(text);
   assertEquals(
     checked.diagnostics.map((d) => `${d.code} ${d.message}`),
@@ -76,8 +76,8 @@ Deno.test("a run stage adds the invocation of the Effect value", () => {
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(): Int fails Stop }
-const makeEffect = () => { Cfg.limit(); defer(Jobs.next()) }
-const probe = () => makeEffect() |> run
+const makeEffect = () ~> { Cfg.limit(); defer(Jobs.next()) }
+const probe = () ~> makeEffect() |> run
 `);
   assertEquals(stage.kind, "run");
   assertEquals(stage.execution, "effect");
@@ -93,8 +93,8 @@ error Stop = {}
 service Cfg { limit(): Int }
 service Src { next(): Int fails Stop }
 service First { one(): Int }
-const makeLayer = (): Layer<First, Stop, Src.next> with Cfg.limit => { Cfg.limit(); layer(First, { const v = Src.next(); { one: () => v } }) }
-const probe = () => makeLayer() |> provide(First.one())
+const makeLayer = (): Layer<First, Stop, Src.next> with Cfg.limit ~> { Cfg.limit(); layer(First, { const v = Src.next(); { one: () => v } }) }
+const probe = () ~> makeLayer() |> provide(First.one())
 `);
   assertEquals(stage.kind, "provide");
   assertEquals(stage.execution, "effect");
@@ -124,9 +124,9 @@ Deno.test("a call stage adds the invocation of the function value", () => {
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(): Int fails Stop }
-const makeValue = (): Int with Cfg.limit => Cfg.limit()
-const step = (n: Int): Int fails Stop with Jobs.next => Jobs.next()
-const probe = () => makeValue() |> step
+const makeValue = (): Int with Cfg.limit ~> Cfg.limit()
+const step = (n: Int): Int fails Stop with Jobs.next ~> Jobs.next()
+const probe = () ~> makeValue() |> step
 `);
   assertEquals(stage.kind, "call");
   assertEquals(stage.execution, "effect");
@@ -141,8 +141,8 @@ Deno.test("a perform stage adds the method capability", () => {
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(n: Int): Int fails Stop }
-const makeValue = (): Int with Cfg.limit => Cfg.limit()
-const probe = () => makeValue() |> Jobs.next
+const makeValue = (): Int with Cfg.limit ~> Cfg.limit()
+const probe = () ~> makeValue() |> Jobs.next
 `);
   assertEquals(stage.kind, "perform");
   assertEquals(stage.execution, "effect");
@@ -156,8 +156,8 @@ Deno.test("a fail stage adds the failure of the error value", () => {
   const { stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
-const makeError = (): Stop with Cfg.limit => { Cfg.limit(); Stop({}) }
-const probe = () => makeError() |> fail
+const makeError = (): Stop with Cfg.limit ~> { Cfg.limit(); Stop({}) }
+const probe = () ~> makeError() |> fail
 `);
   assertEquals(stage.kind, "fail");
   assertEquals(stage.effects, { failures: ["error:m#Stop"], requirements: [] });
@@ -168,7 +168,7 @@ const probe = () => makeError() |> fail
 const SCOPED_PROBE = `type Bool = boolean
 service Child { alive(): Bool }
 service Cfg { limit(): Bool }
-const makeJob = (): Effect<Bool, never, Child.alive> with Cfg.limit => {
+const makeJob = (): Effect<Bool, never, Child.alive> with Cfg.limit ~> {
   Cfg.limit()
   defer(Child.alive())
 }
@@ -176,7 +176,7 @@ const makeJob = (): Effect<Bool, never, Child.alive> with Cfg.limit => {
 
 Deno.test("a scoped stage adds the Effect value sets and excludes the left value", () => {
   const { body, stage } = lowerProbe(
-    `${SCOPED_PROBE}const probe = () => makeJob() |> scoped\n`,
+    `${SCOPED_PROBE}const probe = () ~> makeJob() |> scoped\n`,
   );
   assertEquals(stage.kind, "scoped");
   assertEquals(stage.execution, "effect");
@@ -192,7 +192,7 @@ Deno.test("a scoped stage adds the Effect value sets and excludes the left value
 
 Deno.test("a forkScoped stage adds the Scope requirement and excludes the left value", () => {
   const { body, stage } = lowerProbe(
-    `${SCOPED_PROBE}const probe = () => makeJob() |> forkScoped\n`,
+    `${SCOPED_PROBE}const probe = () ~> makeJob() |> forkScoped\n`,
   );
   assertEquals(stage.kind, "fork-scoped");
   assertEquals(stage.execution, "effect");

@@ -202,6 +202,13 @@ export const DIAGNOSTIC_CODES = {
   "execution-mode/005": {
     description: "A pure function type declares a failure or requirement row.",
   },
+  "execution-mode/006": {
+    description:
+      "An arrow expression is written `=>`, and its body has effect mode.",
+  },
+  "execution-mode/007": {
+    description: "An arrow expression is written `~>`, and its body is pure.",
+  },
   "pattern/001": {
     description:
       "A match does not cover every value of its subject. Unbounded primitives and nullable unions need a final wildcard or binding arm.",

@@ -30,9 +30,9 @@ function actionsAt(
 }
 
 const FAILS_ONLY = PRELUDE +
-  "export const f = (): Int fails Other => fail(Stop({}))\n";
+  "export const f = (): Int fails Other ~> fail(Stop({}))\n";
 const FAILS_FIXED = PRELUDE +
-  "export const f = (): Int fails Other | Stop => fail(Stop({}))\n";
+  "export const f = (): Int fails Other | Stop ~> fail(Stop({}))\n";
 
 Deno.test("contract actions: a path without a module has none", () => {
   assertEquals(actionsAt(FAILS_ONLY, 0, 0, false, "gone.eff"), []);
@@ -55,12 +55,12 @@ Deno.test("contract actions: the range may touch the first and last offset of th
 
 Deno.test("contract actions: a function without a written result has none", () => {
   assertEquals(
-    actionsAt(PRELUDE + "export const f = () => fail(Stop({}))\n", 0, 500),
+    actionsAt(PRELUDE + "export const f = () ~> fail(Stop({}))\n", 0, 500),
     [],
   );
   assertEquals(
     actionsAt(
-      PRELUDE + "export const f: () ~> Int = () => fail(Stop({}))\n",
+      PRELUDE + "export const f: () ~> Int = () ~> fail(Stop({}))\n",
       0,
       500,
     ),
@@ -68,7 +68,7 @@ Deno.test("contract actions: a function without a written result has none", () =
   );
   assertEquals(
     actionsAt(
-      PRELUDE + "export const f: () ~> Int = (): Int => fail(Stop({}))\n",
+      PRELUDE + "export const f: () ~> Int = (): Int ~> fail(Stop({}))\n",
       0,
       500,
     ),
@@ -79,23 +79,23 @@ Deno.test("contract actions: a function without a written result has none", () =
 Deno.test("contract actions: the title names the kinds of the missing entries", () => {
   assertEquals(
     actionsAt(
-      PRELUDE + "export const f = (): Int => Clock.now()\n",
+      PRELUDE + "export const f = (): Int ~> Clock.now()\n",
       0,
       500,
     ),
     [[
       "Add missing with entries",
-      PRELUDE + "export const f = (): Int with Clock => Clock.now()\n",
+      PRELUDE + "export const f = (): Int with Clock ~> Clock.now()\n",
     ]],
   );
   const both = "type Int = int\nerror Stop = {}\nerror Other = {}\n" +
     "service Clock { now(): Int fails Stop }\n" +
-    "export const f = (): Int fails Other => Clock.now()\n";
+    "export const f = (): Int fails Other ~> Clock.now()\n";
   assertEquals(actionsAt(both, 0, 500), [[
     "Add missing fails and with entries",
     "type Int = int\nerror Stop = {}\nerror Other = {}\n" +
     "service Clock { now(): Int fails Stop }\n" +
-    "export const f = (): Int fails Other | Stop with Clock => Clock.now()\n",
+    "export const f = (): Int fails Other | Stop with Clock ~> Clock.now()\n",
   ]]);
   assertEquals(actionsAt(FAILS_ONLY, 0, 500), [[
     "Add missing fails entries",
@@ -107,7 +107,7 @@ Deno.test("contract actions: a body error that ends the function blocks the acti
   assertEquals(
     actionsAt(
       PRELUDE +
-        'export const f = (): Int fails Other => fail(Stop({})) + "s"\n',
+        'export const f = (): Int fails Other ~> fail(Stop({})) + "s"\n',
       0,
       500,
     ),
@@ -119,7 +119,7 @@ Deno.test("contract actions: an unknown name in the body blocks the action", () 
   assertEquals(
     actionsAt(
       PRELUDE +
-        "export const f = (): Int fails Other => if (missing) { fail(Stop({})) } else { fail(Other({})) }\n",
+        "export const f = (): Int fails Other ~> if (missing) { fail(Stop({})) } else { fail(Other({})) }\n",
       0,
       500,
     ),
@@ -139,13 +139,13 @@ Deno.test("contract actions: a broken declaration has none", () => {
 });
 
 Deno.test("contract actions: an action that breaks a closed caller needs allowCallerGaps", () => {
-  const text = FAILS_ONLY + "export const g = (): Int fails Other => f()\n";
+  const text = FAILS_ONLY + "export const g = (): Int fails Other ~> f()\n";
   assertEquals(actionsAt(text, text.indexOf("export const f")), []);
   assertEquals(
     actionsAt(text, text.indexOf("export const f"), undefined, true),
     [[
       "Add missing fails entries",
-      FAILS_FIXED + "export const g = (): Int fails Other => f()\n",
+      FAILS_FIXED + "export const g = (): Int fails Other ~> f()\n",
     ]],
   );
 });
@@ -183,7 +183,7 @@ function codesAfterFailsAction(text: string, start: number): string[] {
 }
 
 const TWO_FAILURES = PRELUDE +
-  "export const f = (n: Int): Int => if (n > 0) { fail(Stop({})) } else { fail(Other({})) }\n";
+  "export const f = (n: Int): Int ~> if (n > 0) { fail(Stop({})) } else { fail(Other({})) }\n";
 
 Deno.test("fails clause: W0 the users example gets its inferred failures", () => {
   const users = Deno.readTextFileSync("fixtures/examples/users.eff");
@@ -229,35 +229,35 @@ Deno.test("fails clause: W1 the names come in the order of the failure set", () 
   assertEquals(failsActionsAt({ "m.eff": TWO_FAILURES }, PRELUDE.length), [[
     "Write fails Other | Stop",
     PRELUDE +
-    "export const f = (n: Int): Int fails Other | Stop => if (n > 0) { fail(Stop({})) } else { fail(Other({})) }\n",
+    "export const f = (n: Int): Int fails Other | Stop ~> if (n > 0) { fail(Stop({})) } else { fail(Other({})) }\n",
   ]]);
 });
 
 Deno.test("fails clause: W2 the clause goes before a written with clause", () => {
   const text = PRELUDE +
-    "export const f = (): Int with Clock.now => fail(Stop({}))\n";
+    "export const f = (): Int with Clock.now ~> fail(Stop({}))\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), [[
     "Write fails Stop",
     PRELUDE +
-    "export const f = (): Int fails Stop with Clock.now => fail(Stop({}))\n",
+    "export const f = (): Int fails Stop with Clock.now ~> fail(Stop({}))\n",
   ]]);
 });
 
 Deno.test("fails clause: W3 a split header gets the clause at the end of the result", () => {
   const text = PRELUDE +
-    "export const f = (): Int\n  with Clock.now => fail(Stop({}))\n";
+    "export const f = (): Int\n  with Clock.now ~> fail(Stop({}))\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), [[
     "Write fails Stop",
     PRELUDE +
-    "export const f = (): Int fails Stop\n  with Clock.now => fail(Stop({}))\n",
+    "export const f = (): Int fails Stop\n  with Clock.now ~> fail(Stop({}))\n",
   ]]);
 });
 
 Deno.test("fails clause: W4 a checked input writes SchemaError", () => {
-  const text = PRELUDE + "export const c = (n): Int => n + 1\n";
+  const text = PRELUDE + "export const c = (n): Int ~> n + 1\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), [[
     "Write fails SchemaError",
-    PRELUDE + "export const c = (n): Int fails SchemaError => n + 1\n",
+    PRELUDE + "export const c = (n): Int fails SchemaError ~> n + 1\n",
   ]]);
   assertEquals(codesAfterFailsAction(text, PRELUDE.length), []);
 });
@@ -277,19 +277,19 @@ Deno.test("fails clause: W5 an empty set writes never", () => {
 
 Deno.test("fails clause: W6 a try that handles every failure writes never", () => {
   const text = PRELUDE +
-    "export const t = (): Int => try { fail(Stop({})) } catch { Stop(error) => 1 }\n";
+    "export const t = (): Int ~> try { fail(Stop({})) } catch { Stop(error) => 1 }\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), [[
     "Write fails never",
     PRELUDE +
-    "export const t = (): Int fails never => try { fail(Stop({})) } catch { Stop(error) => 1 }\n",
+    "export const t = (): Int fails never ~> try { fail(Stop({})) } catch { Stop(error) => 1 }\n",
   ]]);
 });
 
 Deno.test("fails clause: W7 an error that the module cannot see gives no action", () => {
   const lib = "export type Int = int\nerror Hidden = {}\n" +
-    "export const boom = (): Int fails Hidden => fail(Hidden({}))\n";
+    "export const boom = (): Int fails Hidden ~> fail(Hidden({}))\n";
   const text = 'import { Int, boom } from "./lib.eff"\n' +
-    "export const f = (): Int => boom()\n";
+    "export const f = (): Int ~> boom()\n";
   assertEquals(
     failsActionsAt({ "lib.eff": lib, "m.eff": text }, text.indexOf("f =")),
     [],
@@ -298,7 +298,7 @@ Deno.test("fails clause: W7 an error that the module cannot see gives no action"
 
 Deno.test("fails clause: W8 a written fails clause gives no action", () => {
   const text = PRELUDE +
-    "export const f = (): Int fails Stop => fail(Stop({}))\n";
+    "export const f = (): Int fails Stop ~> fail(Stop({}))\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), []);
 });
 
@@ -324,7 +324,7 @@ Deno.test("fails clause: W10 a function with a body error gives no action", () =
 
 Deno.test("fails clause: W11 only the header holds the cursor", () => {
   const header = TWO_FAILURES.indexOf("(n: Int)");
-  const afterArrow = TWO_FAILURES.indexOf("=>") + 2;
+  const afterArrow = TWO_FAILURES.indexOf("~>") + 2;
   const body = TWO_FAILURES.indexOf("if (");
   const fixed = "Write fails Other | Stop";
   assertEquals(
@@ -343,49 +343,49 @@ Deno.test("fails clause: W11 only the header holds the cursor", () => {
 });
 
 Deno.test("fails clause: W12 a cursor in the first of two headers gives the action of the first", () => {
-  const text = PRELUDE + "export const a = (): Int => fail(Stop({}))\n" +
-    "export const b = (): Int => fail(Other({}))\n";
+  const text = PRELUDE + "export const a = (): Int ~> fail(Stop({}))\n" +
+    "export const b = (): Int ~> fail(Other({}))\n";
   assertEquals(
     failsActionsAt({ "m.eff": text }, PRELUDE.length),
     [[
       "Write fails Stop",
-      PRELUDE + "export const a = (): Int fails Stop => fail(Stop({}))\n" +
-      "export const b = (): Int => fail(Other({}))\n",
+      PRELUDE + "export const a = (): Int fails Stop ~> fail(Stop({}))\n" +
+      "export const b = (): Int ~> fail(Other({}))\n",
     ]],
   );
 });
 
 Deno.test("fails clause: W13 a binding type gives no action", () => {
-  const text = PRELUDE + "export const b: (n: Int) ~> Int = (n) => n\n";
+  const text = PRELUDE + "export const b: (n: Int) ~> Int = (n) ~> n\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), []);
 });
 
 Deno.test("fails clause: W14 a written never extends by replacement", () => {
   const text = PRELUDE +
-    "export const p = (n: Int): Int fails never => fail(Stop({}))\n";
+    "export const p = (n: Int): Int fails never ~> fail(Stop({}))\n";
   assertEquals(actionsAt(text, PRELUDE.length), [[
     "Add missing fails entries",
-    PRELUDE + "export const p = (n: Int): Int fails Stop => fail(Stop({}))\n",
+    PRELUDE + "export const p = (n: Int): Int fails Stop ~> fail(Stop({}))\n",
   ]]);
 });
 
 Deno.test("fails clause: W15 a recursive function gets its clause", () => {
   const text = PRELUDE +
-    "export const r = (n: Int): Int => if (n > 0) { r(n - 1) } else { fail(Stop({})) }\n";
+    "export const r = (n: Int): Int ~> if (n > 0) { r(n - 1) } else { fail(Stop({})) }\n";
   assertEquals(failsActionsAt({ "m.eff": text }, PRELUDE.length), [[
     "Write fails Stop",
     PRELUDE +
-    "export const r = (n: Int): Int fails Stop => if (n > 0) { r(n - 1) } else { fail(Stop({})) }\n",
+    "export const r = (n: Int): Int fails Stop ~> if (n > 0) { r(n - 1) } else { fail(Stop({})) }\n",
   ]]);
   assertEquals(codesAfterFailsAction(text, PRELUDE.length), []);
 });
 
 Deno.test("fails clause: W16 a written with never extends by replacement", () => {
   const text = PRELUDE +
-    "export const g = (): Int with never => Clock.now()\n";
+    "export const g = (): Int with never ~> Clock.now()\n";
   assertEquals(actionsAt(text, PRELUDE.length), [[
     "Add missing with entries",
-    PRELUDE + "export const g = (): Int with Clock => Clock.now()\n",
+    PRELUDE + "export const g = (): Int with Clock ~> Clock.now()\n",
   ]]);
 });
 
@@ -414,7 +414,7 @@ Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace prece
     "type Count = int\nerror Failed = {}\nerror Other = {}\nservice Clock { now(): Count fails Failed }\n";
 
   // Missing `with` clause directly before `=>`.
-  const noSpaceWith = `${header}export const read = (): Count=> Clock.now()\n`;
+  const noSpaceWith = `${header}export const read = (): Count~> Clock.now()\n`;
   const rev1 = Program("").update({
     set: { "effektive.json": "{}", "m.eff": noSpaceWith },
   });
@@ -429,12 +429,12 @@ Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace prece
   assertEquals(actions1.length, 1);
   assertEquals(
     applySourceEdits(noSpaceWith, actions1[0].edits),
-    `${header}export const read = (): Count with Clock => Clock.now()\n`,
+    `${header}export const read = (): Count with Clock ~> Clock.now()\n`,
   );
 
   // Missing `with` clause directly after `fails Failed=>`.
   const noSpaceAfterFails =
-    `${header}export const read = (): Count fails Failed=> Clock.now()\n`;
+    `${header}export const read = (): Count fails Failed~> Clock.now()\n`;
   const rev2 = Program("").update({
     set: { "effektive.json": "{}", "m.eff": noSpaceAfterFails },
   });
@@ -449,12 +449,12 @@ Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace prece
   assertEquals(actions2.length, 1);
   assertEquals(
     applySourceEdits(noSpaceAfterFails, actions2[0].edits),
-    `${header}export const read = (): Count fails Failed with Clock => Clock.now()\n`,
+    `${header}export const read = (): Count fails Failed with Clock ~> Clock.now()\n`,
   );
 
   // Missing both `fails` entry and `with` clause at the same offset (`fails Other=>`).
   const noSpaceBoth =
-    `${header}export const read = (): Count fails Other=> Clock.now()\n`;
+    `${header}export const read = (): Count fails Other~> Clock.now()\n`;
   const rev3 = Program("").update({
     set: { "effektive.json": "{}", "m.eff": noSpaceBoth },
   });
@@ -469,7 +469,7 @@ Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace prece
   assertEquals(actions3.length, 1);
   assertEquals(
     applySourceEdits(noSpaceBoth, actions3[0].edits),
-    `${header}export const read = (): Count fails Other | Failed with Clock => Clock.now()\n`,
+    `${header}export const read = (): Count fails Other | Failed with Clock ~> Clock.now()\n`,
   );
 });
 
@@ -479,7 +479,7 @@ const WRITTEN_CONTRACTS = JSON.stringify({
 
 const STRICT_CORE = `export type Int = int
 export error Bad = { reason: string }
-export const f = (n: Int): Int => if (n < 0) { fail(Bad({ reason: "n" })) } else { n }
+export const f = (n: Int): Int ~> if (n < 0) { fail(Bad({ reason: "n" })) } else { n }
 `;
 
 Deno.test("fails clause: W21 a writtenContracts diagnostic keeps the action that it asks for", () => {
@@ -493,7 +493,7 @@ Deno.test("fails clause: W21 a writtenContracts diagnostic keeps the action that
       "Write fails Bad",
       `export type Int = int
 export error Bad = { reason: string }
-export const f = (n: Int): Int fails Bad => if (n < 0) { fail(Bad({ reason: "n" })) } else { n }
+export const f = (n: Int): Int fails Bad ~> if (n < 0) { fail(Bad({ reason: "n" })) } else { n }
 `,
     ]],
   );
@@ -518,7 +518,7 @@ export service Pool {
 
 const POOL_CORE = `imports Pool from "./ports.eff"
 import { Int } from "./ports.eff"
-export const f = (n: Int): Int fails never => Pool.query(n)
+export const f = (n: Int): Int fails never ~> Pool.query(n)
 `;
 
 Deno.test("with clause: W22 an export in a module with service headers gets its inferred with clause", () => {
@@ -529,7 +529,7 @@ Deno.test("with clause: W22 an export in a module with service headers gets its 
   };
   const written = `imports Pool from "./ports.eff"
 import { Int } from "./ports.eff"
-export const f = (n: Int): Int fails never with Pool => Pool.query(n)
+export const f = (n: Int): Int fails never with Pool ~> Pool.query(n)
 `;
   assertEquals(failsActionsAt(files, 79, "core.eff"), [[
     "Write with Pool",
@@ -554,8 +554,8 @@ Deno.test("with clause: W23 an export with neither clause gets the fails action,
       "core.eff",
     ),
     [
-      ["Write fails never", text.replace("Int =>", "Int fails never =>")],
-      ["Write with Pool", text.replace("Int =>", "Int with Pool =>")],
+      ["Write fails never", text.replace("Int ~>", "Int fails never ~>")],
+      ["Write with Pool", text.replace("Int ~>", "Int with Pool ~>")],
     ],
   );
 });
@@ -581,8 +581,8 @@ export const f = (n: Int): Int fails never => n
 Deno.test("with clause: W25 a local function in a module with service headers gets no with action", () => {
   const text = `imports Pool from "./ports.eff"
 import { Int } from "./ports.eff"
-const f = (n: Int): Int fails never => Pool.query(n)
-export const g = (n: Int): Int fails never with Pool => f(n)
+const f = (n: Int): Int fails never ~> Pool.query(n)
+export const g = (n: Int): Int fails never with Pool ~> f(n)
 `;
   assertEquals(
     failsActionsAt(

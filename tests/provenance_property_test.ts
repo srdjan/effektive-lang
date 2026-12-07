@@ -203,59 +203,59 @@ const CONSUMERS: readonly Consumer[] = [
     input: "pair.job",
   })),
   value("some-bound", "const o = Some($V)\n  Allowed.publishOption(o)"),
-  value("map", "const _ = map([$V], (j) => Allowed.publish(j))"),
-  value("map-pipe", "const _ = [$V] |> map((j) => Allowed.publish(j))"),
+  value("map", "const _ = map([$V], (j) ~> Allowed.publish(j))"),
+  value("map-pipe", "const _ = [$V] |> map((j) ~> Allowed.publish(j))"),
   value(
     "map-bound",
-    "const _ = map([$V], (j) => Allowed.publish(j), { concurrency: 1 })",
+    "const _ = map([$V], (j) ~> Allowed.publish(j), { concurrency: 1 })",
   ),
   value(
     "filter",
-    "const _ = filter([$V], (j) => { Allowed.publish(j); true })",
+    "const _ = filter([$V], (j) ~> { Allowed.publish(j); true })",
   ),
   value("sort", "const _ = sort([$V], (j) => { accept(j); 1 })"),
   value(
     "fold-element",
-    "const _ = fold([$V], 0, (acc, j) => { Allowed.publish(j); acc + 1 })",
+    "const _ = fold([$V], 0, (acc, j) ~> { Allowed.publish(j); acc + 1 })",
   ),
   value(
     "fold-seed",
-    "const _ = fold([1], $V, (acc, _x) => { Allowed.publish(acc); acc })",
+    "const _ = fold([1], $V, (acc, _x) ~> { Allowed.publish(acc); acc })",
   ),
   value(
     "ref",
-    "const r = makeRef($V)\n  updateRef(r, (j) => { Allowed.publish(j); j })",
+    "const r = makeRef($V)\n  updateRef(r, (j) ~> { Allowed.publish(j); j })",
   ),
   value("set-ref", "const r = makeRef(input)\n  setRef(r, $V)"),
   value(
     "repeat",
-    "const _ = repeat($V, { while: (j) => { Allowed.publish(j); false } })",
+    "const _ = repeat($V, { while: (j) ~> { Allowed.publish(j); false } })",
   ),
   {
     ...value(
       "unfold-seed",
-      `const _ = unfold($V, (state): Option<[Int, ${JOB}]> => { Allowed.publish(state); None })`,
+      `const _ = unfold($V, (state): Option<[Int, ${JOB}]> ~> { Allowed.publish(state); None })`,
     ),
     deferred: true,
   },
   {
     ...value(
       "fold-result",
-      "const _ = fold([1], input, (acc, _x) => { Allowed.publish(acc); $V })",
+      "const _ = fold([1], input, (acc, _x) ~> { Allowed.publish(acc); $V })",
     ),
     wraps: "none",
   },
   {
     ...value(
       "ref-result",
-      "const r = makeRef(input)\n  updateRef(r, (j) => { Allowed.publish(j); $V })",
+      "const r = makeRef(input)\n  updateRef(r, (j) ~> { Allowed.publish(j); $V })",
     ),
     wraps: "none",
   },
   {
     ...value(
       "unfold-result",
-      `const _ = unfold(input, (state): Option<[Int, ${JOB}]> => {
+      `const _ = unfold(input, (state): Option<[Int, ${JOB}]> ~> {
     Allowed.publish(state)
     if (cond) { Some([1, $V]) } else { None }
   })`,
@@ -264,28 +264,28 @@ const CONSUMERS: readonly Consumer[] = [
     wraps: "none",
   },
   {
-    ...stream("stream-map", "const _ = map($V, (j) => Allowed.publish(j))"),
+    ...stream("stream-map", "const _ = map($V, (j) ~> Allowed.publish(j))"),
     deferred: true,
   },
   stream("stream-map-local", "const _ = map($V, (j) => accept(j))"),
-  stream("stream-run", "runStream($V, sinkForEach((j) => Allowed.publish(j)))"),
+  stream("stream-run", "runStream($V, sinkForEach((j) ~> Allowed.publish(j)))"),
   {
     ...stream(
       "stream-transduce",
-      "const _ = transduceStream($V, sinkForEach((j) => Allowed.publish(j)))",
+      "const _ = transduceStream($V, sinkForEach((j) ~> Allowed.publish(j)))",
     ),
     deferred: true,
   },
   stream(
     "stream-buffer",
-    "runStream(bufferStream($V, { capacity: 2 }), sinkForEach((j) => Allowed.publish(j)))",
+    "runStream(bufferStream($V, { capacity: 2 }), sinkForEach((j) ~> Allowed.publish(j)))",
   ),
 ];
 
 /** A statement with no value to forward, under a layer that provides `Users`. */
 const PROVIDED: readonly string[] = [
   "const _ = provide(live, repeat(Users.read(), { until: (n) => n > 0 }))",
-  `const s = unfold(0, (n): Option<[Int, Int]> => if (n < 1) { Some([Users.read(), n + 1]) } else { None })
+  `const s = unfold(0, (n): Option<[Int, Int]> ~> if (n < 1) { Some([Users.read(), n + 1]) } else { None })
   provide(live, runStream(s, sinkForEach((_n) => {})))`,
 ];
 
@@ -328,6 +328,16 @@ interface ProvenanceCase {
   readonly source: string;
 }
 
+/** The consumers that only build a stream or sort, so their function is pure. */
+const PURE_CONSUMERS: ReadonlySet<string> = new Set([
+  "sort",
+  "unfold-seed",
+  "unfold-result",
+  "stream-map",
+  "stream-map-local",
+  "stream-transduce",
+]);
+
 const HEAD =
   `(input: ${JOB}, jobs: Stream<${JOB}>, xs: Stream<Int>, cond: Flag, pair: ${PAIR}): void`;
 
@@ -358,9 +368,9 @@ function provenanceCases(random: Random, seedIndex: number): ProvenanceCase[] {
       indirection: indirection.name,
       clause: consumer.deferred ? "" : /Allowed\.\w+/.exec(text)?.[0] ?? "",
       name: `run${step}`,
-      source: `export const run${step} = ${HEAD} => {\n  ${
-        indirection.prelude(expression)
-      }${text}\n}\n`,
+      source: `export const run${step} = ${HEAD} ${
+        PURE_CONSUMERS.has(consumer.name) ? "=>" : "~>"
+      } {\n  ${indirection.prelude(expression)}${text}\n}\n`,
     };
   });
   const provided = PROVIDED.map((text, index): ProvenanceCase => {
@@ -372,7 +382,7 @@ function provenanceCases(random: Random, seedIndex: number): ProvenanceCase[] {
       indirection: "none",
       clause: "",
       name: `run${step}`,
-      source: `export const run${step} = ${HEAD} => {\n  ${text}\n}\n`,
+      source: `export const run${step} = ${HEAD} ~> {\n  ${text}\n}\n`,
     };
   });
   return [...forwarded, ...provided];
@@ -385,7 +395,10 @@ function moduleOf(
 ): string {
   return cases.map((c) =>
     variant === "no-header" && c.clause !== ""
-      ? c.source.replace(/\): void => \{/, `): void with ${c.clause} => {`)
+      ? c.source.replace(
+        /\): void ([=~]>) \{/,
+        `): void with ${c.clause} $1 {`,
+      )
       : c.source
   ).join("");
 }
@@ -422,17 +435,17 @@ Deno.test("BP2-19.L1: a bounded service call reports a value by its origin", () 
 // as a local value, because it did not read either form, as `addValue` does.
 Deno.test("BP2-19.L1 (F10): an input stream in a block or an if stays exempt", () => {
   const consumers = [
-    "const _ = map($V, (j) => Allowed.publish(j))",
-    "runStream($V, sinkForEach((j) => Allowed.publish(j)))",
-  ];
+    ["=>", "const _ = map($V, (j) ~> Allowed.publish(j))"],
+    ["~>", "runStream($V, sinkForEach((j) ~> Allowed.publish(j)))"],
+  ] as const;
   const wrappers = [
     "{ const t = jobs; t }",
     "if (cond) { jobs } else { jobs }",
   ];
-  const cases = consumers.flatMap((consumer) =>
+  const cases = consumers.flatMap(([arrow, consumer]) =>
     wrappers.map((wrapper, index) => ({
       name: `run${index}`,
-      source: `export const run${index} = ${HEAD} => {\n  ${
+      source: `export const run${index} = ${HEAD} ${arrow} {\n  ${
         consumer.replaceAll("$V", wrapper)
       }\n}\n`,
     }))
@@ -502,7 +515,7 @@ function spreadCases(random: Random, count: number): SpreadCase[] {
       },
     ][pick(random, 3)];
     const build = (elements: readonly string[]) =>
-      `export const ${name} = ${parameters}: void => {
+      `export const ${name} = ${parameters}: void ~> {
   ${prelude}const updated = { ${elements.join(", ")} }
   ${selection.before}Allowed.publish(${selection.use})
 }
@@ -560,7 +573,7 @@ Deno.test("BP2-19.L2: a spread after a field, or a second spread, is rejected", 
     "{ ...base, ...base }",
   ];
   const found = cases.map((literal) => {
-    const source = `export const run = (base: ${PAIR}, input: ${JOB}): void => {
+    const source = `export const run = (base: ${PAIR}, input: ${JOB}): void ~> {
   const updated = ${literal}
   Allowed.publish(updated.job)
 }
@@ -660,11 +673,11 @@ service Store {
 service Gate {
   each(cb: () ~> Int fails BookMissing): Int fails BookMissing
 }
-const raise = (n: Int): Int fails BookMissing => fail(BookMissing({ id: "r" }))
-const raiseBoom = (n: Int): Int fails Boom => fail(Boom({ id: "r" }))
-const each = (n: Int, cb: () ~> Int fails BookMissing): Int fails BookMissing => fail(BookMissing({ id: "e" }))
-const mkStream = (n: Int): Stream<Int> fails BookMissing => fail(BookMissing({ id: "k" }))
-const useCb = (n: Int, cb: () ~> Text fails StoreDown with Store.get): Text fails StoreDown with Store.get => cb()
+const raise = (n: Int): Int fails BookMissing ~> fail(BookMissing({ id: "r" }))
+const raiseBoom = (n: Int): Int fails Boom ~> fail(Boom({ id: "r" }))
+const each = (n: Int, cb: () ~> Int fails BookMissing): Int fails BookMissing ~> fail(BookMissing({ id: "e" }))
+const mkStream = (n: Int): Stream<Int> fails BookMissing ~> fail(BookMissing({ id: "k" }))
+const useCb = (n: Int, cb: () ~> Text fails StoreDown with Store.get): Text fails StoreDown with Store.get ~> cb()
 `;
 
 interface Statement {
@@ -691,35 +704,35 @@ const FAILURES: readonly Statement[] = [
   { name: "call", text: "raise($K)", origins: ["raise($K)"] },
   {
     name: "map callback",
-    text: `map(xs, (x) => fail(BookMissing({ id: "m$K" })))`,
+    text: `map(xs, (x) ~> fail(BookMissing({ id: "m$K" })))`,
     origins: [`fail(BookMissing({ id: "m$K" }))`],
   },
   {
     name: "call with closure",
-    text: `each($K, () => fail(BookMissing({ id: "c$K" })))`,
-    origins: [`each($K, () => fail(BookMissing({ id: "c$K" })))`],
+    text: `each($K, () ~> fail(BookMissing({ id: "c$K" })))`,
+    origins: [`each($K, () ~> fail(BookMissing({ id: "c$K" })))`],
   },
   {
     name: "perform with closure",
-    text: `Gate.each(() => fail(BookMissing({ id: "p$K" })))`,
-    origins: [`Gate.each(() => fail(BookMissing({ id: "p$K" })))`],
+    text: `Gate.each(() ~> fail(BookMissing({ id: "p$K" })))`,
+    origins: [`Gate.each(() ~> fail(BookMissing({ id: "p$K" })))`],
   },
   {
     name: "unfold with a failing seed",
     text:
-      `unfold(raise($K), (n: Int): Option<[Int, Int]> fails BookMissing => fail(BookMissing({ id: "v$K" })))`,
+      `unfold(raise($K), (n: Int): Option<[Int, Int]> fails BookMissing ~> fail(BookMissing({ id: "v$K" })))`,
     origins: ["raise($K)"],
   },
   {
     name: "stream map with a failing stream",
     text:
-      `map(mkStream($K), (_x: Int): Int fails BookMissing => fail(BookMissing({ id: "w$K" })))`,
+      `map(mkStream($K), (_x: Int): Int fails BookMissing ~> fail(BookMissing({ id: "w$K" })))`,
     origins: ["mkStream($K)"],
   },
   {
     name: "stream map with a failing stream and concurrency",
     text:
-      `map(mkStream($K), (_x: Int): Int fails BookMissing => fail(BookMissing({ id: "x$K" })), { concurrency: 2 })`,
+      `map(mkStream($K), (_x: Int): Int fails BookMissing ~> fail(BookMissing({ id: "x$K" })), { concurrency: 2 })`,
     origins: ["mkStream($K)"],
   },
   {
@@ -736,25 +749,25 @@ const FAILURES: readonly Statement[] = [
   {
     name: "stream map",
     text:
-      `map(s, (_x: Int): Int fails BookMissing => fail(BookMissing({ id: "s$K" })))`,
+      `map(s, (_x: Int): Int fails BookMissing ~> fail(BookMissing({ id: "s$K" })))`,
     origins: [],
   },
   {
     name: "stream map with concurrency",
     text:
-      `map(s, (_x: Int): Int fails BookMissing => fail(BookMissing({ id: "t$K" })), { concurrency: 2 })`,
+      `map(s, (_x: Int): Int fails BookMissing ~> fail(BookMissing({ id: "t$K" })), { concurrency: 2 })`,
     origins: [],
   },
   {
     name: "unfold",
     text:
-      `unfold($K, (n: Int): Option<[Int, Int]> fails BookMissing => fail(BookMissing({ id: "u$K" })))`,
+      `unfold($K, (n: Int): Option<[Int, Int]> fails BookMissing ~> fail(BookMissing({ id: "u$K" })))`,
     origins: [],
   },
   {
     name: "sink",
     text:
-      `sinkForEach((n: Int): void fails BookMissing => fail(BookMissing({ id: "k$K" })))`,
+      `sinkForEach((n: Int): void fails BookMissing ~> fail(BookMissing({ id: "k$K" })))`,
     origins: [],
   },
 ];
@@ -769,18 +782,18 @@ const REQUIREMENTS: readonly Statement[] = [
   { name: "put", text: `Store.put("w$K")`, origins: [`Store.put("w$K")`] },
   {
     name: "map callback",
-    text: `map(xs, (x) => Shelf.find("m$K"))`,
+    text: `map(xs, (x) ~> Shelf.find("m$K"))`,
     origins: [`Shelf.find("m$K")`],
   },
   {
     name: "call with closure",
-    text: `useCb($K, () => Store.get())`,
-    origins: [`useCb($K, () => Store.get())`],
+    text: `useCb($K, () ~> Store.get())`,
+    origins: [`useCb($K, () ~> Store.get())`],
   },
   {
     name: "stream map",
     text:
-      `map(s, (_x: Int): Text fails StoreDown with Shelf.find => Shelf.find("s$K") ?? "")`,
+      `map(s, (_x: Int): Text fails StoreDown with Shelf.find ~> Shelf.find("s$K") ?? "")`,
     origins: [],
   },
 ];

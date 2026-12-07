@@ -195,11 +195,11 @@ function positionOf(text: string, needle: string, shift = 0) {
 
 /** A module that calls a service without a `fails` or `with` entry. */
 const SCRATCH_TEXT =
-  "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nexport const run = (): Count => Clock.now()\n";
+  "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nexport const run = (): Count ~> Clock.now()\n";
 
 /** A module whose private constant has an inferred contract. */
 const HINTS_TEXT =
-  "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nconst read = () => { Clock.now() }\nconst shown = (): Count => read()\n";
+  "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nconst read = () ~> { Clock.now() }\nconst shown = (): Count ~> read()\n";
 
 /** One scripted session that sends valid parameters for all 22 handled methods. */
 export function lspRecords(): readonly LspStep[] {

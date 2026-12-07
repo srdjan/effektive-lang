@@ -75,7 +75,7 @@ const WIDENED_RECORDS = [
   "export const widen = (a: A): B => B(a)",
   "export const update = (a: A): B => B({ ...a, x: 9 })",
   'export const nested = (a: A): C => C({ inner: a, label: "n" })',
-  "export const encodeFields = (a: A): { x: Int } fails SchemaError =>",
+  "export const encodeFields = (a: A): { x: Int } fails SchemaError ~>",
   "  schemaEncode(fieldsSchema, a)",
   "",
 ].join("\n");
@@ -620,8 +620,8 @@ Deno.test("stored Effect values run twice after deferred construction", async ()
         "export service Counter { next(): Int fails Stop }",
         "export service Factory { produce(): Effect<Int, Stop, Counter.next> }",
         "export const make = (): Effect<Int, Stop, Counter.next> => defer(Counter.next())",
-        "export const fromHost = (): Int fails Stop with Counter.next | Factory.produce => run(Factory.produce())",
-        "export const twice = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next => {",
+        "export const fromHost = (): Int fails Stop with Counter.next | Factory.produce ~> run(Factory.produce())",
+        "export const twice = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next ~> {",
         "  const first = run(stored)",
         "  const second = run(stored)",
         "  first + second",
@@ -657,8 +657,8 @@ Deno.test("traverse runs sequentially and stops after a typed callback failure",
       [
         "error Stop = { at: int }",
         "service Probe { step(n: Int): Int fails Stop }",
-        "export const run = (xs: Int[]): Int[] fails Stop with Probe.step => map(xs, (n) => Probe.step(n))",
-        "export const pure = (xs: Int[]): Int[] => map(xs, (n) => n + 1, { concurrency: 1 })",
+        "export const run = (xs: Int[]): Int[] fails Stop with Probe.step ~> map(xs, (n) ~> Probe.step(n))",
+        "export const pure = (xs: Int[]): Int[] ~> map(xs, (n) => n + 1, { concurrency: 1 })",
         "type Int = int",
         "",
       ].join("\n"),
@@ -706,10 +706,10 @@ Deno.test("effectful map, filter and fold run in order, stop at the first failur
         "  step(n: Int): Int fails Stop",
         "  keep(n: Int): Flag fails Stop",
         "}",
-        "export const m = (xs: Int[]): Int[] fails Stop with Probe.step => map(xs, (n) => Probe.step(n))",
-        "export const mp = (xs: Int[]): Int[] fails Stop with Probe.step => xs |> map((n) => Probe.step(n))",
-        "export const f = (xs: Int[]): Int[] fails Stop with Probe.keep => filter(xs, (n) => Probe.keep(n))",
-        "export const g = (xs: Int[]): Int fails Stop with Probe.step => fold(xs, 100, (a, n) => a + Probe.step(n))",
+        "export const m = (xs: Int[]): Int[] fails Stop with Probe.step ~> map(xs, (n) ~> Probe.step(n))",
+        "export const mp = (xs: Int[]): Int[] fails Stop with Probe.step ~> xs |> map((n) ~> Probe.step(n))",
+        "export const f = (xs: Int[]): Int[] fails Stop with Probe.keep ~> filter(xs, (n) ~> Probe.keep(n))",
+        "export const g = (xs: Int[]): Int fails Stop with Probe.step ~> fold(xs, 100, (a, n) ~> a + Probe.step(n))",
         "export const pure = (xs: Int[]): Int[] => map(xs, (n) => n + 1)",
         "type Int = int",
         "type Flag = boolean",
@@ -1242,7 +1242,7 @@ Deno.test("a fallback on a nullable union runs only for null", async () => {
       dir,
       [
         "service Counter { next(): Int }",
-        "export const orNext = (x: MaybeInt): Int with Counter.next => x ?? Counter.next()",
+        "export const orNext = (x: MaybeInt): Int with Counter.next ~> x ?? Counter.next()",
         "type Int = int",
         "type MaybeInt = Int | null",
         "",
@@ -1290,23 +1290,23 @@ type ParamPure = (n: Int) => Int
 type ParamEff = (n: Int) ~> Int fails Boom with Clock.tick
 
 const pureFn = (): Int => 7
-const effFn = (): Int fails Boom with Clock.tick => Clock.tick(10)
+const effFn = (): Int fails Boom with Clock.tick ~> Clock.tick(10)
 const makePure = (): PureFn => pureFn
-const getPureEff = (): PureFn fails Boom with Clock.tick => {
+const getPureEff = (): PureFn fails Boom with Clock.tick ~> {
   Clock.tick(99)
   pureFn
 }
 const nextFn = (_: EffFn): PureFn => pureFn
-const nextFnEff = (_: EffFn): PureFn fails Boom with Clock.tick => {
+const nextFnEff = (_: EffFn): PureFn fails Boom with Clock.tick ~> {
   Clock.tick(88)
   pureFn
 }
-const getNextFn = (): ((f: EffFn) => PureFn) fails Boom with Clock.tick => {
+const getNextFn = (): ((f: EffFn) => PureFn) fails Boom with Clock.tick ~> {
   Clock.tick(77)
   (_) => pureFn
 }
 
-export const runSetRef = (): Int[] fails Boom with Clock.tick => {
+export const runSetRef = (): Int[] fails Boom with Clock.tick ~> {
   const r = makeRef(effFn)
   const v0 = getRef(r)()
   setRef(r, pureFn)
@@ -1320,13 +1320,13 @@ export const runSetRef = (): Int[] fails Boom with Clock.tick => {
   [v0, v1, v2, v3, v4]
 }
 
-export const runUpdateRef = (): Int[] fails Boom with Clock.tick => {
+export const runUpdateRef = (): Int[] fails Boom with Clock.tick ~> {
   const r = makeRef(effFn)
   updateRef(r, (_) => pureFn)
   const v1 = getRef(r)()
   updateRef(r, (_) => { const n: Int = 3; () => n })
   const v2 = getRef(r)()
-  updateRef(r, (_) => { Clock.tick(55); pureFn })
+  updateRef(r, (_) ~> { Clock.tick(55); pureFn })
   const v3 = getRef(r)()
   updateRef(r, nextFn)
   const v4 = getRef(r)()
@@ -1337,19 +1337,19 @@ export const runUpdateRef = (): Int[] fails Boom with Clock.tick => {
   [v1, v2, v3, v4, v5, v6]
 }
 
-export const runFoldInit = (): Int[] fails Boom with Clock.tick => {
+export const runFoldInit = (): Int[] fails Boom with Clock.tick ~> {
   const empty: EffFn[] = []
   const f1: EffFn = fold(empty, pureFn, (acc, _) => effFn)
-  const f2: EffFn = fold(empty, pureFn, (acc, _) => { Clock.tick(1); effFn })
+  const f2: EffFn = fold(empty, pureFn, (acc, _) ~> { Clock.tick(1); effFn })
   const f3: EffFn = fold([effFn], effFn, (acc, _): EffFn => pureFn)
   [f1(), f2(), f3()]
 }
 
 const paramPure = (n: Int): Int => n + 1
-const paramEff = (n: Int): Int fails Boom with Clock.tick => Clock.tick(n)
+const paramEff = (n: Int): Int fails Boom with Clock.tick ~> Clock.tick(n)
 
 export const runUnfold = (): Stream<Int, Boom, Clock.tick> =>
-  unfold(paramEff, (s) => {
+  unfold(paramEff, (s) ~> {
     const x = s(5)
     if (x === 6) {
       None
@@ -1360,7 +1360,7 @@ export const runUnfold = (): Stream<Int, Boom, Clock.tick> =>
   })
 
 export const runUnfold0 = (): Stream<Int, Boom, Clock.tick> =>
-  unfold(effFn, (s) => {
+  unfold(effFn, (s) ~> {
     const x = s()
     if (x === 7) {
       None
@@ -1409,12 +1409,12 @@ service Clock { tick(): Int }
 type PureFn = () => Int
 type EffFn = () ~> Int with Clock.tick
 const pureFn = (): Int => 42
-const effFn = (): Int with Clock.tick => Clock.tick()
+const effFn = (): Int with Clock.tick ~> Clock.tick()
 const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
 
 export const foldPure = (): EffFn => fold([effFn], effFn, (acc, _) => pureFn)
-export const foldEff = (): EffFn with Clock.tick =>
-  fold([effFn], effFn, (acc, _) => { Clock.tick(); pureFn })
+export const foldEff = (): EffFn with Clock.tick ~>
+  fold([effFn], effFn, (acc, _) ~> { Clock.tick(); pureFn })
 export const foldNamed = (): EffFn => fold([effFn], effFn, stepFn)
 `;
   const checked = checkProject(
@@ -1455,9 +1455,9 @@ Deno.test("B7: fold evaluates xs, init, then step in source order at runtime", a
 type Int = int
 type Text = string
 service Log { log(msg: Text): void }
-const getXs = (): Int[] with Log.log => { Log.log("xs"); [10, 5] }
-const getInit = (): Int with Log.log => { Log.log("init"); 0 }
-const getStep = (): ((acc: Int, x: Int) => Int) with Log.log => {
+const getXs = (): Int[] with Log.log ~> { Log.log("xs"); [10, 5] }
+const getInit = (): Int with Log.log ~> { Log.log("init"); 0 }
+const getStep = (): ((acc: Int, x: Int) => Int) with Log.log ~> {
   Log.log("step")
   (acc, x) => acc + x
 }
@@ -1470,13 +1470,13 @@ const makeOverflowStep = (): (acc: Int, x: Int) => Int => {
   (acc, x) => acc + x
 }
 
-export const orderTwo = (xs: Int[]): Int with Log.log =>
+export const orderTwo = (xs: Int[]): Int with Log.log ~>
   fold(xs, getInit(), getStep())
-export const orderThree = (): Int with Log.log =>
+export const orderThree = (): Int with Log.log ~>
   fold(getXs(), getInit(), getStep())
-export const initThrowsFirst = (xs: Int[]): Int with Log.log =>
+export const initThrowsFirst = (xs: Int[]): Int with Log.log ~>
   fold(xs, div(1, 0), getStep())
-export const initRunsBeforeStepThrows = (xs: Int[]): Int with Log.log =>
+export const initRunsBeforeStepThrows = (xs: Int[]): Int with Log.log ~>
   fold(xs, getInit(), makeThrowingStep())
 export const pureInitThrowsFirst = (xs: Int[]): Int =>
   fold(xs, div(1, 0), makeOverflowStep())
@@ -1564,8 +1564,8 @@ type HasToString = { toString?: Text }
 type Nested = { inner: HasToString }
 const readOpt = (r: HasToString): Option<Text> => r.toString
 const readNestedOpt = (n: Nested): Option<Text> => n.inner.toString
-export const readEntry = (input): Option<Text> fails SchemaError => readOpt(input)
-export const readNested = (input): Option<Text> fails SchemaError => readNestedOpt(input)
+export const readEntry = (input): Option<Text> fails SchemaError ~> readOpt(input)
+export const readNested = (input): Option<Text> fails SchemaError ~> readNestedOpt(input)
 `,
     },
     ["main.eff"],
@@ -1685,21 +1685,21 @@ service Log { log(msg: Text): void }
 type PureFn = () => Int
 type EffFn = () ~> Int with Clock.tick
 const pureFn = (): Int => 1
-const effFn = (): Int with Clock.tick => Clock.tick(0)
+const effFn = (): Int with Clock.tick ~> Clock.tick(0)
 const nextFn = (_: EffFn): PureFn => pureFn
-const nextFnEff = (_: EffFn): PureFn with Clock.tick => { Clock.tick(1); pureFn }
-const getInit = (): Int with Log.log => { Log.log("init"); 0 }
-const getStep = (): ((acc: Int, x: Int) => Int) with Log.log => {
+const nextFnEff = (_: EffFn): PureFn with Clock.tick ~> { Clock.tick(1); pureFn }
+const getInit = (): Int with Log.log ~> { Log.log("init"); 0 }
+const getStep = (): ((acc: Int, x: Int) => Int) with Log.log ~> {
   Log.log("step")
   (acc, x) => acc + x
 }
 const makeStep = (): (acc: Int, x: Int) => Int => (acc, x) => acc + x
 
-export const b6_1 = (): void => {
+export const b6_1 = (): void ~> {
   const r = makeRef(effFn)
   setRef(r, pureFn)
 }
-export const b6_2 = (): void with Clock.tick => {
+export const b6_2 = (): void with Clock.tick ~> {
   const r = makeRef(effFn)
   updateRef(r, (_) => pureFn)
   updateRef(r, nextFn)
@@ -1711,7 +1711,7 @@ export const b6_5 = (): Stream<Int> => unfold(effFn, (s) => {
   const p: [Int, PureFn] = [1, pureFn]
   Some(p)
 })
-export const b7_eff = (xs: Int[]): Int with Log.log => fold(xs, getInit(), getStep())
+export const b7_eff = (xs: Int[]): Int with Log.log ~> fold(xs, getInit(), getStep())
 export const b7_pure = (xs: Int[]): Int => fold(xs, div(10, 2), makeStep())
 export const b21 = (d: Duration, n: Int): Duration => d / n + (n * 1ms)
 `;
@@ -1763,8 +1763,8 @@ export const fromLocal = (k: Int): Handler => {
 }
 export const fromUpdate = (h: Handler, run: () => Int): Handler => ({ ...h, run })
 export const fromParam = (run: (n: Int) => Int): ParamHandler => ({ run })
-export const runAll = (): Int[] with Clock.tick => {
-  const base: Handler = { run: () => Clock.tick(10) }
+export const runAll = (): Int[] with Clock.tick ~> {
+  const base: Handler = { run: () ~> Clock.tick(10) }
   const h1 = fromShorthand(() => 7)
   const h2 = fromExplicit(() => 8)
   const h3 = fromLocal(9)
@@ -1813,9 +1813,9 @@ export provider FeedLive provides Feed
 `,
       "main.eff": `
 import { Ev, Feed, FeedLive, Text } from "host:feed"
-export const getAt = (mode: Text): { ev: Ev, at: Instant } =>
+export const getAt = (mode: Text): { ev: Ev, at: Instant } ~>
   provide(FeedLive, Feed.atInstant(mode))
-export const getDur = (mode: Text): { ev: Ev, d: Duration } =>
+export const getDur = (mode: Text): { ev: Ev, d: Duration } ~>
   provide(FeedLive, Feed.withDuration(mode))
 `,
     },
@@ -1956,11 +1956,11 @@ type Text = string
 export type HasToString = { toString?: Text }
 const namedSchema: Schema<HasToString> = schema()
 
-export const dec = (input: unknown): HasToString fails SchemaError =>
+export const dec = (input: unknown): HasToString fails SchemaError ~>
   schemaDecode(namedSchema, input)
-export const enc = (input: HasToString): HasToString fails SchemaError =>
+export const enc = (input: HasToString): HasToString fails SchemaError ~>
   schemaEncode(namedSchema, input)
-export const mk = (): HasToString fails SchemaIssue =>
+export const mk = (): HasToString fails SchemaIssue ~>
   schemaMake(namedSchema, {})
 `;
   const checked = checkProject(
@@ -2162,8 +2162,8 @@ export type NonNegNode = { count: Int, children: NonNegNode[] } where n => n.cou
 export const nodeSchema: Schema<NonNegNode> = schema()
 export type ProtoUnion = { a: 1, kind: "x", toString?: Text } | { a: 1, kind: "y", nested: { toString?: Text } }
 export const protoSchema: Schema<ProtoUnion> = schema()
-export const decodeNode = (raw: unknown): NonNegNode => schemaDecode(nodeSchema, raw)
-export const decodeProto = (raw: unknown): ProtoUnion => schemaDecode(protoSchema, raw)
+export const decodeNode = (raw: unknown): NonNegNode ~> schemaDecode(nodeSchema, raw)
+export const decodeProto = (raw: unknown): ProtoUnion ~> schemaDecode(protoSchema, raw)
 export service Gate {
   failer(): Int fails Boom
   note(ev: Text): void
@@ -2171,21 +2171,21 @@ export service Gate {
 export service Bg {
   idempotent get(): Int
 }
-export const catchLiteral = (): Tag with Gate.failer =>
+export const catchLiteral = (): Tag with Gate.failer ~>
   try {
     Gate.failer()
     "ok"
   } catch {
     Boom(_) => "err"
   }
-export const catchPureFn = (): ((n: Int) ~> Int) with Gate.failer =>
+export const catchPureFn = (): ((n: Int) ~> Int) with Gate.failer ~>
   try {
     Gate.failer()
     (n: Int) => n + 1
   } catch {
     Boom(_) => (n: Int) => n + 10
   }
-export const ensureLiteral = (): Tag with Gate.failer | Gate.note =>
+export const ensureLiteral = (): Tag with Gate.failer | Gate.note ~>
   try {
     Gate.failer()
     "ok"
@@ -2196,7 +2196,7 @@ export const bgLayer: Layer<Bg> = layer(Bg, {
   forkScoped(1)
   { get: () => 42 }
 })
-export const useBg = (): Int => provide(bgLayer, Bg.get())
+export const useBg = (): Int ~> provide(bgLayer, Bg.get())
 `,
     },
     ["main.eff"],
@@ -2271,10 +2271,10 @@ export const mk = (): Pair => { a: 1, b: 2 }
 export const spread = (p: Pair): Pair => { ...p, a: 9 }
 export const shorthand = (a: Int, b: Int): Pair => { a, b }
 export const singleComma = (a: Int): Wrap => { a, }
-export const maybeAudit = (flag: Bool): void with Audit.record => {
+export const maybeAudit = (flag: Bool): void with Audit.record ~> {
   if (flag) { Audit.record("seen") }
 }
-export const requirePos = (x: Int): Pos fails NonPos => {
+export const requirePos = (x: Int): Pos fails NonPos ~> {
   if (x <= 0) { fail(NonPos({ n: x })) }
   Pos(x)
 }
@@ -2339,8 +2339,8 @@ export type Text = string
 export type Pos = int where n => n > 0
 export type User = { name: Text, age: Pos }
 
-export const parseUser = (raw: unknown): User fails SchemaError => schemaDecode(raw)
-export const encodeUser = (u: User): User fails SchemaError => schemaEncode(u)
+export const parseUser = (raw: unknown): User fails SchemaError ~> schemaDecode(raw)
+export const encodeUser = (u: User): User fails SchemaError ~> schemaEncode(u)
 
 export service S1 { v1(): Int }
 export service S2 { v2(): Int }
@@ -2351,7 +2351,7 @@ export const l2: Layer<S2> = layer(S2, { v2: () => 20 })
 export const l3: Layer<S3> = layer(S3, { v3: () => 30 })
 export const merged: Layer<S1 | S2 | S3> = mergeLayers(l1, l2, l3)
 
-export const sumAll = (): Int =>
+export const sumAll = (): Int ~>
   provide(merged, S1.v1() + S2.v2() + S3.v3())
 `,
     },
@@ -2395,14 +2395,14 @@ export service Source {
 }
 
 export const pureArr = (xs: Int[]): Int[] => map(xs, (n) => n * 2)
-export const seqArr = (xs: Int[]): Int[] with Counter.next => xs |> map((n) => Counter.next(n))
-export const concArr = (xs: Int[]): Int[] with Counter.next => map(xs, (n) => Counter.next(n), { concurrency: 2 })
+export const seqArr = (xs: Int[]): Int[] with Counter.next ~> xs |> map((n) ~> Counter.next(n))
+export const concArr = (xs: Int[]): Int[] with Counter.next ~> map(xs, (n) ~> Counter.next(n), { concurrency: 2 })
 
-const s = unfold(0, (n) => Source.pull(n))
-export const pureStream = (): Int[] with Source.pull =>
+const s = unfold(0, (n) ~> Source.pull(n))
+export const pureStream = (): Int[] with Source.pull ~>
   runStream(s |> map((n) => n + 10), takeSink(3))
-export const concStream = (): Int[] with Source.pull | Counter.next =>
-  runStream(s |> map((n) => Counter.next(n), { concurrency: 2 }), takeSink(3))
+export const concStream = (): Int[] with Source.pull | Counter.next ~>
+  runStream(s |> map((n) ~> Counter.next(n), { concurrency: 2 }), takeSink(3))
 `,
     },
     ["main.eff"],
@@ -2468,7 +2468,7 @@ export const runDd4 = (): {
   allRec: { a: Int, b: Int },
   allArr: Int[],
   raced: Int,
-} fails Boom | TimeoutError with Store.next | Audit.mark | Audit.wait => {
+} fails Boom | TimeoutError with Store.next | Audit.mark | Audit.wait ~> {
   const retried = retry(Store.next(), { times: 2 })
   const timed = timeout(Store.next(), 500ms)
   const directProvided = provide(directStore, Store.next())

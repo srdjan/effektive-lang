@@ -70,7 +70,7 @@ const FORMS: Readonly<Record<string, Form>> = {
   },
   service: (r, range) => {
     const s = name(r, "Service", range);
-    return `${HEAD}export service ${s} { read(): Text }\nexport const read = (): Text with ${s}.read => { const value = ${s}.read()\n value }\n`;
+    return `${HEAD}export service ${s} { read(): Text }\nexport const read = (): Text with ${s}.read ~> { const value = ${s}.read()\n value }\n`;
   },
   parameter: (r, range) => {
     const t = name(r, "Alias", range);
@@ -90,7 +90,7 @@ const FORMS: Readonly<Record<string, Form>> = {
   },
   schemamake: (r, range) => {
     const p = name(r, "schema", range);
-    return `${HEAD}export const read = (${p}: Schema<Text>): Text fails SchemaIssue => schemaMake(${p}, "ok")\n`;
+    return `${HEAD}export const read = (${p}: Schema<Text>): Text fails SchemaIssue ~> schemaMake(${p}, "ok")\n`;
   },
   firstArm: (r, range) => {
     const s = words(r, "s", range);
@@ -184,7 +184,7 @@ const FORMS: Readonly<Record<string, Form>> = {
     const [p, q] = [name(r, "first", range), name(r, "second", range)];
     const f = name(r, "entry", range);
     const s = name(r, "short", range);
-    return `${HEAD}const consume = (value: Int): Int => value\nexport const ${f} = (${p}, ${q}): Int fails SchemaError =>\n  consume(${p}.amount) + consume(${q}.amount)\nexport const ${s} = (a, b): Int fails SchemaError => consume(a.amount) + consume(b.amount)\n`;
+    return `${HEAD}const consume = (value: Int): Int => value\nexport const ${f} = (${p}, ${q}): Int fails SchemaError ~>\n  consume(${p}.amount) + consume(${q}.amount)\nexport const ${s} = (a, b): Int fails SchemaError ~> consume(a.amount) + consume(b.amount)\n`;
   },
   sensitive: (r, range) => {
     const [w, i, l] = [
@@ -193,7 +193,7 @@ const FORMS: Readonly<Record<string, Form>> = {
       name(r, "label", range),
     ];
     const d = name(r, "decode", range);
-    return `${HEAD}export type Sensitive = { __proto__?: Text, toString?: Text }\nexport type ${w} = { ${i}: Sensitive, ${l}: Text }\nconst schemaOf: Schema<${w}> = schema()\nexport const ${d} = (input: unknown): ${w} fails SchemaError =>\n  schemaDecode(schemaOf, input)\n`;
+    return `${HEAD}export type Sensitive = { __proto__?: Text, toString?: Text }\nexport type ${w} = { ${i}: Sensitive, ${l}: Text }\nconst schemaOf: Schema<${w}> = schema()\nexport const ${d} = (input: unknown): ${w} fails SchemaError ~>\n  schemaDecode(schemaOf, input)\n`;
   },
   recursive: (r, range) => {
     const t = name(r, "Tree", range);

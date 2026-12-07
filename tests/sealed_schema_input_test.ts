@@ -42,40 +42,40 @@ ${body}
 
 Deno.test("consumer schema callbacks cannot receive foreign sealed decoded values", () => {
   const cases = [
-    `export const escape = (input: unknown): Positive fails SchemaError => {
+    `export const escape = (input: unknown): Positive fails SchemaError ~> {
   const cell = makeRef(one)
   const ints: Schema<Int> = schema()
   const changed = schemaTransform(
     positiveSchema,
     ints,
-    (value: Positive): Option<Int> => { setRef(cell, value)\n Some(0) },
+    (value: Positive): Option<Int> ~> { setRef(cell, value)\n Some(0) },
     (value: Int): Option<Positive> => Some(one)
   )
   schemaDecode(changed, input)
   getRef(cell)
 }`,
-    `export const escape = (input: unknown): Positive fails SchemaError => {
+    `export const escape = (input: unknown): Positive fails SchemaError ~> {
   const cell = makeRef(one)
   const ints: Schema<Int> = schema()
   const optionalInts: SchemaOptional<Int> = schemaOptionalKey(ints)
   const changed: SchemaDecodedOptional<Int, Positive> = schemaOptionalFromRequired(
     positiveSchema,
     optionalInts,
-    (value: Positive): Option<Int> => { setRef(cell, value)\n Some(0) },
+    (value: Positive): Option<Int> ~> { setRef(cell, value)\n Some(0) },
     (value: Option<Int>): Positive => one
   )
   const record = schemaStruct({ value: changed })
   schemaDecode(record, input)
   getRef(cell)
 }`,
-    `export const escape = (input: unknown): Positive fails SchemaError => {
+    `export const escape = (input: unknown): Positive fails SchemaError ~> {
   const cell = makeRef(one)
   const ints: Schema<Int> = schema()
   const optionalInts: SchemaOptional<Int> = schemaOptionalKey(ints)
   const changed = schemaOptionalTransform(
     positiveOptional,
     optionalInts,
-    (value: Option<Positive>): Option<Int> => match value {
+    (value: Option<Positive>): Option<Int> ~> match value {
       Some(positive) => { setRef(cell, positive)\n Some(0) },
       None => None
     },
@@ -112,9 +112,9 @@ const ordinary: Schema<Int> = schemaTransform(
   (value: Int): Option<Int> => Some(value),
   (value: Int): Option<Int> => Some(value)
 )
-export const write = (value: Positive): Positive fails SchemaError =>
+export const write = (value: Positive): Positive fails SchemaError ~>
   schemaEncode(positiveSchema, value)
-export const readOwner = (input: unknown): Int fails SchemaError =>
+export const readOwner = (input: unknown): Int fails SchemaError ~>
   schemaDecode(ownerTransform, input)
 `,
   );
@@ -207,7 +207,7 @@ function forgedSealedMessages(body: string): readonly string[] {
 Deno.test("validator words the foreign sealed schema operations", () => {
   assertEquals(
     forgedSealedMessages(
-      `export const decoded = (input: unknown): Positive fails SchemaError => schemaDecode(positiveSchema, input)`,
+      `export const decoded = (input: unknown): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)`,
     ),
     ["validation/002 declarations[0].body: a foreign module cannot decode or make a sealed type"],
   );

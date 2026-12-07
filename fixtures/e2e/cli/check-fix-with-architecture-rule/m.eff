@@ -4,4 +4,4 @@ export service S {
   op(): Int
 }
 
-export const f = (): Int with never => S.op()
+export const f = (): Int with never ~> S.op()

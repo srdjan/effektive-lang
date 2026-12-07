@@ -59,20 +59,20 @@ type Int = int
 type Small = int where n => n > 0
 error Boom = { code: Int }
 export const exported = (): Int => 1
-const readBorrowed = (borrow handle: Handle): Text with Files.read => Files.read(handle)
+const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
 const pair = (): [Int, Int] => [1, 2]
 const some1 = (): Option<Int> => Some(1)
-const boom = (): Int fails Boom => fail(Boom({ code: 1 }))
-const inferred = () => boom()
-const failing = (): Int fails Boom => scoped(boom())
+const boom = (): Int fails Boom ~> fail(Boom({ code: 1 }))
+const inferred = () ~> boom()
+const failing = (): Int fails Boom ~> scoped(boom())
 const inc = (n: Int): Int => n + 1
 const piped = (a: Int): Int => a |> inc
-const useHandle = (): Text with Files.open | Files.read | Files.close =>
+const useHandle = (): Text with Files.open | Files.read | Files.close ~>
   using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
-const useRecord = (): Int => using (ops = ({ get: () => 1 })) { ops.get() } finally {  }
-const outcome = (): Int => try { 1 } finally (o) { }
-const sc = (): Int => scoped(1)
-const fk = (): void => scoped(forkScoped(1))
+const useRecord = (): Int ~> using (ops = ({ get: () => 1 })) { ops.get() } finally {  }
+const outcome = (): Int ~> try { 1 } finally (o) { }
+const sc = (): Int ~> scoped(1)
+const fk = (): void ~> scoped(forkScoped(1))
 const mapped = (): Int[] => map([1], (n) => n + 1)
 `;
 
@@ -81,10 +81,10 @@ error Boom = { code: Int }
 service Clock { now(): Int }
 service Tick { now(): Int }
 service Log { write(): void }
-const timed = (): Int fails TimeoutError => timeout(1, 5ms)
+const timed = (): Int fails TimeoutError ~> timeout(1, 5ms)
 const retryPolicy = retrySchedule((e: Boom, attempt: Int): Option<Duration> => Some(1ms))
-const ran = (): Int => run(defer(1))
-const raced = () => race(defer(1), defer(2))
+const ran = (): Int ~> run(defer(1))
+const raced = () ~> race(defer(1), defer(2))
 const clockLive = layer(Clock, { now: () => 1 })
 const logLive = layer(Log, { write: () => {} })
 const needy = layer(Clock, {
@@ -93,20 +93,20 @@ const needy = layer(Clock, {
 })
 const both = mergeLayers(clockLive, logLive)
 const one = (): Int => 1
-const traversed = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: 2 })
-const gathered = () => all([defer(() => 1), defer(() => 2)], { concurrency: 2 })
+const traversed = (): Int[] ~> map([1, 2], (n) => n + 1, { concurrency: 2 })
+const gathered = () ~> all([defer(() => 1), defer(() => 2)], { concurrency: 2 })
 type Text = string
-const logged = (message: Text): void => log(message, { fields: { n: 1 } })
+const logged = (message: Text): void ~> log(message, { fields: { n: 1 } })
 `;
 
 const FAMILIES_SOURCE = `type Int = int
 type Text = string
 const integer: Schema<Int> = schema()
 const word = (): Text => "x"
-const read = (ref: Ref<Int>): Int => getRef(ref)
-const write = (ref: Ref<Int>): void => setRef(ref, 2)
-const update = (ref: Ref<Int>): void => updateRef(ref, (n) => n)
-const decodeInt = (input: unknown): Int fails SchemaError => schemaDecode(integer, input)
+const read = (ref: Ref<Int>): Int ~> getRef(ref)
+const write = (ref: Ref<Int>): void ~> setRef(ref, 2)
+const update = (ref: Ref<Int>): void ~> updateRef(ref, (n) => n)
+const decodeInt = (input: unknown): Int fails SchemaError ~> schemaDecode(integer, input)
 type Cents = int
 type Score = int
 const scored = (): Score => 1
@@ -1894,8 +1894,8 @@ type Union = Box | Empty
 type Holder = { h: Handle }
 error Failed = { code: Int }
 type Fn = (x: Int) ~> Int
-const readBorrowed = (borrow handle: Handle): Text with Files.read => Files.read(handle)
-const useHandle = (): Text with Files.open | Files.read | Files.close =>
+const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
+const useHandle = (): Text with Files.open | Files.read | Files.close ~>
   using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
 `;
 
@@ -2195,7 +2195,7 @@ const mapped = (): Int[] => map([1], (n) => n + 1)
       }),
       "host.effi": OPAQUE_HOST,
       "m.eff": `import { Handle, Text, Files } from "host:files"
-const run = (): Text with Files.open | Files.read | Files.close =>
+const run = (): Text with Files.open | Files.read | Files.close ~>
   using (h = Files.open()) { Files.read(h) } finally { Files.close(h) }
 `,
     });
@@ -2300,7 +2300,7 @@ Deno.test("log: rejects non-record-literal fields expression of record type", ()
   const { ir, sources } = lowerSource(`type Int = int
 type Text = string
 type Fields = { n: Int }
-const f = (msg: Text, fields: Fields): void => {
+const f = (msg: Text, fields: Fields): void ~> {
   const _keep = fields
   log(msg, { fields: { n: 1 } })
 }

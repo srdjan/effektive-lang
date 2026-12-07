@@ -131,7 +131,7 @@ Deno.test("check prints a note line for each related location of a contract diag
     "}",
     "",
     "export const broken = (id: Text): Text",
-    "  fails Other with Store.find =>",
+    "  fails Other with Store.find ~>",
     "  Store.find(id) + Store.find(id)",
     "",
     "type Text = string",
@@ -372,7 +372,7 @@ Deno.test("build accepts a run pipeline with an effectful left value", async () 
     [`${ROOT}/effektive.json`]: "{}",
     [`${ROOT}/m.eff`]: [
       "service S { mk(): Effect<Int> }",
-      "export const f = (): Int with S.mk => S.mk() |> run",
+      "export const f = (): Int with S.mk ~> S.mk() |> run",
       "",
       "type Int = int",
       "",

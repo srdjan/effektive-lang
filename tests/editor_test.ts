@@ -313,7 +313,7 @@ Deno.test("definition of a capability goes to the method of the service", () => 
   // The same holds for a name in a with clause.
   const text =
     "export type Id = string\nexport service Users { find(id: Id): Id }\n" +
-    "export const get = (id: Id): Id with Users.find => Users.find(id)\n";
+    "export const get = (id: Id): Id with Users.find ~> Users.find(id)\n";
   const module = loadModule(text);
   const found = definitionAt(
     module,
@@ -471,7 +471,7 @@ service S {
   idempotent write(n: Int): void
   tick(): void
 }
-export const run = (): Int with S.read | S.write | S.tick => {
+export const run = (): Int with S.read | S.write | S.tick ~> {
   S.write(S.read())
   S.tick()
   1

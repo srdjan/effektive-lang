@@ -168,7 +168,7 @@ function drawCallback(random: Random, key: string): Callback {
 const callbackText = (callback: Callback): string => {
   const calls = callback.methods.map((m) => `Gate.${m.name}(e)`);
   const body = calls.length === 1 ? calls[0] : `{ ${calls.join("; ")} }`;
-  return `${callback.key}: (e) => ${body}`;
+  return `${callback.key}: (e) ~> ${body}`;
 };
 
 /** The diagnostic of a callback that calls a method that cannot replay. */
@@ -221,7 +221,7 @@ function sweepRetry(
           : callbackText(callbacks.find((cb) => cb.key === key)!)
       ).join(", ");
       const source =
-        `${RETRY_HEAD}const probe = () => retry(Jobs.next(), { ${options} })\n`;
+        `${RETRY_HEAD}const probe = () ~> retry(Jobs.next(), { ${options} })\n`;
       const where = `seed ${seed}, step ${step}, options ${options}`;
       const compiled = compile(source);
       const expected = callbacks.flatMap(replayMessage);
@@ -315,7 +315,7 @@ const TIMES_ROWS: readonly {
 Deno.test("BP2-21.L1: an effectful times option reaches the result effects of retry", () => {
   for (const [step, row] of TIMES_ROWS.entries()) {
     const source =
-      `${RETRY_HEAD}export const probe = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { ${row.options} })\n`;
+      `${RETRY_HEAD}export const probe = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { ${row.options} })\n`;
     assertEquals(
       compile(source).messages,
       row.messages,
@@ -425,7 +425,7 @@ function sweepAll(
     for (let step = 0; step < cases; step++) {
       const drawn = drawAll(random);
       const source =
-        `${ALL_HEAD}const probe = ()${drawn.annotation} => ${drawn.call}\n`;
+        `${ALL_HEAD}const probe = ()${drawn.annotation} ~> ${drawn.call}\n`;
       const where = `seed ${seed}, step ${step}, ${drawn.call}`;
       const compiled = compile(source);
       const module = loweredOk(compiled, "m", where);
@@ -539,7 +539,7 @@ function scopedProgram(field: string, wrap: string, record: string): string {
     .replace("END", "1");
   return `type Text = string
 service Files { open(): { read: () ~> Text, close: () ~> void } }
-const probe = () => using (file = Files.open()) { ${text} } finally { file.close() }
+const probe = () ~> using (file = Files.open()) { ${text} } finally { file.close() }
 `;
 }
 
@@ -555,7 +555,7 @@ function handleFiles(
   return {
     ...HOST_FILES,
     "main.eff": `import { Handle, Text, Files } from "host:files"
-const probe = (): Text with Files.open | Files.read | Files.close =>
+const probe = (): Text with Files.open | Files.read | Files.close ~>
   using (handle = Files.open()) { ${text} } finally { Files.close(handle) }
 `,
   };
@@ -695,7 +695,9 @@ function sweepSinks(
       const named = row.kind === "take" ? "Take" : "Named";
       const where = `seed ${seed}, step ${step}, ${row.builtin}(s, ${sink})`;
       const source =
-        `${SINK_HEAD}const probe = (s: Stream<Int>, flag: Flag, a: ${named}, b: ${named}) =>
+        `${SINK_HEAD}const probe = (s: Stream<Int>, flag: Flag, a: ${named}, b: ${named}) ${
+          row.builtin === "runStream" ? "~>" : "=>"
+        }
   ${row.builtin}(s, ${sink})
 `;
       const module = loweredOk(compile(source), "m", where);

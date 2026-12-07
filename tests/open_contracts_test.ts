@@ -56,8 +56,8 @@ function emitted(text: string): string {
 
 Deno.test("a local with a result annotation infers both effect sets", () => {
   const project = check(`
-const read = (): Int => Clock.now()
-export const main = (): Int fails Stop with Clock.now => read()
+const read = (): Int ~> Clock.now()
+export const main = (): Int fails Stop with Clock.now ~> read()
 `);
   assertEquals(messages(project), []);
   const read = fn(project, "read");
@@ -73,22 +73,22 @@ export const main = (): Int fails Stop with Clock.now => read()
 
 Deno.test("a written clause closes its set and the other set stays open", () => {
   const project = check(`
-const read = (): Int fails Stop => Clock.now()
-export const main = (): Int fails Stop with Clock.now => read()
+const read = (): Int fails Stop ~> Clock.now()
+export const main = (): Int fails Stop with Clock.now ~> read()
 `);
   assertEquals(messages(project), []);
   assertEquals(shortIds(fn(project, "read").requirements), ["Clock.now"]);
 
   const tooSmall = check(`
-const read = (): Int fails Other => Clock.now()
-export const main = (): Int fails Other | Stop with Clock.now => read()
+const read = (): Int fails Other ~> Clock.now()
+export const main = (): Int fails Other | Stop with Clock.now ~> read()
 `);
   assertEquals(codes(tooSmall), ["failure-contract/001"]);
   assertEquals(shortIds(fn(tooSmall, "read").requirements), ["Clock.now"]);
 
   const onlyUses = check(`
-const read = (): Int with Clock.now => Clock.now()
-export const main = (): Int fails Stop with Clock.now => read()
+const read = (): Int with Clock.now ~> Clock.now()
+export const main = (): Int fails Stop with Clock.now ~> read()
 `);
   assertEquals(messages(onlyUses), []);
   assertEquals(shortIds(fn(onlyUses, "read").failures), ["Stop"]);
@@ -96,8 +96,8 @@ export const main = (): Int fails Stop with Clock.now => read()
 
 Deno.test("an inline arrow with a result annotation infers its sets", () => {
   const project = check(`
-export const main = (): Int fails Stop with Clock.now => {
-  const next = (k: Int): Int => Clock.now()
+export const main = (): Int fails Stop with Clock.now ~> {
+  const next = (k: Int): Int ~> Clock.now()
   next(1)
 }
 `);
@@ -107,8 +107,8 @@ export const main = (): Int fails Stop with Clock.now => {
   assertEquals(shortIds(main.requirements), ["Clock.now"]);
 
   const closed = check(`
-export const main = (): Int fails Other => {
-  const next = (k: Int): Int => Clock.now()
+export const main = (): Int fails Other ~> {
+  const next = (k: Int): Int ~> Clock.now()
   next(1)
 }
 `);
@@ -120,12 +120,12 @@ export const main = (): Int fails Other => {
 
 Deno.test("a catch inside an open local shrinks the inferred failure set", () => {
   const project = check(`
-const raise = (): Int fails Stop | Other => Clock.now()
-const safe = (): Int =>
+const raise = (): Int fails Stop | Other ~> Clock.now()
+const safe = (): Int ~>
   try { raise() } catch {
     Stop(s) => 0
   }
-export const main = (): Int fails Other with Clock.now => safe()
+export const main = (): Int fails Other with Clock.now ~> safe()
 `);
   assertEquals(messages(project), []);
   assertEquals(shortIds(fn(project, "raise").failures), ["Other", "Stop"]);
@@ -134,9 +134,9 @@ export const main = (): Int fails Other with Clock.now => safe()
 
 Deno.test("mutual recursion takes an effect that enters at the far end", () => {
   const text = `
-const ping = (n: Int): Int => if (n === 0) { 0 } else { pong(n - 1) }
-const pong = (n: Int): Int => if (n === 0) { Clock.now() } else { ping(n - 1) }
-export const main = (n: Int): Int fails Stop with Clock.now => ping(n)
+const ping = (n: Int): Int ~> if (n === 0) { 0 } else { pong(n - 1) }
+const pong = (n: Int): Int ~> if (n === 0) { Clock.now() } else { ping(n - 1) }
+export const main = (n: Int): Int fails Stop with Clock.now ~> ping(n)
 `;
   const project = check(text);
   assertEquals(messages(project), []);
@@ -175,9 +175,9 @@ const loop = (n: Int) => if (n === 0) { 0 } else { loop(n - 1) }
 
 Deno.test("recursion through a callback takes the effect of the far end", () => {
   const project = check(`
-const visit = (n: Int): Int =>
-  if (n === 0) { Meter.read() } else { fold(map([n - 1], (k) => visit(k)), 0, (a, b) => a + b) }
-export const main = (n: Int): Int with Meter.read => visit(n)
+const visit = (n: Int): Int ~>
+  if (n === 0) { Meter.read() } else { fold(map([n - 1], (k) ~> visit(k)), 0, (a, b) => a + b) }
+export const main = (n: Int): Int with Meter.read ~> visit(n)
 `);
   assertEquals(messages(project), []);
   const visit = fn(project, "visit");
@@ -192,7 +192,7 @@ function chainOf(count: number): string {
     const call = i === count - 1
       ? "if (n === 0) { Clock.now() } else { f1(n) }"
       : `f${i + 2}(n)`;
-    return `const f${i + 1} = (n: Int): Int => ${call}`;
+    return `const f${i + 1} = (n: Int): Int ~> ${call}`;
   }).join("\n");
 }
 
@@ -205,7 +205,7 @@ Deno.test("the round cap bounds the solution of effect sets", () => {
 });
 
 Deno.test("an exported function infers its fails clause and closes its with clause", () => {
-  const omitted = check(`export const read = (): Int => Clock.now()`);
+  const omitted = check(`export const read = (): Int ~> Clock.now()`);
   assertEquals(codes(omitted), ["requirement-contract/001"]);
   assertEquals(shortIds(fn(omitted, "read").failures), ["Stop"]);
   assertEquals(
@@ -213,7 +213,7 @@ Deno.test("an exported function infers its fails clause and closes its with clau
       .signature.written,
     { result: true, fails: false, uses: true },
   );
-  const bound = check(`export const read = (): Int fails Other => Clock.now()`);
+  const bound = check(`export const read = (): Int fails Other ~> Clock.now()`);
   assertEquals(codes(bound), [
     "failure-contract/001",
     "requirement-contract/001",
@@ -230,7 +230,7 @@ Deno.test("an exported function infers its fails clause and closes its with clau
 
 Deno.test("a binding type annotation keeps the contract closed", () => {
   const project = check(`
-const read: (n: Int) ~> Int = (n) => Clock.now()
+const read: (n: Int) ~> Int = (n) ~> Clock.now()
 `);
   assertEquals(codes(project), [
     "failure-contract/001",

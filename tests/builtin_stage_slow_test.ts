@@ -24,10 +24,10 @@ Deno.test("all runs as a pipeline stage over an array and a record", async () =>
   const result = await stage(
     `type Int = int
 type Pair = { left: Int, right: Int }
-export const array = (): Int[] => [defer(1), defer(2)] |> all
-export const bounded = (): Int[] =>
+export const array = (): Int[] ~> [defer(1), defer(2)] |> all
+export const bounded = (): Int[] ~>
   [defer(3), defer(4)] |> all({ concurrency: "unbounded" })
-export const record = (): Pair =>
+export const record = (): Pair ~>
   ({ left: defer(5), right: defer(6) }) |> all
 `,
     `import { Effect } from "effect";
@@ -54,7 +54,7 @@ export error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
 const step = (error: Stop, attempt: Int): Option<Duration> => if (attempt < 3) { Some(0ms) } else { None }
 const policy: RetrySchedule<Stop> = step |> retrySchedule
-export const main = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
+export const main = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })
 `,
     `import { Effect, Layer } from "effect";
 import { Jobs, Stop, main } from "./main.ts";
@@ -100,7 +100,7 @@ Deno.test("scoped runs as a pipeline stage and closes the child with its scope",
   Child.wait()
   Child.alive()
 })
-export const main = (): Bool with Child.run | Child.wait | Child.alive => job |> scoped
+export const main = (): Bool with Child.run | Child.wait | Child.alive ~> job |> scoped
 `,
     CHILD_RUN,
     "scoped",
@@ -115,7 +115,7 @@ Deno.test("forkScoped runs as a pipeline stage and the child closes with its sco
   Child.wait()
   Child.alive()
 })
-export const main = (): Bool with Child.run | Child.wait | Child.alive => scoped(job)
+export const main = (): Bool with Child.run | Child.wait | Child.alive ~> scoped(job)
 `,
     CHILD_RUN,
     "fork",

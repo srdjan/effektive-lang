@@ -12,7 +12,7 @@ const TYPES = "type Int = int\n";
 Deno.test("timeout keeps the job result and adds TimeoutError to its failures", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int fails TimeoutError => timeout(1, 5s)\n`,
+      `${TYPES}export const a = (): Int fails TimeoutError ~> timeout(1, 5s)\n`,
     ),
     [],
   );
@@ -21,7 +21,7 @@ Deno.test("timeout keeps the job result and adds TimeoutError to its failures", 
 Deno.test("an exported function that uses timeout must list TimeoutError in fails", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export error Other = {}\nexport const a = (): Int fails Other => timeout(1, 5s)\n`,
+      `${TYPES}export error Other = {}\nexport const a = (): Int fails Other ~> timeout(1, 5s)\n`,
     ),
     [
       "failure-contract/001 the body can fail with TimeoutError, which the `fails` clause does not list",
@@ -32,9 +32,9 @@ Deno.test("an exported function that uses timeout must list TimeoutError in fail
 Deno.test("timeout adds the job failures and requirements to its own", () => {
   const source = `${TYPES}export error Stop = {}
 export service Jobs { next(): Int fails Stop }
-export const a = (): Int fails TimeoutError | Stop with Jobs.next =>
+export const a = (): Int fails TimeoutError | Stop with Jobs.next ~>
   timeout(Jobs.next(), 1s)
-export const missing = (): Int fails TimeoutError => timeout(Jobs.next(), 1s)
+export const missing = (): Int fails TimeoutError ~> timeout(Jobs.next(), 1s)
 `;
   assertEquals(diagnosticsOf(source), [
     "failure-contract/001 the body can fail with Stop, which the `fails` clause does not list",
@@ -45,7 +45,7 @@ export const missing = (): Int fails TimeoutError => timeout(Jobs.next(), 1s)
 Deno.test("a catch arm for TimeoutError removes it from the failure set", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int =>
+      `${TYPES}export const a = (): Int ~>
   try { timeout(1, 5s) } catch { TimeoutError(e) => 0 }
 `,
     ),
@@ -56,7 +56,7 @@ Deno.test("a catch arm for TimeoutError removes it from the failure set", () => 
 Deno.test("timeout is direct-only and rejects pipeline form", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int fails TimeoutError => 1 |> timeout(5s)\n`,
+      `${TYPES}export const a = (): Int fails TimeoutError ~> 1 |> timeout(5s)\n`,
     ),
     ["type-mismatch/010 `timeout` requires direct call syntax"],
   );
@@ -65,27 +65,27 @@ Deno.test("timeout is direct-only and rejects pipeline form", () => {
 Deno.test("timeout rejects a wrong count and a non-Duration duration", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int fails TimeoutError => timeout(1)\n`,
+      `${TYPES}export const a = (): Int fails TimeoutError ~> timeout(1)\n`,
     ),
     ["type-mismatch/004 `timeout` takes 2 arguments, but 1 is given"],
   );
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int fails TimeoutError => timeout(1, "x")\n`,
+      `${TYPES}export const a = (): Int fails TimeoutError ~> timeout(1, "x")\n`,
     ),
     ["type-mismatch/003 the timeout duration has type string, but Duration is expected"],
   );
 });
 
 Deno.test("sleep takes one Duration and returns void without failures", () => {
-  assertEquals(diagnosticsOf("export const a = (): void => sleep(10ms)\n"), []);
-  assertEquals(diagnosticsOf("export const a = (): void => sleep(2s)\n"), []);
+  assertEquals(diagnosticsOf("export const a = (): void ~> sleep(10ms)\n"), []);
+  assertEquals(diagnosticsOf("export const a = (): void ~> sleep(2s)\n"), []);
   assertEquals(
-    diagnosticsOf("export const a = (): void => sleep(1, 2)\n"),
+    diagnosticsOf("export const a = (): void ~> sleep(1, 2)\n"),
     ["type-mismatch/004 `sleep` takes 1 argument, but 2 are given"],
   );
   assertEquals(
-    diagnosticsOf('export const a = (): void => sleep("x")\n'),
+    diagnosticsOf('export const a = (): void ~> sleep("x")\n'),
     ["type-mismatch/003 the sleep duration has type string, but Duration is expected"],
   );
 });
@@ -102,8 +102,8 @@ Deno.test("timeout and sleep are shadowable, so a local may reuse the names", ()
 // ------------------------------------------------------------------ validator
 
 const SOURCE =
-  `${TYPES}export const slow = (): Int fails TimeoutError => timeout(1, 5s)
-export const nap = (): void => sleep(10ms)
+  `${TYPES}export const slow = (): Int fails TimeoutError ~> timeout(1, 5s)
+export const nap = (): void ~> sleep(10ms)
 `;
 
 function find<K extends Expr["kind"]>(

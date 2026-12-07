@@ -178,12 +178,12 @@ Deno.test("a literal at a foreign sealed type reports sealed/001 and a local mem
   });
 });
 
-const COLLECTIONS: readonly (readonly [string, string])[] = [
-  ["map", "map(xs, (x) => x)"],
-  ["filter", "filter(xs, (x) => true)"],
-  ["fold", "fold(xs, 0, (acc, x) => acc)"],
-  ["map", "map(xs, (x) => x, { concurrency: 1 })"],
-  ["sort", "sort(xs)"],
+const COLLECTIONS: readonly (readonly [string, string, string])[] = [
+  ["map", "map(xs, (x) => x)", "=>"],
+  ["filter", "filter(xs, (x) => true)", "=>"],
+  ["fold", "fold(xs, 0, (acc, x) => acc)", "=>"],
+  ["map", "map(xs, (x) => x, { concurrency: 1 })", "~>"],
+  ["sort", "sort(xs)", "=>"],
 ];
 
 // BP-B32. A collection builtin unpacks an array, so it must not unpack a
@@ -195,13 +195,13 @@ Deno.test("a collection builtin rejects a foreign sealed array and takes a plain
 export sealed type SecretList = Int[]
 export type Open = Int[]
 `;
-  for (const [name, expression] of COLLECTIONS) {
+  for (const [name, expression, arrow] of COLLECTIONS) {
     if (!PRELUDE_NAMES.has(name)) {
       failures.push(`${name} is not a prelude name`);
     }
     for (const type of ["SecretList", "Open"]) {
       const main = `import { Int, SecretList, Open } from "./lib.eff"
-const f = (xs: ${type}) => ${expression}\n`;
+const f = (xs: ${type}) ${arrow} ${expression}\n`;
       const found = codesOf(revisionOf({ "lib.eff": lib, "main.eff": main }));
       if (type === "SecretList") counts.sealed++;
       else counts.plain++;

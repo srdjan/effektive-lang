@@ -139,7 +139,7 @@ Deno.test("encoded default callbacks may fail only with SchemaIssue or SchemaErr
   ) {
     const accepted = checked(
       prefix +
-        `const ok = schemaDefaultKey(converted, (): Text fails ${failures} => "1", { on: "encoded" })`,
+        `const ok = schemaDefaultKey(converted, (): Text fails ${failures} ~> "1", { on: "encoded" })`,
     );
     assertEquals(accepted.diagnostics, [], failures);
   }
@@ -149,7 +149,7 @@ Deno.test("encoded default callbacks may fail only with SchemaIssue or SchemaErr
       ["SchemaIssue | SchemaError", '"1"'],
     ]
   ) {
-    const callback = `(): Text fails ${failures} => ${body}`;
+    const callback = `(): Text fails ${failures} ~> ${body}`;
     const source = prefix + "error Other = {}\n" +
       `const bad = schemaDefaultKey(converted, ${callback}, { on: "encoded" })`;
     const { diagnostics } = checked(source);

@@ -13,14 +13,14 @@ const makeLayer = (): Layer<S> with S.op ~> {
   layer(S, { op: () => n, read: () => n, unsafe: (_e) => false })
 }
 
-export const recordWithClosure = (): { fn: () ~> Int with S.op, v: Int } with never =>
-  { fn: () => S.op(), v: S.op() }
+export const recordWithClosure = (): { fn: () ~> Int with S.op, v: Int } with never ~>
+  { fn: () ~> S.op(), v: S.op() }
 
-export const listWithClosure = (): [() ~> Int with S.op, Int] with never =>
-  [() => S.op(), S.op()]
+export const listWithClosure = (): [() ~> Int with S.op, Int] with never ~>
+  [() ~> S.op(), S.op()]
 
-export const provideDischarged = (): Int with never =>
+export const provideDischarged = (): Int with never ~>
   provide(makeLayer(), S.op())
 
-export const retryWhileUnsafe = (): Int fails E with S.read | S.unsafe =>
-  retry(S.read(), { while: e => S.unsafe(e) })
+export const retryWhileUnsafe = (): Int fails E with S.read | S.unsafe ~>
+  retry(S.read(), { while: e ~> S.unsafe(e) })

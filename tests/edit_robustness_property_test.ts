@@ -147,7 +147,7 @@ for (const seed of SEEDS) {
 
 const EXPECTED_L1: Record<number, readonly [number, number]> = {
   1: [26, 4],
-  2: [26, 4],
+  2: [24, 6],
   3: [28, 2],
   4: [22, 8],
   5: [28, 2],
@@ -445,8 +445,8 @@ const ERROR_SIGNATURES: readonly string[] = [
   "export type Int = int\nconst f = (x: Int): Missing => 1\nconst a = f(1)\n",
   "export type Int = int\nconst f = (x: Missing) => x\nconst a = f(1)\nconst b = [1] |> map(f)\n",
   "export type Int = int\nservice S { op(x: Missing): Int }\nconst g = (n: Int) => n - missing\nconst a = g(1)\n",
-  "type Text = string\nconst consume = (value: Text): Text => value\nexport const omitted = (input): Text fails SchemaError => consume(input.name + missing)\nexport const bad = (input: Missing): Text => consume(input)\n",
-  "type Text = string\nconst consume = (value: Text): Text => value\nexport const omitted = (input): Text fails SchemaError => consume(input.name)\nexport const bad = (input: Missing): Text => consume(input)\n",
+  "type Text = string\nconst consume = (value: Text): Text => value\nexport const omitted = (input): Text fails SchemaError ~> consume(input.name + missing)\nexport const bad = (input: Missing): Text => consume(input)\n",
+  "type Text = string\nconst consume = (value: Text): Text => value\nexport const omitted = (input): Text fails SchemaError ~> consume(input.name)\nexport const bad = (input: Missing): Text => consume(input)\n",
 ];
 
 Deno.test("L4: every offset of programs with unresolved signature types gives clean answers", () => {

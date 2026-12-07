@@ -8,6 +8,6 @@ export const runWithScope = (
   forkScoped(run(job))
 }
 
-export const missingScope = (): void fails never with never => {
+export const missingScope = (): void fails never with never ~> {
   forkScoped(Audit.log(1))
 }

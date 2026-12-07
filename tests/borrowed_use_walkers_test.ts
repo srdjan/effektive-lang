@@ -55,7 +55,7 @@ const RECORD_ROWS: readonly Row[] = [
   },
   {
     name: "call inside an arrow",
-    body: "const later = () => file.read(); later()",
+    body: "const later = () ~> file.read(); later()",
     reports: 1,
   },
   {
@@ -80,7 +80,7 @@ for (const row of RECORD_ROWS) {
     const text = `
 type Text = string
 service Files { open(): { read: () ~> Text, close: () ~> void } }
-const probe = () => using (file = Files.open()) { ${row.body} } finally { file.close() }
+const probe = () ~> using (file = Files.open()) { ${row.body} } finally { file.close() }
 `;
     assertEquals(reportsOf(single(text), "m.eff", RECORD), row.reports);
   });
@@ -107,7 +107,7 @@ export service Files {
 `,
     "main.eff": `
 import { Handle, Text, Files } from "host:files"
-const borrowed = (borrow handle: Handle): Text with Files.read => Files.read(handle)
+const borrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
 const unborrowed = (handle: Handle): Text => "x"
 ${main}
 `,
@@ -137,7 +137,7 @@ const HANDLE_ROWS: readonly Row[] = [
   { name: "return the handle", body: "handle", reports: 1 },
   {
     name: "use inside an arrow",
-    body: "const later = () => Files.read(handle); later()",
+    body: "const later = () ~> Files.read(handle); later()",
     reports: 1,
   },
   {
@@ -165,7 +165,7 @@ const HANDLE_ROWS: readonly Row[] = [
 for (const row of HANDLE_ROWS) {
   Deno.test(`borrowed handle in using: ${row.name}`, () => {
     const main =
-      `const probe = (): Text with Files.open | Files.read | Files.plain | Files.both | Files.second | Files.close =>
+      `const probe = (): Text with Files.open | Files.read | Files.plain | Files.both | Files.second | Files.close ~>
   using (handle = Files.open()) { ${row.body} } finally { Files.close(handle) }`;
     assertEquals(
       reportsOf(handleProject(main), "main.eff", HANDLE),
@@ -185,7 +185,7 @@ const PARAMETER_ROWS: readonly Row[] = [
   },
   {
     name: "use inside an arrow",
-    body: "{ const later = () => Files.read(handle); later() }",
+    body: "{ const later = () ~> Files.read(handle); later() }",
     reports: 1,
   },
 ];
@@ -193,7 +193,7 @@ const PARAMETER_ROWS: readonly Row[] = [
 for (const row of PARAMETER_ROWS) {
   Deno.test(`borrow parameter: ${row.name}`, () => {
     const main =
-      `const probe = (borrow handle: Handle): Text with Files.read | Files.plain => ${row.body}`;
+      `const probe = (borrow handle: Handle): Text with Files.read | Files.plain ~> ${row.body}`;
     assertEquals(
       reportsOf(handleProject(main), "main.eff", HANDLE),
       row.reports,
@@ -247,12 +247,12 @@ export service Files {
 
 type BorrowFn = (borrow handle: Handle) ~> Text with Files.read
 
-const impl = (borrow handle: Handle): Text with Files.read =>
+const impl = (borrow handle: Handle): Text with Files.read ~>
   Files.read(handle)
 
 const callBorrow: BorrowFn = impl
 
-export const run = (): Text with Files.open | Files.read | Files.close =>
+export const run = (): Text with Files.open | Files.read | Files.close ~>
   using (h = Files.open()) { callBorrow(h) } finally { Files.close(h) }
 `,
     }),

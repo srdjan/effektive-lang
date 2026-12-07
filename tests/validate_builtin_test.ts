@@ -139,21 +139,21 @@ Deno.test("builtin import payloads pin shape errors for every builtin name", () 
   const cases: readonly [string, string, Type, string, string][] = [
     [
       "map",
-      "map([1], (n) => n + 1)",
+      "() => map([1], (n) => n + 1)",
       { ...base, parameters: [] },
       "validation/002",
       "the builtin map has an invalid parameter count 0",
     ],
     [
       "filter",
-      "filter([1], (n) => n > 0)",
+      "() => filter([1], (n) => n > 0)",
       { ...base, parameters: [array, { ...unary, result: int }] },
       "validation/002",
       "the builtin filter returns the array type with a boolean predicate",
     ],
     [
       "fold",
-      "fold([1], 0, (sum, n) => sum + n)",
+      "() => fold([1], 0, (sum, n) => sum + n)",
       {
         ...base,
         parameters: [array, int, {
@@ -168,21 +168,21 @@ Deno.test("builtin import payloads pin shape errors for every builtin name", () 
     ],
     [
       "all",
-      "all([defer(() => 1)], { concurrency: 2 })",
+      "() ~> all([defer(() => 1)], { concurrency: 2 })",
       { ...base, execution: "effect", parameters: [int] },
       "validation/002",
       "the builtin all takes a tuple, record, or array of Effects",
     ],
     [
       "traverse",
-      "map([1], (n) => n + 1, { concurrency: 2 })",
+      "() ~> map([1], (n) => n + 1, { concurrency: 2 })",
       { ...base, execution: "effect" },
       "validation/003",
       "traverse invokes an effect callback and carries its failures and requirements",
     ],
     [
       "all",
-      "all([defer(() => 1)], { concurrency: 2 })",
+      "() ~> all([defer(() => 1)], { concurrency: 2 })",
       {
         ...base,
         execution: "effect",
@@ -196,7 +196,7 @@ Deno.test("builtin import payloads pin shape errors for every builtin name", () 
     ],
     [
       "all",
-      "all([defer(() => 1)], { concurrency: 2 })",
+      "() ~> all([defer(() => 1)], { concurrency: 2 })",
       {
         ...base,
         execution: "effect",
@@ -214,28 +214,28 @@ Deno.test("builtin import payloads pin shape errors for every builtin name", () 
     ],
     [
       "all",
-      "all([defer(() => 1)], { concurrency: 2 })",
+      "() ~> all([defer(() => 1)], { concurrency: 2 })",
       { ...base, execution: "effect", parameters: [array] },
       "validation/002",
       "the builtin all requires an Effect at every position",
     ],
     [
       "map",
-      "map([1], (n) => n + 1)",
+      "() => map([1], (n) => n + 1)",
       { ...base, parameters: [int, unary] },
       "validation/002",
       "the builtin map takes an array as its first parameter",
     ],
     [
       "map",
-      "map([1], (n) => n + 1)",
+      "() => map([1], (n) => n + 1)",
       { ...base, parameters: [array, int] },
       "validation/002",
       "the builtin map takes a function as its last parameter",
     ],
     [
       "traverse",
-      "map([1], (n) => n + 1, { concurrency: 2 })",
+      "() ~> map([1], (n) => n + 1, { concurrency: 2 })",
       {
         ...base,
         execution: "effect",
@@ -246,7 +246,7 @@ Deno.test("builtin import payloads pin shape errors for every builtin name", () 
     ],
   ];
   for (const [name, expression, type, code, message] of cases) {
-    const source = `const probe = () => ${expression}\n`;
+    const source = `const probe = ${expression}\n`;
     const ir = lower(source);
     const imp = ir.imports[0];
     assert(imp.values[0].id.includes(`/${name}/`));
@@ -300,13 +300,13 @@ Deno.test("an effectful callback specialization recorded pure is rejected for ma
   });
   for (
     const [name, result, expression] of [
-      ["map", "Int[]", "map(xs, (n) => S.a(n))"],
-      ["filter", "Int[]", "filter(xs, (n) => S.b(n))"],
-      ["fold", "Int", "fold(xs, 0, (t, n) => t + S.a(n))"],
+      ["map", "Int[]", "map(xs, (n) ~> S.a(n))"],
+      ["filter", "Int[]", "filter(xs, (n) ~> S.b(n))"],
+      ["fold", "Int", "fold(xs, 0, (t, n) ~> t + S.a(n))"],
     ]
   ) {
     const source =
-      `${head}const probe = (xs: Int[]): ${result} with S.a | S.b => ${expression}\n`;
+      `${head}const probe = (xs: Int[]): ${result} with S.a | S.b ~> ${expression}\n`;
     const diagnostics = forgedSpecialization(source, pure);
     assert(
       diagnostics.some(([code, message]) =>
@@ -353,9 +353,9 @@ service S {
   a(n: Int): Int fails Stop
   b(n: Int): Flag
 }
-const m = (xs: Int[]): Int[] fails Stop with S.a => map(xs, (n) => S.a(n))
-const f = (xs: Int[]): Int[] with S.b => xs |> filter((n) => S.b(n))
-const g = (xs: Int[]): Int fails Stop with S.a => fold(xs, 0, (t, n) => t + S.a(n))
+const m = (xs: Int[]): Int[] fails Stop with S.a ~> map(xs, (n) ~> S.a(n))
+const f = (xs: Int[]): Int[] with S.b ~> xs |> filter((n) ~> S.b(n))
+const g = (xs: Int[]): Int fails Stop with S.a ~> fold(xs, 0, (t, n) ~> t + S.a(n))
 `;
   lower(source);
 });
@@ -363,7 +363,7 @@ const g = (xs: Int[]): Int fails Stop with S.a => fold(xs, 0, (t, n) => t + S.a(
 const UPDATE_REF_SOURCE = `type Int = int
 error Stop = { at: int }
 service S { step(n: Int): Int fails Stop }
-const probe = (r: Ref<Int>): void fails Stop with S.step => updateRef(r, (n) => S.step(n))
+const probe = (r: Ref<Int>): void fails Stop with S.step ~> updateRef(r, (n) ~> S.step(n))
 `;
 
 function forgedUpdateRef(
@@ -387,7 +387,7 @@ function forgedUpdateRef(
 Deno.test("a genuine pure and effectful updateRef validate with no diagnostic", () => {
   lower(UPDATE_REF_SOURCE);
   lower(
-    "type Int = int\nconst probe = (r: Ref<Int>): void => updateRef(r, (n) => n + 1)\n",
+    "type Int = int\nconst probe = (r: Ref<Int>): void ~> updateRef(r, (n) => n + 1)\n",
   );
 });
 
@@ -459,7 +459,7 @@ type Jobs = [Effect<Int>, Effect<Int>]
 const jobs: Jobs = [defer(1), defer(2)]
 const doubled = (xs: Int[]): Int[] => map(xs, (n) => n + 1)
 const kept = (xs: Int[]): Int[] => filter(xs, (n) => n > 1)
-const both = (): [Int, Int] => all(jobs)
+const both = (): [Int, Int] ~> all(jobs)
 `,
 };
 

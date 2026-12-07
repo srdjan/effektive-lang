@@ -30,7 +30,7 @@ export const brandedResult: Int | Text = branded({ kind: Tag("a"), value: "brand
 export const a: Choice = { kind: "a", value: 1 }
 export const b: Choice = { kind: "b", value: "hello" }
 export const one: Int = 1
-export const make = (next: () ~> Text): Choice => ({ kind: "b", value: next() })
+export const make = (next: () ~> Text): Choice ~> ({ kind: "b", value: next() })
 export const formatted = (x: LongTags): Int => match x { { longDiscriminatorField: "aVeryLongDiscriminatorLiteralStringToForceMultilineFormatting", ...a } => a.value, { longDiscriminatorField: "anotherVeryLongDiscriminatorLiteralStringToForceMultilineFormatting", ...b } => b.value, _ => 0 }
 `;
   const project = checkModule(source, "main.eff");

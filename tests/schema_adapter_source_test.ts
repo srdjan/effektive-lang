@@ -63,7 +63,7 @@ Deno.test("required-to-optional field forms and shadowing are accepted", () => {
     requiredOptionalPrefix +
       `const field: SchemaDecodedOptional<Text, Text, Read.next> =
   schemaOptionalFromRequired(text, optional,
-    (value: Text): Option<Text> with Read.next => Some(Read.next(value)),
+    (value: Text): Option<Text> with Read.next ~> Some(Read.next(value)),
     (value: Option<Text>): Text => match value { Some(name) => name, None => "" })
 const record: Schema<{ name?: Text }, { name: Text }, Read.next> =
   schemaStruct({ name: field })`,
@@ -123,7 +123,7 @@ Deno.test("required-to-optional fields reject mismatched callbacks and descripto
     {
       name: "unrelated failure",
       initializer:
-        `schemaOptionalFromRequired(text, optional, (value: Text): Option<Text> fails Other => fail(Other({})), ${goodEncode})`,
+        `schemaOptionalFromRequired(text, optional, (value: Text): Option<Text> fails Other ~> fail(Other({})), ${goodEncode})`,
       expected: [[
         "type-mismatch/010",
         "callbacks may fail only with SchemaIssue",
@@ -133,7 +133,7 @@ Deno.test("required-to-optional fields reject mismatched callbacks and descripto
     {
       name: "SchemaError failure",
       initializer:
-        `schemaOptionalFromRequired(text, optional, (value: Text): Option<Text> fails SchemaError => { const decoded = schemaDecode(text, value)\n Some(decoded) }, ${goodEncode})`,
+        `schemaOptionalFromRequired(text, optional, (value: Text): Option<Text> fails SchemaError ~> { const decoded = schemaDecode(text, value)\n Some(decoded) }, ${goodEncode})`,
       expected: [[
         "type-mismatch/010",
         "callbacks may fail only with SchemaIssue",
@@ -177,14 +177,14 @@ const record = schemaStruct({ option, defaulted, normalized })`,
   );
   accepted(
     optionalTransformPrefix +
-      `const failingDefault = schemaDefaultKey(integer, (): Int fails SchemaIssue => 1)
-const effectfulDefault = schemaDefaultKey(integer, (): Int with Need.next => Need.next(1))
-const existingError = schemaDefaultKey(integer, (): Int fails SchemaError => schemaDecode(integer, 1))
+      `const failingDefault = schemaDefaultKey(integer, (): Int fails SchemaIssue ~> 1)
+const effectfulDefault = schemaDefaultKey(integer, (): Int with Need.next ~> Need.next(1))
+const existingError = schemaDefaultKey(integer, (): Int fails SchemaError ~> schemaDecode(integer, 1))
 const failingOptional = schemaOptionalTransform(optional, optional,
-  (value: Option<Int>): Option<Int> fails SchemaIssue => None,
+  (value: Option<Int>): Option<Int> fails SchemaIssue ~> None,
   (value: Option<Int>): Option<Int> => value)
 const effectfulOptional = schemaOptionalTransform(optional, optional,
-  (value: Option<Int>): Option<Int> with Need.next => { const tick = Need.next(1)
+  (value: Option<Int>): Option<Int> with Need.next ~> { const tick = Need.next(1)
     value },
   (value: Option<Int>): Option<Int> => value)`,
   );
@@ -237,11 +237,11 @@ Deno.test("optional descriptors cannot run and callback failures and types stay 
     {
       name: "unrelated default failure",
       initializer:
-        "schemaDefaultKey(integer, (): Int fails Other => fail(Other({})))",
+        "schemaDefaultKey(integer, (): Int fails Other ~> fail(Other({})))",
       expected: [[
         "type-mismatch/010",
         "callback may fail only with SchemaIssue or SchemaError",
-        "(): Int fails Other => fail(Other({}))",
+        "(): Int fails Other ~> fail(Other({}))",
       ]],
     },
     {
@@ -267,7 +267,7 @@ Deno.test("optional descriptors cannot run and callback failures and types stay 
     {
       name: "unrelated optional failure",
       initializer:
-        `schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other => fail(Other({})), ${identity})`,
+        `schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails Other ~> fail(Other({})), ${identity})`,
       expected: [[
         "type-mismatch/010",
         "callbacks may fail only with SchemaIssue",
@@ -277,7 +277,7 @@ Deno.test("optional descriptors cannot run and callback failures and types stay 
     {
       name: "SchemaError optional failure",
       initializer:
-        `schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaError => { const decoded = schemaDecode(integer, 1)\n Some(decoded) }, ${identity})`,
+        `schemaOptionalTransform(optional, optional, (value: Option<Int>): Option<Int> fails SchemaError ~> { const decoded = schemaDecode(integer, 1)\n Some(decoded) }, ${identity})`,
       expected: [[
         "type-mismatch/010",
         "callbacks may fail only with SchemaIssue",

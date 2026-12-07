@@ -76,7 +76,7 @@ import { Positive, Int, one, two } from "./domain.eff"
 const positiveSchema: Schema<Positive> = schema()
 export const arithmetic: Positive = one - two
 export const widened: Int = Int(one)
-export const decoded = (input: unknown): Positive fails SchemaError =>
+export const decoded = (input: unknown): Positive fails SchemaError ~>
   schemaDecode(positiveSchema, input)
 `,
   }, ["main.eff"]);
@@ -143,7 +143,7 @@ Deno.test("running an empty-channel deferred value remains effectful", () => {
     ...CONFIG,
     "main.eff": `
 type Int = int
-export const runEmpty = (): Int => run(defer(1))
+export const runEmpty = (): Int ~> run(defer(1))
 `,
   }, ["main.eff"]);
   const module = lowered.get("main");
@@ -162,7 +162,7 @@ Deno.test("imported effects cannot run in an initializer", () => {
       ...CONFIG,
       "jobs.eff": `
 export type Int = int
-export const runEmpty = (): Int => run(defer(1))
+export const runEmpty = (): Int ~> run(defer(1))
 `,
       "main.eff": `
 import { Int, runEmpty } from "./jobs.eff"
@@ -180,7 +180,7 @@ Deno.test("fully provided effects keep effect mode after discharging requirement
 type Int = int
 service Clock { now(): Int }
 const supplied = layer(Clock, { now: () => 1 })
-export const closed = (): Int => provide(supplied, Clock.now())
+export const closed = (): Int ~> provide(supplied, Clock.now())
 `,
   }, ["main.eff"]);
   const module = lowered.get("main");
@@ -199,7 +199,7 @@ Deno.test("unmarked function parameters retain effect execution and map accepts 
       ...CONFIG,
       "main.eff": `
 type Int = int
-export const apply = (values: Int[], callback: (value: Int) ~> Int): Int[] =>
+export const apply = (values: Int[], callback: (value: Int) ~> Int): Int[] ~>
   map(values, callback)
 `,
     }, ["main.eff"]),
@@ -226,8 +226,8 @@ export const MovingClock: Layer<Clock> = layer(Clock, { now: () => 2 })
 import { Int, Clock } from "./clock.eff"
 import { FixedClock } from "./fixed.eff"
 import { MovingClock } from "./moving.eff"
-export const fixed = (): Int => provide(FixedClock, Clock.now())
-export const moving = (): Int => provide(MovingClock, Clock.now())
+export const fixed = (): Int ~> provide(FixedClock, Clock.now())
+export const moving = (): Int ~> provide(MovingClock, Clock.now())
 `,
   }, ["main.eff"]);
 });
@@ -243,7 +243,7 @@ export provider ClockLive provides Clock
 `,
   "domain.eff": `
 import { Int, Clock, ClockLive } from "host:clock"
-export const current = (): Int => provide(ClockLive, Clock.now())
+export const current = (): Int ~> provide(ClockLive, Clock.now())
 `,
 };
 

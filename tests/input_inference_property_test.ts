@@ -143,7 +143,7 @@ function functionShape(random: Random): Shape {
     kind: "function",
     source: (use) =>
       `${TYPES}const target = (${namesOf(prims)}): Int => 1\n` +
-      `export const f = (${header}): Int => ${
+      `export const f = (${header}): Int ~> ${
         use === "pipe"
           ? `${left.expr} |> target${rest}`
           : `target(${[left.expr, ...extras.args].join(", ")})`
@@ -182,7 +182,7 @@ function callbackShape(random: Random): Shape {
         ? `{\n  const r = ${call}\n  const fn: Cb = cb\n  r\n}`
         : call;
       return `${TYPES}export type Cb = (${namesOf(prims)}) ~> Int\n` +
-        `const f = (${header}): Int => ${body}\n`;
+        `const f = (${header}): Int ~> ${body}\n`;
     },
     parameters: resolved
       ? [`cb: Cb`, `input: ${left.type}`, ...extras.params].join(", ")
@@ -203,7 +203,7 @@ function errorShape(random: Random): Shape {
     kind: "error",
     source: (use) =>
       `${TYPES}export error Issue = { value: ${first}, other: ${second} }\n` +
-      `export const f = (${header}): Issue => ${
+      `export const f = (${header}): Issue ~> ${
         use === "pipe" ? `(${record}) |> Issue` : `Issue(${record})`
       }\n`,
     parameters: [`input: ${left.type}`, ...extras.params].join(", "),
@@ -272,25 +272,25 @@ const BINDINGS: readonly Binding[] = [
   {
     name: "direct",
     hasCallback: true,
-    make: (_, args) => `const f = (cb: Cb, input): Int => cb(${args})\n`,
+    make: (_, args) => `const f = (cb: Cb, input): Int ~> cb(${args})\n`,
   },
   {
     name: "annotated",
     hasCallback: true,
     make: (_, args) =>
-      `const f = (cb, input): Int => {\n  const fn: Cb = cb\n  cb(${args})\n}\n`,
+      `const f = (cb, input): Int ~> {\n  const fn: Cb = cb\n  cb(${args})\n}\n`,
   },
   {
     name: "annotated after",
     hasCallback: true,
     make: (_, args) =>
-      `const f = (cb, input): Int => {\n  const r = cb(${args})\n  const fn: Cb = cb\n  r\n}\n`,
+      `const f = (cb, input): Int ~> {\n  const r = cb(${args})\n  const fn: Cb = cb\n  r\n}\n`,
   },
   {
     name: "annotated local",
     hasCallback: true,
     make: (_, args) =>
-      `const f = (cb, input): Int => {\n  const fn: Cb = cb\n  fn(${args})\n}\n`,
+      `const f = (cb, input): Int ~> {\n  const fn: Cb = cb\n  fn(${args})\n}\n`,
   },
   {
     name: "arrow",
@@ -393,10 +393,10 @@ function chainOf(random: Random): Chain {
 }
 
 const LEAVES: Readonly<Record<Chain["leaf"], string>> = {
-  param: "const leaf = (v, cb: Fn): Int => cb(v)\n",
+  param: "const leaf = (v, cb: Fn): Int ~> cb(v)\n",
   annotated:
-    "const leaf = (v, cb): Int => {\n  const fn: Fn = cb\n  cb(v)\n}\n",
-  pipe: "const leaf = (v, cb: Fn): Int => v |> cb\n",
+    "const leaf = (v, cb): Int ~> {\n  const fn: Fn = cb\n  cb(v)\n}\n",
+  pipe: "const leaf = (v, cb: Fn): Int ~> v |> cb\n",
   bare: "const leaf = (v, cb): Int => cb(v)\n",
 };
 
@@ -405,9 +405,9 @@ function chainSource(chain: Chain): string {
   let text = `${TYPES}export type Fn = (n: Int) ~> Int\n${LEAVES[chain.leaf]}`;
   chain.hops.forEach((hop, index) => {
     const next = index === 0 ? "leaf" : `hop${index}`;
-    text += `const hop${index + 1} = (v, cb): Int => ${
-      hop === "call" ? `${next}(v, cb)` : `v |> ${next}(cb)`
-    }\n`;
+    text += `const hop${index + 1} = (v, cb): Int ${
+      chain.leaf === "bare" ? "=>" : "~>"
+    } ${hop === "call" ? `${next}(v, cb)` : `v |> ${next}(cb)`}\n`;
   });
   return text;
 }
@@ -467,16 +467,16 @@ Deno.test("BP2-18.L3: the order of declarations does not change inferred inputs"
 
 /** Callers of `callee` in another module: valid, mistyped, and forwarding. */
 const CALLERS: readonly string[] = [
-  "export const useA = (): Int => callee({ f: 1 })\n",
-  `export const useB = (): Int => callee({ f: "a" })\n`,
-  "export const useC = (x): Int => callee(x)\n",
-  "export const useD = (x): Int => x |> callee\n",
+  "export const useA = (): Int ~> callee({ f: 1 })\n",
+  `export const useB = (): Int ~> callee({ f: "a" })\n`,
+  "export const useC = (x): Int ~> callee(x)\n",
+  "export const useD = (x): Int ~> x |> callee\n",
 ];
 
 /** The library module: the chain, and an exported function that uses it. */
 function librarySource(chain: Chain): string {
   return chainSource(chain) +
-    `export const callee = (input): Int => hop${chain.depth}(input.f, (n: Int): Int => n)\n`;
+    `export const callee = (input): Int ~> hop${chain.depth}(input.f, (n: Int): Int => n)\n`;
 }
 
 Deno.test("BP2-18.L3: a caller in another module does not change the callee interface", () => {

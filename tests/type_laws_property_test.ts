@@ -436,7 +436,7 @@ Deno.test("schemaRecursive rejects a parameter that the Schema does not fit", ()
 Deno.test("schemaMake with a literal and a foreign sealed make input", () => {
   const main = POSITIVE_IMPORT +
     `type R = { s: Schema<int, int, never, never, Positive> }
-export const f = (r: R): Whole fails SchemaIssue => schemaMake(r.s, 1)
+export const f = (r: R): Whole fails SchemaIssue ~> schemaMake(r.s, 1)
 `;
   assertEquals(sourceCodes(POSITIVE_LIB, main), {
     checker: ["type-mismatch/003"],
@@ -447,7 +447,7 @@ export const f = (r: R): Whole fails SchemaIssue => schemaMake(r.s, 1)
 Deno.test("schemaMake with a foreign sealed value and make input", () => {
   const main = POSITIVE_IMPORT +
     `type R = { s: Schema<int, int, never, never, Positive> }
-export const f = (r: R, p: Positive): Whole fails SchemaIssue =>
+export const f = (r: R, p: Positive): Whole fails SchemaIssue ~>
   schemaMake(r.s, p)
 `;
   assertEquals(sourceCodes(POSITIVE_LIB, main), { checker: [], validator: [] });

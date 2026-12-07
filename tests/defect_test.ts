@@ -21,7 +21,7 @@ export service Log {
 
 Deno.test("a catch block with only a Defect arm is valid", () => {
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int with Log.boom =>
+    diagnosticsOf(`${HEAD}export const a = (): Int with Log.boom ~>
   try { Log.boom() } catch { Defect(d) => 0 }
 `),
     [],
@@ -30,9 +30,9 @@ Deno.test("a catch block with only a Defect arm is valid", () => {
 
 Deno.test("a Defect arm needs no failure in the protected block, and joins typed arms", () => {
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int with Log.next =>
+    diagnosticsOf(`${HEAD}export const a = (): Int with Log.next ~>
   try { Log.next() } catch { Stop(e) => e.n, Defect(d) => 0 }
-export const b = (): Int => try { 1 } catch { Defect(d) => 2 }
+export const b = (): Int ~> try { 1 } catch { Defect(d) => 2 }
 `),
     [],
   );
@@ -40,7 +40,7 @@ export const b = (): Int => try { 1 } catch { Defect(d) => 2 }
 
 Deno.test("the Defect arm result joins the protected result", () => {
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int => {
+    diagnosticsOf(`${HEAD}export const a = (): Int ~> {
   const x = try { 1 } catch { Defect(d) => "text" }
   0
 }
@@ -51,10 +51,10 @@ Deno.test("the Defect arm result joins the protected result", () => {
 
 Deno.test("the Defect arm body failures and requirements join the result", () => {
   const text =
-    `${HEAD}export const a = (): Int fails Stop with Log.boom | Log.other =>
+    `${HEAD}export const a = (): Int fails Stop with Log.boom | Log.other ~>
   try { Log.boom() } catch { Defect(d) => Log.other() }
 export error Other = { n: Int }
-export const b = (): Int fails Other with Log.boom | Log.other =>
+export const b = (): Int fails Other with Log.boom | Log.other ~>
   try { Log.boom() } catch { Defect(d) => Log.other() }
 `;
   const found = diagnosticsOf(text);
@@ -64,7 +64,7 @@ export const b = (): Int fails Other with Log.boom | Log.other =>
 
 Deno.test("a typed failure is not handled by the Defect arm", () => {
   const found = diagnosticsOf(`${HEAD}export error Other = { n: Int }
-export const a = (): Int fails Other with Log.next =>
+export const a = (): Int fails Other with Log.next ~>
   try { Log.next() } catch { Defect(d) => 0 }
 `);
   assertEquals(found.length, 1);
@@ -73,7 +73,7 @@ export const a = (): Int fails Other with Log.next =>
 
 Deno.test("two Defect arms are a duplicate handler", () => {
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int with Log.boom =>
+    diagnosticsOf(`${HEAD}export const a = (): Int with Log.boom ~>
   try { Log.boom() } catch { Defect(d) => 0, Defect(e) => 1 }
 `),
     ["failure-contract/003 the `Defect` arm already has a handler"],
@@ -105,7 +105,7 @@ Deno.test("fails Defect is rejected, because Defect is not an error", () => {
 
 Deno.test("the Defect binding is local to its arm", () => {
   const found = diagnosticsOf(
-    `${HEAD}export const a = (): Int with Log.boom => {
+    `${HEAD}export const a = (): Int with Log.boom ~> {
   const x = try { Log.boom() } catch { Defect(d) => 0 }
   d
 }
@@ -116,7 +116,7 @@ Deno.test("the Defect binding is local to its arm", () => {
 });
 
 Deno.test("the Defect binding has the type { message: string }", () => {
-  const text = `${HEAD}export const a = (): Text with Log.boom =>
+  const text = `${HEAD}export const a = (): Text with Log.boom ~>
   try { Log.boom(); "x" } catch { Defect(failure) => failure.message }
 `;
   const program = Program(undefined).update({
@@ -133,7 +133,7 @@ Deno.test("the Defect binding has the type { message: string }", () => {
 
 // ------------------------------------------------------------------ validator
 
-const SOURCE = `${HEAD}export const a = (): Int with Log.boom =>
+const SOURCE = `${HEAD}export const a = (): Int with Log.boom ~>
   try { Log.boom() } catch { Defect(d) => 0 }
 `;
 

@@ -277,6 +277,17 @@ export function arrowBody(tree: SyntaxTree, node: NodeId): NodeId | undefined {
   }).pop();
 }
 
+/** The `=>` or `~>` token of an arrow expression, or undefined when the source is broken. */
+export function arrowTokenOf(
+  tree: SyntaxTree,
+  arrow: NodeId,
+): NodeId | undefined {
+  return [...childrenOf(tree, arrow)].find((child) => {
+    const text = nodeText(tree, child);
+    return text === "=>" || text === "~>";
+  });
+}
+
 /** The body of `node` when it is an arrow inside any parentheses, else `node`. An arrow without a body gives undefined. */
 export function arrowBodyOrSelf(
   tree: SyntaxTree,

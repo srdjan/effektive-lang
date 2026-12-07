@@ -145,18 +145,18 @@ Deno.test("a closed unit type compares only with its own type", () => {
 // ------------------------------------------------------------------------ now
 
 Deno.test("now takes no argument, returns an Instant, and is an effect", () => {
-  assertEquals(diagnosticsOf("export const a = (): Instant => now()\n"), []);
+  assertEquals(diagnosticsOf("export const a = (): Instant ~> now()\n"), []);
   assertEquals(
-    diagnosticsOf("export const a = (): Instant => now(1)\n"),
+    diagnosticsOf("export const a = (): Instant ~> now(1)\n"),
     ["type-mismatch/004 `now` takes 0 arguments, but 1 is given"],
   );
   assertEquals(
-    diagnosticsOf(`${TYPES}export const a = (): Int => now()\n`),
+    diagnosticsOf(`${TYPES}export const a = (): Int ~> now()\n`),
     ["type-mismatch/003 the function body has type Instant, but Int is expected"],
   );
   assertEquals(
     diagnosticsOf(
-      `export const a = (): Duration => now() - now()\n`,
+      `export const a = (): Duration ~> now() - now()\n`,
     ),
     [],
   );
@@ -177,8 +177,8 @@ Deno.test("now emits Clock.currentTimeMillis and Instant emits as number", () =>
   const text = emitFiles(
     {
       "effektive.json": "{}",
-      "m.eff": `export const stamp = (): Instant => now()
-export const since = (start: Instant): Duration => now() - start
+      "m.eff": `export const stamp = (): Instant ~> now()
+export const since = (start: Instant): Duration ~> now() - start
 `,
     },
     ["m.eff"],
@@ -206,7 +206,7 @@ function validate(
   });
 }
 
-const SOURCE = `${TYPES}export const stamp = (): Instant => now()
+const SOURCE = `${TYPES}export const stamp = (): Instant ~> now()
 export const gap = (a: Instant, b: Instant): Duration => a - b
 export const later = (a: Instant, d: Duration): Instant => a + d
 export const before = (a: Instant, b: Instant): Flag => a < b

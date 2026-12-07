@@ -232,10 +232,10 @@ export const sch${k}: Schema<T${k}> = schema()
 }
 
 function decodersOf(k: number): string {
-  return `export const decG${k} = (input): G${k} fails SchemaError => input
-export const decU${k} = (input): G${k} | Stop fails SchemaError => input
-export const decB${k} = (input): B${k} fails SchemaError => input
-export const decT${k} = (raw: unknown): T${k} fails SchemaError => schemaDecode(sch${k}, raw)
+  return `export const decG${k} = (input): G${k} fails SchemaError ~> input
+export const decU${k} = (input): G${k} | Stop fails SchemaError ~> input
+export const decB${k} = (input): B${k} fails SchemaError ~> input
+export const decT${k} = (raw: unknown): T${k} fails SchemaError ~> schemaDecode(sch${k}, raw)
 `;
 }
 
@@ -865,8 +865,9 @@ Deno.test("BP2-32.L3: each failure tag that a run raises is in the inferred fail
     for (let index = 0; known.size < L3_FUNCTIONS; index++) {
       const name = `f${index}`;
       const body = drawBody(random, 3, known);
-      const candidate =
-        `export const ${name} = (n: Int): Int => ${body.text}\n`;
+      const candidate = `export const ${name} = (n: Int): Int ${
+        body.raises.size > 0 || body.text.includes("try {") ? "~>" : "=>"
+      } ${body.text}\n`;
       const checked = checkModule(program + candidate);
       assertEquals(checked.diagnostics, [], `seed ${seed} ${candidate}`);
       program += candidate;
@@ -957,7 +958,7 @@ function drawFold(random: Random, index: number): Fold {
     xs = `getXs${index}()`;
     trace.push(`xs${index}`);
     definitions +=
-      `const getXs${index} = (): Int[] with Log.log => { Log.log("xs${index}"); [${
+      `const getXs${index} = (): Int[] with Log.log ~> { Log.log("xs${index}"); [${
         list.map(numeral).join(", ")
       }] }\n`;
   }
@@ -967,14 +968,14 @@ function drawFold(random: Random, index: number): Fold {
     init = `getInit${index}()`;
     trace.push(`init${index}`);
     definitions +=
-      `const getInit${index} = (): Int with Log.log => { Log.log("init${index}"); ${written} }\n`;
+      `const getInit${index} = (): Int with Log.log ~> { Log.log("init${index}"); ${written} }\n`;
   }
   let step = `(acc, x) => acc + x * ${weight}`;
   if (stepForm === "call") {
     step = `getStep${index}()`;
     trace.push(`step${index}`);
     definitions +=
-      `const getStep${index} = (): ((acc: Int, x: Int) => Int) with Log.log => {
+      `const getStep${index} = (): ((acc: Int, x: Int) => Int) with Log.log ~> {
   Log.log("step${index}")
   (acc, x) => acc + x * ${weight}
 }\n`;
@@ -984,7 +985,7 @@ function drawFold(random: Random, index: number): Fold {
   return {
     name: `fold${index}`,
     definitions,
-    text: `export const fold${index} = (xs: Int[]): Int with Log.log =>
+    text: `export const fold${index} = (xs: Int[]): Int with Log.log ~>
   fold(${xs}, ${init}, ${step})\n`,
     trace,
     expected: (initForm === "pure" ? start + 1 : start) +
@@ -1072,8 +1073,8 @@ const mk1 = (p: Probe): (k: Int) => Int => {
   const y = p.n + 1
   (k: Int) => y + k
 }
-const apply2 = (cb: () ~> Int): Int => cb() + cb()
-const apply3 = (cb: () ~> Int): Int => cb() + cb() + cb()
+const apply2 = (cb: () ~> Int): Int ~> cb() + cb()
+const apply3 = (cb: () ~> Int): Int ~> cb() + cb() + cb()
 type Holder = { f: () ~> Int }
 `;
 
@@ -1097,7 +1098,7 @@ const SLOTS: readonly Slot[] = [
   {
     form: "argument",
     definition: (name, calls) =>
-      `export const ${name} = (p: Probe): Int => apply${
+      `export const ${name} = (p: Probe): Int ~> apply${
         Math.min(Math.max(calls, 2), 3)
       }(make(p))\n`,
     run: (name) => `const values = await Effect.runPromise(M.${name}(probe));`,
@@ -1106,7 +1107,7 @@ const SLOTS: readonly Slot[] = [
   {
     form: "binding",
     definition: (name) =>
-      `export const ${name} = (p: Probe): Int => {
+      `export const ${name} = (p: Probe): Int ~> {
   const cb: () ~> Int = make(p)
   cb() + cb()
 }\n`,
@@ -1124,7 +1125,7 @@ const SLOTS: readonly Slot[] = [
   {
     form: "traverse",
     definition: (name) =>
-      `export const ${name} = (p: Probe, items: Int[]): Int[] => map(items, mk1(p), { concurrency: 1 })\n`,
+      `export const ${name} = (p: Probe, items: Int[]): Int[] ~> map(items, mk1(p), { concurrency: 1 })\n`,
     run: (name, calls) =>
       `const values = await Effect.runPromise(M.${name}(probe, [${
         Array.from({ length: calls }, (_, i) => i).join(", ")

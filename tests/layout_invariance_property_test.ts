@@ -206,7 +206,7 @@ service S {
   a(): Int${MARK} fails${MARK} Err
 }
 type Callback = () ~> Int${callback}
-export const f = (): Int${clauses(true)}${MARK} => {
+export const f = (): Int${clauses(true)}${MARK} ~> {
   Logger.log(1)
   1
 }
@@ -522,11 +522,11 @@ const L2_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
   },
   2: {
     "cases": 25,
-    "corrupted": 15,
-    "withDiagnostics": 12,
+    "corrupted": 14,
+    "withDiagnostics": 10,
     "shifted": 16,
     "comments": 13,
-    "hashes": 112,
+    "hashes": 115,
   },
   3: {
     "cases": 25,
@@ -999,7 +999,7 @@ for (const seed of SEEDS) {
       const module = `type Int = int
 service Logger { log(): void }
 service Jobs { open(): { read: () ~> Int, close: () ~> void } }
-const f = (${parameter}: Int): Int with Jobs.open | Logger.log => using (${resource} = Jobs.open()) { const ${local} = 2; ${local} } finally${
+const f = (${parameter}: Int): Int with Jobs.open | Logger.log ~> using (${resource} = Jobs.open()) { const ${local} = 2; ${local} } finally${
         hasOutcome ? ` (${outcome})` : ""
       } { const ${finalLocal} = 3; Logger.log() }
 `;

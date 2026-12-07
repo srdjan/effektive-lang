@@ -137,12 +137,12 @@ const annotated = (input): Int => { const value: Int = input; value }
 Deno.test("retains local function annotations for later calls and aliases", () => {
   const project = checkText(`
 type Int = int
-const omitted = (input): Int => {
+const omitted = (input): Int ~> {
   const fn: (n: Int) ~> Int = input
   const alias = fn
   alias(1)
 }
-const explicit = (input: unknown): Int => {
+const explicit = (input: unknown): Int ~> {
   const fn: (n: Int) ~> Int = input
   fn(1)
 }
@@ -189,11 +189,11 @@ Deno.test("keeps local annotation inference independent of callers", () => {
   const project = checkText(`
 type Int = int
 type Text = string
-const inferred = (input): Int => {
+const inferred = (input): Int ~> {
   const fn: (n: Int) ~> Int = input
   fn(1)
 }
-const caller = (callback: (text: Text) ~> Int): Int => inferred(callback)
+const caller = (callback: (text: Text) ~> Int): Int ~> inferred(callback)
 `);
   assertEquals(codes(project), ["type-mismatch/003"]);
   assertEquals(parameterTypes(project, "m", "inferred"), ["(Int) ~> Int"]);
@@ -242,7 +242,7 @@ Deno.test("leaves unused and raw unknown inputs unconstrained", () => {
 type Text = string
 const unused = (input): Text => "ok"
 const textSchema: Schema<Text> = schema()
-const decodeValue = (input: unknown): Text fails SchemaError => schemaDecode(textSchema, input)
+const decodeValue = (input: unknown): Text fails SchemaError ~> schemaDecode(textSchema, input)
 `);
   assertEquals(codes(project), []);
   assertEquals(parameterTypes(project, "m", "unused"), ["unknown"]);
@@ -288,8 +288,8 @@ const loop = (input): Int => loop(input)
 Deno.test("uses expected callback types to infer captured inputs", () => {
   const project = checkText(`
 type Int = int
-const apply = (callback: (value: Int) ~> Int): Int => callback(1)
-const captured = (input): Int => apply((value) => value + input)
+const apply = (callback: (value: Int) ~> Int): Int ~> callback(1)
+const captured = (input): Int ~> apply((value) => value + input)
 `);
   assertEquals(codes(project), []);
   assertEquals(parameterTypes(project, "m", "captured"), ["Int"]);
@@ -339,8 +339,8 @@ Deno.test("keeps arrow contracts separate from callable inference evidence", () 
 type Int = int
 error LocalFailure = { value: Int }
 service LocalService { read(): Int }
-const effectful = (input): Int fails LocalFailure with LocalService.read => {
-  const fn = (n: Int): Int fails LocalFailure with LocalService.read => {
+const effectful = (input): Int fails LocalFailure with LocalService.read ~> {
+  const fn = (n: Int): Int fails LocalFailure with LocalService.read ~> {
     if (n > 0) { LocalService.read() } else { fail(LocalFailure({ value: n })) }
   }
   fn(input)
@@ -371,7 +371,7 @@ Deno.test("marks exported inferred inputs as checked effect entries", () => {
   const project = checkText(`
 type Text = string
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails SchemaError => consume(input.name)
+export const entry = (input): Text fails SchemaError ~> consume(input.name)
 `);
   assertEquals(codes(project), []);
   const body = project.modules.get("m")?.functions.get(
@@ -389,7 +389,7 @@ Deno.test("infers SchemaError for an exported inferred input with no fails claus
   const project = checkText(`
 type Text = string
 const consume = (value: Text): Text => value
-export const entry = (input): Text => consume(input.name)
+export const entry = (input): Text ~> consume(input.name)
 `);
   assertEquals(codes(project), []);
   const body = project.modules.get("m")?.functions.get(
@@ -405,7 +405,7 @@ Deno.test("requires SchemaError in a written fails clause of an exported inferre
 type Text = string
 error Other = {}
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails Other => consume(input.name)
+export const entry = (input): Text fails Other ~> consume(input.name)
 `);
   assertEquals(codes(project), ["failure-contract/001"]);
 });
@@ -414,10 +414,10 @@ Deno.test("accepts raw unknown only at checked parameters", () => {
   const project = checkText(`
 type Text = string
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails SchemaError => consume(input.name)
-const raw = (input: unknown): Text fails SchemaError => entry(input)
-const nested = (input: { name: unknown }): Text fails SchemaError => entry(input)
-const bad = (): Text fails SchemaError => entry({ name: "ok", extra: 1 })
+export const entry = (input): Text fails SchemaError ~> consume(input.name)
+const raw = (input: unknown): Text fails SchemaError ~> entry(input)
+const nested = (input: { name: unknown }): Text fails SchemaError ~> entry(input)
+const bad = (): Text fails SchemaError ~> entry({ name: "ok", extra: 1 })
 `);
   assertEquals(
     codes(project).filter((code) => code === "type-mismatch/003"),
@@ -434,12 +434,12 @@ type Named = { name: Text }
 const consume = (value: Named): Text => value.name
 const consumeU = (value: Text | Named): Text => "x"
 const consumeP = (value: Pair): Text => "y"
-export const entry = (input): Text fails SchemaError => consume(input)
-export const entryU = (input): Text fails SchemaError => consumeU(input)
-export const entryP = (input): Text fails SchemaError => consumeP(input)
-const fromUnion = (input: { name: unknown } | { name: Text }): Text fails SchemaError => entry(input)
-const toUnion = (input: { name: unknown }): Text fails SchemaError => entryU(input)
-const fromTuple = (input: [unknown, Text]): Text fails SchemaError => entryP(input)
+export const entry = (input): Text fails SchemaError ~> consume(input)
+export const entryU = (input): Text fails SchemaError ~> consumeU(input)
+export const entryP = (input): Text fails SchemaError ~> consumeP(input)
+const fromUnion = (input: { name: unknown } | { name: Text }): Text fails SchemaError ~> entry(input)
+const toUnion = (input: { name: unknown }): Text fails SchemaError ~> entryU(input)
+const fromTuple = (input: [unknown, Text]): Text fails SchemaError ~> entryP(input)
 `);
   assertEquals(project.diagnostics.map((d) => d.code), []);
 });
@@ -449,9 +449,9 @@ Deno.test("a checked parameter rejects a short tuple and a tuple with a wrong el
 type Text = string
 type Pair = [Text, Text]
 const consumeP = (value: Pair): Text => "y"
-export const entryP = (input): Text fails SchemaError => consumeP(input)
-const shortTuple = (input: [unknown]): Text fails SchemaError => entryP(input)
-const wrongTuple = (input: [unknown, { a: Text }]): Text fails SchemaError => entryP(input)
+export const entryP = (input): Text fails SchemaError ~> consumeP(input)
+const shortTuple = (input: [unknown]): Text fails SchemaError ~> entryP(input)
+const wrongTuple = (input: [unknown, { a: Text }]): Text fails SchemaError ~> entryP(input)
 `);
   assertEquals(
     project.diagnostics.map((d) => `${d.code} ${d.message}`),
@@ -467,11 +467,11 @@ Deno.test("publishes inferred input contracts through module interfaces", () => 
     "dep.eff": `
 export type Text = string
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails SchemaError => consume(input.name)
+export const entry = (input): Text fails SchemaError ~> consume(input.name)
 `,
     "main.eff": `
 import { entry, Text } from "./dep.eff"
-const raw = (input: unknown): Text fails SchemaError => { const alias = entry; alias(input) }
+const raw = (input: unknown): Text fails SchemaError ~> { const alias = entry; alias(input) }
 `,
   }, ["main.eff"]);
   assertEquals(codes(project), []);
@@ -520,17 +520,17 @@ Deno.test("resolves deferred inferred callbacks from later and nested contracts"
 type Int = int
 type Fn = (value: Int) ~> Int
 type Callbacks = { run: Fn }
-const direct = (input): Int => { const fn: Fn = input; input(1) }
-const before = (input): Int => { input(1); const fn: Fn = input; 1 }
-const aliased = (input): Int => { const alias = input; const fn: Fn = input; alias(1) }
-const whole = (input): Int => { const callbacks: Callbacks = input; input.run(1) }
-const field = (input): Int => { const fn: Fn = input.run; input.run(1) }
-const nested = (input): Int => {
+const direct = (input): Int ~> { const fn: Fn = input; input(1) }
+const before = (input): Int ~> { input(1); const fn: Fn = input; 1 }
+const aliased = (input): Int ~> { const alias = input; const fn: Fn = input; alias(1) }
+const whole = (input): Int ~> { const callbacks: Callbacks = input; input.run(1) }
+const field = (input): Int ~> { const fn: Fn = input.run; input.run(1) }
+const nested = (input): Int ~> {
   const alias = input.callbacks.run
   const fn: Fn = alias
   input.callbacks.run(1)
 }
-const pair = (callback, value): Int => {
+const pair = (callback, value): Int ~> {
   const fn: Fn = callback
   callback(value)
 }
@@ -553,7 +553,7 @@ Deno.test("propagates deferred callback contracts through dependent calls", () =
 type Int = int
 type Fn = (value: Int) ~> Int
 type Higher = (callback: Fn) ~> Int
-const chained = (higher, callback, value): Int => {
+const chained = (higher, callback, value): Int ~> {
   callback(value)
   higher(callback)
   const annotated: Higher = higher
@@ -574,11 +574,11 @@ Deno.test("resolves a deferred inferred callback in a pipe stage as in a call", 
 type Int = int
 type Fn = (value: Int) ~> Int
 type Pair = (value: Int, extra: Int) ~> Int
-const piped = (callback, value): Int => {
+const piped = (callback, value): Int ~> {
   const fn: Fn = callback
   value |> callback
 }
-const staged = (callback, value, extra): Int => {
+const staged = (callback, value, extra): Int ~> {
   const fn: Pair = callback
   value |> callback(extra)
 }
@@ -628,7 +628,7 @@ Deno.test("keeps deferred callback diagnostics and local identities independent"
   const unresolved = checkText(`
 type Int = int
 type Fn = (value: Int) ~> Int
-const read = (input): Int => {
+const read = (input): Int ~> {
   const typed: Fn = input.known
   input.known(1)
   input.missing(1)
@@ -645,7 +645,7 @@ type Int = int
 type Text = string
 type IntFn = (value: Int) ~> Int
 type TextFn = (value: Text) ~> Int
-const read = (input): Int => {
+const read = (input): Int ~> {
   const first: IntFn = input
   const second: TextFn = input
   input(1)
@@ -657,7 +657,7 @@ const read = (input): Int => {
 type Int = int
 type Fn = (value: Int) ~> Int
 type Text = string
-const read = (input): Int => {
+const read = (input): Int ~> {
   const local = (input): Text => { const value: Text = input; value }
   const fn: Fn = input
   local("text")
@@ -673,8 +673,8 @@ Deno.test("omitted and explicit unknown callbacks resolve equally", () => {
   const project = checkText(`
 type Int = int
 type Fn = (value: Int) ~> Int
-const omitted = (input): Int => { const fn: Fn = input; input(1) }
-const explicit = (input: unknown): Int => { const fn: Fn = input; input(1) }
+const omitted = (input): Int ~> { const fn: Fn = input; input(1) }
+const explicit = (input: unknown): Int ~> { const fn: Fn = input; input(1) }
 `);
   assertEquals(codes(project), []);
   assertEquals(
@@ -702,12 +702,12 @@ Deno.test("checked callees keep forwarding inputs raw and preserve known refinem
 type Positive = int where n => n > 0
 type Int = int
 const consume = (value: Positive): Positive => value
-export const entry = (input): Positive fails SchemaError => consume(input.amount)
-const forward = (input: unknown): Positive fails SchemaError => entry(input)
-const direct = (raw: unknown): Positive fails SchemaError => entry({ amount: raw })
-const invalid = (raw: unknown): Positive fails SchemaError => entry({ amount: 0 })
+export const entry = (input): Positive fails SchemaError ~> consume(input.amount)
+const forward = (input: unknown): Positive fails SchemaError ~> entry(input)
+const direct = (raw: unknown): Positive fails SchemaError ~> entry({ amount: raw })
+const invalid = (raw: unknown): Positive fails SchemaError ~> entry({ amount: 0 })
 service Host { raw(): unknown }
-const hidden = (): Positive fails SchemaError with Host => entry({ amount: Positive(Host.raw()) })
+const hidden = (): Positive fails SchemaError with Host ~> entry({ amount: Positive(Host.raw()) })
 `);
   assertEquals(parameterTypes(project, "m", "forward"), ["unknown"]);
   assertEquals(parameterTypes(project, "m", "direct"), ["unknown"]);
@@ -719,8 +719,8 @@ Deno.test("inferred exported contracts reject deferred schema inputs", () => {
   const project = checkText(`
 type Int = int
 type Job = (value: Int) ~> Int
-const use = (job: Job): Int => job(1)
-export const entry = (job): Int fails SchemaError => use(job)
+const use = (job: Job): Int ~> job(1)
+export const entry = (job): Int fails SchemaError ~> use(job)
 `);
   assert(codes(project).includes("type-mismatch/010"));
 });
@@ -729,7 +729,7 @@ Deno.test("typed callback fields supply requirements to inferred arguments", () 
   const project = checkText(`
 type Int = int
 type Callbacks = { run: (value: Int) ~> Int }
-const read = (callbacks: Callbacks, input): Int => callbacks.run(input)
+const read = (callbacks: Callbacks, input): Int ~> callbacks.run(input)
 `);
   assertEquals(codes(project), []);
   assertEquals(parameterTypes(project, "m", "read"), ["Callbacks", "Int"]);
@@ -809,11 +809,11 @@ Deno.test("optional field read on aliased record infers cleanly without false co
 type Text = string
 type User = { nick?: Text }
 type OptUnion = { nick?: Text } | { nick: Text }
-export const readOpt = (x): Option<Text> => {
+export const readOpt = (x): Option<Text> ~> {
   const u: User = x
   u.nick
 }
-export const readOptFallback = (x, fallback): Text => {
+export const readOptFallback = (x, fallback): Text ~> {
   const u: User = x
   u.nick ?? fallback
 }
@@ -821,11 +821,11 @@ const readOptUnannotated = (x, fallback) => {
   const u: User = x
   u.nick ?? fallback
 }
-export const readNestedOpt = (x): Option<Text> => {
+export const readNestedOpt = (x): Option<Text> ~> {
   const u: User = x.inner
   u.nick
 }
-export const readUnionOpt = (x): Option<Text> => {
+export const readUnionOpt = (x): Option<Text> ~> {
   const u: OptUnion = x
   u.nick
 }
@@ -876,24 +876,24 @@ type Text = string
 type User = { nick?: Text }
 type Runner = { run: (value: Int) ~> Int }
 const useInt = (value: Int): Int => value
-export const shorthand = (x): Int => {
+export const shorthand = (x): Int ~> {
   const { a } = x
   useInt(a)
 }
-export const renamed = (x): Int => {
+export const renamed = (x): Int ~> {
   const { a: localA } = x
   useInt(localA)
 }
-export const multi = (x): Int => {
+export const multi = (x): Int ~> {
   const { a, b: c } = x
   a + c
 }
-export const chained = (x): Int => {
+export const chained = (x): Int ~> {
   const { inner } = x
   const { a } = inner
   useInt(a)
 }
-export const fieldPath = (x): Int => {
+export const fieldPath = (x): Int ~> {
   const { a } = x.inner
   useInt(a)
 }
@@ -901,7 +901,7 @@ const unusedField = (x): Int => {
   const { a } = x
   1
 }
-export const annotatedOpt = (x): Option<Text> => {
+export const annotatedOpt = (x): Option<Text> ~> {
   const { nick }: User = x
   nick
 }
@@ -909,7 +909,7 @@ const localCallable = (x): Int => {
   const { run } = { run: (n: Int): Int => n }
   run(x)
 }
-const deferredCallable = (x, y): Int => {
+const deferredCallable = (x, y): Int ~> {
   const { run } = x
   const box: Runner = x
   run(y)
@@ -945,15 +945,15 @@ type Ints = Int[]
 type User = { a: Int, b: Text }
 type OptUser = { a: Int, nick?: Text }
 type Range = { lo: Int, hi: Int } where r => r.lo <= r.hi
-export const spreadList = (xs): Int[] => [...xs, 1]
-export const spreadListMulti = (xs, y, ys): Int[] => [...xs, y, ...ys]
-export const spreadNamedList = (xs): Ints => [...xs, 1]
-export const spreadRecord = (r): { a: Int, b: Text } => ({ ...r, a: 1 })
-export const spreadRecordValue = (r, x): { a: Int, b: Text } => ({ ...r, a: x })
-export const spreadNamedRecord = (r, x): User => ({ ...r, a: x })
+export const spreadList = (xs): Int[] ~> [...xs, 1]
+export const spreadListMulti = (xs, y, ys): Int[] ~> [...xs, y, ...ys]
+export const spreadNamedList = (xs): Ints ~> [...xs, 1]
+export const spreadRecord = (r): { a: Int, b: Text } ~> ({ ...r, a: 1 })
+export const spreadRecordValue = (r, x): { a: Int, b: Text } ~> ({ ...r, a: x })
+export const spreadNamedRecord = (r, x): User ~> ({ ...r, a: x })
 const spreadTypedBase = (r: User, x) => ({ ...r, a: x })
-export const spreadOptField = (r, x): OptUser => ({ ...r, nick: x })
-export const spreadRefined = (r): Range => ({ ...r, hi: r.hi + 1 })
+export const spreadOptField = (r, x): OptUser ~> ({ ...r, nick: x })
+export const spreadRefined = (r): Range ~> ({ ...r, hi: r.hi + 1 })
 const spreadCallable = (x): Int => {
   const base = { fn: (n: Int): Int => n, a: 1 }
   const updated = { ...base, a: 2 }
@@ -1024,45 +1024,45 @@ service Db {
   close(): void
   log(text: Text): void
 }
-const risky = (value: Int): Int fails Boom => value
-const riskyDur = (value: Int): Duration fails Boom => 5s
+const risky = (value: Int): Int fails Boom ~> value
+const riskyDur = (value: Int): Duration fails Boom ~> 5s
 const useText = (value: Text): Text => value
 const isReady = (value: Int): Flag => value > 0
-export const optAnnotated = (o: Option<Int>, d): Int => o ?? d
+export const optAnnotated = (o: Option<Int>, d): Int ~> o ?? d
 const optUnannotated = (o: Option<Int>, d) => o ?? d
-export const nullAnnotated = (o: MaybeInt, d): Int => o ?? d
+export const nullAnnotated = (o: MaybeInt, d): Int ~> o ?? d
 const nullUnannotated = (o: MaybeInt, d) => o ?? d
-export const tryCatch = (a, b): Int =>
+export const tryCatch = (a, b): Int ~>
   try { risky(a) } catch { Boom(e) => b }
-export const tryCatchBinding = (a, n): Duration =>
+export const tryCatchBinding = (a, n): Duration ~>
   try { riskyDur(a) } catch { Boom(e) => e.delay * n }
-export const tryDefect = (a, b, c): Int =>
+export const tryDefect = (a, b, c): Int ~>
   try { risky(a) } catch {
     Boom(e) => b,
     Defect(d) => { useText(d.message); c }
   }
-export const tryFinally = (x, y): Int with Db.log =>
+export const tryFinally = (x, y): Int with Db.log ~>
   try { x } finally { Db.log(y) }
-export const usingOp = (sql): Int with Db.open | Db.close =>
+export const usingOp = (sql): Int with Db.open | Db.close ~>
   using (db = Db.open()) {
     db.query(sql)
   } finally {
     Db.close()
   }
-export const usingResult = (x, y): Int with Db.open | Db.close | Db.log =>
+export const usingResult = (x, y): Int with Db.open | Db.close | Db.log ~>
   using (db = Db.open()) {
     x
   } finally {
     Db.log(y)
     Db.close()
   }
-const usingInline = (x): Int =>
+const usingInline = (x): Int ~>
   using (h = ({ run: (n: Int): Int => n })) {
     h.run(x)
   } finally (out) {
     Db.close()
   }
-export const notInnerCall = (x): Flag => !isReady(x)
+export const notInnerCall = (x): Flag ~> !isReady(x)
 `);
   assertEquals(parameterTypes(project, "m", "optAnnotated"), [
     "Option<Int>",
@@ -1114,12 +1114,12 @@ type Pos = int where n => n > 0
 service Clock { now(): Instant }
 const useDur = (value: Duration): Duration => value
 const toDur = (value: Int): Duration => 5s
-export const scaleRight = (d: Duration, n): Duration => d * n
-export const scaleLeft = (n, d: Duration): Duration => n * d
-export const divByScalar = (d: Duration, n): Duration => d / n
+export const scaleRight = (d: Duration, n): Duration ~> d * n
+export const scaleLeft = (n, d: Duration): Duration ~> n * d
+export const divByScalar = (d: Duration, n): Duration ~> d / n
 const divBoth = (d, n): Duration => d / n
-export const scaleLitLeft = (n): Duration => 5s * n
-export const scaleLitRight = (n): Duration => n * 5s
+export const scaleLitLeft = (n): Duration ~> 5s * n
+export const scaleLitRight = (n): Duration ~> n * 5s
 const durFromLit = (d): Duration => d * 2
 const durFromLitLeft = (d): Duration => 2 * d
 const durViaLocal = (d: Duration, n): Duration => {
@@ -1142,15 +1142,15 @@ const durViaInstantDiff = (t1: Instant, t2: Instant, n): Duration =>
   (t1 - t2) * n
 const addDur = (t: Instant, d): Instant => t + d
 const addDurLeft = (d, t: Instant): Instant => d + t
-const addDurClock = (d): Instant with Clock.now => Clock.now() + d
+const addDurClock = (d): Instant with Clock.now ~> Clock.now() + d
 const addDurNested = (t: Instant, d): Instant => (t + 5s) + d
 const subDur = (t, d): Instant => t - d
 const diffRight = (t1: Instant, t2): Duration => t1 - t2
 const diffLeft = (t1, t2: Instant): Duration => t1 - t2
 const shiftLit = (t): Instant => t + 5s
-export const refinedNeg = (x): Pos => if (x < 0) { -x } else { Pos(1) }
-export const refinedAdd = (x): Pos => if (x >= 0) { x + 1 } else { Pos(1) }
-export const refinedSub = (a, b): Pos => if (a > b) { a - b } else { Pos(1) }
+export const refinedNeg = (x): Pos ~> if (x < 0) { -x } else { Pos(1) }
+export const refinedAdd = (x): Pos ~> if (x >= 0) { x + 1 } else { Pos(1) }
+export const refinedSub = (a, b): Pos ~> if (a > b) { a - b } else { Pos(1) }
 `);
   assertEquals(parameterTypes(project, "m", "scaleRight"), [
     "Duration",
@@ -1248,45 +1248,45 @@ const useUserId = (value: UserId): UserId => value
 const useMaybeUserId = (value: MaybeUserId): MaybeUserId => value
 const useIntId = (value: Int): Int => value
 const usePureFn = (fn: (value: Int) => Int): Int => fn(1)
-const useEffFn = (fn: (value: Int) ~> Int): Int => fn(1)
+const useEffFn = (fn: (value: Int) ~> Int): Int ~> fn(1)
 const useIds = (items: UserId[]): UserId[] => items
 const useOptId = (value: Option<UserId>): Option<UserId> => value
 const useEffId = (job: Effect<UserId>): Effect<UserId> => job
-export const intThenNum = (x): NumBox => {
+export const intThenNum = (x): NumBox ~> {
   const d: Duration = 5s * x
   ({ a: x })
 }
-export const numThenInt = (x): Duration => {
+export const numThenInt = (x): Duration ~> {
   const box: NumBox = { a: x }
   5s * x
 }
-export const posThenInt = (x): Duration => {
+export const posThenInt = (x): Duration ~> {
   usePos(x)
   5s * x
 }
-export const intThenPos = (x): Pos => {
+export const intThenPos = (x): Pos ~> {
   const d: Duration = 5s * x
   usePos(x)
 }
-export const idThenStr = (x): StrBox => {
+export const idThenStr = (x): StrBox ~> {
   useUserId(x)
   ({ s: x })
 }
-export const strThenId = (x): UserId => {
+export const strThenId = (x): UserId ~> {
   const box: StrBox = { s: x }
   useUserId(x)
 }
-export const idThenNullable = (x): MaybeUserId => { useUserId(x); x }
-export const nullableThenId = (x): UserId => { useMaybeUserId(x); x }
-export const intIdThenNum = (x): NumBox => {
+export const idThenNullable = (x): MaybeUserId ~> { useUserId(x); x }
+export const nullableThenId = (x): UserId ~> { useMaybeUserId(x); x }
+export const intIdThenNum = (x): NumBox ~> {
   useIntId(x)
   ({ a: x })
 }
-export const recordNarrow = (x): { a: MaybeUserId } => { useUserId(x.a); x }
-const pureThenEff = (fn): Int => { usePureFn(fn); useEffFn(fn) }
-const effThenPure = (fn): Int => { useEffFn(fn); usePureFn(fn) }
-export const arrayNarrow = (xs): MaybeUserId[] => { useIds(xs); xs }
-export const optionNarrow = (o): Option<MaybeUserId> => { useOptId(o); o }
+export const recordNarrow = (x): { a: MaybeUserId } ~> { useUserId(x.a); x }
+const pureThenEff = (fn): Int ~> { usePureFn(fn); useEffFn(fn) }
+const effThenPure = (fn): Int ~> { useEffFn(fn); usePureFn(fn) }
+export const arrayNarrow = (xs): MaybeUserId[] ~> { useIds(xs); xs }
+export const optionNarrow = (o): Option<MaybeUserId> ~> { useOptId(o); o }
 const effectNarrow = (job): Effect<MaybeUserId> => { useEffId(job); job }
 `);
   assertEquals(parameterTypes(project, "m", "intThenNum"), ["int"]);
@@ -1369,27 +1369,27 @@ service Db {
   close(): void
   log(text: Text): void
 }
-const risky = (value: Int): Int fails Boom => value
+const risky = (value: Int): Int fails Boom ~> value
 const useDur = (value: Duration): Duration => value
-export const makeTuple = (a, b): [Int, Text] => [a, b]
-export const wrapSome = (x): Option<Int> => Some(x)
+export const makeTuple = (a, b): [Int, Text] ~> [a, b]
+export const wrapSome = (x): Option<Int> ~> Some(x)
 const wrapSomeUnannotated = (x: Int) => Some(x)
-export const maybeNull = (flag: Flag, x): MaybeInt => if (flag) { x } else { null }
-export const floatLit = (x): Num => x + 1.5
-export const addFromDur = (d: Duration, t): Instant => d + t
-export const subDurBoth = (a: Duration, b): Duration => a - b
-export const mulPosCall = (x, d: Duration): Duration => d * Pos(x)
-export const mulPosPipe = (x, d: Duration): Duration => d * (x |> Pos)
-export const fieldKnownDur = (box: { d: Duration }, n): Duration => box.d * n
-export const fieldOriginDur = (box, n): Duration => {
+export const maybeNull = (flag: Flag, x): MaybeInt ~> if (flag) { x } else { null }
+export const floatLit = (x): Num ~> x + 1.5
+export const addFromDur = (d: Duration, t): Instant ~> d + t
+export const subDurBoth = (a: Duration, b): Duration ~> a - b
+export const mulPosCall = (x, d: Duration): Duration ~> d * Pos(x)
+export const mulPosPipe = (x, d: Duration): Duration ~> d * (x |> Pos)
+export const fieldKnownDur = (box: { d: Duration }, n): Duration ~> box.d * n
+export const fieldOriginDur = (box, n): Duration ~> {
   useDur(box.d)
   box.d * n
 }
-export const callKnownDur = (box: { get: () ~> Duration }, n): Duration =>
+export const callKnownDur = (box: { get: () ~> Duration }, n): Duration ~>
   box.get() * n
-export const ifKnownDur = (flag: Flag, n): Duration =>
+export const ifKnownDur = (flag: Flag, n): Duration ~>
   (if (flag) { 1s } else { 2s }) * n
-export const matchBranch = (o: Option<Int>, fallback): Int =>
+export const matchBranch = (o: Option<Int>, fallback): Int ~>
   match (o) {
     Some(v) => v,
     None => fallback,
@@ -1409,9 +1409,9 @@ const instantArithUnannotated = (t: Instant, d: Duration, n: Int, x) => {
   if (a > b) { c * k } else { c }
 }
 const ifUnannotated = (flag, x: Int) => if (flag) { x } else { 1 }
-const tryFinallyNamed = (a) =>
+const tryFinallyNamed = (a) ~>
   try { risky(a) } catch { Boom(e) => e.code } finally (out) { Db.log("ok") }
-const usingUnannotated = (sql) =>
+const usingUnannotated = (sql) ~>
   using (db = Db.open()) { db.query(sql) } finally { Db.close() }
 const listUnannotated = (x) => {
   const n: Int = x

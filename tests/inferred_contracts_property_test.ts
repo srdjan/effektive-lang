@@ -49,7 +49,7 @@ type Range = { lo: Int, hi: Int } where r => r.lo <= r.hi
 const useInt = (v: Int): Int => v
 const useText = (v: Text): Text => v
 const usePos = (v: Pos): Pos => v
-const risky = (v: Int): Int fails Boom => v
+const risky = (v: Int): Int fails Boom ~> v
 `;
 
 function compile(
@@ -269,36 +269,36 @@ const BINDING_ROWS: readonly Row[] = [
   ),
   same(
     "B18 try catch",
-    "(a, b): Int => try { risky(a) } catch { Boom(e) => b }",
-    "(a: Int, b: Int): Int => try { risky(a) } catch { Boom(e) => b }",
+    "(a, b): Int ~> try { risky(a) } catch { Boom(e) => b }",
+    "(a: Int, b: Int): Int ~> try { risky(a) } catch { Boom(e) => b }",
     "Int, Int",
     NONE,
   ),
   same(
     "B18 try catch defect",
-    "(a, b, c): Int => try { risky(a) } catch {\n  Boom(e) => b,\n  Defect(d) => { useText(d.message); c }\n}",
-    "(a: Int, b: Int, c: Int): Int => try { risky(a) } catch {\n  Boom(e) => b,\n  Defect(d) => { useText(d.message); c }\n}",
+    "(a, b, c): Int ~> try { risky(a) } catch {\n  Boom(e) => b,\n  Defect(d) => { useText(d.message); c }\n}",
+    "(a: Int, b: Int, c: Int): Int ~> try { risky(a) } catch {\n  Boom(e) => b,\n  Defect(d) => { useText(d.message); c }\n}",
     "Int, Int, Int",
     NONE,
   ),
   same(
     "B18 try finally",
-    "(x, y): Int => try { x } finally { useText(y); Db.close() }",
-    "(x: Int, y: Text): Int => try { x } finally { useText(y); Db.close() }",
+    "(x, y): Int ~> try { x } finally { useText(y); Db.close() }",
+    "(x: Int, y: Text): Int ~> try { x } finally { useText(y); Db.close() }",
     "Int, Text",
     "fails [] with [Db.close]",
   ),
   same(
     "B18 using",
-    "(sql): Int => using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
-    "(sql: Text): Int => using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
+    "(sql): Int ~> using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
+    "(sql: Text): Int ~> using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
     "Text",
     "fails [] with [Db.close | Db.open]",
   ),
   same(
     "B18 using result",
-    "(x, y): Int => using (db = Db.open()) {\n  x\n} finally {\n  useText(y)\n  Db.close()\n}",
-    "(x: Int, y: Text): Int => using (db = Db.open()) {\n  x\n} finally {\n  useText(y)\n  Db.close()\n}",
+    "(x, y): Int ~> using (db = Db.open()) {\n  x\n} finally {\n  useText(y)\n  Db.close()\n}",
+    "(x: Int, y: Text): Int ~> using (db = Db.open()) {\n  x\n} finally {\n  useText(y)\n  Db.close()\n}",
     "Int, Text",
     "fails [] with [Db.close | Db.open]",
   ),
@@ -462,7 +462,16 @@ function shuffled<T>(random: () => number, items: readonly T[]): T[] {
 
 /** The source of one declaration, and the function name it declares. */
 function declaration(name: string, arrow: string, exported: boolean): string {
-  return `${exported ? "export " : ""}const ${name} = ${arrow}\n`;
+  // An exported function that omits a parameter type is a checked entry, so it
+  // has effect mode and takes `~>`.
+  const checkedEntry = exported &&
+    (/^\(([^)]*)\)/.exec(arrow)?.[1] ?? "").split(",").some((parameter) =>
+      parameter.trim() !== "" && !parameter.includes(":")
+    );
+  const written = checkedEntry
+    ? arrow.replace(/^(.*?) [=~]> /, "$1 ~> ")
+    : arrow;
+  return `${exported ? "export " : ""}const ${name} = ${written}\n`;
 }
 
 type Placed = { readonly name: string; readonly start: number; end: number };
@@ -556,16 +565,16 @@ const EFFECT_ROWS: readonly string[] = [
   "(x): Option<Text> => {\n  const u: User = x\n  u.nick\n}",
   "(x, d): Text => {\n  const u: User = x\n  u.nick ?? d\n}",
   "(x): Text => Svc.note(x)",
-  "(n): Int => Svc.ping(n)",
-  "(): Int => Svc.tick()",
+  "(n): Int ~> Svc.ping(n)",
+  "(): Int ~> Svc.tick()",
   "(n): Int => {\n  Svc.tick()\n  risky(n)\n}",
   "(n, t): Int => {\n  Svc.note(t)\n  Svc.ping(n)\n}",
-  "(a, b): Int => try { Svc.ping(a) } catch { Boom(e) => b }",
-  "(sql): Int => using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
+  "(a, b): Int ~> try { Svc.ping(a) } catch { Boom(e) => b }",
+  "(sql): Int ~> using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
   "(x): Int => {\n  const { a } = x\n  useInt(a)\n}",
-  "(n: Int): Int fails Boom => risky(n)",
-  "(t): Text with Svc.note => Svc.note(t)",
-  "(n: Int): Int fails Boom with Svc.ping => Svc.ping(n)",
+  "(n: Int): Int fails Boom ~> risky(n)",
+  "(t): Text with Svc.note ~> Svc.note(t)",
+  "(n: Int): Int fails Boom with Svc.ping ~> Svc.ping(n)",
   "(n: Int): Int fails never => n",
   "(x): Option<Text> => {\n  const u: User = x.inner\n  u.nick\n}",
 ];
@@ -873,7 +882,9 @@ Deno.test("BP2-17.L4: an arrow that omits fails and with takes the set of its bi
       const statements = called.map((call) => `  ${call.text}\n`).join("");
       parts.push([
         `h${step}`,
-        `(n: Int): Int => {\n${statements}  n\n}`,
+        `(n: Int): Int ${
+          fails.length === 0 && services.length === 0 ? "=>" : "~>"
+        } {\n${statements}  n\n}`,
         random() < 0.5,
       ]);
       tally(counts, `calls ${called.length}`);
@@ -907,7 +918,7 @@ Deno.test("BP2-17.L4: an arrow that omits fails and with takes the set of its bi
 
   const missingFails = compile(
     HEAD + "type H = (n: Int) ~> Int with Svc.ping\n",
-    "const h: H = (n: Int): Int => Svc.ping(n)\n",
+    "const h: H = (n: Int): Int ~> Svc.ping(n)\n",
     0,
     0,
   );
@@ -916,7 +927,7 @@ Deno.test("BP2-17.L4: an arrow that omits fails and with takes the set of its bi
   ]);
   const missingWith = compile(
     HEAD + "type H = (n: Int) ~> Int fails Boom\n",
-    "const h: H = (n: Int): Int => Svc.ping(n)\n",
+    "const h: H = (n: Int): Int ~> Svc.ping(n)\n",
     0,
     0,
   );

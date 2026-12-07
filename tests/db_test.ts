@@ -449,7 +449,7 @@ Deno.test("counts: lowerings and emits count once per module and revision, and n
 const FLIP_PURE =
   "export const flip = (n: Int): Int => n + 1\n\ntype Int = int\n";
 const FLIP_EFFECT =
-  "export const flip = (n: Int): Int => retry(n + 1, { times: 1 })\n\ntype Int = int\n";
+  "export const flip = (n: Int): Int ~> retry(n + 1, { times: 1 })\n\ntype Int = int\n";
 
 Deno.test("revisionDelta: no change and a body edit change nothing, an interface edit changes the interface", () => {
   const files = exampleFiles();

@@ -943,7 +943,7 @@ Deno.test("PRU5: codeActionRequest defers freshProject disk reads until candidat
     "error Failed = {}",
     "service Clock { now(): Count fails Failed }",
     "export const ok = (x: Count): Count => x",
-    "export const needsFix = (): Count => Clock.now()",
+    "export const needsFix = (): Count ~> Clock.now()",
     "",
   ].join("\n");
   const files: Record<string, string> = {

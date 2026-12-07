@@ -7,8 +7,8 @@ import { compileStrictTarget } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
 type Num = number
-export const unit = (): Num => random()
-export const roll = (a: Int, b: Int): Int => randomInt(a, b)
+export const unit = (): Num ~> random()
+export const roll = (a: Int, b: Int): Int ~> randomInt(a, b)
 `;
 
 async function compileAndRun(run: string): Promise<unknown> {

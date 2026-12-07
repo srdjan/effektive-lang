@@ -41,7 +41,7 @@ const CASES: readonly Case[] = [
     name:
       "a recursive callback with a body that is not a Schema builtin call rejects self",
     source: HEAD +
-      "const bad: Schema<Text> = schemaRecursive((self: Schema<Text>) => fail(self))\n",
+      "const bad: Schema<Text> = schemaRecursive((self: Schema<Text>) ~> fail(self))\n",
     expected: [
       "execution-mode/001 the callback of `schemaRecursive` must be pure with empty failure and requirement sets",
       "type-mismatch/010 recursive schema self must occur beneath an array, optional key, or tagged union with a terminal branch",
@@ -167,9 +167,9 @@ const bad: Schema<Tree> = schemaRecursive((self: Schema<Tree>): Schema<Tree> => 
     name:
       "schemaEncode and schemaMake give an empty list its expected type and schemaDecode does not",
     source: HEAD + `const ints: Schema<Int[]> = schemaArray(integer)
-export const enc = (): Int[] fails SchemaError => schemaEncode(ints, [])
-export const mk = (): Int[] fails SchemaIssue => schemaMake(ints, [])
-export const dec = (): Int[] fails SchemaError => schemaDecode(ints, [])
+export const enc = (): Int[] fails SchemaError ~> schemaEncode(ints, [])
+export const mk = (): Int[] fails SchemaIssue ~> schemaMake(ints, [])
+export const dec = (): Int[] fails SchemaError ~> schemaDecode(ints, [])
 `,
     expected: [
       "type-mismatch/012 an empty list needs an expected array or tuple type",
@@ -186,8 +186,8 @@ Deno.test("the checker reports each Schema guard with its exact diagnostics", ()
 const OPERATION_SOURCE = `type Int = int
 const first: Schema<Int> = schema()
 const second: Schema<Int> = schema()
-export const decodeInt = (): Int fails SchemaError => schemaDecode(first, 1)
-export const makeInt = (): Int fails SchemaIssue => schemaMake(second, 1)
+export const decodeInt = (): Int fails SchemaError ~> schemaDecode(first, 1)
+export const makeInt = (): Int fails SchemaIssue ~> schemaMake(second, 1)
 `;
 
 /** Add `patch` to the declared type of a constant and to each reference to it. */
@@ -249,8 +249,8 @@ export const positiveSchema: Schema<Positive> = schema()
 `;
 
 const SEALED_CONSUMER = `import { Positive, positiveSchema } from "./lib.eff"
-export const decoded = (input: unknown): Positive fails SchemaError => schemaDecode(positiveSchema, input)
-export const made = (input: Positive): Positive fails SchemaIssue => schemaMake(positiveSchema, input)
+export const decoded = (input: unknown): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)
+export const made = (input: Positive): Positive fails SchemaIssue ~> schemaMake(positiveSchema, input)
 `;
 
 Deno.test("a consumer names schemaDecode or schemaMake when it runs a Schema of a foreign sealed type", () => {

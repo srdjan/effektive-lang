@@ -30,7 +30,7 @@ const SIG = "(): Int fails Stop with Jobs.next";
 
 function retryWith(options: string, signature = SIG): string[] {
   return diagnosticsOf(
-    `export const a = ${signature} => ${RETRY}${options})\n`,
+    `export const a = ${signature} ~> ${RETRY}${options})\n`,
   );
 }
 
@@ -71,7 +71,7 @@ Deno.test("the callbacks of while and until take the job failure union and retur
 });
 
 Deno.test("an effectful while callback adds its failures and requirements", () => {
-  const options = "{ while: (e) => Gate.open(e) }";
+  const options = "{ while: (e) ~> Gate.open(e) }";
   assertEquals(
     retryWith(
       options,
@@ -88,7 +88,7 @@ Deno.test("an effectful while callback adds its failures and requirements", () =
 Deno.test("a RetrySchedule whose error type does not accept a job failure is a diagnostic", () => {
   const source = (error: string) =>
     `const s: RetrySchedule<${error}> = retrySchedule((e: ${error}, attempt: Int): Option<Duration> => None)
-export const a = ${SIG} => ${RETRY}{ schedule: s })\n`;
+export const a = ${SIG} ~> ${RETRY}{ schedule: s })\n`;
   assertEquals(diagnosticsOf(source("Other")), [
     "type-mismatch/003 the retry schedule does not accept error:m#Stop",
   ]);
@@ -131,7 +131,7 @@ Deno.test("schedule needs a RetrySchedule", () => {
   ]);
   assertEquals(
     diagnosticsOf(
-      `const s: Int = 3\nexport const a = ${SIG} => ${RETRY}{ schedule: s })\n`,
+      `const s: Int = 3\nexport const a = ${SIG} ~> ${RETRY}{ schedule: s })\n`,
     ),
     ["type-mismatch/010 `retry` needs a RetrySchedule in `schedule`"],
   );
@@ -145,11 +145,11 @@ Deno.test("while is a record label but not a name", () => {
 
 // ------------------------------------------------------------------ lowering
 
-const SOURCE = `${HEAD}export const times = ${SIG} => ${RETRY}{ times: 3 })
-export const both = ${SIG} => ${RETRY}{ times: 3, until: (e) => false })
+const SOURCE = `${HEAD}export const times = ${SIG} ~> ${RETRY}{ times: 3 })
+export const both = ${SIG} ~> ${RETRY}{ times: 3, until: (e) => false })
 const policy: RetrySchedule<Stop> = retrySchedule(${POLICY})
-export const sched = ${SIG} => ${RETRY}{ schedule: policy })
-export const gated = ${SIG} => ${RETRY}{ schedule: policy })
+export const sched = ${SIG} ~> ${RETRY}{ schedule: policy })
+export const gated = ${SIG} ~> ${RETRY}{ schedule: policy })
 `;
 
 const lowered = () => loweredModule(SOURCE);

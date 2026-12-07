@@ -113,7 +113,7 @@ export service Allowed { publish(input: { job: Effect<Int, never, Users.read> })
   const source = (job: string): string => `
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
-export const forward = (input: { job: Effect<Int, never, Users.read> }): void =>
+export const forward = (input: { job: Effect<Int, never, Users.read> }): void ~>
   Allowed.publish({ job: ${job} })
 `;
   const inherited = source("input.job");

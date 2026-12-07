@@ -97,8 +97,8 @@ Deno.test("validator rejects empty-row run and provide nodes relabeled pure", ()
 type Int = int
 service Clock { now(): Int }
 const clock = layer(Clock, { now: () => 1 })
-export const ran = (): Int => run(defer(1))
-export const provided = (): Int => provide(clock, Clock.now())
+export const ran = (): Int ~> run(defer(1))
+export const provided = (): Int ~> provide(clock, Clock.now())
 `);
   for (
     const [name, kind] of [["ran", "run"], ["provided", "provide"]] as const

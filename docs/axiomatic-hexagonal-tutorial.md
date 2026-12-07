@@ -175,7 +175,7 @@ imports DbPool from "./ports.eff"
 import { Cents, QuoteId } from "./domain.eff"
 import { QuoteRepoPort } from "./ports.eff"
 
-export const saveWithPool = (total: Cents): QuoteId =>
+export const saveWithPool = (total: Cents): QuoteId ~>
   using (conn = DbPool.acquire()) {
     conn.insertQuote(total)
   } finally {
@@ -184,7 +184,7 @@ export const saveWithPool = (total: Cents): QuoteId =>
 
 export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
   layer(QuoteRepoPort, {
-    save: total => saveWithPool(total),
+    save: total ~> saveWithPool(total),
   })
 
 export const wireQuoteRepo = (
@@ -214,10 +214,10 @@ const persistenceRetry: RetrySchedule<PersistenceError> =
   retrySchedule((_err, attempt) =>
     if (attempt <= 2) { Some(attempt * 5ms) } else { None })
 
-export const createQuote = (items: LineItem[]): Quote => {
+export const createQuote = (items: LineItem[]): Quote ~> {
   map(
     items,
-    item => InventoryPort.reserve(item.sku, item.qty),
+    item ~> InventoryPort.reserve(item.sku, item.qty),
     { concurrency: "unbounded" },
   )
   const total = calcSubtotal(items)
@@ -229,7 +229,7 @@ export const createQuote = (items: LineItem[]): Quote => {
   { quoteId, total }
 }
 
-export const submitQuote = (input: unknown): Quote =>
+export const submitQuote = (input: unknown): Quote ~>
   createQuote(schemaDecode(input))
 ```
 
@@ -299,7 +299,7 @@ Unless the port author explicitly certifies `reserve` as `readonly` or `idempote
 
 ### Experiment C: Break the Pure Domain Rule (Functions and Constants)
 
-Suppose someone adds both an effectful function `export const clockStamp = (): Int => { log("pricing"); 0 }` and an exported effect constant `export const leakedEffect: Effect<Int, PersistenceError> = defer(fail(PersistenceError({ reason: "io" })))` to `domain.eff`. Running `deno task effektive check "$quote_dir"` rejects both because `"from": "domain", "pure": true` in `effektive.json` forbids side effects, failures, and service requirements in both functions and exported values:
+Suppose someone adds both an effectful function `export const clockStamp = (): Int ~> { log("pricing"); 0 }` and an exported effect constant `export const leakedEffect: Effect<Int, PersistenceError> = defer(fail(PersistenceError({ reason: "io" })))` to `domain.eff`. Running `deno task effektive check "$quote_dir"` rejects both because `"from": "domain", "pure": true` in `effektive.json` forbids side effects, failures, and service requirements in both functions and exported values:
 
 ```text
 domain.eff:28:14: error requirement-contract/004: `clockStamp` violates the `architecture` pure rule for `domain`: pure modules cannot perform effects, fail, or require services

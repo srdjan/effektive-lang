@@ -7,12 +7,11 @@ import {
   childrenOf,
   kindOf,
   type NodeId,
-  nodeText,
   SyntaxKind,
   type SyntaxTree,
 } from "./syntax.ts";
 import type { Span } from "./source.ts";
-import { isTypeKind } from "./syntax_queries.ts";
+import { arrowTokenOf, isTypeKind } from "./syntax_queries.ts";
 import { effectText, showType } from "./type_show.ts";
 
 type InlayHint = {
@@ -23,8 +22,15 @@ type InlayHint = {
 
 type IgnoredCodes = readonly string[];
 
-/** Architecture diagnostics come from complete inferred sets, so they keep the editor features. */
-export const ARCHITECTURE_CODES: IgnoredCodes = ["requirement-contract/004"];
+/**
+ * Architecture and arrow diagnostics come from complete inferred sets and
+ * modes, so they keep the editor features.
+ */
+export const RELIABLE_CODES: IgnoredCodes = [
+  "requirement-contract/004",
+  "execution-mode/006",
+  "execution-mode/007",
+];
 type DiagnosticFound = boolean;
 
 /**
@@ -61,11 +67,7 @@ export function arrowHeaderOf(
     if (kindOf(tree, child) === SyntaxKind.ArrowExpr) arrow = child;
   }
   if (arrow === undefined) return undefined;
-  const token = [...childrenOf(tree, arrow)].find((n) => {
-    const text = nodeText(tree, n);
-    return text === "=>" || text === "~>";
-  });
-  return { arrow: arrow, token: token };
+  return { arrow: arrow, token: arrowTokenOf(tree, arrow) };
 }
 
 /**
@@ -112,7 +114,7 @@ export function inlayHintsAt(
         revision,
         module.path,
         signature.span,
-        ARCHITECTURE_CODES,
+        RELIABLE_CODES,
       )
     ) {
       continue;

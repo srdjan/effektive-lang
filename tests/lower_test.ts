@@ -401,9 +401,9 @@ service B {
   twice(x: Int): Int
 }
 const id = (x: Int): Int => x
-const viaPerform = (): Int with A.num | B.twice => A.num() |> B.twice
-const viaFail = (): Int fails Boom with A.boom => A.boom() |> fail
-const viaCall = (): Int with A.num => A.num() |> id
+const viaPerform = (): Int with A.num | B.twice ~> A.num() |> B.twice
+const viaFail = (): Int fails Boom with A.boom ~> A.boom() |> fail
+const viaCall = (): Int with A.num ~> A.num() |> id
 type Int = int
 `);
   const stage = (name: string) => {
@@ -573,8 +573,8 @@ const nothing = (): void => {
 const empty = (): void => {}
 const note = (c: Cfg): Option<Text> => c.note
 const cmp = (a: Int, b: Int): Bool => if (a < b) { true } else { a === b }
-const boom = (): Int fails Boom => fail(Boom({ code: 1 }))
-const safe = (): Int => try { boom() } catch { Boom(e) => e.code }
+const boom = (): Int fails Boom ~> fail(Boom({ code: 1 }))
+const safe = (): Int ~> try { boom() } catch { Boom(e) => e.code }
 const maybe = (): Option<Int> => Some(1)
 const none = (): Option<Int> => None
 const mk = (): Cfg => ({ name: "a" })
@@ -787,7 +787,7 @@ Deno.test("serialization rejects a number literal that is not finite", () => {
 Deno.test("stream builtin names retain callback-dependent lowering kinds", () => {
   const cases = [
     ["map", "(n) => n + 1", "", "map-stream"],
-    ["map", "(n) => Probe.next(n)", "", "map-effect"],
+    ["map", "(n) ~> Probe.next(n)", "", "map-effect"],
     ["map", "(n) => n + 1", ", { concurrency: 1 }", "map-effect"],
   ] as const;
   for (const [name, callback, options, kind] of cases) {
@@ -821,8 +821,8 @@ Deno.test("retry lowers counted and scheduled policies from the same resolved bu
 error Stop = {}
 service Jobs { readonly next(): Int fails Stop }
 const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, attempt: Int): Option<Duration> => None)
-const counted = () => retry(() => Jobs.next(), { times: 2 })
-const scheduled = () => retry(() => Jobs.next(), { schedule: policy })
+const counted = () ~> retry(() ~> Jobs.next(), { times: 2 })
+const scheduled = () ~> retry(() ~> Jobs.next(), { schedule: policy })
 `;
   const checked = checkText(text);
   assertEquals(checked.diagnostics, []);
@@ -952,7 +952,7 @@ const f = (n: Int): Int => g(n)
 
 Deno.test("a log call with options takes no fields when its fact has none", () => {
   const logSource = `type Text = string
-export const f = (msg: Text): void => log(msg, { level: "warn", fields: { a: 1 } })
+export const f = (msg: Text): void ~> log(msg, { level: "warn", fields: { a: 1 } })
 `;
   const [call] = allExprs(
     loweredOk(
@@ -970,7 +970,7 @@ export const f = (msg: Text): void => log(msg, { level: "warn", fields: { a: 1 }
 
 Deno.test("a log call without options takes no fields when its fact has fields", () => {
   const logPlain = `type Text = string
-export const f = (msg: Text): void => log(msg)
+export const f = (msg: Text): void ~> log(msg)
 `;
   const [call] = allExprs(
     loweredOk(

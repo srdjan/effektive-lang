@@ -7,10 +7,10 @@ import { compileStrictTarget } from "./target_helpers.ts";
 
 const SOURCE = `type Text = string
 type Id = int
-export const plain = (msg: Text): void => log(msg)
-export const warned = (msg: Text, id: Id): void =>
+export const plain = (msg: Text): void ~> log(msg)
+export const warned = (msg: Text, id: Id): void ~>
   log(msg, { level: "warn", fields: { orderId: id, tags: ["a", "b"] } })
-export const quiet = (msg: Text): void => log(msg, { level: "debug" })
+export const quiet = (msg: Text): void ~> log(msg, { level: "debug" })
 `;
 
 /** The shared prelude of every run: a logger that records one entry per log call. */

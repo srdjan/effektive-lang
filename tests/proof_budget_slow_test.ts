@@ -5,7 +5,7 @@ const head =
   "type Int = int\ntype Positive = int where n => n > 0\nerror Invalid = {}\n";
 
 function proofFunction(name: string): string {
-  return `const ${name} = (n: Int): Positive fails Invalid => {\n  if (n > 0) {} else { fail(Invalid({})) }\n  Positive(n)\n}\n`;
+  return `const ${name} = (n: Int): Positive fails Invalid ~> {\n  if (n > 0) {} else { fail(Invalid({})) }\n  Positive(n)\n}\n`;
 }
 
 function manyProofs(count: number): string {

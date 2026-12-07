@@ -19,7 +19,7 @@ export const branchLayerMissingReq = (flag: Bool): Layer<Repo> =>
   layer(
     Repo,
     if (flag) {
-      { save: n => Pool.query(n) }
+      { save: n ~> Pool.query(n) }
     } else {
       { save: n => n }
     },

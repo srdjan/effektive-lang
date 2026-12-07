@@ -48,7 +48,7 @@ export service Users { find(): User }
       "users.eff": `
 imports Users from "./users-service.eff"
 import { User } from "./users-service.eff"
-export const getUser = (): User => Users.find()
+export const getUser = (): User ~> Users.find()
 `,
     }),
     "",

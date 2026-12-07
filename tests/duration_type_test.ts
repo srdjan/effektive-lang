@@ -50,7 +50,7 @@ Deno.test("a bare int never fits Duration, but a Duration widens to int", () => 
 Deno.test("timeout and sleep reject an int", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const a = (): Int fails TimeoutError => timeout(1, 5)\n`,
+      `${TYPES}export const a = (): Int fails TimeoutError ~> timeout(1, 5)\n`,
     ),
     ["type-mismatch/003 the timeout duration has type int, but Duration is expected"],
   );
@@ -224,7 +224,7 @@ Deno.test("a ratio of two Durations is a plain division", () => {
 Deno.test("Duration uses the int schema at a schema position", () => {
   const text = emitted(`${TYPES}export type Policy = { wait: Duration }
 const policySchema: Schema<Policy> = schema()
-export const decoded = (input: unknown): Policy fails SchemaError =>
+export const decoded = (input: unknown): Policy fails SchemaError ~>
   schemaDecode(policySchema, input)
 `);
   assertStringIncludes(text, "wait: $Int");
@@ -248,7 +248,7 @@ function validate(
 }
 
 const NOMINAL_SOURCE = `${TYPES}export const lit = (): Duration => 5s
-export const nap = (): void => sleep(5s)
+export const nap = (): void ~> sleep(5s)
 export const sum = (a: Duration, b: Duration): Duration => a + b
 export const diff = (a: Duration, b: Duration): Duration => a - b
 export const scaled = (a: Duration, n: Int): Duration => a * n
@@ -550,8 +550,8 @@ export const h = (xs: Int[], x: Int): Option<Int> => at(xs, x)
 
 Deno.test("B12.2: checked entry Duration parameter rejects bare int and nested raw int", () => {
   const bare = diagnosticsOf(`
-export const wait = (d): Duration => d + 1ms
-export const bad = (): Duration fails SchemaError => wait(5)
+export const wait = (d): Duration ~> d + 1ms
+export const bad = (): Duration fails SchemaError ~> wait(5)
 `);
   assert(
     bare.some((d) =>
@@ -561,8 +561,8 @@ export const bad = (): Duration fails SchemaError => wait(5)
   );
 
   const nested = diagnosticsOf(`
-export const waitRec = (c): Duration => c.d + 1ms
-export const bad = (): Duration fails SchemaError => waitRec({ d: 5 })
+export const waitRec = (c): Duration ~> c.d + 1ms
+export const bad = (): Duration fails SchemaError ~> waitRec({ d: 5 })
 `);
   assert(
     nested.some((d) =>
@@ -573,17 +573,17 @@ export const bad = (): Duration fails SchemaError => waitRec({ d: 5 })
 
   // Duration and unknown still fit a checked Duration entry.
   checkAndValidateDuration(`
-export const wait = (d): Duration => d + 1ms
-export const okDur = (): Duration fails SchemaError => wait(5s)
-export const okUnknown = (raw: unknown): Duration fails SchemaError => wait(raw)
-export const waitRec = (c): Duration => c.d + 1ms
-export const okRecUnknown = (raw: unknown): Duration fails SchemaError => waitRec({ d: raw })
+export const wait = (d): Duration ~> d + 1ms
+export const okDur = (): Duration fails SchemaError ~> wait(5s)
+export const okUnknown = (raw: unknown): Duration fails SchemaError ~> wait(raw)
+export const waitRec = (c): Duration ~> c.d + 1ms
+export const okRecUnknown = (raw: unknown): Duration fails SchemaError ~> waitRec({ d: raw })
 `);
 });
 
 Deno.test("B12.2 validator: forged IR calling checked Duration entry with bare int is rejected", () => {
-  const source = `export const wait = (d): Duration => d + 1ms
-export const caller = (raw: unknown): Duration fails SchemaError => wait(raw)
+  const source = `export const wait = (d): Duration ~> d + 1ms
+export const caller = (raw: unknown): Duration fails SchemaError ~> wait(raw)
 `;
   const forged: ModuleIR = JSON.parse(JSON.stringify(loweredModule(source)));
   const caller = forged.declarations.find(

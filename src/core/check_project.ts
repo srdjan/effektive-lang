@@ -28,6 +28,7 @@ import {
   type TypeGraph,
   type ValueSignature,
 } from "./signatures.ts";
+import { arrowDiagnostics } from "./arrow_modes.ts";
 import { checkModuleDeclarations } from "./check_declarations.ts";
 import {
   checkConstantBody,
@@ -687,6 +688,24 @@ export function checkModuleStep(
       solved: bodies.solved,
     });
   const graph = buildTypeGraph(declarations, bodies.solved);
+  const checkedDiagnostics = [
+    ...declarations.diagnostics,
+    ...bodies.diagnostics,
+    ...boundDiagnostics,
+    ...archDiagnostics,
+  ];
+  const arrows = arrowDiagnostics({
+    tree: info.tree,
+    types: declarations.env.table,
+    functions: bodies.functions.values(),
+    constants: bodies.constants.values(),
+    existing: [
+      ...info.parseDiagnostics,
+      ...resolution.diagnostics,
+      ...checkedDiagnostics,
+    ],
+    broken: (valueName) => info.index.byName.get(valueName)?.broken ?? false,
+  });
   return withInterface(
     {
       module: name,
@@ -696,12 +715,7 @@ export function checkModuleStep(
       functions: bodies.functions,
       constants: bodies.constants,
       solved: bodies.solved,
-      diagnostics: normalizeDiagnostics([
-        ...declarations.diagnostics,
-        ...bodies.diagnostics,
-        ...boundDiagnostics,
-        ...archDiagnostics,
-      ]),
+      diagnostics: normalizeDiagnostics([...checkedDiagnostics, ...arrows]),
     },
     graph,
     buildInterface(declarations, bodies.solved, seen.graphs, graph),

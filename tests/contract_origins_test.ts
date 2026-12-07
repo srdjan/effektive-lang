@@ -62,7 +62,7 @@ function one(text: string): Reported[] {
 
 Deno.test("M1: a fail call is the location of its error", () => {
   assertEquals(
-    one(`const lookup = (id: Text): Text fails StoreDown with Shelf.find =>
+    one(`const lookup = (id: Text): Text fails StoreDown with Shelf.find ~>
   Shelf.find(id) ?? fail(BookMissing({ id }))
 `),
     [{
@@ -78,7 +78,7 @@ Deno.test("M1: a fail call is the location of its error", () => {
 
 Deno.test("M2: two fail calls in two branches give two locations in source order", () => {
   assertEquals(
-    one(`const direct = (n: Int): Int fails StoreDown =>
+    one(`const direct = (n: Int): Int fails StoreDown ~>
   if (n === 0) {
     fail(BookMissing({ id: "a" }))
   } else if (n === 1) {
@@ -100,8 +100,8 @@ Deno.test("M2: two fail calls in two branches give two locations in source order
 Deno.test("M3: a fail in a handler is a location, the protected block is not", () => {
   assertEquals(
     one(
-      `const risky = (): Int fails BookMissing => fail(BookMissing({ id: "x" }))
-const m3 = (): Int fails StoreDown =>
+      `const risky = (): Int fails BookMissing ~> fail(BookMissing({ id: "x" }))
+const m3 = (): Int fails StoreDown ~>
   try {
     risky()
   } catch {
@@ -121,8 +121,8 @@ const m3 = (): Int fails StoreDown =>
 Deno.test("M4: a handled error gives no location, an unhandled error does", () => {
   assertEquals(
     one(
-      `const risky = (n: Int): Int fails BookMissing | Boom => fail(Boom({ id: "x" }))
-const m4 = (n: Int): Int fails StoreDown =>
+      `const risky = (n: Int): Int fails BookMissing | Boom ~> fail(Boom({ id: "x" }))
+const m4 = (n: Int): Int fails StoreDown ~>
   {
     const a = try { risky(n) } catch { BookMissing(e) => 0 }
     a
@@ -141,8 +141,8 @@ const m4 = (n: Int): Int fails StoreDown =>
 Deno.test("M5: a call of a local function is the location", () => {
   assertEquals(
     one(
-      `const raise = (): Int fails BookMissing => fail(BookMissing({ id: "x" }))
-const m5 = (): Int fails StoreDown => {
+      `const raise = (): Int fails BookMissing ~> fail(BookMissing({ id: "x" }))
+const m5 = (): Int fails StoreDown ~> {
   const a = 1
   raise()
 }
@@ -162,11 +162,11 @@ Deno.test("M6: a call of an imported function is the location", () => {
     report({
       "lib.eff": `export type Int = int
 export error Gone = { code: Int }
-export const risky = (n: Int): Int fails Gone => fail(Gone({ code: n }))
+export const risky = (n: Int): Int fails Gone ~> fail(Gone({ code: n }))
 `,
       "m.eff": `import { Int, risky } from "./lib.eff"
 error Local = { code: Int }
-const m6 = (): Int fails Local => {
+const m6 = (): Int fails Local ~> {
   const a = 1
   risky(a)
 }
@@ -184,8 +184,8 @@ const m6 = (): Int fails Local => {
 Deno.test("M7: a recursive group gives the call that carries the error", () => {
   assertEquals(
     one(`error Other = { code: Int }
-const a = (n: Int): Int fails Other => if (n === 0) { 0 } else { b(n - 1) }
-const b = (n: Int): Int => if (n === 0) { fail(Boom({ id: "" })) } else { a(n - 1) }
+const a = (n: Int): Int fails Other ~> if (n === 0) { 0 } else { b(n - 1) }
+const b = (n: Int): Int ~> if (n === 0) { fail(Boom({ id: "" })) } else { a(n - 1) }
 `),
     [{
       code: "failure-contract/001",
@@ -199,9 +199,9 @@ const b = (n: Int): Int => if (n === 0) { fail(Boom({ id: "" })) } else { a(n - 
 Deno.test("M8: a pipeline gives the left value and the stage their own errors", () => {
   assertEquals(
     one(
-      `const left = (): Int fails BookMissing => fail(BookMissing({ id: "x" }))
-const stage = (n: Int): Int fails Boom => fail(Boom({ id: "y" }))
-const m8 = (): Int fails StoreDown =>
+      `const left = (): Int fails BookMissing ~> fail(BookMissing({ id: "x" }))
+const stage = (n: Int): Int fails Boom ~> fail(Boom({ id: "y" }))
+const m8 = (): Int fails StoreDown ~>
   left() |> stage()
 `,
     ),
@@ -217,8 +217,8 @@ const m8 = (): Int fails StoreDown =>
 
 Deno.test("M9: a fail in a callback of map is the location", () => {
   assertEquals(
-    one(`const m9 = (xs: Int[]): Int[] fails StoreDown =>
-  map(xs, (x) => fail(BookMissing({ id: "z" })))
+    one(`const m9 = (xs: Int[]): Int[] fails StoreDown ~>
+  map(xs, (x) ~> fail(BookMissing({ id: "z" })))
 `),
     [{
       code: "failure-contract/001",
@@ -232,7 +232,7 @@ Deno.test("M9: a fail in a callback of map is the location", () => {
 Deno.test("M10: a method call is the location of a missing requirement", () => {
   assertEquals(
     one(
-      `const m10 = (id: Text): Option<Text> fails StoreDown with Shelf.count => {
+      `const m10 = (id: Text): Option<Text> fails StoreDown with Shelf.count ~> {
   const a = 1
   Shelf.find(id)
 }
@@ -266,8 +266,8 @@ export provider DbLive provides Db fails Down
 `,
     "main.eff": `import { Db, Down, Int } from "./svc.eff"
 import { DbLive } from "host:providers"
-export const bad = (): Int fails Down with Db.write => {
-  const inside = provide(DbLive, () => Db.read())
+export const bad = (): Int fails Down with Db.write ~> {
+  const inside = provide(DbLive, () ~> Db.read())
   Db.read()
 }
 `,
@@ -295,7 +295,7 @@ export const bad = (): Int fails Down with Db.write => {
 Deno.test("M12: an inline arrow with a written clause reports inside its own body", () => {
   assertEquals(
     one(`const m12 = (): Int => {
-  const inner = (x: Int): Int fails StoreDown => {
+  const inner = (x: Int): Int fails StoreDown ~> {
     const y = 1
     fail(BookMissing({ id: "q" }))
   }
@@ -317,7 +317,7 @@ Deno.test("M13: a checked parameter is the location of the SchemaError form", ()
       "m.eff": `type Text = string
 error Other = {}
 const consume = (value: Text): Text => value
-export const entry = (first, input): Text fails Other => consume(input.name)
+export const entry = (first, input): Text fails Other ~> consume(input.name)
 `,
     }),
     [{
@@ -334,7 +334,7 @@ export const entry = (first, input): Text fails Other => consume(input.name)
 
 Deno.test("M14: a fail in the use part of a using block is the location", () => {
   assertEquals(
-    one(`const m14 = (): Int fails StoreDown =>
+    one(`const m14 = (): Int fails StoreDown ~>
   using (job = ({ read: () => 1, close: () => {} })) { fail(BookMissing({ id: "u" })) } finally { job.close() }
 `),
     [{
@@ -348,8 +348,8 @@ Deno.test("M14: a fail in the use part of a using block is the location", () => 
 
 Deno.test("M15: a call of a block-local function is the location, its declaration is not", () => {
   assertEquals(
-    one(`const m15 = (): Int fails StoreDown => {
-  const f = (x: Int): Int => fail(BookMissing({ id: "p" }))
+    one(`const m15 = (): Int fails StoreDown ~> {
+  const f = (x: Int): Int ~> fail(BookMissing({ id: "p" }))
   f(1)
 }
 `),
@@ -364,7 +364,7 @@ Deno.test("M15: a call of a block-local function is the location, its declaratio
 
 Deno.test("M16: a nested call gives only the inner call", () => {
   assertEquals(
-    one(`const m16 = (): Text fails Boom => Store.put(Store.get())
+    one(`const m16 = (): Text fails Boom ~> Store.put(Store.get())
 `),
     [{
       code: "failure-contract/001",
@@ -414,8 +414,8 @@ Deno.test("census: each contract diagnostic of the error fixtures has a location
 Deno.test("B19: contractOrigins blames the call rather than an uninvoked callback closure", () => {
   const source = `type Int = int
 error E = {}
-const f = (cb: () ~> Int fails E): Int fails E => fail(E({}))
-export const g = (): Int fails never => f(() => fail(E({})))
+const f = (cb: () ~> Int fails E): Int fails E ~> fail(E({}))
+export const g = (): Int fails never ~> f(() ~> fail(E({})))
 `;
   const result = checkProject(
     memoryHost({ "effektive.json": "{}", "m.eff": source }),
@@ -432,15 +432,15 @@ export const g = (): Int fails never => f(() => fail(E({})))
   assertEquals(at, { line: 4, column: 41 });
   assertEquals(
     source.slice(related[0].span.start, related[0].span.end),
-    "f(() => fail(E({})))",
+    "f(() ~> fail(E({})))",
   );
 });
 
 Deno.test("PRU3-10: deferred-callback builtins do not produce false-positive contractOrigins spans", () => {
   const source = `type Int = int
 error E = {}
-const f = (xs: Stream<Int>): Int fails never => {
-  const _s = map(xs, (_x: Int): Int fails E => fail(E({})))
+const f = (xs: Stream<Int>): Int fails never ~> {
+  const _s = map(xs, (_x: Int): Int fails E ~> fail(E({})))
   fail(E({}))
 }
 `;

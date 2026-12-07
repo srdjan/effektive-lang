@@ -10,9 +10,9 @@ import type { SourceEdit } from "./source.ts";
 import { reviseWithEdits } from "./editor_rename.ts";
 import { clauseText, effectName, requirementNames } from "./contract_names.ts";
 import {
-  ARCHITECTURE_CODES,
   arrowHeaderOf,
   diagnosticInside,
+  RELIABLE_CODES,
   resultEndOf,
 } from "./editor_hints.ts";
 import { functionParts } from "./syntax_queries.ts";
@@ -49,7 +49,7 @@ const CONTRACT_CODES: readonly string[] = [
 ];
 const IGNORED_BODY_CODES: readonly string[] = [
   ...CONTRACT_CODES,
-  ...ARCHITECTURE_CODES,
+  ...RELIABLE_CODES,
 ];
 /**
  * Missing fails/with only, for written clauses of inline contracts with reliable bodies.
@@ -211,7 +211,7 @@ export function clauseActionsAt(
         revision,
         module.path,
         signature.span,
-        ARCHITECTURE_CODES,
+        RELIABLE_CODES,
       )
     ) {
       return [];

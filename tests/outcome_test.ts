@@ -82,7 +82,7 @@ Deno.test("using accepts an outcome binding in its finally clause", () => {
 
 Deno.test("the outcome binding has the structural union, with a Failure member for a remaining failure", () => {
   const text =
-    `${HEAD}export const a = (): Int fails Stop with Log.next | Log.note =>
+    `${HEAD}export const a = (): Int fails Stop with Log.next | Log.note ~>
   try { Log.next() } finally (out) { Log.note(1) }
 `;
   const program = Program(undefined).update({
@@ -97,9 +97,9 @@ Deno.test("the outcome binding has the structural union, with a Failure member f
 });
 
 Deno.test("the outcome has no Failure member when no failure remains, also after a catch", () => {
-  const text = `${HEAD}export const a = (): Int with Log.next | Log.note =>
+  const text = `${HEAD}export const a = (): Int with Log.next | Log.note ~>
   try { Log.next() } catch { Stop(e) => 0 } finally (out) { Log.note(1) }
-export const b = (): Int with Log.note => try { 1 } finally (done) { Log.note(1) }
+export const b = (): Int with Log.note ~> try { 1 } finally (done) { Log.note(1) }
 `;
   const program = Program(undefined).update({
     set: { "effektive.json": "{}", "m.eff": text },
@@ -119,7 +119,7 @@ export const b = (): Int with Log.note => try { 1 } finally (done) { Log.note(1)
 Deno.test("a using outcome binding has the union of the use block", () => {
   const text = `${HEAD}type Handle = { wait: () => Int }
 export service Pool { open(): Handle }
-export const a = (): Int fails Stop with Pool.open | Log.note =>
+export const a = (): Int fails Stop with Pool.open | Log.note ~>
   using (h = Pool.open()) { Log.next() } finally (z) { Log.note(1) }
 `;
   const program = Program(undefined).update({
@@ -138,7 +138,7 @@ export const a = (): Int fails Stop with Pool.open | Log.note =>
 Deno.test("the finalizer failures and requirements join the result", () => {
   assertEquals(
     diagnosticsOf(`${HEAD}export error Other = {}
-export const a = (): Int fails Other =>
+export const a = (): Int fails Other ~>
   try { 1 } finally { Log.check() }
 `),
     [
@@ -147,7 +147,7 @@ export const a = (): Int fails Other =>
     ],
   );
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int fails Stop with Log.check =>
+    diagnosticsOf(`${HEAD}export const a = (): Int fails Stop with Log.check ~>
   try { 1 } finally { Log.check() }
 `),
     [],
@@ -156,7 +156,7 @@ export const a = (): Int fails Other =>
 
 Deno.test("the finalizer must return void", () => {
   assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int with Log.next =>
+    diagnosticsOf(`${HEAD}export const a = (): Int with Log.next ~>
   try { 1 } finally (o) { 5 }
 `),
     ["type-mismatch/003 the finally result has type int, but void is expected"],
@@ -165,7 +165,7 @@ Deno.test("the finalizer must return void", () => {
 
 Deno.test("the outcome binding is visible only in the finally block", () => {
   const found = diagnosticsOf(
-    `${HEAD}export const b = (n: Int): Int with Log.note =>
+    `${HEAD}export const b = (n: Int): Int with Log.note ~>
   try { Log.note(1); out } finally (out) { Log.note(1) }
 `,
   );
@@ -175,7 +175,7 @@ Deno.test("the outcome binding is visible only in the finally block", () => {
 Deno.test("a protected result that is not data only cannot be bound, but may be left unbound", () => {
   const source = (binding: string) =>
     `${HEAD}type Fn = () => Int
-export const a = (): Fn => try { () => 1 } finally ${binding}{ }
+export const a = (): Fn ~> try { () => 1 } finally ${binding}{ }
 `;
   assertEquals(diagnosticsOf(source("")), []);
   assertEquals(diagnosticsOf(source("(o) ")), [
@@ -187,10 +187,10 @@ export const a = (): Fn => try { () => 1 } finally ${binding}{ }
 
 const SOURCE = `${HEAD}type Handle = { wait: () => Int }
 export service Pool { open(): Handle }
-export const guarded = (): Int fails Stop with Log.next | Log.note =>
+export const guarded = (): Int fails Stop with Log.next | Log.note ~>
   try { Log.next() } finally (out) { Log.note(1) }
-export const plain = (): Int with Log.note => try { 1 } finally { Log.note(1) }
-export const resource = (): Int with Pool.open =>
+export const plain = (): Int with Log.note ~> try { 1 } finally { Log.note(1) }
+export const resource = (): Int with Pool.open ~>
   using (h = Pool.open()) { h.wait() } finally (outcome) {  }
 `;
 

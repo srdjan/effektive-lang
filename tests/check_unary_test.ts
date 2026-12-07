@@ -150,7 +150,7 @@ Deno.test("the emitted text of -e equals that of 0 - e, and of !e equals that of
 Deno.test("a unary operand keeps its failures and requirements", () => {
   const source = `${TYPES}error Stop = {}
 service Counter { next(): Int fails Stop }
-export const f = (): Int fails Stop with Counter.next => -Counter.next()
+export const f = (): Int fails Stop with Counter.next ~> -Counter.next()
 `;
   assertEquals(diagnosticsOf(source), []);
   assertValidProject(checkModule(source));

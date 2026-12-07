@@ -40,7 +40,7 @@ function channels(project: CheckedProject, name: string) {
 
 Deno.test("runStream infers the input of an inline takeSink from the stream", () => {
   const source =
-    `${PRELUDE}export const firstTwo = (s: Stream<Int>): Int[] => runStream(s, takeSink(2))
+    `${PRELUDE}export const firstTwo = (s: Stream<Int>): Int[] ~> runStream(s, takeSink(2))
 `;
   const project = checked(source);
   assertValidProject(project);
@@ -53,7 +53,7 @@ Deno.test("runStream infers the input of an inline takeSink from the stream", ()
 
 Deno.test("runStream still accepts named sinks with another result type", () => {
   const project = checked(
-    `${PRELUDE}export const named = (s: Stream<Int>, sink: Branch): Text fails Stop with Count.tick =>
+    `${PRELUDE}export const named = (s: Stream<Int>, sink: Branch): Text fails Stop with Count.tick ~>
   runStream(s, sink)
 `,
   );
@@ -70,9 +70,9 @@ Deno.test("runStream still accepts named sinks with another result type", () => 
 
 Deno.test("runStream keeps a sink chosen by if or match unhinted", () => {
   const project = checked(
-    `${PRELUDE}export const viaIf = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick =>
+    `${PRELUDE}export const viaIf = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick ~>
   runStream(s, if (flag) { a } else { b })
-export const viaMatch = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick =>
+export const viaMatch = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick ~>
   runStream(s, match (flag) { true => a, false => b })
 `,
   );
@@ -88,7 +88,7 @@ export const viaMatch = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text
 
 Deno.test("runStream with a non-Stream first argument reports both missing inputs", () => {
   const source =
-    `${PRELUDE}export const notStream = (n: Int): Int[] => runStream(n, takeSink(2))
+    `${PRELUDE}export const notStream = (n: Int): Int[] ~> runStream(n, takeSink(2))
 `;
   assertDiagnostics(
     source,
@@ -111,7 +111,7 @@ Deno.test("runStream with a non-Stream first argument reports both missing input
 
 Deno.test("runStream rejects a sink input that the stream element does not fit", () => {
   const source =
-    `${PRELUDE}export const wrong = (s: Stream<Text>, sink: Sink<Int, Int[], never, never, Int>): Int[] => runStream(s, sink)
+    `${PRELUDE}export const wrong = (s: Stream<Text>, sink: Sink<Int, Int[], never, never, Int>): Int[] ~> runStream(s, sink)
 `;
   assertDiagnostics(
     source,
@@ -142,9 +142,9 @@ Deno.test("stream transformations keep a sink chosen between named sinks unhinte
 
 Deno.test("a takeSink in an if or match branch gets the stream element", () => {
   const project = clean(
-    `${PRELUDE}export const runIf = (s: Stream<Int>, flag: Flag): Int[] =>
+    `${PRELUDE}export const runIf = (s: Stream<Int>, flag: Flag): Int[] ~>
   runStream(s, if (flag) { takeSink(2) } else { takeSink(3) })
-export const runMatch = (s: Stream<Int>, flag: Flag): Int[] =>
+export const runMatch = (s: Stream<Int>, flag: Flag): Int[] ~>
   runStream(s, match (flag) { true => takeSink(2), false => { takeSink(3) } })
 export const transduced = (s: Stream<Int>, flag: Flag): Stream<Int[]> =>
   transduceStream(s, (if (flag) { takeSink(2) } else { takeSink(3) }))
@@ -174,11 +174,11 @@ function arrowParameters(project: CheckedProject, name: string): string[][] {
 
 Deno.test("an inline sinkForEach gets its callback input from the stream element", () => {
   const project = clean(
-    `${PRELUDE}export const direct = (s: Stream<Int>): void fails Stop with Count.tick =>
-  runStream(s, sinkForEach((item) => if (Count.tick(item) > 0) {} else {}))
-export const wrapped = (s: Stream<Int[]>): void =>
+    `${PRELUDE}export const direct = (s: Stream<Int>): void fails Stop with Count.tick ~>
+  runStream(s, sinkForEach((item) ~> if (Count.tick(item) > 0) {} else {}))
+export const wrapped = (s: Stream<Int[]>): void ~>
   runStream(s, (sinkForEach((batch) => {})))
-export const batches = (s: Stream<Int>): void =>
+export const batches = (s: Stream<Int>): void ~>
   runStream(transduceStream(s, takeSink(2)), sinkForEach((batch) => {}))
 `,
   );
@@ -189,15 +189,15 @@ export const batches = (s: Stream<Int>): void =>
 
 Deno.test("an annotated sinkForEach behaves as before, also inline", () => {
   clean(
-    `${PRELUDE}export const inline = (s: Stream<Int>): void =>
+    `${PRELUDE}export const inline = (s: Stream<Int>): void ~>
   runStream(s, sinkForEach((item: Int) => {}))
-export const bound = (s: Stream<Int>): void => {
+export const bound = (s: Stream<Int>): void ~> {
   const sink = sinkForEach((item: Int) => {})
   runStream(s, sink)
 }
 `,
   );
-  const source = `${PRELUDE}export const wrong = (s: Stream<Text>): void =>
+  const source = `${PRELUDE}export const wrong = (s: Stream<Text>): void ~>
   runStream(s, sinkForEach((item: Int) => {}))
 `;
   assertDiagnostics(
@@ -209,7 +209,7 @@ export const bound = (s: Stream<Int>): void => {
 });
 
 Deno.test("a sinkForEach bound to a name retains its unknown input", () => {
-  const source = `${PRELUDE}export const bound = (s: Stream<Int>): void => {
+  const source = `${PRELUDE}export const bound = (s: Stream<Int>): void ~> {
   const sink = sinkForEach((item) => {})
   runStream(s, sink)
 }
@@ -228,7 +228,7 @@ Deno.test("a sinkForEach bound to a name retains its unknown input", () => {
 
 Deno.test("a sinkForEach in a branch retains its unknown callback input", () => {
   const source =
-    `${PRELUDE}export const branched = (s: Stream<Int>, flag: Flag): void =>
+    `${PRELUDE}export const branched = (s: Stream<Int>, flag: Flag): void ~>
   runStream(s, if (flag) { sinkForEach((item) => {}) } else { sinkForEach((item) => {}) })
 `;
   assertEquals(
@@ -239,7 +239,7 @@ Deno.test("a sinkForEach in a branch retains its unknown callback input", () => 
 
 Deno.test("a parenthesized choice between named sinks keeps the unhinted check", () => {
   const project = checked(
-    `${PRELUDE}export const named = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick =>
+    `${PRELUDE}export const named = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick ~>
   runStream(s, (if (flag) { a } else { b }))
 `,
   );
@@ -248,7 +248,7 @@ Deno.test("a parenthesized choice between named sinks keeps the unhinted check",
 
 Deno.test("a parenthesized takeSink gets the hint of its stream", () => {
   const project = checked(
-    `${PRELUDE}export const firstTwo = (s: Stream<Int>): Int[] => runStream(s, (takeSink(2)))
+    `${PRELUDE}export const firstTwo = (s: Stream<Int>): Int[] ~> runStream(s, (takeSink(2)))
 `,
   );
   assertEquals(project.diagnostics, []);

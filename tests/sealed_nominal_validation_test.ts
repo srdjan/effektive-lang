@@ -92,11 +92,11 @@ Deno.test("validator rejects forged sealed authority operations", () => {
     "export const bad = (value: Positive): Positive => value + value",
     "type Wrapper = Positive\nexport const bad = (value: Positive): Positive => { const wrapped: Wrapper = value\n wrapped + wrapped }",
     "export const bad = (value: Positive): Int => Int(value)",
-    "const bad = (value: Positive) => race(defer(() => value), defer(() => 1))",
+    "const bad = (value: Positive) ~> race(defer(() => value), defer(() => 1))",
     "export const bad: Schema<Positive> = schema()",
     "export const bad: Schema<Positive[]> = schemaArray(positiveSchema)",
-    "export const bad = (input: Input): Positive fails SchemaError => schemaDecode(positiveSchema, input)",
-    "export const bad = (input: Positive): Positive fails SchemaIssue => schemaMake(positiveSchema, input)",
+    "export const bad = (input: Input): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)",
+    "export const bad = (input: Positive): Positive fails SchemaIssue ~> schemaMake(positiveSchema, input)",
   ];
   for (const source of cases) {
     const diagnostics = forgedDiagnostics(source);
@@ -131,7 +131,7 @@ Deno.test("validator accepts forged comparisons and schema encoding", () => {
   for (
     const source of [
       "export const same = (value: Positive): Flag => value === 1",
-      "export const write = (value: Positive): Positive fails SchemaError => schemaEncode(positiveSchema, value)",
+      "export const write = (value: Positive): Positive fails SchemaError ~> schemaEncode(positiveSchema, value)",
     ]
   ) {
     const diagnostics = forgedDiagnostics(source);

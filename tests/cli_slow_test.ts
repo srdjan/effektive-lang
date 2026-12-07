@@ -242,7 +242,7 @@ Deno.test("build --tsc accepts an effectful retry call with an effectful option"
       `${dir}/main.eff`,
       "error Boom = {}\n" +
         "service Jobs { readonly next(): Int fails Boom; keep(): (e: Boom) => Bool }\n" +
-        "export const run = (): Int fails Boom with Jobs.next | Jobs.keep => retry(Jobs.next(), { while: Jobs.keep() })\n" +
+        "export const run = (): Int fails Boom with Jobs.next | Jobs.keep ~> retry(Jobs.next(), { while: Jobs.keep() })\n" +
         "\ntype Int = int\ntype Bool = boolean\n",
     );
     const checked = await effektive(["check", dir]);
@@ -299,7 +299,7 @@ Deno.test("build --tsc accepts a custom retry schedule", async () => {
         "service Jobs { readonly next(): Int fails Stop }",
         "export const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>",
         "  if (attempt < 2) { Some(0ms) } else { None })",
-        "export const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })",
+        "export const run = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })",
         "type Int = int",
       ].join("\n"),
     );
@@ -318,7 +318,7 @@ Deno.test("build --tsc accepts stored Effect values", async () => {
         "error Stop = {}",
         "service Counter { next(): Int fails Stop }",
         "export const make = (): Effect<Int, Stop, Counter.next> => defer(Counter.next())",
-        "export const use = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next => run(stored)",
+        "export const use = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next ~> run(stored)",
         "",
         "type Int = int",
         "",
@@ -360,7 +360,7 @@ Deno.test("build --tsc accepts array and tuple literals", async () => {
       "service S { read(): Int }\n" +
         'export const pair = (): [Int, Text] => [1, "a"]\n' +
         "export const blank = (): Int[] => []\n" +
-        "export const loaded = (): Int[] with S.read => [S.read(), 2]\n" +
+        "export const loaded = (): Int[] with S.read ~> [S.read(), 2]\n" +
         "\ntype Int = int\ntype Text = string\n",
     );
     const built = await effektive(["build", dir, "--tsc"]);
@@ -394,7 +394,7 @@ Deno.test("build --tsc accepts scoped operation records", async () => {
       `${dir}/main.eff`,
       [
         "service Files { open(): { read: () ~> Text, close: () ~> void } }",
-        "export const load = (): Text with Files.open =>",
+        "export const load = (): Text with Files.open ~>",
         "  using (file = Files.open()) { file.read() } finally { file.close() }",
         "",
         "type Text = string",
@@ -417,7 +417,7 @@ Deno.test("build --tsc accepts bounded traversal", async () => {
     Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
     Deno.writeTextFileSync(
       `${dir}/main.eff`,
-      "export const f = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: 2 })\n" +
+      "export const f = (): Int[] ~> map([1, 2], (n) => n + 1, { concurrency: 2 })\n" +
         "\ntype Int = int\n",
     );
     const built = await effektive(["build", dir, "--tsc"]);
@@ -435,9 +435,9 @@ Deno.test("build --tsc accepts an incremental stream and sink", async () => {
       [
         "service Source { next(state: Int): Option<[Int, Int]> }",
         "service Consumer { accept(value: Int): void }",
-        "const stream = unfold(0, (state) => Source.next(state))",
-        "const sink = sinkForEach((value: Int) => Consumer.accept(value))",
-        "export const main = (): void with Source.next | Consumer.accept => runStream(stream, sink)",
+        "const stream = unfold(0, (state) ~> Source.next(state))",
+        "const sink = sinkForEach((value: Int) ~> Consumer.accept(value))",
+        "export const main = (): void with Source.next | Consumer.accept ~> runStream(stream, sink)",
         "",
         "type Int = int",
         "",
@@ -515,8 +515,8 @@ Deno.test("opaque host handles pass only through borrowed scoped methods", async
       `${dir}/main.eff`,
       [
         'import { Handle, Text, Files } from "host:files"',
-        "const readBorrowed = (borrow handle: Handle): Text with Files.read => Files.read(handle)",
-        "export const load = (): Text with Files.open | Files.read | Files.close =>",
+        "const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)",
+        "export const load = (): Text with Files.open | Files.read | Files.close ~>",
         "  using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }",
         "",
       ].join("\n"),

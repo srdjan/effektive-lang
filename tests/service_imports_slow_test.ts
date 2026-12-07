@@ -23,7 +23,7 @@ import { Int, Users } from "./services.eff"
 export const forward = (
   input: { job: Effect<Int, never, Users.read>, other: Effect<Int, never, Users.read> },
   jobs: Effect<Int, never, Users.read>[]
-): void => {
+): void ~> {
   const alias = input
   const copied = { ...alias }
   const { job } = copied

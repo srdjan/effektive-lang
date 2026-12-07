@@ -28,13 +28,13 @@ Deno.test("check --fix adds a missing requirement and leaves the inferred failur
   const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": SERVICE +
-      "export const load = (id: Id): Id => Store.find(id)\n",
+      "export const load = (id: Id): Id ~> Store.find(id)\n",
   });
   assertEquals(r.code, 0, r.stderr);
   assertEquals(
     r.m.files.get(`${ROOT}/a.eff`),
     SERVICE +
-      "export const load = (id: Id): Id with Store => Store.find(id)\n",
+      "export const load = (id: Id): Id with Store ~> Store.find(id)\n",
   );
   assertEquals(r.stdout, "");
   assertEquals(
@@ -47,19 +47,19 @@ Deno.test("check --fix adds a missing failure to a written fails clause", async 
   const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": SERVICE + "export error Other = { id: Id }\n" +
-      "export const load = (id: Id): Id fails Other with Store => Store.find(id)\n",
+      "export const load = (id: Id): Id fails Other with Store ~> Store.find(id)\n",
   });
   assertEquals(r.code, 0, r.stderr);
   assertEquals(
     r.m.files.get(`${ROOT}/a.eff`),
     SERVICE + "export error Other = { id: Id }\n" +
-      "export const load = (id: Id): Id fails Other | Missing with Store => Store.find(id)\n",
+      "export const load = (id: Id): Id fails Other | Missing with Store ~> Store.find(id)\n",
   );
 });
 
 Deno.test("check --fix writes no failure clause for an export that infers its failures", async () => {
   const text = SERVICE +
-    "export const load = (id: Id): Id with Store => Store.find(id)\n";
+    "export const load = (id: Id): Id with Store ~> Store.find(id)\n";
   const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": text,
@@ -74,12 +74,12 @@ Deno.test("check --fix fixes a closed caller in a second module in a later round
     "export type Id = string",
     "export error Gone = { id: Id }",
     "export error Other = { id: Id }",
-    "export const f = (id: Id): Id fails Other => fail(Gone({ id }))",
+    "export const f = (id: Id): Id fails Other ~> fail(Gone({ id }))",
     "",
   ].join("\n");
   const b = [
     'import { f, Gone, Id, Other } from "./a.eff"',
-    "export const g = (id: Id): Id fails Other => f(id)",
+    "export const g = (id: Id): Id fails Other ~> f(id)",
     "",
   ].join("\n");
   const r = await run(["check", ROOT, "--fix"], {
@@ -94,7 +94,7 @@ Deno.test("check --fix fixes a closed caller in a second module in a later round
       "export type Id = string",
       "export error Gone = { id: Id }",
       "export error Other = { id: Id }",
-      "export const f = (id: Id): Id fails Other | Gone => fail(Gone({ id }))",
+      "export const f = (id: Id): Id fails Other | Gone ~> fail(Gone({ id }))",
       "",
     ].join("\n"),
   );
@@ -102,7 +102,7 @@ Deno.test("check --fix fixes a closed caller in a second module in a later round
     r.m.files.get(`${ROOT}/b.eff`),
     [
       'import { f, Gone, Id, Other } from "./a.eff"',
-      "export const g = (id: Id): Id fails Other | Gone => f(id)",
+      "export const g = (id: Id): Id fails Other | Gone ~> f(id)",
       "",
     ].join("\n"),
   );
@@ -126,14 +126,14 @@ Deno.test("check --fix keeps an unrelated error and still fixes a function", asy
   const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": SERVICE +
-      "export const load = (id: Id): Id => Store.find(id)\n" +
+      "export const load = (id: Id): Id ~> Store.find(id)\n" +
       "export const broken = (id: Id): Id => missing(id)\n",
   });
   assertEquals(r.code, 1);
   assertEquals(
     r.m.files.get(`${ROOT}/a.eff`),
     SERVICE +
-      "export const load = (id: Id): Id with Store => Store.find(id)\n" +
+      "export const load = (id: Id): Id with Store ~> Store.find(id)\n" +
       "export const broken = (id: Id): Id => missing(id)\n",
   );
   assertEquals(
@@ -195,7 +195,7 @@ Deno.test("check --fix reports a fixed file that cannot be written and exits 1",
   const m = memoryIo(under(ROOT, {
     ...CONFIG,
     "a.eff": SERVICE +
-      "export const load = (id: Id): Id => Store.find(id)\n",
+      "export const load = (id: Id): Id ~> Store.find(id)\n",
   }));
   m.unwritable.add(`${ROOT}/a.eff`);
   const code = await main(["check", ROOT, "--fix"], m.io);

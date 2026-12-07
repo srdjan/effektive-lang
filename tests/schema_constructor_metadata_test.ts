@@ -24,7 +24,7 @@ Deno.test("constructor metadata retains make input independently of D and E", ()
 type SameD = { value: Int }
 const identity: Schema<SameD, SameD, never, never, SameD> = schema()
 const unchanged = schemaDefaultKey(identity, (): SameD => ({ value: 4 }))
-const make = (): D fails SchemaIssue => schemaMake(child, {})
+const make = (): D fails SchemaIssue ~> schemaMake(child, {})
 const list: Schema<D[], D[], never, never, M[]> = schemaArray(child)
 const shadow = (): Int => { const schemaConstructorDefault = (): Int => 4; schemaConstructorDefault() }
 `,
@@ -82,19 +82,19 @@ Deno.test("constructor metadata rejects erasure, duplicate defaults, services an
       ["type-mismatch/010", callback, "make"],
     ],
     [
-      "service Default { next(): Int }\nconst bad = schemaConstructorDefault(integer, (): Int with Default.next => Default.next())",
+      "service Default { next(): Int }\nconst bad = schemaConstructorDefault(integer, (): Int with Default.next ~> Default.next())",
       [
         "type-mismatch/010",
         callback,
-        "(): Int with Default.next => Default.next()",
+        "(): Int with Default.next ~> Default.next()",
       ],
     ],
     [
-      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaError => schemaDecode(integer, 4))",
+      "const bad = schemaConstructorDefault(integer, (): Int fails SchemaError ~> schemaDecode(integer, 4))",
       [
         "type-mismatch/010",
         callback,
-        "(): Int fails SchemaError => schemaDecode(integer, 4)",
+        "(): Int fails SchemaError ~> schemaDecode(integer, 4)",
       ],
     ],
     [

@@ -57,7 +57,7 @@ function validationOf(revision: Revision): string[] {
 
 const E_AND_F = `export type Text = string
 error E = { m: string }
-export const f = (): Text => fail(E({ m: "x" }))
+export const f = (): Text ~> fail(E({ m: "x" }))
 `;
 
 Deno.test("an export with no fails clause infers its failures and publishes them", () => {
@@ -83,7 +83,7 @@ Deno.test("an importer handles the inferred failure of an export in a catch arm"
   const revision = load({
     "a.eff": E_AND_F.replace("error E", "export error E"),
     "b.eff": `import { E, f, Text } from "./a.eff"
-export const g = (): Text => try { f() } catch { E(e) => e.m }
+export const g = (): Text ~> try { f() } catch { E(e) => e.m }
 `,
   });
   assertEquals(codesOf(revision), []);
@@ -94,7 +94,7 @@ Deno.test("an export that fails with a private error puts the error in the type 
   const revision = load({
     "a.eff": E_AND_F,
     "b.eff": `import { f, Text } from "./a.eff"
-export const g = (): Text => f()
+export const g = (): Text ~> f()
 `,
   });
   assertEquals(codesOf(revision), []);
@@ -109,11 +109,11 @@ Deno.test("a foreign error reached through an imported call enters the foreign g
   const revision = load({
     "a.eff": E_AND_F.replace("error E", "export error E").replace("f =", "g ="),
     "b.eff": `import { g, Text } from "./a.eff"
-export const f = (): Text => g()
+export const f = (): Text ~> g()
 `,
     "c.eff": `import { f } from "./b.eff"
 import { Text } from "./a.eff"
-export const h = (): Text => f()
+export const h = (): Text ~> f()
 `,
   });
   assertEquals(codesOf(revision), []);
@@ -132,7 +132,7 @@ Deno.test("a written fails clause of an export is an upper bound", () => {
     "m.eff": `type Text = string
 error A = { m: string }
 error B = { m: string }
-export const f = (): Text fails A => fail(B({ m: "x" }))
+export const f = (): Text fails A ~> fail(B({ m: "x" }))
 `,
   });
   assertEquals(
@@ -147,7 +147,7 @@ Deno.test("an export with no with clause lists no services", () => {
   const revision = load({
     "m.eff": `type Text = string
 export service Users { find(id: Text): Text }
-export const f = (id: Text): Text => Users.find(id)
+export const f = (id: Text): Text ~> Users.find(id)
 `,
   });
   assertEquals(
@@ -162,7 +162,7 @@ Deno.test("the inlay hint of an export stands at the end of the result type, bef
   const text = `type Text = string
 error E = { m: string }
 export service Users { find(id: Text): Text fails E }
-export const f = (id: Text): Text with Users => Users.find(id)
+export const f = (id: Text): Text with Users ~> Users.find(id)
 `;
   const revision = load({ "m.eff": text });
   assertEquals(codesOf(revision), []);
@@ -178,7 +178,7 @@ export const f = (id: Text): Text with Users => Users.find(id)
 
 Deno.test("a body edit that adds or removes a failure changes the interface hash and the importer", () => {
   const importer = `import { E, f, Text } from "./a.eff"
-export const g = (): Text => try { f() } catch { E(e) => e.m }
+export const g = (): Text ~> try { f() } catch { E(e) => e.m }
 `;
   const withoutFailure = `export type Text = string
 export error E = { m: string }
@@ -186,7 +186,7 @@ export const f = (): Text => "x"
 `;
   const withFailure = `export type Text = string
 export error E = { m: string }
-export const f = (): Text => fail(E({ m: "x" }))
+export const f = (): Text ~> fail(E({ m: "x" }))
 `;
   const program = Program("");
   const first = load({ "a.eff": withoutFailure, "b.eff": importer }, program);
@@ -205,9 +205,9 @@ Deno.test("a recursive group of exports settles through the group solver", () =>
     "m.eff": `type Text = string
 type Int = int
 error E = { m: string }
-export const even = (n: Int): Int =>
+export const even = (n: Int): Int ~>
   if (n > 0) { odd(n - 1) } else { fail(E({ m: "x" })) }
-export const odd = (n: Int): Int => if (n > 0) { even(n - 1) } else { 0 }
+export const odd = (n: Int): Int ~> if (n > 0) { even(n - 1) } else { 0 }
 export const loop = (n: Int): Int => if (n > 0) { loop(n - 1) } else { 0 }
 `,
   });
@@ -221,7 +221,7 @@ export const loop = (n: Int): Int => if (n > 0) { loop(n - 1) } else { 0 }
 Deno.test("the span-only rebuild of an importer keeps the inferred failures of its exports", () => {
   const a = E_AND_F.replace("error E", "export error E");
   const b = `import { f, Text } from "./a.eff"
-export const g = (): Text => f()
+export const g = (): Text ~> f()
 `;
   const program = Program("");
   const first = load({ "a.eff": a, "b.eff": b }, program);

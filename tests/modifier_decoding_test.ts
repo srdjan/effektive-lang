@@ -16,7 +16,7 @@ const HOST_CONFIG = JSON.stringify({
 });
 
 const HOST_MAIN = `import { Handle, Files, Text } from "host:files"
-const a = (borrow handle: Handle): Text with Files.read => Files.read(handle)
+const a = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
 `;
 
 const HOST_EFFI = `export opaque type Handle
@@ -59,7 +59,7 @@ Deno.test("a comment without spaces after borrow keeps the borrow mark", () => {
       "effektive.json": HOST_CONFIG,
       "host.effi": HOST_EFFI,
       "main.eff": `import { Handle, Files, Text } from "host:files"
-const a = (borrow/* c */handle: Handle): Text with Files.plain => Files.plain(handle)
+const a = (borrow/* c */handle: Handle): Text with Files.plain ~> Files.plain(handle)
 `,
     }),
     ["type-mismatch/010: a borrowed handle may only pass to a borrow-qualified method"],

@@ -40,7 +40,7 @@ const policy: RetrySchedule<TimeoutError> = retrySchedule(
   (err: TimeoutError, attempt: Int): Option<Duration> =>
     if (attempt < 2) { Some(1ms) } else { None },
 )
-export const ok = (count: Ref<Int>): Int fails TimeoutError with Store.read | Store.write | Store.idempotent =>
+export const ok = (count: Ref<Int>): Int fails TimeoutError with Store.read | Store.write | Store.idempotent ~>
   retry({
     log("attempt")
     const t = now()
@@ -77,7 +77,7 @@ const SafeLayer = layer(Unsafe, {
     charge: () => value,
   }
 })
-export const ok = (): Int with Helper.read =>
+export const ok = (): Int with Helper.read ~>
   retry(provide(SafeLayer, Unsafe.charge()), { times: 2 })
 `;
   assertEquals(validatedDiagnostics(source), []);
@@ -86,7 +86,7 @@ export const ok = (): Int with Helper.read =>
 Deno.test("retry rejects direct, transitive, indirect, parameter, piped, and multi-option unannotated capabilities with related spans", () => {
   const directSource = `type Int = int
 service Payments { charge(): Int }
-export const f = (): Int with Payments.charge =>
+export const f = (): Int with Payments.charge ~>
   retry(Payments.charge(), { times: 2 })
 `;
   const direct = singleDiagnostics(directSource);
@@ -100,8 +100,8 @@ export const f = (): Int with Payments.charge =>
 
   const transitiveSource = `type Int = int
 service Payments { charge(): Int }
-const helper = (): Int with Payments.charge => Payments.charge()
-export const f = (): Int with Payments.charge =>
+const helper = (): Int with Payments.charge ~> Payments.charge()
+export const f = (): Int with Payments.charge ~>
   retry(helper(), { times: 2 })
 `;
   const transitive = singleDiagnostics(transitiveSource);
@@ -118,7 +118,7 @@ export const f = (): Int with Payments.charge =>
   const multipleSource = `type Int = int
 service Payments { charge(): Int }
 service Audit { write(): void }
-export const f = (): Int with Payments.charge | Audit.write =>
+export const f = (): Int with Payments.charge | Audit.write ~>
   retry({
     Audit.write()
     Payments.charge()
@@ -133,11 +133,11 @@ export const f = (): Int with Payments.charge | Audit.write =>
 error E = {}
 service Payments { charge(): Int fails E }
 const policy: RetrySchedule<E> = retrySchedule((_e: E, _a: Int): Option<Duration> => None)
-export const s = (): Int fails E with Payments.charge =>
+export const s = (): Int fails E with Payments.charge ~>
   retry(Payments.charge(), { schedule: policy })
-export const w = (): Int fails E with Payments.charge =>
+export const w = (): Int fails E with Payments.charge ~>
   retry(Payments.charge(), { while: (_e: E) => true })
-export const u = (): Int fails E with Payments.charge =>
+export const u = (): Int fails E with Payments.charge ~>
   retry(Payments.charge(), { until: (_e: E) => true })
 `;
   assertEquals(
@@ -151,12 +151,12 @@ export const u = (): Int fails E with Payments.charge =>
 
   const indirectParamAndPipe = `type Int = int
 service Payments { charge(): Int }
-const runCharge = (): Int with Payments.charge => Payments.charge()
-export const indirect = (): Int with Payments.charge =>
+const runCharge = (): Int with Payments.charge ~> Payments.charge()
+export const indirect = (): Int with Payments.charge ~>
   retry(runCharge(), { times: 2 })
-export const param = (job: () ~> Int with Payments.charge): Int with Payments.charge =>
+export const param = (job: () ~> Int with Payments.charge): Int with Payments.charge ~>
   retry(job(), { times: 2 })
-export const piped = (): Int with Payments.charge =>
+export const piped = (): Int with Payments.charge ~>
   Payments.charge() |> retry({ times: 2 })
 `;
   const indirectDiags = singleDiagnostics(indirectParamAndPipe);
@@ -183,9 +183,9 @@ service S {
   idempotent(): Int
   readonly idempotent2(): Int
 }
-export const bad = (): Int with S.idempotent =>
+export const bad = (): Int with S.idempotent ~>
   retry(S.idempotent(), { times: 1 })
-export const good = (): Int with S.idempotent2 =>
+export const good = (): Int with S.idempotent2 ~>
   retry(S.idempotent2(), { times: 1 })
 `;
   const diags = singleDiagnostics(source);
@@ -196,7 +196,7 @@ export const good = (): Int with S.idempotent2 =>
 Deno.test("retry rejects unscoped Scope alongside unsafe capabilities and checks provide layer requirements", () => {
   const scopeAndCapSource = `type Int = int
 service Audit { write(): void }
-export const f = (): void with Audit.write =>
+export const f = (): void with Audit.write ~>
   scoped(
     retry({
       Audit.write()
@@ -225,7 +225,7 @@ const BadLayer = layer(Target, {
     run: () => value,
   }
 })
-export const f = (): Int with Audit.write =>
+export const f = (): Int with Audit.write ~>
   retry(provide(BadLayer, Target.run()), { times: 2 })
 `;
   const layerDiags = singleDiagnostics(unsafeLayer);
@@ -236,7 +236,7 @@ export const f = (): Int with Audit.write =>
 
 Deno.test("incremental updates reflect cross-module replayability modifier changes in retry", () => {
   const app = `import { Store } from "./dep.eff"
-export const saveUser = (): void with Store.save =>
+export const saveUser = (): void with Store.save ~>
   retry(Store.save(), { times: 2 })
 `;
   const program = Program("");

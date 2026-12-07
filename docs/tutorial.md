@@ -109,7 +109,7 @@ An exported function must write its result type. It can omit a parameter type. T
 Add a function that finds a book or fails:
 
 ```eff
-export const findBook = (id: BookId): Book with Shelf.find =>
+export const findBook = (id: BookId): Book with Shelf.find ~>
   Shelf.find(id) ?? fail(BookMissing({ id }))
 ```
 
@@ -131,7 +131,7 @@ The compiler then infers each function's actual requirements. An exported result
 Add a function that gives a default title when the book is missing:
 
 ```eff
-export const titleOf = (id: BookId): Title with Shelf =>
+export const titleOf = (id: BookId): Title with Shelf ~>
   try {
     findBook(id).title
   } catch {
@@ -146,13 +146,13 @@ The `catch` block handles `BookMissing`, so `BookMissing` is not in the failure 
 Add a helper that is not exported, and a function that uses it:
 
 ```eff
-const takeCopy = (book: Book) => {
+const takeCopy = (book: Book) ~> {
   const { id, copies } = book
   if (copies <= 0) { fail(NoCopies({ id })) }
   { ...book, copies: copies - 1 }
 }
 
-export const lend = (id: BookId): Book with Shelf.find | Shelf.save => {
+export const lend = (id: BookId): Book with Shelf.find | Shelf.save ~> {
   const lent = findBook(id) |> takeCopy
   Shelf.save(lent)
   lent
@@ -207,12 +207,12 @@ An `import` names each declaration that the module uses from another module. Onl
 Next, add the function that writes to the ledger:
 
 ```eff
-const record = (book: Book) =>
+const record = (book: Book) ~>
   using (ledger = {
       const id = Ledger.open()
       {
-        write: () => Ledger.write(id, Line(book.title)),
-        close: () => Ledger.close(id)
+        write: () ~> Ledger.write(id, Line(book.title)),
+        close: () ~> Ledger.close(id)
       }
     }) {
     ledger.write()
@@ -232,7 +232,7 @@ The name `ledger` is visible only in the use block and in the `finally` block. T
 Last, add the exported function:
 
 ```eff
-export const checkout = (id: BookId): Book with Shelf | Ledger => {
+export const checkout = (id: BookId): Book with Shelf | Ledger ~> {
   const book = lend(id)
   record(book)
   book

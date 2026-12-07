@@ -74,7 +74,7 @@ Deno.test("sort of a tuple is a type mismatch", () => {
 
 Deno.test("sort with an effectful key is an execution mode error", () => {
   assertEquals(
-    body("rows: Rows", "sort(rows, (r) => run(defer(r.k)))", "Rows"),
+    body("rows: Rows", "sort(rows, (r) ~> run(defer(r.k)))", "Rows"),
     [
       "execution-mode/001 the callback of `sort` must be pure with empty failure and requirement sets",
     ],

@@ -115,7 +115,7 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, C, and D", asy
   assert(TUTORIAL.includes(`\`\`\`text\n${outputA}\`\`\``), outputA);
 
   const brokenB = quote.replace(
-    "item => InventoryPort.reserve(item.sku, item.qty)",
+    "item ~> InventoryPort.reserve(item.sku, item.qty)",
     "item => retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })",
   );
   assert(brokenB !== quote);
@@ -129,7 +129,7 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, C, and D", asy
 
   const brokenC = `${FILES[
     "domain.eff"
-  ]!}\nexport const clockStamp = (): Int => { log("pricing"); 0 }\nexport const leakedEffect: Effect<Int, PersistenceError> = defer(fail(PersistenceError({ reason: "io" })))\n`;
+  ]!}\nexport const clockStamp = (): Int ~> { log("pricing"); 0 }\nexport const leakedEffect: Effect<Int, PersistenceError> = defer(fail(PersistenceError({ reason: "io" })))\n`;
   const ioC = memoryIo(under("/quote-app", {
     ...projectSources(),
     "domain.eff": brokenC,

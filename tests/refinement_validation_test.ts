@@ -343,7 +343,7 @@ type Int = int
 type Bool = boolean
 type Either = { a: Int, b: Int } where r => r.a > 0 || r.b > 0
 error Stop = {}
-const make = (a: Int, b: Int, p: Bool): Either => {
+const make = (a: Int, b: Int, p: Bool): Either ~> {
   if (p) { if (${first}) { 1 } else { fail(Stop({})) } } else { if (${second}) { 1 } else { fail(Stop({})) } }
   ({ a: a, b: b })
 }
@@ -373,7 +373,7 @@ type Int = int
 type Bool = boolean
 type Any3 = { a: Int, b: Int, c: Int } where r => r.a > 0 || r.b > 0 || r.c > 0
 error Stop = {}
-const make = (a: Int, b: Int, c: Int, p: Bool): Any3 => {
+const make = (a: Int, b: Int, c: Int, p: Bool): Any3 ~> {
   if (p) { if (a > 0 || b > 0 || c > 0) { 1 } else { fail(Stop({})) } } else { if (${second}) { 1 } else { fail(Stop({})) } }
   ({ a: a, b: b, c: c })
 }

@@ -13,8 +13,8 @@ import { Int, increment } from "./lib.eff"
 export const apply = (value: Int, callback: (value: Int) => Int): Int => callback(value)
 export const imported = (value: Int): Int => apply(value, increment)
 export const inline = (value: Int): Int => apply(value, (item) => item + 2)
-export const applyEffect = (value: Int, callback: (value: Int) ~> Int): Int => callback(value)
-export const lifted = (value: Int): Int => applyEffect(value, increment)
+export const applyEffect = (value: Int, callback: (value: Int) ~> Int): Int ~> callback(value)
+export const lifted = (value: Int): Int ~> applyEffect(value, increment)
 `,
     },
     ["main.eff"],

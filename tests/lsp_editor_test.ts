@@ -199,7 +199,7 @@ Deno.test("LSP maps sealed completion to the keyword kind", () => {
 Deno.test("LSP missing-service actions return validated versioned source edits", () => {
   const h = harness();
   const text =
-    "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nexport const run = (): Count => Clock.now()\n";
+    "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nexport const run = (): Count ~> Clock.now()\n";
   h.deliver({
     jsonrpc: "2.0",
     method: "textDocument/didChange",
@@ -224,7 +224,7 @@ Deno.test("LSP missing-service actions return validated versioned source edits",
 });
 
 const writtenText =
-  "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nconst read = () => { Clock.now() }\nconst shown = (): Count => read()\n";
+  "type Count = int\nerror Failed = {}\nservice Clock { now(): Count fails Failed }\nconst read = () ~> { Clock.now() }\nconst shown = (): Count ~> read()\n";
 
 function writtenActions(context: unknown): unknown {
   const h = harness();
@@ -324,7 +324,7 @@ Deno.test("editor edits are withheld while project configuration is invalid", ()
 
 Deno.test("LSP answers inlay hints with UTF-16 positions", () => {
   const text =
-    'import { Int, S } from "./lib.eff"\n// 😀\nconst open = (x: Int) => { S.read() + x }\nexport const shown = (x: Int): Int with S.read => S.read() + x\n';
+    'import { Int, S } from "./lib.eff"\n// 😀\nconst open = (x: Int) ~> { S.read() + x }\nexport const shown = (x: Int): Int with S.read ~> S.read() + x\n';
   const h = makeHarness({
     files: {
       [`${root}/effektive.json`]: "{}",

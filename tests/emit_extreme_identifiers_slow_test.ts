@@ -55,7 +55,7 @@ function sources(width: number): Record<string, string> {
     member:
       `export type Box = { ${field}: string }\nexport const read = (box: Box): Text => box.${field}`,
     service:
-      `export service ${service} { read(): Text }\nexport const read = (): Text with ${service}.read => { const value = ${service}.read()\n value }`,
+      `export service ${service} { read(): Text }\nexport const read = (): Text with ${service}.read ~> { const value = ${service}.read()\n value }`,
     parameter:
       `type ${text} = Text\nexport const read = (value: ${text}): Text => value`,
     optional:
@@ -69,7 +69,7 @@ function sources(width: number): Record<string, string> {
     } => ${identifier("Brand", width)}(text)`,
     schemamake: `export const read = (${
       identifier("schema", width)
-    }: Schema<Text>): Text fails SchemaIssue => schemaMake(${
+    }: Schema<Text>): Text fails SchemaIssue ~> schemaMake(${
       identifier("schema", width)
     }, "ok")`,
     longparameter: `export const read = (${
@@ -80,7 +80,7 @@ function sources(width: number): Record<string, string> {
     ...(width === 120
       ? {
         evaluation:
-          `type Box = { ${field}: string }\nexport const read = (next: () ~> Box): Text => next().${field}`,
+          `type Box = { ${field}: string }\nexport const read = (next: () ~> Box): Text ~> next().${field}`,
       }
       : {}),
   };

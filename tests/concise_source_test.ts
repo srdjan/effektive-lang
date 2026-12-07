@@ -136,7 +136,7 @@ Deno.test("Option fallback matches the explicit branches, including None, never,
     // The synthesized binding name is intentionally private; use the same hygienic spelling in the expansion.
     const short = checked(
       header +
-        `export const run = (input: Maybe): Int fails Missing => ${expression}`,
+        `export const run = (input: Maybe): Int fails Missing ~> ${expression}`,
     );
     const a = short.lowered("m");
     assert(a?.ok);
@@ -146,9 +146,9 @@ Deno.test("Option fallback matches the explicit branches, including None, never,
     assert(pattern.kind === "some");
     equivalent(
       header +
-        `export const run = (input: Maybe): Int fails Missing => ${expression}`,
+        `export const run = (input: Maybe): Int fails Missing ~> ${expression}`,
       header +
-        `export const run = (input: Maybe): Int fails Missing => ${
+        `export const run = (input: Maybe): Int fails Missing ~> ${
           expansion.replaceAll("value", pattern.binding.name)
         }`,
     );
@@ -197,7 +197,7 @@ Deno.test("Option fallback precedence is below logic, above pipelines, and requi
 Deno.test("Option fallback records effects and keeps synthesized bindings out of source editor symbols", () => {
   const text = `type Int = int
 service Store { find(): Option<Int>; fallback(): Int }
-export const run = (): Int with Store.find | Store.fallback => Store.find() ?? Store.fallback()
+export const run = (): Int with Store.find | Store.fallback ~> Store.find() ?? Store.fallback()
 `;
   const revision = checked(text);
   const lowered = revision.lowered("m");
@@ -280,7 +280,7 @@ Deno.test("record destructuring rejects unsupported shapes, duplicates and scope
   const escaped = checked(
     `type Int = int
 service Files { open(): { read: () ~> Int, close: () ~> void } }
-const read = () => using (file = Files.open()) { const { read } = file; read() } finally { file.close() }
+const read = () ~> using (file = Files.open()) { const { read } = file; read() } finally { file.close() }
 `,
     false,
   );
@@ -335,14 +335,14 @@ Deno.test("resource expressions preserve empty-channel execution, and accept acq
     `type Int = int\nservice Jobs { open(): { read: () ~> Int, close: () ~> void } }\n`;
   const revision = checked(
     prefix +
-      "export const run = (): Int with Jobs.open => using (job = { const temporary = 1; Jobs.open() }) { job.read() } finally { job.close() }",
+      "export const run = (): Int with Jobs.open ~> using (job = { const temporary = 1; Jobs.open() }) { job.read() } finally { job.close() }",
   );
   assert(revision.lowered("m")?.ok);
   assert(
     revision.checkedModule("m")?.functions.get("value:m#run")?.mode !== "pure",
   );
   const empty = checked(
-    "type Int = int\nconst run = () => using (job = ({ read: () => 1, close: () => {} })) { job.read() } finally { job.close() }",
+    "type Int = int\nconst run = () ~> using (job = ({ read: () => 1, close: () => {} })) { job.read() } finally { job.close() }",
   );
   const ir = empty.lowered("m");
   assert(ir?.ok);
@@ -384,7 +384,7 @@ Deno.test("resource expressions retain scopes, data-only results, finalizer cont
       ]],
     ],
     [
-      "using (job = Jobs.open()) { const captured = () => job.read(); captured() } finally { job.close() }",
+      "using (job = Jobs.open()) { const captured = () ~> job.read(); captured() } finally { job.close() }",
       [["type-mismatch/010", NOT_DIRECT]],
     ],
     [
@@ -414,13 +414,13 @@ Deno.test("resource expressions retain scopes, data-only results, finalizer cont
   }
   checked(
     prefix +
-      "const run = () => using (outer = Jobs.open()) { using (inner = Jobs.open()) { inner.read() } finally { inner.close() } } finally { outer.close() }",
+      "const run = () ~> using (outer = Jobs.open()) { using (inner = Jobs.open()) { inner.read() } finally { inner.close() } } finally { outer.close() }",
   );
 });
 
 Deno.test("resource expressions share one source identity across two scopes and distinct IR parameters", () => {
   const text =
-    "type Int = int\nservice Jobs { open(): { read: () ~> Int, close: () ~> void } }\nexport const run = (): Int with Jobs.open => using (job = Jobs.open()) { job.read() } finally { job.close() }";
+    "type Int = int\nservice Jobs { open(): { read: () ~> Int, close: () ~> void } }\nexport const run = (): Int with Jobs.open ~> using (job = Jobs.open()) { job.read() } finally { job.close() }";
   const revision = checked(text);
   const binding = text.indexOf("job =");
   assertEquals(referencesAt(revision, "m.eff", binding, undefined).length, 3);

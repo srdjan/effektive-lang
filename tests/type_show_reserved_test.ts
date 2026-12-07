@@ -7,8 +7,8 @@ Deno.test("a diagnostic prints a reserved failure by its short name", () => {
       "effektive.json": "{}",
       "m.eff": [
         "type N = int",
-        "const takes = (f: (x: N) ~> N): N => f(1)",
-        "const bad = (): N => takes((x: N): N fails SchemaError => x)",
+        "const takes = (f: (x: N) ~> N): N ~> f(1)",
+        "const bad = (): N ~> takes((x: N): N fails SchemaError ~> x)",
       ].join("\n"),
     }),
     "",

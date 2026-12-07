@@ -146,7 +146,7 @@ type B = "b"
 type T = ${branches.join(" | ")}
 const a: T = { kind: "a", value: 1 }
 const b: T = { kind: ("b"), value: "hello" }
-const make = (next: () ~> Text): T => ({ kind: "b", value: next() })
+const make = (next: () ~> Text): T ~> ({ kind: "b", value: next() })
 `);
     const rejected = check(`
 type T = ${branches.join(" | ")}

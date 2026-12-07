@@ -24,23 +24,23 @@ export const inStock = (books: Book[]): Title[] =>
     |> filter(book => book.copies > 0)
     |> map(book => book.title)
 
-export const findBook = (id: BookId): Book with Shelf.find =>
+export const findBook = (id: BookId): Book with Shelf.find ~>
   Shelf.find(id) ?? fail(BookMissing({ id }))
 
-export const titleOf = (id: BookId): Title with Shelf =>
+export const titleOf = (id: BookId): Title with Shelf ~>
   try {
     findBook(id).title
   } catch {
     BookMissing(missing) => "Unknown"
   }
 
-const takeCopy = (book: Book) => {
+const takeCopy = (book: Book) ~> {
   const { id, copies } = book
   if (copies <= 0) { fail(NoCopies({ id })) }
   { ...book, copies: copies - 1 }
 }
 
-export const lend = (id: BookId): Book with Shelf.find | Shelf.save => {
+export const lend = (id: BookId): Book with Shelf.find | Shelf.save ~> {
   const lent = findBook(id) |> takeCopy
   Shelf.save(lent)
   lent

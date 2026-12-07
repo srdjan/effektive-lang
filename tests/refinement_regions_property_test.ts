@@ -139,7 +139,7 @@ error E = {}
 error F = {}
 error G = {}
 error Mark = {}
-const work = (n: Row): Row fails E | F => if (n.x === 0) { fail(E({})) } else { fail(F({})) }
+const work = (n: Row): Row fails E | F ~> if (n.x === 0) { fail(E({})) } else { fail(F({})) }
 `;
 }
 
@@ -174,7 +174,7 @@ function tryProgram(
     const _x = ${text("Fin")}
   }
   ${text("A")}`;
-  return `${gateHead(clause)}export const f = (n: Row): Gate fails G | Mark => {
+  return `${gateHead(clause)}export const f = (n: Row): Gate fails G | Mark ~> {
 ${body}
 }
 `;
@@ -359,16 +359,16 @@ type Bool = boolean
 type Pos = int where n => n > ${needed}
 type Box = { a: int } where b => b.a > ${held}
 error E = { r: Box }
-const work = (b: Box): Pos fails E => fail(E({ r: b }))
+const work = (b: Box): Pos fails E ~> fail(E({ r: b }))
 `;
   switch (context) {
     case "handler":
-      return `${head}export const f = (b: Box): Pos => try { work(b) } catch {
+      return `${head}export const f = (b: Box): Pos ~> try { work(b) } catch {
   E(e) => e.r.a,
   Defect(_d) => Pos(${needed + 1})
 }\n`;
     case "block handler":
-      return `${head}export const f = (b: Box): Pos => try { work(b) } catch {
+      return `${head}export const f = (b: Box): Pos ~> try { work(b) } catch {
   E(e) => { e.r.a },
   Defect(_d) => Pos(${needed + 1})
 }\n`;
@@ -392,12 +392,12 @@ function emptyArmProgram(
 type Bool = boolean
 type Pos = int where n => n > 0
 error E = {}
-const work = (c: Bool): Pos fails E => fail(E({}))
+const work = (c: Bool): Pos fails E ~> fail(E({}))
 `;
   switch (context) {
     case "handler":
     case "block handler":
-      return `${head}export const f = (c: Bool): Pos => try { work(c) } catch {
+      return `${head}export const f = (c: Bool): Pos ~> try { work(c) } catch {
   E(_e) => { ${text} },
   Defect(_d) => Pos(1)
 }\n`;
@@ -519,7 +519,7 @@ type Pos = int where n => n > ${threshold}
 error G = {}
 service Clock { tick(): void }
 const sch: Schema<Pos> = schema()
-export const f = (b: RawBox, c: RawBox, flag: Bool, opt: Option<void>): Pos fails G | SchemaError | SchemaIssue with Clock.tick => {
+export const f = (b: RawBox, c: RawBox, flag: Bool, opt: Option<void>): Pos fails G | SchemaError | SchemaIssue with Clock.tick ~> {
   ${lines.join("\n  ")}
 }
 `;
@@ -706,7 +706,7 @@ Deno.test("BP2-13.L6: a positional builtin call keeps the proof of a refinement 
       const build = (predicate: string) =>
         compile(`type Int = int
 type Result = int where n => ${predicate}
-export const f = (): Result => ${call}
+export const f = (): Result ~> ${call}
 `);
       const held = build(clause);
       assertEquals(held.codes, [], `${where}: ${held.messages}`);
@@ -741,7 +741,7 @@ type RawBox = { n: Int }
 type Maybe = Int | null
 type Pos = int where n => n > ${threshold}
 error G = {}
-export const f = (k: Int, c: RawBox, flag: Bool, o: Maybe, p: Option<Int>): Pos fails G => {
+export const f = (k: Int, c: RawBox, flag: Bool, o: Maybe, p: Option<Int>): Pos fails G ~> {
 `;
 
 /** A function whose scope proves an inner `k` and does not prove the outer `k`. */

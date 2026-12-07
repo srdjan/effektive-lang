@@ -434,7 +434,7 @@ error Stop = {}
 error Other = {}
 service Work { run(): void fails Other; value(key: Int): Int fails Stop }
 const used = (source: Stream<Int, Stop, Work.value>): Stream<Int, Stop | Other, Work.value | Work.run> =>
- map(source, (n) => { Work.run(); Work.value(n) })
+ map(source, (n) ~> { Work.run(); Work.value(n) })
 `);
   runIrMutations(lowered, [
     {

@@ -52,11 +52,11 @@ type Int = int
 type Positive = int where n => n > 0
 type Flag = boolean
 error Invalid = {}
-const guarded = (n: Int): Positive fails Invalid => {
+const guarded = (n: Int): Positive fails Invalid ~> {
   if (n > 0) {} else { fail(Invalid({})) }
   Positive(n)
 }
-const common = (n: Int, flag: Flag): Positive fails Invalid => {
+const common = (n: Int, flag: Flag): Positive fails Invalid ~> {
   if (flag) { if (n > 0) {} else { fail(Invalid({})) } }
   else { if (n > 0) {} else { fail(Invalid({})) } }
   Positive(n)
@@ -186,8 +186,8 @@ Deno.test("B18: tryExpr catch bindings register in RefinementChecker and pass va
   const source = `type Text = string
 type EqLen = { a: Text, b: Text } where r => len(r.a) === len(r.b)
 error MyErr = { msg: Text }
-const risky = (): EqLen fails MyErr => fail(MyErr({ msg: "hi" }))
-export const recover = (): EqLen =>
+const risky = (): EqLen fails MyErr ~> fail(MyErr({ msg: "hi" }))
+export const recover = (): EqLen ~>
   try {
     risky()
   } catch {
@@ -199,8 +199,8 @@ export const recover = (): EqLen =>
   const defectAndError = `type Text = string
 type EqLen = { a: Text, b: Text } where r => len(r.a) === len(r.b)
 error MyErr = { msg: Text }
-const risky = (): EqLen fails MyErr => fail(MyErr({ msg: "hi" }))
-export const recover = (): EqLen =>
+const risky = (): EqLen fails MyErr ~> fail(MyErr({ msg: "hi" }))
+export const recover = (): EqLen ~>
   try {
     risky()
   } catch {
@@ -256,7 +256,7 @@ Deno.test("PRU3-1 checker: try body refinements do not leak into catch handlers"
 type Int = int
 type Pos = int where n => n > 0
 error E = {}
-export const bad = (n: Int): Pos => try {
+export const bad = (n: Int): Pos ~> try {
   if (n > 0) {} else { fail(E({})) }
   Pos(n)
 } catch {
@@ -273,8 +273,8 @@ type Pos = int where n => n > 0
 error E = {}
 error F = {}
 error G = {}
-const work = (n: Int): Int fails E | F => if (n === 0) { fail(E({})) } else { fail(F({})) }
-export const badSibling = (n: Int): Pos fails G => try {
+const work = (n: Int): Int fails E | F ~> if (n === 0) { fail(E({})) } else { fail(F({})) }
+export const badSibling = (n: Int): Pos fails G ~> try {
   work(n)
   Pos(1)
 } catch {
@@ -297,7 +297,7 @@ Deno.test("PRU3-1 checker: try body refinements do not leak into finally or past
 type Int = int
 type Pos = int where n => n > 0
 error E = {}
-export const badFinally = (n: Int): Pos fails E => try {
+export const badFinally = (n: Int): Pos fails E ~> try {
   if (n > 0) {} else { fail(E({})) }
   Pos(n)
 } finally {
@@ -310,7 +310,7 @@ export const badFinally = (n: Int): Pos fails E => try {
 type Int = int
 type Pos = int where n => n > 0
 error E = {}
-export const badAfter = (n: Int): Pos => {
+export const badAfter = (n: Int): Pos ~> {
   const _ignored = try {
     if (n > 0) {} else { fail(E({})) }
     Pos(n)
@@ -329,7 +329,7 @@ type Int = int
 type Pos = int where n => n > 0
 type Box = { a: int } where b => b.a > 0
 error E = { r: Box }
-export const f = (n: Int): Pos => try {
+export const f = (n: Int): Pos ~> try {
   if (n > 0) { Pos(n) } else { fail(E({ r: { a: 1 } })) }
 } catch {
   E(e) => e.r.a
@@ -342,7 +342,7 @@ Deno.test("PRU3-1 validator: rejects forged proofs leaking try body, sibling han
 type Int = int
 type Pos = int where n => n > 0
 error E = {}
-export const f = (n: Int): Pos => try {
+export const f = (n: Int): Pos ~> try {
   if (n > 0) {} else { fail(E({})) }
   Pos(n)
 } catch {
@@ -370,8 +370,8 @@ type Pos = int where n => n > 0
 error E = {}
 error F = {}
 error G = {}
-const work = (n: Int): Int fails E | F => if (n === 0) { fail(E({})) } else { fail(F({})) }
-export const f = (n: Int): Pos fails G => try {
+const work = (n: Int): Int fails E | F ~> if (n === 0) { fail(E({})) } else { fail(F({})) }
+export const f = (n: Int): Pos fails G ~> try {
   work(n)
   Pos(1)
 } catch {
@@ -408,7 +408,7 @@ export const f = (n: Int): Pos fails G => try {
 type Int = int
 type Pos = int where n => n > 0
 error E = {}
-export const f = (n: Int): Pos fails E => try {
+export const f = (n: Int): Pos fails E ~> try {
   if (n > 0) {} else { fail(E({})) }
   Pos(n)
 } finally {
@@ -528,10 +528,10 @@ type Pos = int where n => n > 0
 error PlainErr = { n: Int }
 error PosErr = { n: Pos }
 
-const failPlain = (n: Int): Int fails PlainErr => fail(PlainErr({ n: n }))
-const failPos = (n: Pos): Int fails PosErr => fail(PosErr({ n: n }))
+const failPlain = (n: Int): Int fails PlainErr ~> fail(PlainErr({ n: n }))
+const failPos = (n: Pos): Int fails PosErr ~> fail(PosErr({ n: n }))
 
-export const guardErrField = (n: Int): Pos =>
+export const guardErrField = (n: Int): Pos ~>
   try {
     failPlain(n)
     Pos(1)
@@ -539,7 +539,7 @@ export const guardErrField = (n: Int): Pos =>
     PlainErr(e) => if (e.n < 10) { if (e.n > 0) { Pos(e.n) } else { Pos(1) } } else { Pos(1) }
   }
 
-export const refinedErrField = (n: Pos): Pos =>
+export const refinedErrField = (n: Pos): Pos ~>
   try {
     failPos(n)
     Pos(1)
@@ -547,7 +547,7 @@ export const refinedErrField = (n: Pos): Pos =>
     PosErr(e) => Pos(e.n + 1)
   }
 
-export const aliasErrField = (n: Int): Pos =>
+export const aliasErrField = (n: Int): Pos ~>
   try {
     failPlain(n)
     Pos(1)
@@ -609,16 +609,16 @@ type Pos = int where n => n > 0
 
 const posSchema: Schema<Pos> = schema()
 
-export const writeRef = (b: RawBox): void => {
+export const writeRef = (b: RawBox): void ~> {
   const r = makeRef(Pos(1))
   setRef(r, 2)
   if (b.n > 0) { setRef(r, b.n) } else {}
 }
 
-export const encodePos = (): Pos fails SchemaError =>
+export const encodePos = (): Pos fails SchemaError ~>
   schemaEncode(posSchema, 1)
 
-export const makePos = (): Pos fails SchemaIssue =>
+export const makePos = (): Pos fails SchemaIssue ~>
   schemaMake(posSchema, 1)
 `);
 });
@@ -639,7 +639,7 @@ export const optAny = (x: OptInt): AnyInt => x ?? 1
 export const nullAny = (x: MaybeInt): AnyInt => x ?? 1
 export const optLen = (x: OptStr): ValidLen => x ?? "a"
 export const nullLen = (x: MaybeStr): ValidLen => x ?? "a"
-export const effOptAny = (): AnyInt with Source.readOpt => Source.readOpt() ?? 1
+export const effOptAny = (): AnyInt with Source.readOpt ~> Source.readOpt() ?? 1
 `);
 
   const bad = diagnosticsOf(`type OptInt = Option<int>
@@ -664,7 +664,7 @@ service Clock {
   getRec(): Rec
 }
 
-export const constIf = (n: Int, flag: Flag): Pos with Clock.tick =>
+export const constIf = (n: Int, flag: Flag): Pos with Clock.tick ~>
   if (n > 0) {
     const _u = if (flag) { Clock.tick() } else { Clock.tick() }
     Pos(n)
@@ -672,7 +672,7 @@ export const constIf = (n: Int, flag: Flag): Pos with Clock.tick =>
     Pos(1)
   }
 
-export const parenIf = (n: Int, flag: Flag): Pos with Clock.tick =>
+export const parenIf = (n: Int, flag: Flag): Pos with Clock.tick ~>
   if (n > 0) {
     (if (flag) { Clock.tick() } else { Clock.tick() })
     Pos(n)
@@ -680,7 +680,7 @@ export const parenIf = (n: Int, flag: Flag): Pos with Clock.tick =>
     Pos(1)
   }
 
-export const fallbackStep = (n: Int, opt: Option<void>): Pos with Clock.tick =>
+export const fallbackStep = (n: Int, opt: Option<void>): Pos with Clock.tick ~>
   if (n > 0) {
     opt ?? Clock.tick()
     Pos(n)
@@ -688,7 +688,7 @@ export const fallbackStep = (n: Int, opt: Option<void>): Pos with Clock.tick =>
     Pos(1)
   }
 
-export const innerFinalEffect = (n: Int, flag: Flag): Pos fails Stop with Clock.tick =>
+export const innerFinalEffect = (n: Int, flag: Flag): Pos fails Stop with Clock.tick ~>
   if (n > 0) {
     if (flag) { Clock.tick() } else { fail(Stop({})) }
     Pos(n)
@@ -696,7 +696,7 @@ export const innerFinalEffect = (n: Int, flag: Flag): Pos fails Stop with Clock.
     Pos(1)
   }
 
-export const recordBindEffect = (n: Int, flag: Flag): Pos with Clock.getRec => {
+export const recordBindEffect = (n: Int, flag: Flag): Pos with Clock.getRec ~> {
   const { a } = Clock.getRec()
   const ok = if (a > 0) { Pos(a) } else { Pos(1) }
   if (n > 0) {
@@ -707,7 +707,7 @@ export const recordBindEffect = (n: Int, flag: Flag): Pos with Clock.getRec => {
   }
 }
 
-export const clearedEffectConst = (n: Int): Pos with Clock.tick =>
+export const clearedEffectConst = (n: Int): Pos with Clock.tick ~>
   if (n > 0) {
     const _u = Clock.tick()
     if (n > 1) { Pos(n) } else { Pos(1) }

@@ -29,11 +29,11 @@ export service Read { parse(value: Text): Int }
 export service Write { print(value: Int): Text }
 const text: Schema<Text> = schema()
 const integer: Schema<Int> = schema()
-const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer, (value: Text): Option<Int> with Read.parse => Some(Read.parse(value)), (value: Int): Option<Text> with Write.print => Some(Write.print(value)))
+const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer, (value: Text): Option<Int> with Read.parse ~> Some(Read.parse(value)), (value: Int): Option<Text> with Write.print ~> Some(Write.print(value)))
 const child: Schema<D, E, Read.parse, Write.print, M> = schemaStruct({ toString: schemaConstructorDefault(schemaDefaultKey(shifted, (): Int => 7), (): Int => 9) })
-export const readValue = (input: unknown): D fails SchemaError with Read.parse => schemaDecode(child, input)
-export const writeValue = (input: D): E fails SchemaError with Write.print => schemaEncode(child, input)
-export const makeValue = (): D fails SchemaIssue => schemaMake(child, {})
+export const readValue = (input: unknown): D fails SchemaError with Read.parse ~> schemaDecode(child, input)
+export const writeValue = (input: D): E fails SchemaError with Write.print ~> schemaEncode(child, input)
+export const makeValue = (): D fails SchemaIssue ~> schemaMake(child, {})
 `,
     },
     ["m.eff"],
@@ -102,7 +102,7 @@ export const empty = (): R => ({})
 export const full = (): R => ({ __proto__: "proto", constructor: "ctor", toString: "str", valueOf: "val", hasOwnProperty: "own" })
 export const changed = (): R => ({ ...full(), __proto__: "changed" })
 export const read = (value: R): Option<Text>[] => [value.__proto__, value.constructor, value.toString, value.valueOf, value.hasOwnProperty]
-export const once = (get: () ~> R): Option<Text> => get().__proto__
+export const once = (get: () ~> R): Option<Text> ~> get().__proto__
 export const nested = (): { inner: R } => ({ inner: {} })
 `,
     },
@@ -136,11 +136,11 @@ export type Tree = { data: R, kids: Tree[] }
 const text: Schema<Text> = schema()
 export const record: Schema<R> = schemaStruct({ __proto__: schemaOptionalKey(text), constructor: schemaOptionalKey(text), toString: schemaOptionalKey(text) })
 const tree: Schema<Tree> = schema()
-export const readSchema = (input: unknown): R fails SchemaError => schemaDecode(record, input)
-export const writeSchema = (input: R): R fails SchemaError => schemaEncode(record, input)
-export const make = (): R fails SchemaIssue => schemaMake(record, {})
-export const decodeTree = (input: unknown): Tree fails SchemaError => schemaDecode(tree, input)
-export const encodeTree = (input: Tree): Tree fails SchemaError => schemaEncode(tree, input)
+export const readSchema = (input: unknown): R fails SchemaError ~> schemaDecode(record, input)
+export const writeSchema = (input: R): R fails SchemaError ~> schemaEncode(record, input)
+export const make = (): R fails SchemaIssue ~> schemaMake(record, {})
+export const decodeTree = (input: unknown): Tree fails SchemaError ~> schemaDecode(tree, input)
+export const encodeTree = (input: Tree): Tree fails SchemaError ~> schemaEncode(tree, input)
 `,
     },
     ["m.eff"],
@@ -175,9 +175,9 @@ const stop: Schema<Stop> = schema()
 export const empty = (): Stop => Stop({})
 export const full = (): Stop => Stop({ message: "m", name: "n", stack: "s" })
 export const read = (value: Stop): Option<Text>[] => [value.message, value.name, value.stack]
-export const readSchema = (input: unknown): Stop fails SchemaError => schemaDecode(stop, input)
-export const writeSchema = (value: Stop): Stop fails SchemaError => schemaEncode(stop, value)
-export const recover = (): Option<Text>[] => try { fail(empty()) } catch { Stop(e) => read(e) }
+export const readSchema = (input: unknown): Stop fails SchemaError ~> schemaDecode(stop, input)
+export const writeSchema = (value: Stop): Stop fails SchemaError ~> schemaEncode(stop, value)
+export const recover = (): Option<Text>[] ~> try { fail(empty()) } catch { Stop(e) => read(e) }
 `,
     },
     ["m.eff"],

@@ -546,7 +546,7 @@ service Console {
 
 export const log = (message: Message): void
   fails ConsoleUnavailable
-  with Console.print => Console.print(message)
+  with Console.print ~> Console.print(message)
 `;
 
 Deno.test("a missing mode entry is a Result error that names every function", () => {
@@ -1146,7 +1146,7 @@ Deno.test("isQuiet is true only for a pure set with no failure and no requiremen
 Deno.test("PRU3-4: all({}) passes check, lower, and validate cleanly", () => {
   const source = `
 type Empty = {}
-export const run = (): Empty => all({})
+export const run = (): Empty ~> all({})
 `;
   const checked = checkProject(
     memoryHost({ "effektive.json": "{}", "main.eff": source }),

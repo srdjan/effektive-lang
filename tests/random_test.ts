@@ -17,8 +17,8 @@ type Num = number
 `;
 
 const SOURCE =
-  `${TYPES}export const roll = (a: Int, b: Int): Int => randomInt(a, b)
-export const unit = (): Num => random()
+  `${TYPES}export const roll = (a: Int, b: Int): Int ~> randomInt(a, b)
+export const unit = (): Num ~> random()
 `;
 
 // ------------------------------------------------------------------- checking
@@ -26,20 +26,20 @@ export const unit = (): Num => random()
 Deno.test("random and randomInt check with their result types", () => {
   assertEquals(diagnosticsOf(SOURCE), []);
   assertEquals(
-    diagnosticsOf(`${TYPES}export const f = (): Int => randomInt(0, 6)\n`),
+    diagnosticsOf(`${TYPES}export const f = (): Int ~> randomInt(0, 6)\n`),
     [],
   );
 });
 
 Deno.test("randomInt needs int arguments", () => {
   const found = diagnosticsOf(
-    `${TYPES}export const f = (x: Num): Int => randomInt(x, 6)\n`,
+    `${TYPES}export const f = (x: Num): Int ~> randomInt(x, 6)\n`,
   );
   assertEquals(found.length, 1, found.join("\n"));
   assertStringIncludes(found[0], "type-mismatch/");
   assertStringIncludes(found[0], "the randomInt minimum");
   const second = diagnosticsOf(
-    `${TYPES}export const f = (x: Num): Int => randomInt(0, x)\n`,
+    `${TYPES}export const f = (x: Num): Int ~> randomInt(0, x)\n`,
   );
   assertEquals(second.length, 1, second.join("\n"));
   assertStringIncludes(second[0], "the randomInt maximum");
@@ -47,18 +47,18 @@ Deno.test("randomInt needs int arguments", () => {
 
 Deno.test("random returns a number, not an int", () => {
   assertEquals(
-    diagnosticsOf(`${TYPES}export const f = (): Int => random()\n`),
+    diagnosticsOf(`${TYPES}export const f = (): Int ~> random()\n`),
     ["type-mismatch/003 the function body has type number, but Int is expected"],
   );
 });
 
 Deno.test("an arity mismatch is a diagnostic", () => {
   assertEquals(
-    diagnosticsOf(`${TYPES}export const f = (): Int => randomInt(1)\n`),
+    diagnosticsOf(`${TYPES}export const f = (): Int ~> randomInt(1)\n`),
     ["type-mismatch/004 `randomInt` takes 2 arguments, but 1 is given"],
   );
   assertEquals(
-    diagnosticsOf(`${TYPES}export const f = (): Num => random(1)\n`),
+    diagnosticsOf(`${TYPES}export const f = (): Num ~> random(1)\n`),
     ["type-mismatch/004 `random` takes 0 arguments, but 1 is given"],
   );
 });

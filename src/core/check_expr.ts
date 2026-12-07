@@ -48,7 +48,7 @@ import {
 } from "./syntax_queries.ts";
 import { TokenKind } from "./lex.ts";
 import { isBoolean, operatorResult } from "./check_binary.ts";
-import { type ContractEntry, contractOrigins } from "./contract_origins.ts";
+import { type ContractEntry, originNotes } from "./contract_origins.ts";
 import {
   checkCoverage,
   createMatchState,
@@ -411,16 +411,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     root: NodeId,
     entries: readonly ContractEntry[],
   ): RelatedSpan[] {
-    const related: RelatedSpan[] = [];
-    for (const entry of entries) {
-      const message = entry.kind === "failure"
-        ? `can fail with \`${shortName(entry.error)}\` here`
-        : `requires \`${shortName(entry.capability)}\` here`;
-      for (
-        const span of contractOrigins(tree, bodyTable, root, entry)
-      ) related[related.length] = { span: span, message: message };
-    }
-    return related.sort((a, b) => a.span.start - b.span.start);
+    return originNotes(tree, bodyTable, root, entries);
   }
 
   function show(ref: TypeRef): string {

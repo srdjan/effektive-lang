@@ -1085,7 +1085,7 @@ export const f = (): Int
     Err
   with
     Logger.log
-  => {
+  ~> {
     Logger.log(1)
     1
   }
@@ -1182,7 +1182,7 @@ service LocalSvc {
   idempotent(): Int
 }
 export const idempotent: Int = 1
-export const use = (): Int with HostSvc.fetch | HostSvc.idempotent | LocalSvc.idempotent =>
+export const use = (): Int with HostSvc.fetch | HostSvc.idempotent | LocalSvc.idempotent ~>
   idempotent + HostSvc.fetch() + HostSvc.idempotent() + LocalSvc.idempotent()
 `,
     }),

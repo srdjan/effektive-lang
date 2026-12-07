@@ -54,7 +54,7 @@ export const d = (n: Cents): Cents => n * 2
 Deno.test("using emits acquireUseRelease with suspended callbacks", () => {
   const output = oneModule(`
 service Files { open(): { read: () ~> Text, close: () ~> void } }
-export const load = (): Text with Files.open =>
+export const load = (): Text with Files.open ~>
   using (file = Files.open()) { file.read() } finally { file.close() }
 type Text = string
 `);
@@ -71,9 +71,9 @@ service Probe {
   step(n: Int): Int fails Stop
   keep(n: Int): Flag
 }
-export const m = (xs: Int[]): Int[] fails Stop with Probe.step => map(xs, (n) => Probe.step(n))
-export const f = (xs: Int[]): Int[] with Probe.keep => filter(xs, (n) => Probe.keep(n))
-export const g = (xs: Int[]): Int fails Stop with Probe.step => fold(xs, 0, (a, n) => a + Probe.step(n))
+export const m = (xs: Int[]): Int[] fails Stop with Probe.step ~> map(xs, (n) ~> Probe.step(n))
+export const f = (xs: Int[]): Int[] with Probe.keep ~> filter(xs, (n) ~> Probe.keep(n))
+export const g = (xs: Int[]): Int fails Stop with Probe.step ~> fold(xs, 0, (a, n) ~> a + Probe.step(n))
 export const h = (xs: Int[]): Int[] => map(xs, (n) => n + 1)
 type Int = int
 type Flag = boolean
@@ -95,7 +95,7 @@ type Flag = boolean
 
 Deno.test("bounded map passes the concurrency literal to Effect.forEach", () => {
   const output = oneModule(
-    `const f = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: 2 })\ntype Int = int`,
+    `const f = (): Int[] ~> map([1, 2], (n) => n + 1, { concurrency: 2 })\ntype Int = int`,
   );
   assertStringIncludes(output, "Effect.forEach([1, 2]");
   assertStringIncludes(output, "concurrency: 2");
@@ -103,7 +103,7 @@ Deno.test("bounded map passes the concurrency literal to Effect.forEach", () => 
 
 Deno.test("unbounded map passes its literal to Effect.forEach", () => {
   const output = oneModule(
-    'const f = (): Int[] => map([1, 2], (n) => n + 1, { concurrency: "unbounded" })\ntype Int = int',
+    'const f = (): Int[] ~> map([1, 2], (n) => n + 1, { concurrency: "unbounded" })\ntype Int = int',
   );
   assertStringIncludes(output, "Effect.forEach([1, 2]");
   assertStringIncludes(output, 'concurrency: "unbounded"');
@@ -118,8 +118,8 @@ type Tttttttttttttttttttt = { sku: Int, qty: Int }
 
 Deno.test("a map with options whose arrow does not fit beside the call puts each argument on a line of its own like deno fmt (F39)", () => {
   const output = oneModule(
-    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve => {
-  map(items, item => Ssss.reserve(item.sku, item.qty), { concurrency: "unbounded" })
+    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve ~> {
+  map(items, item ~> Ssss.reserve(item.sku, item.qty), { concurrency: "unbounded" })
   1
 }
 `,
@@ -132,7 +132,7 @@ Deno.test("a map with options whose arrow does not fit beside the call puts each
 
 Deno.test("a map with options whose binding cannot hold Effect.forEach( breaks before the dot like deno fmt (F39)", () => {
   const output = oneModule(
-    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve => {
+    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve ~> {
   const rrrrrrrrrrrrrrrrrrrrrrrrrrrr = map(items, item => item.qty + 1, { concurrency: "unbounded" })
   1
 }
@@ -146,7 +146,7 @@ Deno.test("a map with options whose binding cannot hold Effect.forEach( breaks b
 
 Deno.test("an effectful fold puts each argument on a line of its own like deno fmt (F39)", () => {
   const output = oneModule(
-    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve => fold(items, 0, (acc: Int, item: Tttttttttttttttttttt): Int => {
+    `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve ~> fold(items, 0, (acc: Int, item: Tttttttttttttttttttt): Int ~> {
   Ssss.reserve(item.sku, item.qty)
   acc + item.qty
 })
@@ -168,8 +168,8 @@ type Tttt = { sku: Int, qty: Int }
 
 Deno.test("an effectful filter moves ) below an arrow body that moves down like deno fmt (F58)", () => {
   const output = oneModule(
-    `${KEEP_HEAD}export const go = (items: Tttt[]): Int with Ssss.keep => {
-  filter(items, (item: Tttt): Flag => Ssss.keep(item.sku, item.qty))
+    `${KEEP_HEAD}export const go = (items: Tttt[]): Int with Ssss.keep ~> {
+  filter(items, (item: Tttt): Flag ~> Ssss.keep(item.sku, item.qty))
   1
 }
 `,
@@ -182,8 +182,8 @@ Deno.test("an effectful filter moves ) below an arrow body that moves down like 
 
 Deno.test("an effectful filter whose binding cannot hold Effect.filter< breaks before the dot like deno fmt (F58)", () => {
   const output = oneModule(
-    `${KEEP_HEAD}export const go = (items: Tttt[]): Int with Ssss.keep => {
-  const rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr = filter(items, (item: Tttt): Flag => Ssss.keep(item.sku, item.qty))
+    `${KEEP_HEAD}export const go = (items: Tttt[]): Int with Ssss.keep ~> {
+  const rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr = filter(items, (item: Tttt): Flag ~> Ssss.keep(item.sku, item.qty))
   1
 }
 `,
@@ -196,7 +196,7 @@ Deno.test("an effectful filter whose binding cannot hold Effect.filter< breaks b
 
 Deno.test("an effectful filter with a block body moves below a broken result type like deno fmt (F48)", () => {
   const output = oneModule(
-    `${KEEP_HEAD}export const go = (items: Tttt[]): Tttt[] with Ssss.keep => filter(items, (item: Tttt): Flag => {
+    `${KEEP_HEAD}export const go = (items: Tttt[]): Tttt[] with Ssss.keep ~> filter(items, (item: Tttt): Flag ~> {
     const z = Ssss.keep(item.sku, item.qty)
     z
   })
@@ -244,8 +244,8 @@ type Int = int
 type Text = string
 type Jobs = [Effect<Int>, Effect<Text>]
 const jobs: Jobs = [defer(1), defer("ok")]
-export const tuple = (): [Int, Text] => all(jobs, { concurrency: "unbounded" })
-export const record = (): { number: Int, text: Text } =>
+export const tuple = (): [Int, Text] ~> all(jobs, { concurrency: "unbounded" })
+export const record = (): { number: Int, text: Text } ~>
   all({ number: 1, text: "ok" }, { concurrency: 2 })
 `);
   assertStringIncludes(
@@ -260,7 +260,7 @@ export const record = (): { number: Int, text: Text } =>
 Deno.test("scoped emission provides a local scope", () => {
   const output = oneModule(`
 type Int = int
-export const main = (): Int => scoped({
+export const main = (): Int ~> scoped({
   forkScoped(1)
   2
 })
@@ -273,10 +273,10 @@ Deno.test("stream operations emit the Effect 4 Stream and Sink APIs", () => {
   const output = oneModule(`
 service Source { next(state: Int): Option<[Int, Int]> }
 service Consumer { accept(value: Int): void }
-const source = unfold(0, (state) => Source.next(state))
+const source = unfold(0, (state) ~> Source.next(state))
 const mapped = map(source, (value) => value + 1, { concurrency: 2 })
-const sink = sinkForEach((value: Int) => Consumer.accept(value))
-export const main = (): void with Source.next | Consumer.accept => runStream(mapped, sink)
+const sink = sinkForEach((value: Int) ~> Consumer.accept(value))
+export const main = (): void with Source.next | Consumer.accept ~> runStream(mapped, sink)
 type Int = int
 `);
   assertStringIncludes(output, "Stream.unfold(");
@@ -291,7 +291,7 @@ Deno.test("map on a Stream with a pure callback emits pure Stream.map with a cha
 type Int = int
 type Bool = boolean
 service Source { next(state: Int): Option<[Int, Int]> }
-const source = unfold(0, (state) => Source.next(state))
+const source = unfold(0, (state) ~> Source.next(state))
 export const mapped: Stream<Bool, never, Source.next> =
   map(source, (n) => n < 3)
 `);
@@ -305,7 +305,7 @@ Deno.test("map on a Stream with a pure callback and a concurrency option stays S
 type Int = int
 type Bool = boolean
 service Source { next(state: Int): Option<[Int, Int]> }
-const source = unfold(0, (state) => Source.next(state))
+const source = unfold(0, (state) ~> Source.next(state))
 export const mapped: Stream<Bool, never, Source.next> =
   map(source, (n) => n < 3, { concurrency: 2 })
 `);
@@ -316,10 +316,10 @@ Deno.test("buffered streams emit bounded suspending buffers", () => {
   const output = oneModule(`
 service Source { next(state: Int): Option<[Int, Int]> }
 service Consumer { accept(value: Int): void }
-const first = unfold(0, (state) => Source.next(state))
+const first = unfold(0, (state) ~> Source.next(state))
 const buffered = bufferStream(first, { capacity: 2 })
-const sink = sinkForEach((value: Int) => Consumer.accept(value))
-export const main = (): void with Source.next | Consumer.accept => runStream(buffered, sink)
+const sink = sinkForEach((value: Int) ~> Consumer.accept(value))
+export const main = (): void with Source.next | Consumer.accept ~> runStream(buffered, sink)
 type Int = int
 `);
   assertStringIncludes(output, "Stream.buffer(");
@@ -331,8 +331,8 @@ Deno.test("concurrent stream mapping emits pinned concurrency options", () => {
 type Int = int
 service Source { next(n: Int): Option<[Int, Int]> }
 service Worker { work(n: Int): Int }
-const source = unfold(0, (n) => Source.next(n))
-const mapped = map(source, (n) => Worker.work(n), { concurrency: 2 })
+const source = unfold(0, (n) ~> Source.next(n))
+const mapped = map(source, (n) ~> Worker.work(n), { concurrency: 2 })
 `);
   assertStringIncludes(output, "Stream.mapEffect(");
   assertStringIncludes(output, "{ concurrency: 2 }");
@@ -341,7 +341,7 @@ const mapped = map(source, (n) => Worker.work(n), { concurrency: 2 })
 Deno.test("a source race emits Effect.race", () => {
   const output = oneModule(`
 type Int = int
-export const choose = (): Int =>
+export const choose = (): Int ~>
   race(1, 2)
 `);
   assertStringIncludes(output, "Effect.race(");
@@ -351,7 +351,7 @@ export const choose = (): Int =>
 Deno.test("reference operations emit Effect 4 SynchronizedRef methods", () => {
   const output = oneModule(`
 type Int = int
-export const count = (): Int => {
+export const count = (): Int ~> {
   const ref = makeRef(0)
   updateRef(ref, (n) => n + 1)
   setRef(ref, 3)
@@ -372,8 +372,8 @@ Deno.test("an effectful updateRef emits SynchronizedRef.updateEffect and the Ref
 type Int = int
 error Stop = { at: int }
 service S { step(n: Int): Int fails Stop }
-export const bump = (ref: Ref<Int>): void fails Stop with S.step =>
-  updateRef(ref, (n) => S.step(n))
+export const bump = (ref: Ref<Int>): void fails Stop with S.step ~>
+  updateRef(ref, (n) ~> S.step(n))
 `);
   assertStringIncludes(output, "SynchronizedRef.updateEffect(ref, ");
   assertStringIncludes(output, "SynchronizedRef.SynchronizedRef<Int>");
@@ -386,7 +386,7 @@ service Second { two(): Int }
 const first = layer(First, { one: () => 1 })
 const second = layer(Second, { two: () => 2 })
 const both: Layer<First | Second> = mergeLayers(first, second)
-export const main = (): Int => provide(both, First.one() + Second.two())
+export const main = (): Int ~> provide(both, First.one() + Second.two())
 type Int = int
 `);
   assertStringIncludes(output, "Layer.effect(");
@@ -400,7 +400,7 @@ error Stop = {}
 service Counter { next(): Int fails Stop }
 export const make = (): Effect<Int, Stop, Counter.next> =>
   defer(Counter.next())
-export const twice = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next => {
+export const twice = (stored: Effect<Int, Stop, Counter.next>): Int fails Stop with Counter.next ~> {
   const first = run(stored)
   const second = run(stored)
   first + second
@@ -418,7 +418,7 @@ export error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
 export const policy: RetrySchedule<Stop> = retrySchedule((error: Stop, attempt: Int): Option<Duration> =>
   if (attempt < 2) { Some(0ms) } else { None })
-export const run = (): Int fails Stop with Jobs.next => retry(Jobs.next(), { schedule: policy })
+export const run = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })
 type Int = int
 `);
   assertStringIncludes(output, "Schedule.fromStepWithMetadata<");
@@ -851,7 +851,7 @@ Deno.test("imports and host modules are rewritten relative to a nested module", 
     "sub/m.eff": [
       'import { S, Int } from "../s.eff"',
       'import { L } from "host:p"',
-      "export const g = (): Int => provide(L, S.f())",
+      "export const g = (): Int ~> provide(L, S.f())",
       "",
     ].join("\n"),
   }, ["s.eff", "sub/m.eff"]);
@@ -901,9 +901,9 @@ Deno.test("an opaque type that a module names without importing it comes from th
     "host.effi":
       "export opaque type Conn\nexport service Db { open(): Conn }\nexport provider DbLive provides Db\n",
     "lib.eff":
-      'import { Conn, Db } from "host:db"\nexport const openIt = (): Conn with Db.open => Db.open()\n',
+      'import { Conn, Db } from "host:db"\nexport const openIt = (): Conn with Db.open ~> Db.open()\n',
     "main.eff":
-      'import { openIt } from "./lib.eff"\nconst twice = () => {\n  const c = openIt()\n  c\n}\n',
+      'import { openIt } from "./lib.eff"\nconst twice = () ~> {\n  const c = openIt()\n  c\n}\n',
   }, ["main.eff"]).get("main")?.text ?? "";
   assertStringIncludes(text, "const c: Conn = yield* openIt();");
   assertStringIncludes(text, 'import { type Conn } from "./adapter.ts";');
@@ -1211,7 +1211,7 @@ Deno.test("a local closure of one head with a long parameter breaks its paramete
 
 /** A ref update whose function lifts a pure function result. The emitter binds it as a call of a chain of two arrows. */
 const liftedUpdate = (name: string): string =>
-  `type Int = int\nservice Ccccc { tick(n: Int): Int }\ntype PureFn = () => Int\ntype ${name} = () ~> Int with Ccccc.tick\nconst pureFn = (): Int => 1\nconst effFn = (): Int with Ccccc.tick => Ccccc.tick(0)\nconst getNextFn = (): ((f: ${name}) => PureFn) with Ccccc.tick => {\n  Ccccc.tick(3)\n  (_) => pureFn\n}\nexport const upd = (): void with Ccccc.tick => {\n  const r = makeRef(effFn)\n  updateRef(r, getNextFn())\n}\n`;
+  `type Int = int\nservice Ccccc { tick(n: Int): Int }\ntype PureFn = () => Int\ntype ${name} = () ~> Int with Ccccc.tick\nconst pureFn = (): Int => 1\nconst effFn = (): Int with Ccccc.tick ~> Ccccc.tick(0)\nconst getNextFn = (): ((f: ${name}) => PureFn) with Ccccc.tick ~> {\n  Ccccc.tick(3)\n  (_) => pureFn\n}\nexport const upd = (): void with Ccccc.tick ~> {\n  const r = makeRef(effFn)\n  updateRef(r, getNextFn())\n}\n`;
 
 Deno.test("a called arrow chain after a broken type moves below the equals sign when it fits there like deno fmt (F27)", () => {
   assertStringIncludes(
@@ -1264,7 +1264,7 @@ Deno.test("a parameter of one letter keeps a type that does not fit on its line 
 
 /** An exported alias of a function type with no parameters, and a function that calls it. */
 const functionAlias = (name: string): string =>
-  `type Int = int\nservice Ccccc { tick(n: Int): Int }\nexport type ${name} = () ~> Int with Ccccc.tick\nexport const f = (g: ${name}): Int with Ccccc.tick => g()\n`;
+  `type Int = int\nservice Ccccc { tick(n: Int): Int }\nexport type ${name} = () ~> Int with Ccccc.tick\nexport const f = (g: ${name}): Int with Ccccc.tick ~> g()\n`;
 
 Deno.test("a function type whose result does not fit after the arrow moves the result below the arrow like deno fmt (F29)", () => {
   assertStringIncludes(
@@ -1289,7 +1289,7 @@ Deno.test("a type alias whose arrow does not fit beside the equals sign moves th
 Deno.test("a computed sleep duration puts each statement of its suspended block on a line of its own like deno fmt (F28)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport const wait = (n: Int): Int => {\n  sleep(10ms / n)\n  n\n}\n",
+      "type Int = int\nexport const wait = (n: Int): Int ~> {\n  sleep(10ms / n)\n  n\n}\n",
     ),
     '    yield* Effect.suspend(() => {\n      const $t0: number = $div(10, n);\n      if ($t0 < 0) throw new RangeError("negative duration");\n      return Effect.sleep($t0);\n    });\n',
   );
@@ -1298,7 +1298,7 @@ Deno.test("a computed sleep duration puts each statement of its suspended block 
 Deno.test("a randomInt guard that does not fit on its line gets braces like deno fmt (F28)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport const pick = (n: Int): Int => randomInt(n, n * 2)\n",
+      "type Int = int\nexport const pick = (n: Int): Int ~> randomInt(n, n * 2)\n",
     ),
     '  Effect.suspend(() => {\n    const $t0: number = n;\n    const $t1: number = $int(n * 2);\n    if (!($t1 > $t0)) {\n      throw new RangeError("randomInt needs max greater than min");\n    }\n    return Random.nextIntBetween($t0, $t1, { halfOpen: true });\n  });\n',
   );
@@ -1307,7 +1307,7 @@ Deno.test("a randomInt guard that does not fit on its line gets braces like deno
 Deno.test("a call argument before the last that spans lines puts each argument on a line of its own like deno fmt (F32)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nconst make = (v: Int): Int => { sleep(1ms)\n  v }\nexport const run = (n: Int): Int => {\n  retry({ const a = make(n)\n make(a) }, { times: 2 })\n}\n",
+      "type Int = int\nconst make = (v: Int): Int ~> { sleep(1ms)\n  v }\nexport const run = (n: Int): Int ~> {\n  retry({ const a = make(n)\n make(a) }, { times: 2 })\n}\n",
     ),
     "    return yield* Effect.retry(\n      Effect.suspend(() =>\n        Effect.gen(function* () {\n          const a: Int = yield* make(n);\n          return yield* make(a);\n        })\n      ),\n      { times: 2 },\n    );\n",
   );
@@ -1352,7 +1352,7 @@ Deno.test("a function result type without parameters breaks its type argument be
 Deno.test("an option inside an effect result type breaks its type argument when it does not fit like deno fmt (F33)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nerror Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee = { code: Int }\nexport const pick = (a: Int, b: Int): Option<Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee> => { sleep(1ms)\n  None }\n",
+      "type Int = int\nerror Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee = { code: Int }\nexport const pick = (a: Int, b: Int): Option<Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee> ~> { sleep(1ms)\n  None }\n",
     ),
     "export const pick = (a: Int, b: Int): Effect.Effect<\n  Option.Option<\n    Eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\n  >\n> =>\n  Effect.gen(function* () {\n",
   );
@@ -1611,13 +1611,13 @@ export error Boom = {}
 type Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int
 service S { one(x: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int }
 const live = layer(S, { one: (x: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) => 1 })
-export const main = (): Int => provide(live, S.one(1))
+export const main = (): Int ~> provide(live, S.one(1))
 service Clock { tick(n: Int): Int fails Boom }
 type ParamPure = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) => Int
 const paramPure = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int => 1
-const paramEff = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int fails Boom with Clock.tick => Clock.tick(1)
+const paramEff = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int fails Boom with Clock.tick ~> Clock.tick(1)
 export const runUnfold = (): Stream<Int, Boom, Clock.tick> =>
-  unfold(paramEff, (s) => {
+  unfold(paramEff, (s) ~> {
     const x = s(1)
     if (x === 6) {
       None
@@ -1918,7 +1918,7 @@ Deno.test("emitModule returns an error value for a host module that the project 
       'import { S } from "../s.eff"\nexport provider L provides S\n',
     "s.eff": "export service S { f(): Int }\ntype Int = int\n",
     "m.eff":
-      'import { L } from "host:p"\nexport const g = (): Int => provide(L, 1)\ntype Int = int\n',
+      'import { L } from "host:p"\nexport const g = (): Int ~> provide(L, 1)\ntype Int = int\n',
   };
   const checked = checkProject(memoryHost(files), "", ["s.eff", "m.eff"]);
   assert(checked.ok);
@@ -1996,9 +1996,9 @@ service S {
 service T {
   get(): Int
 }
-export const f = (r: Rec): Int with S.put | T.get => S.put([1, 2], T.get())
-export const h = (): Int with S.tag | T.get => S.tag(Id("x"), T.get())
-export const g = (r: Rec): Int with S.rec | T.get =>
+export const f = (r: Rec): Int with S.put | T.get ~> S.put([1, 2], T.get())
+export const h = (): Int with S.tag | T.get ~> S.tag(Id("x"), T.get())
+export const g = (r: Rec): Int with S.rec | T.get ~>
   S.rec({ a: 1 }, [1, 2], { ...r, a: 2 }, Some(1), r.a, T.get())
 `);
   assertStringIncludes(
@@ -2856,9 +2856,9 @@ function emittedModuleText(
 Deno.test("repeat without options runs forever and repeat with options repeats", () => {
   const text = emittedText(`type Int = int
 export service Jobs { next(): Int }
-export const times = (): Int with Jobs.next =>
+export const times = (): Int with Jobs.next ~>
   repeat(Jobs.next(), { times: 2 })
-export const forever = (): never with Jobs.next =>
+export const forever = (): never with Jobs.next ~>
   repeat(Jobs.next())
 `);
   assertStringIncludes(
@@ -2911,8 +2911,8 @@ export service Svc {
   a(code: Code): Int
   b(n: Int): Int
 }
-export const f = (): Int with Svc.a | Svc.b => Svc.a("x")
-export const g = (): Int with Svc.a | Svc.b => Svc.b(1)
+export const f = (): Int with Svc.a | Svc.b ~> Svc.a("x")
+export const g = (): Int with Svc.a | Svc.b ~> Svc.b(1)
 `);
   assertStringIncludes(text, `Svc.use(($s) => $s.a("x" as const));`);
   assertStringIncludes(
@@ -2925,7 +2925,7 @@ Deno.test("an effectful filter without an array parameter is an internal error",
   const ir = loweredModule(`type Int = int
 type Flag = boolean
 service Probe { keep(n: Int): Flag }
-export const f = (xs: Int[]): Int[] with Probe.keep => filter(xs, (n) => Probe.keep(n))
+export const f = (xs: Int[]): Int[] with Probe.keep ~> filter(xs, (n) ~> Probe.keep(n))
 `);
   const [call] = allExprs(ir, "call");
   assert(call.callee.type.kind === "function");
@@ -2946,7 +2946,7 @@ export const f = (xs: Int[]): Int[] with Probe.keep => filter(xs, (n) => Probe.k
 
 Deno.test("a catch with only a SchemaIssue handler adds no fallback for tagged errors", () => {
   const text = emittedText(`type Int = int
-export const one = (issue: SchemaIssue): Int =>
+export const one = (issue: SchemaIssue): Int ~>
   try { fail(issue) } catch { SchemaIssue(value) => 1 }
 `);
   assertStringIncludes(
@@ -2964,7 +2964,7 @@ Deno.test("a catch with a SchemaIssue handler and a tagged handler falls back to
   const text = emittedText(`type Int = int
 type Bool = boolean
 export error Other = {}
-export const two = (raise: Bool, issue: SchemaIssue): Int fails Other =>
+export const two = (raise: Bool, issue: SchemaIssue): Int fails Other ~>
   try { if (raise) { fail(issue) } else { fail(Other({})) } } catch {
     SchemaIssue(value) => fail(Other({})),
     Other(value) => 2
@@ -2993,7 +2993,7 @@ type Decoded = { name: Text }
 type Missing = { name?: Text }
 const text: Schema<Text> = schema()
 const pure: Schema<Decoded, Encoded> = schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada", { on: "null" }) })
-const failing: Schema<Decoded, Encoded> = schemaStruct({ name: schemaDefaultKey(text, (): Text fails SchemaError => schemaDecode(text, "x"), { on: "null" }) })
+const failing: Schema<Decoded, Encoded> = schemaStruct({ name: schemaDefaultKey(text, (): Text fails SchemaError ~> schemaDecode(text, "x"), { on: "null" }) })
 const omitted: Schema<Decoded, Encoded> = schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada", { on: "null", encodingStrategy: "omit" }) })
 `;
 const SCHEMA_MISSING_KEY =
@@ -3075,10 +3075,10 @@ const model: Schema<Proto, Text> = schemaTransform(
   (value: Text): Option<Proto> => Some({ __proto__: value }),
   (value: Proto): Option<Text> => Some(value.__proto__)
 )
-export const dec = (input: unknown): Text fails SchemaError => schemaDecode(wire, input)
-export const enc = (input: Text): Proto fails SchemaError => schemaEncode(wire, input)
-export const dec2 = (input: unknown): Proto fails SchemaError => schemaDecode(model, input)
-export const enc2 = (input: Proto): Text fails SchemaError => schemaEncode(model, input)
+export const dec = (input: unknown): Text fails SchemaError ~> schemaDecode(wire, input)
+export const enc = (input: Text): Proto fails SchemaError ~> schemaEncode(wire, input)
+export const dec2 = (input: unknown): Proto fails SchemaError ~> schemaDecode(model, input)
+export const enc2 = (input: Proto): Text fails SchemaError ~> schemaEncode(model, input)
 `);
   assertStringIncludes(
     text,
@@ -3192,7 +3192,7 @@ const value = schemaDefaultKey(text, (): Text => "Ada", { on: "null" })
 
 Deno.test("with-resource rejects a forged nonclosure use callback", () => {
   const ir = loweredModule(`type Int = int
-export const run = (): Int =>
+export const run = (): Int ~>
   using (resource = ({ close: () => {} })) { 1 } finally { resource.close() }
 `);
   const run = ir.declarations.find((declaration) => declaration.name === "run");
@@ -3224,7 +3224,7 @@ Deno.test("a forged host schema field emits no field adapter", () => {
     ].join("\n"),
     "main.eff": [
       'import { Row, Rows, RowsLive } from "host:p"',
-      "export const load = (): Row => provide(RowsLive, Rows.get())",
+      "export const load = (): Row ~> provide(RowsLive, Rows.get())",
       "",
     ].join("\n"),
   };
@@ -3298,12 +3298,12 @@ service Clock { tick(n: Int): Int }
 type PureFn = () => Int
 type EffFn = () ~> Int with Clock.tick
 const pureFn = (): Int => 1
-const effFn = (): Int with Clock.tick => Clock.tick(0)
+const effFn = (): Int with Clock.tick ~> Clock.tick(0)
 const makePure = (): PureFn => pureFn
-const getPureEff = (): PureFn with Clock.tick => { Clock.tick(1); pureFn }
+const getPureEff = (): PureFn with Clock.tick ~> { Clock.tick(1); pureFn }
 const nextFn = (_: EffFn): PureFn => pureFn
-const nextFnEff = (_: EffFn): PureFn with Clock.tick => { Clock.tick(2); pureFn }
-const getNextFn = (): ((f: EffFn) => PureFn) with Clock.tick => {
+const nextFnEff = (_: EffFn): PureFn with Clock.tick ~> { Clock.tick(2); pureFn }
+const getNextFn = (): ((f: EffFn) => PureFn) with Clock.tick ~> {
   Clock.tick(3)
   (_) => pureFn
 }
@@ -3312,19 +3312,19 @@ const getNextFn = (): ((f: EffFn) => PureFn) with Clock.tick => {
 Deno.test("B6.1: setRef lifts pure functions, closures, calls, and effectful producers", () => {
   const output = emitValidated(
     `${LIFT_HEAD}
-export const refName = (): void => {
+export const refName = (): void ~> {
   const r = makeRef(effFn)
   setRef(r, pureFn)
 }
-export const refClosure = (): void => {
+export const refClosure = (): void ~> {
   const r = makeRef(effFn)
   setRef(r, () => 2)
 }
-export const refCall = (): void => {
+export const refCall = (): void ~> {
   const r = makeRef(effFn)
   setRef(r, makePure())
 }
-export const refEff = (): void with Clock.tick => {
+export const refEff = (): void with Clock.tick ~> {
   const r = makeRef(effFn)
   setRef(r, getPureEff())
 }
@@ -3351,27 +3351,27 @@ export const refEff = (): void with Clock.tick => {
 Deno.test("B6.2: updateRef lifts pure function results from closures and function values", () => {
   const output = emitValidated(
     `${LIFT_HEAD}
-export const updClosure = (): void => {
+export const updClosure = (): void ~> {
   const r = makeRef(effFn)
   updateRef(r, (_) => pureFn)
 }
-export const updBlock = (): void => {
+export const updBlock = (): void ~> {
   const r = makeRef(effFn)
   updateRef(r, (_) => { const n: Int = 2; () => n })
 }
-export const updEffClosure = (): void with Clock.tick => {
+export const updEffClosure = (): void with Clock.tick ~> {
   const r = makeRef(effFn)
-  updateRef(r, (_) => { Clock.tick(4); pureFn })
+  updateRef(r, (_) ~> { Clock.tick(4); pureFn })
 }
-export const updNamed = (): void => {
+export const updNamed = (): void ~> {
   const r = makeRef(effFn)
   updateRef(r, nextFn)
 }
-export const updNamedEff = (): void with Clock.tick => {
+export const updNamedEff = (): void with Clock.tick ~> {
   const r = makeRef(effFn)
   updateRef(r, nextFnEff)
 }
-export const updProducer = (): void with Clock.tick => {
+export const updProducer = (): void with Clock.tick ~> {
   const r = makeRef(effFn)
   updateRef(r, getNextFn())
 }
@@ -3407,8 +3407,8 @@ Deno.test("B6.3: fold lifts a pure initial value to an effect function accumulat
   const output = emitValidated(
     `${LIFT_HEAD}
 export const pureFold = (): EffFn => fold([effFn], pureFn, (acc, _) => effFn)
-export const effFold = (): EffFn with Clock.tick =>
-  fold([effFn], pureFn, (acc, _) => { Clock.tick(1); effFn })
+export const effFold = (): EffFn with Clock.tick ~>
+  fold([effFn], pureFn, (acc, _) ~> { Clock.tick(1); effFn })
 `,
   );
   assertStringIncludes(
@@ -3426,8 +3426,8 @@ Deno.test("B6.4: fold lifts a pure callback return value to an effect function a
     `${LIFT_HEAD}
 export const foldAnn = (): EffFn =>
   fold([effFn], effFn, (acc, _): EffFn => pureFn)
-export const foldEffAnn = (): EffFn with Clock.tick =>
-  fold([effFn], effFn, (acc, _): EffFn => { Clock.tick(1); pureFn })
+export const foldEffAnn = (): EffFn with Clock.tick ~>
+  fold([effFn], effFn, (acc, _): EffFn ~> { Clock.tick(1); pureFn })
 `,
   );
   assertStringIncludes(
@@ -3444,8 +3444,8 @@ export const foldEffAnn = (): EffFn with Clock.tick =>
 const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
 export const foldUnann = (): EffFn =>
   fold([effFn], effFn, (acc, _) => pureFn)
-export const foldEffUnann = (): EffFn with Clock.tick =>
-  fold([effFn], effFn, (acc, _) => { Clock.tick(1); pureFn })
+export const foldEffUnann = (): EffFn with Clock.tick ~>
+  fold([effFn], effFn, (acc, _) ~> { Clock.tick(1); pureFn })
 export const foldNamed = (): EffFn =>
   fold([effFn], effFn, stepFn)
 `,
@@ -3470,13 +3470,13 @@ Deno.test("B6.5: unfold lifts a pure next-state function in the step tuple", () 
 type ParamPure = (n: Int) => Int
 type ParamEff = (n: Int) ~> Int with Clock.tick
 const paramPure = (n: Int): Int => n + 1
-const paramEff = (n: Int): Int with Clock.tick => Clock.tick(n)
+const paramEff = (n: Int): Int with Clock.tick ~> Clock.tick(n)
 
 export const stream0 = (): Stream<Int> => unfold(effFn, (s) => {
   const p: [Int, PureFn] = [1, pureFn]
   Some(p)
 })
-export const streamParam = (): Stream<Int, never, Clock.tick> => unfold(paramEff, (s) => {
+export const streamParam = (): Stream<Int, never, Clock.tick> => unfold(paramEff, (s) ~> {
   const x = s(1)
   const p: [Int, ParamPure] = [x, paramPure]
   Some(p)
@@ -3503,17 +3503,17 @@ Deno.test("B7: fold hoists non-trivial operands in source order and keeps trivia
     `type Int = int
 type Text = string
 service Log { log(msg: Text): void }
-const getXs = (): Int[] with Log.log => { Log.log("xs"); [1, 2] }
-const getInit = (): Int with Log.log => { Log.log("init"); 0 }
-const getStep = (): ((acc: Int, x: Int) => Int) with Log.log => {
+const getXs = (): Int[] with Log.log ~> { Log.log("xs"); [1, 2] }
+const getInit = (): Int with Log.log ~> { Log.log("init"); 0 }
+const getStep = (): ((acc: Int, x: Int) => Int) with Log.log ~> {
   Log.log("step")
   (acc, x) => acc + x
 }
 const makeStep = (): (acc: Int, x: Int) => Int => (acc, x) => acc + x
 
-export const effOrder = (xs: Int[]): Int with Log.log =>
+export const effOrder = (xs: Int[]): Int with Log.log ~>
   fold(xs, getInit(), getStep())
-export const effAllThree = (): Int with Log.log =>
+export const effAllThree = (): Int with Log.log ~>
   fold(getXs(), getInit(), getStep())
 export const pureOrder = (xs: Int[]): Int =>
   fold(xs, div(10, 2), makeStep())
@@ -3544,7 +3544,7 @@ Deno.test("B8: checked entry adapts prototype-sensitive parameters and leaves pl
     `type Text = string
 type HasToString = { toString?: Text }
 const readOpt = (r: HasToString): Option<Text> => r.toString
-export const readEntry = (input): Option<Text> fails SchemaError => readOpt(input)
+export const readEntry = (input): Option<Text> fails SchemaError ~> readOpt(input)
 `,
   );
   assertStringIncludes(sensitive, "function $fields(value: unknown): unknown");
@@ -3558,7 +3558,7 @@ export const readEntry = (input): Option<Text> fails SchemaError => readOpt(inpu
   const plain = emitValidated(
     `type Int = int
 const consume = (n: Int): Int => n
-export const plainEntry = (input): Int fails SchemaError => consume(input.amount)
+export const plainEntry = (input): Int fails SchemaError ~> consume(input.amount)
 `,
   );
   assert(!plain.includes("$fields"), "plain entry should not emit $fields");
@@ -3657,9 +3657,9 @@ export service Feed {
 export provider FeedLive provides Feed
 `,
       "main.eff": `import { Ev, Feed, FeedLive } from "host:feed"
-export const getAt = (): { ev: Ev, at: Instant } =>
+export const getAt = (): { ev: Ev, at: Instant } ~>
   provide(FeedLive, Feed.atInstant())
-export const getDur = (): { ev: Ev, d: Duration } =>
+export const getDur = (): { ev: Ev, d: Duration } ~>
   provide(FeedLive, Feed.withDuration())
 `,
     },
@@ -3732,17 +3732,17 @@ const text: Schema<Text> = schema()
 const namedSchema: Schema<HasToString> = schemaStruct({ toString: schemaOptionalKey(text) })
 const inlineSchema: Schema<{ toString?: Text }> = schemaStruct({ toString: schemaOptionalKey(text) })
 
-export const decNamed = (input: unknown): HasToString fails SchemaError =>
+export const decNamed = (input: unknown): HasToString fails SchemaError ~>
   schemaDecode(namedSchema, input)
-export const encNamed = (input: HasToString): HasToString fails SchemaError =>
+export const encNamed = (input: HasToString): HasToString fails SchemaError ~>
   schemaEncode(namedSchema, input)
-export const makeNamed = (): HasToString fails SchemaIssue =>
+export const makeNamed = (): HasToString fails SchemaIssue ~>
   schemaMake(namedSchema, {})
-export const decInline = (input: unknown): { toString?: Text } fails SchemaError =>
+export const decInline = (input: unknown): { toString?: Text } fails SchemaError ~>
   schemaDecode(inlineSchema, input)
-export const encInline = (input: { toString?: Text }): { toString?: Text } fails SchemaError =>
+export const encInline = (input: { toString?: Text }): { toString?: Text } fails SchemaError ~>
   schemaEncode(inlineSchema, input)
-export const makeInline = (): { toString?: Text } fails SchemaIssue =>
+export const makeInline = (): { toString?: Text } fails SchemaIssue ~>
   schemaMake(inlineSchema, {})
 `,
   );
@@ -4193,7 +4193,7 @@ const text: Schema<Text> = schema()
 Deno.test("a transform with an effectful Option conversion lays out like deno fmt (F34)", () => {
   const text = oneModule(
     TRANSFORM_HEAD +
-      `export const shifted: Schema<Int, Text, ReadO.parseO, WriteO.printO> = schemaTransform(text, integer, (value: Text): Option<Int> with ReadO.parseO => ReadO.parseO(value), (value: Int): Option<Text> with WriteO.printO => WriteO.printO(value))\n`,
+      `export const shifted: Schema<Int, Text, ReadO.parseO, WriteO.printO> = schemaTransform(text, integer, (value: Text): Option<Int> with ReadO.parseO ~> ReadO.parseO(value), (value: Int): Option<Text> with WriteO.printO ~> WriteO.printO(value))\n`,
   );
   assertStringIncludes(
     text,
@@ -4269,7 +4269,7 @@ Deno.test("a transform with a pure Option conversion wraps the call in Effect.su
 Deno.test("a transform with an issue-mode conversion lays out like deno fmt (F34)", () => {
   const text = oneModule(
     TRANSFORM_HEAD +
-      `export const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer, (value: Text): Int fails SchemaIssue with Read.parse => Read.parse(value), (value: Int): Text fails SchemaIssue with Write.print => Write.print(value))\n`,
+      `export const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer, (value: Text): Int fails SchemaIssue with Read.parse ~> Read.parse(value), (value: Int): Text fails SchemaIssue with Write.print ~> Write.print(value))\n`,
   );
   assertStringIncludes(
     text,
@@ -4464,7 +4464,7 @@ Deno.test("a suspended field value beside a long label breaks after suspend( or 
 Deno.test("a failure union that does not fit in broken type arguments takes one line for each member like deno fmt (F37)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Cccccccccccccccccccccccc = { code: Int }\nerror Dddddddddddddddddddddddd = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc | Dddddddddddddddddddddddd => { sleep(1ms)\n  a }\n",
+      "type Int = int\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Cccccccccccccccccccccccc = { code: Int }\nerror Dddddddddddddddddddddddd = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccccc | Dddddddddddddddddddddddd ~> { sleep(1ms)\n  a }\n",
     ),
     "export const pick = (a: Int): Effect.Effect<\n  Int,\n  | Aaaaaaaaaaaaaaaaaaaaaaaa\n  | Bbbbbbbbbbbbbbbbbbbbbbbbb\n  | Cccccccccccccccccccccccc\n  | Dddddddddddddddddddddddd\n> =>\n",
   );
@@ -4473,7 +4473,7 @@ Deno.test("a failure union that does not fit in broken type arguments takes one 
 Deno.test("a failure union that fits its line in broken type arguments stays on one line (F37)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb => { sleep(1ms)\n  a }\n",
+      "type Int = int\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb ~> { sleep(1ms)\n  a }\n",
     ),
     "export const pick = (a: Int): Effect.Effect<\n  Int,\n  Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb\n> =>\n",
   );
@@ -4482,7 +4482,7 @@ Deno.test("a failure union that fits its line in broken type arguments stays on 
 Deno.test("a failure union whose line and comma end at column 80 stays on one line (F37)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nservice Clk { now(): Int }\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Cccccccccccccccccccccc = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccc with Clk.now => Clk.now()\n",
+      "type Int = int\nservice Clk { now(): Int }\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Cccccccccccccccccccccc = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccc with Clk.now ~> Clk.now()\n",
     ),
     "  Int,\n  Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Cccccccccccccccccccccc,\n  Clk\n",
   );
@@ -4491,7 +4491,7 @@ Deno.test("a failure union whose line and comma end at column 80 stays on one li
 Deno.test("a failure union whose line and comma end at column 81 takes one line for each member (F37)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nservice Clk { now(): Int }\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Ccccccccccccccccccccccc = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Ccccccccccccccccccccccc with Clk.now => Clk.now()\n",
+      "type Int = int\nservice Clk { now(): Int }\nerror Aaaaaaaaaaaaaaaaaaaaaaaa = { code: Int }\nerror Bbbbbbbbbbbbbbbbbbbbbbbbb = { code: Int }\nerror Ccccccccccccccccccccccc = { code: Int }\nexport const pick = (a: Int): Int fails Aaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbb | Ccccccccccccccccccccccc with Clk.now ~> Clk.now()\n",
     ),
     "  Int,\n  | Aaaaaaaaaaaaaaaaaaaaaaaa\n  | Bbbbbbbbbbbbbbbbbbbbbbbbb\n  | Ccccccccccccccccccccccc,\n  Clk\n",
   );
@@ -4500,7 +4500,7 @@ Deno.test("a failure union whose line and comma end at column 81 takes one line 
 Deno.test("a single requirement that does not fit in broken type arguments has no leading bar (F37)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nservice Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss { op(): Int }\nexport const pick = (a: Int): Int with Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.op => Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.op()\n",
+      "type Int = int\nservice Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss { op(): Int }\nexport const pick = (a: Int): Int with Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.op ~> Ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.op()\n",
     ),
     "export const pick = (a: Int): Effect.Effect<\n  Int,\n  never,\n  Ssss",
   );
@@ -4764,7 +4764,7 @@ Deno.test("a conditional with a record alternate keeps the test and the opening 
 Deno.test("an object argument with a property that spans lines puts each property on a line of its own like deno fmt (F41)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport error Bad = { kind: Int }\nconst risky = (n: Int): Int fails Bad => if (n > 0) { n } else { fail(Bad({ kind: n })) }\nexport const run = (n: Int): Int fails Bad =>\n  try { risky(n) } catch { Bad(error) => if (error.kind === 1) { 0 } else { fail(error) } }\n",
+      "type Int = int\nexport error Bad = { kind: Int }\nconst risky = (n: Int): Int fails Bad ~> if (n > 0) { n } else { fail(Bad({ kind: n })) }\nexport const run = (n: Int): Int fails Bad ~>\n  try { risky(n) } catch { Bad(error) => if (error.kind === 1) { 0 } else { fail(error) } }\n",
     ),
     '  }).pipe(\n    Effect.catchTags({\n      "m#Bad": (error) =>\n        Effect.gen(function* () {\n          return error.kind === 1 ? 0 : (yield* Effect.fail(error));\n        }),\n    }),\n  );\n',
   );
@@ -4800,7 +4800,7 @@ Deno.test("a curried closure with an array body keeps the bracket beside the las
 Deno.test("a conditional with a parenthesized yield alternate keeps the test and the head of the call on one line like deno fmt (F47)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (ttt: Bool, g: (x: Int) ~> Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttt) { [] } else { g(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttt: Bool, g: (x: Int) ~> Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttt) { [] } else { g(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
     ),
     "    return ttt ? [] : (yield* g(\n      $int(\n        $int(\n          aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ) + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n      ),\n    ));\n",
   );
@@ -4809,7 +4809,7 @@ Deno.test("a conditional with a parenthesized yield alternate keeps the test and
 Deno.test("a conditional whose alternate calls a lifted arrow puts the question mark and the colon on lines of their own like deno fmt (F49)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nservice Clock { tick(n: Int): Int }\ntype PureFn = () => Int\nconst pureFn = (): Int => 1\nconst effFn = (): Int with Clock.tick => Clock.tick(0)\nconst makePure = (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): PureFn => pureFn\nexport const upd = (flag: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): void with Clock.tick => {\n  const r = makeRef(effFn)\n  setRef(r, if (flag) { effFn } else { makePure(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n}\n",
+      "type Int = int\ntype Bool = boolean\nservice Clock { tick(n: Int): Int }\ntype PureFn = () => Int\nconst pureFn = (): Int => 1\nconst effFn = (): Int with Clock.tick ~> Clock.tick(0)\nconst makePure = (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): PureFn => pureFn\nexport const upd = (flag: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): void with Clock.tick ~> {\n  const r = makeRef(effFn)\n  setRef(r, if (flag) { effFn } else { makePure(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n}\n",
     ),
     "      flag\n        ? effFn\n        : (($t0) => () => Effect.succeed($t0()))(\n          makePure(\n            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n",
   );
@@ -4972,7 +4972,7 @@ Deno.test("a conditional whose alternate calls an arrow with a block puts ? and 
 Deno.test("a conditional whose alternate is an effectful arrow keeps the line up to the arrow together like deno fmt (F55)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (ttttttttttttttt: Bool, ggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (ttttttttttttttt) { ggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next => [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
+      "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (ttttttttttttttt: Bool, ggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (ttttttttttttttt) { ggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next ~> [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
     ),
     "  ttttttttttttttt ? ggggggggggggggg : ((x: Int) =>\n    Effect.gen(function* () {\n      return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n    }));\n",
   );
@@ -4981,7 +4981,7 @@ Deno.test("a conditional whose alternate is an effectful arrow keeps the line up
 Deno.test("a conditional whose alternate is an effectful arrow puts ? and : on lines of their own when the line through the brace passes 80 columns (F55)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (tttttttttttttttttt: Bool, ggggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (tttttttttttttttttt) { ggggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next => [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
+      "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (tttttttttttttttttt: Bool, ggggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (tttttttttttttttttt) { ggggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next ~> [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
     ),
     "  tttttttttttttttttt\n    ? ggggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n      }));\n",
   );
@@ -5035,7 +5035,7 @@ Deno.test("a conditional whose consequent hugs an arrow with a block puts the qu
 Deno.test("a binding of a builtin call keeps yield* beside the equals sign and breaks before the dot when the call does not fit, like deno fmt (F40)", () => {
   assertStringIncludes(
     oneModule(
-      "type Tttt = int\nexport const one = (x: Tttt): Tttt => {\n  const v = makeRef(x)\n  getRef(v)\n}\n",
+      "type Tttt = int\nexport const one = (x: Tttt): Tttt ~> {\n  const v = makeRef(x)\n  getRef(v)\n}\n",
     ),
     "    const v: SynchronizedRef.SynchronizedRef<Tttt> = yield* SynchronizedRef\n      .make(x);\n",
   );
@@ -5044,7 +5044,7 @@ Deno.test("a binding of a builtin call keeps yield* beside the equals sign and b
 Deno.test("a binding of a race breaks before the dot when the line through the module name fits and the open parenthesis does not, like deno fmt (F40)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport const one = (aaaa: Int, bbbb: Int): Int => {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv = race(aaaa, bbbb)\n  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n}\n",
+      "type Int = int\nexport const one = (aaaa: Int, bbbb: Int): Int ~> {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv = race(aaaa, bbbb)\n  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n}\n",
     ),
     "    const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Int = yield* Effect\n      .race(\n        Effect.suspend(() => Effect.succeed(aaaa)),\n        Effect.suspend(() => Effect.succeed(bbbb)),\n      );\n",
   );
@@ -5062,7 +5062,7 @@ Deno.test("a constant whose None ends at column 80 before its semicolon breaks b
 Deno.test("a binding whose type fits through its open bracket and not through the equals sign breaks the type argument like deno fmt (F40)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport const one = (): Int => {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvv = makeRef(0)\n  getRef(vvvvvvvvvvvvvvvvvvvvvvvvvvvv)\n}\n",
+      "type Int = int\nexport const one = (): Int ~> {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvv = makeRef(0)\n  getRef(vvvvvvvvvvvvvvvvvvvvvvvvvvvv)\n}\n",
     ),
     "    const vvvvvvvvvvvvvvvvvvvvvvvvvvvv: SynchronizedRef.SynchronizedRef<\n      number\n    > = yield* SynchronizedRef.make(0);\n",
   );
@@ -5125,7 +5125,7 @@ Deno.test("a closure parameter that ends at column 80 before its comma breaks it
 Deno.test("a lifted parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F56)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice Ccccc { tick(n: Int): Int }\nconst pureF = (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int => 1\nconst run = (g: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt>) ~> Int with Ccccc.tick): Int with Ccccc.tick => 1\nexport const go = (): Int with Ccccc.tick => run(pureF)\n",
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice Ccccc { tick(n: Int): Int }\nconst pureF = (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int => 1\nconst run = (g: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt>) ~> Int with Ccccc.tick): Int with Ccccc.tick ~> 1\nexport const go = (): Int with Ccccc.tick ~> run(pureF)\n",
     ),
     "  run((\n    $t0: Option.Option<\n      Tttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    >,\n  ) => Effect.succeed(pureF($t0)));\n",
   );
@@ -5134,7 +5134,7 @@ Deno.test("a lifted parameter that ends at column 80 before its comma breaks its
 Deno.test("a layer method parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F59)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice S { one(x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int }\nconst live = layer(S, { one: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>) => 1 })\nexport const main = (): Int => provide(live, S.one(None))\n",
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice S { one(x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int }\nconst live = layer(S, { one: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>) => 1 })\nexport const main = (): Int ~> provide(live, S.one(None))\n",
     ),
     "    ($t0) => ({\n      one: (\n        $t1: Option.Option<\n          Tttttttttttttttttttttttttttttttttttttttttttttttttttt\n        >,\n      ) => $t0.one($t1),\n    }),\n",
   );
@@ -5143,7 +5143,7 @@ Deno.test("a layer method parameter that ends at column 80 before its comma brea
 Deno.test("an unfold state parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F59)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport error Boom = {}\ntype Tttttttttttttttttttttttttttttttttttttttt = int\nservice Clock { tick(n: Int): Int fails Boom }\ntype ParamPure = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>) => Int\nconst paramPure = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>): Int => 1\nconst paramEff = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>): Int fails Boom with Clock.tick => Clock.tick(1)\nexport const runUnfold = (): Stream<Int, Boom, Clock.tick> =>\n  unfold(paramEff, (s) => {\n    const x = s(None)\n    if (x === 6) {\n      None\n    } else {\n      const p: [Int, ParamPure] = [x, paramPure]\n      Some(p)\n    }\n  })\n",
+      "type Int = int\nexport error Boom = {}\ntype Tttttttttttttttttttttttttttttttttttttttt = int\nservice Clock { tick(n: Int): Int fails Boom }\ntype ParamPure = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>) => Int\nconst paramPure = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>): Int => 1\nconst paramEff = (n: Option<Tttttttttttttttttttttttttttttttttttttttt>): Int fails Boom with Clock.tick ~> Clock.tick(1)\nexport const runUnfold = (): Stream<Int, Boom, Clock.tick> =>\n  unfold(paramEff, (s) ~> {\n    const x = s(None)\n    if (x === 6) {\n      None\n    } else {\n      const p: [Int, ParamPure] = [x, paramPure]\n      Some(p)\n    }\n  })\n",
     ),
     "                  (\n                    $t3: Option.Option<\n                      Tttttttttttttttttttttttttttttttttttttttt\n                    >,\n                  ) => Effect.succeed($t2[1]($t3)),\n",
   );
@@ -5151,7 +5151,7 @@ Deno.test("an unfold state parameter that ends at column 80 before its comma bre
 
 /** A function that binds a decoded array of a record type with the name `name`. */
 const decodedBinding = (name: string): string =>
-  `type Int = int\nexport type ${name} = { k: Int }\nconst take = (xs: ${name}[]): Int => 1\nexport const go = (input: unknown): Int => {\n  const v: ${name}[] = schemaDecode(input)\n  take(v)\n}\n`;
+  `type Int = int\nexport type ${name} = { k: Int }\nconst take = (xs: ${name}[]): Int => 1\nexport const go = (input: unknown): Int ~> {\n  const v: ${name}[] = schemaDecode(input)\n  take(v)\n}\n`;
 
 Deno.test("a binding of a schema decode keeps yield* beside the equals sign and breaks the arguments when the line through the open parenthesis fits, like deno fmt (F40)", () => {
   assertStringIncludes(
@@ -5206,7 +5206,7 @@ Deno.test("a call of two arguments keeps an arrow with a block body on the line 
 Deno.test("an effectful map of two arguments puts each argument on a line of its own when its arrow does not fit like deno fmt (F39)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const run = (xsssssssssssssssssssssssssssssssssssssssssss: Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int[] with Probe.next =>\n  map(xsssssssssssssssssssssssssssssssssssssssssss, (x) => Probe.next(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n",
+      "type Int = int\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const run = (xsssssssssssssssssssssssssssssssssssssssssss: Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int[] with Probe.next ~>\n  map(xsssssssssssssssssssssssssssssssssssssssssss, (x) ~> Probe.next(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n",
     ),
     "  Effect.forEach(\n    xsssssssssssssssssssssssssssssssssssssssssss,\n    (x: Int) =>\n      Probe.use(($s) =>\n        $s.next($int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n      ),\n  );\n",
   );
@@ -5251,7 +5251,7 @@ Deno.test("a conditional keeps a call alternate on one line when the arrow of th
 Deno.test("a conditional puts ? and : on lines of their own when the arrow body of a call alternate fits below the arrow with no text after it like deno fmt (F65)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (ttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbb) }\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
     "    return ttttt\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbb))\n      ));\n",
   );
@@ -5260,7 +5260,7 @@ Deno.test("a conditional puts ? and : on lines of their own when the arrow body 
 Deno.test("a conditional that keeps the head of an arrow alternate on its line breaks the first bracket of the arrow body like deno fmt (F50)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
     "    return ttttttttttttttt ? [] : (yield* g((x: Int) =>\n      Effect.succeed(\n        $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n      )\n    ));\n",
   );
@@ -5278,7 +5278,7 @@ Deno.test("a conditional with an arrow alternate stays on one line when it fits 
 Deno.test("a conditional keeps the head of an arrow alternate on its line two columns past the page for each arrow body below its arrow like deno fmt (F66)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (tttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (tttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
     "    return tttttttttttttttttttttttttt ? [] : (yield* g((x: Int) =>\n      Effect.succeed(\n        $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n      )\n    ));\n",
   );
@@ -5287,7 +5287,7 @@ Deno.test("a conditional keeps the head of an arrow alternate on its line two co
 Deno.test("a conditional measures the parenthesis of a call alternate in the head of its arrow like deno fmt (F66)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
     "    return ttttttttttttttttttttttttttt\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed(\n          $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n        )\n      ));\n",
   );
@@ -5305,7 +5305,7 @@ Deno.test("a conditional that is the body of an arrow measures the head of an ar
 Deno.test("a conditional inside arrow bodies measures the head of a call alternate without an arrow on the page like deno fmt (F66)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) ~> Option<Int>) ~> Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int =>\n  h((y: Int): Option<Int> => if (ttttttttttttttttttttttttttttttttttttttt) { None } else { Some(y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) ~> Option<Int>) ~> Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int ~>\n  h((y: Int): Option<Int> => if (ttttttttttttttttttttttttttttttttttttttt) { None } else { Some(y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n",
     ),
     "    Effect.succeed(\n      ttttttttttttttttttttttttttttttttttttttt\n        ? Option.none()\n        : Option.some<Int>(\n          $int(\n            y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n    )\n",
   );
@@ -5314,7 +5314,7 @@ Deno.test("a conditional inside arrow bodies measures the head of a call alterna
 Deno.test("a conditional inside the arrow body of an arrow body keeps the head of an arrow alternate on its line like deno fmt (F66)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\ntype F = (a: Int) ~> Int\nexport const one = (tttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) ~> F) ~> Int, ggg: F, aaaaaaaaaaaaaaa: Int, bbbbbbbbbb: Int): Int =>\n  h((y: Int): F => if (tttttttttttttttttttttttttttttttttttt) { ggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbb + y })\n",
+      "type Int = int\ntype Bool = boolean\ntype F = (a: Int) ~> Int\nexport const one = (tttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) ~> F) ~> Int, ggg: F, aaaaaaaaaaaaaaa: Int, bbbbbbbbbb: Int): Int ~>\n  h((y: Int): F => if (tttttttttttttttttttttttttttttttttttt) { ggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbb + y })\n",
     ),
     "      tttttttttttttttttttttttttttttttttttt ? ggg : (($t0: Int) =>\n        Effect.succeed(\n          ((x: Int) => $int($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbb) + y))(\n            $t0,\n          ),\n        )),\n",
   );

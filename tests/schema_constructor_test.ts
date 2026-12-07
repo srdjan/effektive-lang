@@ -18,8 +18,8 @@ service Write { print(value: Int): Text }
 const text: Schema<Text> = schema()
 const integer: Schema<Int> = schema()
 const field: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(text, integer,
-  (value: Text): Option<Int> with Read.parse => Some(Read.parse(value)),
-  (value: Int): Option<Text> with Write.print => Some(Write.print(value)))
+  (value: Text): Option<Int> with Read.parse ~> Some(Read.parse(value)),
+  (value: Int): Option<Text> with Write.print ~> Some(Write.print(value)))
 const record: Schema<D, E, Read.parse, Write.print> = schemaStruct({ score: field })
 `;
 
@@ -28,7 +28,7 @@ const checked = (source: string) => checkModule(source, "main.eff");
 Deno.test("type-side Schema construction requires D and only SchemaIssue", () => {
   const project = checked(
     prefix + `
-const make = (input: D): D fails SchemaIssue => schemaMake(record, input)
+const make = (input: D): D fails SchemaIssue ~> schemaMake(record, input)
 const shadow = (): Int => { const schemaMake = (): Int => 4; schemaMake() }
 `,
   );
@@ -40,7 +40,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
     "the body can fail with SchemaIssue, which the `fails` clause does not list";
   const cases: readonly Case[] = [
     [
-      'const bad = (): D fails SchemaIssue => schemaMake(record, { score: "4" })',
+      'const bad = (): D fails SchemaIssue ~> schemaMake(record, { score: "4" })',
       [
         "type-mismatch/003",
         "the field `score` has type string, but Int is expected",
@@ -48,11 +48,11 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
       ],
     ],
     [
-      "const bad = (): D fails SchemaIssue => schemaMake(record, {})",
+      "const bad = (): D fails SchemaIssue ~> schemaMake(record, {})",
       ["type-mismatch/005", "the record is missing the field `score`", "{}"],
     ],
     [
-      "const bad = (): D fails SchemaError => schemaMake(record, { score: 4 })",
+      "const bad = (): D fails SchemaError ~> schemaMake(record, { score: 4 })",
       [
         "failure-contract/001",
         missingIssue,
@@ -60,7 +60,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
       ],
     ],
     [
-      "export const bad = (): D fails SchemaError => schemaMake(record, { score: 4 })",
+      "export const bad = (): D fails SchemaError ~> schemaMake(record, { score: 4 })",
       [
         "failure-contract/001",
         missingIssue,
@@ -68,7 +68,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
       ],
     ],
     [
-      "const bad = (input: unknown): D fails SchemaIssue => schemaMake(record, input)",
+      "const bad = (input: unknown): D fails SchemaIssue ~> schemaMake(record, input)",
       [
         "type-mismatch/003",
         "the schema make input has type unknown, but D is expected",
@@ -76,7 +76,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
       ],
     ],
     [
-      "const bad = (): Int fails SchemaIssue => schemaMake(schemaOptionalKey(integer), 4)",
+      "const bad = (): Int fails SchemaIssue ~> schemaMake(schemaOptionalKey(integer), 4)",
       [
         "type-mismatch/010",
         "`schemaMake` needs a Schema value",
@@ -84,7 +84,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
       ],
     ],
     [
-      "const bad = (): Int fails SchemaIssue => schemaMake(schemaDefaultKey(integer, (): Int => 4), 4)",
+      "const bad = (): Int fails SchemaIssue ~> schemaMake(schemaDefaultKey(integer, (): Int => 4), 4)",
       [
         "type-mismatch/010",
         "`schemaMake` needs a Schema value",
@@ -100,7 +100,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
       ],
     ],
     [
-      "const bad = (): D fails SchemaIssue => schemaMake(record)",
+      "const bad = (): D fails SchemaIssue ~> schemaMake(record)",
       [
         "type-mismatch/004",
         "`schemaMake` takes 2 arguments, but 1 is given",
@@ -117,7 +117,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
 
 Deno.test("independent validation recomputes constructor input and failure channels", () => {
   const source = prefix +
-    "const make = (input: D): D fails SchemaIssue => schemaMake(record, input)";
+    "const make = (input: D): D fails SchemaIssue ~> schemaMake(record, input)";
   const project = checked(source);
   assertEquals(project.diagnostics, []);
   const result = [...lowerProject(project).values()][0];

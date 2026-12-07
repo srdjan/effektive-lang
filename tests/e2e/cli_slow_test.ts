@@ -24,25 +24,22 @@ Deno.test("cli check reports a repeated field in a host interface type", async (
   assertReceipt(receipt);
 });
 
-Deno.test("cli build writes the same TypeScript for a module with ~> and the same module with =>", async () => {
+Deno.test("cli check compares each arrow with the inferred mode", async () => {
   const receipt = await runScenario(
-    { surface: "cli", name: "effect-arrow-same-output" },
+    { surface: "cli", name: "arrow-mode-diagnostics" },
     async (project) => {
-      const tilde = await project.cli(["build", "tilde", "--tsc"]);
-      assertEquals(tilde.exit, 0, tilde.stdout + tilde.stderr);
-      assertEquals(tilde.stderr, "1 module, 0 diagnostics, wrote 2 files\n");
-      const arrow = await project.cli(["build", "arrow", "--tsc"]);
-      assertEquals(arrow.exit, 0, arrow.stdout + arrow.stderr);
-      assertEquals(arrow.stderr, "1 module, 0 diagnostics, wrote 2 files\n");
-      const generated = Deno.readTextFileSync(`${project.root}/tilde/m.ts`);
-      assert(
-        generated.includes("export const lookup"),
-        generated,
-      );
+      const step = await project.cli(["check", "."]);
+      assertEquals(step.exit, 1);
       assertEquals(
-        generated,
-        Deno.readTextFileSync(`${project.root}/arrow/m.ts`),
+        step.stdout,
+        "m.eff:6:66: error execution-mode/006: the function runs effects, so its arrow must be `~>`\n" +
+          "m.eff:6:69: note: can fail with `Missing` here\n" +
+          "m.eff:6:69: note: requires `Store.find` here\n" +
+          "m.eff:7:35: error execution-mode/007: the function runs no effect, so its arrow must be `=>`\n" +
+          "m.eff:8:29: error execution-mode/006: the function runs effects, so its arrow must be `~>`\n" +
+          "m.eff:8:32: note: runs an effect here\n",
       );
+      assertEquals(step.stderr, "1 module, 3 diagnostics\n");
     },
   );
   assertReceipt(receipt);
@@ -106,7 +103,7 @@ Deno.test("cli check --fix writes the missing contract and a second check accept
       assertEquals(fix.exit, 0);
       assert(
         Deno.readTextFileSync(`${project.root}/a.eff`).split("\n").includes(
-          "export const load = (id: Id): Id with Store => Store.find(id)",
+          "export const load = (id: Id): Id with Store ~> Store.find(id)",
         ),
       );
       const again = await project.cli(["check", "."]);
@@ -233,7 +230,7 @@ Deno.test("cli check --fix repairs a missing written clause even when an archite
       assertEquals(fix.exit, 1);
       assert(
         Deno.readTextFileSync(`${project.root}/m.eff`).split("\n").includes(
-          "export const f = (): Int with S => S.op()",
+          "export const f = (): Int with S ~> S.op()",
         ),
         Deno.readTextFileSync(`${project.root}/m.eff`),
       );
@@ -292,7 +289,7 @@ Deno.test("cli check --fix and build --tsc support reserved Scope in with and Ef
       assertEquals(fix.exit, 0, fix.stdout + fix.stderr);
       assert(
         Deno.readTextFileSync(`${project.root}/m.eff`).includes(
-          "export const missingScope = (): void fails never with Scope | Audit => {",
+          "export const missingScope = (): void fails never with Scope | Audit ~> {",
         ),
         Deno.readTextFileSync(`${project.root}/m.eff`),
       );
@@ -321,8 +318,8 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
         "m.eff",
         'imports A from "./ports.eff"\n' +
           'import { Int } from "./ports.eff"\n' +
-          "export const jobA = (n: Int): void => { forkScoped(A.writeA(n)) }\n" +
-          "export const jobB = (n: Int): void => { forkScoped(A.writeA(n)) }\n",
+          "export const jobA = (n: Int): void ~> { forkScoped(A.writeA(n)) }\n" +
+          "export const jobB = (n: Int): void ~> { forkScoped(A.writeA(n)) }\n",
       );
       const shared = await project.cli(["check", ".", "--matrix"]);
       assertEquals(shared.exit, 0, shared.stdout + shared.stderr);

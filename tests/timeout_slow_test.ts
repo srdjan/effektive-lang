@@ -10,8 +10,8 @@ export service Files {
   open(): { wait: () ~> Int, close: () ~> void }
   mark(): Int
 }
-export const fast = (): Int fails TimeoutError => timeout(7, 1s)
-export const slow = (): Int with Files.open | Files.mark =>
+export const fast = (): Int fails TimeoutError ~> timeout(7, 1s)
+export const slow = (): Int with Files.open | Files.mark ~>
   try {
     timeout(
       using (file = Files.open()) { file.wait() } finally { file.close() },
@@ -20,11 +20,11 @@ export const slow = (): Int with Files.open | Files.mark =>
   } catch {
     TimeoutError(e) => Files.mark()
   }
-export const limit = (ms: Int): Int fails TimeoutError => timeout(1, ms * 1ms)
-export const hang = (): Int fails TimeoutError =>
+export const limit = (ms: Int): Int fails TimeoutError ~> timeout(1, ms * 1ms)
+export const hang = (): Int fails TimeoutError ~>
   timeout({ sleep(5s)
  1 }, 10ms)
-export const nap = (ms: Int): void => sleep(ms * 1ms)
+export const nap = (ms: Int): void ~> sleep(ms * 1ms)
 `;
 
 Deno.test("timeout returns the job value, raises TimeoutError, and finalizes before the handler", async () => {

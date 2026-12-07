@@ -55,11 +55,11 @@ imports Pool from "./ports.eff"
 imports Reader from "./ports.eff"
 imports Repo from "./ports.eff"
 import { Int } from "./ports.eff"
-export const saveWithPool = (n: Int): Int => Pool.query(n)
+export const saveWithPool = (n: Int): Int ~> Pool.query(n)
 export const RepoLive: Layer<Repo, never, Pool | Reader> =
   layer(Repo, {
-    save: n => saveWithPool(n),
-    peek: () => Reader.read(),
+    save: n ~> saveWithPool(n),
+    peek: () ~> Reader.read(),
   })
 `,
   });
@@ -91,7 +91,7 @@ export service BothPool {
     "m.eff": `${baseHeader}
 export const BadScope: Layer<IdemTarget> =
   layer(IdemTarget, {
-    save: n => {
+    save: n ~> {
       forkScoped(log("ping"))
       n
     },
@@ -116,7 +116,7 @@ export const BadScope: Layer<IdemTarget> =
     "m.eff": `${baseHeader}
 export const BadSelf: Layer<IdemTarget> =
   layer(IdemTarget, {
-    save: n => IdemTarget.save(n),
+    save: n ~> IdemTarget.save(n),
   })
 `,
   });
@@ -138,7 +138,7 @@ export const BadSelf: Layer<IdemTarget> =
     "m.eff": `${baseHeader}
 export const BadIdem: Layer<IdemTarget, never, Unannotated> =
   layer(IdemTarget, {
-    save: n => Unannotated.mutate(n),
+    save: n ~> Unannotated.mutate(n),
   })
 `,
   });
@@ -160,7 +160,7 @@ export const BadIdem: Layer<IdemTarget, never, Unannotated> =
     "m.eff": `${baseHeader}
 export const BadRead: Layer<ReadTarget, never, BothPool> =
   layer(ReadTarget, {
-    get: () => BothPool.write(1),
+    get: () ~> BothPool.write(1),
   })
 `,
   });
@@ -189,7 +189,7 @@ export service Repo { idempotent save(n: Int): Int }
 imports Pool from "./ports.eff"
 imports Repo from "./ports.eff"
 import { Int } from "./ports.eff"
-export const saveFn = (n: Int): Int => Pool.query(n)
+export const saveFn = (n: Int): Int ~> Pool.query(n)
 export const RepoByRef: Layer<Repo, never, Pool> =
   layer(Repo, { save: saveFn })
 `,
@@ -215,7 +215,7 @@ export service Repo {
 export const PoolLive: Layer<Pool> = layer(Pool, { query: n => n + 1 })
 export const RepoFromPool: Layer<Repo, never, Pool | Metrics> =
   layer(Repo, {
-    save: n => {
+    save: n ~> {
       Metrics.inc()
       try { Pool.query(n) } catch { PoolDown(_e) => fail(RepoDown({ code: 500 })) }
     },
@@ -224,7 +224,7 @@ export const PartiallyWired: Layer<Repo, never, Metrics> =
   provide(PoolLive, RepoFromPool)
 export const PipedWired: Layer<Repo, never, Metrics> =
   PoolLive |> provide(RepoFromPool)
-export const runWithMetrics = (): Int fails RepoDown with Metrics =>
+export const runWithMetrics = (): Int fails RepoDown with Metrics ~>
   provide(PartiallyWired, Repo.save(41))
 `,
   });
@@ -247,7 +247,7 @@ export service Repo {
 }
 export const PoolLive: Layer<Pool> = layer(Pool, { query: n => n })
 export const RepoFromPool: Layer<Repo, never, Pool> =
-  layer(Repo, { save: n => Pool.query(n) })
+  layer(Repo, { save: n ~> Pool.query(n) })
 export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
 `,
   };
@@ -458,24 +458,24 @@ export service DbPool {
 export service AuditPort {
   ping(): void
 }
-export const disallowedCall = (): void with AuditPort => AuditPort.ping()
+export const disallowedCall = (): void with AuditPort ~> AuditPort.ping()
 `,
     "domain.eff": `
 import { Int, E, AllowedPort } from "./ports.eff"
-export const failPure = (): Int => fail(E({ msg: "bad" }))
-export const usePure = (): Int => AllowedPort.get()
+export const failPure = (): Int ~> fail(E({ msg: "bad" }))
+export const usePure = (): Int ~> AllowedPort.get()
 export const badConst: Layer<AllowedPort> = layer(AllowedPort, { get: () => 1 })
 `,
     "domain2.eff": `
 imports AllowedPort from "./ports.eff"
 export const leakLayer = (): Layer<AllowedPort> =>
-  layer(AllowedPort, { get: () => AllowedPort.get() })
+  layer(AllowedPort, { get: () ~> AllowedPort.get() })
 `,
     "usecase.eff": `
 imports DbPool from "./ports.eff"
 imports AuditPort from "./ports.eff"
 import { Int } from "./ports.eff"
-export const runUseCase = (): Int => {
+export const runUseCase = (): Int ~> {
   forkScoped(AuditPort.ping())
   DbPool.acquire()
 }
@@ -527,8 +527,8 @@ export const okSched: RetrySchedule<Boom> = retrySchedule((_e, _n) => None)
 const helperFn: (x: Int) => Int = x => x + 1
 export const okFnConst: (x: Int) => Int = helperFn
 export const badEffect: Effect<Int, Boom> = defer(fail(Boom({ msg: "x" })))
-export const badStream: Stream<Int, Boom> = unfold(0, n => if (n < 1) { Some([n, n + 1]) } else { fail(Boom({ msg: "s" })) })
-export const badSink: Sink<Int, void, Int> = sinkForEach(_x => { log("sink") })
+export const badStream: Stream<Int, Boom> = unfold(0, n ~> if (n < 1) { Some([n, n + 1]) } else { fail(Boom({ msg: "s" })) })
+export const badSink: Sink<Int, void, Int> = sinkForEach(_x ~> { log("sink") })
 export const badPureReturningEffect = (): Effect<Int, Boom> => defer(fail(Boom({ msg: "x" })))
 export const badPureReturningFallibleClosure = (): (() ~> Int fails Boom) ~> () ~> fail(Boom({ msg: "c" }))
 export const pureFnTuple = (x: Int): [Effect<Int, Boom>] => [defer(fail(Boom({ msg: "t" })))]
@@ -591,7 +591,7 @@ export service B {
 imports A from "./ports.eff"
 imports B from "./ports.eff"
 export const leaked: Layer<B, never, A> =
-  layer(B, { put: x => A.get() + x })
+  layer(B, { put: x ~> A.get() + x })
 `,
   });
   assert(
@@ -648,7 +648,7 @@ export service S { readonly ping(): Int }
     "other/use.eff": `
 imports S from "../sub/ports.eff"
 import { Int } from "../sub/ports.eff"
-export const ok = (): Int => S.ping()
+export const ok = (): Int ~> S.ping()
 `,
   });
   assertEquals(subCheck.diagnostics, []);
@@ -671,7 +671,7 @@ export const ok = (): Int => S.ping()
     set: {
       "effektive.json": "{}\n",
       "m.eff":
-        `export type Num = number\nexport const f = (): Num => { log("hi"); 1 }\n`,
+        `export type Num = number\nexport const f = (): Num ~> { log("hi"); 1 }\n`,
     },
   });
   assert(r1.ok);
@@ -702,8 +702,8 @@ export service B {
   readonly view(): Int
 }
 export const pureFn = (x: Int): Int => x + 1
-export const fnA = (): Int with A.go => A.go()
-export const fnB = (): Int with B.view => B.view()
+export const fnA = (): Int with A.go ~> A.go()
+export const fnB = (): Int with B.view ~> B.view()
 `,
   });
   const m1 = uncoupled.architectureMatrix();
@@ -724,8 +724,8 @@ export service S2 {
 export service S3 {
   write3(): Int
 }
-export const frA = (): Int with S1 | S2 => S1.write1() + S2.write2()
-export const frB = (): Int with S1 | S3 => S1.write1() + S3.write3()
+export const frA = (): Int with S1 | S2 ~> S1.write1() + S2.write2()
+export const frB = (): Int with S1 | S3 ~> S1.write1() + S3.write3()
 `,
   });
   const m2 = coupled.architectureMatrix();
@@ -750,8 +750,8 @@ export service S1 {
 export service S2 {
   step2(): Int
 }
-export const base = (): Int with S1 => S1.step1()
-export const top = (): Int with S1 | S2 => S1.step1() + S2.step2()
+export const base = (): Int with S1 ~> S1.step1()
+export const top = (): Int with S1 | S2 ~> S1.step1() + S2.step2()
 `,
   });
   const m3 = decoupled.architectureMatrix();
@@ -775,9 +775,9 @@ export service Config {
   idempotent touch(): Int
   mutate(): Int
 }
-export const f1 = (): Int with Config.read => Config.read()
-export const f2 = (): Int with Config.read | Config.touch => Config.read() + Config.touch()
-export const f3 = (): Int with Config.read | Config.touch | Config.mutate =>
+export const f1 = (): Int with Config.read ~> Config.read()
+export const f2 = (): Int with Config.read | Config.touch ~> Config.read() + Config.touch()
+export const f3 = (): Int with Config.read | Config.touch | Config.mutate ~>
   Config.read() + Config.touch() + Config.mutate()
 `,
   });
@@ -801,8 +801,8 @@ export const f3 = (): Int with Config.read | Config.touch | Config.mutate =>
     "m.eff": `
 export type Int = int
 export service Config { readonly read(): Int }
-export const f1 = (): Int with Config => Config.read()
-export const f2 = (): Int with Config => Config.read()
+export const f1 = (): Int with Config ~> Config.read()
+export const f2 = (): Int with Config ~> Config.read()
 `,
   });
   assertEquals(
@@ -818,10 +818,10 @@ export type Int = int
 export service Config { readonly read(): Int; write(): Int }
 export service A { a(): Int }
 export service B { b(): Int }
-export const readerA = (): Int with Config.read | A.a => Config.read() + A.a()
-export const writerB = (): Int with Config.write | B.b => Config.write() + B.b()
-export const writeFirst = (): Int with Config.write | A.a => Config.write() + A.a()
-export const zreadSecond = (): Int with Config.read | B.b => Config.read() + B.b()
+export const readerA = (): Int with Config.read | A.a ~> Config.read() + A.a()
+export const writerB = (): Int with Config.write | B.b ~> Config.write() + B.b()
+export const writeFirst = (): Int with Config.write | A.a ~> Config.write() + A.a()
+export const zreadSecond = (): Int with Config.read | B.b ~> Config.read() + B.b()
 `,
   });
   assertEquals(
@@ -841,7 +841,7 @@ export const zreadSecond = (): Int with Config.read | B.b => Config.read() + B.b
     "m.eff": `
 export type Num = number
 export service S { idempotent op(): Num }
-export const ok = (): Num with S.op => S.op()
+export const ok = (): Num with S.op ~> S.op()
 `,
   }));
   assertEquals(await main(["check", "/proj", "--matrix"], io.io), 0);
@@ -865,8 +865,8 @@ export const ok = (): Num with S.op => S.op()
 export type Int = int
 export service S1 { w1(): Int }
 export service S2 { w2(): Int }
-export const f1 = (): Int with S1 | S2 => S1.w1() + S2.w2()
-export const f2 = (): Int with S1 | S2 => S1.w1() + S2.w2()
+export const f1 = (): Int with S1 | S2 ~> S1.w1() + S2.w2()
+export const f2 = (): Int with S1 | S2 ~> S1.w1() + S2.w2()
 `,
   }).architectureMatrix();
   assertEquals(equalMutable.classification, "coupled");
@@ -883,8 +883,8 @@ export type Int = int
 export service A { readonly r(): Int; w(): Int }
 export service B { readonly r(): Int; w(): Int }
 export service C { w(): Int }
-export const left = (): Int with A.r | B.w => A.r() + B.w()
-export const right = (): Int with A.w | B.r | C.w => A.w() + B.r() + C.w()
+export const left = (): Int with A.r | B.w ~> A.r() + B.w()
+export const right = (): Int with A.w | B.r | C.w ~> A.w() + B.r() + C.w()
 `,
   }).architectureMatrix();
   assertEquals(opposingRW.classification, "coupled");
@@ -899,8 +899,8 @@ export const right = (): Int with A.w | B.r | C.w => A.w() + B.r() + C.w()
     "m.eff": `
 export type Int = int
 export service S { w(): Int }
-export const inner = (): Int with S => S.w()
-export const outer = (): Int with S => inner()
+export const inner = (): Int with S ~> S.w()
+export const outer = (): Int with S ~> inner()
 `,
   }).architectureMatrix();
   assertEquals(delegated.classification, "decoupled");
@@ -915,9 +915,9 @@ Deno.test("DD0 regressions: layer/retry/lower guards and remaining forged valida
 export type Int = int
 export service S { idempotent get(): Int }
 export service Db { write(): void }
-export const testAfterLayer = (): void => {
+export const testAfterLayer = (): void ~> {
   const _l: Layer<S> = layer(S, { get: () => 1 })
-  const _rec: { get: () ~> Int } = { get: () => { Db.write(); 1 } }
+  const _rec: { get: () ~> Int } = { get: () ~> { Db.write(); 1 } }
   log("ok")
 }
 `,
@@ -974,10 +974,10 @@ export type Int = int
 export type Bool = boolean
 export error E = {}
 export service S { readonly read(): Int fails E; unsafe(e: E): Bool }
-export const w = (): Int fails E with S.read | S.unsafe =>
-  retry(S.read(), { while: e => S.unsafe(e) })
-export const u = (): Int fails E with S.read | Scope =>
-  retry(S.read(), { until: _e => { forkScoped(1); true } })
+export const w = (): Int fails E with S.read | S.unsafe ~>
+  retry(S.read(), { while: e ~> S.unsafe(e) })
+export const u = (): Int fails E with S.read | Scope ~>
+  retry(S.read(), { until: _e ~> { forkScoped(1); true } })
 `,
   });
   const retryCodes = retryPredicates.diagnostics.filter((d) =>
@@ -990,7 +990,7 @@ export const u = (): Int fails E with S.read | Scope =>
     "effektive.json": "{}\n",
     "m.eff": `
 export type AnyInt = int where n => n >= n
-export const f = (): AnyInt => uninterruptible(1)
+export const f = (): AnyInt ~> uninterruptible(1)
 `,
   });
   assertEquals(proofsPreserved.diagnostics, []);
@@ -1003,12 +1003,12 @@ export type Int = int
 export type Bool = boolean
 export error E = {}
 export service S { readonly next(): Int fails E }
-export const retryWhile = (): Int fails E with S.next =>
+export const retryWhile = (): Int fails E with S.next ~>
   retry(S.next(), { while: (_e: E) => true })
 export const matchOpt = (o: Option<Int>): Int =>
   match o { Some(x) => x, None => 0 }
 export const sortFn = (xs: Int[]): Int[] => sort(xs)
-export const allFn = (xs: Effect<Int>[]): Int[] => all(xs)
+export const allFn = (xs: Effect<Int>[]): Int[] ~> all(xs)
 `,
   });
   const baseIr = rev.lowered("m");
@@ -1094,7 +1094,7 @@ const WRITTEN_CONTRACTS = JSON.stringify({
 
 const FAILING_EXPORT = `export type Int = int
 export error Bad = { reason: string }
-export const f = (n: Int): Int =>`;
+export const f = (n: Int): Int ~>`;
 
 const POOL_PORTS = `export type Int = int
 export service Pool {
@@ -1137,7 +1137,7 @@ Deno.test("writtenContracts accepts an export that writes its fails clause", () 
   const revision = check({
     "effektive.json": WRITTEN_CONTRACTS,
     "core.eff": `${
-      FAILING_EXPORT.replace("Int =>", "Int fails Bad =>")
+      FAILING_EXPORT.replace("Int ~>", "Int fails Bad ~>")
     } if (n < 0) { fail(Bad({ reason: "n" })) } else { n }\n`,
   });
   assertEquals(revision.diagnostics, []);
@@ -1149,7 +1149,7 @@ Deno.test("writtenContracts keeps a written fails clause as the checked bound", 
     "core.eff": `export type Int = int
 export error Bad = { reason: string }
 export error Worse = { reason: string }
-export const f = (n: Int): Int fails Bad => if (n < 0) { fail(Bad({ reason: "n" })) } else { fail(Worse({ reason: "n" })) }
+export const f = (n: Int): Int fails Bad ~> if (n < 0) { fail(Bad({ reason: "n" })) } else { fail(Worse({ reason: "n" })) }
 `,
   });
   assertEquals(revision.diagnostics, [{
@@ -1172,7 +1172,7 @@ Deno.test("writtenContracts requires a written with clause in a module with serv
     "ports.eff": POOL_PORTS,
     "core.eff": `imports Pool from "./ports.eff"
 import { Int } from "./ports.eff"
-export const f = (n: Int): Int fails never => Pool.query(n)
+export const f = (n: Int): Int fails never ~> Pool.query(n)
 `,
   });
   assertEquals(revision.diagnostics, [{

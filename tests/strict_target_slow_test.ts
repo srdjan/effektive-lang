@@ -37,8 +37,8 @@ const lit_a: Schema<A> = schema()
 const lit_b: Schema<B> = schema()
 export const t: Schema<T> = schemaRecursive((self: Schema<T>): Schema<T> =>
   schemaUnion([schemaStruct({ tag: lit_a, next: self }), schemaStruct({ tag: lit_b })]))
-export const parse = (x: T): T fails SchemaError => schemaDecode(t, x)
-export const make = (x: T): T fails SchemaIssue => schemaMake(t, x)
+export const parse = (x: T): T fails SchemaError ~> schemaDecode(t, x)
+export const make = (x: T): T fails SchemaIssue ~> schemaMake(t, x)
 `,
     },
     entries: ["main.eff"],
@@ -61,7 +61,7 @@ if (!Exit.isFailure(await Effect.runPromiseExit(parse(missing as T)))) throw new
       "runStream with an inline takeSink compiles and takes the first two elements",
     files: {
       "main.eff": `type Int = int
-export const firstTwo = (s: Stream<Int>): Int[] => runStream(s, takeSink(2))
+export const firstTwo = (s: Stream<Int>): Int[] ~> runStream(s, takeSink(2))
 `,
     },
     entries: ["main.eff"],
@@ -79,7 +79,7 @@ console.log(JSON.stringify(taken));
       "runStream with an inline sinkForEach callback of inferred input compiles and drains the stream",
     files: {
       "main.eff": `type Int = int
-export const drain = (s: Stream<Int>): void => runStream(s, sinkForEach((item) => {}))
+export const drain = (s: Stream<Int>): void ~> runStream(s, sinkForEach((item) => {}))
 `,
     },
     entries: ["main.eff"],

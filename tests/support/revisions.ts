@@ -218,7 +218,7 @@ function proofModule(count: number): string {
   const proofs = Array.from(
     { length: count },
     (_, i) =>
-      `const f${i} = (n: Int): Positive fails Invalid => {\n  if (${PROOF_PREDICATE}) {} else { fail(Invalid({})) }\n  Positive(n)\n}\n`,
+      `const f${i} = (n: Int): Positive fails Invalid ~> {\n  if (${PROOF_PREDICATE}) {} else { fail(Invalid({})) }\n  Positive(n)\n}\n`,
   );
   return head + proofs.join("");
 }

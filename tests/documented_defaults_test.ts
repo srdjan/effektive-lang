@@ -56,16 +56,16 @@ export service Note {
   logIt(): void
 }
 
-export const voidBranch = (flag: Bool): void with Note.logIt => {
+export const voidBranch = (flag: Bool): void with Note.logIt ~> {
   if (flag) { Note.logIt() }
 }
 
-export const guardNarrow = (x: Int): Pos fails Bad => {
+export const guardNarrow = (x: Int): Pos fails Bad ~> {
   if (x <= 0) { fail(Bad({})) }
   Pos(x)
 }
 
-export const voidReturnFromGuard = (x: Int): void fails Bad =>
+export const voidReturnFromGuard = (x: Int): void fails Bad ~>
   if (x <= 0) { fail(Bad({})) }
 `,
   });
@@ -76,7 +76,7 @@ export const voidReturnFromGuard = (x: Int): void fails Bad =>
 export type Int = int
 export type Pos = int where n => n > 0
 export error Bad = {}
-export const bad = (x: Int): Pos fails Bad => {
+export const bad = (x: Int): Pos fails Bad ~> {
   if (x < 0) { fail(Bad({})) }
   Pos(x)
 }
@@ -107,7 +107,7 @@ const bad = (flag: Bool) => if (flag) { 42 }
 export type Int = int
 export type Bool = boolean
 export error Bad = {}
-export const bad = (flag: Bool): Int fails Bad => if (flag) { fail(Bad({})) }
+export const bad = (flag: Bool): Int fails Bad ~> if (flag) { fail(Bad({})) }
 `,
   });
   assertEquals(
@@ -122,7 +122,7 @@ export const bad = (flag: Bool): Int fails Bad => if (flag) { fail(Bad({})) }
 export type Pos = int where n => n > 0
 export type Bool = boolean
 export error Bad = {}
-export const bad = (flag: Bool): Pos fails Bad => if (flag) { fail(Bad({})) }
+export const bad = (flag: Bool): Pos fails Bad ~> if (flag) { fail(Bad({})) }
 `,
   });
   assertEquals(
@@ -143,16 +143,16 @@ export type User = { name: Text, age: Pos }
 export sealed type Secret = { token: Text }
 export const secretSchema: Schema<Secret> = schema()
 
-export const parseUser = (raw: unknown): User fails SchemaError => schemaDecode(raw)
-export const encodeUser = (u: User): User fails SchemaError => schemaEncode(u)
-export const encodePos = (p: Pos): Pos fails SchemaError => schemaEncode(p)
-export const decodeSecret = (raw: unknown): Secret fails SchemaError => schemaDecode(raw)
-export const encodeSecret = (s: Secret): Secret fails SchemaError => schemaEncode(s)
+export const parseUser = (raw: unknown): User fails SchemaError ~> schemaDecode(raw)
+export const encodeUser = (u: User): User fails SchemaError ~> schemaEncode(u)
+export const encodePos = (p: Pos): Pos fails SchemaError ~> schemaEncode(p)
+export const decodeSecret = (raw: unknown): Secret fails SchemaError ~> schemaDecode(raw)
+export const encodeSecret = (s: Secret): Secret fails SchemaError ~> schemaEncode(s)
 `,
     "consumer.eff": `
 import { Secret, encodeSecret, secretSchema } from "./domain.eff"
-export const twoArgEncode = (s: Secret): Secret fails SchemaError => schemaEncode(secretSchema, s)
-export const viaHelper = (s: Secret): Secret fails SchemaError => encodeSecret(s)
+export const twoArgEncode = (s: Secret): Secret fails SchemaError ~> schemaEncode(secretSchema, s)
+export const viaHelper = (s: Secret): Secret fails SchemaError ~> encodeSecret(s)
 `,
   });
 
@@ -160,7 +160,7 @@ export const viaHelper = (s: Secret): Secret fails SchemaError => encodeSecret(s
   const missingExpected = check({
     "effektive.json": "{}\n",
     "m.eff": `
-const bad = (raw: unknown) => schemaDecode(raw)
+const bad = (raw: unknown) ~> schemaDecode(raw)
 `,
   });
   assertEquals(
@@ -175,7 +175,7 @@ const bad = (raw: unknown) => schemaDecode(raw)
     "m.eff": `
 export type Int = int
 export type Fn = (x: Int) ~> Int
-export const bad = (raw: unknown): Fn fails SchemaError => schemaDecode(raw)
+export const bad = (raw: unknown): Fn fails SchemaError ~> schemaDecode(raw)
 `,
   });
   assertEquals(
@@ -189,7 +189,7 @@ export const bad = (raw: unknown): Fn fails SchemaError => schemaDecode(raw)
     "m.eff": `
 export type Int = int
 export type Fn = (x: Int) ~> Int
-export const bad = (f: Fn): Fn fails SchemaError => schemaEncode(f)
+export const bad = (f: Fn): Fn fails SchemaError ~> schemaEncode(f)
 `,
   });
   assertEquals(
@@ -206,8 +206,8 @@ export sealed type Secret = { token: string }
 `,
     "consumer.eff": `
 import { Secret } from "./owner.eff"
-export const badDecode = (raw: unknown): Secret fails SchemaError => schemaDecode(raw)
-export const badEncode = (s: Secret): Secret fails SchemaError => schemaEncode(s)
+export const badDecode = (raw: unknown): Secret fails SchemaError ~> schemaDecode(raw)
+export const badEncode = (s: Secret): Secret fails SchemaError ~> schemaEncode(s)
 `,
   });
   assertEquals(
@@ -231,13 +231,13 @@ export service D { d(): Int fails E2 }
 
 export const la: Layer<A> = layer(A, { a: () => 1 })
 export const lb: Layer<B> = layer(B, { b: () => 2 })
-export const lc: Layer<C, never, A.a> = layer(C, { c: () => A.a() + 3 })
+export const lc: Layer<C, never, A.a> = layer(C, { c: () ~> A.a() + 3 })
 export const ld: Layer<D> = layer(D, { d: () => 4 })
 
 export const three: Layer<A | B | C, never, A.a> = mergeLayers(la, lb, lc)
 export const four: Layer<A | B | C | D, never, A.a> = mergeLayers(la, lb, lc, ld)
-export const useThree = (): Int fails E1 with A.a | B.b | C.c => A.a() + B.b() + C.c()
-export const runAll = (): Int fails E1 | E2 with A.a =>
+export const useThree = (): Int fails E1 with A.a | B.b | C.c ~> A.a() + B.b() + C.c()
+export const runAll = (): Int fails E1 | E2 with A.a ~>
   provide(four, A.a() + B.b() + C.c() + D.d())
 `,
   });
@@ -293,14 +293,14 @@ export service Source {
 }
 
 export const arrPure = (xs: Int[]): Int[] => map(xs, (n) => n + 1)
-export const arrEff = (xs: Int[]): Int[] fails Stop with Work.step => map(xs, (n) => Work.step(n))
-export const arrBounded = (xs: Int[]): Int[] fails Stop with Work.step => map(xs, (n) => Work.step(n), { concurrency: 2 })
-export const arrUnbounded = (xs: Int[]): Int[] fails Stop with Work.step => xs |> map((n) => Work.step(n), { concurrency: "unbounded" })
+export const arrEff = (xs: Int[]): Int[] fails Stop with Work.step ~> map(xs, (n) ~> Work.step(n))
+export const arrBounded = (xs: Int[]): Int[] fails Stop with Work.step ~> map(xs, (n) ~> Work.step(n), { concurrency: 2 })
+export const arrUnbounded = (xs: Int[]): Int[] fails Stop with Work.step ~> xs |> map((n) ~> Work.step(n), { concurrency: "unbounded" })
 
-const s = unfold(0, (n) => Source.next(n))
+const s = unfold(0, (n) ~> Source.next(n))
 export const streamPure: Stream<Int, never, Source.next> = map(s, (n) => n + 1)
-export const streamEff: Stream<Int, Stop, Source.next | Work.step> = map(s, (n) => Work.step(n))
-export const streamPiped: Stream<Int, Stop, Source.next | Work.step> = s |> map((n) => Work.step(n), { concurrency: 4 })
+export const streamEff: Stream<Int, Stop, Source.next | Work.step> = map(s, (n) ~> Work.step(n))
+export const streamPiped: Stream<Int, Stop, Source.next | Work.step> = s |> map((n) ~> Work.step(n), { concurrency: 4 })
 `,
   });
 
@@ -354,12 +354,12 @@ export const storeBlock: Layer<Store, never, Audit.record> = layer(Store, {
 })
 
 export const deferred: ReadEff = defer(Store.read())
-export const retriedTimes = (): Int fails Boom with Store.read => retry(Store.read(), { times: 2 })
-export const retriedSched = (): Int fails Boom with Store.read => retry(Store.read(), { schedule: sched })
-export const timed = (): Int fails TimeoutError | Boom with Store.read => timeout(Store.read(), 100ms)
-export const repeated = (): Int fails Boom with Store.read => repeat(Store.read(), { times: 2 })
-export const masked = (): Int fails Boom with Store.read => uninterruptible(Store.read())
-export const provided = (): Int fails Boom => provide(storeDirect, Store.read())
+export const retriedTimes = (): Int fails Boom with Store.read ~> retry(Store.read(), { times: 2 })
+export const retriedSched = (): Int fails Boom with Store.read ~> retry(Store.read(), { schedule: sched })
+export const timed = (): Int fails TimeoutError | Boom with Store.read ~> timeout(Store.read(), 100ms)
+export const repeated = (): Int fails Boom with Store.read ~> repeat(Store.read(), { times: 2 })
+export const masked = (): Int fails Boom with Store.read ~> uninterruptible(Store.read())
+export const provided = (): Int fails Boom ~> provide(storeDirect, Store.read())
 
 export const blockExpr = (): Int => {
   const x = {
@@ -370,20 +370,20 @@ export const blockExpr = (): Int => {
   x * 2
 }
 
-export const scopedDirect = (): Int with Audit.record => scoped({
+export const scopedDirect = (): Int with Audit.record ~> scoped({
   forkScoped(Audit.record(1))
   42
 })
 
-export const scopedPiped = (): Int => defer(7) |> scoped
-export const forkPiped = (): void => scoped(defer(log("piped")) |> forkScoped)
+export const scopedPiped = (): Int ~> defer(7) |> scoped
+export const forkPiped = (): void ~> scoped(defer(log("piped")) |> forkScoped)
 
 export const allInline = (): {
   arr: Int[],
   tup: [Int, Text],
   rec: { a: Int, b: Text },
   shorthand: { a: Int, c: Int },
-} fails Boom with Store.read => {
+} fails Boom with Store.read ~> {
   const a = 1
   const c = 2
   {
@@ -394,10 +394,10 @@ export const allInline = (): {
   }
 }
 
-export const raceDirectTwo = (): Int fails Boom with Store.read => race(Store.read(), 9)
-export const raceDirectArr = (): Int fails Boom with Store.read => race([Store.read(), 9])
+export const raceDirectTwo = (): Int fails Boom with Store.read ~> race(Store.read(), 9)
+export const raceDirectArr = (): Int fails Boom with Store.read ~> race([Store.read(), 9])
 export const raceDeferred = (): Effect<Int, Boom, Store.read> => defer(race(Store.read(), 9))
-export const raceAlias = (eff: ReadEff): Int fails Boom with Store.read => race(eff, 11)
+export const raceAlias = (eff: ReadEff): Int fails Boom with Store.read ~> race(eff, 11)
 `,
   });
 });
@@ -406,7 +406,7 @@ Deno.test("DD4: rejects duplicate record keys in all, handle/resource escapes ac
   const dup = check({
     "effektive.json": "{}\n",
     "m.eff": `
-const bad = () => all({ a: 1, a: 2 })
+const bad = () ~> all({ a: 1, a: 2 })
 `,
   });
   assertEquals(
@@ -432,11 +432,11 @@ export service Files {
 import { Handle, Files } from "host:files"
 
 export const badBorrowDefer = (borrow h: Handle) => defer(Files.use(h))
-export const badBorrowAll = (borrow h: Handle) => all({ a: Files.use(h) })
-export const badBorrowScoped = (borrow h: Handle) => scoped(forkScoped(Files.use(h)))
-export const badUsingDefer = () => using (h = Files.open()) { defer(Files.use(h)) } finally { Files.close(h) }
-export const badUsingShorthandAll = () => using (h = Files.open()) { all({ h }) } finally { Files.close(h) }
-export const badUsingRace = () => using (h = Files.open()) { scoped(forkScoped(race(Files.use(h), 1))) } finally { Files.close(h) }
+export const badBorrowAll = (borrow h: Handle) ~> all({ a: Files.use(h) })
+export const badBorrowScoped = (borrow h: Handle) ~> scoped(forkScoped(Files.use(h)))
+export const badUsingDefer = () ~> using (h = Files.open()) { defer(Files.use(h)) } finally { Files.close(h) }
+export const badUsingShorthandAll = () ~> using (h = Files.open()) { all({ h }) } finally { Files.close(h) }
+export const badUsingRace = () ~> using (h = Files.open()) { scoped(forkScoped(race(Files.use(h), 1))) } finally { Files.close(h) }
 `,
   };
   const escapeDiags = check(hostFiles);
@@ -453,12 +453,12 @@ export const badUsingRace = () => using (h = Files.open()) { scoped(forkScoped(r
     "m.eff": `
 service S { read(): int }
 export const d = () => 1 |> defer
-export const r = () => 1 |> retry({ times: 1 })
-export const t = () => 1 |> timeout(5ms)
-export const p = () => 1 |> repeat({ times: 1 })
-export const u = () => 1 |> uninterruptible
+export const r = () ~> 1 |> retry({ times: 1 })
+export const t = () ~> 1 |> timeout(5ms)
+export const p = () ~> 1 |> repeat({ times: 1 })
+export const u = () ~> 1 |> uninterruptible
 export const l = () => S |> layer({ read: () => 1 })
-export const c = () => 1 |> race(2)
+export const c = () ~> 1 |> race(2)
 `,
   });
   assertEquals(
@@ -487,34 +487,34 @@ export type TaggedB = { tag: "b", n: Int }
 export type Tagged = TaggedA | TaggedB
 export service Audit { ping(): void }
 
-const makeJob = (): Effect<Int, never, Audit.ping> => {
+const makeJob = (): Effect<Int, never, Audit.ping> ~> {
   Audit.ping()
   defer(1)
 }
-const makePureJob = (): Effect<Int> => {
+const makePureJob = (): Effect<Int> ~> {
   Audit.ping()
   defer(1)
 }
 
-export const recCtx = (): Box => all({ a: 1, b: 2 })
-export const tagBoxFirst = (): TagBox => all({ a: "x", b: 2 })
-export const tagBoxSecond = (): TagBox => all({ b: 2, a: "x" })
-export const tagArrCtx = (): TagX[] => all(["x"])
-export const arrCtx = (): TaggedA[] => all([{ tag: "a", n: 1 }])
-export const tupCtx = (): [Cents, Int] => all([1, 2])
-export const hetTup = (): [Int, Text] => all([1, "a"])
-const taggedFirst = (u: Tagged, a: TaggedA) => all([u, a])
-const taggedSecond = (a: TaggedA, u: Tagged) => all([a, u])
-export const useTagged = (a: TaggedA, u: Tagged): [Tagged[], Tagged[]] => [taggedFirst(u, a), taggedSecond(a, u)]
-export const retryZero = (): Int => retry(1, { times: 0 })
-export const repeatZero = (): Int => repeat(1, { times: 0 })
-export const repeatBare = (): never => repeat(1)
-const raceLitPlain = () => race("x", "y")
-export const racePlain = (): Text => raceLitPlain()
-export const raceLitCtx = (m: TagXY): TagXY => race("x", m)
-export const raceCtx = (): Cents => race(1, 2)
-export const forkedActive = (): void with Audit.ping => scoped(forkScoped(makeJob()))
-export const forkedPureActive = (): void with Audit.ping => scoped(forkScoped(makePureJob()))
+export const recCtx = (): Box ~> all({ a: 1, b: 2 })
+export const tagBoxFirst = (): TagBox ~> all({ a: "x", b: 2 })
+export const tagBoxSecond = (): TagBox ~> all({ b: 2, a: "x" })
+export const tagArrCtx = (): TagX[] ~> all(["x"])
+export const arrCtx = (): TaggedA[] ~> all([{ tag: "a", n: 1 }])
+export const tupCtx = (): [Cents, Int] ~> all([1, 2])
+export const hetTup = (): [Int, Text] ~> all([1, "a"])
+const taggedFirst = (u: Tagged, a: TaggedA) ~> all([u, a])
+const taggedSecond = (a: TaggedA, u: Tagged) ~> all([a, u])
+export const useTagged = (a: TaggedA, u: Tagged): [Tagged[], Tagged[]] ~> [taggedFirst(u, a), taggedSecond(a, u)]
+export const retryZero = (): Int ~> retry(1, { times: 0 })
+export const repeatZero = (): Int ~> repeat(1, { times: 0 })
+export const repeatBare = (): never ~> repeat(1)
+const raceLitPlain = () ~> race("x", "y")
+export const racePlain = (): Text ~> raceLitPlain()
+export const raceLitCtx = (m: TagXY): TagXY ~> race("x", m)
+export const raceCtx = (): Cents ~> race(1, 2)
+export const forkedActive = (): void with Audit.ping ~> scoped(forkScoped(makeJob()))
+export const forkedPureActive = (): void with Audit.ping ~> scoped(forkScoped(makePureJob()))
 `,
   });
 
@@ -523,11 +523,11 @@ export const forkedPureActive = (): void with Audit.ping => scoped(forkScoped(ma
     "m.eff": `
 export type Int = int
 export type Cents = int
-const dupRec = () => all({ a: 1, a: 2 })
-export const dupEff = (): { a: Int } => all({ a: defer(1), a: defer("x") })
-export const badRec = (): { a: Cents } => all({ b: 1 })
-export const badTupLen = (): [Int, Int, Int] => all([1, 2])
-const badRace = () => race(1, "a")
+const dupRec = () ~> all({ a: 1, a: 2 })
+export const dupEff = (): { a: Int } ~> all({ a: defer(1), a: defer("x") })
+export const badRec = (): { a: Cents } ~> all({ b: 1 })
+export const badTupLen = (): [Int, Int, Int] ~> all([1, 2])
+const badRace = () ~> race(1, "a")
 `,
   });
   assertEquals(

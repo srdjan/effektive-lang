@@ -47,7 +47,7 @@ interface Ran {
 const HEAD = `type Int = int
 type Text = string
 error E = { code: Int }
-const risky = (n: Int): Int fails E => if (n > 0) { fail(E({ code: n })) } else { n }
+const risky = (n: Int): Int fails E ~> if (n > 0) { fail(E({ code: n })) } else { n }
 `;
 
 const STRINGS = ["a", "b", "c", "d", "e"] as const;
@@ -105,7 +105,9 @@ function literalMatch(mode: "pure" | "block" | "effect" | "fails"): Maker {
     return {
       variant: `literal match, ${mode}`,
       source: `${HEAD}type K = ${lit.type}
-export const main = (n: Int): K${fails} => ${body}
+export const main = (n: Int): K${fails} ${
+        mode === "pure" || mode === "block" ? "=>" : "~>"
+      } ${body}
 `,
       call: (m) =>
         mode === "pure" || mode === "block"
@@ -125,7 +127,7 @@ function literalRecord(random: Random): Program {
     variant: "literal record",
     source: `${HEAD}type K = ${lit.type}
 type S = { kind: K }
-export const main = (n: Int): S fails E =>
+export const main = (n: Int): S fails E ~>
   match n { 0 => ({ kind: ${lit.source[0]} }), 1 => ({ kind: ${
       lit.source[1]
     } }), _ => fail(E({ code: n })) }
@@ -149,7 +151,7 @@ function literalHandler(mode: "catch" | "finally"): Maker {
     return {
       variant: `literal handler, ${mode}`,
       source: `${HEAD}type K = ${lit.type}
-export const main = (n: Int): K => ${body}
+export const main = (n: Int): K ~> ${body}
 `,
       call: (m) => run(`${m}.main(${n})`),
       expected: n > 0 ? lit.value[1] : lit.value[0],
@@ -168,7 +170,7 @@ function functionHandler(random: Random): Program {
   ];
   return {
     variant: "function handler",
-    source: `${HEAD}export const main = (n: Int): (m: Int) => Int =>
+    source: `${HEAD}export const main = (n: Int): (m: Int) => Int ~>
   try { risky(n)
     (m: Int) => m + ${a} } catch { E(e) => (m: Int) => m + ${b} }
 `,
@@ -252,7 +254,7 @@ function pureJob(builtin: "retry" | "repeat" | "uninterruptible" | "timeout") {
     return {
       variant: `pure job, ${builtin}`,
       source: `${HEAD}const plus = (n: Int): Int => n + 1
-export const main = (): Int${fails} => ${call}
+export const main = (): Int${fails} ~> ${call}
 `,
       call: (m) => run(`${m}.main()`),
       expected: a,
@@ -272,7 +274,7 @@ function callbackLift(
     ];
     const head = `${HEAD}type EffFn = () ~> Int
 const pureFn = (): Int => ${a}
-const effFn = (): Int => { sleep(1ms)
+const effFn = (): Int ~> { sleep(1ms)
   ${b} }
 const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
 `;
@@ -286,7 +288,7 @@ const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
           return [`fold([effFn], effFn, stepFn)`, false];
         case "effect":
           return [
-            `fold([effFn], effFn, (acc, _) => { sleep(1ms)\n  pureFn })`,
+            `fold([effFn], effFn, (acc, _) ~> { sleep(1ms)\n  pureFn })`,
             true,
           ];
         case "map":
@@ -296,7 +298,9 @@ const stepFn = (_acc: EffFn, _x: EffFn): () => Int => pureFn
     const type = form === "map" ? "EffFn[]" : "EffFn";
     return {
       variant: `callback lift, ${form}`,
-      source: `${head}export const main = (): ${type} => ${body}\n`,
+      source: `${head}export const main = (): ${type} ${
+        effect ? "~>" : "=>"
+      } ${body}\n`,
       call: (m) =>
         effect
           ? run(`(${run(`${m}.main()`)})()`)
@@ -510,10 +514,10 @@ const FUNCTION_HEAD = `type Int = int
 type EffFn = () ~> Int
 type PureFn = () => Int
 const pureFn = (): Int => A
-const effFn = (): Int => { sleep(1ms)
+const effFn = (): Int ~> { sleep(1ms)
   B }
 const nextFn = (_f: EffFn): PureFn => pureFn
-const mkPure = (): PureFn => { sleep(1ms)
+const mkPure = (): PureFn ~> { sleep(1ms)
   pureFn }
 `;
 
@@ -537,7 +541,7 @@ function functionPosition(position: Position): Maker {
     ];
     const head = FUNCTION_HEAD.replace("A", String(a)).replace("B", String(b));
     const ref = (steps: string) =>
-      `export const main = (): Int => {
+      `export const main = (): Int ~> {
   const r = makeRef(effFn)
 ${steps}
   const f = getRef(r)
@@ -548,7 +552,7 @@ ${steps}
       `  const xs: EffFn[] = ${empty ? "[]" : "[effFn]"}\n`;
     const stream = (limit: number) =>
       `export const main = (): Stream<Int> =>
-  unfold(effFn, (s) => {
+  unfold(effFn, (s) ~> {
     const x = s()
     if (x === ${limit}) { None } else {
       const p: [Int, PureFn] = [x, pureFn]
@@ -576,13 +580,13 @@ ${steps}
           return [ref("  updateRef(r, nextFn)"), a, "pure value"];
         case "updateRef effect":
           return [
-            ref("  updateRef(r, (_) => { sleep(1ms)\n  pureFn })"),
+            ref("  updateRef(r, (_) ~> { sleep(1ms)\n  pureFn })"),
             a,
             "effect value",
           ];
         case "fold init":
           return [
-            `export const main = (): Int => {
+            `export const main = (): Int ~> {
 ${xs(empty)}  const f: EffFn = fold(xs, pureFn, (acc, _) => effFn)
   f()
 }
@@ -592,8 +596,8 @@ ${xs(empty)}  const f: EffFn = fold(xs, pureFn, (acc, _) => effFn)
           ];
         case "fold callback":
           return [
-            `export const main = (): Int => {
-${xs(empty)}  const f: EffFn = fold(xs, effFn, (acc, _) => { sleep(1ms)\n  pureFn })
+            `export const main = (): Int ~> {
+${xs(empty)}  const f: EffFn = fold(xs, effFn, (acc, _) ~> { sleep(1ms)\n  pureFn })
   f()
 }
 `,
@@ -1120,37 +1124,37 @@ service Clock { now(): Int }
 service Other { val(): Int }
 const otherLive = layer(Other, { val: () => ${d.b} })
 const live = layer(Clock, { now: () => ${d.a} })
-const failing = (): Int fails E => fail(E({ code: ${d.a} }))
-const mkInt = (): Int => { sleep(1ms)
+const failing = (): Int fails E ~> fail(E({ code: ${d.a} }))
+const mkInt = (): Int ~> { sleep(1ms)
   ${d.a} }
-const mkInts = (): Int[] => { sleep(1ms)
+const mkInts = (): Int[] ~> { sleep(1ms)
   [${d.a}, ${d.b}, ${d.c}] }
-const mkText = (): Text => { sleep(1ms)
+const mkText = (): Text ~> { sleep(1ms)
   "abc" }
-const mkDur = (): Duration => { sleep(1ms)
+const mkDur = (): Duration ~> { sleep(1ms)
   ${d.ms}ms }
-const mkErr = (): E => { sleep(1ms)
+const mkErr = (): E ~> { sleep(1ms)
   E({ code: ${d.a} }) }
-const mkFn = (): (n: Int) => Int => { sleep(1ms)
+const mkFn = (): (n: Int) => Int ~> { sleep(1ms)
   (n: Int) => n + ${d.b} }
-const mkRef = (): Ref<Int> => { sleep(1ms)
+const mkRef = (): Ref<Int> ~> { sleep(1ms)
   makeRef(${d.a}) }
-const mkWhile = (): (e: E) => Bool => { sleep(1ms)
+const mkWhile = (): (e: E) => Bool ~> { sleep(1ms)
   (e: E) => false }
-const mkUntil = (): (n: Int) => Bool => { sleep(1ms)
+const mkUntil = (): (n: Int) => Bool ~> { sleep(1ms)
   (n: Int) => true }
-const mkLayer = (): Layer<Clock> => { sleep(1ms)
+const mkLayer = (): Layer<Clock> ~> { sleep(1ms)
   layer(Clock, { now: () => ${d.a} }) }
-const mkStep = (): (error: E, attempt: Int) => Option<Duration> => { sleep(1ms)
+const mkStep = (): (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
   (error: E, attempt: Int) => None }
-const mkEffect = (): Effect<Int> => { sleep(1ms)
+const mkEffect = (): Effect<Int> ~> { sleep(1ms)
   defer({ ${d.a} }) }
-const mkStream = (): Stream<Int> => { sleep(1ms)
+const mkStream = (): Stream<Int> ~> { sleep(1ms)
   unfold(${d.a}, (n) => { const p: [Int, Int] = [n, n + 1]
     Some(p) }) }
-const mkOtherLayer = (): Layer<Other> => { sleep(1ms)
+const mkOtherLayer = (): Layer<Other> ~> { sleep(1ms)
   otherLive }
-const mkSchedule = (): RetrySchedule<E> => { sleep(1ms)
+const mkSchedule = (): RetrySchedule<E> ~> { sleep(1ms)
   retrySchedule((error: E, attempt: Int) => None) }
 `;
 
@@ -1165,7 +1169,7 @@ function operandPrograms(random: Random): Program[] {
   return POSITIONS.flatMap((p) => {
     const program = (form: "direct" | "bound", body: string): Program => ({
       variant: `${p.name} ${p.label}, ${form}`,
-      source: `${HEAD3(d)}export const main = (): ${p.result} => ${body}\n`,
+      source: `${HEAD3(d)}export const main = (): ${p.result} ~> ${body}\n`,
       call: (m) => run(`${m}.main()`),
       expected: p.expected(d),
       outcome: p.name,

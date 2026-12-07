@@ -659,8 +659,8 @@ service Need { a(): Text
 const text: Schema<Text> = schema()
 const adapted = schemaTransform(
   text, text,
-  (x: Text): Option<Text> with Need.a | Need.b => { Need.a(); Some(Need.b()) },
-  (x: Text): Option<Text> with Need.a | Need.b => { Need.a(); Some(Need.b()) }
+  (x: Text): Option<Text> with Need.a | Need.b ~> { Need.a(); Some(Need.b()) },
+  (x: Text): Option<Text> with Need.a | Need.b ~> { Need.a(); Some(Need.b()) }
 )
 `;
 
@@ -681,7 +681,7 @@ const PROVIDES_FILES: Files = new Map([
   ],
   [
     "m.eff",
-    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const g = (): Int => provide(L, S.a())\n',
+    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const g = (): Int ~> provide(L, S.a())\n',
   ],
 ]);
 

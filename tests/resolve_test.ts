@@ -131,7 +131,7 @@ export const get = (id: Id): Id with Users.find.extra => Users.find(id)
 Deno.test("Users.find in a with clause resolves to the capability", () => {
   const analysis = single(`export type Id = string
 export service Users { find(id: Id): Id }
-export const get = (id: Id): Id with Users.find => Users.find(id)
+export const get = (id: Id): Id with Users.find ~> Users.find(id)
 `);
   assertEquals(
     targetsOf(analysis, "m", SyntaxKind.QualifiedName, "Users.find"),
@@ -694,30 +694,30 @@ service Jobs { open(): { read: () ~> Int, close: () ~> void } }
 
   assertEquals(
     codesOf(
-      `${header}const f = (): Int with Logger.log => try { 1 } finally (o) { const o = 2; Logger.log() }\n`,
+      `${header}const f = (): Int with Logger.log ~> try { 1 } finally (o) { const o = 2; Logger.log() }\n`,
     ),
     ["declaration/001"],
   );
   assertEquals(
     codesOf(
-      `${header}const f = (): Int with Jobs.open => using (r = Jobs.open()) { const r = 2; 1 } finally { r.close() }\n`,
+      `${header}const f = (): Int with Jobs.open ~> using (r = Jobs.open()) { const r = 2; 1 } finally { r.close() }\n`,
     ),
     ["declaration/001"],
   );
   assertEquals(
     codesOf(
-      `${header}const f = (): Int with Jobs.open | Logger.log => using (r = Jobs.open()) { r.read() } finally (r) { Logger.log() }\n`,
+      `${header}const f = (): Int with Jobs.open | Logger.log ~> using (r = Jobs.open()) { r.read() } finally (r) { Logger.log() }\n`,
     ),
     ["declaration/001"],
   );
   assertEquals(
     codesOf(
-      `${header}const f = (): Int with Jobs.open | Logger.log => using (r = Jobs.open()) { r.read() } finally (o) { const r = 1; const o = 2; Logger.log() }\n`,
+      `${header}const f = (): Int with Jobs.open | Logger.log ~> using (r = Jobs.open()) { r.read() } finally (o) { const r = 1; const o = 2; Logger.log() }\n`,
     ),
     ["declaration/001", "declaration/001"],
   );
 
-  const independent = `${header}export const f = (): Int with Jobs.open =>
+  const independent = `${header}export const f = (): Int with Jobs.open ~>
   using (r = Jobs.open()) {
     const x = r.read()
     x

@@ -38,11 +38,11 @@ const SOURCE = `
 type Text = string
 type Raw = { name: unknown }
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails SchemaError => consume(input.name)
-const raw = (input: unknown): Text fails SchemaError => entry(input)
-const nested = (input: { name: unknown }): Text fails SchemaError => entry(input)
-const named = (input: Raw): Text fails SchemaError => entry(input)
-const direct = (input: unknown): Text fails SchemaError => entry({ name: input })
+export const entry = (input): Text fails SchemaError ~> consume(input.name)
+const raw = (input: unknown): Text fails SchemaError ~> entry(input)
+const nested = (input: { name: unknown }): Text fails SchemaError ~> entry(input)
+const named = (input: Raw): Text fails SchemaError ~> entry(input)
+const direct = (input: unknown): Text fails SchemaError ~> entry({ name: input })
 const maker = (): Text => { const local = (value: Text): Text => value; local("ok") }
 `;
 
@@ -101,7 +101,7 @@ Deno.test("closures and conversions cannot fabricate checked entry capability", 
   const conversion = lower(
     SOURCE.replace(
       "(value: Text): Text => value",
-      "(value: Text): Text fails SchemaError => value",
+      "(value: Text): Text fails SchemaError ~> value",
     ),
   );
   const conversionIr = structuredClone(conversion.ir);
@@ -143,9 +143,9 @@ Deno.test("checked calls do not hide an invalid known refinement beside unknown 
 type Positive = int where n => n > 0
 type Output = { amount: Positive, other: unknown }
 const take = (value: Positive): Positive => value
-export const entry = (input): Output fails SchemaError =>
+export const entry = (input): Output fails SchemaError ~>
   ({ amount: take(input.amount), other: input.other })
-const direct = (raw: unknown): Output fails SchemaError =>
+const direct = (raw: unknown): Output fails SchemaError ~>
   entry({ amount: 1, other: raw })
 `);
   const ir = structuredClone(lowered.ir);
@@ -179,7 +179,7 @@ const direct = (raw: unknown): Output fails SchemaError =>
 Deno.test("unused imported checked contracts retain generated effect and schema invariants", () => {
   const dep = `export type Text = string
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails SchemaError => consume(input.name)`;
+export const entry = (input): Text fails SchemaError ~> consume(input.name)`;
   const main =
     'import { entry } from "./dep.eff"\nexport const ready = (): void => {}';
   const checked = checkProject(
@@ -224,7 +224,7 @@ export const entry = (input): Text fails SchemaError => consume(input.name)`;
 Deno.test("imported checked entries retain their producer's sealed validation authority", () => {
   const dep = `export sealed type Text = string where s => len(s) > 0
 const consume = (value: Text): Text => value
-export const entry = (input): Text fails SchemaError => consume(input.name)`;
+export const entry = (input): Text fails SchemaError ~> consume(input.name)`;
   const main =
     'import { entry } from "./dep.eff"\nexport const ready = (): void => {}';
   const checked = checkProject(

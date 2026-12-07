@@ -1,7 +1,7 @@
 {
   "inputs": {
     "effektive.json": "sha256:4d250ad3b7d780236054756fdf1a7ae657eae76857286aee6f54ee70a1371fc9",
-    "m.eff": "sha256:33a3319bf8372e47bb1f0c9011e850b30519f49d595f762d9631bad3635c19d2"
+    "m.eff": "sha256:10d1f43304c9760ddae6afc882de0828fd87881982207baa0ffb6e71153b7ffe"
   },
   "scenario": "cli/check-fix-with-architecture-rule",
   "steps": [
@@ -13,7 +13,7 @@
       ],
       "exit": 1,
       "files": {
-        "m.eff": "sha256:305dcc4220c1740ac46689a65d8bfca4608f2a4fe8cc55597e794631a84eccae"
+        "m.eff": "sha256:a02afe52ef9d5bab98ad420120640dd1a43fa1ff159e4cde9e0550f69b97d3f0"
       },
       "kind": "cli",
       "stderr": "1 module, 1 diagnostic, fixed 1 function in 1 file\n",

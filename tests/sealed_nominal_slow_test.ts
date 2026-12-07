@@ -13,14 +13,14 @@ export sealed type Article = { id: Positive, title: Text }
 export const positive = (value: Int): Positive => Positive(value)
 export const article = (id: Positive, title: Text): Article => Article({ id, title })
 export const positiveSchema: Schema<Positive> = schema()
-export const decodePositive = (input: unknown): Positive fails SchemaError => schemaDecode(positiveSchema, input)
+export const decodePositive = (input: unknown): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)
 `,
       "main.eff": `
 import { Text, Flag, Positive, Article, positiveSchema } from "./lib.eff"
 export const keep = (value: Positive): Positive => value
 export const equal = (value: Positive, expected: Positive): Flag => value === expected
 export const title = (value: Article): Text => value.title
-export const encodeValue = (value: Positive): Positive fails SchemaError => schemaEncode(positiveSchema, value)
+export const encodeValue = (value: Positive): Positive fails SchemaError ~> schemaEncode(positiveSchema, value)
 `,
     },
     ["main.eff"],

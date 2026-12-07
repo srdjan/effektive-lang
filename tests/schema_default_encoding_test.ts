@@ -70,7 +70,7 @@ Deno.test("Schema default callbacks may fail only with SchemaIssue or SchemaErro
   ) {
     const accepted = checked(
       prefix +
-        `const ok = schemaDefaultKey(text, (): Text fails ${failures} => "Ada")`,
+        `const ok = schemaDefaultKey(text, (): Text fails ${failures} ~> "Ada")`,
     );
     assertEquals(accepted.diagnostics, [], failures);
   }
@@ -80,7 +80,7 @@ Deno.test("Schema default callbacks may fail only with SchemaIssue or SchemaErro
       ["SchemaIssue | SchemaError", '"Ada"'],
     ]
   ) {
-    const callback = `(): Text fails ${failures} => ${body}`;
+    const callback = `(): Text fails ${failures} ~> ${body}`;
     const source = prefix + "error Other = {}\n" +
       `const bad = schemaDefaultKey(text, ${callback})`;
     const { diagnostics } = checked(source);
