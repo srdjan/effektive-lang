@@ -4,9 +4,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 
 ## Active plans
 
-| Prefix | Plan | Scope |
-| --- | --- | --- |
-| IIR, IIT | [2026-12-05 inferred inputs rederive](2026-12-05-inferred-inputs-rederive.md) | Tests, then a measured rederive of the inferred input contracts |
+None.
 
 ## Historical prefixes (in git history)
 
@@ -88,3 +86,4 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | BP, IV, DL, GS | 2026-11-28 bugs, invariants, deletion, and speed | Property tests of fixed bugs and implicit invariants, evidence-based deletion, and gate speed |
 | VB, VBD, VBR | 2026-12-02 vibestack study | Vibestack study: candidate features, specifications, and decisions |
 | ET, ETD, ETR | 2026-12-02 end-to-end scenarios | Headless end-to-end scenarios with digital twins and receipts |
+| IIR, IIT | 2026-12-05 inferred inputs rederive | Tests, then a measured rederive of the inferred input contracts (IIR1 dropped after its prototype) |
