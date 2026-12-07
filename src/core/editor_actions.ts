@@ -6,6 +6,7 @@ import { isSourcePath } from "./paths.ts";
 import type { FunctionBody } from "./check_project.ts";
 import type { Revision } from "./db.ts";
 import { diagnosticDelta } from "./diagnostic_delta.ts";
+import type { Diagnostic } from "./diagnostics.ts";
 import type { SourceEdit } from "./source.ts";
 import { reviseWithEdits } from "./editor_rename.ts";
 import { clauseText, effectName, requirementNames } from "./contract_names.ts";
@@ -47,6 +48,11 @@ const CONTRACT_CODES: readonly string[] = [
   "failure-contract/001",
   "requirement-contract/001",
 ];
+/** The arrow that repairs a diagnostic, or undefined when the code is not an arrow code. */
+function arrowFixFor(code: string): "~>" | "=>" | undefined {
+  if (code === "execution-mode/006") return "~>";
+  return code === "execution-mode/007" ? "=>" : undefined;
+}
 const IGNORED_BODY_CODES: readonly string[] = [
   ...CONTRACT_CODES,
   ...RELIABLE_CODES,
@@ -158,9 +164,12 @@ export function contractActionsAt(
       checked.value.diagnostics,
       merged,
     );
+    // A contract error hides the arrow check of its function. An arrow
+    // diagnostic that appears here was already true, and its own action repairs it.
+    const added = delta.added.filter((d) => arrowFixFor(d.code) === undefined);
     const harmful = allowCallerGaps
-      ? delta.added.some((d) => !CONTRACT_CODES.includes(d.code))
-      : delta.added.length > 0;
+      ? added.some((d) => !CONTRACT_CODES.includes(d.code))
+      : added.length > 0;
     if (harmful || delta.removed.length === 0) {
       continue;
     }
@@ -173,6 +182,47 @@ export function contractActionsAt(
     };
   }
   return output;
+}
+type ArrowAction = ContractAction & { readonly diagnostic: Diagnostic };
+/**
+ * The actions that replace a wrong arrow, one for each `execution-mode/006`
+ * or `execution-mode/007` diagnostic that touches the range. The edit swaps
+ * the arrow token for the other arrow. The two arrows have the same width,
+ * and the inferred mode does not read the arrow, so the edit adds no diagnostic.
+ */
+export function arrowActionsAt(
+  revision: Revision,
+  path: EditorPath,
+  start: EditorOffset,
+  endInput: EditorOffset | undefined,
+): readonly ArrowAction[] {
+  const end = endInput === undefined ? start : endInput;
+  const module = revision.checkedModuleAt(path);
+  if (module === undefined || !isSourcePath(path)) {
+    return [];
+  }
+  const tree = module.tree;
+  return module.diagnostics.flatMap((diagnostic): ArrowAction[] => {
+    const arrow = arrowFixFor(diagnostic.code);
+    const span = diagnostic.span;
+    if (
+      arrow === undefined || span.source !== path || span.end < start ||
+      end < span.start
+    ) {
+      return [];
+    }
+    // A nested arrow has no function signature, so its key is its position.
+    const owner = [...module.functions.values()].find((fn) => {
+      const token = arrowHeaderOf(tree, fn.signature.node)?.token;
+      return token !== undefined && tree.starts[token] === span.start;
+    });
+    return [{
+      title: `Write \`${arrow}\``,
+      function: owner?.signature.id ?? `${path}:${span.start}`,
+      edits: [{ span: span, text: arrow }],
+      diagnostic: diagnostic,
+    }];
+  });
 }
 /**
  * The actions that write the omitted clauses of the module-level function whose

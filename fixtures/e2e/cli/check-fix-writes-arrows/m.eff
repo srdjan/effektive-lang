@@ -1,0 +1,8 @@
+export type Id = string
+export error Missing = { id: Id }
+export service Store {
+  find(id: Id): Id fails Missing
+}
+export const lookup = (id: Id): Id fails Missing with Store.find => Store.find(id)
+export const label = (id: Id): Id ~> id
+export const load = (id: Id): Id => Store.find(id)

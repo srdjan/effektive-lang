@@ -1,0 +1,7 @@
+type Order = { id: string }
+
+service Orders {
+  idempotent save(order: Order): void
+}
+
+const saveOrder = (order: Order) => Orders.save(order)

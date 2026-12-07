@@ -12,6 +12,7 @@
 
 import { BACKEND_UNAVAILABLE_TEXT } from "../core/typescript.ts";
 import {
+  arrowActionsAt,
   clauseActionsAt,
   completionsAt,
   CONFIG_FILE,
@@ -546,10 +547,15 @@ export function codeActionRequest(
       undefined,
     )
     : [];
+  const arrows = wantQuickfix
+    ? arrowActionsAt(cursor.revision, cursor.path, cursor.offset, end)
+    : [];
   const rewrites = wantRewrite
     ? clauseActionsAt(cursor.revision, cursor.path, cursor.offset)
     : [];
-  if (fixes.length === 0 && rewrites.length === 0) return answer([]);
+  if (fixes.length === 0 && arrows.length === 0 && rewrites.length === 0) {
+    return answer([]);
+  }
   if (!freshProject(cursor, ctx)) return answer([]);
   const asActions = (
     actions: readonly {
@@ -565,6 +571,18 @@ export function codeActionRequest(
     }));
   return answer([
     ...asActions(fixes, "quickfix"),
+    ...arrows.map((action) => ({
+      title: action.title,
+      kind: "quickfix",
+      diagnostics: [{
+        range: spanToRange(cursor.text, cursor.starts, action.diagnostic.span),
+        severity: 1,
+        code: action.diagnostic.code,
+        source: "effektive",
+        message: action.diagnostic.message,
+      }],
+      edit: workspaceEdit(cursor, action.edits),
+    })),
     ...asActions(rewrites, "refactor.rewrite"),
   ]);
 }

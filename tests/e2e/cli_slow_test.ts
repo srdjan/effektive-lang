@@ -337,3 +337,39 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli check --fix writes the right arrow and a second run changes nothing", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "check-fix-writes-arrows" },
+    async (project) => {
+      const fix = await project.cli(["check", "--fix", "."]);
+      assertEquals(fix.exit, 0);
+      assertEquals(fix.stdout, "");
+      assertEquals(
+        fix.stderr,
+        "1 module, 0 diagnostics, fixed 3 functions in 1 file\n",
+      );
+      assertEquals(
+        Deno.readTextFileSync(`${project.root}/m.eff`),
+        "export type Id = string\n" +
+          "export error Missing = { id: Id }\n" +
+          "export service Store {\n" +
+          "  find(id: Id): Id fails Missing\n" +
+          "}\n" +
+          "export const lookup = (id: Id): Id fails Missing with Store.find ~> Store.find(id)\n" +
+          "export const label = (id: Id): Id => id\n" +
+          "export const load = (id: Id): Id with Store ~> Store.find(id)\n",
+      );
+      const again = await project.cli(["check", "."]);
+      assertEquals(again.exit, 0);
+      assertEquals(again.stdout, "");
+      assertEquals(again.stderr, "1 module, 0 diagnostics\n");
+      const second = await project.cli(["check", "--fix", "."]);
+      assertEquals(second.exit, 0);
+      assertEquals(second.stdout, "");
+      assertEquals(second.stderr, "1 module, 0 diagnostics\n");
+      assertEquals(second.files, {});
+    },
+  );
+  assertReceipt(receipt);
+});

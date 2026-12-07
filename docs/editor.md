@@ -14,6 +14,7 @@ describes the definition and document symbol features.
 | `completionsAt(revision, path, offset)` | Visible names, prefix replacement spans, record fields and service methods. No automatic imports. |
 | `semanticClassifications(revision, path, text)` | Classified source spans with declaration, readonly and effect modifiers. Stale or broken regions use lexical information. |
 | `contractActionsAt(revision, path, start, end)` | Validated missing entries for a written `fails` clause and for a `with` clause, from checked body effects. |
+| `arrowActionsAt(revision, path, start, end)` | One action for each `execution-mode/006` or `execution-mode/007` diagnostic in the range. The edit replaces the arrow token with the other arrow: `~>` for 006 and `=>` for 007. |
 | `clauseActionsAt(revision, path, start)` | Actions that write the omitted clauses of the function whose header holds `start`: the inferred `fails` clause, and the inferred `with` clause of an export in a module with service headers. |
 
 Paths are root-relative and offsets/spans count UTF-16 code units. Core queries
@@ -51,10 +52,17 @@ An action adds a missing service to a written `with` clause (or inserts a
 existing entries and resolves effect identities through visible names. When every method of a service
 is missing, an action adds the service name. Each action checks the edited
 project before it is returned. An action must remove at least one diagnostic and must
-add none, by the same comparison. Diagnostic messages are not parsed to generate
+add none, by the same comparison. One exception: a contract error hides the arrow
+diagnostic of its function, so an action may reveal `execution-mode/006` or
+`execution-mode/007`. The arrow action repairs it. Diagnostic messages are not parsed to generate
 edits.
 When a written clause holds only `never`, as in `fails never`, the action
 replaces `never` with the missing entries.
+
+An arrow action needs no check of an edited project. The inferred mode does not
+read the arrow, and the two arrows have the same width. So the edit changes no
+mode and adds no diagnostic. The action carries its diagnostic. A nested arrow
+and a module-level function get the same action.
 
 A second action writes the inferred failure set of a function as a `fails`
 clause, such as `fails StoreUnavailable | UserMissing`. A third action writes
@@ -91,7 +99,7 @@ The LSP adapter exposes `textDocument/hover`, `definition`, `documentSymbol`,
 changes first. Edit requests additionally check current overlays and closed
 files against the indexed revision and return versioned `documentChanges`.
 A stale request or changed disk source cannot produce an edit.
-A contract quick fix has the code action kind `quickfix`, and the clause
+A contract quick fix and an arrow quick fix have the code action kind `quickfix`. The arrow quick fix names its diagnostic in the `diagnostics` field. The clause
 actions have the kind `refactor.rewrite`. A request with `context.only` gets only
 the actions of the kinds that it names. Out-of-order
 `didChange` versions are ignored. Invalid project configuration disables edits;

@@ -34,6 +34,11 @@ export interface Editor {
   change(path: string, text: string, version: number): Promise<unknown>;
   hover(path: string, position: Position): Promise<unknown>;
   definition(path: string, position: Position): Promise<unknown>;
+  /** The code actions for a range of an open document. */
+  codeActions(
+    path: string,
+    range: { readonly start: Position; readonly end: Position },
+  ): Promise<unknown>;
   /**
    * The name tokens of a document as `line:character text type modifiers`. A
    * name token has the type function, parameter or variable.
@@ -261,6 +266,14 @@ export async function withEditor(
         await client.request("textDocument/definition", {
           textDocument: { uri: uri(path) },
           position,
+        }),
+      ),
+    codeActions: async (path, range) =>
+      normalize(
+        await client.request("textDocument/codeAction", {
+          textDocument: { uri: uri(path) },
+          range,
+          context: { diagnostics: [] },
         }),
       ),
     semanticTokens: async (path, text) => {

@@ -109,4 +109,8 @@ export type * from "./ir.ts";
 export { isClosedUnitId } from "./ir.ts";
 
 export { inlayHintsAt } from "./editor_hints.ts";
-export { clauseActionsAt, contractActionsAt } from "./editor_actions.ts";
+export {
+  arrowActionsAt,
+  clauseActionsAt,
+  contractActionsAt,
+} from "./editor_actions.ts";

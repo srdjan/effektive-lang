@@ -1,0 +1,47 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:c9e1184e513554e80509a134386565ad30fae3b79592ef4021d6aa323762d896"
+  },
+  "scenario": "cli/check-fix-writes-arrows",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "m.eff": "sha256:8af072ebf44a8a8bbaa0cfe8c632e6959042b2ecfd329a5e52be55dee4914fef"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, fixed 3 functions in 1 file\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

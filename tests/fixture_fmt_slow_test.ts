@@ -15,6 +15,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/arrow-mode-diagnostics",
   "e2e/cli/duplicate-field-host",
   "e2e/cli/check-sorted-diagnostics",
+  "e2e/cli/check-fix-writes-arrows",
   "e2e/cli/check-fix-writes-contracts",
   "e2e/cli/check-fix-with-architecture-rule",
   "e2e/cli/checker-edge-cases",
@@ -25,6 +26,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/inferred-input-diagnostics",
   "e2e/cli/inferred-contract-selection",
   "e2e/cli/pure-callback-rejects-effect",
+  "e2e/lsp/arrow-quick-fix",
 ]);
 
 function fixtureProjects(): ReadonlyMap<string, Record<string, string>> {

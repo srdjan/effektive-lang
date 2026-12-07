@@ -166,3 +166,64 @@ Deno.test("the editor marks a reference to an effectful function and leaves a pu
   );
   assertReceipt(receipt);
 });
+
+const ARROW_TEXT = Deno.readTextFileSync(
+  new URL("../../fixtures/e2e/lsp/arrow-quick-fix/main.eff", import.meta.url),
+);
+const ARROW_FIXED_TEXT = ARROW_TEXT.replace("=> Orders", "~> Orders");
+
+Deno.test("the editor offers a quick fix for a wrong arrow and sees the diagnostic clear after it", async () => {
+  const receipt = await runScenario(
+    { surface: "lsp", name: "arrow-quick-fix" },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        const opened = await editor.open("main.eff", ARROW_TEXT, 1);
+        const diagnostic = {
+          code: "execution-mode/006",
+          message: "the function runs effects, so its arrow must be `~>`",
+          range: {
+            start: { line: 6, character: 33 },
+            end: { line: 6, character: 35 },
+          },
+          relatedInformation: [{
+            location: {
+              uri: "file://<root>/main.eff",
+              range: {
+                start: { line: 6, character: 36 },
+                end: { line: 6, character: 54 },
+              },
+            },
+            message: "requires `Orders.save` here",
+          }],
+          severity: 1,
+          source: "effektive",
+        };
+        assertEquals(
+          (opened as { diagnostics: unknown[] }).diagnostics,
+          [diagnostic],
+        );
+        const actions = await editor.codeActions("main.eff", diagnostic.range);
+        assertEquals(actions, [{
+          title: "Write `~>`",
+          kind: "quickfix",
+          diagnostics: [{
+            range: diagnostic.range,
+            severity: 1,
+            code: "execution-mode/006",
+            source: "effektive",
+            message: "the function runs effects, so its arrow must be `~>`",
+          }],
+          edit: {
+            documentChanges: [{
+              textDocument: { uri: "file://<root>/main.eff", version: 1 },
+              edits: [{ range: diagnostic.range, newText: "~>" }],
+            }],
+          },
+        }]);
+        const fixed = await editor.change("main.eff", ARROW_FIXED_TEXT, 2);
+        assertEquals((fixed as { diagnostics: unknown[] }).diagnostics, []);
+      }),
+  );
+  assertReceipt(receipt);
+});

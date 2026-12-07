@@ -12,6 +12,7 @@
 
 import {
   applySourceEdits,
+  arrowActionsAt,
   compareText,
   contractActionsAt,
   errorMessage,
@@ -252,8 +253,8 @@ interface FixOutcome {
 }
 
 /**
- * Adds the missing entries to the written `fails` and `with` clauses of
- * functions. An omitted `fails` clause is inferred, so it never misses an
+ * Replaces each wrong arrow with the other arrow, and adds the missing entries
+ * to the written `fails` and `with` clauses of functions. An omitted `fails` clause is inferred, so it never misses an
  * entry. In a module without service headers, an exported function with no
  * `with` clause misses its services; a module with service headers infers an
  * omitted `with` clause. A round applies the actions of all modules and checks
@@ -272,7 +273,11 @@ function fixContracts(first: Revision): FixOutcome {
     const touched: string[] = [];
     const sorted = [...inputs].sort(([a], [b]) => compareText(a, b));
     for (const [path, text] of sorted) {
-      const actions = contractActionsAt(revision, path, 0, text.length, true);
+      // An arrow edit comes first: an insertion at the arrow start must land before the new arrow.
+      const actions = [
+        ...arrowActionsAt(revision, path, 0, text.length),
+        ...contractActionsAt(revision, path, 0, text.length, true),
+      ];
       const own = actions.flatMap((a) => a.edits);
       if (applySourceEdits(text, own) === text) continue;
       edits.push(...own);
