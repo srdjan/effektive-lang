@@ -4,10 +4,12 @@ import type { Revision } from "./db.ts";
 import type { FileIndex } from "./declaration_index.ts";
 import type { Diagnostic } from "./diagnostics.ts";
 import {
+  bodyTablesOf,
   declarationKind,
   isArrowDeclaration,
   type SymbolOccurrence,
 } from "./editor_index.ts";
+import { moduleOfId } from "./ids.ts";
 import {
   contextualWordsOf,
   isFromKeyword,
@@ -19,6 +21,7 @@ import {
   TriviaKind,
 } from "./lex.ts";
 import { parseFileFresh } from "./project.ts";
+import type { TypeRef } from "./types.ts";
 import { emptyMap, emptySet, indices, mapFrom, setFrom } from "./runtime.ts";
 import type { Span } from "./source.ts";
 
@@ -37,7 +40,11 @@ export const SEMANTIC_TOKEN_TYPES = [
   "comment",
   "operator",
 ] as const;
-export const SEMANTIC_TOKEN_MODIFIERS = ["declaration", "readonly"] as const;
+export const SEMANTIC_TOKEN_MODIFIERS = [
+  "declaration",
+  "readonly",
+  "effect",
+] as const;
 type SemanticClassification = {
   readonly span: Span;
   readonly type: (typeof SEMANTIC_TOKEN_TYPES)[number];
@@ -115,6 +122,29 @@ function resolvedKind(
   return "variable";
 }
 
+/**
+ * True when the occurrence names a function with effect mode. A module-level
+ * function uses its solved mode. A local uses the function type of its node.
+ */
+function isEffectOccurrence(
+  revision: Revision,
+  occurrence: SymbolOccurrence,
+  localTypes: ReadonlyMap<number, TypeRef>,
+): boolean {
+  const target = occurrence.target;
+  if (target.kind === "value") {
+    const owner = moduleOfId(target.id);
+    return owner !== undefined &&
+      revision.checkedModule(owner)?.solved.get(target.id)?.mode === "effect";
+  }
+  const type = target.kind === "local"
+    ? localTypes.get(occurrence.node)
+    : undefined;
+  if (type === undefined) return false;
+  const node = revision.types.node(type);
+  return node.kind === "function" && node.execution === "effect";
+}
+
 /** Resolver classifications where available and lexical fallback everywhere else. */
 export function semanticClassifications(
   revision: Revision | undefined,
@@ -141,6 +171,12 @@ export function semanticClassifications(
   const occurrences = matching === undefined
     ? []
     : matching.symbolIndex().byPath.get(path) ?? [];
+  const checked = matching?.checkedModuleAt(path);
+  const localTypes = mapFrom(
+    bodyTablesOf(checked).flatMap((table) =>
+      [...table.info].map((entry) => [entry[0], entry[1].type] as const)
+    ),
+  );
   const byStart = mapFrom(
     occurrences.map((occurrence) =>
       [occurrence.span.start, occurrence] as const
@@ -195,6 +231,10 @@ export function semanticClassifications(
           ...(occurrence.declaration !== undefined ||
               occurrence.target.kind === "builtin"
             ? ["readonly" as const]
+            : []),
+          ...(matching !== undefined &&
+              isEffectOccurrence(matching, occurrence, localTypes)
+            ? ["effect" as const]
             : []),
         ],
       };

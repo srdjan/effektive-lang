@@ -117,3 +117,40 @@ Deno.test("the editor sees the new type on hover after a fix of an error", async
   );
   assertReceipt(receipt);
 });
+
+const EFFECT_TEXT = Deno.readTextFileSync(
+  new URL(
+    "../../fixtures/e2e/lsp/semantic-effect-modifier/main.eff",
+    import.meta.url,
+  ),
+);
+
+Deno.test("the editor marks a reference to an effectful function and leaves a pure reference plain", async () => {
+  const receipt = await runScenario(
+    { surface: "lsp", name: "semantic-effect-modifier" },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        await editor.open("main.eff", EFFECT_TEXT, 1);
+        assertEquals(await editor.semanticTokens("main.eff", EFFECT_TEXT), [
+          "6:6 markPaid function declaration,readonly",
+          "6:18 order parameter declaration,readonly",
+          "7:7 order parameter readonly",
+          "9:6 saveOrder function declaration,readonly,effect",
+          "9:19 order parameter declaration,readonly",
+          "10:14 order parameter readonly",
+          "11:2 order parameter readonly",
+          "14:13 settle function declaration,readonly,effect",
+          "14:23 order parameter declaration,readonly",
+          "16:8 keep variable declaration,readonly",
+          "16:16 kept parameter declaration,readonly",
+          "16:32 saveOrder function readonly,effect",
+          "16:42 kept parameter readonly",
+          "17:2 keep variable readonly,effect",
+          "17:7 markPaid function readonly",
+          "17:16 order parameter readonly",
+        ]);
+      }),
+  );
+  assertReceipt(receipt);
+});

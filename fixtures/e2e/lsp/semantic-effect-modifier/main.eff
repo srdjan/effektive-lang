@@ -1,0 +1,19 @@
+type Order = { id: string, status: "pending" | "paid" }
+
+service Orders {
+  idempotent save(order: Order): void
+}
+
+const markPaid = (order: Order) =>
+  { ...order, status: "paid" }
+
+const saveOrder = (order: Order) => {
+  Orders.save(order)
+  order
+}
+
+export const settle = (order: Order): Order
+  with Orders.save => {
+  const keep = (kept: Order) => saveOrder(kept)
+  keep(markPaid(order))
+}

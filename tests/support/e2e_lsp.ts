@@ -34,6 +34,53 @@ export interface Editor {
   change(path: string, text: string, version: number): Promise<unknown>;
   hover(path: string, position: Position): Promise<unknown>;
   definition(path: string, position: Position): Promise<unknown>;
+  /**
+   * The name tokens of a document as `line:character text type modifiers`. A
+   * name token has the type function, parameter or variable.
+   */
+  semanticTokens(path: string, text: string): Promise<readonly string[]>;
+}
+
+const NAME_TYPES = ["function", "parameter", "variable"];
+
+const stringsOf = (value: unknown): readonly string[] =>
+  Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+
+const numbersOf = (value: unknown): readonly number[] =>
+  Array.isArray(value)
+    ? value.filter((entry): entry is number => typeof entry === "number")
+    : [];
+
+/** The name tokens that the delta-encoded `data` holds, in document order. */
+function decodeNameTokens(
+  data: readonly number[],
+  text: string,
+  legend: {
+    readonly types: readonly string[];
+    readonly modifiers: readonly string[];
+  },
+): readonly string[] {
+  const lines = text.split("\n");
+  const found: string[] = [];
+  let line = 0;
+  let character = 0;
+  for (let i = 0; i + 4 < data.length; i += 5) {
+    line += data[i];
+    character = data[i] === 0 ? character + data[i + 1] : data[i + 1];
+    const type = legend.types[data[i + 3]];
+    if (!NAME_TYPES.includes(type)) continue;
+    const modifiers = legend.modifiers.filter((_, bit) =>
+      (data[i + 4] & 1 << bit) !== 0
+    );
+    found.push(
+      `${line}:${character} ${
+        lines[line].slice(character, character + data[i + 2])
+      } ${type} ${modifiers.join(",")}`,
+    );
+  }
+  return found;
 }
 
 export interface EditorOptions {
@@ -160,8 +207,26 @@ export async function withEditor(
     return found;
   };
 
+  let legend: {
+    readonly types: readonly string[];
+    readonly modifiers: readonly string[];
+  } = { types: [], modifiers: [] };
+
   const editor: Editor = {
-    initialize: async () => normalize(await client.initialize(undefined)),
+    initialize: async () => {
+      const result = await client.initialize(undefined);
+      const provider = isRecord(result) && isRecord(result.capabilities)
+        ? result.capabilities.semanticTokensProvider
+        : undefined;
+      const found = isRecord(provider) ? provider.legend : undefined;
+      if (isRecord(found)) {
+        legend = {
+          types: stringsOf(found.tokenTypes),
+          modifiers: stringsOf(found.tokenModifiers),
+        };
+      }
+      return normalize(result);
+    },
     open: async (path, text, version) => {
       const published = client.waitForDiagnostics(uri(path), version);
       published.catch(() => undefined);
@@ -198,6 +263,16 @@ export async function withEditor(
           position,
         }),
       ),
+    semanticTokens: async (path, text) => {
+      const result = await client.request("textDocument/semanticTokens/full", {
+        textDocument: { uri: uri(path) },
+      });
+      return decodeNameTokens(
+        isRecord(result) ? numbersOf(result.data) : [],
+        text,
+        legend,
+      );
+    },
   };
 
   let outcome: { readonly failed: false } | {

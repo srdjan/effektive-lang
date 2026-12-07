@@ -12,7 +12,7 @@ describes the definition and document symbol features.
 | `prepareRenameAt(revision, path, offset)` | The editable name span and original spelling, or no target. |
 | `renameAt(revision, path, offset, newName)` | Validated source edits, or a reason the rename cannot preserve binding identities. |
 | `completionsAt(revision, path, offset)` | Visible names, prefix replacement spans, record fields and service methods. No automatic imports. |
-| `semanticClassifications(revision, path, text)` | Classified source spans with declaration/readonly modifiers. Stale or broken regions use lexical information. |
+| `semanticClassifications(revision, path, text)` | Classified source spans with declaration, readonly and effect modifiers. Stale or broken regions use lexical information. |
 | `contractActionsAt(revision, path, start, end)` | Validated missing entries for a written `fails` clause and for a `with` clause, from checked body effects. |
 | `clauseActionsAt(revision, path, start)` | Actions that write the omitted clauses of the function whose header holds `start`: the inferred `fails` clause, and the inferred `with` clause of an export in a module with service headers. |
 
@@ -40,6 +40,8 @@ typed members. Record unions expose their common fields. Semantic token types
 and modifiers are fixed exports; full-document classification includes lexical
 comments, strings, numbers, keywords and operators during parser recovery.
 There is no delta-token support.
+
+The `effect` modifier marks the declaration name of a module-level function with effect mode, and each reference to a function with effect mode, including a reference through a local. The VS Code extension maps `function.effect`, `variable.effect` and `parameter.effect` to the TextMate scope `keyword.control`. Dark Modern, Light Modern, 2026 Dark and 2026 Light color that scope differently from `entity.name.function`.
 
 Contract actions apply to written inline function contracts whose checked
 bodies and parsed headers are reliable. An action adds a failure only to a

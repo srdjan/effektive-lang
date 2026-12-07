@@ -38,6 +38,28 @@
         "path": "./syntaxes/effektive.tmLanguage.json"
       }
     ],
+    "semanticTokenModifiers": [
+      {
+        "id": "effect",
+        "description": "A function that runs effects"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "effektive",
+        "scopes": {
+          "function.effect": [
+            "keyword.control"
+          ],
+          "variable.effect": [
+            "keyword.control"
+          ],
+          "parameter.effect": [
+            "keyword.control"
+          ]
+        }
+      }
+    ],
     "commands": [
       {
         "command": "effektive.showGeneratedTypeScript",
