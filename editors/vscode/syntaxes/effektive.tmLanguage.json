@@ -166,7 +166,7 @@
           "match": "=>"
         },
         {
-          "name": "keyword.operator.arrow.effect.effektive",
+          "name": "keyword.control.arrow.effect.effektive",
           "match": "~>"
         },
         {
