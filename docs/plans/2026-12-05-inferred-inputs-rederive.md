@@ -1,7 +1,8 @@
 # Inferred inputs rederive (IIR)
 
-Status: proposed on 2026-12-05. No item is approved. The plan changes no
-behavior, diagnostic text, inferred contract, or emitted output.
+Status: proposed on 2026-12-05. Section 8 records the result of each item.
+The plan changes no behavior, diagnostic text, inferred contract, or emitted
+output.
 
 ## 1. Executive summary
 
@@ -224,6 +225,16 @@ not confirmed. `debounceBatches` now takes a `Schedule` port, with the real
 timer as the default. The test runs on a virtual clock that fires timers in
 deadline order. With a 20 ms or a 100 ms stall the test passes, and with a
 quiet time longer than the gap it fails. The literal counts do not change.
+
+IIR1 has a measured prototype and no change. A fold must copy each map that
+it changes. With a copy at each of the 22 update sites of both files, the
+four probes give 0 differences. A check of the 50 repository projects then
+takes 82 to 84 ms against 76 to 78 ms, about 8% more, in two alternating runs
+at a load average of 8 to 22. One function with 800 bindings that each read
+an input field takes 19 ms against 10 ms, because each copy grows with its
+map. A fold-shaped sketch with a readonly state record and `mapFrom` copies
+passes Light FP lint. A full fold also changes the signature of each engine
+function, and each deferred-call callback must take and return the state.
 
 Phase 3 (IIR2, then IIR3, then IIR4, then IIR5, then IIR1), one commit for
 each item.
