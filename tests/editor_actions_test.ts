@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   applySourceEdits,
+  arrowActionsAt,
   clauseActionsAt,
   contractActionsAt,
   inlayHintsAt,
@@ -602,4 +603,60 @@ export const f = (n: Int): Int fails never => n
     failsActionsAt({ "core.eff": text }, text.indexOf("f ="), "core.eff"),
     [],
   );
+});
+
+const ARROWS = `type Int = int
+export const lazy = (x: Int): Int ~> x
+export const busy = (): void => sleep(1ms)
+export const nest = (): Int ~> {
+  const f = (y: Int) => sleep(1ms)
+  0
+}
+export const bad = (): Int => "t"
+`;
+
+/** Title, function key, and edit of each arrow action at the range. */
+function arrowActions(
+  start: number,
+  end?: number,
+  path = "m.eff",
+): readonly string[] {
+  const loaded = Program("").update({
+    set: { "effektive.json": "{}", "m.eff": ARROWS },
+  });
+  assert(loaded.ok);
+  return arrowActionsAt(loaded.value, path, start, end).map((action) =>
+    `${action.title} ${action.function} ${
+      action.edits.map((edit) => `${edit.span.start}-${edit.span.end}`).join()
+    }`
+  );
+}
+
+Deno.test("arrow actions: each wrong arrow in the range has one action", () => {
+  assertEquals(arrowActions(0, ARROWS.length), [
+    "Write `=>` value:m#lazy 49-51",
+    "Write `~>` value:m#busy 83-85",
+    "Write `=>` value:m#nest 125-127",
+    "Write `~>` m.eff:151 151-153",
+  ]);
+});
+
+Deno.test("arrow actions: a single offset selects the arrow that it touches", () => {
+  assertEquals(arrowActions(84), ["Write `~>` value:m#busy 83-85"]);
+  assertEquals(arrowActions(0), []);
+});
+
+Deno.test("arrow actions: the range may touch the first and last offset of the arrow", () => {
+  assertEquals(arrowActions(51), ["Write `=>` value:m#lazy 49-51"]);
+  assertEquals(arrowActions(52), []);
+  assertEquals(arrowActions(60, 83), ["Write `~>` value:m#busy 83-85"]);
+  assertEquals(arrowActions(60, 82), []);
+});
+
+Deno.test("arrow actions: a diagnostic that is not an arrow diagnostic has none", () => {
+  assertEquals(arrowActions(201, 204), []);
+});
+
+Deno.test("arrow actions: a path without a module has none", () => {
+  assertEquals(arrowActions(0, ARROWS.length, "gone.eff"), []);
 });

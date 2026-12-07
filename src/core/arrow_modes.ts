@@ -42,18 +42,16 @@ export type ArrowCheck = {
   readonly broken: (name: string) => boolean;
 };
 
-/** The arrow expressions that a body checked as values, with their modes. */
+/**
+ * The arrow expressions that a body checked as values, with their modes. Only
+ * `arrow` records an info entry with a function type for an `ArrowExpr` node.
+ */
 function nestedArrows(check: ArrowCheck, table: BodyTable): Arrow[] {
-  return [...table.facts].flatMap((entry): Arrow[] => {
-    const node = entry[0];
-    const type = table.info.get(node)?.type;
-    if (
-      entry[1].kind !== "arrow" || type === undefined ||
-      kindOf(check.tree, node) !== SyntaxKind.ArrowExpr
-    ) return [];
-    const shape = check.types.node(type);
+  return [...table.info].flatMap((entry): Arrow[] => {
+    if (kindOf(check.tree, entry[0]) !== SyntaxKind.ArrowExpr) return [];
+    const shape = check.types.node(entry[1].type);
     return shape.kind === "function"
-      ? [{ node: node, mode: shape.execution, table: table }]
+      ? [{ node: entry[0], mode: shape.execution, table: table }]
       : [];
   });
 }
@@ -69,7 +67,7 @@ function collectArrows(check: ArrowCheck): Arrow[] {
   );
   const modules = functions.flatMap((fn): Arrow[] => {
     const node = initOf(tree, fn.signature.node, fn.signature.nameNode);
-    return node !== undefined && kindOf(tree, node) === SyntaxKind.ArrowExpr
+    return node !== undefined
       ? [{ node: node, mode: fn.mode, table: fn.table }]
       : [];
   });

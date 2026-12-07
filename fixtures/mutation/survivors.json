@@ -27,6 +27,33 @@
     "reason": "main starts the fast suite and the slow suite as subprocesses, so no fast test reaches the branch. tests/coverage_slow_test.ts kills it with the pass, test, and run scenarios, which replace deno with an executable double. Run with --only and --tests on that file."
   },
   {
+    "file": "src/core/arrow_modes.ts",
+    "declaration": "unreliable",
+    "offset": 216,
+    "text": "check.tree.starts[entry[0]] >= span.start",
+    "operator": "comparison",
+    "class": "equivalent",
+    "reason": "The only node that can start at the first offset of the arrow and end inside it is the arrow node itself, because an arrow starts with its parameter list, and a parameter list holds no info entry. That node has the error type only for a borrowed arrow (`arrow` in check_expr.ts ends with `borrowed ? finish(node, table.error, ...)`), and nestedArrows drops an arrow whose type is not a function, so unreliable never sees it. A module function arrow or a predicate arrow has no info entry with the error type at its own start. So `>=` and `>` give the same result."
+  },
+  {
+    "file": "src/core/arrow_modes.ts",
+    "declaration": "effectOrigins",
+    "offset": 227,
+    "text": "root === undefined || info === undefined || arrow.table === undefined",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "effectOrigins runs only for an effect arrow, after `disturbed` and the `broken` filter. The three operands are false there. `arrow.table` is undefined only for a refinement predicate, and collectArrows gives a predicate the mode pure. `root` is undefined only for an arrow without a body, and that source holds a parse diagnostic (`syntax/008`) inside the arrow span, so `disturbed` returns first. `info` is undefined only for an unchecked root, but `checkBody` runs `expr` on the root, and `expr` records its info entry. With all operands false, `||` and `&&` give the same result."
+  },
+  {
+    "file": "src/core/arrow_modes.ts",
+    "declaration": "effectOrigins",
+    "offset": 227,
+    "text": "root === undefined || info === undefined",
+    "operator": "logical",
+    "class": "equivalent",
+    "reason": "effectOrigins runs only for an effect arrow, after `disturbed` and the `broken` filter. The three operands are false there. `arrow.table` is undefined only for a refinement predicate, and collectArrows gives a predicate the mode pure. `root` is undefined only for an arrow without a body, and that source holds a parse diagnostic (`syntax/008`) inside the arrow span, so `disturbed` returns first. `info` is undefined only for an unchecked root, but `checkBody` runs `expr` on the root, and `expr` records its info entry. With all operands false, `||` and `&&` give the same result."
+  },
+  {
     "file": "src/core/check_builtins/context.ts",
     "declaration": "literalIntegerOption",
     "offset": 451,
