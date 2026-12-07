@@ -88,10 +88,28 @@ type DeferredCall = {
   readonly callee: NodeId;
   readonly applyContract: (evidence: CallableEvidence) => boolean;
 };
+/** What inference knows about a type: nothing, an unknown or error type, or a concrete type. */
+export type Evidence =
+  | { readonly kind: "none" }
+  | { readonly kind: "unknown"; readonly type: TypeRef }
+  | { readonly kind: "known"; readonly type: TypeRef };
+export const NO_EVIDENCE: Evidence = { kind: "none" };
+/** Classifies a type as unknown or error, or as concrete. */
+export function typeEvidence(
+  table: TypeTable,
+  type: TypeRef | undefined,
+): Evidence {
+  if (type === undefined) {
+    return NO_EVIDENCE;
+  }
+  return type === table.unknown || table.node(type).kind === "error"
+    ? { kind: "unknown", type: type }
+    : { kind: "known", type: type };
+}
 export type CallableEvidence = {
   readonly kind: "callable";
-  readonly parameters: readonly (TypeRef | undefined)[];
-  readonly result: TypeRef | undefined;
+  readonly parameters: readonly Evidence[];
+  readonly result: Evidence;
   readonly checked: readonly boolean[] | undefined;
 };
 type ContractIssue = {
@@ -117,21 +135,17 @@ type RecordFieldShape = {
 export type InputContractResolver = {
   readonly origin: (id: LocalId) => Origin | undefined;
   readonly setOrigin: (id: LocalId, origin: Origin) => InputContractResolver;
-  readonly isConcrete: (type: TypeRef | undefined) => type is TypeRef;
   readonly callableEvidence: (
-    type: TypeRef | undefined,
+    evidence: Evidence,
   ) => CallableEvidence | undefined;
-  readonly fieldType: (
-    type: TypeRef | undefined,
-    name: string,
-  ) => TypeRef | undefined;
+  readonly fieldType: (evidence: Evidence, name: string) => Evidence;
   readonly recordFields: (
-    type: TypeRef | undefined,
+    evidence: Evidence,
   ) => readonly RecordFieldShape[] | undefined;
-  readonly knownType: (origin: Origin) => TypeRef | undefined;
+  readonly knownType: (origin: Origin) => Evidence;
   readonly demand: (
     origin: Origin | undefined,
-    type: TypeRef | undefined,
+    evidence: Evidence,
     node: NodeId,
   ) => InputContractResolver;
   readonly defer: (
@@ -183,42 +197,54 @@ export function InputContractResolver(
     inputContractResolverOrigins = inputContractResolverOrigins.set(id, origin);
     return inputContractResolverSelf;
   }
-  function inputContractResolverIsConcrete(
+  function inputContractResolverEvidence(
     type: TypeRef | undefined,
-  ): type is TypeRef {
-    if (type === undefined || type === inputContractResolverTable.unknown) {
-      return false;
-    }
-    return inputContractResolverTable.node(type).kind !== "error";
+  ): Evidence {
+    return typeEvidence(inputContractResolverTable, type);
   }
   function inputContractResolverCallableEvidence(
-    type: TypeRef | undefined,
+    evidence: Evidence,
   ): CallableEvidence | undefined {
-    if (type === undefined) {
-      return undefined;
-    }
+    return evidence.kind === "none"
+      ? undefined
+      : inputContractResolverCallableOf(evidence.type);
+  }
+  function inputContractResolverCallableOf(
+    type: TypeRef,
+  ): CallableEvidence | undefined {
     const node = inputContractResolverTable.node(
       inputContractResolverTable.unfold(type),
     );
     return node.kind === "function"
       ? {
         kind: "callable",
-        parameters: node.parameters,
-        result: node.result,
+        parameters: node.parameters.map(inputContractResolverEvidence),
+        result: inputContractResolverEvidence(node.result),
         checked: node.checked,
       }
       : undefined;
   }
   function inputContractResolverFieldType(
+    evidence: Evidence,
+    name: string,
+  ): Evidence {
+    return evidence.kind === "known"
+      ? inputContractResolverEvidence(
+        inputContractResolverFieldTypeOf(evidence.type, name),
+      )
+      : NO_EVIDENCE;
+  }
+  function inputContractResolverFieldTypeOf(
     type: TypeRef | undefined,
     name: string,
   ): TypeRef | undefined {
-    if (!inputContractResolverIsConcrete(type)) {
+    const evidence = inputContractResolverEvidence(type);
+    if (evidence.kind !== "known") {
       return undefined;
     }
     const members = flattenUnion(
       inputContractResolverTable,
-      type,
+      evidence.type,
       (ref) => inputContractResolverTable.unfold(ref),
     );
     const types: TypeRef[] = [];
@@ -241,39 +267,37 @@ export function InputContractResolver(
     return optional ? inputContractResolverTable.option(joined) : joined;
   }
   function inputContractResolverRecordFieldsOf(
-    type: TypeRef | undefined,
+    evidence: Evidence,
   ): readonly RecordFieldShape[] | undefined {
-    if (!inputContractResolverIsConcrete(type)) {
+    if (evidence.kind !== "known") {
       return undefined;
     }
-    return inputContractResolverRecordFields(type);
+    return inputContractResolverRecordFields(evidence.type);
   }
-  function inputContractResolverKnownType(
-    origin: Origin,
-  ): TypeRef | undefined {
+  function inputContractResolverKnownType(origin: Origin): Evidence {
     const contracts = inputContractResolverContractsFor(origin).filter(
-      (candidate) => inputContractResolverIsConcrete(candidate),
+      (candidate) => inputContractResolverEvidence(candidate).kind === "known",
     );
     return contracts.length === 0
-      ? undefined
-      : inputContractResolverSelect(contracts);
+      ? NO_EVIDENCE
+      : inputContractResolverEvidence(inputContractResolverSelect(contracts));
   }
   function inputContractResolverDemand(
     origin: Origin | undefined,
-    type: TypeRef | undefined,
+    evidence: Evidence,
     node: NodeId,
   ): InputContractResolver {
     if (
       origin === undefined ||
-      (!inputContractResolverIsConcrete(type) && origin.path.length === 0)
+      (evidence.kind !== "known" && origin.path.length === 0)
     ) {
       return inputContractResolverSelf;
     }
     const list = inputContractResolverDemands.get(origin.root.id) ?? [];
     const demand = {
       path: origin.path,
-      type: inputContractResolverIsConcrete(type)
-        ? type
+      type: evidence.kind === "known"
+        ? evidence.type
         : inputContractResolverTable.unknown,
       node: node,
     };
@@ -389,7 +413,7 @@ export function InputContractResolver(
           call,
           processed,
         );
-        const evidence = inputContractResolverCallableEvidence(contract);
+        const evidence = inputContractResolverCallableOf(contract);
         if (evidence === undefined) {
           continue;
         }
@@ -413,7 +437,7 @@ export function InputContractResolver(
       }
       let contract: TypeRef | undefined = demand.type;
       for (const field of origin.path.slice(demand.path.length)) {
-        contract = inputContractResolverFieldType(contract, field);
+        contract = inputContractResolverFieldTypeOf(contract, field);
         if (contract === undefined) {
           break;
         }
@@ -616,7 +640,7 @@ export function InputContractResolver(
     for (const entry of requirements) {
       const name = entry[0];
       const requirement = entry[1];
-      const fieldType = inputContractResolverFieldType(type, name);
+      const fieldType = inputContractResolverFieldTypeOf(type, name);
       if (fieldType === undefined) {
         return false;
       }
@@ -686,7 +710,6 @@ export function InputContractResolver(
   const inputContractResolverSelf: InputContractResolver = {
     origin: inputContractResolverOrigin,
     setOrigin: inputContractResolverSetOrigin,
-    isConcrete: inputContractResolverIsConcrete,
     callableEvidence: inputContractResolverCallableEvidence,
     fieldType: inputContractResolverFieldType,
     recordFields: inputContractResolverRecordFieldsOf,

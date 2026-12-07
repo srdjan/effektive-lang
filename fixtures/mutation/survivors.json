@@ -772,5 +772,23 @@
     "operator": "logical",
     "class": "slow-only",
     "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_selection_slow_test.ts kills it with arraySel, which must select Pt[] over { x: Int }[]. Run with --tests tests/e2e/cli_inferred_selection_slow_test.ts."
+  },
+  {
+    "file": "src/core/infer_inputs.ts",
+    "declaration": "InputEngine.inputEngineRecordBinding",
+    "offset": 2078,
+    "text": "fieldType.kind !== \"none\"",
+    "operator": "negate-if",
+    "class": "slow-only",
+    "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_diagnostics_slow_test.ts kills it with c16, which destructures `x` from an annotated record without an input origin, so only the field type gives `x * a` its integral operand. Run with --tests tests/e2e/cli_inferred_diagnostics_slow_test.ts."
+  },
+  {
+    "file": "src/core/infer_inputs.ts",
+    "declaration": "InputEngine.inputEngineRecordBinding",
+    "offset": 2078,
+    "text": "fieldType.kind !== \"none\"",
+    "operator": "comparison",
+    "class": "slow-only",
+    "reason": "The fast suite does not kill it. tests/e2e/cli_inferred_diagnostics_slow_test.ts kills it with c16, which destructures `x` from an annotated record without an input origin, so only the field type gives `x * a` its integral operand. Run with --tests tests/e2e/cli_inferred_diagnostics_slow_test.ts."
   }
 ]

@@ -29,3 +29,12 @@ const c14 = (n: Int, b): Duration => n / b
 const p14 = (n: Int) => c14(n, true)
 const c15 = (a, d: Duration): Duration => a / d
 const p15 = (d: Duration) => c15(true, d)
+const one = (n: Int): Int => n
+const c16 = (a, p: { x: Int }): Duration => { const { x } = p; x * a }
+const p16 = (p: { x: Int }) => c16(true, p)
+const c17 = (a): Int => one(1, a)
+const p17 = () => c17(true)
+const c18 = (a, b): Duration => b(1) * a
+const p18 = () => c18(true, true)
+const c19 = (a, b): Duration => (1 |> b) * a
+const p19 = () => c19(true, true)

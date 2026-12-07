@@ -186,6 +186,22 @@ narrows the source node. Assignability needs the same kind, arity, and
 fields, so the kind check is unreachable. The mutation register records it
 as equivalent.
 
+IIR4 is done. `Evidence` (none, unknown, or known with its type) replaces
+`TypeRef | undefined` in the engine and the resolver API. The IIR4 finding was
+wrong on one point: `unknown` is not a second encoding of "no evidence". At 21
+`??` sites, an unknown value stops the fallback and `undefined` lets it
+through, so the rewrite keeps three states. `TypeRef | undefined` falls from 87
+to 11 occurrences. The 14 runtime `isConcrete` tests become 23 tag checks that
+the type checker enforces. AST branches fall from 604 to 590, but only because
+21 `??` operators became calls of `evidenceOr`. Without that helper, the count
+rises by about 6. Non-blank lines rise from 2,062 to 2,083. Four probes give 0
+differences: the IIR2 and IIR3 probes, 3,432 matrix expressions, and the 50
+projects of the repository. The probes and the fast suite do not observe the
+`??` order in `inputEngineIfExpr`, so a line review checked each site.
+Mutation found an older gap: no test held the type of a destructured field.
+Four cases in `cli/inferred-input-diagnostics` pin it and three new fallback
+branches. The uncovered branches of `infer_inputs.ts` fall from 66 to 65.
+
 Phase 3 (IIR2, then IIR3, then IIR4, then IIR5, then IIR1), one commit for
 each item.
 Rederive each unit from its contract and the Phase 1 tests without reading the

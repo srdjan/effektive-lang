@@ -39,6 +39,17 @@ Deno.test("cli check reports the exact diagnostics of inferred input contracts",
           "arithmetic.eff:29:32: error type-mismatch/003: argument 2 has type boolean, but int is expected\n" +
           "arithmetic.eff:30:43: error type-mismatch/003: the function body has type number, but Duration is expected\n" +
           "arithmetic.eff:31:34: error type-mismatch/003: argument 1 has type boolean, but Duration is expected\n" +
+          "arithmetic.eff:34:36: error type-mismatch/003: argument 1 has type boolean, but Duration is expected\n" +
+          "arithmetic.eff:35:25: error type-mismatch/004: the function takes 1 argument, but 2 are given\n" +
+          "arithmetic.eff:36:23: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:37:33: error type-mismatch/008: a value of type unknown is not a function\n" +
+          "arithmetic.eff:37:33: error type-mismatch/011: the parameter `b` needs a type annotation because its callback type cannot be inferred\n" +
+          "arithmetic.eff:38:23: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:38:29: error type-mismatch/003: argument 2 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:39:39: error type-mismatch/008: a value of type unknown is not a function\n" +
+          "arithmetic.eff:39:39: error type-mismatch/011: the parameter `b` needs a type annotation because its callback type cannot be inferred\n" +
+          "arithmetic.eff:40:23: error type-mismatch/003: argument 1 has type boolean, but unknown is expected\n" +
+          "arithmetic.eff:40:29: error type-mismatch/003: argument 2 has type boolean, but unknown is expected\n" +
           "callback.eff:2:33: error type-mismatch/008: a value of type unknown is not a function\n" +
           "callback.eff:2:33: error type-mismatch/011: the parameter `callback` needs a type annotation because its callback type cannot be inferred\n" +
           "conflict.eff:5:43: error type-mismatch/014: the inferred input `input` has conflicting requirements at `input`: Right and Left\n" +
