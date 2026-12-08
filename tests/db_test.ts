@@ -180,8 +180,8 @@ Deno.test("a body edit in users.eff that keeps its interface does not recheck ma
   const before = first.interfaceHash("users");
   assert(before !== undefined);
   const edited = files[USERS].replace(
-    "None => fail(UserMissing({ id }))",
     "None => fail(UserMissing({ id: id }))",
+    "None => fail((UserMissing({ id: id })))",
   );
   assertNotEquals(edited, files[USERS]);
   const second = session.apply({ [USERS]: edited });
@@ -256,8 +256,8 @@ Deno.test("differential: a sequence of edits equals a run from scratch after eac
 
   // A body edit in users.eff.
   const body = files[USERS].replace(
-    "None => fail(UserMissing({ id }))",
     "None => fail(UserMissing({ id: id }))",
+    "None => fail((UserMissing({ id: id })))",
   );
   session.apply({ [USERS]: body });
 
@@ -387,8 +387,8 @@ Deno.test("counts: a body edit parses and checks one module, an interface edit c
   const program = Program("");
   updated(program, files);
   const body = files[USERS].replace(
-    "None => fail(UserMissing({ id }))",
     "None => fail(UserMissing({ id: id }))",
+    "None => fail((UserMissing({ id: id })))",
   );
   assertNotEquals(body, files[USERS]);
   updated(program, { [USERS]: body });
@@ -461,8 +461,8 @@ Deno.test("revisionDelta: no change and a body edit change nothing, an interface
     modeChanged: [],
   });
   const body = files[USERS].replace(
-    "None => fail(UserMissing({ id }))",
     "None => fail(UserMissing({ id: id }))",
+    "None => fail((UserMissing({ id: id })))",
   );
   const edited = updated(program, { [USERS]: body });
   assertEquals(revisionDelta(same, edited), {

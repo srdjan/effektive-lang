@@ -27,6 +27,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/inferred-contract-selection",
   "e2e/cli/pure-callback-rejects-effect",
   "e2e/cli/parenthesized-arrow-parameters/legacy",
+  "e2e/cli/explicit-record-fields/legacy",
   "e2e/lsp/arrow-quick-fix",
 ]);
 
@@ -70,7 +71,7 @@ Deno.test("deno fmt keeps the emitted fixture modules", async () => {
       )
       .map(([path]) => path)
       .sort();
-    assertEquals(emitted.size, 96);
+    assertEquals(emitted.size, 97);
     assertEquals(changed, []);
   });
 });

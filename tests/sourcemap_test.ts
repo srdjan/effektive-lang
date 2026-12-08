@@ -252,6 +252,7 @@ Deno.test("each recorded segment start maps to its source line and column", () =
   const decoded = decodeMappings(built.value.mappings);
   assert(decoded.ok);
   const offset = module.text.indexOf("new UserMissing");
+  assert(offset >= 0);
   const generated = scanLines(module.text).at(offset);
   const found = lookupMapping(
     decoded.value,
@@ -259,7 +260,8 @@ Deno.test("each recorded segment start maps to its source line and column", () =
     generated.column - 1,
   );
   const source = files["users.eff"];
-  const start = source.indexOf("UserMissing({ id })");
+  const start = source.indexOf("UserMissing({ id: id })");
+  assert(start >= 0);
   const expected = scanLines(source).at(start);
   assertEquals(found?.line, expected.line - 1);
   assertEquals(found?.column, expected.column - 1);

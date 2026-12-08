@@ -62,7 +62,7 @@ Deno.test("a position inside a call maps to the span of that call", () => {
   );
   assertEquals(
     sourceTextAt(table, offsetOf(text, "new UserMissing")),
-    "UserMissing({ id })",
+    "UserMissing({ id: id })",
   );
 });
 

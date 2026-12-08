@@ -99,6 +99,8 @@ export const DIAGNOSTIC_CODES = {
   "syntax/017": {
     description: "A parameter of an arrow has no parentheses.",
   },
+  "syntax/018": { description: "A record field has no explicit value." },
+  "syntax/019": { description: "A local binding destructures a record." },
   "type-mismatch/001": {
     description:
       "A type has the wrong number of type arguments, or a name that takes no type arguments has some.",

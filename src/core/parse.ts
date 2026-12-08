@@ -849,6 +849,10 @@ function createParser(
     }
     owner = parserTok();
     if (!topLevel && parserKind() === TokenKind.LBrace) {
+      owner = parserReportAtToken(
+        "syntax/019",
+        "bind the record once and read each field in order",
+      );
       owner = parserParseRecordBinding();
     } else owner = parserParseName("binding");
     if (parserKind() === TokenKind.Colon) {
@@ -1661,6 +1665,18 @@ function createParser(
           owner = parserParseExpr();
           owner = parserEnd(SyntaxKind.RecordField);
         } else {
+          const name = parserText.slice(
+            parserStarts[parserPos],
+            parserEnds[parserPos],
+          );
+          // An explicit value enters both the expression and primary parsers.
+          const atLimit = parserDepth > MAX_NESTING - 2;
+          owner = parserReportAtToken(
+            atLimit ? "syntax/009" : "syntax/018",
+            atLimit
+              ? `reduce nesting before writing the record field as \`${name}: ${name}\``
+              : `write the record field as \`${name}: ${name}\``,
+          );
           owner = parserParseName("binding");
           owner = parserEnd(SyntaxKind.ShorthandField);
         }

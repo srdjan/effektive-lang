@@ -18,7 +18,7 @@ export type Linked = Forest | Node
 export type Chain = { value: Count, next?: Chain }
 
 export const leaf = (label: Text): Tree =>
-  Tree({ label, children: [] })
+  Tree({ label: label, children: [] })
 
 export const nested = (): Tree =>
   Tree({ label: "root", children: [leaf("a"), leaf("b")] })

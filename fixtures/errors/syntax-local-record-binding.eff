@@ -1,0 +1,6 @@
+type Int = int
+const broken = (value: { n: Int }): Int => {
+  // error: syntax/019
+  const { n } = value
+  n
+}

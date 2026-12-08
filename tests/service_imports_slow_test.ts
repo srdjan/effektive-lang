@@ -26,8 +26,8 @@ export const forward = (
 ): void ~> {
   const alias = input
   const copied = { ...alias }
-  const { job } = copied
-  Allowed.record({ job, other: input.other })
+  const job = copied.job
+  Allowed.record({ job: job, other: input.other })
   Allowed.nested({ payload: { job: alias.job } })
   Allowed.tuple([input.job, input.other])
   Allowed.list(jobs)

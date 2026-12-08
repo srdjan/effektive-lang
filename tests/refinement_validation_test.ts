@@ -89,7 +89,7 @@ const result = (): Valid => 1 |> pass
 const choose = (first: Positive, second: Positive): Positive => second
 const argumentProof = (value: Positive): Positive => value |> choose(Positive(value + 1))
 type Box = { value: Positive }
-const destructured = (box: Box): Positive => { const { value } = box; value + 1 }
+const fieldRead = (box: Box): Positive => { const value = box.value; value + 1 }
 const sourceName = (): Positive => { const $p0: Positive = 1; $p0 + 1 }
 `);
   assertEquals(

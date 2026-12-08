@@ -60,7 +60,7 @@ Value provenance means the origin of a value or one component.
 `service_bounds.ts` owns the service bounds and their diagnostics. The project driver calls it after the body checks.
 The independent validator remains separate from this analysis.
 
-Transferred records, tuples, and lists retain component origins through aliases, destructuring, and spreads.
+Transferred records, tuples, and lists retain component origins through aliases, field reads, and spreads.
 During transfer, an input component adds no external service requirement by itself.
 A produced component retains its requirements when an input contains the same capability.
 Imported deferred values also retain their requirements when transferred.

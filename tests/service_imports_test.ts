@@ -483,9 +483,9 @@ export const forward = (
 ): void ~> {
   const alias = input
   const copied = { ...alias }
-  const { job } = copied
+  const job = copied.job
   Allowed.record({ job: input.job, other: input.other })
-  Allowed.record({ job, other: input.other })
+  Allowed.record({ job: job, other: input.other })
   Allowed.record({ ...input })
   Allowed.nested({ payload: { job: alias.job } })
   Allowed.tuple([input.job, input.other])
@@ -514,7 +514,7 @@ export service Allowed {
       `Allowed.publish({ ...input, fresh: defer(Users.read()) })`,
       `{
   const fresh = defer(Users.read())
-  Allowed.publish({ inherited: input.inherited, fresh })
+  Allowed.publish({ inherited: input.inherited, fresh: fresh })
 }`,
     ]
   ) {
@@ -566,7 +566,7 @@ export const replace = (
   inherited: Effect<Int, never, Users.read>,
   fresh: Effect<Int, never, Users.read>
 }): void ~> Allowed.publishRecord({ ...input, fresh: pending })`,
-    `export const forward = (): void ~> Allowed.publishPending({ pending })`,
+    `export const forward = (): void ~> Allowed.publishPending({ pending: pending })`,
     `export const forward = (): void ~> Allowed.publishList([pending])`,
     `export const forward = (
   jobs: Effect<Int, never, Users.read>[]
@@ -576,7 +576,7 @@ export const replace = (
   fresh: Effect<Int, never, Users.read>
 }): void ~> {
   const fresh = pending
-  Allowed.publishRecord({ inherited: input.inherited, fresh })
+  Allowed.publishRecord({ inherited: input.inherited, fresh: fresh })
 }`,
     `export const forward = (
   target: Ref<Effect<Int, never, Users.read>>
@@ -584,7 +584,7 @@ export const replace = (
     `export const forward = (
   target: Ref<Effect<Int, never, Users.read>>
 ): void ~> {
-  const callbacks = { replace }
+  const callbacks = { replace: replace }
   updateRef(target, callbacks.replace)
 }`,
   ];
@@ -862,7 +862,7 @@ export const forward = (target: Ref<Effect<Int, never, Users.read>>): void ~> {
   ignoreJob(getRef(target))
 }
 export const field = (input: { target: Ref<Effect<Int, never, Users.read>> }): void => {
-  const { target } = input
+  const target = input.target
   ignore(input.target)
   ignore(target)
 }
@@ -884,7 +884,7 @@ export const fieldUpdate = (target: Ref<Effect<Int, never, Users.read>>): void ~
   }
   updateRef(target, callbacks.unchanged)
   const copied = { ...callbacks }
-  const { unchanged } = copied
+  const unchanged = copied.unchanged
   updateRef(target, copied.unchanged)
   updateRef(target, unchanged)
 }
@@ -1179,7 +1179,7 @@ Deno.test("record spread name collision does not bypass service bounds", () => {
 }`,
     `export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
   const updated = { ...job, job: makeJob() }
-  const { job: replaced } = updated
+  const replaced = updated.job
   Allowed.publish(replaced)
 }`,
     `export const run = (a: {
@@ -1192,7 +1192,7 @@ Deno.test("record spread name collision does not bypass service bounds", () => {
 }`,
     `export const run = (base: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
   const job = defer(Users.read())
-  const updated = { ...base, job }
+  const updated = { ...base, job: job }
   Allowed.publish(updated.job)
 }`,
   ];
@@ -1213,7 +1213,7 @@ imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
   const updated = { ...job, other: 1 }
-  const { job: kept } = updated
+  const kept = updated.job
   Allowed.publish(updated.job)
   Allowed.publish(kept)
 }
@@ -1453,7 +1453,7 @@ export const forward = (job: Effect<Int, never, Users.read>): void ~> {
   job |> Some |> Allowed.publishOption
   Allowed.publishOption(None)
   Allowed.publishNestedOption(Some(Some(job)))
-  Allowed.publishRecordOption(Some({ job }))
+  Allowed.publishRecordOption(Some({ job: job }))
   Allowed.publishListOption(Some([job]))
   Allowed.publishMaybeRecord({ maybe: Some(job) })
   const _ = map([Some(job)], (item) ~> Allowed.publishOption(item))

@@ -176,7 +176,7 @@ const TEMPLATES: readonly Template[] = [
   with Store.find ~>
   match Store.find(id) {
     Some(item) => item,
-    None => fail(NotFound({ id }))
+    None => fail(NotFound({ id: id }))
   }`,
   ],
   // A match on a literal union.
@@ -249,7 +249,7 @@ const TEMPLATES: readonly Template[] = [
   fails NotFound
   with Store.find | Store.save ~> {
   const item = ${names.get}(id)
-  const next: Item = { ...item, name }
+  const next: Item = { ...item, name: name }
   Store.save(next)
   next
 }`,
@@ -337,7 +337,7 @@ function prologue(
   with Store.find ~>
   match Store.find(id) {
     Some(item) => item,
-    None => fail(NotFound({ id }))
+    None => fail(NotFound({ id: id }))
   }`,
     `export const ${names.touch} = (item: Item): Item =>
   ({ ...item, qty: item.qty + ${index + 1} })`,

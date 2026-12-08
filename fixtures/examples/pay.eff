@@ -21,7 +21,7 @@ service Payments {
 }
 
 const findOrder = (id: OrderId) ~>
-  Orders.find(id) ?? fail(OrderNotFound({ id }))
+  Orders.find(id) ?? fail(OrderNotFound({ id: id }))
 
 const chargeOrder = (order: Order) ~> {
   retry(Payments.charge(order.totalCents), { times: 2 })

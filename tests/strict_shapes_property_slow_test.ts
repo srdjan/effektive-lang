@@ -182,7 +182,7 @@ function functionHandler(random: Random): Program {
 
 /** A pure function at an effect function slot of a record, array, or tuple. */
 function functionSlot(
-  form: "shorthand" | "update" | "array" | "tuple" | "field",
+  form: "record" | "update" | "array" | "tuple" | "field",
 ): Maker {
   return (random) => {
     const [a, b] = [
@@ -198,11 +198,11 @@ function functionSlot(
       outcome: form,
     });
     switch (form) {
-      case "shorthand":
+      case "record":
         return slot(
           `export const main = (k: Int): H => {
   const run = (): Int => k + 1
-  ({ run })
+  ({ run: run })
 }
 `,
           (m) => run(`${m}.main(${a - 1}).run()`),
@@ -212,7 +212,7 @@ function functionSlot(
           `const make = (k: Int): H => ({ run: () => k })
 export const main = (k: Int, j: Int): H => {
   const run = (): Int => j
-  ({ ...make(k), run })
+  ({ ...make(k), run: run })
 }
 `,
           (m) => run(`${m}.main(${a}, ${b}).run()`),
@@ -322,7 +322,7 @@ const L1_MAKERS: readonly Maker[] = [
   literalHandler("catch"),
   literalHandler("finally"),
   functionHandler,
-  functionSlot("shorthand"),
+  functionSlot("record"),
   functionSlot("update"),
   functionSlot("array"),
   functionSlot("tuple"),
@@ -430,7 +430,7 @@ const L1_OUTCOMES: Readonly<Record<number, Record<string, number>>> = {
     literal: 3,
     map: 2,
     named: 2,
-    shorthand: 2,
+    record: 2,
     tuple: 2,
     unannotated: 2,
     update: 2,
@@ -449,7 +449,7 @@ const L1_OUTCOMES: Readonly<Record<number, Record<string, number>>> = {
     literal: 2,
     map: 2,
     named: 2,
-    shorthand: 2,
+    record: 2,
     tuple: 2,
     unannotated: 2,
     update: 2,

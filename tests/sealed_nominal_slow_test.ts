@@ -11,7 +11,7 @@ export type Flag = boolean
 export sealed type Positive = int
 export sealed type Article = { id: Positive, title: Text }
 export const positive = (value: Int): Positive => Positive(value)
-export const article = (id: Positive, title: Text): Article => Article({ id, title })
+export const article = (id: Positive, title: Text): Article => Article({ id: id, title: title })
 export const positiveSchema: Schema<Positive> = schema()
 export const decodePositive = (input: unknown): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)
 `,

@@ -2,9 +2,9 @@
 // `try`, `catch`, `finally`, or an arm does not reach another region, a
 // refined expected type reads the binding of a handler or arm, a sequence of
 // proving, keeping, and dropping steps agrees in the checker and the validator,
-// and a shorthand record field proves what the long field proves. The checker
-// answers from the revision diagnostics, and the validator answers from
-// `validateRevision`. A law of tested seeds is not a proof.
+// and an explicit record field gives the same proof from a renamed local.
+// The checker answers from the revision diagnostics. The validator answers
+// from `validateRevision`. A law of tested seeds is not a proof.
 
 import { assert, assertEquals } from "@std/assert";
 import {
@@ -844,9 +844,9 @@ Deno.test("BP2-13.L7: a proof about a released local does not prove a local of t
   ]);
 });
 
-// ----------------------------- L4: shorthand and long record fields
+// ----------------------------- L4: record fields with different local names
 
-Deno.test("BP2-13.L4: a shorthand record field proves what the long field proves", () => {
+Deno.test("BP2-13.L4: an explicit record field gives the same proof from a renamed local", () => {
   const counts = new Map<string, number>();
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
@@ -856,33 +856,33 @@ Deno.test("BP2-13.L4: a shorthand record field proves what the long field proves
       const value = bound + Math.floor(random() * 3) - 1;
       const where =
         `seed ${seed}, step ${index}, x ${operator} ${bound}, value ${value}`;
-      const build = (field: string) =>
+      const build = (localName: string) =>
         compile(`type Int = int
 type Mark = int where (n) => n ${operator} ${bound}
 type Box = { x: Mark, y: Int }
 export const make = (): Box => {
-  const x = ${value}
+  const ${localName} = ${value}
   const y = 0
-  ({ ${field}, y })
+  ({ x: ${localName}, y: y })
 }
 export const update = (b: Box): Box => {
-  const x = ${value}
-  ({ ...b, ${field} })
+  const ${localName} = ${value}
+  ({ ...b, x: ${localName} })
 }
 `);
-      const short = build("x");
-      const long = build("x: x");
+      const original = build("x");
+      const renamed = build("local");
       const shown = (compiled: Compiled) =>
         compiled.revision.diagnostics.map((item) =>
           `${item.code} ${item.message}`
         );
-      assertEquals(shown(short), shown(long), where);
+      assertEquals(shown(original), shown(renamed), where);
       assertEquals(
-        validatorCodes(short.revision, short.lowered),
-        validatorCodes(long.revision, long.lowered),
+        validatorCodes(original.revision, original.lowered),
+        validatorCodes(renamed.revision, renamed.lowered),
         where,
       );
-      tally(counts, short.codes.length === 0 ? "accepted" : "rejected");
+      tally(counts, original.codes.length === 0 ? "accepted" : "rejected");
     }
   }
   assertEquals(sorted(counts), [["accepted", 25], ["rejected", 23]]);

@@ -12,11 +12,11 @@
 
 import {
   applySourceEdits,
-  arrowActionsAt,
   compareText,
   contractActionsAt,
   errorMessage,
   formatArchitectureMatrix,
+  repairActionsAt,
   reviseWithEdits,
   type Revision,
   type SourceEdit,
@@ -255,8 +255,8 @@ interface FixOutcome {
 }
 
 /**
- * Repairs arrow diagnostics and adds the missing entries
- * to the written `fails` and `with` clauses of functions. An omitted `fails` clause is inferred, so it never misses an
+ * Repairs source diagnostics and adds missing entries to the written `fails`
+ * and `with` clauses of functions. An omitted `fails` clause is inferred, so it never misses an
  * entry. In a module without service headers, an exported function with no
  * `with` clause misses its services; a module with service headers infers an
  * omitted `with` clause. A round applies the actions of all modules and checks
@@ -274,28 +274,28 @@ function fixContracts(first: Revision): FixOutcome {
     const inputs = revision.inputs();
     const edits: SourceEdit[] = [];
     const touched: string[] = [];
-    let repairsParameters = false;
+    let repairsSyntax = false;
     const sorted = [...inputs].sort(([a], [b]) => compareText(a, b));
     for (const [path, text] of sorted) {
       // An arrow edit comes first: an insertion at the arrow start must land before the new arrow.
-      const arrows = arrowActionsAt(revision, path, 0, text.length);
+      const repairs = repairActionsAt(revision, path, 0, text.length);
       const actions = [
-        ...arrows,
+        ...repairs,
         ...contractActionsAt(revision, path, 0, text.length, true),
       ];
       const own = actions.flatMap((a) => a.edits);
       if (applySourceEdits(text, own) === text) continue;
       edits.push(...own);
       for (const action of actions) touched.push(action.function);
-      repairsParameters ||= arrows.some((a) =>
-        a.diagnostic.code === "syntax/017"
+      repairsSyntax ||= repairs.some((a) =>
+        a.diagnostic.code.startsWith("syntax/")
       );
     }
     if (touched.length === 0) break;
     const updated = reviseWithEdits(revision, edits);
     if (!updated.ok) break;
     for (const id of touched) locations.add(id);
-    if (repairsParameters) unit = "location";
+    if (repairsSyntax) unit = "location";
     revision = updated.value;
   }
   const texts = new Map<string, string>();

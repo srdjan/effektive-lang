@@ -35,8 +35,8 @@ export error E = { code: Int }
 
 export const mk = (): Pair => { a: 1, b: 2 }
 export const spread = (p: Pair): Pair => { ...p, a: 9 }
-export const shorthand = (a: Int, b: Int): Pair => { a, b }
-export const singleComma = (a: Int): Single => { a, }
+export const shorthand = (a: Int, b: Int): Pair => { a: a, b: b }
+export const singleComma = (a: Int): Single => { a: a, }
 export const matched = (o: Option<Int>): Single => match o { Some(a) => { a: a }, None => { a: 0 } }
 export const blockSingle = (x: Int): Int => { x }
 export const unitBody = (): void => {}
@@ -390,7 +390,7 @@ export const allInline = (): {
     arr: all([Store.read(), 3]),
     tup: all([Store.read(), "ok"]),
     rec: all({ a: Store.read(), b: "yes" }),
-    shorthand: all({ a, c }),
+    shorthand: all({ a: a, c: c }),
   }
 }
 
@@ -435,7 +435,7 @@ export const badBorrowDefer = (borrow h: Handle) => defer(Files.use(h))
 export const badBorrowAll = (borrow h: Handle) ~> all({ a: Files.use(h) })
 export const badBorrowScoped = (borrow h: Handle) ~> scoped(forkScoped(Files.use(h)))
 export const badUsingDefer = () ~> using (h = Files.open()) { defer(Files.use(h)) } finally { Files.close(h) }
-export const badUsingShorthandAll = () ~> using (h = Files.open()) { all({ h }) } finally { Files.close(h) }
+export const badUsingShorthandAll = () ~> using (h = Files.open()) { all({ h: h }) } finally { Files.close(h) }
 export const badUsingRace = () ~> using (h = Files.open()) { scoped(forkScoped(race(Files.use(h), 1))) } finally { Files.close(h) }
 `,
   };

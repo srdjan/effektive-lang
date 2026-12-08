@@ -23,13 +23,13 @@ export const storedArticleSchema: Schema<StoredArticle> = schema()
 
 const keyOf = (id: ArticleId) => Key("articles/" + id)
 
-const unavailable = (cause: unknown) => StorageUnavailable({ cause })
+const unavailable = (cause: unknown) => StorageUnavailable({ cause: cause })
 
 const readEntry = (store: KeyValue, id: ArticleId) ~> {
     const key = keyOf(id)
     try {
       match store.get(key) {
-        Some(entry) => Some({ key, entry }),
+        Some(entry) => Some({ key: key, entry: entry }),
         None => None
       }
     } catch {
@@ -41,8 +41,15 @@ const readEntry = (store: KeyValue, id: ArticleId) ~> {
 const decodeStored = (serializer: ArticleCodec, key: Key, payload: Payload) ~>
   serializer.decode(payload) ?? fail(Corrupt({ key: Text(key), reason: "invalid article payload" }))
 
+type StoredKind = "draft" | "published"
+
 const toArticle = (lexical: LexicalOps, key: Key, expectedId: ArticleId, stored: StoredArticle) ~> {
-    const { id, revision, kind, title, body, publishedAt: publicationTime } = stored
+    const id = stored.id
+    const revision = stored.revision
+    const kind: StoredKind = stored.kind
+    const title = stored.title
+    const body = stored.body
+    const publicationTime = stored.publishedAt
     if (lexical.isBlank(id)) {
       fail(Corrupt({ key: Text(key), reason: "blank article id" }))
     } else if (ArticleId(id) !== expectedId) {
@@ -55,7 +62,7 @@ const toArticle = (lexical: LexicalOps, key: Key, expectedId: ArticleId, stored:
           Some(_instant) => fail(Corrupt({ key: Text(key), reason: "draft has publication time" })),
           None => Draft({
             id: ArticleId(id),
-            revision,
+            revision: revision,
             title: title,
             body: body
           })
@@ -71,10 +78,10 @@ const toArticle = (lexical: LexicalOps, key: Key, expectedId: ArticleId, stored:
             } else {
               Published({
                 id: ArticleId(id),
-                revision,
+                revision: revision,
                 title: NonBlankText(title),
                 body: NonBlankText(body),
-                publishedAt
+                publishedAt: publishedAt
               })
             },
           None => fail(Corrupt({ key: Text(key), reason: "missing publication time" }))

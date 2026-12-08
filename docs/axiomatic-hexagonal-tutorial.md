@@ -226,7 +226,7 @@ export const createQuote = (items: LineItem[]): Quote ~> {
     { schedule: persistenceRetry },
   )
   forkScoped(AuditPort.logQuote(quoteId))
-  { quoteId, total }
+  { quoteId: quoteId, total: total }
 }
 
 export const submitQuote = (input: unknown): Quote ~>

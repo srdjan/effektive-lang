@@ -2,7 +2,7 @@
 // inferred `fails` and `with` clauses (and the inferred input types of local
 // functions) into generated accepted programs, and the result checks with no
 // diagnostic and has the interface hash of the original. L2 compares a body
-// with a record binding, a spread, a fallback, `try`, `using`, or unit and
+// with a local field read, a spread, a fallback, `try`, `using`, or unit and
 // refined arithmetic with its plain form. L3 gives two demand types to one
 // parameter. L4 gives an arrow with an omitted `fails` and `with` clause the
 // set of its binding annotation. A law of tested seeds is not a proof.
@@ -134,63 +134,63 @@ function same(
 
 const BINDING_ROWS: readonly Row[] = [
   {
-    label: "B16 shorthand",
-    form: "(x): Int => {\n  const { a } = x\n  useInt(a)\n}",
+    label: "B16 local field read",
+    form: "(x): Int => {\n  const a = x.a\n  useInt(a)\n}",
     plain: "(x): Int => useInt(x.a)",
     params: "{ a: Int }",
     plainParams: "{ a: Int }",
   },
   same(
     "B16 renamed",
-    "(x): Int => {\n  const { a: v } = x\n  useInt(v)\n}",
+    "(x): Int => {\n  const v = x.a\n  useInt(v)\n}",
     "(x): Int => useInt(x.a)",
     "{ a: Int }",
   ),
   same(
     "B16 two fields",
-    "(x): Int => {\n  const { a, b: c } = x\n  a + c\n}",
+    "(x): Int => {\n  const a = x.a\n  const c = x.b\n  a + c\n}",
     "(x): Int => x.a + x.b",
     "{ a: Int, b: Int }",
   ),
   same(
     "B16 chained",
-    "(x): Int => {\n  const { inner } = x\n  const { a } = inner\n  useInt(a)\n}",
+    "(x): Int => {\n  const inner = x.inner\n  const a = inner.a\n  useInt(a)\n}",
     "(x): Int => useInt(x.inner.a)",
     "{ inner: { a: Int } }",
   ),
   same(
     "B16 field path",
-    "(x): Int => {\n  const { a } = x.inner\n  useInt(a)\n}",
+    "(x): Int => {\n  const a = x.inner.a\n  useInt(a)\n}",
     "(x): Int => useInt(x.inner.a)",
     "{ inner: { a: Int } }",
   ),
   same(
     "B16 annotated optional",
-    "(x): Option<Text> => {\n  const { nick }: User = x\n  nick\n}",
+    "(x): Option<Text> => {\n  const user: User = x\n  const nick = user.nick\n  nick\n}",
     "(x): Option<Text> => {\n  const u: User = x\n  u.nick\n}",
     "User",
   ),
   same(
     "B16 text field",
-    "(x): Text => {\n  const { name } = x\n  useText(name)\n}",
+    "(x): Text => {\n  const name = x.name\n  useText(name)\n}",
     "(x): Text => useText(x.name)",
     "{ name: Text }",
   ),
   same(
     "B16 refined field",
-    "(x): Pos => {\n  const { n } = x\n  usePos(n)\n}",
+    "(x): Pos => {\n  const n = x.n\n  usePos(n)\n}",
     "(x): Pos => usePos(x.n)",
     "{ n: Pos }",
   ),
   same(
     "B16 mixed fields",
-    "(x): Int => {\n  const { name, age } = x\n  useText(name)\n  useInt(age)\n}",
+    "(x): Int => {\n  const name = x.name\n  const age = x.age\n  useText(name)\n  useInt(age)\n}",
     "(x): Int => {\n  useText(x.name)\n  useInt(x.age)\n}",
     "{ age: Int, name: Text }",
   ),
   same(
     "B16 callable field",
-    "(x): Int => {\n  const { run } = { run: (n: Int): Int => n }\n  run(x)\n}",
+    "(x): Int => {\n  const record = { run: (n: Int): Int => n }\n  const run = record.run\n  run(x)\n}",
     "(x): Int => {\n  const r = { run: (n: Int): Int => n }\n  r.run(x)\n}",
     "Int",
   ),
@@ -571,7 +571,7 @@ const EFFECT_ROWS: readonly string[] = [
   "(n, t): Int => {\n  Svc.note(t)\n  Svc.ping(n)\n}",
   "(a, b): Int ~> try { Svc.ping(a) } catch { Boom(e) => b }",
   "(sql): Int ~> using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
-  "(x): Int => {\n  const { a } = x\n  useInt(a)\n}",
+  "(x): Int => {\n  const a = x.a\n  useInt(a)\n}",
   "(n: Int): Int fails Boom ~> risky(n)",
   "(t): Text with Svc.note ~> Svc.note(t)",
   "(n: Int): Int fails Boom with Svc.ping ~> Svc.ping(n)",

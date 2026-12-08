@@ -5,8 +5,8 @@
 // effectful non-literal `times` option reaches the result effects of the call.
 // L2: `all` over an array, a tuple, or a record, also an empty one, is
 // effect-only, and the checker, the lowering, and the validator agree. L3: a
-// scoped handle in a record gives the same escape diagnostic in the long field
-// form and in the shorthand field form. L4: a sink argument that composes
+// scoped handle in a record gives the same escape diagnostic when the field
+// has the local name or a different name. L4: a sink argument that composes
 // `takeSink` calls and named sinks through parentheses, blocks, `if`, and
 // `match` checks in `runStream` and `transduceStream`. A law of tested seeds
 // is not a proof.
@@ -532,7 +532,7 @@ function diagnosticsOfFiles(files: Readonly<Record<string, string>>): string[] {
   );
 }
 
-/** A scoped operation record `file` in a record, in the long or the short form. */
+/** A scoped operation record `file` in a record, with the selected field name. */
 function scopedProgram(field: string, wrap: string, record: string): string {
   const text = wrap.replace("RECORD", record.replace("$", field))
     .replace("USE", "file.read()")
@@ -543,7 +543,7 @@ const probe = () ~> using (file = Files.open()) { ${text} } finally { file.close
 `;
 }
 
-/** A borrowed host handle in a record, in the long or the short form. */
+/** A borrowed host handle in a record, with the selected field name. */
 function handleFiles(
   field: string,
   wrap: string,
@@ -572,31 +572,39 @@ function sweepScoped(
       const record = pick(random, RECORDS);
       const wrap = pick(random, WRAPS);
       const where = `seed ${seed}, step ${step}, ${wrap} with ${record}`;
-      const longRecord = diagnosticsOfFiles({
+      const sameRecord = diagnosticsOfFiles({
         "effektive.json": "{}",
         "m.eff": scopedProgram("file: file", wrap, record),
       });
-      const shortRecord = diagnosticsOfFiles({
+      const renamedRecord = diagnosticsOfFiles({
         "effektive.json": "{}",
-        "m.eff": scopedProgram("file", wrap, record),
+        "m.eff": scopedProgram("captured: file", wrap, record),
       });
-      assertEquals(longRecord, [ESCAPE_RECORD], `${where}: long scoped`);
-      assertEquals(shortRecord, [ESCAPE_RECORD], `${where}: short scoped`);
+      assertEquals(sameRecord, [ESCAPE_RECORD], `${where}: same scoped name`);
+      assertEquals(
+        renamedRecord,
+        [ESCAPE_RECORD],
+        `${where}: changed scoped name`,
+      );
       tally(counts, "scoped record");
-      const longHandle = diagnosticsOfFiles(
+      const sameHandle = diagnosticsOfFiles(
         handleFiles("handle: handle", wrap, record),
       );
-      const shortHandle = diagnosticsOfFiles(
-        handleFiles("handle", wrap, record),
+      const renamedHandle = diagnosticsOfFiles(
+        handleFiles("captured: handle", wrap, record),
       );
-      assertEquals(longHandle, [ESCAPE_HANDLE], `${where}: long handle`);
-      assertEquals(shortHandle, [ESCAPE_HANDLE], `${where}: short handle`);
+      assertEquals(sameHandle, [ESCAPE_HANDLE], `${where}: same handle name`);
+      assertEquals(
+        renamedHandle,
+        [ESCAPE_HANDLE],
+        `${where}: changed handle name`,
+      );
       tally(counts, "borrowed handle");
     }
   }
 }
 
-Deno.test("BP2-21.L3: a scoped handle in a record escapes in the long and the short field form", () => {
+Deno.test("BP2-21.L3: a scoped handle in a record escapes with the local name or another field name", () => {
   const counts = new Map<string, number>();
   sweepScoped(counts, [1, 2, 3, 4, 5, 6, 7, 8], 8);
   assertEquals(sorted(counts), [
@@ -633,7 +641,7 @@ function drawSink(
     case 0:
       return `(${inner()})`;
     case 1: {
-      // `{ a }` is a record with a shorthand field, so a name needs a binding.
+      // A local binding forces a block when its result is a single name.
       const last = inner();
       return /^\w+$/.test(last) ? `{ const k = 1; ${last} }` : `{ ${last} }`;
     }

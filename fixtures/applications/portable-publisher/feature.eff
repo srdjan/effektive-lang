@@ -7,15 +7,15 @@ export error MissingArticle = { id: ArticleId }
 export error PublishConflict = { id: ArticleId }
 export type PublishFailure = MissingArticle | InvalidArticle | RevisionExhausted | Corrupt | StorageUnavailable | StorageUncertain | PublishConflict
 
-const receipt = (article: Published, outcome: PublishOutcome) => { id: article.id, revision: article.revision, outcome }
+const receipt = (article: Published, outcome: PublishOutcome) => { id: article.id, revision: article.revision, outcome: outcome }
 
 const settleConflict = (id: ArticleId) ~>
   match ArticleStore.load(id) {
     Some(observed) => match observed.article {
       Published(article) => receipt(article, "settled"),
-      Draft(article) => fail(PublishConflict({ id }))
+      Draft(article) => fail(PublishConflict({ id: id }))
     },
-    None => fail(PublishConflict({ id }))
+    None => fail(PublishConflict({ id: id }))
   }
 
 const publishReady = (ready: ReadyDraft, token: SnapshotToken) ~> {
@@ -45,7 +45,7 @@ const publishWithStore = (id: ArticleId) ~>
       Published(article) => receipt(article, "already-published"),
       Draft(article) => publishDraft(article, observed.token)
     },
-    None => fail(MissingArticle({ id }))
+    None => fail(MissingArticle({ id: id }))
   }
 
 export const publishArticleFeature = (rawId: Text): PublishReceipt

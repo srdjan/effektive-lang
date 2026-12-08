@@ -202,7 +202,7 @@ Deno.test("parse and each syntax query never throw, and hasProblem follows the s
     diagnosticOnly: 305,
     missing: 304,
     error: 184,
-    nodes: 142192,
+    nodes: 143102,
   });
 });
 
@@ -708,18 +708,18 @@ function codesOf(source: string): string {
     .join(",");
 }
 
-/** The positions of a word: a type, a pattern name, and three record labels. */
+/** The positions of a word: a type, a pattern name, a binding name, and three record labels. */
 function positions(word: string): Readonly<Record<string, string>> {
   return {
     type: codesOf(`type T = ${word}\n`),
     pattern: codesOf(`const f = (x: int): int => match x { ${word} => 1 }\n`),
     literalLabel: codesOf(`const r = { ${word}: 1 }\n`),
     typeLabel: codesOf(`type R = { ${word}: int }\n`),
-    bindingLabel: codesOf(
-      `const f = (o: int): int => {\n  const { ${word}: c } = o\n  c\n}\n`,
+    memberLabel: codesOf(
+      `const f = (o: int): int => {\n  const c = o.${word}\n  c\n}\n`,
     ),
-    bindingShorthand: codesOf(
-      `const f = (o: int): int => {\n  const { ${word} } = o\n  c\n}\n`,
+    bindingName: codesOf(
+      `const f = (o: int): int => {\n  const ${word} = o\n  c\n}\n`,
     ),
   };
 }
@@ -734,16 +734,16 @@ Deno.test("each parser-checked word is rejected as a pattern name, and parses as
       pattern: "syntax/007",
       literalLabel: "",
       typeLabel: "",
-      bindingLabel: "",
-      bindingShorthand: "syntax/007",
+      memberLabel: "",
+      bindingName: "syntax/007",
     },
     while: {
       type: "syntax/007",
       pattern: "syntax/007",
       literalLabel: "",
       typeLabel: "",
-      bindingLabel: "",
-      bindingShorthand: "syntax/007",
+      memberLabel: "",
+      bindingName: "syntax/007",
     },
   });
 });

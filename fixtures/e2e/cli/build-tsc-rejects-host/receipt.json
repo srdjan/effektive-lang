@@ -5,7 +5,7 @@
     "main.eff": "sha256:bc724646ed8ee193bad45d670b8f9a514a105863362c417367f4b1ea221ab576",
     "users-live.ts": "sha256:707afe63c86d9b84693960e1f48889d33d64c5f4957782740fc86cca34bc5ff2",
     "users-service.eff": "sha256:c14a4c0a15ec430e6a1c3d134f1018e6fffc7d167b6a3a42717b725b01617239",
-    "users.eff": "sha256:ac6ad18217bbc926c9470ccd1b9fea02fa5d968270d2d70601d3f7bf473fe71d"
+    "users.eff": "sha256:5ce7ee32a06b07256ea330b2328676124162ad1e45d4febfa6a23530cb042f91"
   },
   "scenario": "cli/build-tsc-rejects-host",
   "steps": [

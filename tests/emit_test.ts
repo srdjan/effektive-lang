@@ -759,7 +759,7 @@ export type Outer = { inner: Inner }
 error Boom = { reason: Reason }
 type Reason = "a" | "b"
 type Inner = { n: int }
-export const make = (n: Int): Outer => ({ inner: { n } })
+export const make = (n: Int): Outer => ({ inner: { n: n } })
 type Int = int
 `);
   assert(
@@ -3596,27 +3596,22 @@ export const mul = (a: Int, b: Int): Int => a * b
   );
 });
 
-Deno.test("PRU4.1: shorthand record and update fields lift pure local functions", () => {
+Deno.test("PRU4.1: record literals and updates lift pure local functions", () => {
   const output = emitValidated(
     `type Int = int
 service Clock { tick(n: Int): Int }
 type Handler = { run: () ~> Int with Clock.tick }
 type ParamHandler = { run: (n: Int) ~> Int with Clock.tick }
 
-export const fromShorthand = (run: () => Int): Handler => ({ run })
 export const fromExplicit = (run: () => Int): Handler => ({ run: run })
 export const fromLocal = (): Handler => {
   const run = (): Int => 1
-  ({ run })
+  ({ run: run })
 }
-export const fromUpdate = (h: Handler, run: () => Int): Handler => ({ ...h, run })
-export const fromParam = (run: (n: Int) => Int): ParamHandler => ({ run })
-export const alreadyEffect = (run: () ~> Int with Clock.tick): Handler => ({ run })
+export const fromUpdate = (h: Handler, run: () => Int): Handler => ({ ...h, run: run })
+export const fromParam = (run: (n: Int) => Int): ParamHandler => ({ run: run })
+export const alreadyEffect = (run: () ~> Int with Clock.tick): Handler => ({ run: run })
 `,
-  );
-  assertStringIncludes(
-    output,
-    "export const fromShorthand = (run: () => Int): Handler => ({\n  run: () => Effect.succeed(run()),\n});",
   );
   assertStringIncludes(
     output,

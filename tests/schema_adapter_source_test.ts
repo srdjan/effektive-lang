@@ -173,7 +173,7 @@ const defaulted: SchemaEncodedOptional<Int> = schemaDefaultKey(integer, (): Int 
 const normalized: SchemaOptional<Int> = schemaOptionalTransform(optional, optional,
   (value: Option<Int>): Option<Int> => value,
   (value: Option<Int>): Option<Int> => value)
-const record = schemaStruct({ option, defaulted, normalized })`,
+const record = schemaStruct({ option: option, defaulted: defaulted, normalized: normalized })`,
   );
   accepted(
     optionalTransformPrefix +

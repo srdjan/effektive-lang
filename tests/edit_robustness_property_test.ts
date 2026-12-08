@@ -147,13 +147,13 @@ for (const seed of SEEDS) {
 
 const EXPECTED_L1: Record<number, readonly [number, number]> = {
   1: [26, 4],
-  2: [24, 6],
+  2: [26, 4],
   3: [28, 2],
-  4: [22, 8],
+  4: [21, 9],
   5: [28, 2],
-  6: [26, 4],
+  6: [25, 5],
   7: [24, 6],
-  8: [23, 7],
+  8: [22, 8],
 };
 
 const EXPECTED_SPREAD: Record<number, readonly [number, number]> = {
@@ -401,41 +401,47 @@ for (const seed of SEEDS) {
 const L4_ANSWERED: Record<number, Record<string, number>> = {
   1: {
     completions: 111,
-    hover: 5,
+    hover: 4,
     signature: 1,
     definition: 15,
     references: 15,
   },
-  2: { completions: 119, hover: 20, definition: 35, references: 35 },
+  2: {
+    completions: 114,
+    hover: 19,
+    signature: 2,
+    definition: 33,
+    references: 33,
+  },
   3: {
     completions: 118,
-    hover: 12,
+    hover: 11,
     signature: 2,
-    definition: 16,
-    references: 16,
+    definition: 19,
+    references: 19,
   },
-  4: { completions: 110, hover: 17, definition: 26, references: 26 },
-  5: { completions: 113, hover: 18, definition: 20, references: 20 },
+  4: { completions: 111, hover: 15, definition: 21, references: 21 },
+  5: { completions: 116, hover: 18, definition: 23, references: 23 },
   6: {
-    completions: 113,
-    hover: 9,
+    completions: 115,
+    hover: 10,
     signature: 1,
-    definition: 21,
-    references: 21,
+    definition: 24,
+    references: 24,
   },
   7: {
     completions: 108,
     hover: 17,
     signature: 2,
-    definition: 24,
-    references: 24,
+    definition: 26,
+    references: 26,
   },
   8: {
-    completions: 119,
+    completions: 117,
     hover: 12,
     signature: 2,
-    definition: 28,
-    references: 28,
+    definition: 26,
+    references: 26,
   },
 };
 

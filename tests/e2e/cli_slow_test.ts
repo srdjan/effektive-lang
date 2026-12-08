@@ -94,6 +94,72 @@ Deno.test("cli check rejects an effectful callback for a parameter of a => funct
   assertReceipt(receipt);
 });
 
+Deno.test("cli requires explicit record fields and ordered field reads", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "explicit-record-fields" },
+    async (project) => {
+      const legacy = await project.cli(["check", "legacy"]);
+      assertEquals(legacy.exit, 1);
+      assertEquals(
+        legacy.stdout,
+        "records.eff:6:9: error syntax/019: bind the record once and read each field in order\n" +
+          "records.eff:8:5: error syntax/018: write the record field as `total: total`\n",
+      );
+      const fixed = await project.cli(["check", "legacy", "--fix"]);
+      assertEquals(fixed.exit, 1);
+      assertEquals(
+        fixed.stdout,
+        "records.eff:6:9: error syntax/019: bind the record once and read each field in order\n",
+      );
+      assertEquals(
+        fixed.stderr,
+        "1 module, 1 diagnostic, fixed 1 location in 1 file\n",
+      );
+      assertEquals(
+        Deno.readTextFileSync(`${project.root}/legacy/records.eff`).split(
+          "\n",
+        )[7],
+        "  { total: total, first: previous }",
+      );
+      const canonical = await project.cli(["build", "canonical", "--tsc"]);
+      assertEquals(canonical.exit, 0, canonical.stdout + canonical.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        result: { total: 5, first: 3 },
+        events: ["load", "revision", "audit", "id"],
+        state: "ready",
+        block: 11,
+      }]);
+
+      const deep = "type Int = int\nconst n: Int = 1\nconst f = " +
+        "(".repeat(255) + "{ n }" + ")".repeat(255) + "\n";
+      await project.edit("legacy/records.eff", deep);
+      const atLimit = await project.cli(["check", "legacy", "--fix"]);
+      assertEquals(atLimit.exit, 1);
+      assertEquals(
+        atLimit.stdout,
+        "records.eff:3:268: error syntax/009: reduce nesting before writing the record field as `n: n`\n",
+      );
+      assertEquals(atLimit.stderr, "1 module, 1 diagnostic\n");
+      assertEquals(
+        Deno.readTextFileSync(`${project.root}/legacy/records.eff`),
+        deep,
+      );
+      const belowLimit = "type Int = int\nconst n: Int = 1\nconst f = " +
+        "(".repeat(254) + "{ n }" + ")".repeat(254) + "\n";
+      await project.edit("legacy/records.eff", belowLimit);
+      const repaired = await project.cli(["check", "legacy", "--fix"]);
+      assertEquals(repaired.exit, 0, repaired.stdout);
+      assertEquals(
+        repaired.stderr,
+        "1 module, 0 diagnostics, fixed 1 location in 1 file\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check accepts the order lifecycle application", async () => {
   const receipt = await runScenario(
     {

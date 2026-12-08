@@ -12,7 +12,6 @@
 
 import { BACKEND_UNAVAILABLE_TEXT } from "../core/typescript.ts";
 import {
-  arrowActionsAt,
   clauseActionsAt,
   completionsAt,
   CONFIG_FILE,
@@ -30,6 +29,7 @@ import {
   prepareRenameAt,
   referencesAt,
   renameAt,
+  repairActionsAt,
   type Result,
   type Revision,
   SEMANTIC_TOKEN_MODIFIERS,
@@ -547,13 +547,13 @@ export function codeActionRequest(
       undefined,
     )
     : [];
-  const arrows = wantQuickfix
-    ? arrowActionsAt(cursor.revision, cursor.path, cursor.offset, end)
+  const repairs = wantQuickfix
+    ? repairActionsAt(cursor.revision, cursor.path, cursor.offset, end)
     : [];
   const rewrites = wantRewrite
     ? clauseActionsAt(cursor.revision, cursor.path, cursor.offset)
     : [];
-  if (fixes.length === 0 && arrows.length === 0 && rewrites.length === 0) {
+  if (fixes.length === 0 && repairs.length === 0 && rewrites.length === 0) {
     return answer([]);
   }
   if (!freshProject(cursor, ctx)) return answer([]);
@@ -571,7 +571,7 @@ export function codeActionRequest(
     }));
   return answer([
     ...asActions(fixes, "quickfix"),
-    ...arrows.map((action) => ({
+    ...repairs.map((action) => ({
       title: action.title,
       kind: "quickfix",
       diagnostics: [{

@@ -12,15 +12,15 @@ export const encodeOrder = (order: Order): Order ~>
   schemaEncode(order)
 
 export const pay = (order: Pending, receipt: Receipt): Paid =>
-  Paid({ id: order.id, total: order.total, receipt })
+  Paid({ id: order.id, total: order.total, receipt: receipt })
 
 export const ship = (order: Paid, tracking: Tracking): Shipped =>
-  Shipped({ id: order.id, receipt: order.receipt, tracking })
+  Shipped({ id: order.id, receipt: order.receipt, tracking: tracking })
 
 export const cancel = (order: Pending | Paid, reason: Reason): Cancelled =>
   match order {
-    Pending(p) => Cancelled({ id: p.id, reason }),
-    Paid(p) => Cancelled({ id: p.id, reason })
+    Pending(p) => Cancelled({ id: p.id, reason: reason }),
+    Paid(p) => Cancelled({ id: p.id, reason: reason })
   }
 
 export const stateOf = (order: Order): StateName =>
@@ -49,8 +49,8 @@ export const describe = (order: Order): Text =>
 
 export const cancelAny = (order: Order, reason: Reason): Cancelled ~>
   match order {
-    Pending(p) => Cancelled({ id: p.id, reason }),
-    Paid(p) => Cancelled({ id: p.id, reason }),
+    Pending(p) => Cancelled({ id: p.id, reason: reason }),
+    Paid(p) => Cancelled({ id: p.id, reason: reason }),
     Shipped(s) => fail(InvalidTransition({ id: s.id, state: "shipped" })),
     Cancelled(c) => fail(InvalidTransition({ id: c.id, state: "cancelled" }))
   }

@@ -194,7 +194,7 @@ for (
     valid(
       `${AZ}type U = ${members}
 export const f = (x: Z): U => ({ k: [], v: x })
-export const g = (v: Z): U => ({ k: [], v })
+export const g = (v: Z): U => ({ k: [], v: v })
 export const h = (x: A): U => ({ k: [], v: (x) })
 `,
     );

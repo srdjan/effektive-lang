@@ -13,7 +13,6 @@
 // after the spans are removed, after the old name and the new name are
 // replaced by one placeholder in each string and key, and after the counters
 // and hashes below are cut. A list may also match in another order.
-// A shorthand `{ x }` comes back from a rename pair as `{ x: x }`.
 
 import { assert, assertEquals } from "@std/assert";
 import { makeRandom } from "../scripts/lib.ts";
@@ -261,10 +260,7 @@ function startAfter(
   for (const edit of [...edits].sort((a, b) => a.span.start - b.span.start)) {
     if (edit.span.source !== source) continue;
     if (edit.span.start === start && edit.span.end === end) {
-      const prefix = edit.text.includes(": ")
-        ? edit.text.lastIndexOf(": ") + 2
-        : 0;
-      return start + shift + prefix;
+      return start + shift;
     }
     if (edit.span.start < start) {
       shift += edit.text.length - (edit.span.end - edit.span.start);
@@ -282,7 +278,7 @@ function freshName(random: () => number, files: Files): string {
   }
 }
 
-type Class = "local" | "type" | "value" | "error" | "service" | "cap" | "short";
+type Class = "local" | "type" | "value" | "error" | "service" | "cap";
 const CLASSES: readonly Class[] = [
   "local",
   "type",
@@ -290,15 +286,12 @@ const CLASSES: readonly Class[] = [
   "error",
   "service",
   "cap",
-  "short",
 ];
 
 /** The occurrences that `prepareRenameAt` accepts, in each class. */
 function candidates(revision: Revision, kind: Class): readonly Occurrence[] {
   return revision.symbolIndex().occurrences.filter((o) =>
-    (kind === "short" ? o.shorthand && o.target.kind === "local" : (
-      o.target.kind === kind && !o.shorthand
-    )) &&
+    o.target.kind === kind &&
     prepareRenameAt(revision, o.span.source, o.span.start) !== undefined
   );
 }
@@ -375,27 +368,9 @@ function checkFreshRename(
   );
   assert(back.ok, `${where}: back refused: ${back.ok ? "" : back.error}`);
   const restored = applyAll(changed, back.value);
-  // A shorthand `{ x }` comes back as `{ x: x }`; each other edit comes back exactly.
-  const expected = applyAll(
-    files,
-    edits.map((e) => ({
-      ...e,
-      text: e.text.includes(": ") ? `${old}: ${old}` : old,
-    })),
-  );
-  assertEquals(restored, expected, `${where}: back text`);
-  if (edits.some((e) => e.text.includes(": "))) {
-    assertEquals(
-      irDifferences(original, compile(restored), [old]),
-      [],
-      `${where}: back IR differs in`,
-    );
-    tally(counts, "back expanded");
-  } else {
-    assertEquals(restored, files, `${where}: back is the original`);
-    assertEquals(irOf(compile(restored)), originalIr, `${where}: back IR`);
-    tally(counts, "back restored");
-  }
+  assertEquals(restored, files, `${where}: back is the original`);
+  assertEquals(irOf(compile(restored)), originalIr, `${where}: back IR`);
+  tally(counts, "back restored");
 }
 
 function freshRenames(seed: number, classes: readonly Class[]): Counts {
@@ -434,7 +409,6 @@ const FRESH_EXPECTED: Readonly<Record<Class, readonly [string, number][]>> = {
   error: [["back restored", 1], ["renamed error", 1]],
   service: [["back restored", 1], ["renamed service", 1]],
   cap: [["back restored", 1], ["renamed cap", 1]],
-  short: [["back expanded", 1], ["renamed short", 1]],
 };
 
 for (const seed of PROJECT_SEEDS) {
@@ -445,39 +419,40 @@ for (const seed of PROJECT_SEEDS) {
   }
 }
 
-/** Parameters and a record binding with shorthand fields, for the shorthand declaration. */
-const SHORTHAND = new Map([
+/** Parameters and locals that share names with record fields. */
+const RECORD_LOCALS = new Map([
   ["effektive.json", "{}"],
   [
     "m.eff",
     `export type Int = int
-export const pair = (a: Int, b: Int): { a: Int, b: Int } => ({ a, b })
+export const pair = (a: Int, b: Int): { a: Int, b: Int } => ({ a: a, b: b })
 export const swap = (p: { a: Int, b: Int }): Int => {
-  const { a, b: c } = p
+  const a = p.a
+  const c = p.b
   a + c
 }
 `,
   ],
 ]);
 
-/** A name in `SHORTHAND`: the text before it, and the offset of the name in that text. */
-const SHORTHAND_NAMES: readonly (readonly [string, number])[] = [
+/** A name in `RECORD_LOCALS`: the text before it, and the offset of the name in that text. */
+const RECORD_LOCALS_NAMES: readonly (readonly [string, number])[] = [
   ["(a: Int", 1],
   [", b: Int)", 2],
-  ["a, b: c", 0],
-  ["c }", 0],
+  ["const a =", 6],
+  ["const c =", 6],
   ["p: {", 0],
 ];
 
 for (const name of ["zq", "Zq9"]) {
-  Deno.test(`BP2-23.L2: a rename of a shorthand declaration expands each shorthand use and renames back (${name})`, () => {
+  Deno.test(`BP2-23.L2: renaming a local keeps the record field names and renames back (${name})`, () => {
     const counts: Counts = new Map();
-    const original = compile(SHORTHAND);
+    const original = compile(RECORD_LOCALS);
     assertEquals(codesOf(original), [], "handwritten project");
-    const text = SHORTHAND.get("m.eff") ?? "";
-    for (const [needle, offset] of SHORTHAND_NAMES) {
+    const text = RECORD_LOCALS.get("m.eff") ?? "";
+    for (const [needle, offset] of RECORD_LOCALS_NAMES) {
       checkFreshRename(
-        SHORTHAND,
+        RECORD_LOCALS,
         original,
         irOf(original),
         { source: "m.eff", start: text.indexOf(needle) + offset },
@@ -486,7 +461,7 @@ for (const name of ["zq", "Zq9"]) {
         counts,
       );
     }
-    assertEquals(sorted(counts), [["back expanded", 3], ["back restored", 2]]);
+    assertEquals(sorted(counts), [["back restored", 5]]);
   });
 }
 
@@ -531,7 +506,7 @@ const CAPTURE =
   "refused: The rename would capture or conflict with another binding.";
 
 const NAME_GROUPS: readonly (readonly Class[])[] = [
-  ["local", "short", "type"],
+  ["local", "type"],
   ["value", "error", "service", "cap"],
 ];
 
@@ -543,13 +518,13 @@ const NAME_CASES: readonly {
   {
     seed: 1,
     group: 0,
-    expected: [[CONFLICT, 3], [CAPTURE, 1], ["renamed", 5]],
+    expected: [[CONFLICT, 2], [CAPTURE, 1], ["renamed", 3]],
   },
   { seed: 1, group: 1, expected: [[CONFLICT, 4], ["renamed", 8]] },
   {
     seed: 2,
     group: 0,
-    expected: [[CONFLICT, 2], [RESERVED, 3], ["renamed", 4]],
+    expected: [[CONFLICT, 2], [RESERVED, 3], ["renamed", 1]],
   },
   {
     seed: 2,
@@ -559,14 +534,14 @@ const NAME_CASES: readonly {
   {
     seed: 3,
     group: 0,
-    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 6]],
+    expected: [[CONFLICT, 3], [RESERVED, 1], ["renamed", 2]],
   },
   {
     seed: 3,
     group: 1,
     expected: [[CONFLICT, 7], [RESERVED, 1], ["renamed", 4]],
   },
-  { seed: 4, group: 0, expected: [[CONFLICT, 2], ["renamed", 7]] },
+  { seed: 4, group: 0, expected: [[CONFLICT, 1], ["renamed", 5]] },
   {
     seed: 4,
     group: 1,
@@ -575,7 +550,7 @@ const NAME_CASES: readonly {
   {
     seed: 5,
     group: 0,
-    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 6]],
+    expected: [[CONFLICT, 1], [RESERVED, 1], ["renamed", 4]],
   },
   {
     seed: 5,
@@ -585,7 +560,7 @@ const NAME_CASES: readonly {
   {
     seed: 6,
     group: 0,
-    expected: [[CONFLICT, 1], [RESERVED, 1], ["renamed", 7]],
+    expected: [[RESERVED, 1], ["renamed", 5]],
   },
   {
     seed: 6,
@@ -707,7 +682,7 @@ const INDEX_CASES: readonly {
   {
     seed: 2,
     whole: [["references", 231]],
-    edited: [["references", 867], ["valid", 1], ["with diagnostics", 3]],
+    edited: [["references", 866], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 3,
@@ -722,7 +697,7 @@ const INDEX_CASES: readonly {
   {
     seed: 5,
     whole: [["references", 217]],
-    edited: [["references", 849], ["valid", 1], ["with diagnostics", 3]],
+    edited: [["references", 847], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 6,

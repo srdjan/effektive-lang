@@ -687,8 +687,8 @@ Deno.test("a body edit of getUser leaves the users interface hash unchanged", ()
   const after = checkExamples((files) => {
     const text = files["users.eff"];
     const edited = text.replace(
-      "None => fail(UserMissing({ id }))",
       "None => fail(UserMissing({ id: id }))",
+      "None => fail((UserMissing({ id: id })))",
     );
     assertNotEquals(edited, text);
     files["users.eff"] = edited;

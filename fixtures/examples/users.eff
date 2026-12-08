@@ -10,12 +10,12 @@ import {
 export const getUser = (id: UserId): User ~>
   match Users.find(id) {
     Some(user) => user,
-    None => fail(UserMissing({ id }))
+    None => fail(UserMissing({ id: id }))
   }
 
 export const rename = (id: UserId, name: Name): User ~> {
   const user = getUser(id)
-  const renamed = { ...user, name }
+  const renamed = { ...user, name: name }
   Users.save(renamed)
   renamed
 }

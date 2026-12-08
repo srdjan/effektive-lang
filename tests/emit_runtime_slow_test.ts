@@ -71,7 +71,7 @@ const WIDENED_RECORDS = [
   "type C = { inner: { x: Int }, label: Text }",
   "type Variants = A | B | C",
   "const fieldsSchema: Schema<{ x: Int }> = schema()",
-  "export const make = (x: Int): A => A({ x })",
+  "export const make = (x: Int): A => A({ x: x })",
   "export const widen = (a: A): B => B(a)",
   "export const update = (a: A): B => B({ ...a, x: 9 })",
   'export const nested = (a: A): C => C({ inner: a, label: "n" })',
@@ -1746,7 +1746,7 @@ export const b21 = (d: Duration, n: Int): Duration => d / n + (n * 1ms)
 
 // ------------------------------------------------------------------ PRU4
 
-Deno.test("PRU4.1: shorthand { run } and { ...h, run } lift pure local functions, pass strict check, and execute", async () => {
+Deno.test("PRU4.1: explicit fields lift pure local functions, pass strict check, and execute", async () => {
   const output = await compileStrictTarget(
     {
       "main.eff": `
@@ -1755,22 +1755,20 @@ service Clock { tick(n: Int): Int }
 type Handler = { run: () ~> Int with Clock.tick }
 type ParamHandler = { run: (n: Int) ~> Int with Clock.tick }
 
-export const fromShorthand = (run: () => Int): Handler => ({ run })
 export const fromExplicit = (run: () => Int): Handler => ({ run: run })
 export const fromLocal = (k: Int): Handler => {
   const run = (): Int => k + 1
-  ({ run })
+  ({ run: run })
 }
-export const fromUpdate = (h: Handler, run: () => Int): Handler => ({ ...h, run })
-export const fromParam = (run: (n: Int) => Int): ParamHandler => ({ run })
+export const fromUpdate = (h: Handler, run: () => Int): Handler => ({ ...h, run: run })
+export const fromParam = (run: (n: Int) => Int): ParamHandler => ({ run: run })
 export const runAll = (): Int[] with Clock.tick ~> {
   const base: Handler = { run: () ~> Clock.tick(10) }
-  const h1 = fromShorthand(() => 7)
-  const h2 = fromExplicit(() => 8)
-  const h3 = fromLocal(9)
-  const h4 = fromUpdate(base, () => 11)
-  const h5 = fromParam((n) => n * 3)
-  [base.run(), h1.run(), h2.run(), h3.run(), h4.run(), h5.run(4)]
+  const explicit = fromExplicit(() => 8)
+  const local = fromLocal(9)
+  const update = fromUpdate(base, () => 11)
+  const parameter = fromParam((n) => n * 3)
+  [base.run(), explicit.run(), local.run(), update.run(), parameter.run(4)]
 }
 `,
     },
@@ -1789,7 +1787,7 @@ console.log(JSON.stringify({ values, ticks }));
     "effektive-review-pru4-1-",
   );
   assertEquals(JSON.parse(output), {
-    values: [20, 7, 8, 10, 11, 12],
+    values: [20, 8, 10, 11, 12],
     ticks: 1,
   });
 });
@@ -2269,8 +2267,8 @@ export service Audit {
 }
 export const mk = (): Pair => { a: 1, b: 2 }
 export const spread = (p: Pair): Pair => { ...p, a: 9 }
-export const shorthand = (a: Int, b: Int): Pair => { a, b }
-export const singleComma = (a: Int): Wrap => { a, }
+export const shorthand = (a: Int, b: Int): Pair => { a: a, b: b }
+export const singleComma = (a: Int): Wrap => { a: a, }
 export const maybeAudit = (flag: Bool): void with Audit.record ~> {
   if (flag) { Audit.record("seen") }
 }
@@ -2481,7 +2479,7 @@ export const runDd4 = (): {
   const allRec = all({ a: Store.next(), b: 2 })
   const allArr = all([Store.next(), 3])
   const raced = race(Store.next(), 99)
-  { retried, timed, directProvided, blockProvided, scopedSum, allRec, allArr, raced }
+  { retried: retried, timed: timed, directProvided: directProvided, blockProvided: blockProvided, scopedSum: scopedSum, allRec: allRec, allArr: allArr, raced: raced }
 }
 `,
     },

@@ -227,8 +227,8 @@ Deno.test("absent optional fields stay absent in decoded and source records", as
       "main.eff": `type Text = string
 type Int = int
 export type Key = { a: Text, b?: Int }
-export const mk = (a: Text): Key => ({ a })
-export const mkb = (a: Text, b: Int): Key => ({ a, b })
+export const mk = (a: Text): Key => ({ a: a })
+export const mkb = (a: Text, b: Int): Key => ({ a: a, b: b })
 `,
     },
     ["main.eff"],

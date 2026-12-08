@@ -183,7 +183,7 @@ export function contractActionsAt(
   }
   return output;
 }
-type ArrowAction = ContractAction & { readonly diagnostic: Diagnostic };
+type DiagnosticAction = ContractAction & { readonly diagnostic: Diagnostic };
 /**
  * The actions that repair an arrow diagnostic that touches the range. An edit
  * replaces a wrong arrow token or adds parentheses around a bare parameter.
@@ -193,7 +193,19 @@ export function arrowActionsAt(
   path: EditorPath,
   start: EditorOffset,
   endInput: EditorOffset | undefined,
-): readonly ArrowAction[] {
+): readonly DiagnosticAction[] {
+  return repairActionsAt(revision, path, start, endInput).filter((action) =>
+    action.diagnostic.code !== "syntax/018"
+  );
+}
+
+/** The safe source edits for arrow and record diagnostics. */
+export function repairActionsAt(
+  revision: Revision,
+  path: EditorPath,
+  start: EditorOffset,
+  endInput: EditorOffset | undefined,
+): readonly DiagnosticAction[] {
   const end = endInput === undefined ? start : endInput;
   const module = revision.checkedModuleAt(path);
   if (module === undefined || !isSourcePath(path)) {
@@ -204,17 +216,20 @@ export function arrowActionsAt(
     ...module.diagnostics,
     ...(revision.moduleInfoAt(path)?.parseDiagnostics ?? []),
   ];
-  return diagnostics.flatMap((diagnostic): ArrowAction[] => {
+  return diagnostics.flatMap((diagnostic): DiagnosticAction[] => {
     const span = diagnostic.span;
     if (span.source !== path || span.end < start || end < span.start) {
       return [];
     }
-    if (diagnostic.code === "syntax/017") {
-      const parameter = tree.text.slice(span.start, span.end);
+    if (diagnostic.code === "syntax/017" || diagnostic.code === "syntax/018") {
+      const name = tree.text.slice(span.start, span.end);
+      const replacement = diagnostic.code === "syntax/017"
+        ? `(${name})`
+        : `${name}: ${name}`;
       return [{
-        title: `Write \`(${parameter})\``,
+        title: `Write \`${replacement}\``,
         function: `${path}:${span.start}`,
-        edits: [{ span: span, text: `(${parameter})` }],
+        edits: [{ span: span, text: replacement }],
         diagnostic: diagnostic,
       }];
     }

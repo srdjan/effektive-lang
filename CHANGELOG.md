@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record literals require a value for each named field. The CLI and editor can expand shorthand fields. Local destructuring gives a diagnostic. One binding and ordered field reads replace it.
+
 - Each arrow parameter list uses parentheses. The compiler flags a bare parameter and offers a fix. This also applies to refinement predicates.
 
 ## 0.20.0 - 2026-12-08

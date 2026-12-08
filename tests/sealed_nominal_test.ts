@@ -93,8 +93,8 @@ export type Hidden = Secret
 sealed type SecretRecord = { title: Text }
 export type HiddenRecord = SecretRecord
 export const positive = (value: Int): Positive => Positive(value)
-export const article = (id: Positive, title: Text): Article => Article({ id, title })
-export const update = (value: Article, title: Text): Article => ({ ...value, title })
+export const article = (id: Positive, title: Text): Article => Article({ id: id, title: title })
+export const update = (value: Article, title: Text): Article => ({ ...value, title: title })
 export const add = (left: Positive, right: Positive): Positive => left + right
 export const multiply = (left: Positive, right: Int): Int => Int(left) * right
 export const toInt = (value: Positive): Int => Int(value)
@@ -244,7 +244,7 @@ export const make = (): Count => Count(1)
 export const widen = (value: Count): Int => Int(value)
 export const add = (left: Count, right: Count): Count => left + right
 export const contextual = (): sealed => sealed(1)
-export const update = (row: Row, count: Count): Row => ({ ...row, count })
+export const update = (row: Row, count: Count): Row => ({ ...row, count: count })
 export const decoded = (input: Count): Count fails SchemaError ~> schemaDecode(countSchema, input)
 `,
   }, ["main.eff"]);

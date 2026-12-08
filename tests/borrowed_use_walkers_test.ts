@@ -65,7 +65,7 @@ const RECORD_ROWS: readonly Row[] = [
   },
   {
     name: "shorthand field",
-    body: "const saved = { file }; saved",
+    body: "const saved = { file: file }; saved",
     reports: 1,
   },
   {
@@ -152,7 +152,7 @@ const HANDLE_ROWS: readonly Row[] = [
   },
   {
     name: "shorthand field",
-    body: "const saved = { handle }; Files.read(handle)",
+    body: "const saved = { handle: handle }; Files.read(handle)",
     reports: 1,
   },
   {
@@ -180,7 +180,7 @@ const PARAMETER_ROWS: readonly Row[] = [
   { name: "return the handle", body: '{ handle; "x" }', reports: 1 },
   {
     name: "shorthand field",
-    body: '{ const saved = { handle }; "x" }',
+    body: '{ const saved = { handle: handle }; "x" }',
     reports: 1,
   },
   {

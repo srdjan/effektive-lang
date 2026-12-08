@@ -24,7 +24,6 @@ import {
   operatorOf,
   paramNodes,
   pipeParts,
-  type RecordFieldParts,
   recordFieldParts,
   stageParts,
   tokenKindOf,
@@ -1632,17 +1631,6 @@ function BodyLowerer(
     }
     return bodyLowererInvoke(stage, qualified, stageArgs, pre);
   }
-  function bodyLowererFieldParts(field: NodeId): RecordFieldParts {
-    const kind = kindOf(bodyLowererCtx.tree, field);
-    if (kind !== SyntaxKind.RecordField && kind !== SyntaxKind.ShorthandField) {
-      return internal("a record spread must come first in a record");
-    }
-    return bodyLowererRequired(
-      recordFieldParts(bodyLowererCtx.tree, field),
-      "the field label",
-      field,
-    );
-  }
   function bodyLowererSchemaArguments(
     fact: FactOf<"schema">,
     args: readonly Expr[],
@@ -1679,16 +1667,16 @@ function BodyLowerer(
     readonly value: Expr;
   }[] {
     return fields.map((field) => {
-      const parts = bodyLowererFieldParts(field);
-      // A shorthand field `{ id }` reads the variable `id`. The checker keeps its sets on the field node.
-      const value: Expr = parts.value !== undefined
-        ? bodyLowererExpr(parts.value)
-        : {
-          ...bodyLowererAnnotation(field),
-          kind: "reference",
-          target: bodyLowererValueTarget(parts.labelNode),
-        };
-      return { name: parts.label, value: value };
+      if (kindOf(bodyLowererCtx.tree, field) === SyntaxKind.SpreadField) {
+        return internal("a record spread must come first in a record");
+      }
+      const parts = bodyLowererRequired(
+        recordFieldParts(bodyLowererCtx.tree, field),
+        "the field label",
+        field,
+      );
+      const value = bodyLowererRequired(parts.value, "the field value", field);
+      return { name: parts.label, value: bodyLowererExpr(value) };
     });
   }
   function bodyLowererRecord(node: NodeId): Expr {
@@ -1742,13 +1730,7 @@ function BodyLowerer(
     for (const i of indices(items.length)) {
       const item = items[i];
       if (kindOf(bodyLowererCtx.tree, item) === SyntaxKind.ConstDecl) {
-        if (bodyLowererFact(item)?.kind === "record-binding") {
-          for (const recordStep of bodyLowererRecordBinding(item)) {
-            steps[steps.length] = recordStep;
-          }
-        } else {
-          steps[steps.length] = bodyLowererBinding(item);
-        }
+        steps[steps.length] = bodyLowererBinding(item);
       } else if (i === items.length - 1) {
         result = bodyLowererExpr(item);
       } else {
@@ -1773,57 +1755,6 @@ function BodyLowerer(
         span: bodyLowererSpan(node),
       },
     };
-  }
-  function bodyLowererRecordBinding(node: NodeId): Step[] {
-    const fact = bodyLowererFactOf(node, "record-binding");
-    const init = bodyLowererRequired(
-      bodyLowererKids(node).at(-1),
-      "the record binding initializer",
-      node,
-    );
-    const captured = bodyLowererParameter(
-      fact.captured.id,
-      fact.captured.name,
-      fact.captured.type,
-      bodyLowererSpan(init),
-    );
-    const reference: Expr = {
-      ...bodyLowererAnnotationWith(
-        fact.captured.type,
-        PURE_EFFECTS,
-        bodyLowererSpan(init),
-      ),
-      kind: "reference",
-      target: captured.id,
-    };
-    return [
-      { kind: "bind", binding: captured, value: bodyLowererExpr(init) },
-      ...fact.fields.map((field): Step => {
-        const name = field.name;
-        const binding = field.binding;
-        const label = field.label;
-        const local = field.local;
-        return ({
-          kind: "bind",
-          binding: bodyLowererParameter(
-            binding.id,
-            binding.name,
-            binding.type,
-            bodyLowererSpan(local),
-          ),
-          value: {
-            ...bodyLowererAnnotationWith(
-              binding.type,
-              PURE_EFFECTS,
-              bodyLowererSpan(label),
-            ),
-            kind: "get",
-            record: reference,
-            field: name,
-          },
-        });
-      }),
-    ];
   }
   function bodyLowererBinding(node: NodeId): Step {
     const fact = bodyLowererFactOf(node, "binding");

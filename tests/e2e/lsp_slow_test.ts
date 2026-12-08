@@ -172,7 +172,7 @@ const ARROW_TEXT = Deno.readTextFileSync(
 );
 const ARROW_FIXED_TEXT = ARROW_TEXT.replace("=> Orders", "~> Orders");
 
-Deno.test("the editor offers a quick fix for a wrong arrow and sees the diagnostic clear after it", async () => {
+Deno.test("the editor offers quick fixes for arrows and a shorthand record field", async () => {
   const receipt = await runScenario(
     { surface: "lsp", name: "arrow-quick-fix" },
     (project) =>
@@ -260,6 +260,43 @@ Deno.test("the editor offers a quick fix for a wrong arrow and sees the diagnost
           4,
         );
         assertEquals((wrapped as { diagnostics: unknown[] }).diagnostics, []);
+
+        const shorthand = await editor.change(
+          "main.eff",
+          "type Int = int\nconst n: Int = 1\nconst value = { n }\n",
+          5,
+        );
+        const fieldRange = {
+          start: { line: 2, character: 16 },
+          end: { line: 2, character: 17 },
+        };
+        const fieldDiagnostic = {
+          range: fieldRange,
+          severity: 1,
+          code: "syntax/018",
+          source: "effektive",
+          message: "write the record field as `n: n`",
+        };
+        assertEquals((shorthand as { diagnostics: unknown[] }).diagnostics, [
+          fieldDiagnostic,
+        ]);
+        assertEquals(await editor.codeActions("main.eff", fieldRange), [{
+          title: "Write `n: n`",
+          kind: "quickfix",
+          diagnostics: [fieldDiagnostic],
+          edit: {
+            documentChanges: [{
+              textDocument: { uri: "file://<root>/main.eff", version: 5 },
+              edits: [{ range: fieldRange, newText: "n: n" }],
+            }],
+          },
+        }]);
+        const explicit = await editor.change(
+          "main.eff",
+          "type Int = int\nconst n: Int = 1\nconst value = { n: n }\n",
+          6,
+        );
+        assertEquals((explicit as { diagnostics: unknown[] }).diagnostics, []);
       }),
   );
   assertReceipt(receipt);

@@ -11,7 +11,7 @@
     "runtime_test.ts": "sha256:9e186be2e98cf8d2ed126bb7eff9e800518ae8c68cbbb7005b6cd5e0d3ab24cd",
     "twin_main.ts": "sha256:525118149815300cdb0a4f9b843cb41bdfb1efc85f8018c059a7710dc4644d26",
     "twins.ts": "sha256:286bed1789d014e5dfa8603c01bfa8d0798d64e1925f85c74fd7ac128fec1fba",
-    "worker.eff": "sha256:42f805713888670379bea31b73be4e9a0e00dde982361cebdc990e34a704baa5"
+    "worker.eff": "sha256:00359a5fc7253330e7987970a22c18b11f54f11b1305dd32f0d6b40a309e4dea"
   },
   "scenario": "applications/scheduled-worker-reports-a-fatal-failure",
   "steps": [

@@ -48,7 +48,7 @@ function contractOf(
 Deno.test("a local alias of errors is accepted in a fails clause", () => {
   assertEquals(
     messages(
-      `export const pay = (id: Text): Text fails PayFailure ~> fail(NotFound({ id }))
+      `export const pay = (id: Text): Text fails PayFailure ~> fail(NotFound({ id: id }))
 `,
     ),
     [],
@@ -97,7 +97,7 @@ export type PayFailure = NotFound | Declined
 `,
     "pay.eff":
       `import { Declined, NotFound, PayFailure, Text } from "./errors.eff"
-export const pay = (id: Text): Text fails PayFailure ~> fail(Declined({ id }))
+export const pay = (id: Text): Text fails PayFailure ~> fail(Declined({ id: id }))
 `,
   };
   assertEquals(
@@ -122,7 +122,7 @@ export const use = (f: Charge, id: Text): Text fails NotFound | Declined ~> f(id
 Deno.test("an alias is rejected in a catch arm", () => {
   assert(
     messages(
-      `const f = (id: Text): Text fails PayFailure ~> fail(NotFound({ id }))
+      `const f = (id: Text): Text fails PayFailure ~> fail(NotFound({ id: id }))
 const g = (id: Text): Text ~>
   try {
     f(id)
@@ -139,7 +139,7 @@ Deno.test("hover over a function with an alias shows the expanded members", () =
     contractOf(
       {
         "m.eff":
-          `${HEAD}export const pay = (id: Text): Text fails PayFailure ~> fail(NotFound({ id }))\n`,
+          `${HEAD}export const pay = (id: Text): Text fails PayFailure ~> fail(NotFound({ id: id }))\n`,
       },
       "m.eff",
       "pay",
@@ -150,7 +150,7 @@ Deno.test("hover over a function with an alias shows the expanded members", () =
 
 Deno.test("references of an alias include its use in a fails clause", () => {
   const text =
-    `${HEAD}export const pay = (id: Text): Text fails PayFailure ~> fail(NotFound({ id }))\n`;
+    `${HEAD}export const pay = (id: Text): Text fails PayFailure ~> fail(NotFound({ id: id }))\n`;
   const revision = load({ "m.eff": text });
   const refs = referencesAt(
     revision,

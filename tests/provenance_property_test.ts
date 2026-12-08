@@ -191,8 +191,8 @@ const CONSUMERS: readonly Consumer[] = [
       "const alias = pair\n  const copied = { ...alias, job: $V }\n  Allowed.record(copied)",
     ],
     [
-      "record-destructured",
-      "const { other } = pair\n  Allowed.record({ job: $V, other })",
+      "record-field-alias",
+      "const other = pair.other\n  Allowed.record({ job: $V, other: other })",
     ],
     ["nested", "Allowed.nested({ payload: { job: $V } })"],
     ["tuple", "Allowed.tuple([$V, pair.other])"],
@@ -305,8 +305,9 @@ const INDIRECTIONS: readonly Indirection[] = [
     expr: () => "rec.job",
   },
   {
-    name: "destructured",
-    prelude: (v) => `const { job } = { job: ${v}, other: 1 }\n  `,
+    name: "field-alias",
+    prelude: (v) =>
+      `const rec = { job: ${v}, other: 1 }\n  const job = rec.job\n  `,
     expr: () => "job",
   },
   { name: "block", prelude: () => "", expr: (v) => `{ const t = ${v}; t }` },
@@ -504,7 +505,7 @@ function spreadCases(random: Random, count: number): SpreadCase[] {
     const selection = [
       { before: "", use: `updated.${label}`, wrap: "" },
       {
-        before: `const { ${label}: kept } = updated\n  `,
+        before: `const kept = updated.${label}\n  `,
         use: "kept",
         wrap: "",
       },

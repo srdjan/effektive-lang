@@ -684,13 +684,13 @@ const explicit = (input: unknown): Int ~> { const fn: Fn = input; input(1) }
   assertValidProject(project);
 });
 
-Deno.test("infers through pipelines and expected shorthand fields", () => {
+Deno.test("infers through pipelines and expected record fields", () => {
   const project = checkText(`
 type Text = string
 type Box = { value: Text }
 const consume = (value: Text): Text => value
 const piped = (input): Text => input |> consume
-const boxed = (value): Box => ({ value })
+const boxed = (value): Box => ({ value: value })
 `);
   assertEquals(codes(project), []);
   assertEquals(parameterTypes(project, "m", "piped"), ["Text"]);
@@ -869,53 +869,55 @@ const bad = (x): Text => {
   assert(codes(nested).includes("type-mismatch/006"));
 });
 
-Deno.test("record destructuring infers shorthand, renamed, chained, annotated, and callable fields", () => {
+Deno.test("field reads infer direct, aliased, chained, annotated, and callable fields", () => {
   const project = assertCleanAndValid(`
 type Int = int
 type Text = string
 type User = { nick?: Text }
 type Runner = { run: (value: Int) ~> Int }
 const useInt = (value: Int): Int => value
-export const shorthand = (x): Int ~> {
-  const { a } = x
+export const direct = (x): Int ~> {
+  const a = x.a
   useInt(a)
 }
 export const renamed = (x): Int ~> {
-  const { a: localA } = x
+  const localA = x.a
   useInt(localA)
 }
 export const multi = (x): Int ~> {
-  const { a, b: c } = x
+  const a = x.a
+  const c = x.b
   a + c
 }
 export const chained = (x): Int ~> {
-  const { inner } = x
-  const { a } = inner
+  const inner = x.inner
+  const a = inner.a
   useInt(a)
 }
 export const fieldPath = (x): Int ~> {
-  const { a } = x.inner
+  const a = x.inner.a
   useInt(a)
 }
 const unusedField = (x): Int => {
-  const { a } = x
+  const a = x.a
   1
 }
 export const annotatedOpt = (x): Option<Text> ~> {
-  const { nick }: User = x
-  nick
+  const user: User = x
+  user.nick
 }
 const localCallable = (x): Int => {
-  const { run } = { run: (n: Int): Int => n }
+  const local = { run: (n: Int): Int => n }
+  const run = local.run
   run(x)
 }
 const deferredCallable = (x, y): Int ~> {
-  const { run } = x
+  const run = x.run
   const box: Runner = x
   run(y)
 }
 `);
-  assertEquals(parameterTypes(project, "m", "shorthand"), ["{ a: Int }"]);
+  assertEquals(parameterTypes(project, "m", "direct"), ["{ a: Int }"]);
   assertEquals(parameterTypes(project, "m", "renamed"), ["{ a: Int }"]);
   assertEquals(parameterTypes(project, "m", "multi"), [
     "{ a: Int, b: Int }",
@@ -1548,10 +1550,25 @@ const RECOVERY_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["x ??", ["syntax/008", "syntax/008"]],
   ["{ const = x; 1 }", ["syntax/008", "syntax/008"]],
   ["{ const a = ; a }", ["syntax/008", "syntax/008"]],
-  ["{ const { a } = ; a }", ["syntax/008", "syntax/008"]],
-  ["{ const { : b } = x; 1 }", ["syntax/008", "syntax/008"]],
-  ["{ const { a: } = x; 1 }", ["syntax/008", "syntax/008"]],
-  ["{ const { a } = x; a }", []],
+  ["{ const { a } = ; a }", [
+    "syntax/019",
+    "syntax/008",
+    "syntax/019",
+    "syntax/008",
+  ]],
+  ["{ const { : b } = x; 1 }", [
+    "syntax/019",
+    "syntax/008",
+    "syntax/019",
+    "syntax/008",
+  ]],
+  ["{ const { a: } = x; 1 }", [
+    "syntax/019",
+    "syntax/008",
+    "syntax/019",
+    "syntax/008",
+  ]],
+  ["{ const a = x.a; a }", []],
   ["try { x } catch { E => x }", ["syntax/008", "syntax/008"]],
   ["try { id(x) } catch { E(e) => }", ["syntax/008", "syntax/008"]],
   ["try { id(x) } catch { E( => 1 }", ["syntax/008", "syntax/008"]],
@@ -1606,8 +1623,13 @@ const RECOVERY_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["?? x", ["syntax/008", "syntax/008"]],
   ["Some(x) ?? ", ["syntax/008", "syntax/008"]],
   ["{ const a: Int = x; a }", []],
-  ["{ const { a, b: c } = x; c }", []],
-  ["{ const {} = x; 1 }", ["syntax/008", "syntax/008"]],
+  ["{ const a = x.a; const c = x.b; c }", []],
+  ["{ const {} = x; 1 }", [
+    "syntax/019",
+    "syntax/008",
+    "syntax/019",
+    "syntax/008",
+  ]],
   ["try { x } catch { E(e) => e }", [
     "failure-contract/002",
     "type-mismatch/009",
@@ -1630,7 +1652,7 @@ const RECOVERY_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["(y) => x + y", ["type-mismatch/007", "type-mismatch/007"]],
   ["(y: Int) => x + y", ["type-mismatch/007", "type-mismatch/007"]],
   ["(, y) => x", ["syntax/008", "syntax/008"]],
-  ["({ a: x, b })", ["unknown-name/001", "unknown-name/001"]],
+  ["({ a: x, b: b })", ["unknown-name/001", "unknown-name/001"]],
   ["({ a: x, ...x })", [
     "syntax/014",
     "type-mismatch/005",

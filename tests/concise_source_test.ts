@@ -215,84 +215,33 @@ export const run = (): Int with Store.find | Store.fallback ~> Store.find() ?? S
   checked(text.slice(0, text.indexOf("??") + 2), false);
 });
 
-Deno.test("record destructuring lowers to one capture and ordered ordinary field reads", () => {
-  const short = `type Int = int
-type Article = { id: Int, revision: Int, optional?: Int }
-export const read = (article: Article): Int => { const { id, revision: expectedRevision }: Article = article; id + expectedRevision }
-`;
-  const revision = checked(short);
-  const ir = revision.lowered("m");
-  assert(ir?.ok);
-  const fn = ir.value.declarations.find((d) => d.name === "read");
-  assert(
-    fn?.kind === "function" && fn.body.kind === "block" &&
-      fn.body.steps[0].kind === "bind",
-  );
-  const captured = fn.body.steps[0].binding.name;
-  equivalent(
-    short,
-    short.replace(
-      "const { id, revision: expectedRevision }: Article = article",
-      `const ${captured}: Article = article; const id = ${captured}.id; const expectedRevision = ${captured}.revision`,
-    ),
+Deno.test("direct record reads accept optional fields, union fields, and special names", () => {
+  checked(
+    `type Int = int\ntype A = { id: Int, optional?: Int }\nexport const read = (value: A): Option<Int> => value.optional`,
   );
   checked(
-    `type Int = int\ntype A = { id: Int, optional?: Int }\nexport const read = (value: A): Option<Int> => { const { id, optional } = value; optional }`,
+    `type Int = int\ntype U = { id: Int, a: Int } | { id: Int, b: Int }\nexport const read = (value: U): Int => value.id`,
   );
   checked(
-    `type Int = int\ntype U = { id: Int, a: Int } | { id: Int, b: Int }\nexport const read = (value: U): Int => { const { id } = value; id }`,
-  );
-  checked(
-    `type Int = int\ntype Weird = { __proto__: Int, constructor: Int, toString: Int }\nexport const read = (value: Weird): Int => { const { __proto__, constructor: ctor, toString } = value; __proto__ + ctor + toString }`,
+    `type Int = int\ntype Weird = { __proto__: Int, constructor: Int, toString: Int }\nexport const read = (value: Weird): Int => { const __proto__ = value.__proto__; const ctor = value.constructor; const toString = value.toString; __proto__ + ctor + toString }`,
   );
 });
 
-Deno.test("record destructuring rejects unsupported shapes, duplicates and scoped operation extraction", () => {
-  for (
-    const binding of [
-      "{}",
-      "{ id, id: second }",
-      "{ id, revision: id }",
-      "{ id: { nested } }",
-      "{ id = 1 }",
-      "{ ...rest }",
-      "[id]",
-    ]
-  ) {
-    assert(
-      checked(
-        `type Int = int\nconst read = (value: { id: Int, revision: Int }) => { const ${binding} = value; 1 }`,
-        false,
-      ).diagnostics.length > 0,
-      binding,
-    );
-  }
-  assertEquals(
-    checked("const { id } = { id: 1 }", false).diagnostics.map((d) => d.code),
-    ["syntax/008", "syntax/008"],
-  );
-  const escaped = checked(
-    `type Int = int
-service Files { open(): { read: () ~> Int, close: () ~> void } }
-const read = () ~> using (file = Files.open()) { const { read } = file; read() } finally { file.close() }
-`,
-    false,
-  );
-  assert(
-    escaped.diagnostics.some((d) => d.message.includes("direct receiver")),
-  );
-});
-
-Deno.test("destructured names support shorthand rename expansion, field completion, tokens and scopes", () => {
+Deno.test("direct record reads support local rename, field completion, tokens and scopes", () => {
   const text =
-    `type Int = int\ntype Article = { id: Int, revision: Int, optional?: Int }\nexport const read = (article: Article): Int => { const { id, revision: expectedRevision } = article; id + expectedRevision }`;
+    `type Int = int\ntype Article = { id: Int, revision: Int, optional?: Int }\nexport const read = (article: Article): Int => { const id = article.id; const expectedRevision = article.revision; id + expectedRevision }`;
   const revision = checked(text);
-  const binding = text.indexOf("{ id, revision");
-  const id = binding + 2;
+  const id = text.indexOf("const id") + "const ".length;
   const renamed = renameAt(revision, "m.eff", id, "articleId");
   assert(renamed.ok, JSON.stringify(renamed));
   const changed = applySourceEdits(text, renamed.value);
-  assert(changed.includes("{ id: articleId, revision: expectedRevision }"));
+  assertEquals(
+    changed,
+    text.replace("const id", "const articleId").replace(
+      "; id +",
+      "; articleId +",
+    ),
+  );
   checked(changed);
   assertEquals(referencesAt(revision, "m.eff", id, undefined).length, 2);
   assertEquals(sourceHoverAt(revision, "m.eff", id)?.contract, "Int");
@@ -301,24 +250,23 @@ Deno.test("destructured names support shorthand rename expansion, field completi
       ?.start,
     text.indexOf("expectedRevision"),
   );
-  const incomplete = text.replace("revision: expectedRevision", "");
+  const incomplete = text.replace("article.revision", "article.");
   const recovered = checked(incomplete, false);
-  const offset = incomplete.indexOf(",  }") + 2;
+  const offset = incomplete.lastIndexOf("article.") + "article.".length;
   const completions = completionsAt(recovered, "m.eff", offset);
   assert(
     completions.some((c) => c.label === "revision"),
     JSON.stringify(completions),
   );
-  assert(!completions.some((c) => c.label === "id"));
   const tokens = semanticClassifications(revision, "m.eff", text);
   assert(
     tokens.some((t) =>
-      t.span.start === text.indexOf("revision: expected") &&
+      t.span.start === text.lastIndexOf("revision") &&
       t.type === "property"
     ),
   );
   assert(
-    !completionsAt(revision, "m.eff", text.indexOf("article;")).some((c) =>
+    !completionsAt(revision, "m.eff", text.indexOf("article.id")).some((c) =>
       c.label === "expectedRevision"
     ),
   );
@@ -390,7 +338,7 @@ Deno.test("resource expressions retain scopes, data-only results, finalizer cont
       [["type-mismatch/010", NOT_DIRECT], ["type-mismatch/010", NOT_RECORD]],
     ],
     [
-      "using (job = Jobs.open()) { const { read } = job; read() } finally { job.close() }",
+      "using (job = Jobs.open()) { const read = job.read; read() } finally { job.close() }",
       [["type-mismatch/010", NOT_DIRECT]],
     ],
     [

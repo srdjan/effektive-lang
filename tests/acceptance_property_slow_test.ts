@@ -137,5 +137,5 @@ Deno.test("token edits of generated projects keep accepted programs valid and em
     exercise(Object.fromEntries(allFiles(project)), seed, 25, tally);
   }
   assertNoFailures(tally);
-  assertEquals([tally.accepted, tally.rejected], [204, 396]);
+  assertEquals([tally.accepted, tally.rejected], [196, 404]);
 });

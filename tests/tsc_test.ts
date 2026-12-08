@@ -258,7 +258,7 @@ Deno.test("a diagnostic inside a printed node maps to its source span", () => {
   assertEquals(mapped.tsCode, 2322);
   assertEquals(
     spanText(sources["users.eff"], mapped.span),
-    "UserMissing({ id })",
+    "UserMissing({ id: id })",
   );
 });
 

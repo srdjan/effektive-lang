@@ -22,5 +22,5 @@ export const grantPublishOne = (publish: PublishOperation, id: Text, authorizedI
         use: () ~> if (getRef(live)) { publish(id) } else { fail(Revoked({})) },
         revoke: () ~> setRef(live, false)
       })
-    } else { fail(GrantDenied({ id })) }
+    } else { fail(GrantDenied({ id: id })) }
   }

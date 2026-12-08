@@ -1,0 +1,4 @@
+type Int = int
+const n: Int = 1
+// error: syntax/018
+const broken = { n }

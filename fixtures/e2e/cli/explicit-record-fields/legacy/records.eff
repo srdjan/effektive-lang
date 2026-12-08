@@ -1,0 +1,9 @@
+type Int = int
+export type Article = { id: Int, revision: Int, audit: Int }
+type Result = { total: Int, first: Int }
+
+export const read = (load: () => Article): Result => {
+  const { revision: previous, audit, id }: Article = load()
+  const total = id + previous
+  { total, first: previous }
+}

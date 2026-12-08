@@ -421,7 +421,161 @@
     },
     {
       "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Int = int\nconst n: Int = 1\nconst value = { n }\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 5
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "syntax/018",
+            "message": "write the record field as `n: n`",
+            "range": {
+              "end": {
+                "character": 17,
+                "line": 2
+              },
+              "start": {
+                "character": 16,
+                "line": 2
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 5
+      }
+    },
+    {
+      "direction": "send",
       "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/codeAction",
+      "params": {
+        "context": {
+          "diagnostics": []
+        },
+        "range": {
+          "end": {
+            "character": 17,
+            "line": 2
+          },
+          "start": {
+            "character": 16,
+            "line": 2
+          }
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/codeAction",
+      "direction": "receive",
+      "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": [
+        {
+          "diagnostics": [
+            {
+              "code": "syntax/018",
+              "message": "write the record field as `n: n`",
+              "range": {
+                "end": {
+                  "character": 17,
+                  "line": 2
+                },
+                "start": {
+                  "character": 16,
+                  "line": 2
+                }
+              },
+              "severity": 1,
+              "source": "effektive"
+            }
+          ],
+          "edit": {
+            "documentChanges": [
+              {
+                "edits": [
+                  {
+                    "newText": "n: n",
+                    "range": {
+                      "end": {
+                        "character": 17,
+                        "line": 2
+                      },
+                      "start": {
+                        "character": 16,
+                        "line": 2
+                      }
+                    }
+                  }
+                ],
+                "textDocument": {
+                  "uri": "file://<root>/main.eff",
+                  "version": 5
+                }
+              }
+            ]
+          },
+          "kind": "quickfix",
+          "title": "Write `n: n`"
+        }
+      ]
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Int = int\nconst n: Int = 1\nconst value = { n: n }\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 6
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [],
+        "uri": "file://<root>/main.eff",
+        "version": 6
+      }
+    },
+    {
+      "direction": "send",
+      "id": 5,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "shutdown"
@@ -429,7 +583,7 @@
     {
       "answers": "shutdown",
       "direction": "receive",
-      "id": 4,
+      "id": 5,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "result": null

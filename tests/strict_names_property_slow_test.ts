@@ -389,7 +389,7 @@ const pick = (n: Int): Pair[] =>
           return [
             `const selected = (input: Option<Int>): Option<Pair> =>
   match input {
-    Some(value) => Some([{ kind: "Value", value }, false]),
+    Some(value) => Some([{ kind: "Value", value: value }, false]),
     None => Some([{ kind: "End", value: 0 }, true])
   }
 const pick = (n: Int): Pair =>

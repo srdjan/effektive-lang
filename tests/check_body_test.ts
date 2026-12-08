@@ -2968,8 +2968,8 @@ type Account = ,
 error Boom = Fields
 export const a = (account: Account): Fields => account
 export const b = (account: Account): Name => account.name
-export const c = (name: Name): Account => Account({ name })
-export const d = (name: Name): Name fails Boom ~> fail(Boom({ name }))
+export const c = (name: Name): Account => Account({ name: name })
+export const d = (name: Name): Name fails Boom ~> fail(Boom({ name: name }))
 export const e = (): Name fails Boom ~> try { d("x") } catch { Boom(x) => x.name }
 `);
   assertEquals(codes(project), ["syntax/008", "syntax/008"]);
@@ -4840,7 +4840,7 @@ const MAKE_INPUT_CASES: readonly SchemaCase[] = [
   {
     name: "struct",
     tail:
-      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = schemaStruct({ pair })",
+      "type Pair = { score: Int }\ntype PairMake = { score?: Int }\nconst pair: Schema<Pair, Pair, never, never, PairMake> = schemaStruct({ score: schemaConstructorDefault(integer, (): Int => 4) })\nconst bad = schemaStruct({ pair: pair })",
     expected: [],
   },
   {

@@ -74,7 +74,7 @@ Deno.test("check --fix fixes a closed caller in a second module in a later round
     "export type Id = string",
     "export error Gone = { id: Id }",
     "export error Other = { id: Id }",
-    "export const f = (id: Id): Id fails Other ~> fail(Gone({ id }))",
+    "export const f = (id: Id): Id fails Other ~> fail(Gone({ id: id }))",
     "",
   ].join("\n");
   const b = [
@@ -94,7 +94,7 @@ Deno.test("check --fix fixes a closed caller in a second module in a later round
       "export type Id = string",
       "export error Gone = { id: Id }",
       "export error Other = { id: Id }",
-      "export const f = (id: Id): Id fails Other | Gone ~> fail(Gone({ id }))",
+      "export const f = (id: Id): Id fails Other | Gone ~> fail(Gone({ id: id }))",
       "",
     ].join("\n"),
   );

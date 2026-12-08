@@ -23,7 +23,7 @@ const attempt = (key: Int) ~>
 
 const cycle = (policy: Policy, completed: Int, last: Option<Int>): Report ~>
   if (completed >= policy.runs) {
-    { completed, last }
+    { completed: completed, last: last }
   } else {
     const count = completed + 1
     const value = retry(attempt(count), { schedule: retryPolicy(policy) })

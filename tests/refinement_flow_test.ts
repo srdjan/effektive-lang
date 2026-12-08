@@ -436,7 +436,7 @@ export const f = (n: Int): Pos fails E ~> try {
   );
 });
 
-Deno.test("B17: shorthand record fields prove field refinements and pass validation", () => {
+Deno.test("B17: explicit record fields prove field refinements and pass validation", () => {
   checkAndValidateRefinement(`type Pos = int where (n) => n > 0
 type NonEmpty = string where (s) => len(s) > 0
 type Box = { x: Pos }
@@ -444,15 +444,15 @@ type LabelBox = { s: NonEmpty }
 
 export const makeBox = (): Box => {
   const x = 1
-  ({ x })
+  ({ x: x })
 }
 export const makeLabel = (): LabelBox => {
   const s = "ok"
-  ({ s })
+  ({ s: s })
 }
 export const updateBox = (b: Box): Box => {
   const x = 2
-  ({ ...b, x })
+  ({ ...b, x: x })
 }
 `);
 
@@ -460,7 +460,7 @@ export const updateBox = (b: Box): Box => {
 type Box = { x: Pos }
 export const bad = (): Box => {
   const x = 0
-  ({ x })
+  ({ x: x })
 }
 `);
   assert(
@@ -697,10 +697,12 @@ export const innerFinalEffect = (n: Int, flag: Flag): Pos fails Stop with Clock.
   }
 
 export const recordBindEffect = (n: Int, flag: Flag): Pos with Clock.getRec ~> {
-  const { a } = Clock.getRec()
+  const record = Clock.getRec()
+  const a = record.a
   const ok = if (a > 0) { Pos(a) } else { Pos(1) }
   if (n > 0) {
-    const { a: b } = if (flag) { Clock.getRec() } else { Clock.getRec() }
+    const next = if (flag) { Clock.getRec() } else { Clock.getRec() }
+    const b = next.a
     Pos(n)
   } else {
     ok

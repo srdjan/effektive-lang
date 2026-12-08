@@ -1,0 +1,23 @@
+type Int = int
+export type Article = { id: Int, revision: Int, audit: Int }
+type Result = { total: Int, first: Int }
+
+export const read = (load: () => Article): Result => {
+  const article: Article = load()
+  const previous = article.revision
+  const audit = article.audit
+  const id = article.id
+  const total = id + previous
+  { total: total, first: previous }
+}
+
+type State = "ready" | "done"
+type Draft = { state: "ready" | "done" }
+
+export const findState = (load: () => Draft): State => {
+  const draft = load()
+  const state: State = draft.state
+  state
+}
+
+export const bareBlock = (n: Int): Int => { n }

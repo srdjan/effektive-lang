@@ -333,13 +333,13 @@ Deno.test("a brace opens a block, a handler list, an arm list, or a record by co
   assertEquals(countKind(branch, SyntaxKind.RecordExpr), 0);
 });
 
-Deno.test("record expressions: leading spread, shorthand, trailing comma", () => {
-  const tree = parseClean("const r = { ...base, a: 1, b, }");
+Deno.test("record expressions: leading spread, explicit fields, trailing comma", () => {
+  const tree = parseClean("const r = { ...base, a: 1, b: b, }");
   const record = findFirst(tree, SyntaxKind.RecordExpr)!;
   assertEquals(kindsOfChildren(tree, record), [
     "SpreadField",
     "RecordField",
-    "ShorthandField",
+    "RecordField",
   ]);
   const empty = parseClean("const r = {}");
   assertEquals(
@@ -385,7 +385,10 @@ Deno.test("an empty record binding is a syntax error", () => {
   assertEquals(
     parseChecked("const f = (r: R): int => {\n  const {} = r\n  1\n}")
       .diagnostics.map(show),
-    ["38-39 syntax/008 expected at least one record binding field, found `=`"],
+    [
+      "35-36 syntax/019 bind the record once and read each field in order",
+      "38-39 syntax/008 expected at least one record binding field, found `=`",
+    ],
   );
 });
 
@@ -693,8 +696,8 @@ Deno.test("a record literal arrow body parses directly as a record without diagn
     "const f = (): P => {\n  a: 1,\n  b: 2\n}",
     "const f = (p: P): P => { ...p, a: 1 }",
     "const f = (): P => { a: 1 }",
-    "const f = (a: int, b: int): P => { a, b }",
-    "const f = (a: int): P => { a, }",
+    "const f = (a: int, b: int): P => { a: a, b: b }",
+    "const f = (a: int): P => { a: a, }",
     "const f = (x: int) => match (x) { _ => { a: 1 } }",
   ];
   for (const text of cases) {
@@ -944,10 +947,11 @@ Deno.test("B4: while and void in NamePattern are rejected with syntax/007", () =
   assertEquals(checkedCodesOf(voidSource), ["syntax/007"]);
 });
 
-Deno.test("B4: RecordBinding allows while/void as field label with colon, rejects shorthand", () => {
+Deno.test("B4: direct field reads accept while and void as field names", () => {
   const okSingle = `type Int = int
 export const f = (opts: { while: Int, void: Int }): Int => {
-  const { while: cond, void: empty } = opts
+  const cond = opts.while
+  const empty = opts.void
   cond + empty
 }
 `;
@@ -956,40 +960,16 @@ export const f = (opts: { while: Int, void: Int }): Int => {
   assert(emittedText(okSingle).includes(".while"));
 
   const okMultiline = `type Int = int
-export const f = (opts: { while: Int }): Int => {
-  const {
+export const f = (): Int => {
+  const opts = {
     while
-    : cond
-  } = opts
-  cond
+    : 1
+  }
+  opts.while
 }
 `;
   assertEquals(diagnosticsOf(okMultiline), []);
   loweredModule(okMultiline);
-
-  const shorthandWhile = `type Int = int
-const f = (opts: { while: Int }): Int => {
-  const { while } = opts
-  1
-}
-`;
-  assertEquals(checkedCodesOf(shorthandWhile), ["syntax/007"]);
-
-  const shorthandVoid = `type Int = int
-const f = (opts: { void: Int }): Int => {
-  const { void } = opts
-  1
-}
-`;
-  assertEquals(checkedCodesOf(shorthandVoid), ["syntax/007"]);
-
-  const renamedToWhile = `type Int = int
-const f = (opts: { while: Int }): Int => {
-  const { while: while } = opts
-  1
-}
-`;
-  assertEquals(checkedCodesOf(renamedToWhile), ["syntax/007"]);
 });
 
 Deno.test("B20: multi-line CtorPattern parses and checks cleanly", () => {

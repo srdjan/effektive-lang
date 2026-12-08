@@ -91,7 +91,13 @@ The comparison found equal interface hashes in 283 module records. Of the 161 mo
 
 The compiler gate passed 4,223 fast tests and 505 slow tests. The playground scenario passed. The site passed 12 tests and 74 strict TypeScript checks.
 
-The next change covers explicit record fields and local destructuring. Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
+**Record fields and local bindings.** The parser requires explicit record values. The CLI and language server expand a shorthand field at safe nesting levels. Local destructuring has a manual migration with one initializer and ordered field reads. A named annotation preserves a raw literal field type when needed.
+
+The CLI witness reads each getter in order, including one whose local remains unused. It also checks the migration of a literal union field. The comparison found equal interface hashes in 283 module records. The ten affected application receipts retain the same results and service events.
+
+The compiler gate passed 4,224 fast tests and 506 slow tests. Coverage passed at 98.28% of lines, 96.66% of branches, and 99.73% of functions. The validator report lists zero unfired rejection sites. The site passed 12 tests and 74 strict TypeScript checks.
+
+The next change covers conditional and fallback forms. Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
 
 ### OW3. Direct calls
 

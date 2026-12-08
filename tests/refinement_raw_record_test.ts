@@ -67,13 +67,13 @@ const missingOptional = (raw: unknown): OptionalWindow fails SchemaError ~> opti
 
 Deno.test("fully typed record values retain their static predicate obligations", () => {
   const checked = check(`
-const unproved = (low: Int): Window fails SchemaError ~> entry({ low, high: 2 })
+const unproved = (low: Int): Window fails SchemaError ~> entry({ low: low, high: 2 })
 const invalid = (): Window fails SchemaError ~> entry({ low: 3, high: 2 })
 type NamedWindow = { low: Int, high: Int, label: Int } where (w) => w.high > w.low
 const takeNamed = (value: NamedWindow): NamedWindow => value
 export const namedEntry = (input): NamedWindow fails SchemaError ~> takeNamed(input)
 const invalidPartial = (raw: unknown): NamedWindow fails SchemaError ~> namedEntry({ low: 3, high: 2, label: raw })
-const unprovedPartial = (low: Int, high: Int, raw: unknown): NamedWindow fails SchemaError ~> namedEntry({ low, high, label: raw })
+const unprovedPartial = (low: Int, high: Int, raw: unknown): NamedWindow fails SchemaError ~> namedEntry({ low: low, high: high, label: raw })
 `);
   assertEquals(checked.diagnostics.map((d) => d.code), [
     "type-mismatch/013",

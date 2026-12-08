@@ -208,6 +208,7 @@ Deno.test("pipeline stages in pay.eff resolve to module functions", () => {
 Deno.test("local identities follow the function namespace of the plan", () => {
   assertEquals(targetsOf(examples, "users", SyntaxKind.NameExpr, "id"), [
     "local:users#getUser/id",
+    "local:users#getUser/id",
     "local:users#rename/id",
     "local:users#displayName/id",
   ]);
@@ -411,14 +412,17 @@ Deno.test("a local named like a service makes a dotted call a field access", () 
   ]);
 });
 
-Deno.test("a shorthand field refers to the variable of that name", () => {
+Deno.test("an explicit field value resolves separately from its field name", () => {
   const analysis = single(
-    "const f = (id: string): { id: string } => ({ id })\n",
+    "const f = (id: string): { id: string } => ({ id: id })\n",
   );
   assertEquals(messages(analysis), []);
   assertEquals(targetsOf(analysis, "m", SyntaxKind.Name, "id"), [
     "local:m#f/id",
     "field:id",
+    "field:id",
+  ]);
+  assertEquals(targetsOf(analysis, "m", SyntaxKind.NameExpr, "id"), [
     "local:m#f/id",
   ]);
 });

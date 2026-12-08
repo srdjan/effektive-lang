@@ -69,5 +69,5 @@ export const planPublication = (ready: ReadyDraft, now: Instant): PublishPlan =>
       body: ready.body,
       publishedAt: now
     })
-  { expectedRevision: ready.revision, next }
+  { expectedRevision: ready.revision, next: next }
 }

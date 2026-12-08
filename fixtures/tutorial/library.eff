@@ -25,7 +25,7 @@ export const inStock = (books: Book[]): Title[] =>
     |> map((book) => book.title)
 
 export const findBook = (id: BookId): Book with Shelf.find ~>
-  Shelf.find(id) ?? fail(BookMissing({ id }))
+  Shelf.find(id) ?? fail(BookMissing({ id: id }))
 
 export const titleOf = (id: BookId): Title with Shelf ~>
   try {
@@ -35,8 +35,9 @@ export const titleOf = (id: BookId): Title with Shelf ~>
   }
 
 const takeCopy = (book: Book) ~> {
-  const { id, copies } = book
-  if (copies <= 0) { fail(NoCopies({ id })) }
+  const id = book.id
+  const copies = book.copies
+  if (copies <= 0) { fail(NoCopies({ id: id })) }
   { ...book, copies: copies - 1 }
 }
 

@@ -22,7 +22,7 @@ export service Shelf {
 }
 
 export const findBook = (id: BookId): Book with Shelf.find ~>
-  Shelf.find(id) ?? fail(BookMissing({ id }))
+  Shelf.find(id) ?? fail(BookMissing({ id: id }))
 ```
 
 `findBook` returns a `Book` and requires only `Shelf.find`. The compiler infers

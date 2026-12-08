@@ -174,9 +174,9 @@ Deno.test("BP2-27.L1: lowering twice, and a serialize and parse cycle, give equa
     }
   }
   assertEquals(sorted(counts), [
-    ["accepted program", 10],
-    ["module round trip", 40],
-    ["rejected program", 14],
+    ["accepted program", 12],
+    ["module round trip", 48],
+    ["rejected program", 12],
   ]);
 });
 
@@ -923,12 +923,12 @@ Deno.test("BP2-27.L5: each expression node has an info entry except resolved cal
     }
   }
   assertEquals(sorted(counts), [
-    ["accepted program", 17],
-    ["body", 206],
-    ["call head", 115],
-    ["expression node", 974],
-    ["info entry on an expression", 859],
-    ["module lowered", 53],
-    ["rejected program", 14],
+    ["accepted program", 19],
+    ["body", 231],
+    ["call head", 129],
+    ["expression node", 1105],
+    ["info entry on an expression", 976],
+    ["module lowered", 61],
+    ["rejected program", 12],
   ]);
 });

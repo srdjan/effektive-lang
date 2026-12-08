@@ -112,7 +112,7 @@ Add a function that finds a book or fails:
 
 ```eff
 export const findBook = (id: BookId): Book with Shelf.find ~>
-  Shelf.find(id) ?? fail(BookMissing({ id }))
+  Shelf.find(id) ?? fail(BookMissing({ id: id }))
 ```
 
 The arrow `~>` marks a function that runs effects. `findBook` calls the service operation `Shelf.find` and can fail, so its arrow is `~>`. A `=>` on this body gives `execution-mode/006`, and a `~>` on a pure body gives `execution-mode/007`.
@@ -151,8 +151,9 @@ Add a helper that is not exported, and a function that uses it:
 
 ```eff
 const takeCopy = (book: Book) ~> {
-  const { id, copies } = book
-  if (copies <= 0) { fail(NoCopies({ id })) }
+  const id = book.id
+  const copies = book.copies
+  if (copies <= 0) { fail(NoCopies({ id: id })) }
   { ...book, copies: copies - 1 }
 }
 
@@ -167,7 +168,7 @@ export const lend = (id: BookId): Book with Shelf.find | Shelf.save ~> {
 
 `Count = int` permits negative values, so the guard rejects both zero and negative inventory. An `if` guard can omit `else` when its body returns `void` (including failing branches such as `fail(...)`).
 
-`const { id, copies } = book` reads two fields of `book` into two local names. This record destructuring is legal only inside a block. To use another local name, write `copies: left`.
+Each field read has its own local name. For example, `const left = book.copies` binds the field `copies` to `left`.
 
 `{ ...book, copies: copies - 1 }` makes a copy of `book` with a new `copies` value. The last expression of a block is its result.
 
@@ -182,8 +183,8 @@ deno task effektive check "$tutorial_dir"
 The compiler reports the operation that the clause does not list. The note line gives the position of the call that needs it:
 
 ```text
-library.eff:43:59: error requirement-contract/001: the body requires Shelf.save, which the `with` clause does not list
-library.eff:45:3: note: requires `Shelf.save` here
+library.eff:44:59: error requirement-contract/001: the body requires Shelf.save, which the `with` clause does not list
+library.eff:46:3: note: requires `Shelf.save` here
 1 module, 1 diagnostic
 ```
 

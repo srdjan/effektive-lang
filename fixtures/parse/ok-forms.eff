@@ -44,7 +44,7 @@ const arith = 1 + 2 * 3 - 4 / 2
 const logic = a && b || c
 const cmp = a < b && c >= d || e === f && g !== h || i <= j && k > l
 const chain = a.b.c(1, 2).d
-const rec = { a: 1, b, c: { d: 2 }, }
+const rec = { a: 1, b: b, c: { d: 2 }, }
 const emptyRec = {}
 const sum = (a: int, b: int): int => a + b
 const noParams = () => 1

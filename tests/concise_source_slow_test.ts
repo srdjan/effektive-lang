@@ -44,13 +44,13 @@ console.log(JSON.stringify({present, absent, reads, fallbacks, chain: chain()}))
   });
 });
 
-Deno.test("record destructuring evaluates once, reads fields in order, and preserves own optional fields", async () => {
+Deno.test("direct record reads evaluate the initializer once, preserve read order, and read own optional fields", async () => {
   const stdout = await compileStrictTarget(
     {
       "m.eff": `type Int = int
 export type Article = { id: Int, revision: Int, name?: Int }
-export const read = (subject: () => Article): Int => { const { revision: expectedRevision, id } = subject(); id + expectedRevision }
-export const optional = (article: Article): Option<Int> => { const { name: optional } = article; optional }
+export const read = (subject: () => Article): Int => { const article = subject(); const expectedRevision = article.revision; const id = article.id; id + expectedRevision }
+export const optional = (article: Article): Option<Int> => article.name
 `,
     },
     ["m.eff"],

@@ -100,7 +100,7 @@ const made = (): Window => ({ low: 1, high: 2 })
 const moved = (w: Window): Window => ({ ...w, high: w.high + 1 })
 const bad = (w: Window): Window => ({ ...w, high: w.low })
 const nested = (input: Input): Amount => input.amount + 1
-const named = (name: Text): Named => ({ name })
+const named = (name: Text): Named => ({ name: name })
 `;
   const project = check(source);
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -113,7 +113,7 @@ const named = (name: Text): Named => ({ name })
     "{ ...w, high: w.high + 1 }",
   ]);
   assertEquals(proofTexts(project, source, "nested"), ["input.amount + 1"]);
-  assertEquals(proofTexts(project, source, "named"), ["{ name }"]);
+  assertEquals(proofTexts(project, source, "named"), ["{ name: name }"]);
 });
 
 Deno.test("proofs preserve identity separation and reject unsupported arithmetic", () => {

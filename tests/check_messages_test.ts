@@ -89,7 +89,7 @@ const f = unfold(0, g)
   );
 });
 
-Deno.test("a record binding that names a field twice is declaration/001", () => {
+Deno.test("a retired record binding that names a field twice also reports the duplicate", () => {
   assertEquals(
     locatedModule(`type Int = int
 type R = { x: Int, y: Int }
@@ -98,7 +98,10 @@ export const f = (r: R): Int => {
   x
 }
 `),
-    ["declaration/001 duplicate record binding field `x` 90-91"],
+    [
+      "syntax/019 bind the record once and read each field in order 85-86",
+      "declaration/001 duplicate record binding field `x` 90-91",
+    ],
   );
 });
 

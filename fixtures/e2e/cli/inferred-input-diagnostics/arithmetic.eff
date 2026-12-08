@@ -30,7 +30,7 @@ const p14 = (n: Int) => c14(n, true)
 const c15 = (a, d: Duration): Duration => a / d
 const p15 = (d: Duration) => c15(true, d)
 const one = (n: Int): Int => n
-const c16 = (a, p: { x: Int }): Duration => { const { x } = p; x * a }
+const c16 = (a, p: { x: Int }): Duration => { const x = p.x; x * a }
 const p16 = (p: { x: Int }) => c16(true, p)
 const c17 = (a): Int => one(1, a)
 const p17 = () => c17(true)

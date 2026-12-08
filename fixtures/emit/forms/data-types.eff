@@ -36,7 +36,7 @@ export const nick = (user: User): Text =>
   }
 
 export const rename = (user: User, name: Text): User =>
-  ({ ...user, name })
+  ({ ...user, name: name })
 
 export const plain = (user: User): { id: UserId, name: Text, nick?: Text } =>
   user
@@ -46,7 +46,7 @@ export const twin = (user: User): Twin => Twin(user)
 export const piped = (): Pin => ({ id: UserId("p1") }) |> Pin
 
 export const reject = (user: User): Rejected =>
-  Rejected({ user, reason: "no" })
+  Rejected({ user: user, reason: "no" })
 
 export const decodeUser = (input: unknown): User fails SchemaError ~>
   schemaDecode(userSchema, input)

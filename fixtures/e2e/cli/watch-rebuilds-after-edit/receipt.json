@@ -7,7 +7,7 @@
     "e2e_main.ts": "sha256:79e2399accd39cbfd4fd780c8e6b4b215761f830729f3559fa8a23bbdc2affa2",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "main.ts": "sha256:26192dd57a627a5a728da48f7d9b12d8197853345557597390dd289adc15c085",
-    "orders.eff": "sha256:63188e5909d5cf23eb16f7d67d3dce5c6b956c47b456e692e220d64b94e33caa",
+    "orders.eff": "sha256:eaccfce7ce297b929f3721b39ead163ac1ed1fdb795ec2ab41525be82cb74ebb",
     "runtime_test.ts": "sha256:114d94563785412374be6e88fe5511cc64323c4a81255d80d42e965f824f4781"
   },
   "scenario": "cli/watch-rebuilds-after-edit",
@@ -25,7 +25,7 @@
     {
       "kind": "edit",
       "path": "orders.eff",
-      "sha256": "sha256:42497a105a909b6d0d51b22bba00bbcb3efe0ef604c53dc82bc045f70b3f4b0c"
+      "sha256": "sha256:8cdeb18f5fb62367c0b0abbc8457ac5e8bfa1acf00658077e9f554ba1404e535"
     },
     {
       "files": {

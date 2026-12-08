@@ -88,9 +88,9 @@ Deno.test("indices are revision scoped and recover resolvable symbols from malfo
   );
 });
 
-Deno.test("rename follows identities across modules and expands shorthand without changing field names", () => {
+Deno.test("rename follows identities across modules and keeps explicit field names", () => {
   const text =
-    "type Int = int\nexport const old = (x: Int): { x: Int } => ({ x })\n";
+    "type Int = int\nexport const old = (x: Int): { x: Int } => ({ x: x })\n";
   const loaded = Program("").update({
     set: { "effektive.json": "{}", "m.eff": text },
   });
@@ -99,7 +99,7 @@ Deno.test("rename follows identities across modules and expands shorthand withou
   assert(result.ok, JSON.stringify(result));
   assertEquals(
     applySourceEdits(text, result.value),
-    text.replace("(x:", "(fresh:").replace("({ x })", "({ x: fresh })"),
+    "type Int = int\nexport const old = (fresh: Int): { x: Int } => ({ x: fresh })\n",
   );
   const multiple = Program("").update({
     set: { "effektive.json": "{}", "lib.eff": library, "m.eff": consumer },

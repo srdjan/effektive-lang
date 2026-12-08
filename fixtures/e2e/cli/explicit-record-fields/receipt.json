@@ -1,0 +1,99 @@
+{
+  "inputs": {
+    "canonical/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "canonical/records.eff": "sha256:01f529ba7ecf5a210d5fc639afda1905219fb5d6df7d66375eef2391d3e1bba7",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "legacy/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "legacy/records.eff": "sha256:0c1f7d9809c5f61f0773000868ed9d18877fc505e997b20733a6674735fa7bea",
+    "main.ts": "sha256:ec2734147a9f518faeada5378a2ebf84e0538f37fb1b2236374eda602aa06482"
+  },
+  "scenario": "cli/explicit-record-fields",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "legacy"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 2 diagnostics\n",
+      "stdout": "records.eff:6:9: error syntax/019: bind the record once and read each field in order\nrecords.eff:8:5: error syntax/018: write the record field as `total: total`\n"
+    },
+    {
+      "argv": [
+        "check",
+        "legacy",
+        "--fix"
+      ],
+      "exit": 1,
+      "files": {
+        "legacy/records.eff": "sha256:83ed39ab20b90aedae3bfe08e2b0624ccbc55db369ce4a0084e2b2151c168bcd"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 1 diagnostic, fixed 1 location in 1 file\n",
+      "stdout": "records.eff:6:9: error syntax/019: bind the record once and read each field in order\n"
+    },
+    {
+      "argv": [
+        "build",
+        "canonical",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "canonical/records.ts": "sha256:25cb7d78131fe37ee67bba84f013dc8d7b4ff0d6b0928d641d2741bcb9f4cbb8",
+        "canonical/records.ts.map": "sha256:80cc1be04b61681fc062fa7a4449532f7227ff13c4600b5db72142f086a8e9b2"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"result\":{\"total\":5,\"first\":3},\"events\":[\"load\",\"revision\",\"audit\",\"id\"],\"state\":\"ready\",\"block\":11}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "legacy/records.eff",
+      "sha256": "sha256:3b601b9c9226f3b35d9d5d6f3d1e9b8ac534a1f4e256eaa54dc0fcc775b2e99a"
+    },
+    {
+      "argv": [
+        "check",
+        "legacy",
+        "--fix"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 1 diagnostic\n",
+      "stdout": "records.eff:3:268: error syntax/009: reduce nesting before writing the record field as `n: n`\n"
+    },
+    {
+      "kind": "edit",
+      "path": "legacy/records.eff",
+      "sha256": "sha256:d808c29475711585b43e5cba45e58b6f2dda623c3561522ff08566cc0ba32006"
+    },
+    {
+      "argv": [
+        "check",
+        "legacy",
+        "--fix"
+      ],
+      "exit": 0,
+      "files": {
+        "legacy/records.eff": "sha256:0503bfa72cad08cf394a0843c9752a0594225d60284d85c01ddd17b36ce74ea4"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, fixed 1 location in 1 file\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

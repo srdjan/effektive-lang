@@ -4,7 +4,7 @@
 // at each line break. L2: a completion list is sorted, unique, and filtered by
 // the typed prefix, is empty inside a comment or a string, is not empty right
 // after a closed string, and gives no field name after the `:` of a record
-// binding. L3: the editor class, the playground class, and a literal class
+// expression. L3: the editor class, the playground class, and a literal class
 // agree for each token kind, and the TextMate builtin-types rule matches each
 // builtin type name. A law of tested seeds is not a proof.
 
@@ -47,15 +47,17 @@ const GENERATED_SEEDS: readonly number[] = [1, 2, 3];
 
 type Classification = ReturnType<typeof semanticClassifications>[number];
 
-/** A program with a record binding in a block, which no seed program has. */
+/** A program with a record expression in a block. */
 const RECORD_PROGRAM: SeedProgram = {
-  label: "record binding",
+  label: "record expression",
   path: "record.eff",
   text: `export type Text = string
 export type Point = { x: Text, y: Text, z: Text }
 export const swap = (p: Point): Text => {
-  const { x: a, y: b } = p
-  a
+  const a = p.x
+  const b = p.y
+  const pair = { x: a, y: b }
+  pair.x
 }
 `,
 };
@@ -255,7 +257,7 @@ Deno.test("BP2-24.L1: semantic tokens are sorted, disjoint, and cut at each line
     mixed: 13,
     broken: 22,
     spanning: 17,
-    pieces: 1819,
+    pieces: 1837,
   });
 });
 
@@ -314,14 +316,17 @@ function insideQuoted(
     );
 }
 
-/** The offsets after the `:` of each record binding field, and inside the alias. */
-function aliasOffsetsOf(revision: Revision, path: string): readonly number[] {
+/** The offsets after the colon and at the value name in each record field. */
+function fieldValueOffsetsOf(
+  revision: Revision,
+  path: string,
+): readonly number[] {
   const tree = revision.moduleInfoAt(path)?.tree;
   if (tree === undefined) return [];
   const lexed = tree.lexed;
   const offsets: number[] = [];
   for (let node = 0; node < tree.count; node++) {
-    if (kindOf(tree, node) !== SyntaxKind.RecordBinding) continue;
+    if (kindOf(tree, node) !== SyntaxKind.RecordField) continue;
     for (let i = 0; i + 1 < lexed.count; i++) {
       if (
         lexed.kinds[i] !== TokenKind.Colon ||
@@ -353,7 +358,7 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
     string: 0,
     closedEnd: 0,
     closedEndListed: 0,
-    alias: 0,
+    fieldValues: 0,
   };
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
@@ -385,8 +390,8 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
         offsets.push(item.start + 1 + pick(random, item.end - item.start - 1));
         offsets.push(item.end);
       }
-      const alias = aliasOffsetsOf(revision, path);
-      offsets.push(...alias);
+      const values = fieldValueOffsetsOf(revision, path);
+      offsets.push(...values);
       for (const offset of offsets) {
         const list = completionsAt(revision, path, offset);
         const labels = list.map((item) => item.label);
@@ -410,13 +415,13 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
               : "string"
           ]++;
         }
-        if (alias.includes(offset)) {
+        if (values.includes(offset)) {
           assertEquals(
             list.filter((item) => item.kind === "property"),
             [],
             `${at}: field name after a colon`,
           );
-          counts.alias++;
+          counts.fieldValues++;
         }
         if (quoted.strings.some((item) => item.closed && item.end === offset)) {
           counts.closedEnd++;
@@ -430,13 +435,13 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
   }
   assertEquals(counts, {
     steps: 64,
-    offsets: 551,
-    listed: 186,
+    offsets: 593,
+    listed: 294,
     comment: 54,
     string: 78,
     closedEnd: 50,
     closedEndListed: 33,
-    alias: 60,
+    fieldValues: 103,
   });
 });
 
