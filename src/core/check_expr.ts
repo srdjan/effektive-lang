@@ -75,6 +75,7 @@ import {
 import type { Result, Span } from "./source.ts";
 import {
   childrenOf,
+  hasProblem,
   kindOf,
   type NodeId,
   nodeSpan,
@@ -2989,6 +2990,23 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       );
       arms = armBody(branch, expected, arms).arms;
       refinements = refinements.restore(refinementScope);
+    }
+    const alternate = kids[2];
+    if (
+      alternate !== undefined && kindOf(tree, alternate) === SyntaxKind.Block &&
+      children(alternate).length === 0 && !hasProblem(tree, alternate)
+    ) {
+      const thenType = bodyTable.info.get(kids[1])?.type;
+      if (
+        thenType !== undefined && !isError(thenType) &&
+        assignable(thenType, table.unit)
+      ) {
+        checker = report(
+          "declaration/020",
+          "omit the empty `else` branch",
+          alternate,
+        );
+      }
     }
     refinements = refinements.join(arms.successful());
     return joinArms(node, expected, arms);

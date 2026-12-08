@@ -252,6 +252,23 @@
       }
     ]
   },
+  "errors-declaration-empty-else": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "declaration-empty-else.eff:3:57: error declaration/020: omit the empty `else` branch\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-declaration-error-tag-field": {
     "args": [
       "check",

@@ -1,0 +1,24 @@
+type Bool = boolean
+type Maybe = int | void
+
+export error Stop = {}
+
+export service Guard {
+  condition(): Bool
+  act(): void
+}
+
+export const execute = (): void with Guard.condition | Guard.act ~>
+  if (Guard.condition()) { Guard.act() }
+
+export const reject = (active: Bool): void fails Stop ~>
+  if (active) { fail(Stop({})) }
+
+export const optionalValue = (active: Bool): Maybe =>
+  if (active) { 7 } else {}
+
+export const contextual = (active: Bool): Maybe =>
+  if (active) { if (active) {} } else {}
+
+export const keepBinding = (active: Bool): void =>
+  if (active) {} else { const unused = 7 }

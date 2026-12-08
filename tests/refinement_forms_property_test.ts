@@ -871,7 +871,7 @@ function sinkProgram(sink: string, guard: string): string {
   if (sink === "setRef") {
     return `${PROOF_HEAD}export const f = (b: RawBox): void ~> {
   const r = makeRef(Pos(1))
-  if (${guard}) { setRef(r, b.n) } else {}
+  if (${guard}) { setRef(r, b.n) }
 }
 `;
   }

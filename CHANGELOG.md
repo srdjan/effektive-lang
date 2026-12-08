@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An empty `else` on a void guard gives `declaration/020`. This applies when the then branch fits `void`, including `never`.
+
 - Record literals require a value for each named field. The CLI and editor can expand shorthand fields. Local destructuring gives a diagnostic. One binding and ordered field reads replace it.
 
 - Each arrow parameter list uses parentheses. The compiler flags a bare parameter and offers a fix. This also applies to refinement predicates.

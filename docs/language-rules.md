@@ -43,7 +43,7 @@ The sections follow the language topics: core forms, modules and exports, effect
 | `Some(_)` | Accepted; `_` is the binding name | [parse.ts](../src/core/parse.ts) |
 | Nesting depth | 512 levels of expressions and types. An expression parenthesis counts two levels; a type parenthesis counts one. Deeper input is `syntax/009`, and the parser skips only the one group at the limit | [parse.ts](../src/core/parse.ts) |
 | Record literal body | An arrow, match arm, handler, or `using` acquisition can start a record body with a spread or an explicit field. An empty block `{}` returns `void`. In a body, write `({})` for an empty record. | [parse.ts](../src/core/parse.ts), [documented_defaults_test.ts](../tests/documented_defaults_test.ts) |
-| Omitted `else` guards | `if (cond) { body }` omits `else` when `body` produces `void` (including diverging bodies like `fail(...)`), lowering to `else { () }` | [check_expr.ts](../src/core/check_expr.ts), [documented_defaults_test.ts](../tests/documented_defaults_test.ts) |
+| Omitted `else` guards | Omit an empty `else` when the then branch fits `void`. This includes branches of type `never`. A value-producing branch can keep an empty `else` to return `void` in the other case. | [check_expr.ts](../src/core/check_expr.ts), [documented_defaults_test.ts](../tests/documented_defaults_test.ts) |
 | Parenthesized types | `(A \| B)[]` and the empty tuple type are accepted | [parse.ts](../src/core/parse.ts) |
 
 ### Declarations and types
@@ -580,7 +580,7 @@ The rules for collection literals and the callbacks of `map`, `filter`, and `fol
 ## Diagnostics
 
 The [diagnostic registry](../src/core/diagnostics.ts) owns the codes and their meanings.
-Do not reuse a retired code. The retired codes are `declaration/008`, `declaration/011`, and `declaration/014`.
+Do not reuse a retired code. The retired codes are `declaration/008`, `declaration/011`, `declaration/014`, and `declaration/019`.
 
 ### Diagnostic code census
 
@@ -658,6 +658,7 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `declaration/016` | [Declarations and types](#declarations-and-types) | Remove the opaque type from the field. |
 | `declaration/017` | [Declarations and types](#declarations-and-types) | Remove `sealed`, or give the type a body with identity. |
 | `declaration/018` | [Inferred inputs and refinements](#inferred-inputs-and-refinements) | Use a supported predicate on a type with identity, outside a host interface contract. |
+| `declaration/020` | [Lexer and parser](#lexer-and-parser) | Remove the empty `else` branch. Move any comments before removing it. |
 | `module/001` | [Projects and names](#projects-and-names) | Correct the import specifier or project entry, and give each file one module name. |
 | `module/002` | [Projects and names](#projects-and-names) | Create the file, register the host module, or correct the path. |
 | `module/003` | [Projects and names](#projects-and-names) | Remove one import to break the cycle between the modules. |

@@ -175,7 +175,7 @@ function arrowParameters(project: CheckedProject, name: string): string[][] {
 Deno.test("an inline sinkForEach gets its callback input from the stream element", () => {
   const project = clean(
     `${PRELUDE}export const direct = (s: Stream<Int>): void fails Stop with Count.tick ~>
-  runStream(s, sinkForEach((item) ~> if (Count.tick(item) > 0) {} else {}))
+  runStream(s, sinkForEach((item) ~> if (Count.tick(item) > 0) {}))
 export const wrapped = (s: Stream<Int[]>): void ~>
   runStream(s, (sinkForEach((batch) => {})))
 export const batches = (s: Stream<Int>): void ~>

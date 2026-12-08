@@ -200,6 +200,43 @@ Deno.test("cli check accepts the order lifecycle application", async () => {
   assertReceipt(receipt);
 });
 
+Deno.test("cli requires an omitted empty else for a void guard", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "omitted-void-else" },
+    async (project) => {
+      await project.edit(
+        "legacy.eff",
+        "type Bool = boolean\nerror Stop = {}\n" +
+          "const pure = (active: Bool): void => if (active) {} else {}\n" +
+          "const stopped = (active: Bool): void fails Stop ~> if (active) { fail(Stop({})) } else {}\n" +
+          "const nested = (a: Bool, b: Bool): void => if (a) {} else if (b) {} else { /* keep this comment */ }\n",
+      );
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1);
+      assertEquals(
+        legacy.stdout,
+        "legacy.eff:3:58: error declaration/020: omit the empty `else` branch\n" +
+          "legacy.eff:4:88: error declaration/020: omit the empty `else` branch\n" +
+          "legacy.eff:5:74: error declaration/020: omit the empty `else` branch\n",
+      );
+      await project.remove("legacy.eff");
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        enabled: { events: ["condition", "act"], returnsVoid: true },
+        disabled: { events: ["condition"], returnsVoid: true },
+        failure: "guards#Stop",
+        skippedFailureReturnsVoid: true,
+        present: 7,
+        absentReturnsVoid: true,
+      }]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check lists the diagnostics of every module in path and line order", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "check-sorted-diagnostics" },

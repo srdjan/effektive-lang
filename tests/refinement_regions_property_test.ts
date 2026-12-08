@@ -504,7 +504,7 @@ function stepProgram(
     variant === "dropped"
       ? ""
       : variant === "released"
-      ? `if (flag) {\n    const k = c.n\n    ${proof}\n  } else {}`
+      ? `if (flag) {\n    const k = c.n\n    ${proof}\n  }`
       : proof,
     ...keeps,
     variant === "shadowed"

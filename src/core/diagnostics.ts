@@ -289,6 +289,10 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A refinement uses an unsupported predicate, applies to a type without identity, or enters a host interface contract.",
   },
+  "declaration/020": {
+    description:
+      "An empty else branch is written when the then branch returns void or never.",
+  },
   "module/001": {
     description:
       "A module reference is not valid: the import specifier or a project file entry breaks the module rules, or two files share one module name.",

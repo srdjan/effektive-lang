@@ -612,7 +612,7 @@ const posSchema: Schema<Pos> = schema()
 export const writeRef = (b: RawBox): void ~> {
   const r = makeRef(Pos(1))
   setRef(r, 2)
-  if (b.n > 0) { setRef(r, b.n) } else {}
+  if (b.n > 0) { setRef(r, b.n) }
 }
 
 export const encodePos = (): Pos fails SchemaError ~>

@@ -97,7 +97,11 @@ The CLI witness reads each getter in order, including one whose local remains un
 
 The compiler gate passed 4,224 fast tests and 506 slow tests. Coverage passed at 98.28% of lines, 96.66% of branches, and 99.73% of functions. The validator report lists zero unfired rejection sites. The site passed 12 tests and 74 strict TypeScript checks.
 
-The next change covers conditional and fallback forms. Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
+**Void guards.** The checker reports `declaration/020` for a complete, empty `else` when the then type fits `void`. A value branch can still use an empty alternative to return `void`. The CLI scenario checks a comment-only alternative and a contextually typed nested conditional.
+
+The before and after guard modules emitted identical TypeScript. The runtime scenario confirmed branch execution, `void` results, and the exact typed failure.
+
+The next change covers absence fallback. Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
 
 ### OW3. Direct calls
 

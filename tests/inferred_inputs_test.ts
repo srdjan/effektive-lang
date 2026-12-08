@@ -1599,7 +1599,7 @@ const RECOVERY_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["x.a.", ["syntax/008", "syntax/008"]],
   ["(x).a + 1", ["type-mismatch/007", "type-mismatch/007"]],
   ["id(x.)", ["syntax/008", "syntax/008"]],
-  ["if (x) { } else { }", []],
+  ["if (x) { }", []],
   ["match x { }", ["pattern/004", "pattern/004"]],
   ["1 + x.a", ["type-mismatch/007", "type-mismatch/007"]],
   ["0x", ["syntax/006", "syntax/006"]],
