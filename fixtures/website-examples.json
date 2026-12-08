@@ -239,7 +239,7 @@
         "main.eff:1:1: error syntax/009: unexpected `value`; expected a declaration"
       ],
       "spec-deferred": [
-        "pay.eff:28:1: error syntax/009: unexpected `retry`; expected a declaration"
+        "pay.eff:31:1: error syntax/009: unexpected `retry`; expected a declaration"
       ],
       "spec-diagnostics": [
         "users.eff:13:29: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
