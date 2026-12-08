@@ -105,7 +105,11 @@ The before and after guard modules emitted identical TypeScript. The runtime sce
 
 The comparison found equal interface hashes in 29 module records. Both revisions gave the same results, effect order, and checked-entry failure. The CLI scenario also checks that `void` reaches the present arm of a nullable union.
 
-Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
+**Boolean branching.** The compiler emits exact literal tests for an exhaustive Boolean `match`. The last test leads to a documented `TypeError` on an invalid host value. Plain `if` uses a JavaScript condition. When a scalar service returned `1`, the `match` defect reached `catch { Defect(...) ... }`. The `if` called the true branch service. Both forms rejected that input with `SchemaError` when a checked entry decoded it first.
+
+In the probe, a `true` arm followed by `_` had the same result and service events as `if (flag === true)` on all seven inputs. The checker accepts a `match` on a nullable Boolean or a foreign sealed Boolean. It rejects either value as a plain `if` condition. A singleton domain also has its own coverage rule.
+
+**Decision OWD6 (invalid Boolean host values) is open.** The recommended option makes `if` raise a `TypeError` for an invalid Boolean condition. That changes the behavior of existing `if` expressions on these host values. Each migrated match must preserve its defect, evaluation order, and skipped branch calls. The other option keeps the current branch contracts and permits only migrations that preserve them. The language owner must approve the change before the compiler retires exhaustive Boolean matches.
 
 ### OW3. Direct calls
 
