@@ -6,7 +6,6 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 
 | Prefix | Plan | Scope |
 | --- | --- | --- |
-| EA, EAD | [2026-12-07 effect arrow](2026-12-07-effect-arrow.md) | The `~>` effect arrow, its checker rule, and the editor aid |
 | OW, OWD, OWF | [2026-12-07 one-way language design](2026-12-07-1312-fix-one-way-language-design-plan.md) | Canonical source forms, contracts, and checks for all 57 audit entries |
 
 ## Historical prefixes (in git history)
@@ -90,3 +89,4 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | VB, VBD, VBR | 2026-12-02 vibestack study | Vibestack study: candidate features, specifications, and decisions |
 | ET, ETD, ETR | 2026-12-02 end-to-end scenarios | Headless end-to-end scenarios with digital twins and receipts |
 | IIR, IIT | 2026-12-05 inferred inputs rederive | Tests, then a measured rederive of the inferred input contracts (IIR1 dropped after its prototype) |
+| EA, EAD | 2026-12-07 effect arrow | The `~>` effect arrow, its checker rule, the editor aid, and the website hero video |

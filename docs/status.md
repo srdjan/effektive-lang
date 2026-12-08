@@ -45,7 +45,8 @@ Release acceptance covers editor behavior, packaging, performance, and external 
 - Contract drift and replayability checks can qualify.
   The 2026-12-02 vibestack study records this decision.
   The user selected the `~>` effect arrow under this target on 2026-12-07.
-  The [effect arrow plan](plans/2026-12-07-effect-arrow.md) records this decision.
+  [Effect arrow](../CONCEPTS.md#effect-arrow) states the rule.
+  A marker on each effectful call stays out of source. The editor marks those calls.
   [Replayability](../CONCEPTS.md#replayability) states the law for `idempotent` methods.
 
 ## Application dispositions
