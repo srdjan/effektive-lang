@@ -7,6 +7,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | Prefix | Plan | Scope |
 | --- | --- | --- |
 | OW, OWD, OWF | [2026-12-07 one-way language design](2026-12-07-1312-fix-one-way-language-design-plan.md) | Canonical source forms, contracts, and checks for all 57 audit entries |
+| RP, RPD | [2026-12-08 remove explicit provide](2026-12-08-1545-refactor-remove-provide-plan.md) | Proposal to remove `provide` and `.effi` providers |
 
 ## Historical prefixes (in git history)
 
