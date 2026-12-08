@@ -93,6 +93,25 @@
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, fixed 1 location in 1 file\n",
       "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "legacy/records.eff",
+      "sha256": "sha256:a14b470f05617651bd0b092eddb0a31cadf9ad13ade3cb517cca1c4036a9aa07"
+    },
+    {
+      "argv": [
+        "check",
+        "legacy",
+        "--fix"
+      ],
+      "exit": 1,
+      "files": {
+        "legacy/records.eff": "sha256:5a167961931cc2a36ef907a3a137ec875e5aa926db913a6ee1d642ca46e02156"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 7 diagnostics, fixed 1 location in 1 file\n",
+      "stdout": "records.eff:5:36: error syntax/008: expected `,`, found `(`\nrecords.eff:5:41: error syntax/008: expected a field name, found `,`\nrecords.eff:6:39: error syntax/008: expected `,`, found `.`\nrecords.eff:7:30: error syntax/007: `class` is a reserved word and cannot be a name\nrecords.eff:7:30: error unknown-name/001: unknown name `class`\nrecords.eff:7:37: error syntax/007: `while` is a reserved word and cannot be a name\nrecords.eff:7:37: error unknown-name/001: unknown name `while`\n"
     }
   ],
   "twins": {}

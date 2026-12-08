@@ -155,6 +155,29 @@ Deno.test("cli requires explicit record fields and ordered field reads", async (
         repaired.stderr,
         "1 module, 0 diagnostics, fixed 1 location in 1 file\n",
       );
+
+      await project.edit(
+        "legacy/records.eff",
+        "type Int = int\n" +
+          "const count = (n: Int): Int => n\n" +
+          "const source = { amount: 4 }\n" +
+          "const good: Int = 7\n" +
+          "const callField = { fixed: 0, count(123), good }\n" +
+          "const memberField = { fixed: 0, source.amount }\n" +
+          "const reserved = { fixed: 0, class, while }\n",
+      );
+      const mixed = await project.cli(["check", "legacy", "--fix"]);
+      assertEquals(mixed.exit, 1);
+      assertEquals(
+        Deno.readTextFileSync(`${project.root}/legacy/records.eff`),
+        "type Int = int\n" +
+          "const count = (n: Int): Int => n\n" +
+          "const source = { amount: 4 }\n" +
+          "const good: Int = 7\n" +
+          "const callField = { fixed: 0, count(123), good: good }\n" +
+          "const memberField = { fixed: 0, source.amount }\n" +
+          "const reserved = { fixed: 0, class, while }\n",
+      );
     },
   );
   assertReceipt(receipt);

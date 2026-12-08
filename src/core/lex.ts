@@ -321,6 +321,10 @@ const RESERVED_WORDS: ReadonlySet<string> = setFrom([
   "eval",
 ]);
 
+export function isLexicallyReservedWord(word: string): boolean {
+  return RESERVED_WORDS.has(word);
+}
+
 const TOKEN_NAMES: readonly TokenDescription[] = [
   "end of file",
   "end of line",
@@ -841,7 +845,7 @@ export function lex(source: LexerText, text: LexerText): Lexed {
       if (keyword !== undefined) {
         tokenCount = appendToken(keyword, index, end);
       } else {
-        if (RESERVED_WORDS.has(word)) {
+        if (isLexicallyReservedWord(word)) {
           diagnostics = addDiagnostic(
             diagnostics,
             source,

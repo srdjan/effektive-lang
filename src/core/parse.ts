@@ -26,6 +26,7 @@ import {
   isDeclarationStartWord,
   isDurationText,
   isKeywordKind,
+  isLexicallyReservedWord,
   isWord,
   lex,
   type Lexed,
@@ -1655,9 +1656,8 @@ function createParser(
         owner = parserEnd(SyntaxKind.SpreadField);
       } else if (k === TokenKind.Ident) {
         owner = parserBegin();
-        if (
-          parserKinds[parserNextNonNewline(parserPos + 1)] === TokenKind.Colon
-        ) {
+        const next = parserKinds[parserNextNonNewline(parserPos + 1)];
+        if (next === TokenKind.Colon) {
           owner = parserParseName("member");
           owner = parserLeafNewlines();
           owner = parserTok();
@@ -1669,14 +1669,20 @@ function createParser(
             parserStarts[parserPos],
             parserEnds[parserPos],
           );
-          // An explicit value enters both the expression and primary parsers.
-          const atLimit = parserDepth > MAX_NESTING - 2;
-          owner = parserReportAtToken(
-            atLimit ? "syntax/009" : "syntax/018",
-            atLimit
-              ? `reduce nesting before writing the record field as \`${name}: ${name}\``
-              : `write the record field as \`${name}: ${name}\``,
-          );
+          if (
+            (next === TokenKind.Comma || next === TokenKind.RBrace) &&
+            !isLexicallyReservedWord(name) &&
+            parserParserCheckedWordAt(parserPos) === undefined
+          ) {
+            // An explicit value enters both the expression and primary parsers.
+            const atLimit = parserDepth > MAX_NESTING - 2;
+            owner = parserReportAtToken(
+              atLimit ? "syntax/009" : "syntax/018",
+              atLimit
+                ? `reduce nesting before writing the record field as \`${name}: ${name}\``
+                : `write the record field as \`${name}: ${name}\``,
+            );
+          }
           owner = parserParseName("binding");
           owner = parserEnd(SyntaxKind.ShorthandField);
         }
