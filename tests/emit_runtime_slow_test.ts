@@ -1236,13 +1236,13 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("a fallback on a nullable union runs only for null", async () => {
+Deno.test("a nullable match runs its null arm only for null", async () => {
   await withTemporary(async (dir) => {
     buildMain(
       dir,
       [
         "service Counter { next(): Int }",
-        "export const orNext = (x: MaybeInt): Int with Counter.next ~> x ?? Counter.next()",
+        "export const orNext = (x: MaybeInt): Int with Counter.next ~> match x { null => Counter.next(), present => present }",
         "type Int = int",
         "type MaybeInt = Int | null",
         "",

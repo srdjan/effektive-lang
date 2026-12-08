@@ -202,7 +202,7 @@ Deno.test("parse and each syntax query never throw, and hasProblem follows the s
     diagnosticOnly: 305,
     missing: 304,
     error: 184,
-    nodes: 143102,
+    nodes: 144004,
   });
 });
 

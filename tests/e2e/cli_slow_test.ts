@@ -237,6 +237,45 @@ Deno.test("cli requires an omitted empty else for a void guard", async () => {
   assertReceipt(receipt);
 });
 
+Deno.test("cli requires an explicit match for absence fallback", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "explicit-absence-fallback" },
+    async (project) => {
+      await project.edit(
+        "legacy.eff",
+        "type MaybeInt = int | null\n" +
+          "const option = () => Some(0) ?? 9\n" +
+          "const nullable = (value: MaybeInt) => value ?? 9\n",
+      );
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
+      assertEquals(
+        legacy.stdout,
+        "legacy.eff:2:30: error syntax/020: write an exhaustive `match` for the fallback\n" +
+          "legacy.eff:3:45: error syntax/020: write an exhaustive `match` for the fallback\n",
+      );
+      await project.remove("legacy.eff");
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        optionPresent: { result: 0, events: ["subject"] },
+        optionAbsent: { result: 9, events: ["subject", "fallback"] },
+        nullablePresent: { result: 0, events: ["subject"] },
+        nullableAbsent: { result: 9, events: ["subject", "fallback"] },
+        failedSubject: { result: "fallback#Stop", events: ["subject"] },
+        voidIsPresent: true,
+        nullIsAbsent: 9,
+        checkedPresent: 4,
+        checkedAbsent: 8,
+        invalidInput: "SchemaError",
+      }]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check lists the diagnostics of every module in path and line order", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "check-sorted-diagnostics" },

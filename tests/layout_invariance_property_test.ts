@@ -563,7 +563,7 @@ const L2_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
   7: {
     "cases": 25,
     "corrupted": 8,
-    "withDiagnostics": 4,
+    "withDiagnostics": 5,
     "shifted": 2,
     "comments": 16,
     "hashes": 130,
@@ -663,7 +663,7 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 20,
     "renamed": 20,
     "corrupted": 12,
-    "withDiagnostics": 7,
+    "withDiagnostics": 6,
     "interfaces": 140,
   },
   2: {
@@ -677,7 +677,7 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 20,
     "renamed": 20,
     "corrupted": 10,
-    "withDiagnostics": 6,
+    "withDiagnostics": 7,
     "interfaces": 140,
   },
   4: {
@@ -690,29 +690,29 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
   5: {
     "cases": 20,
     "renamed": 20,
-    "corrupted": 7,
+    "corrupted": 6,
     "withDiagnostics": 3,
     "interfaces": 140,
   },
   6: {
     "cases": 20,
     "renamed": 20,
-    "corrupted": 13,
-    "withDiagnostics": 10,
+    "corrupted": 12,
+    "withDiagnostics": 6,
     "interfaces": 140,
   },
   7: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 10,
-    "withDiagnostics": 6,
+    "withDiagnostics": 7,
     "interfaces": 140,
   },
   8: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 11,
-    "withDiagnostics": 7,
+    "withDiagnostics": 8,
     "interfaces": 140,
   },
 };

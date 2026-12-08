@@ -462,7 +462,7 @@ Deno.test("BP2-13.L2: a refined expected type reads the binding of a handler or 
 const KEEPS = [
   "const _p# = c.n + 1",
   "const _u# = if (flag) { Clock.tick() } else { Clock.tick() }",
-  "opt ?? Clock.tick()",
+  "match opt { Some(value) => value, None => Clock.tick() }",
 ] as const;
 
 const SINKS: Record<string, (threshold: number) => readonly [string, string]> =

@@ -92,15 +92,12 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A name resolves to a declaration of the wrong kind for its position, or a builtin appears outside a call.",
   },
-  "syntax/015": {
-    description:
-      "Logical operands mixed with Option fallback need parentheses.",
-  },
   "syntax/017": {
     description: "A parameter of an arrow has no parentheses.",
   },
   "syntax/018": { description: "A record field has no explicit value." },
   "syntax/019": { description: "A local binding destructures a record." },
+  "syntax/020": { description: "An absence fallback uses `??`." },
   "type-mismatch/001": {
     description:
       "A type has the wrong number of type arguments, or a name that takes no type arguments has some.",

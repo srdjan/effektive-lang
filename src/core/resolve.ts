@@ -1361,8 +1361,7 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     }
     if (
       kind === SyntaxKind.ParenExpr || kind === SyntaxKind.BinaryExpr ||
-      kind === SyntaxKind.UnaryExpr ||
-      kind === SyntaxKind.OptionFallbackExpr || kind === SyntaxKind.ArgList ||
+      kind === SyntaxKind.UnaryExpr || kind === SyntaxKind.ArgList ||
       kind === SyntaxKind.ListExpr || kind === SyntaxKind.SpreadElement ||
       kind === SyntaxKind.IfExpr
     ) {

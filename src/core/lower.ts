@@ -26,7 +26,6 @@ import {
   pipeParts,
   recordFieldParts,
   stageParts,
-  tokenKindOf,
   unaryOperatorOf,
 } from "./syntax_queries.ts";
 import { solvedSignatureType } from "./signatures.ts";
@@ -72,7 +71,6 @@ import { sha256Hex } from "./sha256.ts";
 import { canonicalJson } from "./content_id.ts";
 import { compareText, sortedUnique } from "./util.ts";
 import {
-  childrenOf,
   kindOf,
   type NodeId,
   nodeSpan,
@@ -238,7 +236,6 @@ type SpecialKind =
   | "pattern"
   | "handler"
   | "finalizer"
-  | "option-fallback"
   | "record-binding"
   | "scoped"
   | "fork-scoped"
@@ -567,9 +564,6 @@ function BodyLowerer(
     }
     if (kind === SyntaxKind.UnaryExpr) {
       return bodyLowererUnary(node);
-    }
-    if (kind === SyntaxKind.OptionFallbackExpr) {
-      return bodyLowererOptionFallback(node);
     }
     if (kind === SyntaxKind.PipeExpr) {
       return bodyLowererPipeline(node);
@@ -1167,8 +1161,7 @@ function BodyLowerer(
       fact.kind === "none" || fact.kind === "list" || fact.kind === "field" ||
       fact.kind === "arrow" || fact.kind === "binding" ||
       fact.kind === "pattern" || fact.kind === "handler" ||
-      fact.kind === "finalizer" || fact.kind === "option-fallback" ||
-      fact.kind === "record-binding"
+      fact.kind === "finalizer" || fact.kind === "record-binding"
     ) {
       return internal(
         `the fact ${fact.kind} is no call at ${bodyLowererDescribe(node)}`,
@@ -1810,63 +1803,6 @@ function BodyLowerer(
       condition: part(0, "the condition"),
       then: part(1, "the then branch"),
       else: elseExpr,
-    };
-  }
-  function bodyLowererOptionFallback(node: NodeId): Expr {
-    const children = bodyLowererKids(node);
-    const left = children[0];
-    const right = children[1];
-    const fact = bodyLowererFactOf(node, "option-fallback");
-    const span = bodyLowererSpan(node);
-    // The subject lowers first, so its pipeline bindings number before those of the fallback.
-    const subject = bodyLowererExpr(left);
-    const binding = bodyLowererParameter(
-      fact.binding.id,
-      fact.binding.name,
-      fact.binding.type,
-      bodyLowererSpan(left),
-    );
-    let takenProofNode: NodeId | undefined;
-    for (const child of childrenOf(bodyLowererCtx.tree, node)) {
-      if (
-        tokenKindOf(bodyLowererCtx.tree, child) === TokenKind.QuestionQuestion
-      ) {
-        takenProofNode = child;
-        break;
-      }
-    }
-    const takenProofs = takenProofNode === undefined
-      ? undefined
-      : bodyLowererBody.proofs.get(takenProofNode);
-    const takenBase = bodyLowererAnnotationWith(
-      fact.binding.type,
-      PURE_EFFECTS,
-      bodyLowererSpan(left),
-    );
-    const takenAnnotation = takenProofs === undefined
-      ? takenBase
-      : { ...takenBase, proofs: takenProofs };
-    const taken: Arm = {
-      pattern: fact.subject === "option"
-        ? { kind: "some", binding: binding, span: span }
-        : { kind: "bind", binding: binding, span: span },
-      body: {
-        ...takenAnnotation,
-        kind: "reference",
-        target: binding.id,
-      },
-    };
-    const absent: Arm = {
-      pattern: fact.subject === "option"
-        ? { kind: "none", span: span }
-        : { kind: "literal", value: null, span: span },
-      body: bodyLowererExpr(right),
-    };
-    return {
-      ...bodyLowererAnnotation(node),
-      kind: "match",
-      subject: subject,
-      arms: fact.subject === "option" ? [taken, absent] : [absent, taken],
     };
   }
   function bodyLowererMatch(node: NodeId): Expr {

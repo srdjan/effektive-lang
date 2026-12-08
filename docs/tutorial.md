@@ -112,7 +112,10 @@ Add a function that finds a book or fails:
 
 ```eff
 export const findBook = (id: BookId): Book with Shelf.find ~>
-  Shelf.find(id) ?? fail(BookMissing({ id: id }))
+  match Shelf.find(id) {
+    Some(book) => book,
+    None => fail(BookMissing({ id: id }))
+  }
 ```
 
 The arrow `~>` marks a function that runs effects. `findBook` calls the service operation `Shelf.find` and can fail, so its arrow is `~>`. A `=>` on this body gives `execution-mode/006`, and a `~>` on a pure body gives `execution-mode/007`.
@@ -128,7 +131,7 @@ A larger project can keep `Shelf` in a separate contract module. The consumer ca
 The header binds `Shelf` without providing its implementation. It also bounds the consumer module's external service dependencies.
 The compiler then infers each function's actual requirements. An exported result type remains mandatory, and a written `with` clause remains optional.
 
-`Shelf.find` returns an `Option<Book>`. The `??` operator gives the value in `Some`. For `None`, it evaluates the expression on its right. Here, that expression is `fail(BookMissing({ id }))`, so the function fails with `BookMissing`. The right side runs only for `None`. `{ id }` is the short form of `{ id: id }`.
+`Shelf.find` returns an `Option<Book>`. The `Some` arm returns the book. The `None` arm runs only when the service returns `None`. That arm fails with `BookMissing`.
 
 ## Step 5: recover from an error
 
@@ -183,8 +186,8 @@ deno task effektive check "$tutorial_dir"
 The compiler reports the operation that the clause does not list. The note line gives the position of the call that needs it:
 
 ```text
-library.eff:44:59: error requirement-contract/001: the body requires Shelf.save, which the `with` clause does not list
-library.eff:46:3: note: requires `Shelf.save` here
+library.eff:47:59: error requirement-contract/001: the body requires Shelf.save, which the `with` clause does not list
+library.eff:49:3: note: requires `Shelf.save` here
 1 module, 1 diagnostic
 ```
 

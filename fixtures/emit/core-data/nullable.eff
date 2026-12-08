@@ -111,17 +111,19 @@ export const longName = (
     n => n.r
   }
 
-export const orZero = (x: MaybeInt): Int => x ?? 0
+export const orZero = (x: MaybeInt): Int => match x { null => 0, value => value }
 
-export const orCents = (c: MaybeCents): Cents => c ?? 0
+export const orCents = (c: MaybeCents): Cents => match c { null => 0, value => value }
 
-export const orIf = (x: MaybeInt, b: Flag): Int => x ?? if (b) { 1 } else { 2 }
+export const orIf = (x: MaybeInt, b: Flag): Int =>
+  match x { null => if (b) { 1 } else { 2 }, value => value }
 
-export const orPlus = (x: MaybeInt): Int => (x ?? 0) + 1
+export const orPlus = (x: MaybeInt): Int => (match x { null => 0, value => value }) + 1
 
-export const orNested = (x: MaybeInt, y: MaybeInt): Int => x ?? (y ?? 0)
+export const orNested = (x: MaybeInt, y: MaybeInt): Int =>
+  match x { null => match y { null => 0, value => value }, value => value }
 
 export const orBlock = (): Int => {
   const s: MaybeInt = null
-  s ?? 3
+  match s { null => 3, value => value }
 }

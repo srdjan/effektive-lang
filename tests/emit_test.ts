@@ -2444,10 +2444,7 @@ export const pick = (xs: Ints, i: Int): Option.Option<Int> => $at(xs, i);
 export const second = (): Option.Option<Int> => $at([10, 20, 30], 1);
 
 export const first = (xs: Ints): Int =>
-  Option.match($at(xs, 0), {
-    onNone: () => 0,
-    onSome: ($option167) => $option167,
-  });
+  Option.match($at(xs, 0), { onNone: () => 0, onSome: (value) => value });
 
 export const priced = (ps: Prices): Option.Option<Cents> => $at(ps, 0);
 

@@ -44,7 +44,8 @@ export const arm = (o: Option<Int>): (() ~> Int)[] =>
 export const guarded = (): (() ~> Int)[] ~>
   try { const n = risky()
     [() => n] } catch { E(e) => [() => e.code] }
-export const fallback = (o: Option<(() ~> Int)[]>): (() ~> Int)[] => o ?? [() => 1]
+export const fallback = (o: Option<(() ~> Int)[]>): (() ~> Int)[] =>
+  match o { Some(value) => value, None => [() => 1] }
 export const closureResult = (): () => (() ~> Int)[] => () => [() => 1]
 export const afterEffect = (): (() ~> Int)[] ~> { const n = eff()
   [keep(), () => n] }

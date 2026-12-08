@@ -134,10 +134,6 @@ function createParser(
     return 0;
   }
 
-  function isLogicalToken(kind: number): boolean {
-    return kind === TokenKind.AmpAmp || kind === TokenKind.PipePipe;
-  }
-
   /** For each opening bracket, the index of its closing token, or -1. */
   function matchBrackets(kinds: Uint8Array, count: number): Int32Array {
     const match = int32Array(count).fill(-1);
@@ -1328,34 +1324,14 @@ function createParser(
     owner = parserParseBinary(1);
     if (parserKind() === TokenKind.QuestionQuestion) {
       if (!parserEnterLink()) return owner;
+      owner = parserReportAtToken(
+        "syntax/020",
+        "write an exhaustive `match` for the fallback",
+      );
       owner = parserTok();
       owner = parserSkipNl();
       owner = parserParseFallback();
-      owner = parserWrap(cp, SyntaxKind.OptionFallbackExpr);
-      const node = parserNodeKinds.length - 1;
-      for (
-        const operand of parserFlat.slice(
-          parserNodeChildStart[node],
-          parserNodeChildEnd[node],
-        )
-      ) {
-        if (parserNodeKinds[operand] !== SyntaxKind.BinaryExpr) continue;
-        const logical = parserFlat.slice(
-          parserNodeChildStart[operand],
-          parserNodeChildEnd[operand],
-        ).some((child) =>
-          parserNodeKinds[child] === SyntaxKind.Token &&
-          isLogicalToken(parserKinds[parserNodeTokens[child]])
-        );
-        if (logical) {
-          owner = parserReport(
-            "syntax/015",
-            "parenthesize logical operands when mixing `??` with `&&` or `||`",
-            parserNodeStarts[operand],
-            parserNodeEnds[operand],
-          );
-        }
-      }
+      owner = parserWrap(cp, SyntaxKind.Error);
       owner = parserLeaveLinks(1);
     }
 

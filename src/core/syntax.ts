@@ -79,7 +79,6 @@ export const SyntaxKind = {
   RecordPattern: 62,
   PatternField: 63,
   SpreadPattern: 64,
-  OptionFallbackExpr: 65,
   RecordBinding: 66,
   BindingField: 67,
   ShorthandBinding: 68,
@@ -249,8 +248,11 @@ export function kindOf(tree: SyntaxTree, node: NodeId): SyntaxKind {
   return tree.kinds[node] as SyntaxKind;
 }
 
-// deno-lint-ignore light-fp/pure-module -- Derives an immutable name lookup table from the closed SyntaxKind map.
-const SYNTAX_KIND_NAMES: readonly SyntaxKindName[] = Object.keys(SyntaxKind);
+const SYNTAX_KIND_NAMES: Readonly<Partial<Record<number, SyntaxKindName>>> =
+  // deno-lint-ignore light-fp/pure-module -- Derives an immutable name lookup table from the closed SyntaxKind map.
+  Object.fromEntries(
+    Object.entries(SyntaxKind).map((entry) => [entry[1], entry[0]]),
+  );
 
 export function kindName(kind: SyntaxKind): SyntaxKindName {
   return SYNTAX_KIND_NAMES[kind] ?? `Kind${kind}`;

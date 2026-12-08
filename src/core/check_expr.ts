@@ -42,11 +42,9 @@ import {
   type RecordFieldParts,
   recordFieldParts,
   stageParts,
-  tokenKindOf,
   unaryOperatorOf,
   unparen,
 } from "./syntax_queries.ts";
-import { TokenKind } from "./lex.ts";
 import { isBoolean, operatorResult } from "./check_binary.ts";
 import { type ContractEntry, originNotes } from "./contract_origins.ts";
 import {
@@ -74,7 +72,6 @@ import {
 } from "./resolve.ts";
 import type { Result, Span } from "./source.ts";
 import {
-  childrenOf,
   hasProblem,
   kindOf,
   type NodeId,
@@ -792,9 +789,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (kind === SyntaxKind.FieldExpr) return fieldExpr(node);
     if (kind === SyntaxKind.BinaryExpr) return binary(node);
     if (kind === SyntaxKind.UnaryExpr) return unary(node);
-    if (kind === SyntaxKind.OptionFallbackExpr) {
-      return optionFallback(node, expected);
-    }
     if (kind === SyntaxKind.PipeExpr) return pipe(node, expected);
     if (kind === SyntaxKind.RecordExpr) return recordExpr(node, expected);
     if (kind === SyntaxKind.ListExpr) return listExpr(node, expected);
@@ -2631,8 +2625,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
 
   function preservesDerivedFacts(node: NodeId): boolean {
     const kind = kindOf(tree, unparen(tree, node));
-    return kind === SyntaxKind.IfExpr || kind === SyntaxKind.MatchExpr ||
-      kind === SyntaxKind.OptionFallbackExpr;
+    return kind === SyntaxKind.IfExpr || kind === SyntaxKind.MatchExpr;
   }
 
   function block(node: NodeId, expected: TypeRef | undefined): NodeInfo {
@@ -3224,121 +3217,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const info = expr(block, undefined);
     checker = checkFit(block, info.type, table.unit, "the finally result");
     return finish(node, table.unit, info);
-  }
-
-  function optionFallbackToken(node: NodeId): NodeId | undefined {
-    for (const child of childrenOf(tree, node)) {
-      if (tokenKindOf(tree, child) === TokenKind.QuestionQuestion) {
-        return child;
-      }
-    }
-    return undefined;
-  }
-
-  function checkOptionTakenFit(
-    node: NodeId,
-    left: NodeId,
-    id: LocalId,
-    found: TypeRef,
-    expected: TypeRef,
-  ): BodyChecker {
-    if (
-      assignable(found, expected) ||
-      (checkedSlots.has(left) && checkedTypeFits(found, expected))
-    ) {
-      return checker;
-    }
-    const refinement = refinementBase(expected);
-    if (
-      refinement !== undefined &&
-      table.node(table.unfoldTransparent(found)).kind !== "named" &&
-      assignable(found, refinement.base)
-    ) {
-      const decision = refinements.proveLocal(id, expected);
-      if (decision.status === "proved") {
-        const proofNode = optionFallbackToken(node) ?? node;
-        const current = bodyTable.proofs.get(proofNode) ?? [];
-        if (!current.some((proof) => proof.target === decision.proof.target)) {
-          bodyBuilder = bodyBuilder.recordProofs(proofNode, [
-            ...current,
-            decision.proof,
-          ]);
-        }
-        return checker;
-      }
-      return recordRefinementState(left, decision, "the branch", refinement.id);
-    }
-    const shown = showTypes(table, [found, expected]);
-    return report(
-      "type-mismatch/003",
-      `the branch has type ${shown[0]}, but ${shown[1]} is expected`,
-      left,
-    );
-  }
-
-  function optionFallback(
-    node: NodeId,
-    expected: TypeRef | undefined,
-  ): NodeInfo {
-    const operands = children(node);
-    const left = operands[0];
-    const right = operands[1];
-    if (left === undefined || right === undefined) return errorInfo(node);
-    const subject = expr(left, undefined);
-    if (subject.mode === "effect") {
-      refinements = refinements.clearDerivedFacts();
-    }
-    const domain = domainOf(table, subject.type);
-    let element: TypeRef | undefined;
-    if (domain.kind === "option") element = domain.element;
-    if (domain.kind === "nullable") element = domain.rest;
-    if (element === undefined) {
-      const _fallback = expr(right, expected);
-      if (!isError(subject.type)) {
-        checker = report(
-          "type-mismatch/010",
-          "the left operand of `??` must be an Option or a nullable union",
-          left,
-        );
-      }
-      return errorInfo(node);
-    }
-    const name = uniqueLocalName(`$option${node}`);
-    const id: LocalId = bodyLocalId(bodyTable.declaration, name);
-    checker = recordFact(node, {
-      kind: "option-fallback",
-      subject: domain.kind === "option" ? "option" : "nullable",
-      binding: { id: id, name: name, type: element },
-    });
-    const branch = refinements.snapshot();
-    const successful: ReturnType<RefinementChecker["snapshot"]>[] = [];
-    // Taken arm: binds synthetic `id: element` and yields `id`.
-    refinements = refinements.addLocal(id, element, undefined);
-    if (expected !== undefined) {
-      checker = checkOptionTakenFit(node, left, id, element, expected);
-    }
-    refinements = refinements.leaveScope(branch);
-    if (table.unfold(element) !== table.never) {
-      successful[successful.length] = refinements.snapshot();
-    }
-    refinements = refinements.restore(branch);
-    // Absent arm: evaluates `right`.
-    const fallback = expr(right, expected);
-    if (expected !== undefined) {
-      checker = checkFit(right, fallback.type, expected, "the branch");
-    }
-    if (table.unfold(fallback.type) !== table.never) {
-      successful[successful.length] = refinements.snapshot();
-    }
-    refinements = refinements.restore(branch);
-    refinements = refinements.join(successful);
-    const type = expected !== undefined
-      ? expected
-      : joinResults([{ node: left, type: element }, {
-        node: right,
-        type: fallback.type,
-      }], undefined);
-    return finish(node, type, combine([subject, fallback]));
   }
 
   function match(node: NodeId, expected: TypeRef | undefined): NodeInfo {

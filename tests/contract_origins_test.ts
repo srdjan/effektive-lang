@@ -63,13 +63,16 @@ function one(text: string): Reported[] {
 Deno.test("M1: a fail call is the location of its error", () => {
   assertEquals(
     one(`const lookup = (id: Text): Text fails StoreDown with Shelf.find ~>
-  Shelf.find(id) ?? fail(BookMissing({ id: id }))
+  match Shelf.find(id) {
+    Some(value) => value,
+    None => fail(BookMissing({ id: id }))
+  }
 `),
     [{
       code: "failure-contract/001",
       related: [{
-        line: 16,
-        column: 21,
+        line: 18,
+        column: 13,
         message: "can fail with `BookMissing` here",
       }],
     }],

@@ -36,8 +36,10 @@ const publishDraft = (draft: Draft, token: SnapshotToken) ~>
   }
 
 const checkedId = (raw: Text) ~>
-  articleId(raw, Lexical.isBlank(raw), Lexical.isWellFormed(raw)) ??
-    fail(InvalidArticle({ field: "id", reason: "must be nonblank, well-formed Unicode" }))
+  match articleId(raw, Lexical.isBlank(raw), Lexical.isWellFormed(raw)) {
+    Some(id) => id,
+    None => fail(InvalidArticle({ field: "id", reason: "must be nonblank, well-formed Unicode" }))
+  }
 
 const publishWithStore = (id: ArticleId) ~>
   match ArticleStore.load(id) {

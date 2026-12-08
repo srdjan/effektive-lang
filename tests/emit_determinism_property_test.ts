@@ -818,7 +818,6 @@ const EXPRESSION_KINDS: ReadonlySet<number> = new Set([
   SyntaxKind.IfExpr,
   SyntaxKind.MatchExpr,
   SyntaxKind.TryExpr,
-  SyntaxKind.OptionFallbackExpr,
   SyntaxKind.UsingExpr,
 ]);
 
@@ -926,8 +925,8 @@ Deno.test("BP2-27.L5: each expression node has an info entry except resolved cal
     ["accepted program", 19],
     ["body", 231],
     ["call head", 129],
-    ["expression node", 1105],
-    ["info entry on an expression", 976],
+    ["expression node", 1106],
+    ["info entry on an expression", 977],
     ["module lowered", 61],
     ["rejected program", 12],
   ]);

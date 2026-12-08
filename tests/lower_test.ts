@@ -840,10 +840,13 @@ const scheduled = () ~> retry(() ~> Jobs.next(), { schedule: policy })
   assertEquals(validateModule(ir, new Map([["m.eff", text]])), []);
 });
 
-Deno.test("a fallback numbers the pipeline bindings of its left operand before those of its right operand", () => {
+Deno.test("an Option match numbers subject pipeline bindings before arm pipeline bindings", () => {
   const text = `type Ints = int[]
 export const f = (xs: Ints, ys: Ints): Ints =>
-  Some(xs |> map((x) => x + 1)) ?? (ys |> map((y) => y + 2))
+  match Some(xs |> map((x) => x + 1)) {
+    Some(value) => value,
+    None => ys |> map((y) => y + 2)
+  }
 `;
   const checked = checkText(text);
   assertEquals(checked.diagnostics, []);
@@ -923,7 +926,6 @@ const f = (n: Int): Int => g(n)
     "pattern",
     "handler",
     "finalizer",
-    "option-fallback",
     "record-binding",
   ];
   assertEquals<unknown>(
@@ -944,7 +946,6 @@ const f = (n: Int): Int => g(n)
       "the fact pattern is no call at m.eff:71-75",
       "the fact handler is no call at m.eff:71-75",
       "the fact finalizer is no call at m.eff:71-75",
-      "the fact option-fallback is no call at m.eff:71-75",
       "the fact record-binding is no call at m.eff:71-75",
     ].map((message) => ({ tag: "internal", module: "m", message })),
   );

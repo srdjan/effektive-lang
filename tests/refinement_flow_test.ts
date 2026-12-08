@@ -623,7 +623,7 @@ export const makePos = (): Pos fails SchemaIssue ~>
 `);
 });
 
-Deno.test("V5: optionFallback attaches taken-arm refinement proofs to taken body, not subject", () => {
+Deno.test("V5: exhaustive matches attach refinement proofs to arm bodies, not subjects", () => {
   checkAndValidateRefinement(`type OptInt = Option<int>
 type MaybeInt = int | null
 type OptStr = Option<string>
@@ -635,16 +635,17 @@ service Source {
   readOpt(): OptInt
 }
 
-export const optAny = (x: OptInt): AnyInt => x ?? 1
-export const nullAny = (x: MaybeInt): AnyInt => x ?? 1
-export const optLen = (x: OptStr): ValidLen => x ?? "a"
-export const nullLen = (x: MaybeStr): ValidLen => x ?? "a"
-export const effOptAny = (): AnyInt with Source.readOpt ~> Source.readOpt() ?? 1
+export const optAny = (x: OptInt): AnyInt => match x { Some(value) => value, None => 1 }
+export const nullAny = (x: MaybeInt): AnyInt => match x { null => 1, present => present }
+export const optLen = (x: OptStr): ValidLen => match x { Some(value) => value, None => "a" }
+export const nullLen = (x: MaybeStr): ValidLen => match x { null => "a", present => present }
+export const effOptAny = (): AnyInt with Source.readOpt ~>
+  match Source.readOpt() { Some(value) => value, None => 1 }
 `);
 
   const bad = diagnosticsOf(`type OptInt = Option<int>
 type Pos = int where (n) => n > 0
-export const bad = (x: OptInt): Pos => x ?? 1
+export const bad = (x: OptInt): Pos => match x { Some(value) => value, None => 1 }
 `);
   assert(
     bad.some((d) => d.startsWith("type-mismatch/013")),
@@ -682,7 +683,7 @@ export const parenIf = (n: Int, flag: Flag): Pos with Clock.tick ~>
 
 export const fallbackStep = (n: Int, opt: Option<void>): Pos with Clock.tick ~>
   if (n > 0) {
-    opt ?? Clock.tick()
+    match opt { Some(value) => value, None => Clock.tick() }
     Pos(n)
   } else {
     Pos(1)

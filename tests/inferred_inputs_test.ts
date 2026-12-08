@@ -768,22 +768,23 @@ const read = (input): Int => ${expression}
   }
 });
 
-const LIST_AND_FALLBACK_SOURCE = `type Text = string
+const LIST_AND_MATCH_SOURCE = `type Text = string
 type Int = int
 const consume = (value: Text): Text => value
 const sum = (xs: Int[]): Int => 1
 const listed = (a): Int => sum([a])
-const fallback = (a, o: Option<Text>): Text => o ?? consume(a)
+const fallback = (a, o: Option<Text>): Text =>
+  match o { Some(value) => value, None => consume(a) }
 `;
 
 Deno.test("an input in a list literal takes the element type that the list expects", () => {
-  const project = checkText(LIST_AND_FALLBACK_SOURCE);
+  const project = checkText(LIST_AND_MATCH_SOURCE);
   assertEquals(project.diagnostics, []);
   assertEquals(parameterTypes(project, "m", "listed"), ["Int"]);
 });
 
-Deno.test("an input in the fallback of an option takes the type that its use demands", () => {
-  const project = checkText(LIST_AND_FALLBACK_SOURCE);
+Deno.test("an input in an Option match arm takes the type that its use demands", () => {
+  const project = checkText(LIST_AND_MATCH_SOURCE);
   assertEquals(project.diagnostics, []);
   assertEquals(parameterTypes(project, "m", "fallback"), [
     "Text",
@@ -815,11 +816,11 @@ export const readOpt = (x): Option<Text> ~> {
 }
 export const readOptFallback = (x, fallback): Text ~> {
   const u: User = x
-  u.nick ?? fallback
+  match u.nick { Some(value) => value, None => fallback }
 }
-const readOptUnannotated = (x, fallback) => {
+const readOptUnannotated = (x, fallback): Text => {
   const u: User = x
-  u.nick ?? fallback
+  match u.nick { Some(value) => value, None => fallback }
 }
 export const readNestedOpt = (x): Option<Text> ~> {
   const u: User = x.inner
@@ -1014,7 +1015,7 @@ const badTuple = (xs): [Int, Int] => [...xs]
   assert(codes(tupleSpread).includes("type-mismatch/012"));
 });
 
-Deno.test("option fallback, try/catch/finally, and using expressions propagate context", () => {
+Deno.test("Option matches, try/catch/finally, and using expressions propagate context", () => {
   const project = assertCleanAndValid(`
 type Int = int
 type Text = string
@@ -1030,10 +1031,14 @@ const risky = (value: Int): Int fails Boom ~> value
 const riskyDur = (value: Int): Duration fails Boom ~> 5s
 const useText = (value: Text): Text => value
 const isReady = (value: Int): Flag => value > 0
-export const optAnnotated = (o: Option<Int>, d): Int ~> o ?? d
-const optUnannotated = (o: Option<Int>, d) => o ?? d
-export const nullAnnotated = (o: MaybeInt, d): Int ~> o ?? d
-const nullUnannotated = (o: MaybeInt, d) => o ?? d
+export const optAnnotated = (o: Option<Int>, d): Int ~>
+  match o { Some(value) => value, None => d }
+const optUnannotated = (o: Option<Int>, d): Int =>
+  match o { Some(value) => value, None => d }
+export const nullAnnotated = (o: MaybeInt, d): Int ~>
+  match o { null => d, present => present }
+const nullUnannotated = (o: MaybeInt, d): Int =>
+  match o { null => d, present => present }
 export const tryCatch = (a, b): Int ~>
   try { risky(a) } catch { Boom(e) => b }
 export const tryCatchBinding = (a, n): Duration ~>
@@ -1097,16 +1102,6 @@ export const notInnerCall = (x): Flag ~> !isReady(x)
   assertEquals(parameterTypes(project, "m", "usingResult"), ["Int", "Text"]);
   assertEquals(parameterTypes(project, "m", "usingInline"), ["Int"]);
   assertEquals(parameterTypes(project, "m", "notInnerCall"), ["Int"]);
-
-  const ambiguousLeft = checkText(`
-type Int = int
-const badLeft = (o, d: Int): Int => o ?? d
-`);
-  assertEquals(parameterTypes(ambiguousLeft, "m", "badLeft"), [
-    "unknown",
-    "Int",
-  ]);
-  assert(codes(ambiguousLeft).includes("type-mismatch/010"));
 });
 
 Deno.test("sound unit and refined arithmetic context propagation", () => {
@@ -1490,7 +1485,6 @@ const badNonArithOperand = (a, b): Int => (a === b) + 1
 const badForeignSpread = (xs): SecretList => [...xs, 1]
 const badCtorArgs = (x, y) => Pos(x, y)
 const badErrorArgs = (x, y) => Boom({ code: x }, y)
-const badFallback = (a: Int, b) => a ?? b
 const badRecordExtra = (x): { a: Int } => ({ a: 1, extra: x })
 const brokenBinary = (x): Int => x +
 const brokenRecovery = (x): Int => { ; x }
@@ -1547,7 +1541,7 @@ const RECOVERY_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["x |>", ["syntax/008", "syntax/008"]],
   ["x |> ()", ["syntax/008", "syntax/008"]],
   ["Some()", ["type-mismatch/004", "type-mismatch/004"]],
-  ["x ??", ["syntax/008", "syntax/008"]],
+  ["x ??", ["syntax/020", "syntax/008", "syntax/020", "syntax/008"]],
   ["{ const = x; 1 }", ["syntax/008", "syntax/008"]],
   ["{ const a = ; a }", ["syntax/008", "syntax/008"]],
   ["{ const { a } = ; a }", [
@@ -1620,8 +1614,11 @@ const RECOVERY_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["x + id(1)", ["type-mismatch/007", "type-mismatch/007"]],
   ["x.()", ["syntax/008", "syntax/008"]],
   ["(x.)(1)", ["syntax/008", "syntax/008"]],
-  ["?? x", ["syntax/008", "syntax/008"]],
-  ["Some(x) ?? ", ["syntax/008", "syntax/008"]],
+  ["?? x", ["syntax/008", "syntax/020", "syntax/008", "syntax/020"]],
+  [
+    "Some(x) ?? ",
+    ["syntax/020", "syntax/008", "syntax/020", "syntax/008"],
+  ],
   ["{ const a: Int = x; a }", []],
   ["{ const a = x.a; const c = x.b; c }", []],
   ["{ const {} = x; 1 }", [

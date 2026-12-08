@@ -7,7 +7,7 @@
     "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
     "domain.eff": "sha256:fa6da2f74bfdee4cd9db7541934e6b707af2602a97eaef0000707b6880a98839",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "feature.eff": "sha256:35007003e18f407509c4bbc289a83ac1c3d94a56d99035ee3b899618fb937dbe",
+    "feature.eff": "sha256:bca8214dcf302c1cce6a55b6f7eb5d240cc6bb488702e33d84763678873932ba",
     "grants.eff": "sha256:9c2c23824b725e4acfe29fb09918923cdd01cff1a4b005528e485fa7a1c202ea",
     "kv_contract.ts": "sha256:f515e413378a7cacc52d7a965fa602bd31104bb1138be87ad34376ffe9266f7f",
     "lifecycle_test.ts": "sha256:6a0d05fb11618362dd005c981de8e1d3ffc2e03fc19951642cc805f67629582e",
@@ -20,7 +20,7 @@
     "runtime_test.ts": "sha256:c0ed0e426229c2f92a62209f3a408d0bb000ad1afba1d25ddbaae997e66d0de8",
     "sqlite.ts": "sha256:f5598ff3e939be9c52c636bc98805e7ab4b9be82ee946d0d3e9fb693dfdcf03b",
     "sqlite_runtime_test.ts": "sha256:d507fe02a6d99d323df65a7514d255f6491dc481ae076065629de8d624137afa",
-    "storage.eff": "sha256:fc018e9125365c4dfbce6e9b5ade36f9a9b3c489d57e059b9db89ad4f7204ea7",
+    "storage.eff": "sha256:cdffbd85de84c7ec0014b5c659ec59b1c30ec0b8bb9e4081b6161e679f5a15f2",
     "twin_main.ts": "sha256:06c87d7da459b32ce5f3273b55b4cef227cba798f0a3fed43f2c768a04aa4308",
     "twins.ts": "sha256:2f2c88c78031de897167fcd62b179836acebb2177fbe11811aafd57153081785"
   },
@@ -36,8 +36,8 @@
       "files": {
         "domain.ts": "sha256:82d2cec9eb0502bd211120ab90f69e201a7f8e8c07d3abeb6deae505cec9a0a0",
         "domain.ts.map": "sha256:8bd8570fb16547c83e6a5b157343cead164437fc6431c46ad73c7a8a98c0d061",
-        "feature.ts": "sha256:678779b850329f9e647c0bc3534602d14c835da9199ec007cbb12208208e25f3",
-        "feature.ts.map": "sha256:ad713bd2c1d281834fe136d16b55bb39a144029fa97c72fce1469ccd7ec4ba5f",
+        "feature.ts": "sha256:ddd173617441b1b9cd115aae9e5adc2336322e1e0442e69134e51c040972b5fa",
+        "feature.ts.map": "sha256:1e62c059f3388b2027b96c72c0dc41438ffd8fed810b1de3c9301108a15d3d5a",
         "grants.ts": "sha256:728f667082ff3bcf68142a4049418ec9e232041185b3c5ecebc33a7f851c66a1",
         "grants.ts.map": "sha256:9de9d625ff17c6ca78795ffbd02278a63215f208010e86659fe5a4ea83640bcc",
         "platform.ts": "sha256:7b281924c78d532e3352763d2fc2ec1d2a11d34ff522f74f28a09373d82cd1c6",
@@ -46,8 +46,8 @@
         "ports.ts.map": "sha256:4d7be7305af282c64f2cbbade145dc27ceb76d8b00bce10a8f07ada4abf34f19",
         "publisher.ts": "sha256:4e3a9f51bfc654dbc91e4617cd107377b7d463c59a7f69989c7302e48f047e6c",
         "publisher.ts.map": "sha256:ec57a5fa67d50845cc8060ea923ccf29e4f5ba723382e5e3cfba30df29a70bb6",
-        "storage.ts": "sha256:baffc2da784bd0436b1dff7bed2463d5592494997e81cc8c17414547249f34ab",
-        "storage.ts.map": "sha256:7496665f36ab50544654cee823c22a85908719e2374591803e972b720e8eac1f"
+        "storage.ts": "sha256:83dd50e0e4fd6dc4bc355c55ca75ca1ebac1e6275e40c03652f8fd96ac07d220",
+        "storage.ts.map": "sha256:2451d7c7ef158b8ba86461a400a2dde33c890ec385f67d7975359adb68aeb50d"
       },
       "kind": "cli",
       "stderr": "7 modules, 0 diagnostics, wrote 14 files\n",

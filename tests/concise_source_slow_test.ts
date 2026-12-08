@@ -17,13 +17,15 @@ export const sum: Int = nested(2)(3)
   assertEquals(JSON.parse(stdout), { result: [3, 4], sum: 5 });
 });
 
-Deno.test("Option fallback evaluates the subject once and fallback lazily, including right-associative chains", async () => {
+Deno.test("Option matches evaluate the subject once and the selected arm lazily", async () => {
   const stdout = await compileStrictTarget(
     {
       "m.eff": `type Int = int
 service Store { find(): Option<Int>; fallback(): Int }
-export const run = (): Int with Store.find | Store.fallback ~> Store.find() ?? Store.fallback()
-export const chain = (): Int => None ?? None ?? 7
+export const run = (): Int with Store.find | Store.fallback ~>
+  match Store.find() { Some(value) => value, None => Store.fallback() }
+export const chain = (): Int =>
+  match None { Some(value) => value, None => match None { Some(value) => value, None => 7 } }
 `,
     },
     ["m.eff"],
@@ -33,7 +35,7 @@ let reads = 0, fallbacks = 0;
 const test = (present: boolean) => Effect.runPromise(Effect.provideService(run(), Store, { find: () => Effect.sync(() => { reads++; return present ? Option.some(3) : Option.none(); }), fallback: () => Effect.sync(() => { fallbacks++; return 5; }) }));
 const present = await test(true), absent = await test(false);
 console.log(JSON.stringify({present, absent, reads, fallbacks, chain: chain()}));`,
-    "effektive-option-fallback-",
+    "effektive-option-match-",
   );
   assertEquals(JSON.parse(stdout), {
     present: 3,

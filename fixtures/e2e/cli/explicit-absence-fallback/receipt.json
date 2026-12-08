@@ -1,0 +1,57 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "fallback.eff": "sha256:7c053804dfff8ba0b07f570639a698d1e385ab1c31344a47ec1353a315ea9379",
+    "main.ts": "sha256:b3de8298b83c73dc3211eeac51e1ba7815a91b9ef1380f73fc33e525e607982b"
+  },
+  "scenario": "cli/explicit-absence-fallback",
+  "steps": [
+    {
+      "kind": "edit",
+      "path": "legacy.eff",
+      "sha256": "sha256:78e1690d5eca6fe35e9bbcf30b5562c9c5e29f3dd40b10f4021ddfdfb996a3f4"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 2 diagnostics\n",
+      "stdout": "legacy.eff:2:30: error syntax/020: write an exhaustive `match` for the fallback\nlegacy.eff:3:45: error syntax/020: write an exhaustive `match` for the fallback\n"
+    },
+    {
+      "kind": "edit",
+      "path": "legacy.eff",
+      "sha256": "deleted"
+    },
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "fallback.ts": "sha256:1df8398540042f00acfec801c0db6e41b883fbc0a131230c409b573c84333365",
+        "fallback.ts.map": "sha256:a9dbfcdedc3fda42a942f4e94fcb9a059f87c9136591c271bcf347990d3441e4"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"optionPresent\":{\"result\":0,\"events\":[\"subject\"]},\"optionAbsent\":{\"result\":9,\"events\":[\"subject\",\"fallback\"]},\"nullablePresent\":{\"result\":0,\"events\":[\"subject\"]},\"nullableAbsent\":{\"result\":9,\"events\":[\"subject\",\"fallback\"]},\"failedSubject\":{\"result\":\"fallback#Stop\",\"events\":[\"subject\"]},\"voidIsPresent\":true,\"nullIsAbsent\":9,\"checkedPresent\":4,\"checkedAbsent\":8,\"invalidInput\":\"SchemaError\"}\n"
+    }
+  ],
+  "twins": {}
+}

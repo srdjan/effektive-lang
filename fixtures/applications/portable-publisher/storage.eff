@@ -39,7 +39,10 @@ const readEntry = (store: KeyValue, id: ArticleId) ~> {
   }
 
 const decodeStored = (serializer: ArticleCodec, key: Key, payload: Payload) ~>
-  serializer.decode(payload) ?? fail(Corrupt({ key: Text(key), reason: "invalid article payload" }))
+  match serializer.decode(payload) {
+    Some(article) => article,
+    None => fail(Corrupt({ key: Text(key), reason: "invalid article payload" }))
+  }
 
 type StoredKind = "draft" | "published"
 

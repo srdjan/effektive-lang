@@ -17,7 +17,6 @@ import {
   type Origin,
   typeEvidence,
 } from "./infer_contracts.ts";
-import { domainOf } from "./patterns.ts";
 import { optionConstructorOf, type Target } from "./resolve.ts";
 import {
   argNodes,
@@ -297,8 +296,6 @@ function InputEngine(
         return inputEngineBinary(node, expected);
       case SyntaxKind.UnaryExpr:
         return inputEngineUnary(node, expected);
-      case SyntaxKind.OptionFallbackExpr:
-        return inputEngineOptionFallback(node, expected);
       case SyntaxKind.Block:
         return inputEngineBlock(node, expected);
       case SyntaxKind.IfExpr:
@@ -862,34 +859,6 @@ function InputEngine(
       return inputEngineTyped(inputEngineTable.boolean);
     }
     return evidenceOr(contextual, expected);
-  }
-  function inputEngineOptionFallback(
-    node: NodeId,
-    expected: Evidence,
-  ): Evidence {
-    const operands = kidsOf(inputEngineTree, node);
-    const left = operands[0];
-    const right = operands[1];
-    const leftType = left === undefined
-      ? NO_EVIDENCE
-      : inputEngineInfer(left, NO_EVIDENCE).type;
-    let element: Evidence = NO_EVIDENCE;
-    if (leftType.kind === "known") {
-      const domain = domainOf(inputEngineTable, leftType.type);
-      if (domain.kind === "option") {
-        element = inputEngineTyped(domain.element);
-      } else if (domain.kind === "nullable") {
-        element = inputEngineTyped(domain.rest);
-      }
-    }
-    const fallbackExpected = evidenceOr(
-      expected,
-      element.kind === "known" ? element : NO_EVIDENCE,
-    );
-    const rightType = right === undefined
-      ? NO_EVIDENCE
-      : inputEngineInfer(right, fallbackExpected).type;
-    return evidenceOr(expected, evidenceOr(element, rightType));
   }
   function inputEngineBlock(node: NodeId, expected: Evidence): Evidence {
     const items = kidsOf(inputEngineTree, node);

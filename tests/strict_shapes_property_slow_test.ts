@@ -794,7 +794,7 @@ const POSITIONS: readonly Position3[] = [
     label: "value",
     result: "Int",
     operand: "mkInt()",
-    body: (o) => `Some(${o}) ?? 0`,
+    body: (o) => `match Some(${o}) { Some(value) => value, None => 0 }`,
     expected: (d) => d.a,
   },
   {
@@ -922,7 +922,7 @@ const POSITIONS: readonly Position3[] = [
     label: "array",
     result: "Int",
     operand: "mkInts()",
-    body: (o) => `at(${o}, 1) ?? 0`,
+    body: (o) => `match at(${o}, 1) { Some(value) => value, None => 0 }`,
     expected: (d) => d.b,
   },
   {
@@ -930,7 +930,7 @@ const POSITIONS: readonly Position3[] = [
     label: "index",
     result: "Int",
     operand: "mkInt()",
-    body: (o) => `at(${BIG}, ${o}) ?? 0`,
+    body: (o) => `match at(${BIG}, ${o}) { Some(value) => value, None => 0 }`,
     expected: (d) => 5 + d.a,
   },
   {

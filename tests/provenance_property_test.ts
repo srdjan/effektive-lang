@@ -794,7 +794,7 @@ const REQUIREMENTS: readonly Statement[] = [
   {
     name: "stream map",
     text:
-      `map(s, (_x: Int): Text fails StoreDown with Shelf.find ~> Shelf.find("s$K") ?? "")`,
+      `map(s, (_x: Int): Text fails StoreDown with Shelf.find ~> match Shelf.find("s$K") { Some(value) => value, None => "" })`,
     origins: [],
   },
 ];

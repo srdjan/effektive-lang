@@ -82,12 +82,12 @@
       {
         "kind": "write",
         "path": "/proj/pay.ts",
-        "sha256": "69bde5be8498fee367dc9e1270b5d3b07c39536250382297ad3773f34b1045af"
+        "sha256": "c15b3c07c40b52db9a3404be28013a453686f9a800a8704c565bcd4d4080fbd0"
       },
       {
         "kind": "write",
         "path": "/proj/pay.ts.map",
-        "sha256": "a0fe67dd1ae99ecb27e84e5863e3edb64eee5b1ab7422613e5f87287a5e89f72"
+        "sha256": "149fb5e2f29a528e44a7c944ad4545f47c53c803ad59f885ccd75236f174959a"
       },
       {
         "kind": "stderr",
@@ -1367,6 +1367,23 @@
       }
     ]
   },
+  "errors-syntax-absence-fallback": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "syntax-absence-fallback.eff:2:31: error syntax/020: write an exhaustive `match` for the fallback\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-syntax-arrow-parameter-parentheses": {
     "args": [
       "check",
@@ -1637,23 +1654,6 @@
       {
         "kind": "stdout",
         "text": "syntax-opaque-in-eff.eff:2:1: error syntax/012: an opaque type belongs in a host interface file\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "1 module, 1 diagnostic\n"
-      }
-    ]
-  },
-  "errors-syntax-option-fallback-logical": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "syntax-option-fallback-logical.eff:2:37: error syntax/015: parenthesize logical operands when mixing `??` with `&&` or `||`\n"
       },
       {
         "kind": "stderr",

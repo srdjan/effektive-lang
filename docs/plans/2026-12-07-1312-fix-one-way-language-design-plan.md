@@ -101,7 +101,11 @@ The compiler gate passed 4,224 fast tests and 506 slow tests. Coverage passed at
 
 The before and after guard modules emitted identical TypeScript. The runtime scenario confirmed branch execution, `void` results, and the exact typed failure.
 
-The next change covers absence fallback. Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
+**Absence fallback.** Source `??` gives `syntax/020`. An exhaustive `match` handles `None` or `null` with the existing IR. Add a result annotation when the rewrite needs context for a checked input.
+
+The comparison found equal interface hashes in 29 module records. Both revisions gave the same results, effect order, and checked-entry failure. The CLI scenario also checks that `void` reaches the present arm of a nullable union.
+
+Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
 
 ### OW3. Direct calls
 

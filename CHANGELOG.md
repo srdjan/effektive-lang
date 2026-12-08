@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The source operator `??` gives `syntax/020`. Use an exhaustive `match` for an `Option` or a nullable union.
+
 - An empty `else` on a void guard gives `declaration/020`. This applies when the then branch fits `void`, including `never`.
 
 - Record literals require a value for each named field. The CLI and editor can expand shorthand fields. Local destructuring gives a diagnostic. One binding and ordered field reads replace it.

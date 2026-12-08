@@ -680,7 +680,7 @@ export const f = (): Short => Short(Name("${text}"))
   );
 });
 
-// ----------------------------------------------------- F5: the option fallback
+// ----------------------------------------------------- F5: exhaustive absence matches
 
 const FALLBACK_HEAD = `type OptInt = Option<int>
 type MaybeInt = int | null
@@ -695,26 +695,54 @@ service Source {
 `;
 
 const FALLBACK_ROWS: readonly (readonly [string, string, string])[] = [
-  ["optional tautology", "(x: OptInt): AnyInt => x ?? $", "accept"],
-  ["nullable tautology", "(x: MaybeInt): AnyInt => x ?? $", "accept"],
-  ["optional length", '(x: OptStr): ValidLen => x ?? "a"', "accept"],
-  ["nullable length", '(x: MaybeStr): ValidLen => x ?? "a"', "accept"],
   [
-    "effect tautology",
-    "(): AnyInt with Source.readOpt ~> Source.readOpt() ?? $",
+    "optional tautology",
+    "(x: OptInt): AnyInt => match x { Some(value) => value, None => $ }",
     "accept",
   ],
-  ["refined element", "(x: Option<Pos>): Pos => x ?? $", "accept"],
-  ["optional positive", "(x: OptInt): Pos => x ?? $", "reject"],
-  ["nullable positive", "(x: MaybeInt): Pos => x ?? $", "reject"],
+  [
+    "nullable tautology",
+    "(x: MaybeInt): AnyInt => match x { null => $, present => present }",
+    "accept",
+  ],
+  [
+    "optional length",
+    '(x: OptStr): ValidLen => match x { Some(value) => value, None => "a" }',
+    "accept",
+  ],
+  [
+    "nullable length",
+    '(x: MaybeStr): ValidLen => match x { null => "a", present => present }',
+    "accept",
+  ],
+  [
+    "effect tautology",
+    "(): AnyInt with Source.readOpt ~> match Source.readOpt() { Some(value) => value, None => $ }",
+    "accept",
+  ],
+  [
+    "refined element",
+    "(x: Option<Pos>): Pos => match x { Some(value) => value, None => $ }",
+    "accept",
+  ],
+  [
+    "optional positive",
+    "(x: OptInt): Pos => match x { Some(value) => value, None => $ }",
+    "reject",
+  ],
+  [
+    "nullable positive",
+    "(x: MaybeInt): Pos => match x { null => $, present => present }",
+    "reject",
+  ],
   [
     "effect positive",
-    "(): Pos with Source.readOpt ~> Source.readOpt() ?? $",
+    "(): Pos with Source.readOpt ~> match Source.readOpt() { Some(value) => value, None => $ }",
     "reject",
   ],
 ];
 
-Deno.test("BP2-13.L5: an option fallback proves its taken arm, and its fallback, the same way in both implementations", () => {
+Deno.test("BP2-13.L5: exhaustive matches prove both arms the same way in both implementations", () => {
   assertEquals(
     sweep(FALLBACK_ROWS, 12, ([, signature, verdict], step) => [
       `${FALLBACK_HEAD}export const f = ${

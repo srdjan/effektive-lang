@@ -24,7 +24,14 @@ Deno.test("at takes an array and an int and gives an option of the element", () 
   assertEquals(body("xs: Ints, i: Int", "at(xs, i)", "Option<Int>"), []);
   assertEquals(body("xs: Texts", "at(xs, 0)", "Option<Text>"), []);
   assertEquals(body("", "at([10, 20, 30], 1)", "Option<Int>"), []);
-  assertEquals(body("xs: Ints", "at(xs, 0) ?? 0", "Int"), []);
+  assertEquals(
+    body(
+      "xs: Ints",
+      "match at(xs, 0) { Some(value) => value, None => 0 }",
+      "Int",
+    ),
+    [],
+  );
   assertEquals(body("xs: Ints", "xs |> at(0)", "Option<Int>"), []);
 });
 

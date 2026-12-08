@@ -22,12 +22,15 @@ export service Shelf {
 }
 
 export const findBook = (id: BookId): Book with Shelf.find ~>
-  Shelf.find(id) ?? fail(BookMissing({ id: id }))
+  match Shelf.find(id) {
+    Some(book) => book,
+    None => fail(BookMissing({ id: id }))
+  }
 ```
 
 `findBook` returns a `Book` and requires only `Shelf.find`. The compiler infers
-that it can fail with `BookMissing` or `StoreDown`. The `??` operator evaluates
-the fallback only when the service returns `None`. The compiler rejects
+that it can fail with `BookMissing` or `StoreDown`. The match runs the fallback
+only when the service returns `None`. The compiler rejects
 undeclared service operations. A written `fails` clause rejects any other failure.
 
 The arrow `~>` marks a function that runs effects. The arrow `=>` marks a pure function.

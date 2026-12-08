@@ -436,7 +436,7 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
   assertEquals(counts, {
     steps: 64,
     offsets: 593,
-    listed: 294,
+    listed: 293,
     comment: 54,
     string: 78,
     closedEnd: 50,

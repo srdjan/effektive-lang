@@ -1,5 +1,5 @@
-// `x ?? d` accepts an Option or a nullable union. It lowers on a nullable union to
-// the same match as `match x { null => d, v => v }`.
+// An exhaustive match accepts an Option or a nullable union. A nullable match
+// lowers to a null arm and a binding arm.
 
 import { assertEquals } from "@std/assert";
 import { allExprs, diagnosticsOf, loweredModule } from "./helpers.ts";
@@ -13,30 +13,43 @@ type Flag = boolean
 type MaybeBool = boolean | null
 `;
 
-const MESSAGE =
-  "type-mismatch/010 the left operand of `??` must be an Option or a nullable union";
-
-function fallback(subject: string, body: string, result = "Int"): string[] {
+function matched(subject: string, body: string, result = "Int"): string[] {
   return diagnosticsOf(
     `${TYPES}export const f = (s: ${subject}): ${result} => ${body}\n`,
   );
 }
 
-Deno.test("a fallback on a nullable union checks", () => {
-  assertEquals(fallback("MaybeInt", "s ?? 0"), []);
-  assertEquals(fallback("MaybeCents", "s ?? 0", "Cents"), []);
-  assertEquals(fallback("Option<Int>", "s ?? 0"), []);
+Deno.test("an exhaustive match on an Option or nullable union checks", () => {
+  assertEquals(
+    matched("MaybeInt", "match s { null => 0, present => present }"),
+    [],
+  );
+  assertEquals(
+    matched(
+      "MaybeCents",
+      "match s { null => 0, present => present }",
+      "Cents",
+    ),
+    [],
+  );
+  assertEquals(
+    matched(
+      "Option<Int>",
+      "match s { Some(value) => value, None => 0 }",
+    ),
+    [],
+  );
 });
 
-Deno.test("a fallback on a non-nullable left operand names both accepted kinds", () => {
-  assertEquals(fallback("Int", "s ?? 0"), [MESSAGE]);
-  assertEquals(fallback("Mode", 's ?? "a"', "Mode"), [MESSAGE]);
-  assertEquals(fallback("MaybeBool", "s ?? false", "Flag"), [MESSAGE]);
+Deno.test("the retired fallback operator directs the user to an exhaustive match", () => {
+  assertEquals(matched("MaybeInt", "s ?? 0"), [
+    "syntax/020 write an exhaustive `match` for the fallback",
+  ]);
 });
 
-Deno.test("a fallback on a nullable union lowers to a null arm and a bind arm", () => {
+Deno.test("a nullable match lowers to a null arm and a binding arm", () => {
   const ir = loweredModule(
-    `${TYPES}export const f = (s: MaybeInt): Int => s ?? 0\n`,
+    `${TYPES}export const f = (s: MaybeInt): Int => match s { null => 0, present => present }\n`,
   );
   const match = allExprs(ir, "match")[0];
   assertEquals(

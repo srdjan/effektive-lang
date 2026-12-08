@@ -10,7 +10,6 @@ import {
   semanticClassifications,
   sourceHoverAt,
 } from "../src/core/frontend.ts";
-import { TypeScriptOutputs } from "../src/core/typescript.ts";
 import { validateRevision } from "./validate_helpers.ts";
 
 export function checked(text: string, clean = true) {
@@ -20,42 +19,6 @@ export function checked(text: string, clean = true) {
   assert(updated.ok);
   if (clean) assertEquals(updated.value.diagnostics, []);
   return updated.value;
-}
-
-/** Equivalence keeps all types/effects, dropping only spans and hygienic local identities. */
-export function normalized(
-  value: unknown,
-  locals = new Map<string, string>(),
-): unknown {
-  if (typeof value === "string" && value.startsWith("local:")) {
-    if (!locals.has(value)) locals.set(value, `local:${locals.size}`);
-    return locals.get(value);
-  }
-  if (Array.isArray(value)) return value.map((v) => normalized(v, locals));
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).filter(([k]) => k !== "span").map((
-      [k, v],
-    ) => [k, normalized(v, locals)]),
-  );
-}
-
-export function equivalent(short: string, explicit: string) {
-  const first = checked(short), second = checked(explicit);
-  const a = first.lowered("m"), b = second.lowered("m");
-  assert(a?.ok && b?.ok);
-  assertEquals(
-    [...validateRevision(first, new Map([["m", a]])).values()].flat(),
-    [],
-  );
-  assertEquals(
-    [...validateRevision(second, new Map([["m", b]])).values()].flat(),
-    [],
-  );
-  assertEquals(normalized(a.value), normalized(b.value));
-  const outputs = new TypeScriptOutputs();
-  assert(outputs.emitted(first, "m")?.ok && outputs.emitted(second, "m")?.ok);
-  return first;
 }
 
 Deno.test("parenthesized callbacks preserve contextual checking, nesting, shadowing, and pipeline lowering", () => {
@@ -114,53 +77,39 @@ Deno.test("unannotated callback locals support references, rename, hover, comple
   checked(text.slice(0, use), false);
 });
 
-Deno.test("Option fallback matches the explicit branches, including None, never, aliases and context", () => {
+Deno.test("exhaustive Option matches handle None, never, aliases, and context", () => {
   const header =
     `type Int = int\ntype Maybe = Option<Int>\nerror Missing = {}\n`;
   for (
-    const [expression, expansion] of [
-      ["input ?? 2", "match input { Some(value) => value, None => 2 }"],
-      [
-        "input ?? fail(Missing({}))",
-        "match input { Some(value) => value, None => fail(Missing({})) }",
-      ],
-      ["None ?? 2", "match None { Some(value) => value, None => 2 }"],
+    const expression of [
+      "match input { Some(value) => value, None => 2 }",
+      "match input { Some(value) => value, None => fail(Missing({})) }",
+      "match None { Some(value) => value, None => 2 }",
     ]
   ) {
-    // The synthesized binding name is intentionally private; use the same hygienic spelling in the expansion.
-    const short = checked(
+    const revision = checked(
       header +
         `export const run = (input: Maybe): Int fails Missing ~> ${expression}`,
     );
-    const a = short.lowered("m");
+    const a = revision.lowered("m");
     assert(a?.ok);
     const fn = a.value.declarations.find((d) => d.name === "run");
     assert(fn?.kind === "function" && fn.body.kind === "match");
-    const pattern = fn.body.arms[0].pattern;
-    assert(pattern.kind === "some");
-    equivalent(
-      header +
-        `export const run = (input: Maybe): Int fails Missing ~> ${expression}`,
-      header +
-        `export const run = (input: Maybe): Int fails Missing ~> ${
-          expansion.replaceAll("value", pattern.binding.name)
-        }`,
-    );
   }
   checked(
     header +
-      "export const chain = (first: Option<Maybe>, second: Maybe): Int => (first ?? second) ?? 3",
+      "export const chain = (first: Option<Maybe>, second: Maybe): Int => match first { Some(value) => match value { Some(inner) => inner, None => 3 }, None => match second { Some(value) => value, None => 3 } }",
   );
   checked(
     header +
-      "export const right = (first: Maybe, second: Maybe): Int => first ?? second ?? 3",
+      "export const right = (first: Maybe, second: Maybe): Int => match first { Some(value) => value, None => match second { Some(value) => value, None => 3 } }",
   );
   checked(
-    `type Pair = [int, int]\nexport const tuple = (): Pair => None ?? [1, 2]`,
+    `type Pair = [int, int]\nexport const tuple = (): Pair => match None { Some(value) => value, None => [1, 2] }`,
   );
 });
 
-Deno.test("Option fallback precedence is below logic, above pipelines, and requires explicit logical grouping", () => {
+Deno.test("the retired fallback operator reports syntax/020 in expression contexts", () => {
   const prefix = "type Bool = boolean\n";
   for (
     const expression of [
@@ -171,27 +120,29 @@ Deno.test("Option fallback precedence is below logic, above pipelines, and requi
   ) {
     assert(
       checked(prefix + `const run = () => ${expression}`, false).diagnostics
-        .some((d) => d.code === "syntax/015"),
+        .some((d) => d.code === "syntax/020"),
     );
   }
   checked(
-    prefix + "export const run = (): Bool => Some(true) ?? (false || true)",
+    prefix +
+      "export const run = (): Bool => match Some(true) { Some(value) => value, None => false || true }",
   );
   checked(
-    "type Int = int\nexport const run = (): Int[] => (Some([1]) ?? [2]) |> map((value) => value + 1)",
+    "type Int = int\nexport const run = (): Int[] => match Some([1]) { Some(items) => items, None => [2] } |> map((value) => value + 1)",
   );
   for (const expression of ["1 ?? 2", "null ?? 2", "fail(Missing({})) ?? 2"]) {
     assert(
       checked(`error Missing = {}\nconst run = () => ${expression}`, false)
-        .diagnostics.length > 0,
+        .diagnostics.some((d) => d.code === "syntax/020"),
     );
   }
 });
 
-Deno.test("Option fallback records effects and keeps synthesized bindings out of source editor symbols", () => {
+Deno.test("an Option match records effects and keeps bindings in source editor symbols", () => {
   const text = `type Int = int
 service Store { find(): Option<Int>; fallback(): Int }
-export const run = (): Int with Store.find | Store.fallback ~> Store.find() ?? Store.fallback()
+export const run = (): Int with Store.find | Store.fallback ~>
+  match Store.find() { Some(value) => value, None => Store.fallback() }
 `;
   const revision = checked(text);
   const lowered = revision.lowered("m");
@@ -203,16 +154,20 @@ export const run = (): Int with Store.find | Store.fallback ~> Store.find() ?? S
   const offset = text.lastIndexOf("fallback");
   assert(referencesAt(revision, "m.eff", offset, undefined).length === 3);
   assert(
-    !completionsAt(revision, "m.eff", offset).some((c) =>
-      c.label.startsWith("$option")
-    ),
+    referencesAt(revision, "m.eff", text.indexOf("value"), undefined).length ===
+      2,
   );
+  const retired = text.replace(
+    "match Store.find() { Some(value) => value, None => Store.fallback() }",
+    "Store.find() ?? Store.fallback()",
+  );
+  const retiredRevision = checked(retired, false);
   assert(
-    semanticClassifications(revision, "m.eff", text).some((c) =>
-      text.slice(c.span.start, c.span.end) === "??" && c.type === "operator"
+    semanticClassifications(retiredRevision, "m.eff", retired).some((c) =>
+      retired.slice(c.span.start, c.span.end) === "??" && c.type === "operator"
     ),
   );
-  checked(text.slice(0, text.indexOf("??") + 2), false);
+  checked(retired.slice(0, retired.indexOf("??") + 2), false);
 });
 
 Deno.test("direct record reads accept optional fields, union fields, and special names", () => {

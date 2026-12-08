@@ -580,7 +580,7 @@ The rules for collection literals and the callbacks of `map`, `filter`, and `fol
 ## Diagnostics
 
 The [diagnostic registry](../src/core/diagnostics.ts) owns the codes and their meanings.
-Do not reuse a retired code. The retired codes are `declaration/008`, `declaration/011`, `declaration/014`, and `declaration/019`.
+Do not reuse a retired code. The retired codes are `syntax/015`, `declaration/008`, `declaration/011`, `declaration/014`, and `declaration/019`.
 
 ### Diagnostic code census
 
@@ -606,10 +606,10 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `unknown-name/002` | [Projects and names](#projects-and-names) | Export the declaration from its module, or import a name that the module exports. |
 | `unknown-name/003` | [Projects and names](#projects-and-names) | Call a method that the service declares, or add the method to the service. |
 | `unknown-name/004` | [Projects and names](#projects-and-names) | Use a name of the kind that the position needs, and call a builtin directly. |
-| `syntax/015` | [Concise source forms](#concise-source-forms) | Add parentheses around the logical operands that mix with `??`. |
 | `syntax/017` | [Concise source forms](#concise-source-forms) | Put parentheses around the arrow parameter. |
 | `syntax/018` | [Explicit record fields](#explicit-record-fields) | Write a field name and its value, as in `id: id`. |
 | `syntax/019` | [Explicit record fields](#explicit-record-fields) | Bind the record once and read each selected field in order. |
+| `syntax/020` | [Concise source forms](#concise-source-forms) | Write an exhaustive `match` for the fallback. |
 | `type-mismatch/001` | [Declarations and types](#declarations-and-types) | Write the number of type arguments that the type takes, or none. |
 | `type-mismatch/002` | [Declarations and types](#declarations-and-types) | Remove `void` from the record field, array element, or tuple element. |
 | `type-mismatch/003` | [Declarations and types](#declarations-and-types) | Change the value, or the expected type, so that the value fits. |
@@ -832,22 +832,16 @@ An unannotated parameter can take its type from context.
 This rule also applies to refinement predicates and effectful callbacks.
 A match arm uses a pattern before its arrow.
 
-`option ?? fallback` is lazy Option unwrapping: `Some` returns its payload;
-`None` evaluates the fallback. `x ?? fallback` on a nullable union, such as
-`type MaybeInt = Int | null`, returns `x` when it is not `null` and evaluates the
-fallback only for `null`. It lowers to `match x { null => fallback, v => v }`, so
-it accepts the subjects that the binding arm accepts. The emitter prints that
-match as the TypeScript `x ?? fallback`, which also replaces `undefined`; source
-values are never `undefined`, so this differs only for unsound host data. A literal-only union with
-`null`, such as `"a" | "b" | null`, and `boolean | null` are not accepted. Any
-other left operand gives `type-mismatch/010`, "the left operand of `??` must be an
-Option or a nullable union". The operator evaluates the subject once, unfolds aliases,
-and uses match branch joins and contextual result types, including `None` and
-`never` branches. It does not unwrap typed failures. `??` associates to
-the right, below logical operators and above pipelines. Parenthesize operands
-when mixing `??` with `&&` or `||` at one expression level (`syntax/015`).
-The checker records the synthesized binding and annotations; lowering produces
-ordinary `match` IR. Generated names do not enter editor symbol lists.
+Use an exhaustive `match` for an absence fallback. For `Option`, write
+`match option { Some(value) => value, None => fallback }`. For a nullable
+union with a binding arm, write `match x { null => fallback, value => value }`.
+The match evaluates the subject once. It runs the fallback only for `None` or
+`null`, as selected by the pattern. A typed failure in the subject propagates.
+If the union permits `void`, the nullable binding arm preserves it.
+
+Source `??` gives `syntax/020`. During migration, add a result annotation to the
+binding that holds a `match` when inference needs the result type. This can
+preserve checked input inference for an unannotated parameter in the fallback.
 
 `using (job = openJob()) { job.execute() } finally { job.close() }` is an
 expression with three clauses: acquire, use, and release. `finally` is
