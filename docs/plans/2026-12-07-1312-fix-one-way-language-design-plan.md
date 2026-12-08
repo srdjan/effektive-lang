@@ -121,6 +121,18 @@ Convert each pipeline to calls. A stage usually inserts the left operand as the 
 
 Extend the existing evaluation-order scenario with an effectful left operand and stage argument. Include a service method as a qualified stage. Assert the order of their events and the result. Test a failure that stops later evaluation. Test scoped jobs and a deferred value constructed before the stage. Keep the diagnostic for a retired pipe and remove stale completion, hover, and grammar entries.
 
+**Migration evidence.** Compiler `e4253d12` evaluates each pipeline operand before it enters the stage. Carry that order into the direct call. Where lookup can precede operand evaluation, bind the operand in the same branch or job. For example, `div(1, 0) |> Output.choose(7)` reports division by zero when the host omits `Output`. Inlining reports a missing service. A local binding before `Output.choose` preserves the original defect.
+
+The CLI probes compared the pipeline, inline call, and call with a local binding. All three preserved the qualified call result, event order, and typed failure that stopped later calls. The probes also matched for `run`, `all`, `scoped`, `forkScoped`, and `provide`. They covered job creation, scope cleanup, child interruption, and provider preparation before job execution. The [stage property tests](../../tests/services_property_test.ts) compare effect sets for 20 builtin stages across eight seeds. The runtime probes cover the named stages and inputs above.
+
+The inferred input, qualified call, and tested refinement cases kept their exported interface hashes. In one refined chain, an unannotated local emitted as `number`. The pipeline emitted the temporary with the proven identity `Valid`. An explicit `Valid` annotation restored the emitted type.
+
+An untyped callback literal and an error record literal each failed as pipeline operands and passed as direct arguments. The editor must leave invalid pipelines for manual repair. With an omitted requirement, a local binding preserves the order of the related diagnostic locations. The stage location moves to the new call span.
+
+Pipeline lowering marks its temporary as `generated: true` in the serialized intermediate representation. An explicit source binding omits that marker. Compare interface hashes, effect sets, and runtime results, and record the difference in source locations and binding metadata.
+
+**Next migration.** Start with valid ordinary function stages. Verify chained calls, comment placement, and inferred entry contracts before rejecting those stages. Handle qualified calls, constructors, and builtin stages in separate checks.
+
 ### OW4. Contracts and imports
 
 **Files.** `src/core/resolve.ts`, `src/core/service_bounds.ts`, `src/core/requirement_provenance.ts`, `src/core/check_project.ts`, `src/core/type_lower.ts`, `src/core/infer_inputs.ts`, `src/core/editor_actions.ts`, `src/cli/main.ts`, and the CLI and LSP scenario files.
