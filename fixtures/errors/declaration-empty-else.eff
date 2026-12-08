@@ -1,3 +1,5 @@
 type Bool = boolean
 // error: declaration/020
 const run = (active: Bool): void => if (active) {} else {}
+const keepBinding = (active: Bool): void =>
+  if (active) {} else { const unused = 7 }
