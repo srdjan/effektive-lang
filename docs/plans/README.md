@@ -7,7 +7,7 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | Prefix | Plan | Scope |
 | --- | --- | --- |
 | OW, OWD, OWF | [2026-12-07 one-way language design](2026-12-07-1312-fix-one-way-language-design-plan.md) | Canonical source forms, contracts, and checks for all 57 audit entries |
-| RP, RPD | [2026-12-08 remove explicit provide](2026-12-08-1545-refactor-remove-provide-plan.md) | Proposal to remove `provide` and `.effi` providers |
+| SH, SH-R, SHD | [2026-12-08 services and the host boundary](2026-12-08-1624-refactor-services-and-host-boundary-plan.md) | Proposal to remove `provide`, service headers, and `.effi` files |
 
 ## Historical prefixes (in git history)
 
@@ -91,3 +91,4 @@ Each ledger or plan uses its own ID prefix. A new document must not reuse a pref
 | ET, ETD, ETR | 2026-12-02 end-to-end scenarios | Headless end-to-end scenarios with digital twins and receipts |
 | IIR, IIT | 2026-12-05 inferred inputs rederive | Tests, then a measured rederive of the inferred input contracts (IIR1 dropped after its prototype) |
 | EA, EAD | 2026-12-07 effect arrow | The `~>` effect arrow, its checker rule, the editor aid, and the website hero video |
+| RP, RPD | 2026-12-08 remove explicit provide | Proposal to remove `provide` (superseded by the services and host boundary plan) |
