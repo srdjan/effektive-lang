@@ -10,9 +10,9 @@ date: 2026-12-07
 
 Give readers one prescribed form for each operation. Distinct wire, failure, execution, and safety contracts retain explicit forms.
 
-This document is the plan authority for all 57 findings from the one-way audit at compiler commit `5d56a510`. The existing effect arrow plan owns its rollout. The [plan registry](README.md) tracks its current location.
+This document is the plan authority for all 57 findings from the one-way audit at compiler commit `5d56a510`. The effect arrow rollout is complete. The [plan registry](README.md) records its history.
 
-The language owner approves the proposed decisions before product edits. The main agent owns verification and local commits. The specification owner approves grammar and contract changes.
+The language owner approved OWD1 through OWD5 on 2026-12-08. The main agent owns verification and local commits. The specification owner approves grammar and contract changes.
 
 ---
 
@@ -68,6 +68,12 @@ Units that share parser, checker, or fixture files land in sequence on local `ma
 Capture exported contracts, generated outputs, diagnostics, and application receipts. Cover tracked source files, documentation blocks, generated test inputs, playground examples, and sibling site examples. Start with one fixture, then widen the same capture to the full corpus.
 
 Use the existing plan for exact body arrows. Verify both wrong-arrow diagnostics and the public fixes. The specification describes pure `=>` and effectful `~>` function types. The rules also state that bare `=> {}` returns `void` and `=> ({})` returns an empty record.
+
+**Baseline record.** The implementation inputs are compiler `13356ed3` and site `d1c592f`. The arrow rollout landed before this baseline. The CLI rejects both wrong-arrow cases. The CLI and editor fix the arrow in source.
+
+The local capture in `demos/one-way-baseline/` contains 78 groups and 47 receipt hashes. Two captures produced identical bytes. The existing test suite checks generated inputs, embedded examples, and application behavior. The standalone capture stores generated output and exported interfaces where each case permits emission.
+
+The compiler gate passed in stages, with 4,219 fast and 504 slow tests. The playground scenario and the site tests passed. The site type checker accepted 74 units.
 
 ### OW2. Expression syntax
 
