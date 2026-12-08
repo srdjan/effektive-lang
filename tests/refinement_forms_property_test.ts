@@ -160,10 +160,10 @@ const NO_PROOF = "type-mismatch/013 the value of ";
 // ------------------------------------------ F1: number spellings in a proof
 
 const SMALL_HEAD = `type Int = int
-type Small = int where n => n < 10
+type Small = int where (n) => n < 10
 `;
 const POS_HEAD = `type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 `;
 
 const SPELLINGS: readonly (readonly [string, string, string])[] = [
@@ -229,7 +229,7 @@ const DECLARED: readonly string[] = [
 Deno.test("BP2-13.L5: a refinement declaration with a float or exponent spelling is rejected by the checker", () => {
   assertEquals(
     sweep(DECLARED, 2, (cond) => [
-      `type Int = int\ntype S = int where n => ${cond}\nexport const f = (n: Int): Int => n\n`,
+      `type Int = int\ntype S = int where (n) => ${cond}\nexport const f = (n: Int): Int => n\n`,
       "declaration/018 a refinement needs integer literals",
     ], () => "declared"),
     [["declared reject", 16]],
@@ -300,7 +300,7 @@ const BINDINGS = ["e", "err"] as const;
 
 const ERROR_HEAD = (field: string): string =>
   `type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error PlainErr = { ${field}: int }
 error PosErr = { ${field}: Pos }
 const failPlain = (n: Int): Int fails PlainErr ~> fail(PlainErr({ ${field}: n }))
@@ -548,8 +548,8 @@ export const f = (): ${result} fails ${error} ~> ${call.replace("$", input)}
 const ROW_HEAD = (tag: number, goal: number): string =>
   `type Int = int
 type Num = number
-type Gt = int where n => n > ${goal}
-type Row = { value: int } where row => row.value > ${tag}
+type Gt = int where (n) => n > ${goal}
+type Row = { value: int } where (row) => row.value > ${tag}
 `;
 
 const NO_GT = `${NO_PROOF}Gt does not prove the required refinement Gt`;
@@ -614,7 +614,7 @@ function taggedProgram(
 }
 `;
     case "identity":
-      return `${head}type P = int where n => n > ${tag}
+      return `${head}type P = int where (n) => n > ${tag}
 export const f = (): Gt => {
   const p = P(${value})
   Gt(p)
@@ -649,7 +649,7 @@ Deno.test("BP2-13.L5: tagged record aliasing and nominal constructors prove the 
       3,
       ([text, verdict]) => [
         `type Name = string
-type Short = string where s => len(s) <= 3
+type Short = string where (s) => len(s) <= 3
 export const f = (): Short => Short(Name("${text}"))
 `,
         verdict,
@@ -686,9 +686,9 @@ const FALLBACK_HEAD = `type OptInt = Option<int>
 type MaybeInt = int | null
 type OptStr = Option<string>
 type MaybeStr = string | null
-type Pos = int where n => n > 0
-type AnyInt = int where n => 0 <= 1
-type ValidLen = string where s => len(s) >= 0
+type Pos = int where (n) => n > 0
+type AnyInt = int where (n) => 0 <= 1
+type ValidLen = string where (s) => len(s) >= 0
 service Source {
   readOpt(): OptInt
 }
@@ -843,7 +843,7 @@ Deno.test("BP2-13.L5: a recursive schema accepts a parenthesized self and reject
 });
 
 const PROOF_HEAD = `type RawBox = { n: int }
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 const posSchema: Schema<Pos> = schema()
 `;
 

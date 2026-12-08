@@ -41,8 +41,8 @@ export const makeValue = (): D fails SchemaIssue ~> schemaMake(child, {})
 import { Effect, Layer } from "effect";
 import { Read, Write, readValue, writeValue, makeValue } from "./m.ts";
 const calls: string[] = [];
-const read = Layer.succeed(Read)({parse: value => Effect.sync(() => {calls.push("read"); return Number(value);})});
-const write = Layer.succeed(Write)({print: value => Effect.sync(() => {calls.push("write"); return String(value);})});
+const read = Layer.succeed(Read)({parse: (value) => Effect.sync(() => {calls.push("read"); return Number(value);})});
+const write = Layer.succeed(Write)({print: (value) => Effect.sync(() => {calls.push("write"); return String(value);})});
 const missing = await Effect.runPromise(readValue({}).pipe(Effect.provide(read)));
 const present = await Effect.runPromise(readValue({toString: "3"}).pipe(Effect.provide(read)));
 const made = await Effect.runPromise(makeValue());

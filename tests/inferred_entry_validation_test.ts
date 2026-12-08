@@ -140,7 +140,7 @@ Deno.test("checked entries reject deferred parameter contracts", () => {
 
 Deno.test("checked calls do not hide an invalid known refinement beside unknown data", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 type Output = { amount: Positive, other: unknown }
 const take = (value: Positive): Positive => value
 export const entry = (input): Output fails SchemaError ~>
@@ -222,7 +222,7 @@ export const entry = (input): Text fails SchemaError ~> consume(input.name)`;
 });
 
 Deno.test("imported checked entries retain their producer's sealed validation authority", () => {
-  const dep = `export sealed type Text = string where s => len(s) > 0
+  const dep = `export sealed type Text = string where (s) => len(s) > 0
 const consume = (value: Text): Text => value
 export const entry = (input): Text fails SchemaError ~> consume(input.name)`;
   const main =

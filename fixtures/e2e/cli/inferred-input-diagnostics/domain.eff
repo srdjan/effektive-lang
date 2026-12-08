@@ -1,1 +1,1 @@
-export type Positive = int where n => n > 0
+export type Positive = int where (n) => n > 0

@@ -6,7 +6,7 @@ Deno.test("checked record entries validate raw components during Effect executio
     {
       "main.eff": `
 type Int = int
-type Window = { low: Int, high: Int } where w => w.high > w.low
+type Window = { low: Int, high: Int } where (w) => w.high > w.low
 const take = (value: Window): Window => value
 export const entry = (input): Window fails SchemaError ~> take(input)
 export const wrap = (raw: unknown): Window fails SchemaError ~> entry({ low: raw, high: 2 })
@@ -17,11 +17,11 @@ const takeBox = (value: Box): Box => value
 export const boxEntry = (input): Box fails SchemaError ~> takeBox(input)
 export const nested = (raw: unknown): Box fails SchemaError ~> boxEntry({ window: { low: raw, high: 2 } })
 export const wholeNested = (raw: unknown): Box fails SchemaError ~> boxEntry({ window: raw })
-type OptionalWindow = { low: Int, high: Int, note?: Int } where w => w.high > w.low
+type OptionalWindow = { low: Int, high: Int, note?: Int } where (w) => w.high > w.low
 const takeOptional = (value: OptionalWindow): OptionalWindow => value
 export const optionalEntry = (input): OptionalWindow fails SchemaError ~> takeOptional(input)
 export const missingOptional = (raw: unknown): OptionalWindow fails SchemaError ~> optionalEntry({ low: raw, high: 2 })
-type NamedWindow = { low: Int, high: Int, label: Int } where w => w.high > w.low
+type NamedWindow = { low: Int, high: Int, label: Int } where (w) => w.high > w.low
 const takeNamed = (value: NamedWindow): NamedWindow => value
 export const namedEntry = (input): NamedWindow fails SchemaError ~> takeNamed(input)
 export const partial = (raw: unknown): NamedWindow fails SchemaError ~> namedEntry({ low: 1, high: 2, label: raw })

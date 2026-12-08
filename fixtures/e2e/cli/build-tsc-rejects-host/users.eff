@@ -29,6 +29,6 @@ export const displayName = (id: UserId): Name ~>
 
 export const activeNames = (): Name[] ~>
   Users.all()
-    |> filter(user => user.active)
-    |> map(user => user.name)
+    |> filter((user) => user.active)
+    |> map((user) => user.name)
 

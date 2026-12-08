@@ -27,7 +27,7 @@
       {
         "kind": "write",
         "path": "/proj/collections.ts.map",
-        "sha256": "f7dbbce168c3070efae981dc50a095bda65b2557df846e4c348dc471a4113bfa"
+        "sha256": "c23372dfcab5e388f9b43ae71349d7759c1e49e4bc8a17ad446440638d11711e"
       },
       {
         "kind": "write",
@@ -67,7 +67,7 @@
       {
         "kind": "write",
         "path": "/proj/users.ts.map",
-        "sha256": "417047acd01c7673209f3c9dfd0d154e83f833cbadd25d3470f475b86ce59176"
+        "sha256": "93940bb9bbaf834f38a96a28367ffa5e02ae53d259b95394fbe21d2b6f4c0baf"
       },
       {
         "kind": "write",
@@ -105,7 +105,7 @@
     "events": [
       {
         "kind": "stderr",
-        "text": "effektive: unknown flag `--validate` for `build`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix writes missing contracts and the right arrow; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
+        "text": "effektive: unknown flag `--validate` for `build`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix repairs arrows and writes missing contracts; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
       }
     ]
   },
@@ -115,7 +115,7 @@
     "events": [
       {
         "kind": "stderr",
-        "text": "effektive: missing command\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix writes missing contracts and the right arrow; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
+        "text": "effektive: missing command\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix repairs arrows and writes missing contracts; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
       }
     ]
   },
@@ -127,7 +127,7 @@
     "events": [
       {
         "kind": "stdout",
-        "text": "usage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix writes missing contracts and the right arrow; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
+        "text": "usage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix repairs arrows and writes missing contracts; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
       }
     ]
   },
@@ -139,7 +139,7 @@
     "events": [
       {
         "kind": "stderr",
-        "text": "effektive: unknown command `nope`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix writes missing contracts and the right arrow; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
+        "text": "effektive: unknown command `nope`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix repairs arrows and writes missing contracts; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
       }
     ]
   },
@@ -166,7 +166,7 @@
     "events": [
       {
         "kind": "stderr",
-        "text": "effektive: unknown flag `--nope` for `check`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix writes missing contracts and the right arrow; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
+        "text": "effektive: unknown flag `--nope` for `check`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--matrix]       print diagnostics; --fix repairs arrows and writes missing contracts; --matrix prints the Axiomatic Design matrix\n  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc]                  build, then rebuild when a source changes\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, 2 usage or configuration error, 3 internal error\n"
       }
     ]
   },
@@ -1347,6 +1347,23 @@
       {
         "kind": "stderr",
         "text": "2 modules, 10 diagnostics\n"
+      }
+    ]
+  },
+  "errors-syntax-arrow-parameter-parentheses": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "syntax-arrow-parameter-parentheses.eff:3:33: error syntax/017: put parentheses around the arrow parameter: `(n)`\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
       }
     ]
   },

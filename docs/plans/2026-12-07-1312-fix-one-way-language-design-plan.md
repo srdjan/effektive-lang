@@ -85,6 +85,14 @@ Use `if` for a Boolean decision and exhaustive `match` for data cases and lazy f
 
 The CLI scenario checks that a record initializer runs once and its fields are read in order. Another scenario checks one subject evaluation, a skipped fallback for a present value, and one fallback call for an absent value. Verify matching, narrowing, and short circuit behavior before retiring a form. Apply the same canonical rule in parser, editor, and playground paths.
 
+**Arrow parameters.** The parser reports `syntax/017` for a bare parameter. The CLI and language server offer the same edit. The CLI scenario checks a pure callback, an effectful callback, and a refinement predicate. The playground recovers after the user adds parentheses.
+
+The comparison found equal interface hashes in 283 module records. Of the 161 modules that emit TypeScript, one changes two generated local names. The seven affected application receipts keep the same outputs and service events.
+
+The compiler gate passed 4,223 fast tests and 505 slow tests. The playground scenario passed. The site passed 12 tests and 74 strict TypeScript checks.
+
+The next change covers explicit record fields and local destructuring. Before retiring Boolean `match`, check the host contract for invalid Boolean values. A host value of `1` makes the current `match` throw and makes `if` select the true branch.
+
 ### OW3. Direct calls
 
 **Files.** `src/core/parse.ts`, `src/core/check_expr.ts`, `src/core/lower.ts`, `src/core/check_builtins/rows.ts`, `src/core/editor_actions.ts`, `src/cli/main.ts`, editor grammar and completion files, and `fixtures/e2e/cli/emit-eval-order/`.

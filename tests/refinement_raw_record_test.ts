@@ -7,7 +7,7 @@ import { validateModule } from "../src/core/validate/index.ts";
 
 const declarations = `
 type Int = int
-type Window = { low: Int, high: Int } where w => w.high > w.low
+type Window = { low: Int, high: Int } where (w) => w.high > w.low
 const take = (value: Window): Window => value
 export const entry = (input): Window fails SchemaError ~> take(input)
 `;
@@ -39,7 +39,7 @@ type Box = { window: Window }
 const takeBox = (value: Box): Box => value
 export const boxEntry = (input): Box fails SchemaError ~> takeBox(input)
 const nested = (raw: unknown): Box fails SchemaError ~> boxEntry({ window: { low: raw, high: 2 } })
-type OptionalWindow = { low: Int, high: Int, note?: Int } where w => w.high > w.low
+type OptionalWindow = { low: Int, high: Int, note?: Int } where (w) => w.high > w.low
 const takeOptional = (value: OptionalWindow): OptionalWindow => value
 export const optionalEntry = (input): OptionalWindow fails SchemaError ~> takeOptional(input)
 const missingOptional = (raw: unknown): OptionalWindow fails SchemaError ~> optionalEntry({ low: raw, high: 2 })
@@ -69,7 +69,7 @@ Deno.test("fully typed record values retain their static predicate obligations",
   const checked = check(`
 const unproved = (low: Int): Window fails SchemaError ~> entry({ low, high: 2 })
 const invalid = (): Window fails SchemaError ~> entry({ low: 3, high: 2 })
-type NamedWindow = { low: Int, high: Int, label: Int } where w => w.high > w.low
+type NamedWindow = { low: Int, high: Int, label: Int } where (w) => w.high > w.low
 const takeNamed = (value: NamedWindow): NamedWindow => value
 export const namedEntry = (input): NamedWindow fails SchemaError ~> takeNamed(input)
 const invalidPartial = (raw: unknown): NamedWindow fails SchemaError ~> namedEntry({ low: 3, high: 2, label: raw })
@@ -85,7 +85,7 @@ const unprovedPartial = (low: Int, high: Int, raw: unknown): NamedWindow fails S
 
 Deno.test("an unrelated unknown field cannot hide a forged record predicate", () => {
   const source = `
-type NamedWindow = { low: Int, high: Int, label: Int } where w => w.high > w.low
+type NamedWindow = { low: Int, high: Int, label: Int } where (w) => w.high > w.low
 const takeNamed = (value: NamedWindow): NamedWindow => value
 export const namedEntry = (input): NamedWindow fails SchemaError ~> takeNamed(input)
 const good = (raw: unknown): NamedWindow fails SchemaError ~> namedEntry({ low: 1, high: 2, label: raw })

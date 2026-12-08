@@ -175,7 +175,7 @@ Deno.test("a union of a primitive and a non-null literal is not nullable", () =>
 Deno.test("a binding arm is a refinement path for a constructor proof", () => {
   assertEquals(
     diagnosticsOf(
-      `${TYPES}type Pos = int where n => n > 0\nexport const f = (s: MaybeInt): Pos =>\n  match s {\n    null => Pos(1),\n    n => if (n > 0) { Pos(n) } else { Pos(1) }\n  }\n`,
+      `${TYPES}type Pos = int where (n) => n > 0\nexport const f = (s: MaybeInt): Pos =>\n  match s {\n    null => Pos(1),\n    n => if (n > 0) { Pos(n) } else { Pos(1) }\n  }\n`,
     ),
     [],
   );

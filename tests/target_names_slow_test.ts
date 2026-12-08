@@ -276,11 +276,11 @@ const SCHEDULE: Template = {
 const REFINED: Template = {
   id: "refined",
   source: {
-    type: `${PRELUDE}export type N = int where n => n > 0\n`,
+    type: `${PRELUDE}export type N = int where (n) => n > 0\n`,
     module:
-      `${PRELUDE}const N: Int = 3\nexport type Positive = int where n => n > 0\nexport const f = (): Int => N\n`,
+      `${PRELUDE}const N: Int = 3\nexport type Positive = int where (n) => n > 0\nexport const f = (): Int => N\n`,
     param:
-      `${PRELUDE}export type Span = { lo: int, hi: int } where N => N.hi - N.lo <= 10\n`,
+      `${PRELUDE}export type Span = { lo: int, hi: int } where (N) => N.hi - N.lo <= 10\n`,
   },
 };
 

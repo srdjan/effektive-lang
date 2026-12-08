@@ -56,7 +56,7 @@ export service Files {
 
 const CORE_SOURCE = `import { Handle, Text, Files } from "host:files"
 type Int = int
-type Small = int where n => n > 0
+type Small = int where (n) => n > 0
 error Boom = { code: Int }
 export const exported = (): Int => 1
 const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
@@ -2011,7 +2011,7 @@ Deno.test("checkTypeDecl: rejects opaque: false, alias with identity body, and s
   // Refined nominal wrapping a bare name
   {
     const { ir, sources } = lowerSource(
-      "type Int = int\ntype Pos = int where n => n > 0\n",
+      "type Int = int\ntype Pos = int where (n) => n > 0\n",
     );
     const pos = typeDecl(ir, "Pos");
     assert(pos.definition.kind === "nominal");
@@ -2277,7 +2277,7 @@ Deno.test("predicates: isNormalizedInteger rejects -0 and forged -0 predicate is
   // Forged `-0` in a declared refinement predicate
   {
     const { ir, sources } = lowerSource(
-      "type NonNeg = int where n => n >= 0\n",
+      "type NonNeg = int where (n) => n >= 0\n",
     );
     const decl = typeDecl(ir, "NonNeg");
     assert(

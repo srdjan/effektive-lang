@@ -2394,7 +2394,7 @@ Deno.test("the validator rejects a refinement proof over an empty union", () => 
     forgedModule(
       `type Int = int
 type Input = { value: Int }
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const guarded = (input: Input): Positive =>
   if (input.value > 0 && input.value < 1) { 0 } else { 1 }
 `,

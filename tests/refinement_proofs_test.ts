@@ -38,7 +38,7 @@ function proofTexts(
 
 Deno.test("refinement constructors prove literals and reject invalid values", () => {
   const source = `
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const good = (): Positive => Positive(1)
 const bad = (): Positive => Positive(0)
 `;
@@ -49,7 +49,7 @@ const bad = (): Positive => Positive(0)
   assertEquals(proofTexts(project, source, "good"), ["1"]);
   assert(messages(project)[0].includes("does not satisfy"));
   const lowered = lowerProject(check(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const good = (): Positive => Positive(1)
 `)).get("m");
   assert(lowered?.ok);
@@ -62,7 +62,7 @@ const good = (): Positive => Positive(1)
 Deno.test("arithmetic and control-flow facts preserve a refinement", () => {
   const source = `
 type Bool = boolean
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const take = (p: Positive): Bool => true
 const bump = (p: Positive): Positive => p + 1
 const alias = (p: Positive): Positive => { const q = p + 1; q - 1 }
@@ -79,7 +79,7 @@ const matched = (p: Positive): Positive => match (p) { 2 => p - 1, _ => 1 }
   assert(proofTexts(project, source, "matched").includes("p - 1"));
 
   const restored = check(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const invalid = (p: Positive): Positive =>
   if (p > 1) { p - 1 } else { p - 1 }
 `);
@@ -92,10 +92,10 @@ Deno.test("record construction and updates prove required field relations", () =
   const source = `
 type Int = int
 type Text = string
-type Amount = int where n => n > 0
+type Amount = int where (n) => n > 0
 type Input = { amount: Amount }
-type Window = { low: Int, high: Int } where w => w.high - w.low >= 1
-type Named = { name: Text } where value => len(value.name) >= 0
+type Window = { low: Int, high: Int } where (w) => w.high - w.low >= 1
+type Named = { name: Text } where (value) => len(value.name) >= 0
 const made = (): Window => ({ low: 1, high: 2 })
 const moved = (w: Window): Window => ({ ...w, high: w.high + 1 })
 const bad = (w: Window): Window => ({ ...w, high: w.low })
@@ -119,7 +119,7 @@ const named = (name: Text): Named => ({ name })
 Deno.test("proofs preserve identity separation and reject unsupported arithmetic", () => {
   const project = check(`
 type Int = int
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const cross = (n: Int): Positive => n
 const multiply = (p: Positive): Positive => p * 2
 `);
@@ -132,7 +132,7 @@ const multiply = (p: Positive): Positive => p * 2
   const sealed = checkProject(
     memoryHost({
       "effektive.json": "{}",
-      "lib.eff": "export sealed type Positive = int where n => n > 0",
+      "lib.eff": "export sealed type Positive = int where (n) => n > 0",
       "main.eff":
         'import { Positive } from "./lib.eff"\nconst bad = (): Positive => Positive(1)',
     }),
@@ -147,7 +147,7 @@ const multiply = (p: Positive): Positive => p * 2
 
 Deno.test("proof limits reject aggregate and query exhaustion", () => {
   const source = `
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bump = (p: Positive): Positive => p + 1
 `;
   const analysis = analyzeProject(

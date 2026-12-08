@@ -200,9 +200,9 @@ Deno.test("parse and each syntax query never throw, and hasProblem follows the s
     clean: 297,
     broken: 663,
     diagnosticOnly: 305,
-    missing: 298,
-    error: 188,
-    nodes: 141770,
+    missing: 304,
+    error: 184,
+    nodes: 142192,
   });
 });
 

@@ -1,8 +1,8 @@
 export type Int = int
-export type Sku = string where s => len(s) > 0
-export type Cents = int where c => c >= 0
-export type Qty = int where q => q > 0
-export type QuoteId = string where id => len(id) > 0
+export type Sku = string where (s) => len(s) > 0
+export type Cents = int where (c) => c >= 0
+export type Qty = int where (q) => q > 0
+export type QuoteId = string where (id) => len(id) > 0
 
 export type LineItem = {
   sku: Sku,

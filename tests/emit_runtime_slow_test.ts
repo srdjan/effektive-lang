@@ -2158,7 +2158,7 @@ export type Text = string
 export type Tag = "ok" | "err"
 export error Boom = { msg: Text }
 export error Other = { reason: Text }
-export type NonNegNode = { count: Int, children: NonNegNode[] } where n => n.count >= 0
+export type NonNegNode = { count: Int, children: NonNegNode[] } where (n) => n.count >= 0
 export const nodeSchema: Schema<NonNegNode> = schema()
 export type ProtoUnion = { a: 1, kind: "x", toString?: Text } | { a: 1, kind: "y", nested: { toString?: Text } }
 export const protoSchema: Schema<ProtoUnion> = schema()
@@ -2260,7 +2260,7 @@ Deno.test("DD1 runtime: direct record bodies and omitted-else guards pass strict
 export type Int = int
 export type Text = string
 export type Bool = boolean
-export type Pos = int where n => n > 0
+export type Pos = int where (n) => n > 0
 export type Pair = { a: Int, b: Int }
 export type Wrap = { a: Int }
 export error NonPos = { n: Int }
@@ -2336,7 +2336,7 @@ Deno.test("DD2 runtime: 1-arg schemaDecode/schemaEncode and 3-layer mergeLayers 
       "main.eff": `
 export type Int = int
 export type Text = string
-export type Pos = int where n => n > 0
+export type Pos = int where (n) => n > 0
 export type User = { name: Text, age: Pos }
 
 export const parseUser = (raw: unknown): User fails SchemaError ~> schemaDecode(raw)

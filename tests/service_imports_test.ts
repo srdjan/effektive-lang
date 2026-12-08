@@ -813,7 +813,7 @@ export service Allowed { publish(job: Effect<Int, never, Users.read>): void }
   for (
     const [expression, arrow] of [
       ["setRef(target, job)", "~>"],
-      ["updateRef(target, previous => job)", "~>"],
+      ["updateRef(target, (previous) => job)", "~>"],
       ["updateRef(target, callbacks.make)", "~>"],
       ["accept(job)", "=>"],
       ["job |> accept", "=>"],
@@ -867,9 +867,9 @@ export const field = (input: { target: Ref<Effect<Int, never, Users.read>> }): v
   ignore(target)
 }
 export const unchanged = (target: Ref<Effect<Int, never, Users.read>>): void ~>
-  updateRef(target, previous => previous)
+  updateRef(target, (previous) => previous)
 export const blockUpdate = (target: Ref<Effect<Int, never, Users.read>>): void ~>
-  updateRef(target, previous => { previous })
+  updateRef(target, (previous) => { previous })
 export const inputUpdate = (
   target: Ref<Effect<Int, never, Users.read>>,
   transform: (previous: Effect<Int, never, Users.read>) ~> Effect<Int, never, Users.read>
@@ -894,7 +894,7 @@ export const inspect = (target: Ref<Effect<Int, never, Users.read>>): void ~> {
 export const store = (target: Ref<Int>): void ~>
   provide(live, setRef(target, Users.read()))
 export const update = (target: Ref<Int>): void ~>
-  provide(live, updateRef(target, previous ~> Users.read()))
+  provide(live, updateRef(target, (previous) ~> Users.read()))
 export const storedProvided = (target: Ref<Effect<Int, never, Users.read>>): void ~>
   setRef(target, defer(provide(live, Users.read())))
 `,
@@ -936,7 +936,7 @@ export service Users { read(): Int }
 imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 export const api: { store: (target: Ref<Effect<Int, never, Users.read>>) ~> void } = {
-  store: target ~> {
+  store: (target) ~> {
     const payload = { job: defer(Users.read()) }
     setRef(target, payload.job)
   }

@@ -14,7 +14,7 @@ describes the definition and document symbol features.
 | `completionsAt(revision, path, offset)` | Visible names, prefix replacement spans, record fields and service methods. No automatic imports. |
 | `semanticClassifications(revision, path, text)` | Classified source spans with declaration, readonly and effect modifiers. Stale or broken regions use lexical information. |
 | `contractActionsAt(revision, path, start, end)` | Validated missing entries for a written `fails` clause and for a `with` clause, from checked body effects. |
-| `arrowActionsAt(revision, path, start, end)` | One action for each `execution-mode/006` or `execution-mode/007` diagnostic in the range. The edit replaces the arrow token with the other arrow: `~>` for 006 and `=>` for 007. |
+| `arrowActionsAt(revision, path, start, end)` | An action for each arrow diagnostic in the range. The edit adds parameter parentheses for `syntax/017` or replaces the arrow for `execution-mode/006` and `execution-mode/007`. |
 | `clauseActionsAt(revision, path, start)` | Actions that write the omitted clauses of the function whose header holds `start`: the inferred `fails` clause, and the inferred `with` clause of an export in a module with service headers. |
 
 Paths are root-relative and offsets/spans count UTF-16 code units. Core queries

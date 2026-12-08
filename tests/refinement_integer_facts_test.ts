@@ -38,27 +38,27 @@ Deno.test("Float conditions cannot establish integer refinement facts", () => {
   const cases = [
     `
 type Float = number
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bad = (x: Float): Positive => if (x > 0 && x < 1) { 0 } else { 1 }
 `,
     `
 type Float = number
 type Decimal = Float
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bad = (x: Decimal): Positive => if (x > 0 && x < 1) { 0 } else { 1 }
 `,
     `
 type Float = number
 type Decimal = Float
 type Input = { inner: { value: Decimal } }
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bad = (input: Input): Positive =>
   if (input.inner.value > 0 && input.inner.value < 1) { 0 } else { 1 }
 `,
     `
 type Float = number
 type Input = { value: Float }
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bad = (input: Input): Positive =>
   if (input.value > 0 && input.value < 1) { 0 } else { 1 }
 `,
@@ -68,13 +68,13 @@ type Flag = boolean
 type Left = { value: Float, left: Flag }
 type Right = { value: Float, right: Flag }
 type Input = Left | Right
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bad = (input: Input): Positive =>
   if (input.value > 0 && input.value < 1) { 0 } else { 1 }
 `,
     `
 type Float = number
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bad = (x: Float): Positive =>
   if (x + 1 > 1 && x + 1 < 2) { 0 } else { 1 }
 `,
@@ -94,8 +94,8 @@ type Input = { inner: { value: IntAlias } }
 type Left = { value: IntAlias, left: Flag }
 type Right = { value: IntAlias, right: Flag }
 type UnionInput = Left | Right
-type Positive = int where n => n > 0
-type ValidText = string where text => len(text) >= 0
+type Positive = int where (n) => n > 0
+type ValidText = string where (text) => len(text) >= 0
 const parameter = (x: IntAlias): Positive =>
   if (x > 0 && x < 1) { 0 } else { 1 }
 const arithmetic = (x: IntAlias): Positive =>
@@ -114,7 +114,7 @@ Deno.test("independent validation rejects a certificate after an integer paramet
   const lowered = lower(`
 type Float = number
 type Int = int
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const guarded = (x: Int): Positive =>
   if (x > 0 && x < 1) { 0 } else { 1 }
 `);
@@ -142,7 +142,7 @@ Deno.test("independent validation rejects a certificate after an integer field b
 type Float = number
 type Int = int
 type Input = { value: Int }
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const guarded = (input: Input): Positive =>
   if (input.value > 0 && input.value < 1) { 0 } else { 1 }
 `);
@@ -171,7 +171,7 @@ Deno.test("independent validation rejects a certificate after an integer field b
   const lowered = lower(`
 type Int = int
 type Input = { value: Int }
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const guarded = (input: Input): Positive =>
   if (input.value > 0 && input.value < 1) { 0 } else { 1 }
 `);

@@ -1,0 +1,9 @@
+type Int = int
+type Whole = int where n => n >= 0
+export const inc = (xs: Int[]): Int[] => map(xs, n => n + 1)
+service Counter {
+  next(n: Int): Int
+}
+export const sequence = (xs: Int[]): Int[] with Counter.next ~>
+  map(xs, n
+    ~> Counter.next(n))

@@ -274,7 +274,7 @@ Deno.test("the activeNames pipeline of users lowers to bindings and calls", () =
   assertEquals(textOf(source, first.binding.span), "Users.all()");
   assertEquals(
     textOf(source, second.binding.span),
-    "Users.all()\n    |> filter(user => user.active)",
+    "Users.all()\n    |> filter((user) => user.active)",
   );
   assertEquals(first.value.kind, "perform");
   assertEquals(textOf(source, first.value.span), "Users.all()");
@@ -283,10 +283,10 @@ Deno.test("the activeNames pipeline of users lowers to bindings and calls", () =
   assert(second.value.kind === "call");
   assertEquals(
     textOf(source, second.value.span),
-    "filter(user => user.active)",
+    "filter((user) => user.active)",
   );
   assert(body.result.kind === "call");
-  assertEquals(textOf(source, body.result.span), "map(user => user.name)");
+  assertEquals(textOf(source, body.result.span), "map((user) => user.name)");
 
   // A reference to a generated binding uses the same span as the binding.
   const [filterInput] = second.value.arguments;
@@ -440,7 +440,7 @@ type Int = int
 const COLLECTIONS = `
 type User = { name: string, active: boolean }
 const names = (users: User[]): Text[] =>
-  users |> map(user => user.name)
+  users |> map((user) => user.name)
 const moreNames = (people: User[]): Text[] =>
   people |> map((p) => p.name)
 const flags = (users: User[]): Bool[] =>
@@ -843,7 +843,7 @@ const scheduled = () ~> retry(() ~> Jobs.next(), { schedule: policy })
 Deno.test("a fallback numbers the pipeline bindings of its left operand before those of its right operand", () => {
   const text = `type Ints = int[]
 export const f = (xs: Ints, ys: Ints): Ints =>
-  Some(xs |> map(x => x + 1)) ?? (ys |> map(y => y + 2))
+  Some(xs |> map((x) => x + 1)) ?? (ys |> map((y) => y + 2))
 `;
   const checked = checkText(text);
   assertEquals(checked.diagnostics, []);

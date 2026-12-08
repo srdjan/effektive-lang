@@ -13,7 +13,7 @@ import {
 const TYPES = `type Int = int
 type Num = number
 type Text = string
-type Sym = int where n => n >= -5 && n <= 5
+type Sym = int where (n) => n >= -5 && n <= 5
 type Shape = { n: 1, v: Int } | { n: 2, v: Int }
 `;
 

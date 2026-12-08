@@ -27,7 +27,7 @@ export const USAGE = [
   "usage: effektive <command> [root] [flags]",
   "",
   "commands:",
-  "  check [root] [--fix] [--matrix]       print diagnostics; --fix writes missing contracts and the right arrow; --matrix prints the Axiomatic Design matrix",
+  "  check [root] [--fix] [--matrix]       print diagnostics; --fix repairs arrows and writes missing contracts; --matrix prints the Axiomatic Design matrix",
   "  build [root] [--tsc]                  also write <module>.ts and <module>.ts.map",
   "  watch [root] [--tsc]                  build, then rebuild when a source changes",
   "",

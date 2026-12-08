@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Each arrow parameter list uses parentheses. The compiler flags a bare parameter and offers a fix. This also applies to refinement predicates.
+
 ## 0.20.0 - 2026-12-08
 
 - A function that runs effects takes the arrow `~>`, a pure function takes `=>`, and the checker reports a `=>` on a body that runs effects as `execution-mode/006` and a `~>` on a pure body as `execution-mode/007`. Before, `=>` marked both kinds of function.

@@ -224,9 +224,9 @@ export error Stop = {}
 const rowOf = "{ x: n.x, y: n.y, z: n.z }";
 
 function typesOf(k: number, clause: Clause): string {
-  return `export type G${k} = { x: Int, y: Int, z: Int } where n => ${clause.text}
+  return `export type G${k} = { x: Int, y: Int, z: Int } where (n) => ${clause.text}
 export type B${k} = { e: G${k} | Stop }
-export type T${k} = { x: Int, y: Int, z: Int, kids: T${k}[] } where n => ${clause.text}
+export type T${k} = { x: Int, y: Int, z: Int, kids: T${k}[] } where (n) => ${clause.text}
 export const sch${k}: Schema<T${k}> = schema()
 `;
 }

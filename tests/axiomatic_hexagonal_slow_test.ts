@@ -87,11 +87,11 @@ export service Repo {
   idempotent save(n: Int): Int
   readonly tag(): Int
 }
-export const PoolLive: Layer<Pool> = layer(Pool, { query: n => n * 2 })
+export const PoolLive: Layer<Pool> = layer(Pool, { query: (n) => n * 2 })
 export const ClockLive: Layer<ClockPort> = layer(ClockPort, { offset: () => 10 })
 export const RepoLive: Layer<Repo, never, Pool | ClockPort> =
   layer(Repo, {
-    save: n ~> Pool.query(n) + ClockPort.offset(),
+    save: (n) ~> Pool.query(n) + ClockPort.offset(),
     tag: () ~> ClockPort.offset(),
   })
 export const BaseWired: Layer<Repo, never, Pool> =

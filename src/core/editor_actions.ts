@@ -185,10 +185,8 @@ export function contractActionsAt(
 }
 type ArrowAction = ContractAction & { readonly diagnostic: Diagnostic };
 /**
- * The actions that replace a wrong arrow, one for each `execution-mode/006`
- * or `execution-mode/007` diagnostic that touches the range. The edit swaps
- * the arrow token for the other arrow. The two arrows have the same width,
- * and the inferred mode does not read the arrow, so the edit adds no diagnostic.
+ * The actions that repair an arrow diagnostic that touches the range. An edit
+ * replaces a wrong arrow token or adds parentheses around a bare parameter.
  */
 export function arrowActionsAt(
   revision: Revision,
@@ -202,15 +200,26 @@ export function arrowActionsAt(
     return [];
   }
   const tree = module.tree;
-  return module.diagnostics.flatMap((diagnostic): ArrowAction[] => {
-    const arrow = arrowFixFor(diagnostic.code);
+  const diagnostics = [
+    ...module.diagnostics,
+    ...(revision.moduleInfoAt(path)?.parseDiagnostics ?? []),
+  ];
+  return diagnostics.flatMap((diagnostic): ArrowAction[] => {
     const span = diagnostic.span;
-    if (
-      arrow === undefined || span.source !== path || span.end < start ||
-      end < span.start
-    ) {
+    if (span.source !== path || span.end < start || end < span.start) {
       return [];
     }
+    if (diagnostic.code === "syntax/017") {
+      const parameter = tree.text.slice(span.start, span.end);
+      return [{
+        title: `Write \`(${parameter})\``,
+        function: `${path}:${span.start}`,
+        edits: [{ span: span, text: `(${parameter})` }],
+        diagnostic: diagnostic,
+      }];
+    }
+    const arrow = arrowFixFor(diagnostic.code);
+    if (arrow === undefined) return [];
     // A nested arrow has no function signature, so its key is its position.
     const owner = [...module.functions.values()].find((fn) => {
       const token = arrowHeaderOf(tree, fn.signature.node)?.token;

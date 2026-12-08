@@ -119,7 +119,7 @@ type Tttttttttttttttttttt = { sku: Int, qty: Int }
 Deno.test("a map with options whose arrow does not fit beside the call puts each argument on a line of its own like deno fmt (F39)", () => {
   const output = oneModule(
     `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve ~> {
-  map(items, item ~> Ssss.reserve(item.sku, item.qty), { concurrency: "unbounded" })
+  map(items, (item) ~> Ssss.reserve(item.sku, item.qty), { concurrency: "unbounded" })
   1
 }
 `,
@@ -133,7 +133,7 @@ Deno.test("a map with options whose arrow does not fit beside the call puts each
 Deno.test("a map with options whose binding cannot hold Effect.forEach( breaks before the dot like deno fmt (F39)", () => {
   const output = oneModule(
     `${RESERVE_HEAD}export const go = (items: Tttttttttttttttttttt[]): Int with Ssss.reserve ~> {
-  const rrrrrrrrrrrrrrrrrrrrrrrrrrrr = map(items, item => item.qty + 1, { concurrency: "unbounded" })
+  const rrrrrrrrrrrrrrrrrrrrrrrrrrrr = map(items, (item) => item.qty + 1, { concurrency: "unbounded" })
   1
 }
 `,
@@ -3822,7 +3822,7 @@ function $sort<T, K extends number | string>(
 
 Deno.test("a refined record with wide names breaks the predicate calls like deno fmt", () => {
   const text = oneModule(
-    `export type Wide = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: int } where w => w.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 0 && w.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb - w.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >= 1
+    `export type Wide = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: int } where (w) => w.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa > 0 && w.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb - w.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa >= 1
 `,
   );
   assertStringIncludes(
@@ -3859,7 +3859,7 @@ export type Wide = typeof Wide.Type;
 
 Deno.test("a refined record with middle-width names breaks only the predicate calls that do not fit", () => {
   const text = oneModule(
-    `export type Mid = { llllllllllllllllllllllllllllllllllllllllllllllllllllllll: int, hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh: int } where w => w.llllllllllllllllllllllllllllllllllllllllllllllllllllllll > 0 && w.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh - w.llllllllllllllllllllllllllllllllllllllllllllllllllllllll >= 1
+    `export type Mid = { llllllllllllllllllllllllllllllllllllllllllllllllllllllll: int, hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh: int } where (w) => w.llllllllllllllllllllllllllllllllllllllllllllllllllllllll > 0 && w.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh - w.llllllllllllllllllllllllllllllllllllllllllllllllllllllll >= 1
 `,
   );
   assertStringIncludes(
@@ -4020,7 +4020,7 @@ Deno.test("a record declaration with a very wide name moves the schema below the
 
 Deno.test("a refined record with a wide name indents its check call below the broken head like deno fmt", () => {
   const text = oneModule(
-    `export type AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = { x: int, y: int } where w => w.x > 0 && w.y - w.x >= 1
+    `export type AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA = { x: int, y: int } where (w) => w.x > 0 && w.y - w.x >= 1
 `,
   );
   assertStringIncludes(

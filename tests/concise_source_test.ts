@@ -58,31 +58,27 @@ export function equivalent(short: string, explicit: string) {
   return first;
 }
 
-Deno.test("bare lambdas preserve contextual checking, nesting, shadowing, and pipeline lowering", () => {
+Deno.test("parenthesized callbacks preserve contextual checking, nesting, shadowing, and pipeline lowering", () => {
   const text = `type Int = int
 const values: Int[] = [1, 2]
-const nested: (x: Int) => (y: Int) => Int = x => y => x + y
-export const run = (): Int[] => values |> filter(value => value > 1) |> map(value => { const inner = map(values, value => value + 1); value + 1 })
+const nested: (x: Int) => (y: Int) => Int = (x) => (y) => x + y
+export const run = (): Int[] => values |> filter((value) => value > 1) |> map((value) => { const inner = map(values, (value) => value + 1); value + 1 })
 `;
-  equivalent(text, text.replaceAll(/\b(x|y|value) =>/g, "($1) =>"));
+  const revision = checked(text);
+  assert(revision.lowered("m")?.ok);
 });
 
-Deno.test("bare lambdas match parenthesized inferred and recursive contracts", () => {
+Deno.test("parentheses preserve inferred and recursive contracts", () => {
   const cases: readonly [string, readonly string[]][] = [
-    ["const id = value => value", []],
-    ["export const id = value => value", ["declaration/005"]],
-    ["const recur = value => recur(value)", ["execution-mode/003"]],
+    ["const id = (value) => value", []],
+    ["export const id = (value) => value", ["declaration/005"]],
+    ["const recur = (value) => recur(value)", ["execution-mode/003"]],
   ];
   for (
     const [text, codes] of cases
   ) {
-    const bare = checked(text, false),
-      explicit = checked(text.replace("value =>", "(value) =>"), false);
-    assertEquals(bare.diagnostics.map((d) => d.code), codes);
-    assertEquals(
-      bare.diagnostics.map((d) => [d.code, d.message]),
-      explicit.diagnostics.map((d) => [d.code, d.message]),
-    );
+    const revision = checked(text, false);
+    assertEquals(revision.diagnostics.map((d) => d.code), codes);
   }
   for (
     const text of ["const id = value: Int => value", "const id = a, b => a"]
@@ -95,29 +91,27 @@ Deno.test("bare lambdas match parenthesized inferred and recursive contracts", (
   }
 });
 
-Deno.test("bare lambda locals support references, rename, hover, completion, tokens and recovery", () => {
-  for (const spelling of ["value => value + 1", "(value) => value + 1"]) {
-    const text =
-      `type Int = int\nconst items: Int[] = [1]\nconst run = (): Int[] => map(items, ${spelling})\n`;
-    const revision = checked(text);
-    const declaration = text.indexOf("value");
-    const use = text.lastIndexOf("value");
-    assertEquals(referencesAt(revision, "m.eff", use, undefined).length, 2);
-    assertEquals(definitionAt(revision, "m.eff", use)?.start, declaration);
-    assertEquals(sourceHoverAt(revision, "m.eff", use)?.contract, "Int");
-    assert(
-      completionsAt(revision, "m.eff", use).some((c) => c.label === "value"),
-    );
-    assertEquals(semanticClassifications(revision, "m.eff", text).length, 21);
-    assertEquals(
-      inlayHintsAt(revision, "m.eff", { start: 0, end: text.length }),
-      [],
-    );
-    const renamed = renameAt(revision, "m.eff", declaration, "item");
-    assert(renamed.ok);
-    checked(applySourceEdits(text, renamed.value));
-    checked(text.slice(0, use), false);
-  }
+Deno.test("unannotated callback locals support references, rename, hover, completion, tokens and recovery", () => {
+  const text =
+    `type Int = int\nconst items: Int[] = [1]\nconst run = (): Int[] => map(items, (value) => value + 1)\n`;
+  const revision = checked(text);
+  const declaration = text.indexOf("value");
+  const use = text.lastIndexOf("value");
+  assertEquals(referencesAt(revision, "m.eff", use, undefined).length, 2);
+  assertEquals(definitionAt(revision, "m.eff", use)?.start, declaration);
+  assertEquals(sourceHoverAt(revision, "m.eff", use)?.contract, "Int");
+  assert(
+    completionsAt(revision, "m.eff", use).some((c) => c.label === "value"),
+  );
+  assertEquals(semanticClassifications(revision, "m.eff", text).length, 21);
+  assertEquals(
+    inlayHintsAt(revision, "m.eff", { start: 0, end: text.length }),
+    [],
+  );
+  const renamed = renameAt(revision, "m.eff", declaration, "item");
+  assert(renamed.ok);
+  checked(applySourceEdits(text, renamed.value));
+  checked(text.slice(0, use), false);
 });
 
 Deno.test("Option fallback matches the explicit branches, including None, never, aliases and context", () => {
@@ -184,7 +178,7 @@ Deno.test("Option fallback precedence is below logic, above pipelines, and requi
     prefix + "export const run = (): Bool => Some(true) ?? (false || true)",
   );
   checked(
-    "type Int = int\nexport const run = (): Int[] => (Some([1]) ?? [2]) |> map(value => value + 1)",
+    "type Int = int\nexport const run = (): Int[] => (Some([1]) ?? [2]) |> map((value) => value + 1)",
   );
   for (const expression of ["1 ?? 2", "null ?? 2", "fail(Missing({})) ?? 2"]) {
     assert(

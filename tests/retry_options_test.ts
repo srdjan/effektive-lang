@@ -255,7 +255,7 @@ for (const [name, change, expected] of FORGES) {
 Deno.test("B10: retrySchedule checks the attempt parameter contravariantly", () => {
   const head = `type Int = int
 type Num = number
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 `;
   const narrowed = sharedDiagnosticsOf(

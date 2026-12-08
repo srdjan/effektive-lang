@@ -37,9 +37,10 @@ function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-/** The contract fixes of a `check --fix` run: distinct functions and written files. */
+/** The repair locations and written files of a `check --fix` run. */
 interface FixSummary {
-  readonly functions: number;
+  readonly locations: number;
+  readonly unit: "function" | "location";
   readonly files: number;
 }
 
@@ -55,9 +56,9 @@ function printOutcome(
   const wrote = outcome.written.length === 0
     ? ""
     : `, wrote ${plural(outcome.written.length, "file")}`;
-  const fixes = fixed === undefined || fixed.functions === 0
+  const fixes = fixed === undefined || fixed.locations === 0
     ? ""
-    : `, fixed ${plural(fixed.functions, "function")} in ${
+    : `, fixed ${plural(fixed.locations, fixed.unit)} in ${
       plural(fixed.files, "file")
     }`;
   io.stderr(
@@ -248,12 +249,13 @@ async function runProject(
 interface FixOutcome {
   /** The new text of each `.eff` file that changed, by root-relative path. */
   readonly texts: ReadonlyMap<string, string>;
-  /** The number of distinct functions that received an edit, over all rounds. */
-  readonly functions: number;
+  /** The number of distinct repair locations over all rounds. */
+  readonly locations: number;
+  readonly unit: FixSummary["unit"];
 }
 
 /**
- * Replaces each wrong arrow with the other arrow, and adds the missing entries
+ * Repairs arrow diagnostics and adds the missing entries
  * to the written `fails` and `with` clauses of functions. An omitted `fails` clause is inferred, so it never misses an
  * entry. In a module without service headers, an exported function with no
  * `with` clause misses its services; a module with service headers infers an
@@ -265,35 +267,42 @@ interface FixOutcome {
  */
 function fixContracts(first: Revision): FixOutcome {
   const original = first.inputs();
-  const functions = new Set<string>();
+  const locations = new Set<string>();
+  let unit: FixSummary["unit"] = "function";
   let revision = first;
   while (true) {
     const inputs = revision.inputs();
     const edits: SourceEdit[] = [];
     const touched: string[] = [];
+    let repairsParameters = false;
     const sorted = [...inputs].sort(([a], [b]) => compareText(a, b));
     for (const [path, text] of sorted) {
       // An arrow edit comes first: an insertion at the arrow start must land before the new arrow.
+      const arrows = arrowActionsAt(revision, path, 0, text.length);
       const actions = [
-        ...arrowActionsAt(revision, path, 0, text.length),
+        ...arrows,
         ...contractActionsAt(revision, path, 0, text.length, true),
       ];
       const own = actions.flatMap((a) => a.edits);
       if (applySourceEdits(text, own) === text) continue;
       edits.push(...own);
       for (const action of actions) touched.push(action.function);
+      repairsParameters ||= arrows.some((a) =>
+        a.diagnostic.code === "syntax/017"
+      );
     }
     if (touched.length === 0) break;
     const updated = reviseWithEdits(revision, edits);
     if (!updated.ok) break;
-    for (const id of touched) functions.add(id);
+    for (const id of touched) locations.add(id);
+    if (repairsParameters) unit = "location";
     revision = updated.value;
   }
   const texts = new Map<string, string>();
   for (const [path, text] of revision.inputs()) {
     if (original.get(path) !== text) texts.set(path, text);
   }
-  return { texts, functions: functions.size };
+  return { texts, locations: locations.size, unit };
 }
 
 /** Writes each fixed file once. A failed write prints a message and counts as a failure. */
@@ -317,7 +326,7 @@ function writeFixes(
     files += 1;
   }
   return {
-    summary: { functions: fixed.functions, files },
+    summary: { locations: fixed.locations, unit: fixed.unit, files },
     failed: files < fixed.texts.size,
   };
 }

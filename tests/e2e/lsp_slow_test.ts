@@ -223,6 +223,43 @@ Deno.test("the editor offers a quick fix for a wrong arrow and sees the diagnost
         }]);
         const fixed = await editor.change("main.eff", ARROW_FIXED_TEXT, 2);
         assertEquals((fixed as { diagnostics: unknown[] }).diagnostics, []);
+
+        const bare = await editor.change(
+          "main.eff",
+          "type Int = int\ntype Whole = int where n => n >= 0\n",
+          3,
+        );
+        const range = {
+          start: { line: 1, character: 23 },
+          end: { line: 1, character: 24 },
+        };
+        const syntaxDiagnostic = {
+          range: range,
+          severity: 1,
+          code: "syntax/017",
+          source: "effektive",
+          message: "put parentheses around the arrow parameter: `(n)`",
+        };
+        assertEquals((bare as { diagnostics: unknown[] }).diagnostics, [
+          syntaxDiagnostic,
+        ]);
+        assertEquals(await editor.codeActions("main.eff", range), [{
+          title: "Write `(n)`",
+          kind: "quickfix",
+          diagnostics: [syntaxDiagnostic],
+          edit: {
+            documentChanges: [{
+              textDocument: { uri: "file://<root>/main.eff", version: 3 },
+              edits: [{ range: range, newText: "(n)" }],
+            }],
+          },
+        }]);
+        const wrapped = await editor.change(
+          "main.eff",
+          "type Int = int\ntype Whole = int where (n) => n >= 0\n",
+          4,
+        );
+        assertEquals((wrapped as { diagnostics: unknown[] }).diagnostics, []);
       }),
   );
   assertReceipt(receipt);

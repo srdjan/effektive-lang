@@ -15,7 +15,7 @@ type Num = number
 type Text = string
 type Cents = int
 type Count = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 `;
 
 function body(params: string, expression: string, result: string): string[] {

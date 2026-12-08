@@ -596,17 +596,17 @@ type BorrowRow = {
 const BORROW_ROWS: readonly BorrowRow[] = [
   {
     methods: "  read(BORROWh: Handle): Txt",
-    fields: 'read: _h => "ok"',
+    fields: 'read: (_h) => "ok"',
     forged: 0,
   },
   {
     methods: "  stat(): Txt\n  read(BORROWh: Handle): Txt",
-    fields: 'stat: () => "ok", read: _h => "ok"',
+    fields: 'stat: () => "ok", read: (_h) => "ok"',
     forged: 1,
   },
   {
     methods: "  read(BORROWh: Handle): Txt\n  stat(): Txt",
-    fields: 'read: _h => "ok", stat: () => "ok"',
+    fields: 'read: (_h) => "ok", stat: () => "ok"',
     forged: 0,
   },
 ];

@@ -174,7 +174,7 @@ function definitionState(table: TypeReader) {
 }
 
 Deno.test("retained definition kinds, sealing and predicates survive replacement and restoration", () => {
-  const text = "export sealed type Choice = int where n => n > 0\n";
+  const text = "export sealed type Choice = int where (n) => n > 0\n";
   const program = Program(undefined);
   const first = update(program, { "effektive.json": "{}", "main.eff": text });
   const expected = fresh({ "main.eff": text });
@@ -184,7 +184,7 @@ Deno.test("retained definition kinds, sealing and predicates survive replacement
   assert(state.predicate !== undefined);
   for (
     const replacement of [
-      "export type Choice = int where n => n > 10\n",
+      "export type Choice = int where (n) => n > 10\n",
       "export type Choice = string\n",
       "type N = int\nexport type Choice = { value: N }\n",
       "type N = int\nexport type Choice = N\n",

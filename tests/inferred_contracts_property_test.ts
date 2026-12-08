@@ -23,7 +23,7 @@ const SEEDS = [1, 2] as const;
 
 const SERVICES = `export type Int = int
 export type Text = string
-export type Pos = int where n => n > 0
+export type Pos = int where (n) => n > 0
 export type User = { name: Text, nick?: Text }
 export type Ints = Int[]
 export error Boom = { code: Int }
@@ -43,9 +43,9 @@ const HEAD = `imports Svc from "./svc.eff"
 imports Db from "./svc.eff"
 import { Boom, Int, Ints, Oops, Pos, Text, User } from "./svc.eff"
 type MaybeInt = Int | null
-type Wide = int where n => n > -1000
-type NonEmpty = Int[] where a => len(a) > 0
-type Range = { lo: Int, hi: Int } where r => r.lo <= r.hi
+type Wide = int where (n) => n > -1000
+type NonEmpty = Int[] where (a) => len(a) > 0
+type Range = { lo: Int, hi: Int } where (r) => r.lo <= r.hi
 const useInt = (v: Int): Int => v
 const useText = (v: Text): Text => v
 const usePos = (v: Pos): Pos => v
@@ -710,7 +710,7 @@ type UserId = string
 type Email = string
 type Text = string
 type MaybeUserId = UserId | null
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 type NumBox = { a: number }
 type StrBox = { s: string }
 const useInt = (v: Int): Int => v

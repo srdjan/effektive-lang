@@ -15,7 +15,7 @@ import type {
 import { allExprs, forgedModule } from "./helpers.ts";
 
 const SOURCE = `type Int = int
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 type Flag = boolean
 type Text = string
 type Num = number

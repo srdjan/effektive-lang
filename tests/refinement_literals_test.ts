@@ -7,8 +7,8 @@ function check(text: string) {
 
 Deno.test("literal lengths establish string and array refinements", () => {
   const checked = check(`
-type Nonempty = string where s => len(s) > 0
-type Pair = int[] where a => len(a) === 2
+type Nonempty = string where (s) => len(s) > 0
+type Pair = int[] where (a) => len(a) === 2
 const name: Nonempty = "😀"
 const pair: Pair = [1, 2]
 const local = (): Nonempty => { const text = "😀"; Nonempty(text) }
@@ -18,8 +18,8 @@ const local = (): Nonempty => { const text = "😀"; Nonempty(text) }
 
 Deno.test("contextual array and tuple literals cannot bypass predicates", () => {
   const checked = check(`
-type Pair = int[] where a => len(a) === 2
-type Empty = [int] where t => false
+type Pair = int[] where (a) => len(a) === 2
+type Empty = [int] where (t) => false
 const badArray: Pair = [1]
 const badTuple: Empty = [1]
 `);

@@ -1,18 +1,18 @@
 import { assertEquals } from "@std/assert";
 import { compileStrictTarget } from "./target_helpers.ts";
 
-Deno.test("bare lambdas compile strictly and run collection pipelines and nested callbacks", async () => {
+Deno.test("unannotated callbacks compile strictly and run collection pipelines and nested callbacks", async () => {
   const stdout = await compileStrictTarget(
     {
       "m.eff": `type Int = int
-export const result: Int[] = [1, 2, 3] |> filter(value => value > 1) |> map(value => value + 1)
-const nested: (x: Int) => (y: Int) => Int = x => y => x + y
+export const result: Int[] = [1, 2, 3] |> filter((value) => value > 1) |> map((value) => value + 1)
+const nested: (x: Int) => (y: Int) => Int = (x) => (y) => x + y
 export const sum: Int = nested(2)(3)
 `,
     },
     ["m.eff"],
     `import { result, sum } from "./m.ts";\nconsole.log(JSON.stringify({result, sum}));`,
-    "effektive-bare-lambda-",
+    "effektive-callback-",
   );
   assertEquals(JSON.parse(stdout), { result: [3, 4], sum: 5 });
 });

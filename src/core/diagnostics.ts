@@ -96,6 +96,9 @@ export const DIAGNOSTIC_CODES = {
     description:
       "Logical operands mixed with Option fallback need parentheses.",
   },
+  "syntax/017": {
+    description: "A parameter of an arrow has no parentheses.",
+  },
   "type-mismatch/001": {
     description:
       "A type has the wrong number of type arguments, or a name that takes no type arguments has some.",

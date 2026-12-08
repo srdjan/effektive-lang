@@ -23,4 +23,4 @@ export const provideDischarged = (): Int with never ~>
   provide(makeLayer(), S.op())
 
 export const retryWhileUnsafe = (): Int fails E with S.read | S.unsafe ~>
-  retry(S.read(), { while: e ~> S.unsafe(e) })
+  retry(S.read(), { while: (e) ~> S.unsafe(e) })

@@ -1,0 +1,52 @@
+{
+  "inputs": {
+    "canonical/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "canonical/main.eff": "sha256:b4e82197dfcb205d6add3f5e2bc687813a5a4efdab5e9532fc91ad148a9953f7",
+    "legacy/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "legacy/main.eff": "sha256:cc8dc381193c21d01130f226dc551ce1ef0a4a596e49bf7407b401b26f21365d"
+  },
+  "scenario": "cli/parenthesized-arrow-parameters",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "legacy"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 3 diagnostics\n",
+      "stdout": "main.eff:2:24: error syntax/017: put parentheses around the arrow parameter: `(n)`\nmain.eff:3:50: error syntax/017: put parentheses around the arrow parameter: `(n)`\nmain.eff:8:11: error syntax/017: put parentheses around the arrow parameter: `(n)`\n"
+    },
+    {
+      "argv": [
+        "check",
+        "legacy",
+        "--fix"
+      ],
+      "exit": 0,
+      "files": {
+        "legacy/main.eff": "sha256:b4e82197dfcb205d6add3f5e2bc687813a5a4efdab5e9532fc91ad148a9953f7"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, fixed 3 locations in 1 file\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "build",
+        "canonical",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "canonical/main.ts": "sha256:9f1426e6365d758ce85fe1d7f8ace5ddc3ab5c57602b29c431772eaeb22c2bf7",
+        "canonical/main.ts.map": "sha256:ed3cdde6a73e3dddfcdda9653fdc6ce7fdd452084991fc2fa5d19fe93ecaed3a"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

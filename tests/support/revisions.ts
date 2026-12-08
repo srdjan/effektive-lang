@@ -214,7 +214,7 @@ function unionModule(random: Random): string {
 /** A module with `count` proofs. Each proof costs about a 26th of the limit of one module. */
 function proofModule(count: number): string {
   const head =
-    `type Int = int\ntype Positive = int where n => ${PROOF_PREDICATE}\nerror Invalid = {}\n`;
+    `type Int = int\ntype Positive = int where (n) => ${PROOF_PREDICATE}\nerror Invalid = {}\n`;
   const proofs = Array.from(
     { length: count },
     (_, i) =>

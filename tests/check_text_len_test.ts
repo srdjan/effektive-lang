@@ -18,8 +18,8 @@ type Texts = string[]
 type Cents = int
 type Label = string
 type Rec = { a: int }
-type Pos = int where n => n > 0
-type NonEmpty = string where s => len(s) > 0
+type Pos = int where (n) => n > 0
+type NonEmpty = string where (s) => len(s) > 0
 `;
 
 function body(params: string, expression: string, result: string): string[] {
@@ -223,7 +223,7 @@ export const h = (xs: Ints): Int => len + 1
 
 Deno.test("a module constant named len shadows only the value builtin", () => {
   assertEquals(
-    diagnosticsOf(`type NonEmpty = string where s => len(s) > 0
+    diagnosticsOf(`type NonEmpty = string where (s) => len(s) > 0
 type Int = int
 const len = 3
 export const f = (s: NonEmpty): Int => len
@@ -238,7 +238,7 @@ Deno.test("a parameter named text or len shadows the builtin", () => {
 });
 
 Deno.test("a refined type with the predicate len checks next to the value len", () => {
-  const checked = checkModule(`type Name = string where s => len(s) > 0
+  const checked = checkModule(`type Name = string where (s) => len(s) > 0
 type Int = int
 export const size = (n: Name): Int => len(n)
 `);

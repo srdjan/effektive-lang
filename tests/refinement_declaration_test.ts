@@ -39,7 +39,7 @@ function checkDeclarations(text: string) {
 Deno.test("a type declaration parses its refinement clause", () => {
   const parsed = parse(
     "m.eff",
-    "export type Positive = int where n => n > 0\n",
+    "export type Positive = int where (n) => n > 0\n",
     undefined,
   );
   assertEquals(parsed.diagnostics, []);
@@ -58,10 +58,10 @@ Deno.test("a type declaration parses its refinement clause", () => {
 
 Deno.test("identity refinements normalize integer and length constraints", () => {
   const checked = checkDeclarations(`
-export type Positive = int where n => n > 0
-export type Window = { name: string, low: int, high: int } where w =>
+export type Positive = int where (n) => n > 0
+export type Window = { name: string, low: int, high: int } where (w) =>
   len(w.name) > 0 && w.high - w.low >= 1
-export type Large = int where n => n > 9007199254740993
+export type Large = int where (n) => n > 9007199254740993
 `);
   assertEquals(checked.declarations.diagnostics, []);
   assertEquals(checked.declarations.types.map((type) => type.predicate), [
@@ -100,10 +100,10 @@ export type Large = int where n => n > 9007199254740993
 Deno.test("transparent and unsupported refinements report declaration 018", () => {
   const checked = checkDeclarations(`
 type Int = int
-type Alias = Int where n => n > 0
-type Optional = { value?: int } where x => x.value > 0
-type Float = number where n => n > 0.5
-type Called = int where n => other(n) > 0
+type Alias = Int where (n) => n > 0
+type Optional = { value?: int } where (x) => x.value > 0
+type Float = number where (n) => n > 0.5
+type Called = int where (n) => other(n) > 0
 `);
   assertEquals(
     checked.declarations.diagnostics.map((diagnostic) => [
@@ -123,7 +123,7 @@ type Called = int where n => other(n) > 0
 });
 
 Deno.test("type tables preserve predicates and reject unproved adoption", () => {
-  const checked = checkDeclarations("type Positive = int where n => n > 0\n");
+  const checked = checkDeclarations("type Positive = int where (n) => n > 0\n");
   const id = "type:m#Positive" as TypeId;
   const predicate = checked.table.predicateOf(id);
   assert(predicate !== undefined);
@@ -146,7 +146,7 @@ Deno.test("type tables preserve predicates and reject unproved adoption", () => 
 
 Deno.test("tag inference preserves a record refinement", () => {
   const checked = checkDeclarations(`
-type PositiveRow = { value: int } where row => row.value > 0
+type PositiveRow = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = PositiveRow | Stop
 `);
@@ -253,7 +253,7 @@ Deno.test("an exported function still needs its result declaration", () => {
 
 Deno.test("refinements reject sums that are not difference constraints", () => {
   const checked = checkDeclarations(`
-type Invalid = { low: int, high: int } where r => r.low + r.high > 0
+type Invalid = { low: int, high: int } where (r) => r.low + r.high > 0
 `);
   assertEquals(
     checked.declarations.diagnostics.map((diagnostic) => diagnostic.code),

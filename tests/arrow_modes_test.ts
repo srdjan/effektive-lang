@@ -41,10 +41,10 @@ export const outer = (): Int ~> {
 
 Deno.test("arrow modes: a ~> refinement predicate is pure", () => {
   assertEquals(
-    report(`type Pos = int where n ~> n > 0
-type Neg = int where n => n < 0
+    report(`type Pos = int where (n) ~> n > 0
+type Neg = int where (n) => n < 0
 `),
-    ["execution-mode/007 1:24"],
+    ["execution-mode/007 1:26"],
   );
 });
 

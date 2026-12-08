@@ -99,10 +99,10 @@ Under the **Information Axiom**, invalid states belong outside the domain bounda
 
 ```eff
 export type Int = int
-export type Sku = string where s => len(s) > 0
-export type Cents = int where c => c >= 0
-export type Qty = int where q => q > 0
-export type QuoteId = string where id => len(id) > 0
+export type Sku = string where (s) => len(s) > 0
+export type Cents = int where (c) => c >= 0
+export type Qty = int where (q) => q > 0
+export type QuoteId = string where (id) => len(id) > 0
 
 export type LineItem = {
   sku: Sku,
@@ -129,7 +129,7 @@ export const calcSubtotal = (items: LineItem[]): Cents => {
 Notice two safety improvements over raw TypeScript + `as Cents`:
 
 1. **Nominal identity across units.** Because `Cents` and `Qty` are distinct `type` declarations over `int`, `item.price * item.qty` is rejected by the compiler. `Int(item.price) * Int(item.qty)` makes the unit conversion explicit before folding.
-2. **Checked design ranges without casts.** `Cents` carries `where c => c >= 0`, so returning the integer `sum` directly is rejected unless proven non-negative via `if (sum >= 0) { Cents(sum) } else { Cents(0) }`. Meanwhile, `calcSubtotal` performs no effects, so the compiler lowers it as a synchronous TypeScript function with zero `Effect` wrapper.
+2. **Checked design ranges without casts.** `Cents` carries `where (c) => c >= 0`, so returning the integer `sum` directly is rejected unless proven non-negative via `if (sum >= 0) { Cents(sum) } else { Cents(0) }`. Meanwhile, `calcSubtotal` performs no effects, so the compiler lowers it as a synchronous TypeScript function with zero `Effect` wrapper.
 
 ## Step 2: Hexagonal ports and replayability (`ports.eff`)
 
@@ -184,7 +184,7 @@ export const saveWithPool = (total: Cents): QuoteId ~>
 
 export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
   layer(QuoteRepoPort, {
-    save: total ~> saveWithPool(total),
+    save: (total) ~> saveWithPool(total),
   })
 
 export const wireQuoteRepo = (
@@ -217,7 +217,7 @@ const persistenceRetry: RetrySchedule<PersistenceError> =
 export const createQuote = (items: LineItem[]): Quote ~> {
   map(
     items,
-    item ~> InventoryPort.reserve(item.sku, item.qty),
+    (item) ~> InventoryPort.reserve(item.sku, item.qty),
     { concurrency: "unbounded" },
   )
   const total = calcSubtotal(items)
@@ -290,8 +290,8 @@ Restore `quote.eff` before the next check.
 Suppose someone wraps the unannotated `InventoryPort.reserve(item.sku, item.qty)` call inside `retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })`. Running `deno task effektive check "$quote_dir"` rejects the replay:
 
 ```text
-quote.eff:13:13: error requirement-contract/003: `retry` cannot replay InventoryPort.reserve, which is not declared `readonly` or `idempotent`
-quote.eff:13:19: note: requires `InventoryPort.reserve` here
+quote.eff:13:15: error requirement-contract/003: `retry` cannot replay InventoryPort.reserve, which is not declared `readonly` or `idempotent`
+quote.eff:13:21: note: requires `InventoryPort.reserve` here
 4 modules, 1 diagnostic
 ```
 
@@ -315,7 +315,7 @@ Suppose someone removes `idempotent` from `DbPool.acquire()` in `ports.eff`. Eve
 
 ```text
 storage.eff:14:11: error requirement-contract/003: `layer` method QuoteRepoPort.save is declared `idempotent` and cannot call DbPool.acquire, which is not declared `readonly` or `idempotent`
-storage.eff:14:20: note: requires `DbPool.acquire` here
+storage.eff:14:22: note: requires `DbPool.acquire` here
 4 modules, 1 diagnostic
 ```
 

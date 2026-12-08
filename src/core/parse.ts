@@ -1538,7 +1538,15 @@ function createParser(
   function parserParseArrow(): Parser {
     owner = parserBegin();
     if (parserKind() === TokenKind.Ident) {
-      owner = parserBegin(); // A bare parameter has the same structure, without invented tokens.
+      const name = parserText.slice(
+        parserStarts[parserPos],
+        parserEnds[parserPos],
+      );
+      owner = parserReportAtToken(
+        "syntax/017",
+        `put parentheses around the arrow parameter: \`(${name})\``,
+      );
+      owner = parserBegin();
       owner = parserBegin();
       owner = parserParseName("binding");
       owner = parserEnd(SyntaxKind.Param);

@@ -58,7 +58,7 @@ import { Int } from "./ports.eff"
 export const saveWithPool = (n: Int): Int ~> Pool.query(n)
 export const RepoLive: Layer<Repo, never, Pool | Reader> =
   layer(Repo, {
-    save: n ~> saveWithPool(n),
+    save: (n) ~> saveWithPool(n),
     peek: () ~> Reader.read(),
   })
 `,
@@ -91,7 +91,7 @@ export service BothPool {
     "m.eff": `${baseHeader}
 export const BadScope: Layer<IdemTarget> =
   layer(IdemTarget, {
-    save: n ~> {
+    save: (n) ~> {
       forkScoped(log("ping"))
       n
     },
@@ -116,7 +116,7 @@ export const BadScope: Layer<IdemTarget> =
     "m.eff": `${baseHeader}
 export const BadSelf: Layer<IdemTarget> =
   layer(IdemTarget, {
-    save: n ~> IdemTarget.save(n),
+    save: (n) ~> IdemTarget.save(n),
   })
 `,
   });
@@ -138,7 +138,7 @@ export const BadSelf: Layer<IdemTarget> =
     "m.eff": `${baseHeader}
 export const BadIdem: Layer<IdemTarget, never, Unannotated> =
   layer(IdemTarget, {
-    save: n ~> Unannotated.mutate(n),
+    save: (n) ~> Unannotated.mutate(n),
   })
 `,
   });
@@ -212,10 +212,10 @@ export service Metrics {
 export service Repo {
   idempotent save(n: Int): Int fails RepoDown
 }
-export const PoolLive: Layer<Pool> = layer(Pool, { query: n => n + 1 })
+export const PoolLive: Layer<Pool> = layer(Pool, { query: (n) => n + 1 })
 export const RepoFromPool: Layer<Repo, never, Pool | Metrics> =
   layer(Repo, {
-    save: n ~> {
+    save: (n) ~> {
       Metrics.inc()
       try { Pool.query(n) } catch { PoolDown(_e) => fail(RepoDown({ code: 500 })) }
     },
@@ -245,9 +245,9 @@ export service Pool {
 export service Repo {
   idempotent save(n: Int): Int
 }
-export const PoolLive: Layer<Pool> = layer(Pool, { query: n => n })
+export const PoolLive: Layer<Pool> = layer(Pool, { query: (n) => n })
 export const RepoFromPool: Layer<Repo, never, Pool> =
-  layer(Repo, { save: n ~> Pool.query(n) })
+  layer(Repo, { save: (n) ~> Pool.query(n) })
 export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
 `,
   };
@@ -524,11 +524,11 @@ export const okInt: Int = 1
 export const okTag: Tag = "a"
 export const okErr: Boom = Boom({ msg: "ok" })
 export const okSched: RetrySchedule<Boom> = retrySchedule((_e, _n) => None)
-const helperFn: (x: Int) => Int = x => x + 1
+const helperFn: (x: Int) => Int = (x) => x + 1
 export const okFnConst: (x: Int) => Int = helperFn
 export const badEffect: Effect<Int, Boom> = defer(fail(Boom({ msg: "x" })))
-export const badStream: Stream<Int, Boom> = unfold(0, n ~> if (n < 1) { Some([n, n + 1]) } else { fail(Boom({ msg: "s" })) })
-export const badSink: Sink<Int, void, Int> = sinkForEach(_x ~> { log("sink") })
+export const badStream: Stream<Int, Boom> = unfold(0, (n) ~> if (n < 1) { Some([n, n + 1]) } else { fail(Boom({ msg: "s" })) })
+export const badSink: Sink<Int, void, Int> = sinkForEach((_x) ~> { log("sink") })
 export const badPureReturningEffect = (): Effect<Int, Boom> => defer(fail(Boom({ msg: "x" })))
 export const badPureReturningFallibleClosure = (): (() ~> Int fails Boom) ~> () ~> fail(Boom({ msg: "c" }))
 export const pureFnTuple = (x: Int): [Effect<Int, Boom>] => [defer(fail(Boom({ msg: "t" })))]
@@ -591,7 +591,7 @@ export service B {
 imports A from "./ports.eff"
 imports B from "./ports.eff"
 export const leaked: Layer<B, never, A> =
-  layer(B, { put: x ~> A.get() + x })
+  layer(B, { put: (x) ~> A.get() + x })
 `,
   });
   assert(
@@ -941,7 +941,7 @@ export service Files { read(borrow h: Handle): Txt }
 `,
     "m.eff": `
 import { Files } from "host:files"
-export const bad: Layer<Files> = layer(Files, { read: _h => "ok" })
+export const bad: Layer<Files> = layer(Files, { read: (_h) => "ok" })
 `,
   });
   assert(
@@ -975,9 +975,9 @@ export type Bool = boolean
 export error E = {}
 export service S { readonly read(): Int fails E; unsafe(e: E): Bool }
 export const w = (): Int fails E with S.read | S.unsafe ~>
-  retry(S.read(), { while: e ~> S.unsafe(e) })
+  retry(S.read(), { while: (e) ~> S.unsafe(e) })
 export const u = (): Int fails E with S.read | Scope ~>
-  retry(S.read(), { until: _e ~> { forkScoped(1); true } })
+  retry(S.read(), { until: (_e) ~> { forkScoped(1); true } })
 `,
   });
   const retryCodes = retryPredicates.diagnostics.filter((d) =>
@@ -989,7 +989,7 @@ export const u = (): Int fails E with S.read | Scope ~>
   const proofsPreserved = validateOk({
     "effektive.json": "{}\n",
     "m.eff": `
-export type AnyInt = int where n => n >= n
+export type AnyInt = int where (n) => n >= n
 export const f = (): AnyInt ~> uninterruptible(1)
 `,
   });

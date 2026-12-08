@@ -94,15 +94,15 @@ Add a function that returns the titles of the books with copies:
 ```eff
 export const inStock = (books: Book[]): Title[] =>
   books
-    |> filter(book => book.copies > 0)
-    |> map(book => book.title)
+    |> filter((book) => book.copies > 0)
+    |> map((book) => book.title)
 ```
 
 The arrow `=>` marks a pure function. The body of `inStock` runs no effect, so its arrow is `=>`. The compiler infers the mode of each body and checks the arrow that you write.
 
 The `|>` operator gives the value on its left to the stage on its right. `filter`, `map`, and `fold` accept a pure callback or an effectful callback. An effectful callback uses the arrow `~>`. It runs once for each element, in order. The first typed failure stops the call, and the enclosing function takes the failures and services of the callback.
 
-The callback `book => book.copies > 0` has one parameter without parentheses. This form is correct for one parameter without a type annotation. The compiler gets the type of `book` from `filter`. A parameter with an annotation, or two or more parameters, needs parentheses, as in `(sum, amount) => sum + amount`.
+The callback `(book) => book.copies > 0` has one parameter. The compiler gets the type of `book` from `filter`.
 
 An exported function must write its result type. It can omit a parameter type. The compiler then infers the input requirements from the body and checks the input when the function runs. That check adds `SchemaError` to the inferred failures. This tutorial writes each parameter type. [Inferred input contracts](inferred-input-contracts.md) gives the rule.
 

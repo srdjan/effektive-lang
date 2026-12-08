@@ -8,8 +8,8 @@ import { validateModule } from "../src/core/validate/index.ts";
 import { loweredModule } from "./helpers.ts";
 
 const SOURCE = `
-type Positive = int where n => n > 0
-type Name = string where s => len(s) > 0
+type Positive = int where (n) => n > 0
+type Name = string where (s) => len(s) > 0
 const value = (): Positive => Positive(1)
 `;
 

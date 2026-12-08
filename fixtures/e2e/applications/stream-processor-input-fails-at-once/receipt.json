@@ -7,7 +7,7 @@
     "driver.ts": "sha256:588c76a902f4adaf9e525c7852602afcdb35e84115aa083655b17fe9189681b7",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "main.ts": "sha256:d7868279400c99c1aa4cdfc9c2150a31a0d0ffa43531b8abdb8709e68fca0574",
-    "processor.eff": "sha256:c9194189f5dce5733764cd88463429ddbd85eed890f7916eb9e99ba4962b8397",
+    "processor.eff": "sha256:8124172ed36e9318d424296c34ef1e7467d4b132662594fa03e85943d62883aa",
     "runtime_test.ts": "sha256:49cc7a3ea361caf21582c5c90242e0a7a30fc0bc1757fe7a094ff832cfe16beb",
     "twin_main.ts": "sha256:286c93946c89953959d316789f7fbc1499880b8ce0c3a6c9b2f218ae8eea3ab5",
     "twins.ts": "sha256:f248b99f1817496a1b82bb3320960d53d577e56770faeb42e01a0857d315e466"
@@ -25,7 +25,7 @@
         "contracts.ts": "sha256:21b01939a6e9b7a930e664fc8ac3be69cbed8e8f80932a4e31544f1b95429b32",
         "contracts.ts.map": "sha256:6acbeff5daea56c664d8a5988b30904372b8e39b8b78fbca825982a2f3064dfa",
         "processor.ts": "sha256:f405d3b1b21f4f9036daf7c818e9b00449df4bd2a9981be032530dd0c2423e9a",
-        "processor.ts.map": "sha256:efc4a8100bacada5e3503b2a9f7807560b05af2b189d476147fe172b0dafc981"
+        "processor.ts.map": "sha256:bef78a81dcb99ba9d3daba19547c72fa024b8fb36e5d1e0508ce0ee00279f7c9"
       },
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",

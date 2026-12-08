@@ -128,7 +128,7 @@ type Cents = int
 type Num = number
 type Text = string
 type Bool = boolean
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 `;
 
 const OPERATOR_CASES_PER_SEED = 40;
@@ -663,7 +663,7 @@ type Cents = int
 type Num = number
 type Text = string
 type Bool = boolean
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 `;
 

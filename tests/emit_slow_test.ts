@@ -153,32 +153,32 @@ Deno.test("refined types, checked entries, and sensitive-field helpers are a fix
     Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
     Deno.writeTextFileSync(
       `${dir}/refined.eff`,
-      `export type Pos = int where n => n > 0
-export type Sym = int where n => n >= -5 && n <= 5
-export type Outer = int where n => n <= 0 || n >= 10
-export type Pair = string where s => len(s) === 2
-export type Tiny = { n: int } where t => t.n > 0
-export type Medium = { a: int, b: int } where m => m.a > 0 && m.b > 0
-export type Window = { name: string, low: int, high: int } where w =>
+      `export type Pos = int where (n) => n > 0
+export type Sym = int where (n) => n >= -5 && n <= 5
+export type Outer = int where (n) => n <= 0 || n >= 10
+export type Pair = string where (s) => len(s) === 2
+export type Tiny = { n: int } where (t) => t.n > 0
+export type Medium = { a: int, b: int } where (m) => m.a > 0 && m.b > 0
+export type Window = { name: string, low: int, high: int } where (w) =>
   len(w.name) > 0 && w.high - w.low >= 1
 export type Wide = {
   veryLongFieldNameOne: int,
   veryLongFieldNameTwo: int,
   alpha: int,
   beta: int,
-} where w =>
+} where (w) =>
   w.veryLongFieldNameOne - w.veryLongFieldNameTwo <= 1000000 &&
     w.alpha > 0 && w.beta > 0
 export type Domain = Tiny | Medium | Window | Wide
-export type LongRefinedTypeNameForTestingWrappingBehaviorInDeclarations = int where n => n > 0
-export type LongStringTypeNameForTestingExactWidthBoundaryHere12 = string where s => len(s) > 0
+export type LongRefinedTypeNameForTestingWrappingBehaviorInDeclarations = int where (n) => n > 0
+export type LongStringTypeNameForTestingExactWidthBoundaryHere12 = string where (s) => len(s) > 0
 `,
     );
     Deno.writeTextFileSync(
       `${dir}/checked.eff`,
       `type Text = string
 type Count = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 type HasToString = { toString?: Text }
 service Audit { note(n: Count): Count }
 const consume = (value: Count): Count => value

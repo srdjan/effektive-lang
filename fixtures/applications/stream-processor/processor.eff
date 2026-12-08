@@ -11,10 +11,10 @@ const convert = (item: Item) ~>
   }
 
 const process = (input: Int, output: Int) ~> {
-  const incoming = bufferStream(unfold(0, index ~> Input.next(input, index)), { capacity: 2 })
-  const converted = map(incoming, item ~> convert(item), { concurrency: 2 })
+  const incoming = bufferStream(unfold(0, (index) ~> Input.next(input, index)), { capacity: 2 })
+  const converted = map(incoming, (item) ~> convert(item), { concurrency: 2 })
   const batches = transduceStream(converted, takeSink(2))
-  runStream(batches, sinkForEach(batch ~>
+  runStream(batches, sinkForEach((batch) ~>
     if (len(batch) > 0) { Output.write(output, batch) }))
 }
 

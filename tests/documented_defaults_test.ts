@@ -50,7 +50,7 @@ Deno.test("DD1: optional else works for void and never guards, narrows refinemen
     "m.eff": `
 export type Int = int
 export type Bool = boolean
-export type Pos = int where n => n > 0
+export type Pos = int where (n) => n > 0
 export error Bad = {}
 export service Note {
   logIt(): void
@@ -74,7 +74,7 @@ export const voidReturnFromGuard = (x: Int): void fails Bad ~>
     "effektive.json": "{}\n",
     "m.eff": `
 export type Int = int
-export type Pos = int where n => n > 0
+export type Pos = int where (n) => n > 0
 export error Bad = {}
 export const bad = (x: Int): Pos fails Bad ~> {
   if (x < 0) { fail(Bad({})) }
@@ -119,7 +119,7 @@ export const bad = (flag: Bool): Int fails Bad ~> if (flag) { fail(Bad({})) }
   const assignNeverIfToPos = check({
     "effektive.json": "{}\n",
     "m.eff": `
-export type Pos = int where n => n > 0
+export type Pos = int where (n) => n > 0
 export type Bool = boolean
 export error Bad = {}
 export const bad = (flag: Bool): Pos fails Bad ~> if (flag) { fail(Bad({})) }
@@ -137,7 +137,7 @@ Deno.test("DD2: 1-arg schemaDecode and schemaEncode use identity schema and enfo
     "effektive.json": "{}\n",
     "domain.eff": `
 export type Int = int
-export type Pos = int where n => n > 0
+export type Pos = int where (n) => n > 0
 export type Text = string
 export type User = { name: Text, age: Pos }
 export sealed type Secret = { token: Text }
@@ -341,7 +341,7 @@ const sched: RetrySchedule<Boom> = retrySchedule((_e: Boom, attempt: Int): Optio
 
 export const storeDirect: Layer<Store> = layer(Store, {
   read: () => 10,
-  write: n => n + 1,
+  write: (n) => n + 1,
 })
 
 export const storeBlock: Layer<Store, never, Audit.record> = layer(Store, {
@@ -349,7 +349,7 @@ export const storeBlock: Layer<Store, never, Audit.record> = layer(Store, {
   Audit.record(base)
   {
     read: () => base,
-    write: n => n + base,
+    write: (n) => n + base,
   }
 })
 

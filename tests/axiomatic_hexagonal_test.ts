@@ -115,8 +115,8 @@ Deno.test("Step 5 reproduces check --matrix and Experiments A, B, C, and D", asy
   assert(TUTORIAL.includes(`\`\`\`text\n${outputA}\`\`\``), outputA);
 
   const brokenB = quote.replace(
-    "item ~> InventoryPort.reserve(item.sku, item.qty)",
-    "item => retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })",
+    "(item) ~> InventoryPort.reserve(item.sku, item.qty)",
+    "(item) => retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })",
   );
   assert(brokenB !== quote);
   const ioB = memoryIo(under("/quote-app", {

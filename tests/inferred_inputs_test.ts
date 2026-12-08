@@ -489,7 +489,7 @@ const make = (input): User => User(input)
 
 Deno.test("infers a refined input from a call and from a pipe into the refined type", () => {
   const project = checkText(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const called = (input): Positive => Positive(input)
 const piped = (input): Positive => input |> Positive
 `);
@@ -699,7 +699,7 @@ const boxed = (value): Box => ({ value })
 
 Deno.test("checked callees keep forwarding inputs raw and preserve known refinement obligations", () => {
   const project = checkText(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 type Int = int
 const consume = (value: Positive): Positive => value
 export const entry = (input): Positive fails SchemaError ~> consume(input.amount)
@@ -944,7 +944,7 @@ type Text = string
 type Ints = Int[]
 type User = { a: Int, b: Text }
 type OptUser = { a: Int, nick?: Text }
-type Range = { lo: Int, hi: Int } where r => r.lo <= r.hi
+type Range = { lo: Int, hi: Int } where (r) => r.lo <= r.hi
 export const spreadList = (xs): Int[] ~> [...xs, 1]
 export const spreadListMulti = (xs, y, ys): Int[] ~> [...xs, y, ...ys]
 export const spreadNamedList = (xs): Ints ~> [...xs, 1]
@@ -996,7 +996,7 @@ const spreadOverrideEvidence = (x): Int => {
   assertEquals(parameterTypes(project, "m", "spreadOverrideEvidence"), ["Int"]);
 
   const refinedList = checkText(`
-type NonEmpty = int[] where a => len(a) > 0
+type NonEmpty = int[] where (a) => len(a) > 0
 const spreadRefinedList = (xs): NonEmpty => [...xs, 1]
 `);
   assertEquals(parameterTypes(refinedList, "m", "spreadRefinedList"), [
@@ -1110,7 +1110,7 @@ const badLeft = (o, d: Int): Int => o ?? d
 Deno.test("sound unit and refined arithmetic context propagation", () => {
   const project = assertCleanAndValid(`
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 service Clock { now(): Instant }
 const useDur = (value: Duration): Duration => value
 const toDur = (value: Int): Duration => 5s
@@ -1220,7 +1220,7 @@ export const refinedSub = (a, b): Pos ~> if (a > b) { a - b } else { Pos(1) }
   assertEquals(parameterTypes(project, "m", "refinedSub"), ["int", "int"]);
 
   const unprovedNeg = checkText(`
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 const badNeg = (x): Pos => -x
 const badMul = (a, b): Duration => a * b
 const badDurNeg = (d): Duration => -d
@@ -1240,7 +1240,7 @@ Deno.test("compatible subtype demands pick the most specific type without droppi
 type Int = int
 type UserId = string
 type MaybeUserId = UserId | null
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 type NumBox = { a: number }
 type StrBox = { s: string }
 const usePos = (value: Pos): Pos => value
@@ -1323,7 +1323,7 @@ type Email = string
 type Text = string
 type Int = int
 type Count = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 const useUserId = (value: UserId): UserId => value
 const useEmail = (value: Email): Email => value
 const useText = (value: Text): Text => value
@@ -1361,7 +1361,7 @@ type Int = int
 type Num = number
 type Text = string
 type Flag = boolean
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 type MaybeInt = Int | null
 error Boom = { code: Int }
 service Db {
@@ -1474,7 +1474,7 @@ const listUnannotated = (x) => {
     "dep.eff": "export sealed type SecretList = int[]\n",
     "main.eff": `import { SecretList } from "./dep.eff"
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error Boom = { code: Int }
 const ambInstantAdd = (a, b): Instant => a + b
 const ambInstantSub = (t: Instant, x) => t - x

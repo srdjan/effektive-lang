@@ -9,7 +9,7 @@ Deno.test("inferred entries enforce integer and record refinements without trans
         memoryHost({
           "effektive.json": "{}",
           "case.eff":
-            `type Positive = int where n => n > 0\nconst value: Positive = ${
+            `type Positive = int where (n) => n > 0\nconst value: Positive = ${
               n < 0 ? `0 - ${-n}` : n
             }`,
         }),
@@ -28,10 +28,10 @@ Deno.test("inferred entries enforce integer and record refinements without trans
   const output = await compileStrictTarget(
     {
       "main.eff": `
-export type Positive = int where n => n > 0
-export type Pair = string where s => len(s) === 2
-export type Window = { name: string, low: int, high: int } where w => len(w.name) > 0 && w.high - w.low >= 1
-export type Row = { value: int } where row => row.value > 0
+export type Positive = int where (n) => n > 0
+export type Pair = string where (s) => len(s) === 2
+export type Window = { name: string, low: int, high: int } where (w) => len(w.name) > 0 && w.high - w.low >= 1
+export type Row = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = Row | Stop
 const amount = (n: Positive): Positive => n

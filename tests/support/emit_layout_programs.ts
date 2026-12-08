@@ -168,9 +168,9 @@ const FORMS: Readonly<Record<string, Form>> = {
       name(r, "high", range),
       name(r, "Window", range),
     ];
-    return `${HEAD}export type ${w} = { ${a}: int, ${b}: int } where w => w.${a} > 0 && w.${b} - w.${a} >= 1\nexport type Pos${
+    return `${HEAD}export type ${w} = { ${a}: int, ${b}: int } where (w) => w.${a} > 0 && w.${b} - w.${a} >= 1\nexport type Pos${
       name(r, "N", range)
-    } = int where n => n > 0\n`;
+    } = int where (n) => n > 0\n`;
   },
   schemaFields: (r, range) => {
     const [o, t, u] = [

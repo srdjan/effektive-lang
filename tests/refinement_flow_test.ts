@@ -49,7 +49,7 @@ Deno.test("successful branch joins and later match arms retain established facts
       "effektive.json": "{}",
       "m.eff": `
 type Int = int
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 type Flag = boolean
 error Invalid = {}
 const guarded = (n: Int): Positive fails Invalid ~> {
@@ -133,7 +133,7 @@ Deno.test("a not predicate of a refinement substitutes its operand", () => {
 
 Deno.test("a not-equal condition proves a refinement that excludes the value", () => {
   const project = checkModule(`type Int = int
-type NonZero = int where n => n !== 0
+type NonZero = int where (n) => n !== 0
 const guarded = (n: Int): NonZero => if (n !== 0) { NonZero(n) } else { NonZero(1) }
 `);
   assertEquals(project.diagnostics, []);
@@ -141,7 +141,7 @@ const guarded = (n: Int): NonZero => if (n !== 0) { NonZero(n) } else { NonZero(
 
 Deno.test("B1: refined if and match block arms ending in const or empty report type-mismatch/003", () => {
   const head = `type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 `;
   const ifConst = diagnosticsOf(
     `${head}export const f = (): Pos => if (true) { const a: Int = 1 } else { Pos(2) }\n`,
@@ -170,7 +170,7 @@ type Pos = int where n => n > 0
 Deno.test("B1: valid and unproved refined block arms do not double-report", () => {
   const head = `type Int = int
 type Bool = boolean
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 `;
   loweredModule(
     `${head}export const f = (b: Bool): Pos => if (b) { const a = 1\n Pos(a) } else { Pos(2) }\n`,
@@ -184,7 +184,7 @@ type Pos = int where n => n > 0
 
 Deno.test("B18: tryExpr catch bindings register in RefinementChecker and pass validation", () => {
   const source = `type Text = string
-type EqLen = { a: Text, b: Text } where r => len(r.a) === len(r.b)
+type EqLen = { a: Text, b: Text } where (r) => len(r.a) === len(r.b)
 error MyErr = { msg: Text }
 const risky = (): EqLen fails MyErr ~> fail(MyErr({ msg: "hi" }))
 export const recover = (): EqLen ~>
@@ -197,7 +197,7 @@ export const recover = (): EqLen ~>
   loweredModule(source);
 
   const defectAndError = `type Text = string
-type EqLen = { a: Text, b: Text } where r => len(r.a) === len(r.b)
+type EqLen = { a: Text, b: Text } where (r) => len(r.a) === len(r.b)
 error MyErr = { msg: Text }
 const risky = (): EqLen fails MyErr ~> fail(MyErr({ msg: "hi" }))
 export const recover = (): EqLen ~>
@@ -254,7 +254,7 @@ function refinementValidateMessages(ir: ModuleIR, source: string): string[] {
 Deno.test("PRU3-1 checker: try body refinements do not leak into catch handlers", () => {
   const diags = diagnosticsOf(`
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 export const bad = (n: Int): Pos ~> try {
   if (n > 0) {} else { fail(E({})) }
@@ -269,7 +269,7 @@ export const bad = (n: Int): Pos ~> try {
 Deno.test("PRU3-1 checker: sibling catch handler refinements do not leak into later handlers or Defect", () => {
   const diags = diagnosticsOf(`
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 error F = {}
 error G = {}
@@ -295,7 +295,7 @@ export const badSibling = (n: Int): Pos fails G ~> try {
 Deno.test("PRU3-1 checker: try body refinements do not leak into finally or past try", () => {
   const finallyLeak = diagnosticsOf(`
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 export const badFinally = (n: Int): Pos fails E ~> try {
   if (n > 0) {} else { fail(E({})) }
@@ -308,7 +308,7 @@ export const badFinally = (n: Int): Pos fails E ~> try {
 
   const postTryLeak = diagnosticsOf(`
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 export const badAfter = (n: Int): Pos ~> {
   const _ignored = try {
@@ -326,8 +326,8 @@ export const badAfter = (n: Int): Pos ~> {
 Deno.test("PRU3-1 checker & validator: non-block catch handler proves refined expected type from binding", () => {
   checkAndValidateRefinement(`
 type Int = int
-type Pos = int where n => n > 0
-type Box = { a: int } where b => b.a > 0
+type Pos = int where (n) => n > 0
+type Box = { a: int } where (b) => b.a > 0
 error E = { r: Box }
 export const f = (n: Int): Pos ~> try {
   if (n > 0) { Pos(n) } else { fail(E({ r: { a: 1 } })) }
@@ -340,7 +340,7 @@ export const f = (n: Int): Pos ~> try {
 Deno.test("PRU3-1 validator: rejects forged proofs leaking try body, sibling handler, and ensure body facts", () => {
   const catchSource = `
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 export const f = (n: Int): Pos ~> try {
   if (n > 0) {} else { fail(E({})) }
@@ -366,7 +366,7 @@ export const f = (n: Int): Pos ~> try {
 
   const siblingSource = `
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 error F = {}
 error G = {}
@@ -406,7 +406,7 @@ export const f = (n: Int): Pos fails G ~> try {
 
   const ensureSource = `
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 export const f = (n: Int): Pos fails E ~> try {
   if (n > 0) {} else { fail(E({})) }
@@ -437,8 +437,8 @@ export const f = (n: Int): Pos fails E ~> try {
 });
 
 Deno.test("B17: shorthand record fields prove field refinements and pass validation", () => {
-  checkAndValidateRefinement(`type Pos = int where n => n > 0
-type NonEmpty = string where s => len(s) > 0
+  checkAndValidateRefinement(`type Pos = int where (n) => n > 0
+type NonEmpty = string where (s) => len(s) > 0
 type Box = { x: Pos }
 type LabelBox = { s: NonEmpty }
 
@@ -456,7 +456,7 @@ export const updateBox = (b: Box): Box => {
 }
 `);
 
-  const bad = diagnosticsOf(`type Pos = int where n => n > 0
+  const bad = diagnosticsOf(`type Pos = int where (n) => n > 0
 type Box = { x: Pos }
 export const bad = (): Box => {
   const x = 0
@@ -471,9 +471,9 @@ export const bad = (): Box => {
 
 Deno.test("V1: non-decimal integer literals in refinement conditions agree in checker and validator", () => {
   checkAndValidateRefinement(`type Int = int
-type Pos = int where n => n > 0
-type Small = int where n => n < 10
-type Hundred = int where n => n < 100
+type Pos = int where (n) => n > 0
+type Small = int where (n) => n < 10
+type Hundred = int where (n) => n < 100
 
 export const decFloat = (n: Int): Pos =>
   if (n < 10.0) { if (n > 0) { Pos(n) } else { Pos(1) } } else { Pos(1) }
@@ -493,7 +493,7 @@ export const nonIntFloat = (n: Int): Pos =>
 
   // Non-integer float 10.5 cannot establish Small (n < 10).
   const bad = diagnosticsOf(`type Int = int
-type Small = int where n => n < 10
+type Small = int where (n) => n < 10
 export const f = (n: Int): Small => if (n < 10.5) { Small(n) } else { Small(1) }
 `);
   assert(
@@ -504,7 +504,7 @@ export const f = (n: Int): Small => if (n < 10.5) { Small(n) } else { Small(1) }
 
 Deno.test("V1 validator: forged number-typed literal cannot establish an integer proof fact", () => {
   const source = `type Int = int
-type Small = int where n => n < 10
+type Small = int where (n) => n < 10
 export const f = (n: Int): Small => if (n < 10) { Small(n) } else { Small(1) }
 `;
   const forged = cloneRefinementIr(loweredModule(source));
@@ -524,7 +524,7 @@ export const f = (n: Int): Small => if (n < 10) { Small(n) } else { Small(1) }
 
 Deno.test("V2: error fields work in integerPath, typeAssumptionsAt, and aliasing in both checker and validator", () => {
   checkAndValidateRefinement(`type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error PlainErr = { n: Int }
 error PosErr = { n: Pos }
 
@@ -563,9 +563,9 @@ export const aliasErrField = (n: Int): Pos ~>
 Deno.test("V3: tagged record aliasing and nominal constructors agree in checker and validator", () => {
   checkAndValidateRefinement(`type Int = int
 type Num = number
-type Pos = int where n => n > 0
-type Gt5 = int where n => n > 5
-type Row = { value: int } where row => row.value > 0
+type Pos = int where (n) => n > 0
+type Gt5 = int where (n) => n > 5
+type Row = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = Row | Stop
 
@@ -605,7 +605,7 @@ export const closedUnitAndNum = (b: RawBox): Pos => {
 
 Deno.test("V4: setRef, schemaEncode, and schemaMake accept refined proofs in validator", () => {
   checkAndValidateRefinement(`type RawBox = { n: int }
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 
 const posSchema: Schema<Pos> = schema()
 
@@ -628,8 +628,8 @@ Deno.test("V5: optionFallback attaches taken-arm refinement proofs to taken body
 type MaybeInt = int | null
 type OptStr = Option<string>
 type MaybeStr = string | null
-type AnyInt = int where n => 0 <= 1
-type ValidLen = string where s => len(s) >= 0
+type AnyInt = int where (n) => 0 <= 1
+type ValidLen = string where (s) => len(s) >= 0
 
 service Source {
   readOpt(): OptInt
@@ -643,7 +643,7 @@ export const effOptAny = (): AnyInt with Source.readOpt ~> Source.readOpt() ?? 1
 `);
 
   const bad = diagnosticsOf(`type OptInt = Option<int>
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 export const bad = (x: OptInt): Pos => x ?? 1
 `);
   assert(
@@ -655,7 +655,7 @@ export const bad = (x: OptInt): Pos => x ?? 1
 Deno.test("V6: clearDerivedFacts in blocks matches between checker and validator", () => {
   checkAndValidateRefinement(`type Int = int
 type Flag = boolean
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 type Rec = { a: Int }
 error Stop = {}
 

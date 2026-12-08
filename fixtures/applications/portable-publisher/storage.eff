@@ -122,7 +122,7 @@ export const articleStoreLive: Layer<ArticleStore, PlatformUnavailable, Platform
   const serializer = ArticleJson.acquire()
   const lexical = TextRules.acquire()
   {
-    load: id ~> load(store, serializer, lexical, id),
+    load: (id) ~> load(store, serializer, lexical, id),
     publish: (plan, token) ~> write(store, serializer, plan, token)
   }
 })

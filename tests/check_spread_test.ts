@@ -9,7 +9,7 @@ type Ints = Int[]
 type Text = string
 type Texts = Text[]
 type Pair = [Int, Int]
-type NonEmpty = int[] where a => len(a) > 0
+type NonEmpty = int[] where (a) => len(a) > 0
 `;
 
 function body(params: string, expression: string, result: string): string[] {

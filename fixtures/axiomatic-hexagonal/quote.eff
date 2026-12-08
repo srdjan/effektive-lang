@@ -10,7 +10,7 @@ const persistenceRetry: RetrySchedule<PersistenceError> =
 export const createQuote = (items: LineItem[]): Quote ~> {
   map(
     items,
-    item ~> InventoryPort.reserve(item.sku, item.qty),
+    (item) ~> InventoryPort.reserve(item.sku, item.qty),
     { concurrency: "unbounded" },
   )
   const total = calcSubtotal(items)

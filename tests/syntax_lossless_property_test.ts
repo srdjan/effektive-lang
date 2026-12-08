@@ -294,7 +294,7 @@ Deno.test("lex tiles each prefix of a program, also one that ends inside a comme
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(places, { comment: 22, string: 286, elsewhere: 332 });
+  assertEquals(places, { comment: 22, string: 285, elsewhere: 333 });
 });
 
 Deno.test("the printed tree of each transformed or cut program equals the input", () => {
@@ -310,7 +310,7 @@ Deno.test("the printed tree of each transformed or cut program equals the input"
       else counts.clean++;
     }
   }
-  assertEquals(counts, { clean: 713, broken: 407 });
+  assertEquals(counts, { clean: 715, broken: 405 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -326,7 +326,7 @@ Deno.test("each node span equals the span of its content children, and an empty 
       }
     }
   }
-  assertEquals(stats, { withContent: 75544, empty: 105, newlineOutside: 813 });
+  assertEquals(stats, { withContent: 75754, empty: 109, newlineOutside: 804 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -360,7 +360,7 @@ Deno.test("two parses of one program give the same tree and diagnostics, with a 
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { clean: 357, broken: 123 });
+  assertEquals(counts, { clean: 358, broken: 122 });
 });
 
 /** The lexer outcome for the generated literals of one seed. */

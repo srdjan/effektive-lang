@@ -18,7 +18,7 @@ function parameterType(project: CheckedProject, name: string): string {
 
 Deno.test("Some proves a contextual refined element", () => {
   const valid = check(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 type Text = string
 const direct = (): Option<Positive> => Some(1)
 const union = (): Option<Positive> | Text => Some(1)
@@ -26,7 +26,7 @@ const union = (): Option<Positive> | Text => Some(1)
   assertValidProject(valid);
 
   const invalid = check(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bad = (): Option<Positive> => Some(0)
 `);
   assertEquals(invalid.diagnostics.map((diagnostic) => diagnostic.code), [
@@ -36,7 +36,7 @@ const bad = (): Option<Positive> => Some(0)
 
 Deno.test("Some context infers local and checked entry inputs", () => {
   const project = check(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const local = (input): Option<Positive> => Some(input)
 const piped = (input): Option<Positive> => input |> Some
 export const entry = (input): Option<Positive> fails SchemaError ~> Some(input)
@@ -49,9 +49,9 @@ export const entry = (input): Option<Positive> fails SchemaError ~> Some(input)
 
 Deno.test("a refined constructor infers its direct input contract", () => {
   const project = check(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 type Int = int
-type Window = { low: Int, high: Int } where w => w.high - w.low >= 1
+type Window = { low: Int, high: Int } where (w) => w.high - w.low >= 1
 type Created = { value: Int }
 type Deleted = { value: Int }
 type Event = Created | Deleted
@@ -67,7 +67,7 @@ export const entry = (input): Positive fails SchemaError ~> Positive(input)
 
 Deno.test("checked entries accept raw Some payloads and reject known invalid values", () => {
   const source = `
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const take = (value: Option<Positive>): Option<Positive> => value
 export const entry = (input): Option<Positive> fails SchemaError ~> take(input)
 const direct = (raw: unknown): Option<Positive> fails SchemaError ~> entry(Some(raw))

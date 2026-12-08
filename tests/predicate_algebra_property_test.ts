@@ -455,7 +455,7 @@ const POISONED: readonly (readonly [string, string])[] = [
 ];
 
 function compileClause(body: string) {
-  const text = `type T = { x: int, y: int, z: int } where n => ${body}\n`;
+  const text = `type T = { x: int, y: int, z: int } where (n) => ${body}\n`;
   const { tree, diagnostics } = parse("m.eff", text, undefined);
   assertEquals(diagnostics, [], `parse of ${text}`);
   const clause = kidsOfKind(

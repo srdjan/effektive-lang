@@ -242,7 +242,7 @@ Deno.test("from is a keyword before a module path and a name elsewhere", () => {
 });
 
 Deno.test("where highlights only before a refinement lambda suffix", () => {
-  assertEquals(slices("type Pos = int where n => n > 0"), [
+  assertEquals(slices("type Pos = int where (n) => n > 0"), [
     ["type", "keyword"],
     ["Pos", "type"],
     ["=", "operator"],
@@ -262,11 +262,11 @@ Deno.test("where highlights only before a refinement lambda suffix", () => {
     [">", "operator"],
     ["0", "number"],
   ]);
-  assertEquals(slices("type Pos = int where $x => $x > 0")[4], [
+  assertEquals(slices("type Pos = int where ($x) => $x > 0")[4], [
     "where",
     "keyword",
   ]);
-  assertEquals(slices("type Pos = int where A1 => A1 > 0")[4], [
+  assertEquals(slices("type Pos = int where (A1) => A1 > 0")[4], [
     "where",
     "keyword",
   ]);

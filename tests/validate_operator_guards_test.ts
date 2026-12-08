@@ -22,7 +22,7 @@ const SOURCE = `type Int = int
 type Num = number
 type Text = string
 type Flag = boolean
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const take = (p: Positive): Flag => true
 export const either = (p: Positive): Flag => (p <= 1) || take(Positive(p - 1))
 export const both = (a: Flag, b: Flag): Flag => a && b

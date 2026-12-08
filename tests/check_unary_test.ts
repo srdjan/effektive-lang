@@ -16,9 +16,9 @@ type Num = number
 type Text = string
 type Flag = boolean
 type Cents = int
-type Pos = int where n => n > 0
-type Sym = int where n => n >= -5 && n <= 5
-type Temp = int where n => n >= -90
+type Pos = int where (n) => n > 0
+type Sym = int where (n) => n >= -5 && n <= 5
+type Temp = int where (n) => n >= -90
 `;
 
 function body(params: string, expression: string, result: string): string[] {

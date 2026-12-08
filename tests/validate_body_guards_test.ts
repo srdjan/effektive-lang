@@ -35,7 +35,7 @@ export const bump = (b: Box): Box => ({ ...b, n: 2 })
 
 Deno.test("a pure value adopts a refined type from the branch fact", () => {
   assertEquals(
-    accepted(`type Positive = int where n => n > 0
+    accepted(`type Positive = int where (n) => n > 0
 type Pair = { n: int }
 const f = (p: Pair): Positive => if (p.n > 1) { p.n - 1 } else { 1 }
 `),
@@ -45,7 +45,7 @@ const f = (p: Pair): Positive => if (p.n > 1) { p.n - 1 } else { 1 }
 
 Deno.test("an effectful match step keeps the branch facts", () => {
   assertEquals(
-    accepted(`type Positive = int where n => n > 0
+    accepted(`type Positive = int where (n) => n > 0
 type Pair = { n: int }
 type Int = int
 service Log { write(n: Int): Int }

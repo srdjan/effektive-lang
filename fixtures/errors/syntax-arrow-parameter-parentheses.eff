@@ -1,0 +1,3 @@
+type Int = int
+// error: syntax/017
+const broken: (n: Int) => Int = n => n

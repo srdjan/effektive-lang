@@ -45,6 +45,39 @@ Deno.test("cli check compares each arrow with the inferred mode", async () => {
   assertReceipt(receipt);
 });
 
+Deno.test("cli check requires parentheses on arrow parameters", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "parenthesized-arrow-parameters" },
+    async (project) => {
+      const legacy = await project.cli(["check", "legacy"]);
+      assertEquals(legacy.exit, 1);
+      assertEquals(
+        legacy.stdout,
+        "main.eff:2:24: error syntax/017: put parentheses around the arrow parameter: `(n)`\n" +
+          "main.eff:3:50: error syntax/017: put parentheses around the arrow parameter: `(n)`\n" +
+          "main.eff:8:11: error syntax/017: put parentheses around the arrow parameter: `(n)`\n",
+      );
+      const fixed = await project.cli(["check", "legacy", "--fix"]);
+      assertEquals(fixed.exit, 0, fixed.stdout + fixed.stderr);
+      assertEquals(
+        Deno.readTextFileSync(`${project.root}/legacy/main.eff`),
+        Deno.readTextFileSync(`${project.root}/canonical/main.eff`),
+      );
+      assertEquals(
+        fixed.stderr,
+        "1 module, 0 diagnostics, fixed 3 locations in 1 file\n",
+      );
+      const canonical = await project.cli(["build", "canonical", "--tsc"]);
+      assertEquals(canonical.exit, 0);
+      assertEquals(
+        canonical.stderr,
+        "1 module, 0 diagnostics, wrote 2 files\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check rejects an effectful callback for a parameter of a => function type", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "pure-callback-rejects-effect" },
@@ -215,7 +248,7 @@ Deno.test("cli check reports exact contract origins without blaming uninvoked cl
           "m.eff:23:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
           "m.eff:23:11: note: requires `S.op` here\n" +
           "m.eff:26:28: error requirement-contract/003: `retry` cannot replay S.unsafe, which is not declared `readonly` or `idempotent`\n" +
-          "m.eff:26:33: note: requires `S.unsafe` here\n",
+          "m.eff:26:35: note: requires `S.unsafe` here\n",
       );
     },
   );

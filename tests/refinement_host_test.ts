@@ -25,7 +25,7 @@ function checkInterface(
 
 Deno.test("host interfaces reject declared and imported refined contracts", () => {
   const direct = checkInterface(`
-export type Positive = int where n => n > 0
+export type Positive = int where (n) => n > 0
 export service Numbers { bad(): Positive }
 `);
   assert(direct.some((diagnostic) => diagnostic.code === "declaration/018"));
@@ -36,7 +36,7 @@ export type Hidden = Positive[]
 export error Bad = { values: Hidden }
 export service Numbers { bad(): Effect<Option<Positive>> fails Bad }
 `,
-    { "domain.eff": "export type Positive = int where n => n > 0" },
+    { "domain.eff": "export type Positive = int where (n) => n > 0" },
   );
   assert(imported.some((diagnostic) => diagnostic.code === "declaration/018"));
   const provider = checkInterface(
@@ -47,7 +47,7 @@ export provider DomainLive provides Domain
 `,
     {
       "domain.eff":
-        "export type Positive = int where n => n > 0\nexport service Domain { read(): Positive }",
+        "export type Positive = int where (n) => n > 0\nexport service Domain { read(): Positive }",
     },
   );
   assert(provider.some((diagnostic) => diagnostic.code === "declaration/018"));
@@ -66,10 +66,10 @@ Deno.test("a refined host contract gets declaration/018 at the declaration that 
     );
   assertEquals(
     located(`
-export type Positive = int where n => n > 0
+export type Positive = int where (n) => n > 0
 export service Numbers { bad(): Positive }
 `),
-    [`${message} host.effi:1-44`, `${message} host.effi:70-85`],
+    [`${message} host.effi:1-46`, `${message} host.effi:72-87`],
   );
   assertEquals(
     located(
@@ -79,7 +79,7 @@ export type Hidden = Positive[]
 export error Bad = { values: Hidden }
 export service Numbers { bad(): Effect<Option<Positive>> fails Bad }
 `,
-      { "domain.eff": "export type Positive = int where n => n > 0" },
+      { "domain.eff": "export type Positive = int where (n) => n > 0" },
     ),
     [
       `${message} host.effi:41-72`,
@@ -96,7 +96,7 @@ export provider DomainLive provides Domain
 `,
       {
         "domain.eff":
-          "export type Positive = int where n => n > 0\nexport service Domain { read(): Positive }",
+          "export type Positive = int where (n) => n > 0\nexport service Domain { read(): Positive }",
       },
     ),
     [`${message} host.effi:81-123`],

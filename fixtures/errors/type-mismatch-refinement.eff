@@ -1,4 +1,4 @@
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 
 const take = (value: Positive): Positive => value
 

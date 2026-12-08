@@ -134,7 +134,7 @@ function regionText(kind: Region, clause: string): string {
 function gateHead(clause: string): string {
   return `type Int = int
 type Row = { x: Int, y: Int, z: Int }
-type Gate = { x: Int, y: Int, z: Int } where n => ${clause}
+type Gate = { x: Int, y: Int, z: Int } where (n) => ${clause}
 error E = {}
 error F = {}
 error G = {}
@@ -356,8 +356,8 @@ function bindingProgram(
 ): string {
   const head = `type Int = int
 type Bool = boolean
-type Pos = int where n => n > ${needed}
-type Box = { a: int } where b => b.a > ${held}
+type Pos = int where (n) => n > ${needed}
+type Box = { a: int } where (b) => b.a > ${held}
 error E = { r: Box }
 const work = (b: Box): Pos fails E ~> fail(E({ r: b }))
 `;
@@ -390,7 +390,7 @@ function emptyArmProgram(
   const text = arm === "const" ? "const a: Int = 1" : "";
   const head = `type Int = int
 type Bool = boolean
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error E = {}
 const work = (c: Bool): Pos fails E ~> fail(E({}))
 `;
@@ -515,7 +515,7 @@ function stepProgram(
   ].filter((line) => line !== "");
   return `type Bool = boolean
 type RawBox = { n: int }
-type Pos = int where n => n > ${threshold}
+type Pos = int where (n) => n > ${threshold}
 error G = {}
 service Clock { tick(): void }
 const sch: Schema<Pos> = schema()
@@ -705,7 +705,7 @@ Deno.test("BP2-13.L6: a positional builtin call keeps the proof of a refinement 
       const where = `seed ${seed}, ${name}, ${clause}`;
       const build = (predicate: string) =>
         compile(`type Int = int
-type Result = int where n => ${predicate}
+type Result = int where (n) => ${predicate}
 export const f = (): Result ~> ${call}
 `);
       const held = build(clause);
@@ -739,7 +739,7 @@ const SHADOW_HEAD = (threshold: number) =>
 type Bool = boolean
 type RawBox = { n: Int }
 type Maybe = Int | null
-type Pos = int where n => n > ${threshold}
+type Pos = int where (n) => n > ${threshold}
 error G = {}
 export const f = (k: Int, c: RawBox, flag: Bool, o: Maybe, p: Option<Int>): Pos fails G ~> {
 `;
@@ -858,7 +858,7 @@ Deno.test("BP2-13.L4: a shorthand record field proves what the long field proves
         `seed ${seed}, step ${index}, x ${operator} ${bound}, value ${value}`;
       const build = (field: string) =>
         compile(`type Int = int
-type Mark = int where n => n ${operator} ${bound}
+type Mark = int where (n) => n ${operator} ${bound}
 type Box = { x: Mark, y: Int }
 export const make = (): Box => {
   const x = ${value}

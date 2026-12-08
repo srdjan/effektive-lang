@@ -48,11 +48,11 @@ function messages(
 }
 Deno.test("independent validation reconstructs refinement proofs from public IR", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 type PositiveAlias = Positive
-type Window = { low: int, high: int } where w => w.high - w.low >= 1
+type Window = { low: int, high: int } where (w) => w.high - w.low >= 1
 type Text = string
-type ValidLength = string where s => len(s) >= 0 && len(s) <= 9007199254740991
+type ValidLength = string where (s) => len(s) >= 0 && len(s) <= 9007199254740991
 type Box = { amount: Positive }
 type Bool = boolean
 const take = (p: Positive): Bool => true
@@ -75,13 +75,13 @@ const length = (text: Text): ValidLength => ValidLength(text)
 });
 Deno.test("pipeline captures establish refinements before their stages", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const take = (value: Positive): Positive => value
 const constructed = (): Positive => 1 |> Positive
 const passed = (): Positive => 1 |> take
 const same = (value: Positive): Positive => Positive(value)
 type Int = int
-type Valid = int where n => true
+type Valid = int where (n) => true
 const pass = (value: Int) => 1
 const takeValid = (value: Valid): Valid => value
 const chained = (): Valid => 1 |> pass |> takeValid
@@ -99,7 +99,7 @@ const sourceName = (): Positive => { const $p0: Positive = 1; $p0 + 1 }
 });
 Deno.test("implicit tagged records carry their construction proof", () => {
   const lowered = lower(`
-type Row = { value: int } where row => row.value > 0
+type Row = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = Row | Stop
 const made = (): Row => ({ value: 1 })
@@ -114,7 +114,7 @@ Deno.test("raw record variables cannot bypass a refined tag constructor", () => 
     memoryHost({
       "effektive.json": "{}",
       "m.eff": `
-type Row = { value: int } where row => row.value > 0
+type Row = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = Row | Stop
 const bad = (): Row => { const raw = { value: 1 }; raw }
@@ -130,7 +130,7 @@ const bad = (): Row => { const raw = { value: 1 }; raw }
 });
 Deno.test("independent validation rejects missing, forged, and mutated certificates", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const value = (): Positive => Positive(1)
 `);
   const missing = structuredClone(lowered.ir);
@@ -193,7 +193,7 @@ const value = (): Positive => Positive(1)
     JSON.stringify(messages(changedGoal, lowered.sources)),
   );
   const arithmetic = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const bump = (p: Positive): Positive => p + 1
 `);
   const unsupported = structuredClone(arithmetic.ir);
@@ -209,7 +209,7 @@ const bump = (p: Positive): Positive => p + 1
 });
 Deno.test("a refined binding cannot justify its own initializer", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const value = (): Positive => { const local: Positive = 1; local }
 `);
   const declaration = lowered.ir.declarations.find((d) =>
@@ -252,7 +252,7 @@ const value = (): Positive => { const local: Positive = 1; local }
 });
 Deno.test("independent validation rejects malformed predicate declarations", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const value = (): Positive => Positive(1)
 `);
   const ir = structuredClone(lowered.ir);
@@ -305,7 +305,7 @@ const value = (): Positive => Positive(1)
 // A trusted source contract is necessary because coordinated erasure leaves valid plain IR.
 Deno.test("independent validation cannot detect consistent refinement contract erasure", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const value = (): Positive => Positive(1)
 `);
   const ir = structuredClone(lowered.ir);
@@ -318,7 +318,7 @@ const value = (): Positive => Positive(1)
   assertEquals(validateModule(ir, lowered.sources), []);
 });
 Deno.test("independent validation rejects refined host declarations", () => {
-  const lowered = lower("type Positive = int where n => n > 0");
+  const lowered = lower("type Positive = int where (n) => n > 0");
   const ir = structuredClone(lowered.ir);
   const declaration = ir.declarations.find((item) => item.kind === "type");
   assert(declaration !== undefined && declaration.kind === "type");
@@ -327,7 +327,7 @@ Deno.test("independent validation rejects refined host declarations", () => {
   });
   const sources = new Map([...lowered.sources, [
     "host.effi",
-    "type Positive = int where n => n > 0",
+    "type Positive = int where (n) => n > 0",
   ]]);
   assert(
     messages(ir, sources).some((message) =>
@@ -341,7 +341,7 @@ Deno.test("a commuted or-fact survives a join in the checker and the validator",
   const program = (first: string, second: string) => `
 type Int = int
 type Bool = boolean
-type Either = { a: Int, b: Int } where r => r.a > 0 || r.b > 0
+type Either = { a: Int, b: Int } where (r) => r.a > 0 || r.b > 0
 error Stop = {}
 const make = (a: Int, b: Int, p: Bool): Either ~> {
   if (p) { if (${first}) { 1 } else { fail(Stop({})) } } else { if (${second}) { 1 } else { fail(Stop({})) } }
@@ -371,7 +371,7 @@ Deno.test("a nested or-fact with three operands survives a join", () => {
   const program = (second: string) => `
 type Int = int
 type Bool = boolean
-type Any3 = { a: Int, b: Int, c: Int } where r => r.a > 0 || r.b > 0 || r.c > 0
+type Any3 = { a: Int, b: Int, c: Int } where (r) => r.a > 0 || r.b > 0 || r.c > 0
 error Stop = {}
 const make = (a: Int, b: Int, c: Int, p: Bool): Any3 ~> {
   if (p) { if (a > 0 || b > 0 || c > 0) { 1 } else { fail(Stop({})) } } else { if (${second}) { 1 } else { fail(Stop({})) } }
@@ -391,7 +391,7 @@ Deno.test("a record literal that adopts a refined union member needs its proof",
   const prelude = `
 type Int = int
 type Bool = boolean
-type Either = { a: Int, b: Int } where r => r.a > 0 || r.b > 0
+type Either = { a: Int, b: Int } where (r) => r.a > 0 || r.b > 0
 error Stop = {}
 type Box = { e: Either | Stop }
 `;
@@ -434,7 +434,7 @@ function zeroLiterals(root: Expr): void {
 Deno.test("independent validation accepts a refinement proved from a locally bound error record field", () => {
   const lowered = lower(`
 type Int = int
-type Pos = int where n => n > 0
+type Pos = int where (n) => n > 0
 error Boom = { code: Int }
 export const f = (): Pos => {
   const b = Boom({ code: 1 })
@@ -446,7 +446,7 @@ export const f = (): Pos => {
 
 Deno.test("independent validation stops after the aggregate proof step limit", () => {
   const lowered = lower(`
-type Positive = int where n => n > 0
+type Positive = int where (n) => n > 0
 const many = (): Positive[] => [Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1), Positive(1)]
 `);
   const forged = structuredClone(lowered.ir);
