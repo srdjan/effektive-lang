@@ -123,5 +123,127 @@
       "companions": ["users-service.eff"],
       "diagnostics": []
     }
-  ]
+  ],
+  "panels": {
+    "pages": {
+      "effektive-spec.html": [
+        "spec-log",
+        "spec-duration",
+        "spec-types",
+        "spec-activate",
+        "spec-account",
+        "spec-refined-entry",
+        "spec-sealed-types",
+        "spec-cents",
+        "spec-core-data",
+        "spec-text-len",
+        "spec-lists",
+        "spec-functions",
+        "spec-concise",
+        "spec-pure-callback",
+        "spec-users",
+        "spec-users-lookup",
+        "spec-method-modifiers",
+        "spec-collections",
+        "spec-pipe",
+        "spec-collections-effectful",
+        "spec-match",
+        "spec-trend",
+        "spec-nullable",
+        "spec-shape",
+        "spec-record-union",
+        "spec-nominal-match",
+        "spec-recovery",
+        "spec-finally",
+        "spec-deferred",
+        "spec-control-time",
+        "spec-retry-safety",
+        "spec-main",
+        "spec-diagnostics",
+        "spec-core1-concurrency",
+        "spec-core1-effectful-ref",
+        "spec-core1-scope",
+        "spec-example-users",
+        "spec-example-pay"
+      ],
+      "index.html": [
+        "explorer-getUser",
+        "book-values",
+        "book-option",
+        "book-contracts",
+        "book-blocks",
+        "users-declarations",
+        "users-lookup",
+        "users",
+        "book-fold",
+        "book-retry-safety",
+        "payment",
+        "book-refined-entry",
+        "book-nominal-states",
+        "book-nominal-match",
+        "book-nominal-rules",
+        "book-core1-scope",
+        "book-core1-stream",
+        "book-core1-schema",
+        "book-core1-required-optional",
+        "book-core1-general-union",
+        "book-core1-nullable",
+        "book-core1-default-encoding",
+        "book-core1-null-default",
+        "book-core1-encoded-default",
+        "book-core1-constructor",
+        "book-core1-constructor-metadata",
+        "book-core1-constructor-optional",
+        "book-core1-constructor-recursive",
+        "book-core1-recursive-wire",
+        "book-core1-constructor-fields",
+        "book-core1-constructor-order",
+        "book-core1-recursive-adapters",
+        "book-modules"
+      ]
+    },
+    "configuration": {
+      "host": {
+        "providers": {
+          "interface": "./host/providers.effi",
+          "module": "./users-live.ts"
+        }
+      }
+    },
+    "companions": [
+      "host/providers.effi",
+      "users-live.ts"
+    ],
+    "files": {
+      "spec-users": "users-service.eff",
+      "spec-users-lookup": "users.eff",
+      "spec-recovery": "users.eff",
+      "spec-example-users": "users.eff",
+      "spec-diagnostics": "users.eff",
+      "spec-main": "main.eff",
+      "users-declarations": "users-service.eff",
+      "users-lookup": "users.eff",
+      "users": "users.eff",
+      "explorer-getUser": "users.eff",
+      "book-contracts": "users.eff",
+      "book-blocks": "users.eff",
+      "book-modules": "users.eff",
+      "book-retry-safety": "retry-safety.eff"
+    },
+    "preludes": {
+      "users.eff": "imports Users from \"./users-service.eff\"\nimport { Name, StoreUnavailable, User, UserId, UserMissing } from \"./users-service.eff\"\nimport { UsersLive } from \"host:providers\"\n",
+      "retry-safety.eff": "export type OrderId = string\nexport type ChargeKey = string\nexport type Cents = int\nexport type Email = string\n\nexport type Order = {\n  id: OrderId,\n  totalCents: Cents,\n  email: Email\n}\n\nexport type Receipt = {\n  id: OrderId,\n  chargedCents: Cents\n}\n\nexport error GatewayUnavailable = { message: string }\n\n"
+    },
+    "diagnostics": {
+      "spec-pipe": [
+        "main.eff:1:1: error syntax/009: unexpected `value`; expected a declaration"
+      ],
+      "spec-deferred": [
+        "pay.eff:28:1: error syntax/009: unexpected `retry`; expected a declaration"
+      ],
+      "spec-diagnostics": [
+        "users.eff:13:29: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
+      ]
+    }
+  }
 }
