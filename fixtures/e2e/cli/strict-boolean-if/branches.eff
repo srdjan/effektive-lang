@@ -1,0 +1,26 @@
+type Flag = boolean
+type MaybeFlag = Flag | null
+type Text = string
+
+export const decide = (flag: Flag): Text =>
+  if (flag) { "on" } else { "off" }
+
+export const compare = (flag: Flag): Text =>
+  if (flag === true) { "on" } else { "off" }
+
+export const combined = (left: Flag, right: Flag): Text =>
+  if (left || right) { "on" } else { "off" }
+
+export const nullable = (flag: MaybeFlag): Text =>
+  match flag { null => "absent", true => "on", false => "off" }
+
+export service Flags {
+  read(): Flag
+  on(): Text
+  off(): Text
+}
+
+export const fromHost = (): Text with Flags.read | Flags.on | Flags.off ~>
+  try {
+    if (Flags.read()) { Flags.on() } else { Flags.off() }
+  } catch { Defect(err) => err.message }

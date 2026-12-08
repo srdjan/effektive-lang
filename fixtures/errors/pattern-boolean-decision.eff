@@ -1,0 +1,3 @@
+type Flag = boolean
+// error: pattern/005
+const choose = (flag: Flag) => match flag { true => 1, false => 0 }

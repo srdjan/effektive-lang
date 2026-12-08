@@ -1,10 +1,10 @@
-const label = (flag: Bool): Text =>
+const label = (flag: Choice): Text =>
   match flag {
-    true => "yes",
+    "yes" => "yes",
     _ => "other",
     // error: pattern/002
-    false => "no"
+    "no" => "no"
   }
 
-type Bool = boolean
+type Choice = "yes" | "no"
 type Text = string

@@ -28,6 +28,7 @@ import {
 } from "./module_state.ts";
 import {
   atDeclaration,
+  booleanConditionDeclaration,
   divideDeclaration,
   hostCheckDeclaration,
   intFunctionDeclaration,
@@ -115,6 +116,7 @@ function build(source: ModuleIR, context: EmitContext): EmittedModule {
     ["sort", () => sortDeclaration(scope)],
     ["schedule", () => scheduleDeclaration(scope)],
     ["unmatched", () => unmatchedDeclaration(scope)],
+    ["booleanCondition", () => booleanConditionDeclaration(scope)],
     ["hostCheck", () => hostCheckDeclaration(scope)],
     ["outcome", () => outcomeDeclaration(scope)],
   ];

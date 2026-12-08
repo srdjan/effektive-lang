@@ -109,7 +109,9 @@ The comparison found equal interface hashes in 29 module records. Both revisions
 
 In the probe, a `true` arm followed by `_` had the same result and service events as `if (flag === true)` on all seven inputs. The checker accepts a `match` on a nullable Boolean or a foreign sealed Boolean. It rejects either value as a plain `if` condition. A singleton domain also has its own coverage rule.
 
-**Decision OWD6 (invalid Boolean host values) is open.** The recommended option makes `if` raise a `TypeError` for an invalid Boolean condition. That changes the behavior of existing `if` expressions on these host values. Each migrated match must preserve its defect, evaluation order, and skipped branch calls. The other option keeps the current branch contracts and permits only migrations that preserve them. The language owner must approve the change before the compiler retires exhaustive Boolean matches.
+**Decision OWD6 (invalid Boolean host values).** The language owner approved making `if` raise a `TypeError` for an invalid Boolean condition. This changes how existing `if` expressions handle those host values. Each migrated match must preserve its defect, evaluation order, and skipped branch calls. Ordinary exhaustive pairs use `if`. Matching remains available for distinct literal domains and wildcard behavior.
+
+The CLI scenario verifies that `pattern/005` rejects both arm orders. The old match and new `if` produced the same runtime results and interface hash. The comparison covers a catchable defect, a single subject read, skipped branch calls, and the wildcard default expressed with strict equality.
 
 ### OW3. Direct calls
 
@@ -226,7 +228,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF22 (record body grouping) | Canonicalize | OW2 (expression syntax). Use a direct explicit record body. Keep grouping where an empty record would otherwise parse as a block. |
 | OWF23 (record field shorthand) | Retire | OW2 (expression syntax). Use explicit field names and values. Verify binding resolution. |
 | OWF24 (destructuring) | Retire | OW2 (expression syntax). Use a capture plus field reads where necessary. Verify one initializer and ordered reads. |
-| OWF25 (Boolean branching) | Retire | OW2 (expression syntax). Use `if` for a Boolean decision. Keep matching where values have data cases. Verify refinements. |
+| OWF25 (Boolean branching) | Retire | OW2 (expression syntax). Use `if` for ordinary exhaustive Boolean pairs. Matching covers distinct data domains and wildcard behavior. Verify refinements. |
 | OWF26 (short circuit) | Canonicalize | OW2 (expression syntax). Use `&&` and `\|\|` for conditional Boolean combinations. Check skipped right-hand effects. |
 | OWF27 (void guard) | Retire | OW2 (expression syntax). Omit an empty else when the branch returns `void` or diverges. Verify the exact same result. |
 | OWF28 (absence fallback) | Retire | OW2 (expression syntax). Migrate `??` to explicit `match`. Verify subject and fallback evaluation. |

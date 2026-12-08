@@ -15,6 +15,7 @@ const checked = (source: string): CheckedProject =>
 const PRELUDE = `export type Int = int
 export type Text = string
 export type Flag = boolean
+type Choice = "a" | "b"
 export error Stop = {}
 export service Count { tick(value: Int): Int fails Stop }
 type Branch = Sink<Int, Text, Stop, Count.tick, Text>
@@ -72,8 +73,8 @@ Deno.test("runStream keeps a sink chosen by if or match unhinted", () => {
   const project = checked(
     `${PRELUDE}export const viaIf = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick ~>
   runStream(s, if (flag) { a } else { b })
-export const viaMatch = (s: Stream<Int>, flag: Flag, a: Branch, b: Branch): Text fails Stop with Count.tick ~>
-  runStream(s, match (flag) { true => a, false => b })
+export const viaMatch = (s: Stream<Int>, choice: Choice, a: Branch, b: Branch): Text fails Stop with Count.tick ~>
+  runStream(s, match (choice) { "a" => a, "b" => b })
 `,
   );
   assertEquals(project.diagnostics, []);
@@ -144,8 +145,8 @@ Deno.test("a takeSink in an if or match branch gets the stream element", () => {
   const project = clean(
     `${PRELUDE}export const runIf = (s: Stream<Int>, flag: Flag): Int[] ~>
   runStream(s, if (flag) { takeSink(2) } else { takeSink(3) })
-export const runMatch = (s: Stream<Int>, flag: Flag): Int[] ~>
-  runStream(s, match (flag) { true => takeSink(2), false => { takeSink(3) } })
+export const runMatch = (s: Stream<Int>, choice: Choice): Int[] ~>
+  runStream(s, match (choice) { "a" => takeSink(2), "b" => { takeSink(3) } })
 export const transduced = (s: Stream<Int>, flag: Flag): Stream<Int[]> =>
   transduceStream(s, (if (flag) { takeSink(2) } else { takeSink(3) }))
 `,

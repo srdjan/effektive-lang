@@ -817,7 +817,7 @@ const MATCH_STEPS_PER_SEED = 60;
 // matches gives pattern/001, and an arm that no value reaches gives pattern/002.
 Deno.test("match reports an uncovered value and a hidden arm exactly as the enumeration of values does", () => {
   const failures: string[] = [];
-  const counts = { clean: 0, uncovered: 0, hidden: 0, both: 0 };
+  const counts = { complete: 0, uncovered: 0, hidden: 0, both: 0 };
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
     for (let step = 0; step < MATCH_STEPS_PER_SEED; step++) {
@@ -836,6 +836,10 @@ Deno.test("match reports an uncovered value and a hidden arm exactly as the enum
       }
       const uncovered = subject.values.some((value) => !reached.has(value));
       if (uncovered) expected.push("pattern/001");
+      if (
+        subject.name === "Flag" && arms.length === 2 && expected.length === 0 &&
+        arms.every((arm) => arm.text !== "_")
+      ) expected.push("pattern/005");
       expected.sort();
       const body = arms.map((arm) => `${arm.text} => 1`).join(", ");
       const found = [
@@ -848,7 +852,7 @@ Deno.test("match reports an uncovered value and a hidden arm exactly as the enum
       if (uncovered && hidden) counts.both++;
       else if (uncovered) counts.uncovered++;
       else if (hidden) counts.hidden++;
-      else counts.clean++;
+      else counts.complete++;
       if (found.join() !== expected.join()) {
         failures.push(
           `seed ${seed} step ${step} ${subject.name} { ${body} }: expected ${
@@ -860,7 +864,7 @@ Deno.test("match reports an uncovered value and a hidden arm exactly as the enum
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
-    clean: 75,
+    complete: 75,
     uncovered: 111,
     hidden: 227,
     both: 67,

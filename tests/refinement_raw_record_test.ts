@@ -34,7 +34,8 @@ const direct = (raw: unknown): Window fails SchemaError ~> entry({ low: raw, hig
 const alias = (raw: unknown): Window fails SchemaError ~> { const value = raw; entry({ low: value, high: 2 }) }
 type Flag = boolean
 const conditional = (flag: Flag, raw: unknown): Window fails SchemaError ~> entry(if (flag) { ({ low: raw, high: 2 }) } else { ({ low: raw, high: 3 }) })
-const matched = (flag: Flag, raw: unknown): Window fails SchemaError ~> entry(match (flag) { true => ({ low: raw, high: 2 }), false => ({ low: raw, high: 3 }) })
+type Choice = "low" | "high"
+const matched = (choice: Choice, raw: unknown): Window fails SchemaError ~> entry(match (choice) { "low" => ({ low: raw, high: 2 }), "high" => ({ low: raw, high: 3 }) })
 type Box = { window: Window }
 const takeBox = (value: Box): Box => value
 export const boxEntry = (input): Box fails SchemaError ~> takeBox(input)

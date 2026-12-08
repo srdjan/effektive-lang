@@ -825,7 +825,9 @@ Deno.test("BP2-13.L5: makeRef and unfold widen an inline literal union, and keep
 
 const SCHEMA_HEAD = `type Int = int
 type Node = { value: Int, next?: Node }
+type Branch = "left" | "right"
 const intSchema: Schema<Int> = schema()
+const branch = (value: Branch): Branch => value
 `;
 
 const UNGUARDED =
@@ -839,11 +841,14 @@ const SELF_ROWS: readonly (readonly [string, string])[] = [
   ["schemaOptionalKey(if (true) { self } else { self })", UNGUARDED],
   ["schemaOptionalKey(if (false) { self } else { self })", UNGUARDED],
   [
-    "schemaOptionalKey(match true { true => self, false => self })",
+    'schemaOptionalKey(match branch("left") { "left" => self, "right" => self })',
     UNGUARDED,
   ],
   ["self |> schemaOptionalKey", UNGUARDED],
-  ["schemaOptionalKey(match false { true => self, false => self })", UNGUARDED],
+  [
+    'schemaOptionalKey(match branch("right") { "left" => self, "right" => self })',
+    UNGUARDED,
+  ],
 ];
 
 Deno.test("BP2-13.L5: a recursive schema accepts a parenthesized self and rejects self under if, match, or a pipe", () => {

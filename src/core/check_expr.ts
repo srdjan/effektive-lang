@@ -50,6 +50,7 @@ import { type ContractEntry, originNotes } from "./contract_origins.ts";
 import {
   checkCoverage,
   createMatchState,
+  literalCoverageKey,
   type MatchState,
   pattern,
   type PatternContext,
@@ -3303,6 +3304,20 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     refinements = refinements.join(results.successful());
     if (!state.wildcard() && state.binding() === undefined) {
       checker = checkPatternCoverage(node, domain, state, arms.length);
+    }
+    const covered = state.covered();
+    if (
+      arms.length === 2 &&
+      isBoolean(table, module, subject.type) &&
+      covered.has(literalCoverageKey(true)) &&
+      covered.has(literalCoverageKey(false))
+    ) {
+      const matchSpan = span(node);
+      checker = addDiagnostic(makeDiagnostic(
+        "pattern/005",
+        "write an `if` for this Boolean decision",
+        { ...matchSpan, end: matchSpan.start + "match".length },
+      ));
     }
     return joinArms(node, expected, results);
   }

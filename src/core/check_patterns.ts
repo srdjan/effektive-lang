@@ -9,6 +9,7 @@ import type { ErrorId, LocalId, TypeId } from "./ir.ts";
 import {
   describeLiteral,
   type Domain,
+  type LiteralValue,
   narrowTagged,
   taggedValues,
 } from "./patterns.ts";
@@ -47,6 +48,10 @@ export type MatchState = {
   readonly tagField: () => string | undefined;
   readonly markTagField: (field: string) => MatchState;
 };
+
+export function literalCoverageKey(value: LiteralValue): string {
+  return `L:${JSON.stringify(value)}`;
+}
 
 export function createMatchState(): MatchState {
   let wildcard = false;
@@ -130,7 +135,7 @@ function missingOf(
   }
   if (domain.kind === "literals") {
     for (const value of domain.values) {
-      if (!state.covered().has(`L:${JSON.stringify(value)}`)) {
+      if (!state.covered().has(literalCoverageKey(value))) {
         missing[missing.length] = describeLiteral(value);
       }
     }
@@ -389,7 +394,7 @@ export function pattern(
       const fitsDuration = domain.kind === "open" &&
         domain.closedUnit === "duration";
       if (fitsDuration) {
-        c = reach(c, node, state, `L:${JSON.stringify(value)}`).context;
+        c = reach(c, node, state, literalCoverageKey(value)).context;
       } else {
         c = foreign(c, node, text, domain);
       }
@@ -408,7 +413,7 @@ export function pattern(
       fits = literalFitsPrimitive(value, domain.primitive);
     }
     if (fits) {
-      c = reach(c, node, state, `L:${JSON.stringify(value)}`).context;
+      c = reach(c, node, state, literalCoverageKey(value)).context;
     } else {
       c = foreign(c, node, describeLiteral(value), domain);
     }

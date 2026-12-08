@@ -153,13 +153,25 @@ export function scheduleDeclaration(scope: ModuleState): Doc {
     ]),
   ];
 }
+const OUTSIDE_MATCH_TYPE =
+  'throw new TypeError("a match received a value outside its type");';
+
 /** `const $unmatched = ...` */
 export function unmatchedDeclaration(scope: ModuleState): Doc {
   const name = scope.unmatched();
   return [
     `const ${name} = (_value: never): never => `,
+    braces([OUTSIDE_MATCH_TYPE]),
+    ";",
+  ];
+}
+/** Checks a condition and preserves the defect of the retired match form. */
+export function booleanConditionDeclaration(scope: ModuleState): Doc {
+  return [
+    `const ${scope.booleanCondition()} = (value: boolean): boolean => `,
     braces([
-      'throw new TypeError("a match received a value outside its type");',
+      "if (value === true || value === false) return value;",
+      OUTSIDE_MATCH_TYPE,
     ]),
     ";",
   ];

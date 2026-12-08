@@ -135,6 +135,34 @@ export const f = (s: Tagged): Text =>
   );
 });
 
+Deno.test("an exhaustive Boolean match must use if", () => {
+  assertEquals(
+    locatedModule(`type Flag = boolean
+type Int = int
+const first = (flag: Flag): Int => match flag { true => 1, false => 0 }
+const second = (flag: Flag): Int => match flag { false => 0, true => 1 }
+`),
+    [
+      "pattern/005 write an `if` for this Boolean decision 70-75",
+      "pattern/005 write an `if` for this Boolean decision 143-148",
+    ],
+  );
+});
+
+Deno.test("foreign sealed Boolean matches remain data matches", () => {
+  assertEquals(
+    located({
+      "effektive.json": "{}",
+      "flag.eff": "export sealed type Flag = boolean\n",
+      "main.eff": `import { Flag } from "./flag.eff"
+type Int = int
+const select = (flag: Flag): Int => match flag { true => 1, false => 0 }
+`,
+    }),
+    [],
+  );
+});
+
 Deno.test("tagged record arms must use the same discriminator field", () => {
   assertEquals(
     locatedModule(`type Int = int

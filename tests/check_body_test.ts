@@ -2160,6 +2160,7 @@ type Bool = boolean
 `);
   assertEquals(codes(project), [
     "pattern/001",
+    "pattern/005",
     "pattern/001",
     "pattern/003",
     "pattern/002",

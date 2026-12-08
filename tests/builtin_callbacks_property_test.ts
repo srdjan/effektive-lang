@@ -617,6 +617,7 @@ Deno.test("BP2-21.L3: a scoped handle in a record escapes with the local name or
 const SINK_HEAD = `export type Int = int
 export type Text = string
 export type Flag = boolean
+type Choice = "a" | "b"
 export error Stop = {}
 export service Count { tick(value: Int): Int fails Stop }
 type Take = Sink<Int, Int[], never, never, Int>
@@ -650,7 +651,7 @@ function drawSink(
     case 3:
       return `if (flag) { ${inner()} } else { ${inner()} }`;
     case 4:
-      return `match (flag) { true => ${inner()}, false => ${inner()} }`;
+      return `match (choice) { "a" => ${inner()}, "b" => ${inner()} }`;
     default:
       return pick(random, leaves);
   }
@@ -703,7 +704,7 @@ function sweepSinks(
       const named = row.kind === "take" ? "Take" : "Named";
       const where = `seed ${seed}, step ${step}, ${row.builtin}(s, ${sink})`;
       const source =
-        `${SINK_HEAD}const probe = (s: Stream<Int>, flag: Flag, a: ${named}, b: ${named}) ${
+        `${SINK_HEAD}const probe = (s: Stream<Int>, flag: Flag, choice: Choice, a: ${named}, b: ${named}) ${
           row.builtin === "runStream" ? "~>" : "=>"
         }
   ${row.builtin}(s, ${sink})

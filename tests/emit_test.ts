@@ -2651,6 +2651,11 @@ const $unmatched = (_value: never): never => {
   throw new TypeError("a match received a value outside its type");
 };
 
+const $boolean = (value: boolean): boolean => {
+  if (value === true || value === false) return value;
+  throw new TypeError("a match received a value outside its type");
+};
+
 export const Int = $Int;
 export type Int = typeof Int.Type;
 
@@ -2777,7 +2782,7 @@ export const orZero = (x: MaybeInt): Int => x ?? 0;
 
 export const orCents = (c: MaybeCents): Cents => c ?? 0;
 
-export const orIf = (x: MaybeInt, b: Flag): Int => x ?? (b ? 1 : 2);
+export const orIf = (x: MaybeInt, b: Flag): Int => x ?? ($boolean(b) ? 1 : 2);
 
 export const orPlus = (x: MaybeInt): Int => $int((x ?? 0) + 1);
 
@@ -4668,7 +4673,7 @@ Deno.test("a conditional that fits on one line stays flat (F42)", () => {
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const pick = (tttt: Bool, aaaaaa: Int): Option<Int> =>\n  if (tttt) { None } else { Some(aaaaaa) }\n",
     ),
-    "  tttt ? Option.none() : Option.some<Int>(aaaaaa);\n",
+    "  $boolean(tttt) ? Option.none() : Option.some<Int>(aaaaaa);\n",
   );
 });
 
@@ -4677,7 +4682,7 @@ Deno.test("a conditional whose alternate fits on a line of its own puts ? and : 
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const pick = (tttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Option<Int> =>\n  if (tttt) { None } else { Some(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
     ),
-    "  tttt\n    ? Option.none()\n    : Option.some<Int>(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);\n",
+    "  $boolean(tttt)\n    ? Option.none()\n    : Option.some<Int>(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa);\n",
   );
 });
 
@@ -4686,7 +4691,7 @@ Deno.test("a conditional whose alternate ends at column 81 on its own line break
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const pick = (tttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Option<Int> =>\n  if (tttt) { None } else { Some(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
     ),
-    "  tttt ? Option.none() : Option.some<Int>(\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n  );\n",
+    "  $boolean(tttt) ? Option.none() : Option.some<Int>(\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n  );\n",
   );
 });
 
@@ -4695,7 +4700,7 @@ Deno.test("a conditional whose first line does not fit puts ? and : on their own
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const pick = (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Option<Int> =>\n  if (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { None } else { Some(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
     ),
-    "  tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    ? Option.none()\n    : Option.some<Int>(\n      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    );\n",
+    "  $boolean(tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt)\n    ? Option.none()\n    : Option.some<Int>(\n      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    );\n",
   );
 });
 
@@ -4704,7 +4709,7 @@ Deno.test("a conditional with a call that hugs an array keeps the test and the h
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const pick = (done: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Option<[Int, Int]> =>\n  if (done) { None } else { Some([aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]) }\n",
     ),
-    "  done ? Option.none() : Option.some<readonly [Int, Int]>([\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  ]);\n",
+    "  $boolean(done) ? Option.none() : Option.some<readonly [Int, Int]>([\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  ]);\n",
   );
 });
 
@@ -4713,7 +4718,7 @@ Deno.test("a conditional whose alternate is a parenthesized arrow puts ? and : o
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const pick = (ttt: Bool, aaa: Int, bbb: Int): (x: Int) ~> Int =>\n  if (ttt) { (x: Int): Int => x } else { (x: Int): Int => x + aaa + bbb }\n",
     ),
-    "  ttt\n    ? (($t0: Int) => Effect.succeed(((x: Int) => x)($t0)))\n    : (($t1: Int) =>\n      Effect.succeed(((x: Int) => $int($int(x + aaa) + bbb))($t1)));\n",
+    "  $boolean(ttt)\n    ? (($t0: Int) => Effect.succeed(((x: Int) => x)($t0)))\n    : (($t1: Int) =>\n      Effect.succeed(((x: Int) => $int($int(x + aaa) + bbb))($t1)));\n",
   );
 });
 
@@ -4722,7 +4727,7 @@ Deno.test("a conditional whose alternate head holds a record type argument measu
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const other = (ttt: Bool, aaa: Int, bbb: Int): Option<Option<{ k: Int, j: Int }>> =>\n  if (ttt) { None } else { Some(if (ttt) { None } else { Some({ k: aaa, j: bbb }) }) }\n",
     ),
-    "  ttt\n    ? Option.none()\n    : Option.some<Option.Option<{ readonly j: Int; readonly k: Int }>>(\n      ttt\n        ? Option.none()\n        : Option.some<{ readonly j: Int; readonly k: Int }>({ k: aaa, j: bbb }),\n    );\n",
+    "  $boolean(ttt)\n    ? Option.none()\n    : Option.some<Option.Option<{ readonly j: Int; readonly k: Int }>>(\n      $boolean(ttt)\n        ? Option.none()\n        : Option.some<{ readonly j: Int; readonly k: Int }>({ k: aaa, j: bbb }),\n    );\n",
   );
 });
 
@@ -4731,7 +4736,7 @@ Deno.test("a conditional with an array alternate keeps the test and the opening 
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const pick = (ttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] =>\n  if (ttt) { [] } else { [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb] }\n",
     ),
-    "  ttt ? [] : [\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  ];\n",
+    "  $boolean(ttt) ? [] : [\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  ];\n",
   );
 });
 
@@ -4740,7 +4745,7 @@ Deno.test("a conditional whose consequent spans lines puts ? and : on their own 
     oneModule(
       "type Int = int\ntype Bool = boolean\ntype R = { f: (x: Int) ~> Int }\nconst make = (n: Int, m: Int): R => ({ f: (x: Int): Int => x + n + m })\nexport const hard = (ttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): R =>\n  if (ttt) { { f: (x: Int): Int => { const y = x + 1\n    y } } } else { make(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
-    "  ttt\n    ? {\n      f: (x: Int) =>\n        Effect.succeed(\n          (() => {\n            const y: Int = $int(x + 1);\n            return y;\n          })(),\n        ),\n    }\n    : make(\n      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n    );\n",
+    "  $boolean(ttt)\n    ? {\n      f: (x: Int) =>\n        Effect.succeed(\n          (() => {\n            const y: Int = $int(x + 1);\n            return y;\n          })(),\n        ),\n    }\n    : make(\n      aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n    );\n",
   );
 });
 
@@ -4749,7 +4754,7 @@ Deno.test("a conditional with a record alternate keeps the test and the opening 
     oneModule(
       "type Int = int\ntype Bool = boolean\ntype P = { k: Int, j: Int }\nexport const pick = (ttt: Bool, r: P, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): P =>\n  if (ttt) { r } else { { k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, j: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb } }\n",
     ),
-    "  ttt ? r : {\n    k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    j: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  };\n",
+    "  $boolean(ttt) ? r : {\n    k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n    j: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n  };\n",
   );
 });
 
@@ -4794,7 +4799,7 @@ Deno.test("a conditional with a parenthesized yield alternate keeps the test and
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttt: Bool, g: (x: Int) ~> Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttt) { [] } else { g(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) }\n",
     ),
-    "    return ttt ? [] : (yield* g(\n      $int(\n        $int(\n          aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ) + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n      ),\n    ));\n",
+    "    return $boolean(ttt) ? [] : (yield* g(\n      $int(\n        $int(\n          aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ) + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n      ),\n    ));\n",
   );
 });
 
@@ -4803,7 +4808,7 @@ Deno.test("a conditional whose alternate calls a lifted arrow puts the question 
     oneModule(
       "type Int = int\ntype Bool = boolean\nservice Clock { tick(n: Int): Int }\ntype PureFn = () => Int\nconst pureFn = (): Int => 1\nconst effFn = (): Int with Clock.tick ~> Clock.tick(0)\nconst makePure = (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): PureFn => pureFn\nexport const upd = (flag: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): void with Clock.tick ~> {\n  const r = makeRef(effFn)\n  setRef(r, if (flag) { effFn } else { makePure(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n}\n",
     ),
-    "      flag\n        ? effFn\n        : (($t0) => () => Effect.succeed($t0()))(\n          makePure(\n            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n",
+    "      $boolean(flag)\n        ? effFn\n        : (($t0) => () => Effect.succeed($t0()))(\n          makePure(\n            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n",
   );
 });
 
@@ -4930,7 +4935,7 @@ Deno.test("a conditional whose alternate is an arrow keeps the line up to the ar
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttt: Bool, ggggggggggg: (a: Int) ~> Int, aaaaaaaaaaa: Int): (a: Int) ~> Int =>\n  if (ttttttttttt) { ggggggggggg } else { (x: Int): Int => x + aaaaaaaaaaa + aaaaaaaaaaa }\n",
     ),
-    "  ttttttttttt ? ggggggggggg : (($t0: Int) =>\n    Effect.succeed(\n      ((x: Int) => $int($int(x + aaaaaaaaaaa) + aaaaaaaaaaa))($t0),\n    ));\n",
+    "  $boolean(ttttttttttt) ? ggggggggggg : (($t0: Int) =>\n    Effect.succeed(\n      ((x: Int) => $int($int(x + aaaaaaaaaaa) + aaaaaaaaaaa))($t0),\n    ));\n",
   );
 });
 
@@ -4939,7 +4944,7 @@ Deno.test("a conditional whose alternate is an arrow puts ? and : on lines of th
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttt: Bool, ggggggg: (a: Int) ~> Int, aaaaaaa: Int): (a: Int) ~> Int =>\n  if (ttttttt) { ggggggg } else { (x: Int): Int => x + aaaaaaa + aaaaaaa }\n",
     ),
-    "  ttttttt\n    ? ggggggg\n    : (($t0: Int) =>\n      Effect.succeed(((x: Int) => $int($int(x + aaaaaaa) + aaaaaaa))($t0)));\n",
+    "  $boolean(ttttttt)\n    ? ggggggg\n    : (($t0: Int) =>\n      Effect.succeed(((x: Int) => $int($int(x + aaaaaaa) + aaaaaaa))($t0)));\n",
   );
 });
 
@@ -4948,7 +4953,7 @@ Deno.test("a conditional whose alternate calls an arrow with a block keeps the l
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else { xs |> map((x) => x + aaa) }\n",
     ),
-    "  tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt ? [] : (() => {\n    const $p1: ReadonlyArray<Int> = xs;\n    return $p1.map((x) => $int(x + aaa));\n  })();\n",
+    "  $boolean(tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt)\n    ? []\n    : (() => {\n      const $p1: ReadonlyArray<Int> = xs;\n      return $p1.map((x) => $int(x + aaa));\n    })();\n",
   );
 });
 
@@ -4957,7 +4962,7 @@ Deno.test("a conditional whose alternate calls an arrow with a block puts ? and 
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else { xs |> map((x) => x + aaa) }\n",
     ),
-    "  ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\n    ? []\n    : (() => {\n      const $p1: ReadonlyArray<Int> = xs;\n      return $p1.map((x) => $int(x + aaa));\n    })();\n",
+    "  $boolean(ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt)\n    ? []\n    : (() => {\n      const $p1: ReadonlyArray<Int> = xs;\n      return $p1.map((x) => $int(x + aaa));\n    })();\n",
   );
 });
 
@@ -4966,7 +4971,7 @@ Deno.test("a conditional whose alternate is an effectful arrow keeps the line up
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (ttttttttttttttt: Bool, ggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (ttttttttttttttt) { ggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next ~> [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
     ),
-    "  ttttttttttttttt ? ggggggggggggggg : ((x: Int) =>\n    Effect.gen(function* () {\n      return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n    }));\n",
+    "  $boolean(ttttttttttttttt)\n    ? ggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n      }));\n",
   );
 });
 
@@ -4975,7 +4980,7 @@ Deno.test("a conditional whose alternate is an effectful arrow puts ? and : on l
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (tttttttttttttttttt: Bool, ggggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (tttttttttttttttttt) { ggggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next ~> [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
     ),
-    "  tttttttttttttttttt\n    ? ggggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n      }));\n",
+    "  $boolean(tttttttttttttttttt)\n    ? ggggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n      }));\n",
   );
 });
 
@@ -4984,7 +4989,7 @@ Deno.test("a lifted arrow keeps the line through the open parenthesis of its cal
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttt: Bool, ggggggggggggggggggg: (a: Int) ~> Int, aaaaaaaaaaaaaaaaaaa: Int): (a: Int) ~> Int =>\n  if (ttttttttttttttttttt) { ggggggggggggggggggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaa }\n",
     ),
-    "  ttttttttttttttttttt ? ggggggggggggggggggg : (($t0: Int) =>\n    Effect.succeed(\n      ((x: Int) => $int($int(x + aaaaaaaaaaaaaaaaaaa) + aaaaaaaaaaaaaaaaaaa))(\n        $t0,\n      ),\n    ));\n",
+    "  $boolean(ttttttttttttttttttt)\n    ? ggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) => $int($int(x + aaaaaaaaaaaaaaaaaaa) + aaaaaaaaaaaaaaaaaaa))(\n          $t0,\n        ),\n      ));\n",
   );
 });
 
@@ -4993,7 +4998,7 @@ Deno.test("a lifted arrow indents the argument of its call one level deeper when
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttt: Bool, ggggggggggggggggggggggg: (a: Int) ~> Int, aaaaaaaaaaaaaaaaaaaaaaa: Int): (a: Int) ~> Int =>\n  if (ttttttttttttttttttttttt) { ggggggggggggggggggggggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaaaaaa }\n",
     ),
-    "  ttttttttttttttttttttttt\n    ? ggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) =>\n          $int($int(x + aaaaaaaaaaaaaaaaaaaaaaa) + aaaaaaaaaaaaaaaaaaaaaaa))(\n            $t0,\n          ),\n      ));\n",
+    "  $boolean(ttttttttttttttttttttttt)\n    ? ggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) =>\n          $int($int(x + aaaaaaaaaaaaaaaaaaaaaaa) + aaaaaaaaaaaaaaaaaaaaaaa))(\n            $t0,\n          ),\n      ));\n",
   );
 });
 
@@ -5002,7 +5007,7 @@ Deno.test("a lifted curried arrow indents the argument of its call one level dee
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttt: Bool, ggggggggggggggggggggggggggggggg: (a: Int) ~> (b: Int) ~> Int, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): (a: Int) ~> (b: Int) ~> Int =>\n  if (ttttttttttttttttttttttttttttttt) { ggggggggggggggggggggggggggggggg } else { (x: Int): (b: Int) ~> Int => (y: Int): Int => x + y + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }\n",
     ),
-    "  ttttttttttttttttttttttttttttttt\n    ? ggggggggggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) => (y: Int) =>\n          Effect.succeed($int($int(x + y) + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)))(\n            $t0,\n          ),\n      ));\n",
+    "  $boolean(ttttttttttttttttttttttttttttttt)\n    ? ggggggggggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) => (y: Int) =>\n          Effect.succeed($int($int(x + y) + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)))(\n            $t0,\n          ),\n      ));\n",
   );
 });
 
@@ -5011,7 +5016,7 @@ Deno.test("a broken comparison in an arrow body indents its second line like den
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttt: Bool, ggggggggggggggggggggggggggggggg: (a: Int) ~> Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): (a: Int) ~> Bool =>\n  if (ttttttttttttttttttttttttttttttt) { ggggggggggggggggggggggggggggggg } else { (x: Int): Bool => x > aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }\n",
     ),
-    "  ttttttttttttttttttttttttttttttt\n    ? ggggggggggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) =>\n          x >\n            $int(\n              aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            ))($t0),\n      ));\n",
+    "  $boolean(ttttttttttttttttttttttttttttttt)\n    ? ggggggggggggggggggggggggggggggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) =>\n          x >\n            $int(\n              aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,\n            ))($t0),\n      ));\n",
   );
 });
 
@@ -5020,7 +5025,7 @@ Deno.test("a conditional whose consequent hugs an arrow with a block puts the qu
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const hard = (ttt: Bool, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Option<(x: Int) ~> Int> =>\n  if (ttt) { Some((x: Int): Int => { const y = x + 1\n    y }) } else { Some((x: Int): Int => x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
-    "  ttt\n    ? Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        (() => {\n          const y: Int = $int(x + 1);\n          return y;\n        })(),\n      )\n    )\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        $int(\n          $int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ),\n      )\n    );\n",
+    "  $boolean(ttt)\n    ? Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        (() => {\n          const y: Int = $int(x + 1);\n          return y;\n        })(),\n      )\n    )\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed(\n        $int(\n          $int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) +\n            bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n        ),\n      )\n    );\n",
   );
 });
 
@@ -5209,7 +5214,7 @@ Deno.test("a conditional puts ? and : on lines of their own when a call alternat
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttt: Bool, aaa: Int): Option<(x: Int) ~> Int> =>\n  if (ttt) { None } else { Some((x: Int): Int => x + aaa) }\n",
     ),
-    "  ttt\n    ? Option.none()\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed($int(x + aaa))\n    );\n",
+    "  $boolean(ttt)\n    ? Option.none()\n    : Option.some<(a: Int) => Effect.Effect<Int>>((x: Int) =>\n      Effect.succeed($int(x + aaa))\n    );\n",
   );
 });
 
@@ -5218,7 +5223,7 @@ Deno.test("a conditional keeps its test and the head of a call alternate on one 
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttt: Bool, aaaaaaaaaaaa: Int): Option<(x: Int) => Int[]> =>\n  if (tttttttttttt) { None } else { Some((x: Int): Int[] => [x, aaaaaaaaaaaa]) }\n",
     ),
-    "  tttttttttttt ? Option.none() : Option.some<(a: Int) => ReadonlyArray<Int>>((\n    x: Int,\n  ) => [x, aaaaaaaaaaaa]);\n",
+    "  $boolean(tttttttttttt)\n    ? Option.none()\n    : Option.some<(a: Int) => ReadonlyArray<Int>>((x: Int) => [\n      x,\n      aaaaaaaaaaaa,\n    ]);\n",
   );
 });
 
@@ -5227,7 +5232,7 @@ Deno.test("a conditional keeps its test and the head of a call alternate on one 
     oneModule(
       "type Int = int\ntype Bool = boolean\ntype Rec = { k: Int, j: Int }\nexport const one = (tttttttttttttttttt: Bool, aaaaaaaaaaaaaaaaaa: Int): Option<(x: Int) => Rec> =>\n  if (tttttttttttttttttt) { None } else { Some((x: Int): Rec => { k: x, j: aaaaaaaaaaaaaaaaaa }) }\n",
     ),
-    "  tttttttttttttttttt ? Option.none() : Option.some<(a: Int) => Rec>((\n    x: Int,\n  ) => ({ k: x, j: aaaaaaaaaaaaaaaaaa }));\n",
+    "  $boolean(tttttttttttttttttt) ? Option.none() : Option.some<(a: Int) => Rec>((\n    x: Int,\n  ) => ({ k: x, j: aaaaaaaaaaaaaaaaaa }));\n",
   );
 });
 
@@ -5236,7 +5241,7 @@ Deno.test("a conditional keeps a call alternate on one line when the arrow of th
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (tt: Bool, aa: Int): Option<(x: Int) => Int> =>\n  if (tt) { None } else { Some((x: Int): Int => x) }\n",
     ),
-    "  tt ? Option.none() : Option.some<(a: Int) => Int>((x: Int) => x);\n",
+    "  $boolean(tt) ? Option.none() : Option.some<(a: Int) => Int>((x: Int) => x);\n",
   );
 });
 
@@ -5245,7 +5250,7 @@ Deno.test("a conditional puts ? and : on lines of their own when the arrow body 
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
-    "    return ttttt\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbb))\n      ));\n",
+    "    return $boolean(ttttt)\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbb))\n      ));\n",
   );
 });
 
@@ -5254,7 +5259,7 @@ Deno.test("a conditional that keeps the head of an arrow alternate on its line b
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
-    "    return ttttttttttttttt ? [] : (yield* g((x: Int) =>\n      Effect.succeed(\n        $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n      )\n    ));\n",
+    "    return $boolean(ttttttttttttttt) ? [] : (yield* g((x: Int) =>\n      Effect.succeed(\n        $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n      )\n    ));\n",
   );
 });
 
@@ -5263,7 +5268,7 @@ Deno.test("a conditional with an arrow alternate stays on one line when it fits 
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport const one = (ttt: Bool, ggg: (a: Int) ~> Int fails Stop, aaa: Int): (a: Int) ~> Int fails Stop =>\n  if (ttt) { ggg } else { (x: Int): Int => x + aaa }\n",
     ),
-    "): (a: Int) => Effect.Effect<Int, Stop> =>\n  ttt ? ggg : (($t0: Int) => Effect.succeed(((x: Int) => $int(x + aaa))($t0)));\n",
+    "): (a: Int) => Effect.Effect<Int, Stop> =>\n  $boolean(ttt)\n    ? ggg\n    : (($t0: Int) => Effect.succeed(((x: Int) => $int(x + aaa))($t0)));\n",
   );
 });
 
@@ -5272,7 +5277,7 @@ Deno.test("a conditional keeps the head of an arrow alternate on its line two co
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (tttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
-    "    return tttttttttttttttttttttttttt ? [] : (yield* g((x: Int) =>\n      Effect.succeed(\n        $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n      )\n    ));\n",
+    "    return $boolean(tttttttttttttttttttttttttt)\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed(\n          $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n        )\n      ));\n",
   );
 });
 
@@ -5281,7 +5286,7 @@ Deno.test("a conditional measures the parenthesis of a call alternate in the hea
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttt: Bool, g: (f: (x: Int) ~> Int) ~> Int[], aaaaaaaaaaaaaaa: Int, bbbbbbbbbbbbbbbbbbbbbbb: Int): Int[] ~>\n  if (ttttttttttttttttttttttttttt) { [] } else { g((x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbbbbbbbbbbbbbbb) }\n",
     ),
-    "    return ttttttttttttttttttttttttttt\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed(\n          $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n        )\n      ));\n",
+    "    return $boolean(ttttttttttttttttttttttttttt)\n      ? []\n      : (yield* g((x: Int) =>\n        Effect.succeed(\n          $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbbbbbbbbbbbbbbb),\n        )\n      ));\n",
   );
 });
 
@@ -5290,7 +5295,7 @@ Deno.test("a conditional that is the body of an arrow measures the head of an ar
     oneModule(
       "type Int = int\ntype Bool = boolean\ntype F = (a: Int) ~> Int\nexport const one = (tttttttttttttttttttttttttttttttttttttttt: Bool, ggg: F, aaaaaaaaaaaaaaa: Int, bbbbbbbbbb: Int): F =>\n  if (tttttttttttttttttttttttttttttttttttttttt) { ggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbb }\n",
     ),
-    "): F =>\n  tttttttttttttttttttttttttttttttttttttttt\n    ? ggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) => $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbb))($t0),\n      ));\n",
+    "): F =>\n  $boolean(tttttttttttttttttttttttttttttttttttttttt)\n    ? ggg\n    : (($t0: Int) =>\n      Effect.succeed(\n        ((x: Int) => $int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbb))($t0),\n      ));\n",
   );
 });
 
@@ -5299,7 +5304,7 @@ Deno.test("a conditional inside arrow bodies measures the head of a call alterna
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) ~> Option<Int>) ~> Int, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int): Int ~>\n  h((y: Int): Option<Int> => if (ttttttttttttttttttttttttttttttttttttttt) { None } else { Some(y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) })\n",
     ),
-    "    Effect.succeed(\n      ttttttttttttttttttttttttttttttttttttttt\n        ? Option.none()\n        : Option.some<Int>(\n          $int(\n            y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n    )\n",
+    "    Effect.succeed(\n      $boolean(ttttttttttttttttttttttttttttttttttttttt)\n        ? Option.none()\n        : Option.some<Int>(\n          $int(\n            y + bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n          ),\n        ),\n    )\n",
   );
 });
 
@@ -5308,7 +5313,7 @@ Deno.test("a conditional inside the arrow body of an arrow body keeps the head o
     oneModule(
       "type Int = int\ntype Bool = boolean\ntype F = (a: Int) ~> Int\nexport const one = (tttttttttttttttttttttttttttttttttttt: Bool, h: (f: (y: Int) ~> F) ~> Int, ggg: F, aaaaaaaaaaaaaaa: Int, bbbbbbbbbb: Int): Int ~>\n  h((y: Int): F => if (tttttttttttttttttttttttttttttttttttt) { ggg } else { (x: Int): Int => x + aaaaaaaaaaaaaaa + bbbbbbbbbb + y })\n",
     ),
-    "      tttttttttttttttttttttttttttttttttttt ? ggg : (($t0: Int) =>\n        Effect.succeed(\n          ((x: Int) => $int($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbb) + y))(\n            $t0,\n          ),\n        )),\n",
+    "      $boolean(tttttttttttttttttttttttttttttttttttt)\n        ? ggg\n        : (($t0: Int) =>\n          Effect.succeed(\n            ((x: Int) =>\n              $int($int($int(x + aaaaaaaaaaaaaaa) + bbbbbbbbbb) + y))($t0),\n          )),\n",
   );
 });
 

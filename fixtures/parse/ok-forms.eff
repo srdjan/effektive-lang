@@ -15,7 +15,7 @@ type Shape = { kind: "circle", radius: number } | { kind: "square", side: number
 type Callback = (id: Id, n: int) ~> string fails E | F with S.m | T
 type Grouped = (A | B)[]
 type Nested = Option<Option<int>>
-type Flag = true | false
+type Flag = "left" | "right"
 export type Exported = { x: int }
 
 error NotFound = { id: Id }
@@ -76,7 +76,7 @@ const matched = (o: Option<int>): int =>
 const matchLit = (s: string): int =>
   match s { "a" => 1, "b" => 2, _ => 3 }
 const matchNum = (n: int): string => match n { 1 => "one", _ => "many" }
-const matchBool = (b: boolean): int => match b { true => 1, false => 0 }
+const matchPair = (f: Flag): int => match f { "left" => 1, "right" => 0 }
 const matchTag = (s: Shape): number =>
   match s {
     { kind: "circle", ...c } => c.radius,

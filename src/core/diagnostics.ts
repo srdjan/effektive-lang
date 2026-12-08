@@ -227,6 +227,9 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A pattern is malformed for its use, a binding arm is misplaced or has no nullable subject, or the subject has a type that version 0 cannot match.",
   },
+  "pattern/005": {
+    description: "An exhaustive Boolean match enumerates true and false.",
+  },
   "declaration/001": {
     description:
       "Two declarations or bindings use the same name in one namespace or scope.",

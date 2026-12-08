@@ -79,6 +79,7 @@ export type HelperKey =
   | "sort"
   | "schedule"
   | "unmatched"
+  | "booleanCondition"
   | "hostCheck"
   | "outcome";
 type NamedHelperKey = Exclude<HelperKey, "outcome">;
@@ -92,6 +93,7 @@ const HELPER_NAMES: Readonly<Record<NamedHelperKey, string>> = {
   sort: "$sort",
   schedule: "$schedule",
   unmatched: "$unmatched",
+  booleanCondition: "$boolean",
   hostCheck: "$hostCheck",
 };
 /** The key of a module-level field helper. The key names the helper in the emitted text. */
@@ -118,6 +120,7 @@ export interface EmitNames {
   sort(): string;
   schedule(): string;
   unmatched(): string;
+  booleanCondition(): string;
   outcome(): OutcomeNames;
   hostCheck(): string;
   serviceParameter(): string;
@@ -693,6 +696,7 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     schedule: () => moduleStateHelper("schedule"),
     round: () => moduleStateHelper("round"),
     unmatched: () => moduleStateHelper("unmatched"),
+    booleanCondition: () => moduleStateHelper("booleanCondition"),
     outcome: moduleStateOutcome,
     hostCheck: () => moduleStateHelper("hostCheck"),
     intSchemaName: () => moduleStateHelper("intSchema"),

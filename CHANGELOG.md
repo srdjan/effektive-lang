@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ordinary `match` expressions with `true` and `false` arms give `pattern/005`. Use `if` for this decision. An invalid Boolean condition raises the same `TypeError` as the retired form.
+
 - The source operator `??` gives `syntax/020`. Use an exhaustive `match` for an `Option` or a nullable union.
 
 - An empty `else` on a void guard gives `declaration/020`. This applies when the then branch fits `void`, including `never`.

@@ -1237,7 +1237,7 @@ type IntOrText = Int | Text
 type DurOrText = Duration | Text
 
 const opt = (o: Option<Int>): Int => match o { Some(v) => v, None => 0 }
-const bool = (b: Flag): Int => match b { true => 1, false => 0 }
+const bool = (b: Flag): Int => match b { true => 1, _ => 0 }
 const lit = (m: Mode): Int => match m { "a" => 1, "b" => 2 }
 const nom = (s: Shape): Int => match s { Circle(c) => c.r, Square(q) => q.s }
 const nullable = (n: MaybeInt): Int => match n { null => 0, v => v }

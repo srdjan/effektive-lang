@@ -1028,6 +1028,23 @@
       }
     ]
   },
+  "errors-pattern-boolean-decision": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "pattern-boolean-decision.eff:3:32: error pattern/005: write an `if` for this Boolean decision\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-pattern-foreign-constructor": {
     "args": [
       "check",

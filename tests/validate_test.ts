@@ -2638,7 +2638,9 @@ export const unfoldAliasUnion = (m: Mode): Stream<Mode> =>
 Deno.test("V10: schemaRecursive rejects if/match/pipe around self in checker and accepts parens", () => {
   const head = `type Int = int
 type Node = { value: Int, next?: Node }
+type Branch = "left" | "right"
 const intSchema: Schema<Int> = schema()
+const branch = (value: Branch): Branch => value
 `;
   const withIf = diagnosticsOf(`${head}
 export const badIf: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<Node> =>
@@ -2660,7 +2662,7 @@ export const badIf: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<
 export const badMatch: Schema<Node> = schemaRecursive((self: Schema<Node>): Schema<Node> =>
   schemaStruct({
     value: intSchema,
-    next: schemaOptionalKey(match true { true => self, false => self }),
+    next: schemaOptionalKey(match branch("left") { "left" => self, "right" => self }),
   })
 )
 `);

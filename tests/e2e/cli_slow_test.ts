@@ -276,6 +276,48 @@ Deno.test("cli requires an explicit match for absence fallback", async () => {
   assertReceipt(receipt);
 });
 
+Deno.test("cli requires an if and rejects invalid Boolean conditions at run time", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "strict-boolean-if" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      const defect = "TypeError: a match received a value outside its type";
+      assertEquals(run.lines, [{
+        direct: ["on", "off"],
+        invalid: defect,
+        invalidFalsy: defect,
+        invalidLogicalResult: defect,
+        strictComparison: "off",
+        nullable: "absent",
+        on: { result: "on", events: ["read", "on"] },
+        off: { result: "off", events: ["read", "off"] },
+        defect: {
+          result: "a match received a value outside its type",
+          events: ["read"],
+        },
+      }]);
+
+      await project.edit(
+        "legacy.eff",
+        "type Flag = boolean\n" +
+          "const choose = (flag: Flag) => match flag { true => 1, false => 0 }\n" +
+          "const reverse = (flag: Flag) => match flag { false => 0, true => 1 }\n",
+      );
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1);
+      assertEquals(
+        legacy.stdout,
+        "legacy.eff:2:32: error pattern/005: write an `if` for this Boolean decision\n" +
+          "legacy.eff:3:33: error pattern/005: write an `if` for this Boolean decision\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check lists the diagnostics of every module in path and line order", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "check-sorted-diagnostics" },

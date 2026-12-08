@@ -365,6 +365,14 @@ function isComparisonOperator(operator: string): boolean {
   return operator === "===" || operator === "!==" || operator === "<" ||
     operator === "<=" || operator === ">" || operator === ">=";
 }
+/** Expressions whose TypeScript result is Boolean even with host operands. */
+function producesBoolean(expr: Expr): boolean {
+  if (expr.kind === "literal") return typeof expr.value === "boolean";
+  if (expr.kind !== "binary") return false;
+  return isComparisonOperator(expr.operator) ||
+    ((expr.operator === "&&" || expr.operator === "||") &&
+      producesBoolean(expr.left) && producesBoolean(expr.right));
+}
 /** True when the run is one comparison of two operands, such as `a === b`. */
 function isComparison(run: Run | undefined): run is Run {
   return run !== undefined && run.operands.length === 2 &&
@@ -1669,8 +1677,12 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     expected: Type | undefined,
   ): Emitted {
     const slot = exprEmitterSlotOf(expected, e.type);
+    const condition = kid(e.condition, undefined);
     return exprEmitterConditionalOf(
-      kid(e.condition, undefined),
+      producesBoolean(e.condition) ? condition : plainEmitted([
+        exprEmitterScope.booleanCondition(),
+        callArguments([condition]),
+      ]),
       kid(e.then, slot),
       kid(e.else, slot),
     );
