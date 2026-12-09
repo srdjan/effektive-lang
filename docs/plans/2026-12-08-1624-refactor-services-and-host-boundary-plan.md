@@ -19,7 +19,7 @@ Source code states what it needs. The host states what to use.
 | Rule | Statement |
 | --- | --- |
 | SH-R1 (one import form) | `import { names } from "./x.eff"` imports types, errors, values, and services. An import names things. It grants nothing. |
-| SH-R2 (an export states its services) | An exported function lists the services that it can use in its `with` clause. An omitted clause means none. Local and private functions infer their clause, as today. |
+| SH-R2 (an export states its services) | An exported function lists the service methods that it can use in its `with` clause, as one-way row OWF08 requires. An omitted clause means none. Local and private functions infer their clause, as today. |
 | SH-R3 (one file kind) | Services, errors, and types live in `.eff` files. A host handle is an operation record that a service method returns and `using` brackets. No `.effi` file, `provider`, `host:` registry, companion module, opaque type, or `borrow` remains. |
 | SH-R4 (source implements, the host wires) | Source can implement a service with `layer` and bundle layers with `mergeLayers`. Source never supplies a service to a job. The host entry is the only composition root. It uses Effect's `Layer.provide` and `Effect.provide`. |
 | SH-R5 (checked results) | Each service method call whose result contains a tagged record checks that result at run time. This applies to every implementation. |
@@ -50,7 +50,7 @@ Fable counted 18 concepts today and 9 in its design without opaque types. Codex 
 
 ## Before and after
 
-Fable built every "after" source in this section with the current compiler. I reran its checks on 2026-12-08, and they gave the same results.
+Fable built every "after" source in this section with the current compiler. I reran its checks on 2026-12-08, and they gave the same results. Fable wrote whole-service clauses such as `with Users`. The `with` clauses below use the method lists that the checker reports, because 194 of 204 existing `with` lines name methods and one-way row OWF08 retires whole-service clauses.
 
 ### Example 1: a job that needs one service (`fixtures/examples/`)
 
@@ -91,7 +91,7 @@ After. `host/providers.effi` is deleted, and `effektive.json` is `{}`:
 ```
 import { Name, StoreUnavailable, User, UserId, UserMissing, Users } from "./users-service.eff"
 
-export const displayName = (id: UserId): Name with Users ~>
+export const displayName = (id: UserId): Name with Users.find ~>
   try {
     getUser(id).name
   } catch {
@@ -103,7 +103,7 @@ export const displayName = (id: UserId): Name with Users ~>
 import { displayName } from "./users.eff"
 import { Name, Users } from "./users-service.eff"
 
-export const main = (): Name with Users ~> displayName("u1")
+export const main = (): Name with Users.find ~> displayName("u1")
 ```
 
 ```ts
@@ -144,7 +144,7 @@ After. `host.effi` is deleted, and `effektive.json` is `{}`:
 ```
 import { Request, Receipt, InvalidOrder, CatalogFailure, StoreFailure, Catalog, Store } from "./contracts.eff"
 
-export const submit = (input: unknown): Receipt with Catalog | Store ~> {
+export const submit = (input: unknown): Receipt with Catalog.price | Store.save ~> {
     ...
         retry(Store.save(order), { schedule: storageRetry })
 ```
@@ -202,7 +202,7 @@ const QuoteRepoLive = Layer.provide(QuoteRepoFromPool, DbPoolLive);
 import { AuditPort, InventoryPort, QuoteRepoPort } from "./ports.eff"
 
 export const createQuote = (items: LineItem[]): Quote
-  with InventoryPort | QuoteRepoPort | AuditPort | Scope ~> {
+  with InventoryPort.reserve | QuoteRepoPort.save | AuditPort.logQuote | Scope ~> {
 ```
 
 The JSON report of `main.ts` is byte-equal to the report of the unchanged fixture.
@@ -226,7 +226,7 @@ export const applicationLive: Layer<ArticleStore | Clock | Lexical, PlatformUnav
   mergeLayers(articleStoreLive, clockLive, lexicalLive)
 
 export const publishArticle = (rawId: Text): PublishReceipt
-  with ArticleStore | Clock | Lexical ~>
+  with ArticleStore.load | ArticleStore.publish | Clock.now | Lexical.isBlank | Lexical.isWellFormed ~>
   publishArticleFeature(rawId)
 ```
 
@@ -290,7 +290,7 @@ Sources migrate first, while the old forms still exist, so each step keeps the g
 | --- | --- | --- | --- | --- |
 | SH1 (call-site checks) | Sonnet | `src/core/emit/decls.ts`, `src/core/emit/expr.ts`, `tests/emit_host_slow_test.ts` | `fixtures/emit/host-checks/host-wrong.ts` gives the same `TypeError` text through the call-site check. The cost table in `docs/status.md` gets a new measured row | 40 |
 | SH2 (migrate programs) | Sonnet | The 5 applications, `fixtures/axiomatic-hexagonal/`, `fixtures/examples/`, and the end-to-end and emit fixtures that use headers, `provide`, or `.effi` | Each application test passes with unchanged expected events. Only the update command changes receipts | 60 |
-| SH3 (one import form) | Sonnet | `src/core/parse.ts`, `src/core/resolve.ts`, `src/core/service_bounds.ts`, `src/core/check_project.ts`, `src/core/infer_contracts.ts`, tests with inline headers | `deno task check` passes. `imports` gives a diagnostic with a fix. `requirement-contract/001` without a clause says "add `with S`" | 50 |
+| SH3 (one import form) | Sonnet | `src/core/parse.ts`, `src/core/resolve.ts`, `src/core/service_bounds.ts`, `src/core/check_project.ts`, `src/core/infer_contracts.ts`, tests with inline headers | `deno task check` passes. `imports` gives a diagnostic with a fix. `requirement-contract/001` offers a fix that writes the inferred method list | 50 |
 | SH4 (delete `provide`) | Sonnet | `src/core/resolve.ts`, `src/core/check_builtins/layer.ts`, `src/core/ir.ts` (version 13), `src/core/lower.ts`, `src/core/validate/`, `src/core/emit/families/layer.ts`, `src/core/contract_origins.ts`, tests | `deno task check` passes. A `provide` call gives a diagnostic that names the host entry | 50 |
 | SH5 (delete `.effi`) | Sonnet | `.effi` parse mode, `provider`, `opaque type`, `borrow`, the `host:` resolver, `src/core/project_config.ts`, the companion emission, `host-boundary/001`, tests | `deno task check` passes. A `.effi` path, a `host:` import, and a `host` configuration key each give a diagnostic | 60 |
 | SH6 (docs and site) | Sonnet | `docs/language-rules.md`, both tutorials, `docs/architecture.md` (D10, Q10), `docs/status.md` (stopping rule), `CHANGELOG.md`, the one-way plan rows OWD4 and OWF10, and the sibling `effektive` files | `website_examples_slow_test` and `ir_site_slow_test` pass | 40 |
