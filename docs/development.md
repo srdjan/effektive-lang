@@ -51,15 +51,13 @@ Commit website edits in the website repository.
 
 An error fixture is a file in `fixtures/errors/` or a project directory in
 `fixtures/errors/`. Its name is `<category>-<topic>`, where the category is a
-diagnostic category such as `syntax` or `module`. A host interface file error
-uses the extension `.effi`.
+diagnostic category such as `syntax` or `module`.
 
 A single file runs as a project with one module and an empty project file. A
 file whose name starts with `syntax-` only goes through the parser.
 
 A project directory holds its own `effektive.json` and the files of the case.
-The test loads every `.eff` file of the directory as an entry. A host interface
-file must have an import that reaches it.
+The test loads every `.eff` file of the directory as an entry.
 
 A line that contains only `// error: <code>` marks one expected diagnostic. The
 diagnostic span must start on the line directly below the marker. A diagnostic
@@ -68,6 +66,10 @@ code looks like `syntax/008`.
 Several marker lines in a row all apply to the first line below the run. The
 test compares the sorted list of file, line, and code. The case must produce
 exactly the marked diagnostics and no others.
+
+Some files cannot hold a marker comment, such as a removed `.effi` file or
+`effektive.json`. A project directory lists the diagnostics of those files in
+`markers.txt`, one `<file>:<line> <code>` entry on each line.
 
 A missing token has an empty span. The span sits at the end of the last real
 token. The marker goes above the incomplete line.

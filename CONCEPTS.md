@@ -130,13 +130,6 @@ The form is `(value: T) => U`. The [effect arrow](#effect-arrow) gives an effect
 A pure function fits an effect function type. An effect function does not fit a pure function type.
 The `pure` modifier no longer exists. Empty effect sets alone do not establish purity.
 
-### Companion module
-
-The generated TypeScript module of a host interface file: `host.effi` gives `host.effi.ts`.
-
-It holds the types, types with identity, errors, and services of the interface, so the compiler owns each tag string. Source modules and the host module import those values from it. The host module supplies only the opaque types and the providers.
-_Avoid: interface module, host types module_
-
 ## Verification
 
 ### Surface snapshot
