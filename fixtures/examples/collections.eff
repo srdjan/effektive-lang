@@ -3,10 +3,10 @@ type Amount = int
 
 type User = { name: string, active: boolean }
 
-export const activeNames = (users: User[]): Name[] =>
-  users
-    |> filter((user) => user.active)
-    |> map((user) => user.name)
+export const activeNames = (users: User[]): Name[] => {
+  const active = filter(users, (user) => user.active)
+  map(active, (user) => user.name)
+}
 
 export const total = (amounts: Amount[]): Amount =>
-  amounts |> fold(0, (sum, amount) => sum + amount)
+  fold(amounts, 0, (sum, amount) => sum + amount)

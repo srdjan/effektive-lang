@@ -107,6 +107,37 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           await page.locator("#source-pane .pg-effect-arrow").count(),
           1,
         );
+
+        await page.locator('[role=tab][data-path="collections.eff"]').click();
+        await page.locator("#problems-region").waitFor({ state: "hidden" });
+        await replaceSource(
+          page,
+          "type Int = int\nexport const selected = (): Int[] => [1] |> map((n) => n)\n",
+        );
+        await page.locator("#problems-title", { hasText: "Problems (1)" })
+          .waitFor();
+        const retired = await visibleText(page, "#problems");
+        assertEquals(
+          retired,
+          "collections.eff:2:45 type-mismatch/015 write a direct call for the builtin `map`",
+        );
+        project.record({
+          kind: "browser",
+          action: "write a traversal stage",
+          text: retired,
+        });
+        await replaceSource(
+          page,
+          "type Int = int\nexport const selected = (): Int[] => map([1], (n) => n)\n",
+        );
+        await page.locator("#problems-region").waitFor({ state: "hidden" });
+        const direct = await visibleText(page, "#output-pane .cm-content");
+        assert(direct.includes("[1].map("), direct);
+        project.record({
+          kind: "browser",
+          action: "write a direct traversal call",
+          text: direct,
+        });
       });
     },
   );

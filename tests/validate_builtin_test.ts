@@ -354,7 +354,7 @@ service S {
   b(n: Int): Flag
 }
 const m = (xs: Int[]): Int[] fails Stop with S.a ~> map(xs, (n) ~> S.a(n))
-const f = (xs: Int[]): Int[] with S.b ~> xs |> filter((n) ~> S.b(n))
+const f = (xs: Int[]): Int[] with S.b ~> filter(xs, (n) ~> S.b(n))
 const g = (xs: Int[]): Int fails Stop with S.a ~> fold(xs, 0, (t, n) ~> t + S.a(n))
 `;
   lower(source);

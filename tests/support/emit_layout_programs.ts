@@ -1,8 +1,8 @@
 // @light-fp adapter
 // Generated programs for the emitted layout property tests. Each program is one
 // module. A program uses identifiers of 30 to 110 characters in a syntactic
-// position, long strings, long closure chains in call arguments, long
-// pipeline temporaries, refined types, checked entries, sensitive-field
+// position, long strings, long closure chains in call arguments, local bindings
+// with long types, refined types, checked entries, sensitive-field
 // helpers, record fields that hold an option, a tuple, and a literal union,
 // a recursive record type, and a local closure of one head. The text is plain
 // Effektive source, so the tests compile it as it is.
@@ -136,7 +136,7 @@ const FORMS: Readonly<Record<string, Form>> = {
       name(r, "right", range),
       name(r, "total", range),
     ];
-    return `${HEAD}const read = (xs: Int[]) => xs |> map((alpha: Int) => (beta: Int) => ({ ${l}: alpha, ${m}: beta, ${t}: alpha + beta }))\n`;
+    return `${HEAD}const read = (xs: Int[]) => map(xs, (alpha: Int) => (beta: Int) => ({ ${l}: alpha, ${m}: beta, ${t}: alpha + beta }))\n`;
   },
   closureArgument: (r, range) => {
     const a = name(r, "alpha", range);
@@ -146,21 +146,21 @@ const FORMS: Readonly<Record<string, Form>> = {
       name(r, "right", range),
       name(r, "total", range),
     ];
-    return `${HEAD}const read = (xs: Int[]) => xs |> map((${a}: Int) => (${b}: Int) => ({ ${l}: ${a}, ${m}: ${b}, ${t}: ${a} + ${b} }))\n`;
+    return `${HEAD}const read = (xs: Int[]) => map(xs, (${a}: Int) => (${b}: Int) => ({ ${l}: ${a}, ${m}: ${b}, ${t}: ${a} + ${b} }))\n`;
   },
   closureFold: (r, range) => {
     const a = name(r, "accumulator", range);
     const c = name(r, "current", range);
-    return `${HEAD}const read = (xs: Int[]) => xs |> fold((q: Int) => q, (${a}, ${c}) => (q: Int) => q + 1)\n`;
+    return `${HEAD}const read = (xs: Int[]) => fold(xs, (q: Int) => q, (${a}, ${c}) => (q: Int) => q + 1)\n`;
   },
-  pipelineTemporary: (r, range) => {
+  closureArrayBinding: (r, range) => {
     const [l, m, t] = [
       name(r, "left", range),
       name(r, "right", range),
       name(r, "total", range),
     ];
     const maker = name(r, "maker", range);
-    return `${HEAD}const ${maker} = (n: Int) => (m: Int) => ({ ${l}: n, ${m}: m, ${t}: n + m })\nconst makers = (xs: Int[]) => xs |> map((n: Int) => ${maker}(n))\nexport const read = (xs: Int[]): Int[] => makers(xs) |> map((f) => f(1).${l})\n`;
+    return `${HEAD}const ${maker} = (n: Int) => (m: Int) => ({ ${l}: n, ${m}: m, ${t}: n + m })\nconst makers = (xs: Int[]) => map(xs, (n: Int) => ${maker}(n))\nexport const read = (xs: Int[]): Int[] => {\n  const functions = makers(xs)\n  map(functions, (f) => f(1).${l})\n}\n`;
   },
   refined: (r, range) => {
     const [a, b, w] = [

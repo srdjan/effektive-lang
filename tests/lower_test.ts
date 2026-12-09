@@ -191,47 +191,42 @@ Deno.test("a module without builtins has no prelude import", () => {
 
 // ------------------------------------------------------------------ pipelines
 
-Deno.test("the activeNames pipeline of users lowers to bindings and calls", () => {
+Deno.test("the users activeNames function lowers its explicit bindings and calls", () => {
   const source = exampleText("users");
   const ir = lowered(examples(), "users");
   const body = functionBody(ir, "activeNames");
-  assertEquals(body.kind, "block");
-  if (body.kind !== "block") return;
+  assert(body.kind === "block");
   assertEquals(body.steps.length, 2);
   const [first, second] = body.steps;
   assert(first.kind === "bind" && second.kind === "bind");
-  assertEquals(first.binding.name, "$p1");
-  assertEquals(first.binding.id, "local:users#activeNames/$p1");
-  assertEquals(second.binding.name, "$p2");
-  assertEquals(second.binding.id, "local:users#activeNames/$p2");
-
-  // A generated binding uses the span of the left expression.
-  assertEquals(textOf(source, first.binding.span), "Users.all()");
-  assertEquals(
-    textOf(source, second.binding.span),
-    "Users.all()\n    |> filter((user) => user.active)",
-  );
-  assertEquals(first.value.kind, "perform");
+  assertEquals(first.binding.name, "users");
+  assertEquals(first.binding.id, "local:users#activeNames/users");
+  assertEquals(second.binding.name, "active");
+  assertEquals(second.binding.id, "local:users#activeNames/active");
+  assertEquals(textOf(source, first.binding.span), "users");
+  assertEquals(textOf(source, second.binding.span), "active");
+  assert(first.value.kind === "perform");
   assertEquals(textOf(source, first.value.span), "Users.all()");
 
-  // Each call keeps the span of its stage.
   assert(second.value.kind === "call");
   assertEquals(
     textOf(source, second.value.span),
-    "filter((user) => user.active)",
+    "filter(users, (user) => user.active)",
   );
   assert(body.result.kind === "call");
-  assertEquals(textOf(source, body.result.span), "map((user) => user.name)");
+  assertEquals(
+    textOf(source, body.result.span),
+    "map(active, (user) => user.name)",
+  );
 
-  // A reference to a generated binding uses the same span as the binding.
   const [filterInput] = second.value.arguments;
   assert(filterInput.kind === "reference");
   assertEquals(filterInput.target, first.binding.id);
-  assertEquals(filterInput.span, first.binding.span);
+  assertEquals(textOf(source, filterInput.span), "users");
   const [mapInput] = body.result.arguments;
   assert(mapInput.kind === "reference");
   assertEquals(mapInput.target, second.binding.id);
-  assertEquals(mapInput.span, second.binding.span);
+  assertEquals(textOf(source, mapInput.span), "active");
 
   // The callees are builtin ids that the prelude import supplies.
   const exported = preludeExports(ir);
@@ -264,22 +259,21 @@ Deno.test("the activeNames pipeline of users lowers to bindings and calls", () =
   assertEquals(prelude?.types, []);
 });
 
-Deno.test("a pure pipeline in collections binds its base value", () => {
+Deno.test("the collections total function passes its input directly to fold", () => {
   const ir = lowered(examples(), "collections");
   const body = functionBody(ir, "total");
-  assert(body.kind === "block");
-  assertEquals(body.steps.length, 1);
-  const [only] = body.steps;
-  assert(only.kind === "bind");
-  assertEquals(only.binding.id, "local:collections#total/$p1");
+  assert(body.kind === "call");
+  const [input] = body.arguments;
+  assert(input.kind === "reference");
+  assertEquals(input.target, "local:collections#total/amounts");
   assertEquals(body.execution, "pure");
 });
 
 Deno.test("a pipeline binding skips a $p name that the source uses", () => {
   const ir = lowerText(
-    "export const p = (y: Int): Int => {\n" +
-      "  const $p1 = 10\n" +
-      "  [y] |> fold($p1, (a, n) => a + n)\n" +
+    "export const p = (y: Int): Int[] ~> {\n" +
+      "  const $p1 = defer(y)\n" +
+      "  ([$p1]) |> all\n" +
       "}\n" +
       "type Int = int\n",
   );
@@ -338,7 +332,10 @@ const viaPerform = (): Int with A.num | B.twice ~> {
   B.twice(value)
 }
 const viaFail = (): Int fails Boom with A.boom ~> A.boom() |> fail
-const viaCall = (): Int with A.num ~> [A.num()] |> fold(0, (a, n) => a + n)
+const viaCall = (): Int with A.num ~> {
+  const values = [A.num()]
+  fold(values, 0, (a, n) => a + n)
+}
 type Int = int
 `);
   const stage = (name: string) => {
@@ -375,13 +372,13 @@ type Int = int
 const COLLECTIONS = `
 type User = { name: string, active: boolean }
 const names = (users: User[]): Text[] =>
-  users |> map((user) => user.name)
+  map(users, (user) => user.name)
 const moreNames = (people: User[]): Text[] =>
-  people |> map((p) => p.name)
+  map(people, (p) => p.name)
 const flags = (users: User[]): Bool[] =>
-  users |> map((user) => user.active)
+  map(users, (user) => user.active)
 const total = (xs: Int[]): Int =>
-  xs |> fold(0, (sum, x) => sum + x)
+  fold(xs, 0, (sum, x) => sum + x)
 type Int = int
 type Text = string
 type Bool = boolean
@@ -435,8 +432,8 @@ const later = (n: Int): Int => n * 2
 
 Deno.test("a different element type gives a different identity", () => {
   const ir = lowerText(`
-const a = (xs: Int[]): Int[] => xs |> map((x) => x)
-const b = (xs: Text[]): Text[] => xs |> map((x) => x)
+const a = (xs: Int[]): Int[] => map(xs, (x) => x)
+const b = (xs: Text[]): Text[] => map(xs, (x) => x)
 type Int = int
 type Text = string
 `);
@@ -776,10 +773,10 @@ const scheduled = () ~> retry(() ~> Jobs.next(), { schedule: policy })
 
 Deno.test("an Option match numbers subject pipeline bindings before arm pipeline bindings", () => {
   const text = `type Ints = int[]
-export const f = (xs: Ints, ys: Ints): Ints =>
-  match Some(xs |> map((x) => x + 1)) {
+export const f = (xs: Effect<Ints>, ys: Effect<Ints>): Ints ~>
+  match Some(xs |> run) {
     Some(value) => value,
-    None => ys |> map((y) => y + 2)
+    None => ys |> run
   }
 `;
   const checked = checkText(text);

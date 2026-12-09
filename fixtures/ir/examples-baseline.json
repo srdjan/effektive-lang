@@ -2,12 +2,12 @@
   {
     "files": {
       "effektive.json": "{}\n",
-      "collections.eff": "type Name = string\ntype Amount = int\n\ntype User = { name: string, active: boolean }\n\nexport const activeNames = (users: User[]): Name[] =>\n  users\n    |> filter((user) => user.active)\n    |> map((user) => user.name)\n\nexport const total = (amounts: Amount[]): Amount =>\n  amounts |> fold(0, (sum, amount) => sum + amount)\n",
+      "collections.eff": "type Name = string\ntype Amount = int\n\ntype User = { name: string, active: boolean }\n\nexport const activeNames = (users: User[]): Name[] => {\n  const active = filter(users, (user) => user.active)\n  map(active, (user) => user.name)\n}\n\nexport const total = (amounts: Amount[]): Amount =>\n  fold(amounts, 0, (sum, amount) => sum + amount)\n",
       "log.eff": "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const log = (message: Message): void with Console ~>\n  Console.print(message)\n",
       "main.eff": "import { displayName } from \"./users.eff\"\nimport { Name, Users } from \"./users-service.eff\"\n\nexport const main = (): Name with Users.find ~> displayName(\"u1\")\n",
       "pay.eff": "type Cents = int\ntype ChargeId = string\n\ntype OrderId = string\ntype Order = {\n  id: OrderId,\n  totalCents: int,\n  status: \"pending\" | \"paid\"\n}\n\nerror OrderNotFound = { id: OrderId }\nerror PaymentDeclined = { reason: string }\n\nservice Orders {\n  readonly find(id: OrderId): Option<Order>\n  idempotent save(order: Order): void\n}\n\nservice Payments {\n  idempotent charge(amount: Cents): ChargeId fails PaymentDeclined\n}\n\nconst findOrder = (id: OrderId) ~>\n  match Orders.find(id) {\n    Some(order) => order,\n    None => fail(OrderNotFound({ id: id }))\n  }\n\nconst chargeOrder = (order: Order) ~> {\n  retry(Payments.charge(order.totalCents), { times: 2 })\n  order\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) ~> {\n  Orders.save(order)\n  order\n}\n\nexport const pay = (id: OrderId): Order\n  with Orders | Payments ~> {\n  const order = findOrder(id)\n  const charged = chargeOrder(order)\n  const paid = markPaid(charged)\n  saveOrder(paid)\n}\n",
       "users-service.eff": "export type UserId = string\nexport type Name = string\n\nexport type User = {\n  id: string,\n  name: string,\n  active: boolean\n}\n\nexport error UserMissing = { id: string }\nexport error StoreUnavailable = { message: string }\n\nexport service Users {\n  readonly find(id: UserId): Option<User> fails StoreUnavailable\n  idempotent save(user: User): void fails StoreUnavailable\n  readonly all(): User[] fails StoreUnavailable\n}\n",
-      "users.eff": "import {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users\n} from \"./users-service.eff\"\n\nexport const getUser = (id: UserId): User with Users.find ~>\n  match Users.find(id) {\n    Some(user) => user,\n    None => fail(UserMissing({ id: id }))\n  }\n\nexport const rename = (id: UserId, name: Name): User with Users.find | Users.save ~> {\n  const user = getUser(id)\n  const renamed = { ...user, name: name }\n  Users.save(renamed)\n  renamed\n}\n\nexport const displayName = (id: UserId): Name with Users.find ~>\n  try {\n    getUser(id).name\n  } catch {\n    UserMissing(error) => \"Guest\"\n  }\n\nexport const activeNames = (): Name[] with Users.all ~>\n  Users.all()\n    |> filter((user) => user.active)\n    |> map((user) => user.name)\n\n"
+      "users.eff": "import {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users\n} from \"./users-service.eff\"\n\nexport const getUser = (id: UserId): User with Users.find ~>\n  match Users.find(id) {\n    Some(user) => user,\n    None => fail(UserMissing({ id: id }))\n  }\n\nexport const rename = (id: UserId, name: Name): User with Users.find | Users.save ~> {\n  const user = getUser(id)\n  const renamed = { ...user, name: name }\n  Users.save(renamed)\n  renamed\n}\n\nexport const displayName = (id: UserId): Name with Users.find ~>\n  try {\n    getUser(id).name\n  } catch {\n    UserMissing(error) => \"Guest\"\n  }\n\nexport const activeNames = (): Name[] with Users.all ~> {\n  const users = Users.all()\n  const active = filter(users, (user) => user.active)\n  map(active, (user) => user.name)\n}\n\n"
     },
     "modules": [
       {
@@ -100,11 +100,11 @@
                       "execution": "pure",
                       "kind": "reference",
                       "span": {
-                        "end": 183,
+                        "end": 207,
                         "source": "collections.eff",
-                        "start": 141
+                        "start": 201
                       },
-                      "target": "local:collections#activeNames/$p2",
+                      "target": "local:collections#activeNames/active",
                       "type": {
                         "element": {
                           "id": "type:collections#User",
@@ -130,9 +130,9 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 209,
+                            "end": 223,
                             "source": "collections.eff",
-                            "start": 205
+                            "start": 219
                           },
                           "target": "local:collections#activeNames/user/2",
                           "type": {
@@ -141,9 +141,9 @@
                           }
                         },
                         "span": {
-                          "end": 214,
+                          "end": 228,
                           "source": "collections.eff",
-                          "start": 205
+                          "start": 219
                         },
                         "type": {
                           "kind": "primitive",
@@ -161,9 +161,9 @@
                           "id": "local:collections#activeNames/user/2",
                           "name": "user",
                           "span": {
-                            "end": 200,
+                            "end": 214,
                             "source": "collections.eff",
-                            "start": 196
+                            "start": 210
                           },
                           "type": {
                             "id": "type:collections#User",
@@ -172,9 +172,9 @@
                         }
                       ],
                       "span": {
-                        "end": 214,
+                        "end": 228,
                         "source": "collections.eff",
-                        "start": 195
+                        "start": 209
                       },
                       "type": {
                         "effects": {
@@ -204,9 +204,9 @@
                     "execution": "pure",
                     "kind": "reference",
                     "span": {
-                      "end": 194,
+                      "end": 200,
                       "source": "collections.eff",
-                      "start": 191
+                      "start": 197
                     },
                     "target": "value:collections#$builtin/map/8d563422cc9f",
                     "type": {
@@ -259,9 +259,9 @@
                   "execution": "pure",
                   "kind": "call",
                   "span": {
-                    "end": 215,
+                    "end": 229,
                     "source": "collections.eff",
-                    "start": 191
+                    "start": 197
                   },
                   "type": {
                     "element": {
@@ -272,19 +272,19 @@
                   }
                 },
                 "span": {
-                  "end": 215,
+                  "end": 231,
                   "source": "collections.eff",
-                  "start": 141
+                  "start": 139
                 },
                 "steps": [
                   {
                     "binding": {
-                      "id": "local:collections#activeNames/$p1",
-                      "name": "$p1",
+                      "id": "local:collections#activeNames/active",
+                      "name": "active",
                       "span": {
-                        "end": 146,
+                        "end": 155,
                         "source": "collections.eff",
-                        "start": 141
+                        "start": 149
                       },
                       "type": {
                         "element": {
@@ -294,48 +294,6 @@
                         "kind": "array"
                       }
                     },
-                    "generated": true,
-                    "kind": "bind",
-                    "value": {
-                      "effects": {
-                        "failures": [],
-                        "requirements": []
-                      },
-                      "execution": "pure",
-                      "kind": "reference",
-                      "span": {
-                        "end": 146,
-                        "source": "collections.eff",
-                        "start": 141
-                      },
-                      "target": "local:collections#activeNames/users",
-                      "type": {
-                        "element": {
-                          "id": "type:collections#User",
-                          "kind": "named"
-                        },
-                        "kind": "array"
-                      }
-                    }
-                  },
-                  {
-                    "binding": {
-                      "id": "local:collections#activeNames/$p2",
-                      "name": "$p2",
-                      "span": {
-                        "end": 183,
-                        "source": "collections.eff",
-                        "start": 141
-                      },
-                      "type": {
-                        "element": {
-                          "id": "type:collections#User",
-                          "kind": "named"
-                        },
-                        "kind": "array"
-                      }
-                    },
-                    "generated": true,
                     "kind": "bind",
                     "value": {
                       "arguments": [
@@ -347,11 +305,11 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 146,
+                            "end": 170,
                             "source": "collections.eff",
-                            "start": 141
+                            "start": 165
                           },
-                          "target": "local:collections#activeNames/$p1",
+                          "target": "local:collections#activeNames/users",
                           "type": {
                             "element": {
                               "id": "type:collections#User",
@@ -377,9 +335,9 @@
                               "execution": "pure",
                               "kind": "reference",
                               "span": {
-                                "end": 175,
+                                "end": 186,
                                 "source": "collections.eff",
-                                "start": 171
+                                "start": 182
                               },
                               "target": "local:collections#activeNames/user",
                               "type": {
@@ -388,9 +346,9 @@
                               }
                             },
                             "span": {
-                              "end": 182,
+                              "end": 193,
                               "source": "collections.eff",
-                              "start": 171
+                              "start": 182
                             },
                             "type": {
                               "kind": "primitive",
@@ -408,9 +366,9 @@
                               "id": "local:collections#activeNames/user",
                               "name": "user",
                               "span": {
-                                "end": 166,
+                                "end": 177,
                                 "source": "collections.eff",
-                                "start": 162
+                                "start": 173
                               },
                               "type": {
                                 "id": "type:collections#User",
@@ -419,9 +377,9 @@
                             }
                           ],
                           "span": {
-                            "end": 182,
+                            "end": 193,
                             "source": "collections.eff",
-                            "start": 161
+                            "start": 172
                           },
                           "type": {
                             "effects": {
@@ -451,9 +409,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 160,
+                          "end": 164,
                           "source": "collections.eff",
-                          "start": 154
+                          "start": 158
                         },
                         "target": "value:collections#$builtin/filter/7bb109852e57",
                         "type": {
@@ -506,9 +464,9 @@
                       "execution": "pure",
                       "kind": "call",
                       "span": {
-                        "end": 183,
+                        "end": 194,
                         "source": "collections.eff",
-                        "start": 154
+                        "start": 158
                       },
                       "type": {
                         "element": {
@@ -550,7 +508,7 @@
                 }
               ],
               "span": {
-                "end": 215,
+                "end": 231,
                 "source": "collections.eff",
                 "start": 85
               },
@@ -586,148 +544,197 @@
             },
             {
               "body": {
-                "effects": {
-                  "failures": [],
-                  "requirements": []
-                },
-                "execution": "pure",
-                "kind": "block",
-                "result": {
-                  "arguments": [
-                    {
+                "arguments": [
+                  {
+                    "effects": {
+                      "failures": [],
+                      "requirements": []
+                    },
+                    "execution": "pure",
+                    "kind": "reference",
+                    "span": {
+                      "end": 299,
+                      "source": "collections.eff",
+                      "start": 292
+                    },
+                    "target": "local:collections#total/amounts",
+                    "type": {
+                      "element": {
+                        "id": "type:collections#Amount",
+                        "kind": "named"
+                      },
+                      "kind": "array"
+                    }
+                  },
+                  {
+                    "effects": {
+                      "failures": [],
+                      "requirements": []
+                    },
+                    "execution": "pure",
+                    "kind": "literal",
+                    "span": {
+                      "end": 302,
+                      "source": "collections.eff",
+                      "start": 301
+                    },
+                    "type": {
+                      "kind": "primitive",
+                      "name": "int"
+                    },
+                    "value": 0
+                  },
+                  {
+                    "body": {
                       "effects": {
                         "failures": [],
                         "requirements": []
                       },
                       "execution": "pure",
-                      "kind": "reference",
-                      "span": {
-                        "end": 278,
-                        "source": "collections.eff",
-                        "start": 271
-                      },
-                      "target": "local:collections#total/$p1",
-                      "type": {
-                        "element": {
-                          "id": "type:collections#Amount",
-                          "kind": "named"
-                        },
-                        "kind": "array"
-                      }
-                    },
-                    {
-                      "effects": {
-                        "failures": [],
-                        "requirements": []
-                      },
-                      "execution": "pure",
-                      "kind": "literal",
-                      "span": {
-                        "end": 288,
-                        "source": "collections.eff",
-                        "start": 287
-                      },
-                      "type": {
-                        "kind": "primitive",
-                        "name": "int"
-                      },
-                      "value": 0
-                    },
-                    {
-                      "body": {
+                      "kind": "binary",
+                      "left": {
                         "effects": {
                           "failures": [],
                           "requirements": []
                         },
                         "execution": "pure",
-                        "kind": "binary",
-                        "left": {
-                          "effects": {
-                            "failures": [],
-                            "requirements": []
-                          },
-                          "execution": "pure",
-                          "kind": "reference",
-                          "span": {
-                            "end": 310,
-                            "source": "collections.eff",
-                            "start": 307
-                          },
-                          "target": "local:collections#total/sum",
-                          "type": {
-                            "id": "type:collections#Amount",
-                            "kind": "named"
-                          }
-                        },
-                        "operator": "+",
-                        "right": {
-                          "effects": {
-                            "failures": [],
-                            "requirements": []
-                          },
-                          "execution": "pure",
-                          "kind": "reference",
-                          "span": {
-                            "end": 319,
-                            "source": "collections.eff",
-                            "start": 313
-                          },
-                          "target": "local:collections#total/amount",
-                          "type": {
-                            "id": "type:collections#Amount",
-                            "kind": "named"
-                          }
-                        },
+                        "kind": "reference",
                         "span": {
-                          "end": 319,
+                          "end": 324,
                           "source": "collections.eff",
-                          "start": 307
+                          "start": 321
+                        },
+                        "target": "local:collections#total/sum",
+                        "type": {
+                          "id": "type:collections#Amount",
+                          "kind": "named"
+                        }
+                      },
+                      "operator": "+",
+                      "right": {
+                        "effects": {
+                          "failures": [],
+                          "requirements": []
+                        },
+                        "execution": "pure",
+                        "kind": "reference",
+                        "span": {
+                          "end": 333,
+                          "source": "collections.eff",
+                          "start": 327
+                        },
+                        "target": "local:collections#total/amount",
+                        "type": {
+                          "id": "type:collections#Amount",
+                          "kind": "named"
+                        }
+                      },
+                      "span": {
+                        "end": 333,
+                        "source": "collections.eff",
+                        "start": 321
+                      },
+                      "type": {
+                        "id": "type:collections#Amount",
+                        "kind": "named"
+                      }
+                    },
+                    "effects": {
+                      "failures": [],
+                      "requirements": []
+                    },
+                    "execution": "pure",
+                    "kind": "closure",
+                    "parameters": [
+                      {
+                        "id": "local:collections#total/sum",
+                        "name": "sum",
+                        "span": {
+                          "end": 308,
+                          "source": "collections.eff",
+                          "start": 305
                         },
                         "type": {
                           "id": "type:collections#Amount",
                           "kind": "named"
                         }
                       },
+                      {
+                        "id": "local:collections#total/amount",
+                        "name": "amount",
+                        "span": {
+                          "end": 316,
+                          "source": "collections.eff",
+                          "start": 310
+                        },
+                        "type": {
+                          "id": "type:collections#Amount",
+                          "kind": "named"
+                        }
+                      }
+                    ],
+                    "span": {
+                      "end": 333,
+                      "source": "collections.eff",
+                      "start": 304
+                    },
+                    "type": {
                       "effects": {
                         "failures": [],
                         "requirements": []
                       },
                       "execution": "pure",
-                      "kind": "closure",
+                      "kind": "function",
                       "parameters": [
                         {
-                          "id": "local:collections#total/sum",
-                          "name": "sum",
-                          "span": {
-                            "end": 294,
-                            "source": "collections.eff",
-                            "start": 291
-                          },
-                          "type": {
-                            "id": "type:collections#Amount",
-                            "kind": "named"
-                          }
+                          "id": "type:collections#Amount",
+                          "kind": "named"
                         },
                         {
-                          "id": "local:collections#total/amount",
-                          "name": "amount",
-                          "span": {
-                            "end": 302,
-                            "source": "collections.eff",
-                            "start": 296
-                          },
-                          "type": {
-                            "id": "type:collections#Amount",
-                            "kind": "named"
-                          }
+                          "id": "type:collections#Amount",
+                          "kind": "named"
                         }
                       ],
-                      "span": {
-                        "end": 319,
-                        "source": "collections.eff",
-                        "start": 290
+                      "result": {
+                        "id": "type:collections#Amount",
+                        "kind": "named"
+                      }
+                    }
+                  }
+                ],
+                "callee": {
+                  "effects": {
+                    "failures": [],
+                    "requirements": []
+                  },
+                  "execution": "pure",
+                  "kind": "reference",
+                  "span": {
+                    "end": 291,
+                    "source": "collections.eff",
+                    "start": 287
+                  },
+                  "target": "value:collections#$builtin/fold/9bf50209798a",
+                  "type": {
+                    "effects": {
+                      "failures": [],
+                      "requirements": []
+                    },
+                    "execution": "pure",
+                    "kind": "function",
+                    "parameters": [
+                      {
+                        "element": {
+                          "id": "type:collections#Amount",
+                          "kind": "named"
+                        },
+                        "kind": "array"
                       },
-                      "type": {
+                      {
+                        "id": "type:collections#Amount",
+                        "kind": "named"
+                      },
+                      {
                         "effects": {
                           "failures": [],
                           "requirements": []
@@ -749,133 +756,24 @@
                           "kind": "named"
                         }
                       }
+                    ],
+                    "result": {
+                      "id": "type:collections#Amount",
+                      "kind": "named"
                     }
-                  ],
-                  "callee": {
-                    "effects": {
-                      "failures": [],
-                      "requirements": []
-                    },
-                    "execution": "pure",
-                    "kind": "reference",
-                    "span": {
-                      "end": 286,
-                      "source": "collections.eff",
-                      "start": 282
-                    },
-                    "target": "value:collections#$builtin/fold/9bf50209798a",
-                    "type": {
-                      "effects": {
-                        "failures": [],
-                        "requirements": []
-                      },
-                      "execution": "pure",
-                      "kind": "function",
-                      "parameters": [
-                        {
-                          "element": {
-                            "id": "type:collections#Amount",
-                            "kind": "named"
-                          },
-                          "kind": "array"
-                        },
-                        {
-                          "id": "type:collections#Amount",
-                          "kind": "named"
-                        },
-                        {
-                          "effects": {
-                            "failures": [],
-                            "requirements": []
-                          },
-                          "execution": "pure",
-                          "kind": "function",
-                          "parameters": [
-                            {
-                              "id": "type:collections#Amount",
-                              "kind": "named"
-                            },
-                            {
-                              "id": "type:collections#Amount",
-                              "kind": "named"
-                            }
-                          ],
-                          "result": {
-                            "id": "type:collections#Amount",
-                            "kind": "named"
-                          }
-                        }
-                      ],
-                      "result": {
-                        "id": "type:collections#Amount",
-                        "kind": "named"
-                      }
-                    }
-                  },
-                  "effects": {
-                    "failures": [],
-                    "requirements": []
-                  },
-                  "execution": "pure",
-                  "kind": "call",
-                  "span": {
-                    "end": 320,
-                    "source": "collections.eff",
-                    "start": 282
-                  },
-                  "type": {
-                    "id": "type:collections#Amount",
-                    "kind": "named"
                   }
                 },
+                "effects": {
+                  "failures": [],
+                  "requirements": []
+                },
+                "execution": "pure",
+                "kind": "call",
                 "span": {
-                  "end": 320,
+                  "end": 334,
                   "source": "collections.eff",
-                  "start": 271
+                  "start": 287
                 },
-                "steps": [
-                  {
-                    "binding": {
-                      "id": "local:collections#total/$p1",
-                      "name": "$p1",
-                      "span": {
-                        "end": 278,
-                        "source": "collections.eff",
-                        "start": 271
-                      },
-                      "type": {
-                        "element": {
-                          "id": "type:collections#Amount",
-                          "kind": "named"
-                        },
-                        "kind": "array"
-                      }
-                    },
-                    "generated": true,
-                    "kind": "bind",
-                    "value": {
-                      "effects": {
-                        "failures": [],
-                        "requirements": []
-                      },
-                      "execution": "pure",
-                      "kind": "reference",
-                      "span": {
-                        "end": 278,
-                        "source": "collections.eff",
-                        "start": 271
-                      },
-                      "target": "local:collections#total/amounts",
-                      "type": {
-                        "element": {
-                          "id": "type:collections#Amount",
-                          "kind": "named"
-                        },
-                        "kind": "array"
-                      }
-                    }
-                  }
-                ],
                 "type": {
                   "id": "type:collections#Amount",
                   "kind": "named"
@@ -889,9 +787,9 @@
                   "id": "local:collections#total/amounts",
                   "name": "amounts",
                   "span": {
-                    "end": 256,
+                    "end": 272,
                     "source": "collections.eff",
-                    "start": 239
+                    "start": 255
                   },
                   "type": {
                     "element": {
@@ -903,9 +801,9 @@
                 }
               ],
               "span": {
-                "end": 320,
+                "end": 334,
                 "source": "collections.eff",
-                "start": 217
+                "start": 233
               },
               "type": {
                 "effects": {
@@ -1108,7 +1006,7 @@
         "emitted": {
           "module": "collections",
           "path": "collections.ts",
-          "text": "// Generated from collections.eff by the Effektive compiler. Do not edit.\n\nimport { Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $int = (value: number): number => {\n  if (!Number.isSafeInteger(value)) throw new RangeError(\"int overflow\");\n  return value + 0;\n};\n\nexport const Name = Schema.String;\nexport type Name = typeof Name.Type;\n\nexport const Amount = $Int;\nexport type Amount = typeof Amount.Type;\n\nexport const User = Schema.Struct({\n  name: Schema.String,\n  active: Schema.Boolean,\n});\nexport type User = typeof User.Type;\n\nexport const activeNames = (\n  users: ReadonlyArray<User>,\n): ReadonlyArray<Name> => {\n  const $p1: ReadonlyArray<User> = users;\n  const $p2: ReadonlyArray<User> = $p1.filter((user) => user.active);\n  return $p2.map((user) => user.name);\n};\n\nexport const total = (amounts: ReadonlyArray<Amount>): Amount => {\n  const $p1: ReadonlyArray<Amount> = amounts;\n  return $p1.reduce<Amount>((sum, amount) => $int(sum + amount), 0);\n};\n//# sourceMappingURL=collections.ts.map\n",
+          "text": "// Generated from collections.eff by the Effektive compiler. Do not edit.\n\nimport { Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $int = (value: number): number => {\n  if (!Number.isSafeInteger(value)) throw new RangeError(\"int overflow\");\n  return value + 0;\n};\n\nexport const Name = Schema.String;\nexport type Name = typeof Name.Type;\n\nexport const Amount = $Int;\nexport type Amount = typeof Amount.Type;\n\nexport const User = Schema.Struct({\n  name: Schema.String,\n  active: Schema.Boolean,\n});\nexport type User = typeof User.Type;\n\nexport const activeNames = (\n  users: ReadonlyArray<User>,\n): ReadonlyArray<Name> => {\n  const active: ReadonlyArray<User> = users.filter((user) => user.active);\n  return active.map((user) => user.name);\n};\n\nexport const total = (amounts: ReadonlyArray<Amount>): Amount =>\n  amounts.reduce<Amount>((sum, amount) => $int(sum + amount), 0);\n//# sourceMappingURL=collections.ts.map\n",
           "spans": [
             {
               "start": 386,
@@ -1138,197 +1036,179 @@
               }
             },
             {
-              "start": 778,
-              "end": 783,
+              "start": 781,
+              "end": 786,
               "span": {
                 "source": "collections.eff",
-                "start": 141,
-                "end": 146
+                "start": 165,
+                "end": 170
               }
             },
             {
-              "start": 820,
-              "end": 823,
+              "start": 804,
+              "end": 808,
               "span": {
                 "source": "collections.eff",
-                "start": 141,
-                "end": 146
+                "start": 182,
+                "end": 186
               }
             },
             {
-              "start": 841,
-              "end": 845,
+              "start": 804,
+              "end": 815,
               "span": {
                 "source": "collections.eff",
-                "start": 171,
-                "end": 175
+                "start": 182,
+                "end": 193
               }
             },
             {
-              "start": 841,
+              "start": 794,
+              "end": 815,
+              "span": {
+                "source": "collections.eff",
+                "start": 172,
+                "end": 193
+              }
+            },
+            {
+              "start": 781,
+              "end": 816,
+              "span": {
+                "source": "collections.eff",
+                "start": 158,
+                "end": 194
+              }
+            },
+            {
+              "start": 827,
+              "end": 833,
+              "span": {
+                "source": "collections.eff",
+                "start": 201,
+                "end": 207
+              }
+            },
+            {
+              "start": 848,
               "end": 852,
               "span": {
                 "source": "collections.eff",
-                "start": 171,
-                "end": 182
+                "start": 219,
+                "end": 223
               }
             },
             {
-              "start": 831,
-              "end": 852,
+              "start": 848,
+              "end": 857,
               "span": {
                 "source": "collections.eff",
-                "start": 161,
-                "end": 182
+                "start": 219,
+                "end": 228
               }
             },
             {
-              "start": 820,
-              "end": 853,
+              "start": 838,
+              "end": 857,
               "span": {
                 "source": "collections.eff",
-                "start": 154,
-                "end": 183
+                "start": 209,
+                "end": 228
               }
             },
             {
-              "start": 864,
-              "end": 867,
+              "start": 827,
+              "end": 858,
               "span": {
                 "source": "collections.eff",
-                "start": 141,
-                "end": 183
-              }
-            },
-            {
-              "start": 882,
-              "end": 886,
-              "span": {
-                "source": "collections.eff",
-                "start": 205,
-                "end": 209
-              }
-            },
-            {
-              "start": 882,
-              "end": 891,
-              "span": {
-                "source": "collections.eff",
-                "start": 205,
-                "end": 214
-              }
-            },
-            {
-              "start": 872,
-              "end": 891,
-              "span": {
-                "source": "collections.eff",
-                "start": 195,
-                "end": 214
-              }
-            },
-            {
-              "start": 864,
-              "end": 892,
-              "span": {
-                "source": "collections.eff",
-                "start": 191,
-                "end": 215
+                "start": 197,
+                "end": 229
               }
             },
             {
               "start": 656,
-              "end": 896,
+              "end": 862,
               "span": {
                 "source": "collections.eff",
                 "start": 85,
-                "end": 215
+                "end": 231
               }
             },
             {
-              "start": 1002,
-              "end": 1009,
+              "start": 931,
+              "end": 938,
               "span": {
                 "source": "collections.eff",
-                "start": 271,
-                "end": 278
+                "start": 292,
+                "end": 299
               }
             },
             {
-              "start": 1020,
-              "end": 1023,
+              "start": 976,
+              "end": 979,
               "span": {
                 "source": "collections.eff",
-                "start": 271,
-                "end": 278
+                "start": 321,
+                "end": 324
               }
             },
             {
-              "start": 1061,
-              "end": 1064,
+              "start": 982,
+              "end": 988,
               "span": {
                 "source": "collections.eff",
-                "start": 307,
-                "end": 310
+                "start": 327,
+                "end": 333
               }
             },
             {
-              "start": 1067,
-              "end": 1073,
+              "start": 971,
+              "end": 989,
               "span": {
                 "source": "collections.eff",
-                "start": 313,
-                "end": 319
+                "start": 321,
+                "end": 333
               }
             },
             {
-              "start": 1056,
-              "end": 1074,
+              "start": 954,
+              "end": 989,
               "span": {
                 "source": "collections.eff",
-                "start": 307,
-                "end": 319
+                "start": 304,
+                "end": 333
               }
             },
             {
-              "start": 1039,
-              "end": 1074,
+              "start": 991,
+              "end": 992,
               "span": {
                 "source": "collections.eff",
-                "start": 290,
-                "end": 319
+                "start": 301,
+                "end": 302
               }
             },
             {
-              "start": 1076,
-              "end": 1077,
+              "start": 931,
+              "end": 993,
               "span": {
                 "source": "collections.eff",
                 "start": 287,
-                "end": 288
+                "end": 334
               }
             },
             {
-              "start": 1020,
-              "end": 1078,
+              "start": 864,
+              "end": 994,
               "span": {
                 "source": "collections.eff",
-                "start": 282,
-                "end": 320
-              }
-            },
-            {
-              "start": 898,
-              "end": 1082,
-              "span": {
-                "source": "collections.eff",
-                "start": 217,
-                "end": 320
+                "start": 233,
+                "end": 334
               }
             }
           ]
         },
-        "map": "{\n  \"version\": 3,\n  \"file\": \"collections.ts\",\n  \"sources\": [\n    \"collections.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;AAAA;AAAA,oC;;AACA;AAAA,wC;;AAEA;AAAA;AAAA;AAAA;AAAA,oC;;AAEA;AAAA;AAAA;AAAA,mCACE,KADF;AAAA,mCACE,GACK,QAAO,UAAU,WAAjB,CAFP;AAAA,SACE,GAEK,KAAI,UAAU,SAAd,CAHP;AAAA,E;;AAKA;AAAA,qCACE,OADF;AAAA,SACE,GAAW,gBAAQ,iBAAiB,WAAM,MAAN,CAAzB,EAAK,CAAL,CADb;AAAA,E;;\"\n}\n",
+        "map": "{\n  \"version\": 3,\n  \"file\": \"collections.ts\",\n  \"sources\": [\n    \"collections.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;AAAA;AAAA,oC;;AACA;AAAA,wC;;AAEA;AAAA;AAAA;AAAA;AAAA,oC;;AAEA;AAAA;AAAA;AAAA,sCACwB,KAAP,QAAc,UAAU,WAAxB,CADjB;AAAA,SAEM,MAAJ,KAAY,UAAU,SAAtB,CAFF;AAAA,E;;AAKA;AAAA,EACO,OAAL,gBAAiB,iBAAiB,WAAM,MAAN,CAAlC,EAAc,CAAd,CADF,C;;\"\n}\n",
         "hash": "7a63e30a642b3b03"
       },
       {
@@ -4994,11 +4874,11 @@
                       "execution": "pure",
                       "kind": "reference",
                       "span": {
-                        "end": 707,
+                        "end": 753,
                         "source": "users.eff",
-                        "start": 659
+                        "start": 747
                       },
-                      "target": "local:users#activeNames/$p2",
+                      "target": "local:users#activeNames/active",
                       "type": {
                         "element": {
                           "id": "type:users-service#User",
@@ -5024,9 +4904,9 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 733,
+                            "end": 769,
                             "source": "users.eff",
-                            "start": 729
+                            "start": 765
                           },
                           "target": "local:users#activeNames/user/2",
                           "type": {
@@ -5035,9 +4915,9 @@
                           }
                         },
                         "span": {
-                          "end": 738,
+                          "end": 774,
                           "source": "users.eff",
-                          "start": 729
+                          "start": 765
                         },
                         "type": {
                           "kind": "primitive",
@@ -5055,9 +4935,9 @@
                           "id": "local:users#activeNames/user/2",
                           "name": "user",
                           "span": {
-                            "end": 724,
+                            "end": 760,
                             "source": "users.eff",
-                            "start": 720
+                            "start": 756
                           },
                           "type": {
                             "id": "type:users-service#User",
@@ -5066,9 +4946,9 @@
                         }
                       ],
                       "span": {
-                        "end": 738,
+                        "end": 774,
                         "source": "users.eff",
-                        "start": 719
+                        "start": 755
                       },
                       "type": {
                         "effects": {
@@ -5098,9 +4978,9 @@
                     "execution": "pure",
                     "kind": "reference",
                     "span": {
-                      "end": 718,
+                      "end": 746,
                       "source": "users.eff",
-                      "start": 715
+                      "start": 743
                     },
                     "target": "value:users#$builtin/map/82c7a139cda0",
                     "type": {
@@ -5153,9 +5033,9 @@
                   "execution": "pure",
                   "kind": "call",
                   "span": {
-                    "end": 739,
+                    "end": 775,
                     "source": "users.eff",
-                    "start": 715
+                    "start": 743
                   },
                   "type": {
                     "element": {
@@ -5166,19 +5046,19 @@
                   }
                 },
                 "span": {
-                  "end": 739,
+                  "end": 777,
                   "source": "users.eff",
-                  "start": 659
+                  "start": 657
                 },
                 "steps": [
                   {
                     "binding": {
-                      "id": "local:users#activeNames/$p1",
-                      "name": "$p1",
+                      "id": "local:users#activeNames/users",
+                      "name": "users",
                       "span": {
-                        "end": 670,
+                        "end": 672,
                         "source": "users.eff",
-                        "start": 659
+                        "start": 667
                       },
                       "type": {
                         "element": {
@@ -5188,7 +5068,6 @@
                         "kind": "array"
                       }
                     },
-                    "generated": true,
                     "kind": "bind",
                     "value": {
                       "arguments": [],
@@ -5204,9 +5083,9 @@
                       "execution": "effect",
                       "kind": "perform",
                       "span": {
-                        "end": 670,
+                        "end": 686,
                         "source": "users.eff",
-                        "start": 659
+                        "start": 675
                       },
                       "type": {
                         "element": {
@@ -5219,12 +5098,12 @@
                   },
                   {
                     "binding": {
-                      "id": "local:users#activeNames/$p2",
-                      "name": "$p2",
+                      "id": "local:users#activeNames/active",
+                      "name": "active",
                       "span": {
-                        "end": 707,
+                        "end": 701,
                         "source": "users.eff",
-                        "start": 659
+                        "start": 695
                       },
                       "type": {
                         "element": {
@@ -5234,7 +5113,6 @@
                         "kind": "array"
                       }
                     },
-                    "generated": true,
                     "kind": "bind",
                     "value": {
                       "arguments": [
@@ -5246,11 +5124,11 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 670,
+                            "end": 716,
                             "source": "users.eff",
-                            "start": 659
+                            "start": 711
                           },
-                          "target": "local:users#activeNames/$p1",
+                          "target": "local:users#activeNames/users",
                           "type": {
                             "element": {
                               "id": "type:users-service#User",
@@ -5276,9 +5154,9 @@
                               "execution": "pure",
                               "kind": "reference",
                               "span": {
-                                "end": 699,
+                                "end": 732,
                                 "source": "users.eff",
-                                "start": 695
+                                "start": 728
                               },
                               "target": "local:users#activeNames/user",
                               "type": {
@@ -5287,9 +5165,9 @@
                               }
                             },
                             "span": {
-                              "end": 706,
+                              "end": 739,
                               "source": "users.eff",
-                              "start": 695
+                              "start": 728
                             },
                             "type": {
                               "kind": "primitive",
@@ -5307,9 +5185,9 @@
                               "id": "local:users#activeNames/user",
                               "name": "user",
                               "span": {
-                                "end": 690,
+                                "end": 723,
                                 "source": "users.eff",
-                                "start": 686
+                                "start": 719
                               },
                               "type": {
                                 "id": "type:users-service#User",
@@ -5318,9 +5196,9 @@
                             }
                           ],
                           "span": {
-                            "end": 706,
+                            "end": 739,
                             "source": "users.eff",
-                            "start": 685
+                            "start": 718
                           },
                           "type": {
                             "effects": {
@@ -5350,9 +5228,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 684,
+                          "end": 710,
                           "source": "users.eff",
-                          "start": 678
+                          "start": 704
                         },
                         "target": "value:users#$builtin/filter/7a9929b94d90",
                         "type": {
@@ -5405,9 +5283,9 @@
                       "execution": "pure",
                       "kind": "call",
                       "span": {
-                        "end": 707,
+                        "end": 740,
                         "source": "users.eff",
-                        "start": 678
+                        "start": 704
                       },
                       "type": {
                         "element": {
@@ -5432,7 +5310,7 @@
               "name": "activeNames",
               "parameters": [],
               "span": {
-                "end": 739,
+                "end": 777,
                 "source": "users.eff",
                 "start": 601
               },
@@ -5849,7 +5727,7 @@
         "emitted": {
           "module": "users",
           "path": "users.ts",
-          "text": "// Generated from users.eff by the Effektive compiler. Do not edit.\n\nimport { Effect, Option } from \"effect\";\nimport {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users,\n} from \"./users-service.ts\";\n\nexport const getUser = (id: UserId): Effect.Effect<\n  User,\n  StoreUnavailable | UserMissing,\n  Users\n> =>\n  Effect.gen(function* () {\n    return yield* Option.match(yield* Users.use(($s) => $s.find(id)), {\n      onNone: () => Effect.fail(new UserMissing({ id })),\n      onSome: (user) => Effect.succeed(user),\n    });\n  });\n\nexport const rename = (id: UserId, name: Name): Effect.Effect<\n  User,\n  StoreUnavailable | UserMissing,\n  Users\n> =>\n  Effect.gen(function* () {\n    const user: User = yield* getUser(id);\n    const renamed: User = { ...user, name };\n    yield* Users.use(($s) => $s.save(renamed));\n    return renamed;\n  });\n\nexport const displayName = (id: UserId): Effect.Effect<\n  Name,\n  StoreUnavailable,\n  Users\n> =>\n  Effect.gen(function* () {\n    return (yield* getUser(id)).name;\n  }).pipe(\n    Effect.catchTags({\n      \"users-service#UserMissing\": (error) => Effect.succeed(\"Guest\"),\n    }),\n  );\n\nexport const activeNames = (): Effect.Effect<\n  ReadonlyArray<Name>,\n  StoreUnavailable,\n  Users\n> =>\n  Effect.gen(function* () {\n    const $p1: ReadonlyArray<User> = yield* Users.use(($s) => $s.all());\n    const $p2: ReadonlyArray<User> = $p1.filter((user) => user.active);\n    return $p2.map((user) => user.name);\n  });\n//# sourceMappingURL=users.ts.map\n",
+          "text": "// Generated from users.eff by the Effektive compiler. Do not edit.\n\nimport { Effect, Option } from \"effect\";\nimport {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users,\n} from \"./users-service.ts\";\n\nexport const getUser = (id: UserId): Effect.Effect<\n  User,\n  StoreUnavailable | UserMissing,\n  Users\n> =>\n  Effect.gen(function* () {\n    return yield* Option.match(yield* Users.use(($s) => $s.find(id)), {\n      onNone: () => Effect.fail(new UserMissing({ id })),\n      onSome: (user) => Effect.succeed(user),\n    });\n  });\n\nexport const rename = (id: UserId, name: Name): Effect.Effect<\n  User,\n  StoreUnavailable | UserMissing,\n  Users\n> =>\n  Effect.gen(function* () {\n    const user: User = yield* getUser(id);\n    const renamed: User = { ...user, name };\n    yield* Users.use(($s) => $s.save(renamed));\n    return renamed;\n  });\n\nexport const displayName = (id: UserId): Effect.Effect<\n  Name,\n  StoreUnavailable,\n  Users\n> =>\n  Effect.gen(function* () {\n    return (yield* getUser(id)).name;\n  }).pipe(\n    Effect.catchTags({\n      \"users-service#UserMissing\": (error) => Effect.succeed(\"Guest\"),\n    }),\n  );\n\nexport const activeNames = (): Effect.Effect<\n  ReadonlyArray<Name>,\n  StoreUnavailable,\n  Users\n> =>\n  Effect.gen(function* () {\n    const users: ReadonlyArray<User> = yield* Users.use(($s) => $s.all());\n    const active: ReadonlyArray<User> = users.filter((user) => user.active);\n    return active.map((user) => user.name);\n  });\n//# sourceMappingURL=users.ts.map\n",
           "spans": [
             {
               "start": 418,
@@ -6113,125 +5991,125 @@
               }
             },
             {
-              "start": 1303,
-              "end": 1337,
+              "start": 1305,
+              "end": 1339,
               "span": {
                 "source": "users.eff",
-                "start": 659,
-                "end": 670
+                "start": 675,
+                "end": 686
               }
             },
             {
-              "start": 1376,
-              "end": 1379,
+              "start": 1381,
+              "end": 1386,
               "span": {
                 "source": "users.eff",
-                "start": 659,
-                "end": 670
+                "start": 711,
+                "end": 716
               }
             },
             {
-              "start": 1397,
-              "end": 1401,
-              "span": {
-                "source": "users.eff",
-                "start": 695,
-                "end": 699
-              }
-            },
-            {
-              "start": 1397,
+              "start": 1404,
               "end": 1408,
               "span": {
                 "source": "users.eff",
-                "start": 695,
-                "end": 706
+                "start": 728,
+                "end": 732
               }
             },
             {
-              "start": 1387,
-              "end": 1408,
+              "start": 1404,
+              "end": 1415,
               "span": {
                 "source": "users.eff",
-                "start": 685,
-                "end": 706
-              }
-            },
-            {
-              "start": 1376,
-              "end": 1409,
-              "span": {
-                "source": "users.eff",
-                "start": 678,
-                "end": 707
-              }
-            },
-            {
-              "start": 1422,
-              "end": 1425,
-              "span": {
-                "source": "users.eff",
-                "start": 659,
-                "end": 707
-              }
-            },
-            {
-              "start": 1440,
-              "end": 1444,
-              "span": {
-                "source": "users.eff",
-                "start": 729,
-                "end": 733
-              }
-            },
-            {
-              "start": 1440,
-              "end": 1449,
-              "span": {
-                "source": "users.eff",
-                "start": 729,
-                "end": 738
-              }
-            },
-            {
-              "start": 1430,
-              "end": 1449,
-              "span": {
-                "source": "users.eff",
-                "start": 719,
-                "end": 738
-              }
-            },
-            {
-              "start": 1422,
-              "end": 1450,
-              "span": {
-                "source": "users.eff",
-                "start": 715,
+                "start": 728,
                 "end": 739
+              }
+            },
+            {
+              "start": 1394,
+              "end": 1415,
+              "span": {
+                "source": "users.eff",
+                "start": 718,
+                "end": 739
+              }
+            },
+            {
+              "start": 1381,
+              "end": 1416,
+              "span": {
+                "source": "users.eff",
+                "start": 704,
+                "end": 740
+              }
+            },
+            {
+              "start": 1429,
+              "end": 1435,
+              "span": {
+                "source": "users.eff",
+                "start": 747,
+                "end": 753
+              }
+            },
+            {
+              "start": 1450,
+              "end": 1454,
+              "span": {
+                "source": "users.eff",
+                "start": 765,
+                "end": 769
+              }
+            },
+            {
+              "start": 1450,
+              "end": 1459,
+              "span": {
+                "source": "users.eff",
+                "start": 765,
+                "end": 774
+              }
+            },
+            {
+              "start": 1440,
+              "end": 1459,
+              "span": {
+                "source": "users.eff",
+                "start": 755,
+                "end": 774
+              }
+            },
+            {
+              "start": 1429,
+              "end": 1460,
+              "span": {
+                "source": "users.eff",
+                "start": 743,
+                "end": 775
               }
             },
             {
               "start": 1240,
-              "end": 1456,
+              "end": 1466,
               "span": {
                 "source": "users.eff",
-                "start": 659,
-                "end": 739
+                "start": 657,
+                "end": 777
               }
             },
             {
               "start": 1136,
-              "end": 1457,
+              "end": 1467,
               "span": {
                 "source": "users.eff",
                 "start": 601,
-                "end": 739
+                "end": 777
               }
             }
           ]
         },
-        "map": "{\n  \"version\": 3,\n  \"file\": \"users.ts\",\n  \"sources\": [\n    \"users.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;AASA;AAAA;AAAA;AAAA;AAAA;AAAA,EACE;AAAA,+BAAM,iCAAW,EAAX,EAAN;AAAA,oBAEU,YAAK,uBAAL,CAFV;AAAA,wBACgB,oBADhB;AAAA;AAAA,IADF,C;;AAMA;AAAA;AAAA;AAAA;AAAA;AAAA,EAAqF;AAAA,uBACtE,eAAQ,EAAR,CADsE;AAAA,0BAEnE,KAAK,IAAL,QAFmE;AAAA,IAGnF,iCAAW,OAAX,EAHmF;AAAA,WAInF,OAJmF;AAAA,IAArF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EACM;AAAA,WACF,gBAAQ,EAAR,OADE;AAAA,IAAJ;AAAA;AAAA,8CAGwB,uBAHxB;AAAA;AAAA,GADF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EACE;AAAA;AAAA,wCACK,QAAO,UAAU,WAAjB,CADL;AAAA,cAEK,KAAI,UAAU,SAAd,CAFL;AAAA,IADF,C;;\"\n}\n",
+        "map": "{\n  \"version\": 3,\n  \"file\": \"users.ts\",\n  \"sources\": [\n    \"users.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;AASA;AAAA;AAAA;AAAA;AAAA;AAAA,EACE;AAAA,+BAAM,iCAAW,EAAX,EAAN;AAAA,oBAEU,YAAK,uBAAL,CAFV;AAAA,wBACgB,oBADhB;AAAA;AAAA,IADF,C;;AAMA;AAAA;AAAA;AAAA;AAAA;AAAA,EAAqF;AAAA,uBACtE,eAAQ,EAAR,CADsE;AAAA,0BAEnE,KAAK,IAAL,QAFmE;AAAA,IAGnF,iCAAW,OAAX,EAHmF;AAAA,WAInF,OAJmF;AAAA,IAArF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EACM;AAAA,WACF,gBAAQ,EAAR,OADE;AAAA,IAAJ;AAAA;AAAA,8CAGwB,uBAHxB;AAAA;AAAA,GADF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EAAwD;AAAA,uCACxC,kCADwC;AAAA,wCAEhC,KAAP,QAAc,UAAU,WAAxB,CAFuC;AAAA,WAGlD,MAAJ,KAAY,UAAU,SAAtB,CAHsD;AAAA,IAAxD,C;;\"\n}\n",
         "hash": "47317a0f0fffa6b7"
       },
       {

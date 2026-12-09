@@ -137,7 +137,7 @@ function stream(name: string, text: string): Consumer {
 const CONSUMERS: readonly Consumer[] = [
   value("direct", "Allowed.publish($V)"),
   value("some", "Allowed.publishOption(Some($V))"),
-  value("at-map", "Allowed.publishOption(at([$V] |> map((j) => j), 0))"),
+  value("at-map", "Allowed.publishOption(at(map([$V], (j) => j), 0))"),
   value(
     "some-bound",
     "const wrapped = Some($V)\n  Allowed.publishOption(wrapped)",
@@ -179,7 +179,10 @@ const CONSUMERS: readonly Consumer[] = [
   })),
   value("some-bound", "const o = Some($V)\n  Allowed.publishOption(o)"),
   value("map", "const _ = map([$V], (j) ~> Allowed.publish(j))"),
-  value("map-pipe", "const _ = [$V] |> map((j) ~> Allowed.publish(j))"),
+  value(
+    "map-local",
+    "const held = [$V]\n  const _ = map(held, (j) ~> Allowed.publish(j))",
+  ),
   value(
     "map-bound",
     "const _ = map([$V], (j) ~> Allowed.publish(j), { concurrency: 1 })",

@@ -184,18 +184,21 @@ const STAGES_AND_RETIRED: readonly StageRow[] = [
   },
   {
     name: "map",
+    retired: true,
     value: LIST,
     pipe: "map((n: Int) => n)",
     call: "map(lead(), (n: Int) => n)",
   },
   {
     name: "filter",
+    retired: true,
     value: LIST,
     pipe: "filter((n: Int) => true)",
     call: "filter(lead(), (n: Int) => true)",
   },
   {
     name: "fold",
+    retired: true,
     value: LIST,
     pipe: "fold(0, (a: Int, n: Int) => a)",
     call: "fold(lead(), 0, (a: Int, n: Int) => a)",
@@ -464,7 +467,7 @@ for (const seeds of [[1, 2], [3, 4], [5, 6], [7, 8]]) {
   Deno.test(`BP2-20.L1: a stage and its call form lower to equal effect sets, seeds ${seeds.join(" and ")}`, () => {
     const counts = new Map<string, number>();
     sweepStages(counts, seeds);
-    assertEquals(sorted(counts), [["stage accepted", 16]]);
+    assertEquals(sorted(counts), [["stage accepted", 10]]);
   });
 }
 
@@ -483,8 +486,8 @@ for (
       rows: STAGES_AND_RETIRED.filter((row) => row.retired),
       message: (name: string) =>
         `type-mismatch/015 write a direct call for the builtin \`${name}\``,
-      accepted: 88,
-      rejected: 88,
+      accepted: 112,
+      rejected: 112,
     },
   ]
 ) {

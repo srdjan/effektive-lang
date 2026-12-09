@@ -21,11 +21,11 @@ export function checked(text: string, clean = true) {
   return updated.value;
 }
 
-Deno.test("parenthesized callbacks preserve contextual checking, nesting, shadowing, and pipeline lowering", () => {
+Deno.test("parenthesized callbacks preserve contextual checking, nesting, shadowing, and traversal lowering", () => {
   const text = `type Int = int
 const values: Int[] = [1, 2]
 const nested: (x: Int) => (y: Int) => Int = (x) => (y) => x + y
-export const run = (): Int[] => values |> filter((value) => value > 1) |> map((value) => { const inner = map(values, (value) => value + 1); value + 1 })
+export const run = (): Int[] => map(filter(values, (value) => value > 1), (value) => { const inner = map(values, (value) => value + 1); value + 1 })
 `;
   const revision = checked(text);
   assert(revision.lowered("m")?.ok);
@@ -128,7 +128,7 @@ Deno.test("the retired fallback operator reports syntax/020 in expression contex
       "export const run = (): Bool => match Some(true) { Some(value) => value, None => false || true }",
   );
   checked(
-    "type Int = int\nexport const run = (): Int[] => match Some([1]) { Some(items) => items, None => [2] } |> map((value) => value + 1)",
+    "type Int = int\nexport const run = (): Int[] => map(match Some([1]) { Some(items) => items, None => [2] }, (value) => value + 1)",
   );
   for (const expression of ["1 ?? 2", "null ?? 2", "fail(Missing({})) ?? 2"]) {
     assert(

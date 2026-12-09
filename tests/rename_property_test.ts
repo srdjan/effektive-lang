@@ -516,17 +516,17 @@ const NAME_CASES: readonly {
   {
     seed: 1,
     group: 0,
-    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 3]],
+    expected: [[CONFLICT, 1], [RESERVED, 1], ["renamed", 4]],
   },
   {
     seed: 1,
     group: 1,
-    expected: [[CONFLICT, 6], [RESERVED, 1], ["renamed", 5]],
+    expected: [[CONFLICT, 5], [RESERVED, 1], ["renamed", 6]],
   },
   {
     seed: 2,
     group: 0,
-    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 3]],
+    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 2], ["same name", 1]],
   },
   {
     seed: 2,
@@ -534,7 +534,7 @@ const NAME_CASES: readonly {
     expected: [[CONFLICT, 4], [RESERVED, 2], ["renamed", 6]],
   },
   { seed: 3, group: 0, expected: [["renamed", 6]] },
-  { seed: 3, group: 1, expected: [[CONFLICT, 3], ["renamed", 9]] },
+  { seed: 3, group: 1, expected: [[CONFLICT, 2], ["renamed", 10]] },
   {
     seed: 4,
     group: 0,
@@ -543,12 +543,16 @@ const NAME_CASES: readonly {
   {
     seed: 4,
     group: 1,
-    expected: [[CONFLICT, 6], [RESERVED, 2], ["renamed", 4]],
+    expected: [[CONFLICT, 5], [RESERVED, 2], ["renamed", 5]],
   },
   { seed: 5, group: 0, expected: [[CONFLICT, 1], ["renamed", 5]] },
   { seed: 5, group: 1, expected: [[CONFLICT, 5], ["renamed", 7]] },
-  { seed: 6, group: 0, expected: [["renamed", 6]] },
-  { seed: 6, group: 1, expected: [[CONFLICT, 3], ["renamed", 9]] },
+  { seed: 6, group: 0, expected: [[RESERVED, 2], ["renamed", 4]] },
+  {
+    seed: 6,
+    group: 1,
+    expected: [[CONFLICT, 3], [RESERVED, 2], ["renamed", 7]],
+  },
 ];
 
 for (const { seed, group, expected } of NAME_CASES) {
@@ -658,33 +662,33 @@ const INDEX_CASES: readonly {
 }[] = [
   {
     seed: 1,
-    whole: [["references", 238]],
-    edited: [["references", 951], ["valid", 2], ["with diagnostics", 2]],
+    whole: [["references", 242]],
+    edited: [["references", 967], ["valid", 2], ["with diagnostics", 2]],
   },
   {
     seed: 2,
-    whole: [["references", 226]],
-    edited: [["references", 832], ["valid", 1], ["with diagnostics", 3]],
+    whole: [["references", 230]],
+    edited: [["references", 851], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 3,
-    whole: [["references", 228]],
-    edited: [["references", 903], ["valid", 2], ["with diagnostics", 2]],
+    whole: [["references", 232]],
+    edited: [["references", 917], ["valid", 2], ["with diagnostics", 2]],
   },
   {
     seed: 4,
-    whole: [["references", 202]],
-    edited: [["references", 785], ["valid", 1], ["with diagnostics", 3]],
+    whole: [["references", 206]],
+    edited: [["references", 804], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 5,
     whole: [["references", 211]],
-    edited: [["references", 826], ["valid", 1], ["with diagnostics", 3]],
+    edited: [["references", 829], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 6,
-    whole: [["references", 210]],
-    edited: [["references", 756], ["valid", 2], ["with diagnostics", 2]],
+    whole: [["references", 214]],
+    edited: [["references", 771], ["valid", 1], ["with diagnostics", 3]],
   },
 ];
 

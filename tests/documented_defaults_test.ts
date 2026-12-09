@@ -279,7 +279,7 @@ const bad = mergeLayers(la, lb, 42)
   );
 });
 
-Deno.test("DD3: map unifies array, concurrent array, and pure/effectful/piped stream mapping, and retires traverse/mapEffect", () => {
+Deno.test("DD3: map unifies array, concurrent array, and pure and effectful stream mapping, and retires traverse/mapEffect", () => {
   validateOk({
     "effektive.json": "{}\n",
     "m.eff": `
@@ -295,12 +295,12 @@ export service Source {
 export const arrPure = (xs: Int[]): Int[] => map(xs, (n) => n + 1)
 export const arrEff = (xs: Int[]): Int[] fails Stop with Work.step ~> map(xs, (n) ~> Work.step(n))
 export const arrBounded = (xs: Int[]): Int[] fails Stop with Work.step ~> map(xs, (n) ~> Work.step(n), { concurrency: 2 })
-export const arrUnbounded = (xs: Int[]): Int[] fails Stop with Work.step ~> xs |> map((n) ~> Work.step(n), { concurrency: "unbounded" })
+export const arrUnbounded = (xs: Int[]): Int[] fails Stop with Work.step ~> map(xs, (n) ~> Work.step(n), { concurrency: "unbounded" })
 
 const s = unfold(0, (n) ~> Source.next(n))
 export const streamPure: Stream<Int, never, Source.next> = map(s, (n) => n + 1)
 export const streamEff: Stream<Int, Stop, Source.next | Work.step> = map(s, (n) ~> Work.step(n))
-export const streamPiped: Stream<Int, Stop, Source.next | Work.step> = s |> map((n) ~> Work.step(n), { concurrency: 4 })
+export const streamBounded: Stream<Int, Stop, Source.next | Work.step> = map(s, (n) ~> Work.step(n), { concurrency: 4 })
 `,
   });
 

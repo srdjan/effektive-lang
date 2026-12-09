@@ -1078,7 +1078,8 @@ export const publishJob = (job: Effect<Int, never, Users.read>): void with Allow
   const _ = map([defer(Users.read())], (j) ~> Allowed.publish(j))
 }`,
     `export const run = (): void with Allowed.publish ~> {
-  const _ = [defer(Users.read())] |> map((j) ~> Allowed.publish(j))
+  const jobs = [defer(Users.read())]
+  const _ = map(jobs, (j) ~> Allowed.publish(j))
 }`,
     `export const run = (): void with Allowed.publish ~> {
   const _ = map([defer(Users.read())], publishJob)
@@ -1140,7 +1141,8 @@ export const forward = (
   cond: Flag
 ): void with Allowed.publish ~> {
   const _a = map(jobs, (j) ~> Allowed.publish(j))
-  const _b = jobs |> map((j) ~> Allowed.publish(j))
+  const forwarded = jobs
+  const _b = map(forwarded, (j) ~> Allowed.publish(j))
   const _c = filter(jobs, (j) ~> { Allowed.publish(j); true })
   const _d = map(jobs, (j) ~> Allowed.publish(j), { concurrency: 1 })
   const _e = sort(jobs, (j) => { accept(j); 1 })
@@ -1149,8 +1151,8 @@ export const forward = (
     Allowed.publish(j)
     if (cond) { acc } else { j }
   })
-  const _g = jobs |> filter((_j) => true) |> map((j) ~> Allowed.publish(j))
-  const _h = sort(jobs, (_j) => 1) |> map((j) ~> Allowed.publish(j))
+  const _g = map(filter(jobs, (_j) => true), (j) ~> Allowed.publish(j))
+  const _h = map(sort(jobs, (_j) => 1), (j) ~> Allowed.publish(j))
   const _i = map(nested, (xs) ~> map(xs, (j) ~> Allowed.publish(j)))
 }
 `);

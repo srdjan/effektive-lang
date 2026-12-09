@@ -1,7 +1,7 @@
 {
   "inputs": {
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "main.eff": "sha256:30faa9c8906b369216156e41c15d0511cb59c25eb1c8ac3875959af0c0b427df",
+    "main.eff": "sha256:ceca84241374f2609db98bab44d055ca51deadd4efa9d9793578455c7c3501d2",
     "shared.eff": "sha256:8698bc254d2778d8dc831c5cdc9635e4f42b91de965c56dbb2c3bd267eedbfde"
   },
   "scenario": "cli/ordinary-function-direct-call",
@@ -14,8 +14,8 @@
       ],
       "exit": 0,
       "files": {
-        "main.ts": "sha256:28d8e0b26d3f3032880e98c7d657378eecb26196df1b3718994ba6795a267d47",
-        "main.ts.map": "sha256:c00ad40286282d4b0e60446707d6d0732e8b2a7e773dbdb41d2764f83fd2efbf",
+        "main.ts": "sha256:51c6af6a700723b21f105574ca78954e2a09d5ac0fb96dbe570f940d46a68654",
+        "main.ts.map": "sha256:590b158942dc55e6fc88c7a2c4fa0ba81ae306be57158de760a7726a29cf3011",
         "shared.ts": "sha256:dfb1f1c1aefa1755c951f72207fac537715966609a17b761995c95d0f1f58101",
         "shared.ts.map": "sha256:d521651e7159af095857fe77d04b97e8258d6a34a4dd4b31c7a8b3e61d918d46"
       },
@@ -26,7 +26,7 @@
     {
       "kind": "edit",
       "path": "legacy.eff",
-      "sha256": "sha256:f620492723d2e3bfcd12b690dae5edfef6d011a068c11325509ef4ef3b5ac1aa"
+      "sha256": "sha256:0f56397410e6da003f0549f5b617d5933643ea9c70f84ce556be3765dbc97207"
     },
     {
       "argv": [
@@ -37,7 +37,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "3 modules, 5 diagnostics\n",
-      "stdout": "legacy.eff:3:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:4:36: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:7:8: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:10:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:12:47: error type-mismatch/015: write a direct call for this function stage\n"
+      "stdout": "legacy.eff:3:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:4:36: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:7:8: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:10:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:12:44: error type-mismatch/015: write a direct call for this function stage\n"
     },
     {
       "kind": "edit",

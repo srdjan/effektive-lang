@@ -53,8 +53,8 @@ export const activeNames = (): Effect.Effect<
   Users
 > =>
   Effect.gen(function* () {
-    const $p1: ReadonlyArray<User> = yield* Users.use(($s) => $s.all());
-    const $p2: ReadonlyArray<User> = $p1.filter((user) => user.active);
-    return $p2.map((user) => user.name);
+    const users: ReadonlyArray<User> = yield* Users.use(($s) => $s.all());
+    const active: ReadonlyArray<User> = users.filter((user) => user.active);
+    return active.map((user) => user.name);
   });
 //# sourceMappingURL=users.ts.map

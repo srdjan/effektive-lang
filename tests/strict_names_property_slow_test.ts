@@ -859,10 +859,10 @@ const SHAPES: readonly Shape[] = [
   },
   {
     id: "pipeline",
-    effect: false,
+    effect: true,
     extra: "",
     body: (v) =>
-      `{ const t = 5\n  const u = [${v}] |> fold(t, (a, n) => a + n)\n  [${v}] |> fold(u, (a, n) => a + n) }`,
+      `{ const t = ({ first: defer(${v}) }) |> all\n  const u = ({ second: defer(t.first + 5) }) |> all\n  const pair = ({ result: defer(u.second + ${v}) }) |> all\n  pair.result }`,
     expected: (v) => 5 + 2 * v,
   },
   {

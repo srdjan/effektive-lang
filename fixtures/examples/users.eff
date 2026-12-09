@@ -27,8 +27,9 @@ export const displayName = (id: UserId): Name with Users.find ~>
     UserMissing(error) => "Guest"
   }
 
-export const activeNames = (): Name[] with Users.all ~>
-  Users.all()
-    |> filter((user) => user.active)
-    |> map((user) => user.name)
+export const activeNames = (): Name[] with Users.all ~> {
+  const users = Users.all()
+  const active = filter(users, (user) => user.active)
+  map(active, (user) => user.name)
+}
 

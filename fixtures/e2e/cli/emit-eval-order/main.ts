@@ -5,23 +5,19 @@ import {
   filterBound,
   filterInlined,
   filterOrder,
-  filterPiped,
   foldBound,
   foldInlined,
   foldOrder,
-  foldPiped,
   inlinedDefect,
   Input,
   mapBound,
   mapInlined,
-  mapPiped,
   Output,
   Rejected,
   S,
   streamBound,
   streamInlined,
   streamOuterBinding,
-  streamPiped,
 } from "./m.ts";
 
 function defectMessage(cause: Cause.Cause<unknown>): string {
@@ -54,7 +50,7 @@ async function effectCallDefect<A, E>(
 const foldLog: string[] = [];
 const filterLog: string[] = [];
 
-function pureFoldOrder(fold: typeof foldPiped) {
+function pureFoldOrder(fold: typeof foldBound) {
   const events: string[] = [];
   const bag = {
     get xs(): readonly number[] {
@@ -72,7 +68,7 @@ function pureFoldOrder(fold: typeof foldPiped) {
   return { value, events };
 }
 
-async function mapReuse(map: typeof mapPiped) {
+async function mapReuse(map: typeof mapBound) {
   const events: string[] = [];
   let reads = 0;
   const bag = {
@@ -92,7 +88,7 @@ async function mapReuse(map: typeof mapPiped) {
   return { beforeRun, first, second, events };
 }
 
-async function filterFailure(filter: typeof filterPiped) {
+async function filterFailure(filter: typeof filterBound) {
   const events: string[] = [];
   const bag = {
     get xs(): readonly number[] {
@@ -113,7 +109,7 @@ async function filterFailure(filter: typeof filterPiped) {
   return { beforeRun, failure: error._tag, events };
 }
 
-async function streamReuse(consume: typeof streamPiped) {
+async function streamReuse(consume: typeof streamBound) {
   let reads = 0;
   const box = {
     get source() {
@@ -174,16 +170,12 @@ const result = {
   foldLog,
   filterOrder: await effectCallDefect(() => filterOrder(), filterLog),
   filterLog,
-  foldPiped: pureFoldOrder(foldPiped),
   foldInlined: pureFoldOrder(foldInlined),
   foldBound: pureFoldOrder(foldBound),
-  mapPiped: await mapReuse(mapPiped),
   mapInlined: await mapReuse(mapInlined),
   mapBound: await mapReuse(mapBound),
-  filterPiped: await filterFailure(filterPiped),
   filterInlined: await filterFailure(filterInlined),
   filterBound: await filterFailure(filterBound),
-  streamPiped: await streamReuse(streamPiped),
   streamInlined: await streamReuse(streamInlined),
   streamBound: await streamReuse(streamBound),
   streamOuterBinding: await streamReuse(streamOuterBinding),

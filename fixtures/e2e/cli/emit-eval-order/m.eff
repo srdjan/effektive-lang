@@ -39,9 +39,6 @@ type Init = () => Int
 type PureStep = (acc: Int, x: Int) => Int
 type GetStep = () => PureStep
 
-export const foldPiped = (bag: Bag, init: Init, step: GetStep): Int =>
-  bag.xs |> fold(init(), step())
-
 export const foldInlined = (bag: Bag, init: Init, step: GetStep): Int =>
   fold(bag.xs, init(), step())
 
@@ -57,9 +54,6 @@ type MakeProject = () => Project
 type Keep = (x: Int) ~> Bool fails Rejected
 type MakeKeep = () => Keep
 
-export const mapPiped = (bag: Bag, project: MakeProject): Int[] ~>
-  bag.xs |> map(project(), { concurrency: 2 })
-
 export const mapInlined = (bag: Bag, project: MakeProject): Int[] ~>
   map(bag.xs, project(), { concurrency: 2 })
 
@@ -67,9 +61,6 @@ export const mapBound = (bag: Bag, project: MakeProject): Int[] ~> {
   const xs = bag.xs
   map(xs, project(), { concurrency: 2 })
 }
-
-export const filterPiped = (bag: Bag, keep: MakeKeep): Int[] fails Rejected ~>
-  bag.xs |> filter(keep())
 
 export const filterInlined = (bag: Bag, keep: MakeKeep): Int[] fails Rejected ~>
   filter(bag.xs, keep())
@@ -80,9 +71,6 @@ export const filterBound = (bag: Bag, keep: MakeKeep): Int[] fails Rejected ~> {
 }
 
 type StreamBox = { source: Stream<Int> }
-
-export const streamPiped = (box: StreamBox): Int[] ~>
-  runStream(box.source |> map((n) => n + 1), takeSink(2))
 
 export const streamInlined = (box: StreamBox): Int[] ~>
   runStream(map(box.source, (n) => n + 1), takeSink(2))

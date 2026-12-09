@@ -1,11 +1,11 @@
 import { assertEquals } from "@std/assert";
 import { compileStrictTarget } from "./target_helpers.ts";
 
-Deno.test("unannotated callbacks compile strictly and run collection pipelines and nested callbacks", async () => {
+Deno.test("unannotated callbacks compile strictly and run traversal calls and nested callbacks", async () => {
   const stdout = await compileStrictTarget(
     {
       "m.eff": `type Int = int
-export const result: Int[] = [1, 2, 3] |> filter((value) => value > 1) |> map((value) => value + 1)
+export const result: Int[] = map(filter([1, 2, 3], (value) => value > 1), (value) => value + 1)
 const nested: (x: Int) => (y: Int) => Int = (x) => (y) => x + y
 export const sum: Int = nested(2)(3)
 `,

@@ -92,8 +92,11 @@ export const hoist = (id: Id, n: IntVal): IntVal
 
 export const hoist2 = (id: Id): IntVal
   fails NotFound
-  with Store.find | Store.count ~>
-  add(lookup(id).tags |> map((t) => 1) |> fold(0, (a, b) => a + b), Store.count())
+  with Store.find | Store.count ~> {
+    const tags = lookup(id).tags
+    const counts = map(tags, (t) => 1)
+    add(fold(counts, 0, (a, b) => a + b), Store.count())
+  }
 
 export const add = (a: IntVal, b: IntVal): IntVal => a + b
 
@@ -138,8 +141,8 @@ export const retried = (): IntVal
   with Store.count ~>
   retry(Store.count(), { times: 3 })
 
-export const fnArg = (xs: IntVal[]): IntVal[] => xs |> map((x) => x * 2)
-export const total = (xs: StrVal[]): IntVal => xs |> fold(0, (acc, x) => acc + 1)
+export const fnArg = (xs: IntVal[]): IntVal[] => map(xs, (x) => x * 2)
+export const total = (xs: StrVal[]): IntVal => fold(xs, 0, (acc, x) => acc + 1)
 const cfg: IntVal = base + 1
 const base: IntVal = 1
 export const useCfg = (): IntVal => cfg
@@ -168,10 +171,10 @@ export const optMatch = (p: Profile): StrVal =>
 export const statusName = (s: Status): StrVal =>
   match s { "pending" => "p", "paid" => "q" }
 export const adder = (n: IntVal): (x: IntVal) ~> IntVal => (x) => x + n
-export const sumAll = (xs: IntVal[]): IntVal => xs |> fold(0, (a, b) => a + b)
-export const names = (ps: Profile[]): StrVal[] => ps |> map((p) => p.name)
+export const sumAll = (xs: IntVal[]): IntVal => fold(xs, 0, (a, b) => a + b)
+export const names = (ps: Profile[]): StrVal[] => map(ps, (p) => p.name)
 export const sumRec = (xs: IntVal[]): Acc =>
-  xs |> fold({ n: 0, label: "x" }, (acc, x) => ({ n: acc.n + x, label: acc.label }))
+  fold(xs, { n: 0, label: "x" }, (acc, x) => ({ n: acc.n + x, label: acc.label }))
 const pair = (a: IntVal, b: IntVal): IntVal with Store.count ~> a + b + Store.count()
 export const hoistOrder = (x: IntVal): IntVal with Store.count ~> pair(add(x, 1), Store.count())
 export const adderShort = (n: IntVal): (x: IntVal) ~> IntVal => (x) => x + n
@@ -250,13 +253,13 @@ export const wideRecord = (alphaValueNumberOne: StrVal, betaValueNumberTwo: StrV
   ({ n: 1, label: alphaValueNumberOne + "-" + betaValueNumberTwo + "-" + gammaValueNumberThree + "-" + alphaValueNumberOne + "-" + betaValueNumberTwo })
 
 export const wideFilter = (xs: IntVal[]): IntVal[] =>
-  xs |> filter((aVeryLongParameterNameThatFillsTheWholeLineXXX) => aVeryLongParameterNameThatFillsTheWholeLineXXX > 10 && aVeryLongParameterNameThatFillsTheWholeLineXXX < 2000)
+  filter(xs, (aVeryLongParameterNameThatFillsTheWholeLineXXX) => aVeryLongParameterNameThatFillsTheWholeLineXXX > 10 && aVeryLongParameterNameThatFillsTheWholeLineXXX < 2000)
 
 export const wideMap = (xs: IntVal[]): StrVal[] =>
-  xs |> map((aVeryLongParameterNameThatFillsTheWholeLineXXX) => if (aVeryLongParameterNameThatFillsTheWholeLineXXX > 10 && aVeryLongParameterNameThatFillsTheWholeLineXXX < 2000) { "big" } else { "small" })
+  map(xs, (aVeryLongParameterNameThatFillsTheWholeLineXXX) => if (aVeryLongParameterNameThatFillsTheWholeLineXXX > 10 && aVeryLongParameterNameThatFillsTheWholeLineXXX < 2000) { "big" } else { "small" })
 
 export const wideFold = (xs: IntVal[]): IntVal =>
-  xs |> fold(0, (accumulatorValueNumberOne, currentValueNumberTwo) => accumulatorValueNumberOne + currentValueNumberTwo + accumulatorValueNumberOne + currentValueNumberTwo + 1)
+  fold(xs, 0, (accumulatorValueNumberOne, currentValueNumberTwo) => accumulatorValueNumberOne + currentValueNumberTwo + accumulatorValueNumberOne + currentValueNumberTwo + 1)
 
 export const wideGenIf = (alphaValueNumberOne: IntVal, betaValueNumberTwo: IntVal, gammaValueNumberThree: IntVal): StrVal
   with Store.count ~>
@@ -283,18 +286,18 @@ export const wideLocalChain = (n: IntVal): IntVal => {
   adder(n, n, n)(n)
 }
 
-const wideArgChain = (xs: IntVal[]) => xs |> map((aVeryLongParameterNameThatFillsTheWholeLineXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX) => (q: IntVal) => aVeryLongParameterNameThatFillsTheWholeLineXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX + q)
+const wideArgChain = (xs: IntVal[]) => map(xs, (aVeryLongParameterNameThatFillsTheWholeLineXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX) => (q: IntVal) => aVeryLongParameterNameThatFillsTheWholeLineXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX + q)
 
 export const wideElseIf = (alphaValueNumberOne: IntVal, betaValueNumberTwo: IntVal, gammaValueNumberThree: IntVal): StrVal => {
   const picked: StrVal = if (alphaValueNumberOne > betaValueNumberTwo) { "aaaaaaaaaaaaaaaaaaaaaa" } else if (betaValueNumberTwo > gammaValueNumberThree) { "bbbbbbbbbbbbbbbbbbbbbbb" } else if (gammaValueNumberThree > 100000 && alphaValueNumberOne < 10000000 && betaValueNumberTwo > 100) { "c" } else { "d" }
   if (alphaValueNumberOne > betaValueNumberTwo && betaValueNumberTwo > gammaValueNumberThree && gammaValueNumberThree > 0) { picked } else if (alphaValueNumberOne < betaValueNumberTwo && betaValueNumberTwo < gammaValueNumberThree && gammaValueNumberThree < 0) { "b" } else { "c" }
 }
 
-const wideFoldChain = (xs: IntVal[]) => xs |> fold((q: IntVal) => q, (accumulatorValueNumberOneXXXXXXXXXXXXXXXXX, currentValueNumberTwoXXXXXXXXXXXXXXXXXXXXXX) => (q: IntVal) => q + 1)
+const wideFoldChain = (xs: IntVal[]) => fold(xs, (q: IntVal) => q, (accumulatorValueNumberOneXXXXXXXXXXXXXXXXX, currentValueNumberTwoXXXXXXXXXXXXXXXXXXXXXX) => (q: IntVal) => q + 1)
 
-const argCurryObject = (xs: IntVal[]) => xs |> map((alpha: IntVal) => (beta: IntVal) => ({ leftSideWithLongName: alpha, rightSideWithLongName: beta, totalWithLongName: alpha + beta }))
+const argCurryObject = (xs: IntVal[]) => map(xs, (alpha: IntVal) => (beta: IntVal) => ({ leftSideWithLongName: alpha, rightSideWithLongName: beta, totalWithLongName: alpha + beta }))
 
-const argCurryShortObject = (xs: IntVal[]) => xs |> map((a: IntVal) => (b: IntVal) => ({ leftSideWithLongName: a, rightSideWithLongName: b, totalWithLongName: b }))
+const argCurryShortObject = (xs: IntVal[]) => map(xs, (a: IntVal) => (b: IntVal) => ({ leftSideWithLongName: a, rightSideWithLongName: b, totalWithLongName: b }))
 
 export const localCurryBlock = (n: IntVal): IntVal => {
   const f = (a: IntVal) => (b: IntVal) => { const s = a + b; s + n }
@@ -322,8 +325,11 @@ export const localCurryThree = (n: IntVal): IntVal => {
 }
 
 const sumMaker = (n: IntVal) => (m: IntVal) => ({ leftSideWithLongName: n, rightSideWithLongName: m, totalWithLongName: n + m })
-const sumMakers = (xs: IntVal[]) => xs |> map((n: IntVal) => sumMaker(n))
-export const firstLefts = (xs: IntVal[]): IntVal[] => sumMakers(xs) |> map((f) => f(1).leftSideWithLongName)
+const sumMakers = (xs: IntVal[]) => map(xs, (n: IntVal) => sumMaker(n))
+export const firstLefts = (xs: IntVal[]): IntVal[] => {
+  const makers = sumMakers(xs)
+  map(makers, (f) => f(1).leftSideWithLongName)
+}
 
 type IntVal = int
 type NumVal = number

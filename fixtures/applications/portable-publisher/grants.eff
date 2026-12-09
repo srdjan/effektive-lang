@@ -15,7 +15,7 @@ export type PublishGrant = {
 }
 
 export const grantPublishOne = (publish: PublishOperation, id: Text, authorizedIds: Text[]): PublishGrant ~> {
-    const authorized = authorizedIds |> fold(false, (found, candidate) => found || candidate === id)
+    const authorized = fold(authorizedIds, false, (found, candidate) => found || candidate === id)
     if (authorized) {
       const live = makeRef(true)
       ({

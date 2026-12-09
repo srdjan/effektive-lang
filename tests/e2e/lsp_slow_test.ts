@@ -106,7 +106,8 @@ const directCopy = (order: Order): Order =>
   Order(order)
 const stagedBuiltin = () => 4 |> round
 const directBuiltin = () => round(4)
-const keptBuiltin = () => [4] |> map((n) => n)
+const stagedTraversal = () => [4] |> map((n) => n)
+const keptBuiltin = () ~> ({}) |> all
 `;
 
 Deno.test("the editor offers retired stages in direct calls", async () => {
@@ -148,6 +149,15 @@ Deno.test("the editor offers retired stages in direct calls", async () => {
           range: {
             start: { line: 14, character: 33 },
             end: { line: 14, character: 38 },
+          },
+          severity: 1,
+          source: "effektive",
+        }, {
+          code: "type-mismatch/015",
+          message: "write a direct call for the builtin `map`",
+          range: {
+            start: { line: 16, character: 37 },
+            end: { line: 16, character: 40 },
           },
           severity: 1,
           source: "effektive",
@@ -242,18 +252,22 @@ Deno.test("the editor offers retired stages in direct calls", async () => {
           },
         );
         assertEquals(
-          await editor.completion("main.eff", { line: 16, character: 36 }),
+          await editor.completion("main.eff", { line: 16, character: 40 }),
+          { isIncomplete: false, items: [] },
+        );
+        assertEquals(
+          await editor.completion("main.eff", { line: 17, character: 37 }),
           {
             isIncomplete: false,
             items: [{
-              label: "map",
+              label: "all",
               kind: 3,
               textEdit: {
                 range: {
-                  start: { line: 16, character: 33 },
-                  end: { line: 16, character: 36 },
+                  start: { line: 17, character: 34 },
+                  end: { line: 17, character: 37 },
                 },
-                newText: "map",
+                newText: "all",
               },
             }],
           },

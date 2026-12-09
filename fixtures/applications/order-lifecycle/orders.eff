@@ -64,7 +64,7 @@ export const price = (rule: Rule, base: Cents): Cents =>
     Times(t) => base * Cents(t.factor),
     Percent(p) => round(base * Cents(p.percent) / 100),
     Capped(c) => min(price(c.rule, base), c.cap),
-    Sum(s) => s.parts |> fold(0, (acc, part) => acc + price(part, base))
+    Sum(s) => fold(s.parts, 0, (acc, part) => acc + price(part, base))
   }
 
 export const total = (order: Pending, rule: Rule): Cents =>

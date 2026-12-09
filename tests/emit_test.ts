@@ -1019,9 +1019,9 @@ Deno.test("a closure chain breaks the list of its last head when the heads fit o
 Deno.test("a closure chain in a call argument breaks the list of its last head when the heads fit on a line and its brace does not, like deno fmt", () => {
   assertStringIncludes(
     oneModule(
-      "export type Int = int\nconst read = (xs: Int[]) => xs |> map((a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ left: a, right: a }))\n",
+      "export type Int = int\nconst read = (xs: Int[]) => map(xs, (a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ left: a, right: a }))\n",
     ),
-    "  return $p1.map(\n    (a) =>\n    (c: Int) =>\n    (\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int,\n    ) => ({ left: a, right: a }),\n  );\n",
+    "  xs.map(\n    (a) =>\n    (c: Int) =>\n    (\n      bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int,\n    ) => ({ left: a, right: a }),\n  );\n",
   );
 });
 
@@ -1037,9 +1037,9 @@ Deno.test("a closure chain moves a last head without parameters to a line of its
 Deno.test("a closure chain in a call argument moves a last head without parameters to a line of its own like deno fmt", () => {
   assertStringIncludes(
     oneModule(
-      "export type Int = int\nconst read = (xs: Int[]) => xs |> map((a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => () => ({ left: a, right: a }))\n",
+      "export type Int = int\nconst read = (xs: Int[]) => map(xs, (a: Int) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => () => ({ left: a, right: a }))\n",
     ),
-    "  return $p1.map(\n    (a) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) =>\n    () => ({ left: a, right: a }),\n  );\n",
+    "  xs.map(\n    (a) => (c: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) =>\n    () => ({ left: a, right: a }),\n  );\n",
   );
 });
 
@@ -1568,15 +1568,15 @@ Deno.test("a type argument that is too long breaks the brackets and keeps the va
   assert(forms !== undefined);
   assertStringIncludes(
     forms.text,
-    "  const $p1: ReadonlyArray<\n    (a: IntVal) => {\n      readonly leftSideWithLongName: IntVal;\n      readonly rightSideWithLongName: IntVal;\n      readonly totalWithLongName: IntVal;\n    }\n  > = sumMakers(xs);",
+    "  const makers: ReadonlyArray<\n    (a: IntVal) => {\n      readonly leftSideWithLongName: IntVal;\n      readonly rightSideWithLongName: IntVal;\n      readonly totalWithLongName: IntVal;\n    }\n  > = sumMakers(xs);",
   );
   // A signature breaks its parameters before the brackets of its result type.
   const short = oneModule(
-    "type Name = string\ntype User = { name: Name }\nexport const activeNames = (users: User[]): Name[] => users |> map((u) => u.name)\n",
+    "type Name = string\ntype User = { name: Name }\nexport const activeUserNames = (users: User[]): Name[] => map(users, (u) => u.name)\n",
   );
   assertStringIncludes(
     short,
-    "export const activeNames = (\n  users: ReadonlyArray<User>,\n): ReadonlyArray<Name> => {",
+    "export const activeUserNames = (\n  users: ReadonlyArray<User>,\n): ReadonlyArray<Name> => users.map((u) => u.name);",
   );
 });
 
@@ -4666,18 +4666,18 @@ Deno.test("a conditional whose alternate is an arrow puts ? and : on lines of th
 Deno.test("a conditional whose alternate calls an arrow with a block keeps the line up to the brace together like deno fmt (F52)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else { xs |> map((x) => x + aaa) }\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else {\n    const values = xs\n    map(values, (x) => x + aaa)\n  }\n",
     ),
-    "  $boolean(tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt)\n    ? []\n    : (() => {\n      const $p1: ReadonlyArray<Int> = xs;\n      return $p1.map((x) => $int(x + aaa));\n    })();\n",
+    "  $boolean(tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt)\n    ? []\n    : (() => {\n      const values: ReadonlyArray<Int> = xs;\n      return values.map((x) => $int(x + aaa));\n    })();\n",
   );
 });
 
 Deno.test("a conditional whose alternate calls an arrow with a block puts ? and : on lines of their own when the line up to the brace does not fit (F52)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else { xs |> map((x) => x + aaa) }\n",
+      "type Int = int\ntype Bool = boolean\nexport const one = (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt: Bool, xs: Int[], aaa: Int): Int[] =>\n  if (ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) { [] } else {\n    const values = xs\n    map(values, (x) => x + aaa)\n  }\n",
     ),
-    "  $boolean(ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt)\n    ? []\n    : (() => {\n      const $p1: ReadonlyArray<Int> = xs;\n      return $p1.map((x) => $int(x + aaa));\n    })();\n",
+    "  $boolean(ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt)\n    ? []\n    : (() => {\n      const values: ReadonlyArray<Int> = xs;\n      return values.map((x) => $int(x + aaa));\n    })();\n",
   );
 });
 

@@ -670,7 +670,7 @@ type P = { name: string, age?: int }
 export const f = (p: P, xs: Int[]): Int => {
   const double = (n: Int): Int => n * 2
   const g = (n: Int) => double(n) + 1
-  const total = xs |> map((x) => g(x)) |> fold(0, (a, b) => a + b)
+  const total = fold(map(xs, (x) => g(x)), 0, (a, b) => a + b)
   const nm = match p.age { Some(a) => a, None => 0 }
   if (nm > 3 && total < 100 || false) { total } else { nm }
 }
@@ -706,7 +706,7 @@ type Text = string
 type Bool = boolean
 `,
   },
-  "pipeline stages that call, perform, and fail": {
+  "direct traversal calls and a fail stage": {
     "effektive.json": "{}",
     "m.eff": `
 error E = { m: string }
@@ -716,8 +716,8 @@ service S {
   one(n: Int): Int
 }
 const inc = (n: Int): Int => n + 1
-export const f = (): Int[] fails E with S.all ~> S.all() |> map(inc)
-export const g = (n: Int): Int with S.one ~> [S.one(n)] |> fold(0, (a, n) => a + n)
+export const f = (): Int[] fails E with S.all ~> { const xs = S.all(); map(xs, inc) }
+export const g = (n: Int): Int with S.one ~> { const xs = [S.one(n)]; fold(xs, 0, (a, n) => a + n) }
 export const k = (): Int fails F ~> F({ x: 1 }) |> fail
 type Int = int
 `,
@@ -748,7 +748,7 @@ Deno.test("a stage with an effectful left value validates locally", () => {
       "}",
       "export const f = (): Int[] with S.mk ~> S.mk() |> run",
       "export const g = (): Int[] with S.mk ~> run(S.mk())",
-      "export const h = (): Int with S.mk | S.n ~> S.mk() |> run |> fold(S.n(), (a, n) => a + n)",
+      "export const h = (): Int with S.mk | S.n ~> { const xs = S.mk() |> run; fold(xs, S.n(), (a, n) => a + n) }",
       "type Int = int",
       "",
     ].join("\n"),
@@ -837,7 +837,7 @@ Deno.test("array and contextual tuple literals validate with ordered element eff
   assertEquals(loaded.body.effects.requirements, ["cap:m#S.read"]);
 });
 
-Deno.test("traverse validates callback effects in direct and pipeline calls", () => {
+Deno.test("map validates callback effects with explicit input bindings", () => {
   const { ir, sources } = lowerText(
     [
       "service S {",
@@ -845,8 +845,7 @@ Deno.test("traverse validates callback effects in direct and pipeline calls", ()
       "  step(n: Int): Int",
       "}",
       "export const direct = (xs: Int[]): Int[] with S.step ~> map(xs, (n) ~> S.step(n))",
-      "export const piped = (xs: Int[]): Int[] with S.step ~> xs |> map((n) ~> S.step(n))",
-      "export const loaded = (): Int[] with S.all | S.step ~> S.all() |> map((n) ~> S.step(n))",
+      "export const loaded = (): Int[] with S.all | S.step ~> { const xs = S.all(); map(xs, (n) ~> S.step(n)) }",
       "export const pure = (xs: Int[]): Int[] => map(xs, (n) => n + 1)",
       "type Int = int",
       "",
@@ -1021,15 +1020,15 @@ Deno.test("identity: a local is out of scope after its match arm", () => {
 Deno.test("identity: a builtin may appear only as a callee", () => {
   const codes = mutated(EXAMPLES, "collections", (ir, base) => {
     const f = base("total");
-    const id = at(ir, `${f}.body.result.callee.target`);
+    const id = at(ir, `${f}.body.callee.target`);
     // The accumulator argument becomes a reference to the builtin.
-    setAt(ir, `${f}.body.result.arguments[1]`, {
+    setAt(ir, `${f}.body.arguments[1]`, {
       kind: "reference",
       target: id,
-      type: at(ir, `${f}.body.result.callee.type`),
+      type: at(ir, `${f}.body.callee.type`),
       execution: "pure",
       effects: NO_EFFECTS,
-      span: at(ir, `${f}.body.result.arguments[1].span`),
+      span: at(ir, `${f}.body.arguments[1].span`),
     });
   });
   assert(codes.includes("validation/001"));
@@ -1430,9 +1429,7 @@ Deno.test("execution: a closure type keeps the mode of its body", () => {
 Deno.test("execution: a builtin callback is pure", () => {
   const codes = mutated(FORMS, "forms", (ir, base) => {
     const f = base("fnArg");
-    const closure = `${f}.body.steps[0].value`;
-    void closure;
-    const call = `${f}.body.result`;
+    const call = `${f}.body`;
     setAt(ir, `${call}.arguments[1].type.execution`, "effect");
   });
   assert(codes.includes("validation/004"), codes.join());

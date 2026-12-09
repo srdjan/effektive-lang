@@ -14,8 +14,8 @@ import { checkModule } from "./helpers.ts";
 const CFG_LIMIT: Effects = { failures: [], requirements: ["cap:m#Cfg.limit"] };
 
 /**
- * Lowers a program that has the function `probe` with a one-stage pipeline.
- * It returns the validator diagnostics, which the caller checks.
+ * Lowers the function `probe` with one captured value before its result.
+ * It returns the result expression and validator diagnostics.
  */
 function lowerProbeWithValidation(text: string) {
   const checked = checkModule(text);
@@ -39,7 +39,7 @@ function lowerProbeWithValidation(text: string) {
   return { body, stage: body.result, validation };
 }
 
-/** Lowers a program with a one-stage pipeline and requires clean validation. */
+/** Lowers the probe function and requires clean validation. */
 function lowerProbe(text: string) {
   const { validation, ...rest } = lowerProbeWithValidation(text);
   assertEquals(validation, []);
@@ -104,13 +104,16 @@ Deno.test("schema builtins reject a pipeline stage, so the lowering arm for them
   assertEquals(lowered.error.tag, "diagnostics");
 });
 
-Deno.test("a builtin call stage adds the effects of its arguments", () => {
+Deno.test("a fold call adds the effects of its initializer after the captured input", () => {
   const { stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(): Int fails Stop }
 const makeValues = (): Int[] with Cfg.limit ~> [Cfg.limit()]
-const probe = () ~> makeValues() |> fold(Jobs.next(), (a, _n) => a)
+const probe = () ~> {
+  const values = makeValues()
+  fold(values, Jobs.next(), (a, _n) => a)
+}
 `);
   assertEquals(stage.kind, "call");
   assertEquals(stage.execution, "effect");

@@ -20,10 +20,8 @@ const SHORT_CODES: Record<ChainForm, readonly string[]> = {
   array: ["declaration/012"],
 };
 
-// The last filter stage also has a parenthesized argument at the limit.
 const OVER_LIMIT_PREFIX: Partial<Record<ChainForm, readonly string[]>> = {
   array: ["declaration/012"],
-  pipeline: ["syntax/009"],
 };
 
 for (const form of CHAIN_FORMS) {

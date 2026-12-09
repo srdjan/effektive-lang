@@ -168,17 +168,17 @@ Deno.test("displayName in main.eff resolves to the imported value", () => {
   );
 });
 
-Deno.test("the pipeline stages filter, map, and fold resolve to the prelude", () => {
+Deno.test("direct calls of filter, map, and fold resolve to the prelude", () => {
   assertEquals(
-    targetsOf(examples, "collections", SyntaxKind.Name, "filter"),
+    targetsOf(examples, "collections", SyntaxKind.NameExpr, "filter"),
     ["prelude:filter"],
   );
   assertEquals(
-    targetsOf(examples, "collections", SyntaxKind.QualifiedName, "map"),
+    targetsOf(examples, "collections", SyntaxKind.NameExpr, "map"),
     ["prelude:map"],
   );
   assertEquals(
-    targetsOf(examples, "collections", SyntaxKind.QualifiedName, "fold"),
+    targetsOf(examples, "collections", SyntaxKind.NameExpr, "fold"),
     ["prelude:fold"],
   );
 });
@@ -214,7 +214,7 @@ Deno.test("local identities follow the function namespace of the plan", () => {
   );
 });
 
-Deno.test("arrow parameters in pipeline stages are locals of the enclosing function", () => {
+Deno.test("arrow parameters in direct calls are locals of the enclosing function", () => {
   assertEquals(targetsOf(examples, "collections", SyntaxKind.Name, "user"), [
     "local:collections#activeNames/user",
     "local:collections#activeNames/user/2",

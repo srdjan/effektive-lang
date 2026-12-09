@@ -481,7 +481,7 @@ Deno.test("L4: every offset of programs with unresolved signature types gives cl
   }
   assertEquals(failures.slice(0, 5), NO_FAILURES);
   assertEquals(answered, {
-    completions: 578,
+    completions: 577,
     definition: 279,
     references: 279,
     hover: 210,

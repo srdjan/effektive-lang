@@ -22,12 +22,12 @@
       {
         "kind": "write",
         "path": "/proj/collections.ts",
-        "sha256": "fc1b5dddaa9a63f0de4bf7ce78148f884fff6551b9510fb66b8cb2ef8226b9a5"
+        "sha256": "1907cbb5430803f9aa50ccd15596bd89c538726cbf189ba628664dbc99dca36c"
       },
       {
         "kind": "write",
         "path": "/proj/collections.ts.map",
-        "sha256": "c23372dfcab5e388f9b43ae71349d7759c1e49e4bc8a17ad446440638d11711e"
+        "sha256": "61976892a21aa717c88360746cd175933547e3e5efda9b535c5551af7a4c40c5"
       },
       {
         "kind": "write",
@@ -52,12 +52,12 @@
       {
         "kind": "write",
         "path": "/proj/users.ts",
-        "sha256": "03d7111a6093e0100c70a66285dfa9f0806e9044facd28ea4c53e1e1e63d9a76"
+        "sha256": "2216b35b781f33e10d842b8ae12410a031f48821d2f4fee7599ee5f197a12974"
       },
       {
         "kind": "write",
         "path": "/proj/users.ts.map",
-        "sha256": "75a7995f23ba910be78622f2a43173d1c329bd41dc5cd290cab8640c00a943cf"
+        "sha256": "d09fd21082aa23d3c382d158731e43633372190e4261180b0954010de4ffff2c"
       },
       {
         "kind": "write",
@@ -2426,7 +2426,7 @@
       },
       {
         "kind": "stdout",
-        "text": "unknown-name-wrong-kind.eff:11:22: error unknown-name/004: the builtin `map` can only be called or used as a pipeline stage\n"
+        "text": "unknown-name-wrong-kind.eff:11:22: error unknown-name/004: the builtin `map` can only be called\n"
       },
       {
         "kind": "stdout",

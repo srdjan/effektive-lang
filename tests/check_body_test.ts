@@ -710,7 +710,7 @@ Deno.test("total returns Amount, an alias of int, and is pure", () => {
   assertEquals(total.mode, "pure");
 });
 
-Deno.test("a pipeline stage records the closed builtin specialization", () => {
+Deno.test("direct traversal calls record their closed builtin specializations", () => {
   const project = examples();
   const activeNames = fn(project, "collections", "activeNames");
   const builtins = factsOf(project, "collections", "activeNames").filter((
@@ -953,7 +953,7 @@ Deno.test("map, filter and fold with a pure callback keep pure mode", () => {
 const m = (xs: Int[]): Int[] => map(xs, (x) => x + 1)
 const f = (xs: Int[]): Int[] => filter(xs, (x) => x > 1)
 const g = (xs: Int[]): Int => fold(xs, 0, (a, x) => a + x)
-const p = (xs: Int[]): Int => xs |> map((x) => x + 1) |> filter((x) => x > 1) |> fold(0, (a, x) => a + x)
+const p = (xs: Int[]): Int => fold(filter(map(xs, (x) => x + 1), (x) => x > 1), 0, (a, x) => a + x)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -972,18 +972,15 @@ service S {
 const m = (xs: Int[]): Int[] fails Stop with S.step ~> map(xs, (x) ~> S.step(x))
 const f = (xs: Int[]): Int[] with S.keep ~> filter(xs, (x) ~> S.keep(x))
 const g = (xs: Int[]): Int fails Stop with S.step ~> fold(xs, 0, (a, x) ~> a + S.step(x))
-const pm = (xs: Int[]): Int[] fails Stop with S.step ~> xs |> map((x) ~> S.step(x))
-const pf = (xs: Int[]): Int[] with S.keep ~> xs |> filter((x) ~> S.keep(x))
-const pg = (xs: Int[]): Int fails Stop with S.step ~> xs |> fold(0, (a, x) ~> a + S.step(x))
 type Int = int
 type Flag = boolean
 `);
   assertEquals(messages(project), []);
-  for (const name of ["m", "f", "g", "pm", "pf", "pg"]) {
+  for (const name of ["m", "f", "g"]) {
     assertEquals(fn(project, "m", name).body!.mode, "effect", name);
   }
   assertEquals(shortIds(fn(project, "m", "m").body!.failures), ["Stop"]);
-  assertEquals(shortIds(fn(project, "m", "pg").body!.requirements), [
+  assertEquals(shortIds(fn(project, "m", "g").body!.requirements), [
     "S.step",
   ]);
   assertEquals(shortIds(fn(project, "m", "f").body!.failures), []);
@@ -1041,7 +1038,7 @@ type Int = int
   ]);
 });
 
-Deno.test("traverse carries callback failures and requirements", () => {
+Deno.test("map carries callback failures and requirements", () => {
   const project = checkText(`
 error Stop = { at: int }
 error Other = { at: int }
@@ -1049,7 +1046,7 @@ service S { step(n: Int): Int fails Stop }
 const good = (xs: Int[]): Int[] fails Stop with S.step ~>
   map(xs, (n) ~> S.step(n))
 export const missing = (xs: Int[]): Int[] fails Other ~>
-  xs |> map((n) ~> S.step(n))
+  map(xs, (n) ~> S.step(n))
 type Int = int
 `);
   assertEquals(codes(project), [
@@ -1074,7 +1071,7 @@ type Int = int
 Deno.test("a pure module function may be a callback by reference", () => {
   const project = checkText(`
 const double = (n: Int): Int => n * 2
-const f = (xs: Int[]): Int[] => xs |> map(double)
+const f = (xs: Int[]): Int[] => map(xs, double)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1085,7 +1082,7 @@ Deno.test("an effectful module function may be a callback by reference", () => {
   const project = checkText(`
 service S { a(): Int }
 const bump = (n: Int): Int with S.a ~> n + S.a()
-const f = (xs: Int[]): Int[] with S.a ~> xs |> map(bump)
+const f = (xs: Int[]): Int[] with S.a ~> map(xs, bump)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -1120,8 +1117,8 @@ export type Int = int
 `,
     "main.eff": `
 import { double, loud, Int } from "./lib.eff"
-const a = (xs: Int[]): Int[] => xs |> map(double)
-const b = (xs: Int[]): Int[] ~> xs |> map(loud)
+const a = (xs: Int[]): Int[] => map(xs, double)
+const b = (xs: Int[]): Int[] ~> map(xs, loud)
 `,
   };
   const project = checkFiles(files, ["main.eff"]);
@@ -1392,7 +1389,7 @@ const times = (a: Cents): Cents => a * 2
 const timesLeft = (a: Cents): Cents => 2 * a
 const plus = (a: Cents): Cents => a + 5
 const minus = (a: Cents): Cents => 5 - a
-const unnamed = (a: Cents[]): Cents => a |> fold(0, (s, n) => s + n)
+const unnamed = (a: Cents[]): Cents => fold(a, 0, (s, n) => s + n)
 const divide = (a: Cents): Num => a / 2
 const square = (a: Cents): Int => a * a
 const scaled = (r: Rate): Rate => r * 2
@@ -1834,11 +1831,9 @@ type Int = int
   assertEquals(codes(project), ["type-mismatch/003"]);
 });
 
-Deno.test("a pipeline accepts map and checks the arity of a function stage", () => {
+Deno.test("a pipeline checks the arity of a function stage", () => {
   const project = checkText(`
-service S { all(): Int[] }
 const add = (a: Int, b: Int): Int => a + b
-const g = (): Int[] with S.all ~> S.all() |> map((n) => n + 1)
 const h = (x: Int): Int => x |> add
 type Int = int
 `);
@@ -1857,29 +1852,29 @@ type Int = int
   assertEquals(shortIds(fn(project, "m", "f").body!.requirements), ["S.put"]);
 });
 
-Deno.test("map, filter, and fold check their arguments", () => {
+Deno.test("traversal calls check their arguments and invalid stages retain their diagnostics", () => {
   const project = checkText(`
-const a = (xs: Int[]): Text[] => xs |> map((n) => "x")
+const a = (xs: Int[]): Text[] => map(xs, (n) => "x")
 const b = (xs: Int[]): Int[] => xs |> filter((n) => n)
-const c = (xs: Int[]): Int => xs |> fold(0, (s, n) => s + n)
+const c = (xs: Int[]): Int => fold(xs, 0, (s, n) => s + n)
 const d = (xs: Int[]): Int => xs |> fold(0, (s) => s)
 const e = (n: Int): Int[] => n |> map((x) => x)
-const f = (xs: Text[]): Text => xs |> fold("", (s, x) => s + x)
-const g = (xs: Num[]): Num => xs |> fold(0, (s, n) => s + n)
+const f = (xs: Text[]): Text => fold(xs, "", (s, x) => s + x)
+const g = (xs: Num[]): Num => fold(xs, 0, (s, n) => s + n)
 type Int = int
 type Num = number
 type Text = string
 `);
-  assertEquals(codes(project), [
-    "type-mismatch/003",
-    "type-mismatch/004",
-    "type-mismatch/010",
+  assertEquals(messages(project), [
+    "type-mismatch/003 the predicate result has type Int, but boolean is expected",
+    "type-mismatch/004 the callback of `fold` takes 2 parameters, but the function takes 1",
+    "type-mismatch/010 `map` needs an array or Stream as its first argument, but the value has type Int",
   ]);
 });
 
 Deno.test("fold takes the widened type of the initial value when no type is expected", () => {
   const project = checkText(`
-const a = (xs: Int[]) => xs |> fold(0, (s, n) => s + n)
+const a = (xs: Int[]) => fold(xs, 0, (s, n) => s + n)
 const b = (xs: Int[]): Int => a(xs)
 type Int = int
 `);
@@ -2322,7 +2317,7 @@ Deno.test("a binding annotation with a function type supplies the signature and 
   const project = checkText(`
 const inc: (n: Int) ~> Int = (n) => n + 1
 const bad: (n: Int) ~> Int = (n) => "x"
-const use = (xs: Int[]): Int[] => xs |> map(inc)
+const use = (xs: Int[]): Int[] => map(xs, inc)
 type Int = int
 `);
   assertEquals(codes(project), ["type-mismatch/003"]);

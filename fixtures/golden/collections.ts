@@ -28,13 +28,10 @@ export type User = typeof User.Type;
 export const activeNames = (
   users: ReadonlyArray<User>,
 ): ReadonlyArray<Name> => {
-  const $p1: ReadonlyArray<User> = users;
-  const $p2: ReadonlyArray<User> = $p1.filter((user) => user.active);
-  return $p2.map((user) => user.name);
+  const active: ReadonlyArray<User> = users.filter((user) => user.active);
+  return active.map((user) => user.name);
 };
 
-export const total = (amounts: ReadonlyArray<Amount>): Amount => {
-  const $p1: ReadonlyArray<Amount> = amounts;
-  return $p1.reduce<Amount>((sum, amount) => $int(sum + amount), 0);
-};
+export const total = (amounts: ReadonlyArray<Amount>): Amount =>
+  amounts.reduce<Amount>((sum, amount) => $int(sum + amount), 0);
 //# sourceMappingURL=collections.ts.map

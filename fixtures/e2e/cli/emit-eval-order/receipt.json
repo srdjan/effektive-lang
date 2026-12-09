@@ -2,8 +2,8 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:452109e1eeec648887ac857f7512b325ce780a1105929f0da46877f488344651",
-    "main.ts": "sha256:96cf84a65232cf147791ee348defb63787bab55129f905ff486fe8a31fba571a"
+    "m.eff": "sha256:d9fcbf93caaa9cd4d2c7bd4fc80b060343111cd3b40e73350162a14d944e5b8b",
+    "main.ts": "sha256:11c823f6b8cc14855ad93db1891c68c33290a550a832c80ac95df9d6c646654d"
   },
   "scenario": "cli/emit-eval-order",
   "steps": [
@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "m.ts": "sha256:2341a5dcae2fd14c0b3e2bffef332bec3e02f5edb1d557535f7a75c37302c150",
-        "m.ts.map": "sha256:7c9cba5528c7ad714ba766a9b9d623757fc0e4c2542efe925634c85ee3efc4f1"
+        "m.ts": "sha256:12e9e335fd50a74b55ac23984855a5c4a2d5b968cf6e9308e9907dadbd23d1bb",
+        "m.ts.map": "sha256:f00c3f7856a84bb72895b5e69582f5c1bcec38aa7410d50c210fbe0a958d71bb"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,7 +29,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[],\"foldPiped\":{\"value\":6,\"events\":[\"read\",\"init\",\"step\"]},\"foldInlined\":{\"value\":6,\"events\":[\"init\",\"step\",\"read\"]},\"foldBound\":{\"value\":6,\"events\":[\"read\",\"init\",\"step\"]},\"mapPiped\":{\"beforeRun\":[],\"first\":[10,20],\"second\":[20,30],\"events\":[\"read\",\"project\",\"read\",\"project\"]},\"mapInlined\":{\"beforeRun\":[\"read\",\"project\"],\"first\":[10,20],\"second\":[10,20],\"events\":[\"read\",\"project\"]},\"mapBound\":{\"beforeRun\":[],\"first\":[10,20],\"second\":[20,30],\"events\":[\"read\",\"project\",\"read\",\"project\"]},\"filterPiped\":{\"beforeRun\":[],\"failure\":\"m#Rejected\",\"events\":[\"read\",\"keep\",\"item:1\",\"item:2\"]},\"filterInlined\":{\"beforeRun\":[\"keep\",\"read\"],\"failure\":\"m#Rejected\",\"events\":[\"keep\",\"read\",\"item:1\",\"item:2\"]},\"filterBound\":{\"beforeRun\":[],\"failure\":\"m#Rejected\",\"events\":[\"read\",\"keep\",\"item:1\",\"item:2\"]},\"streamPiped\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamInlined\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamBound\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamOuterBinding\":{\"beforeRun\":0,\"first\":[2,3],\"second\":[3,4],\"reads\":2},\"boundService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"boundFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"boundDefect\":\"division by zero\",\"inlinedDefect\":\"Service not found: m#Output\"}\n"
+      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[],\"foldInlined\":{\"value\":6,\"events\":[\"init\",\"step\",\"read\"]},\"foldBound\":{\"value\":6,\"events\":[\"read\",\"init\",\"step\"]},\"mapInlined\":{\"beforeRun\":[\"read\",\"project\"],\"first\":[10,20],\"second\":[10,20],\"events\":[\"read\",\"project\"]},\"mapBound\":{\"beforeRun\":[],\"first\":[10,20],\"second\":[20,30],\"events\":[\"read\",\"project\",\"read\",\"project\"]},\"filterInlined\":{\"beforeRun\":[\"keep\",\"read\"],\"failure\":\"m#Rejected\",\"events\":[\"keep\",\"read\",\"item:1\",\"item:2\"]},\"filterBound\":{\"beforeRun\":[],\"failure\":\"m#Rejected\",\"events\":[\"read\",\"keep\",\"item:1\",\"item:2\"]},\"streamInlined\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamBound\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamOuterBinding\":{\"beforeRun\":0,\"first\":[2,3],\"second\":[3,4],\"reads\":2},\"boundService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"boundFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"boundDefect\":\"division by zero\",\"inlinedDefect\":\"Service not found: m#Output\"}\n"
     },
     {
       "kind": "edit",
@@ -66,7 +66,7 @@
     {
       "kind": "edit",
       "path": "legacy.eff",
-      "sha256": "sha256:6d8874c67d075a3373fe50d791dcebf0611384f1779f7248dc1c47fa92fe48ee"
+      "sha256": "sha256:5b3876e8644e11b0f7ba3efb40e03110f6c44cf074d9a6804ffc80e96973366f"
     },
     {
       "argv": [
@@ -76,8 +76,8 @@
       "exit": 1,
       "files": {},
       "kind": "cli",
-      "stderr": "2 modules, 11 diagnostics\n",
-      "stdout": "legacy.eff:4:29: error type-mismatch/015: write a direct call for the builtin `div`\nlegacy.eff:5:30: error type-mismatch/015: write a direct call for the builtin `trunc`\nlegacy.eff:6:25: error type-mismatch/015: write a direct call for the builtin `floor`\nlegacy.eff:7:28: error type-mismatch/015: write a direct call for the builtin `round`\nlegacy.eff:8:23: error type-mismatch/015: write a direct call for the builtin `ceil`\nlegacy.eff:9:26: error type-mismatch/015: write a direct call for the builtin `text`\nlegacy.eff:10:27: error type-mismatch/015: write a direct call for the builtin `len`\nlegacy.eff:11:28: error type-mismatch/015: write a direct call for the builtin `at`\nlegacy.eff:12:30: error type-mismatch/015: write a direct call for the builtin `sort`\nlegacy.eff:13:27: error type-mismatch/015: write a direct call for the builtin `Some`\nlegacy.eff:14:34: error type-mismatch/015: write a direct call for the builtin `retrySchedule`\n"
+      "stderr": "2 modules, 16 diagnostics\n",
+      "stdout": "legacy.eff:4:29: error type-mismatch/015: write a direct call for the builtin `div`\nlegacy.eff:5:30: error type-mismatch/015: write a direct call for the builtin `trunc`\nlegacy.eff:6:25: error type-mismatch/015: write a direct call for the builtin `floor`\nlegacy.eff:7:28: error type-mismatch/015: write a direct call for the builtin `round`\nlegacy.eff:8:23: error type-mismatch/015: write a direct call for the builtin `ceil`\nlegacy.eff:9:26: error type-mismatch/015: write a direct call for the builtin `text`\nlegacy.eff:10:27: error type-mismatch/015: write a direct call for the builtin `len`\nlegacy.eff:11:28: error type-mismatch/015: write a direct call for the builtin `at`\nlegacy.eff:12:30: error type-mismatch/015: write a direct call for the builtin `sort`\nlegacy.eff:13:27: error type-mismatch/015: write a direct call for the builtin `Some`\nlegacy.eff:14:34: error type-mismatch/015: write a direct call for the builtin `retrySchedule`\nlegacy.eff:15:29: error type-mismatch/015: write a direct call for the builtin `map`\nlegacy.eff:16:31: error type-mismatch/015: write a direct call for the builtin `filter`\nlegacy.eff:17:29: error type-mismatch/015: write a direct call for the builtin `fold`\nlegacy.eff:18:33: error type-mismatch/015: write a direct call for the builtin `map`\nlegacy.eff:19:66: error type-mismatch/015: write a direct call for the builtin `map`\n"
     },
     {
       "kind": "edit",
@@ -92,8 +92,8 @@
       "exit": 1,
       "files": {},
       "kind": "cli",
-      "stderr": "2 modules, 1 diagnostic\n",
-      "stdout": "legacy.eff:12:27: error type-mismatch/013: the value of Positive does not prove the required refinement Positive\n"
+      "stderr": "2 modules, 2 diagnostics\n",
+      "stdout": "legacy.eff:6:30: error type-mismatch/015: write a direct call for the builtin `fold`\nlegacy.eff:12:27: error type-mismatch/013: the value of Positive does not prove the required refinement Positive\n"
     }
   ],
   "twins": {}

@@ -92,15 +92,17 @@ An `error` is a typed failure with fields. A `service` lists operations that the
 Add a function that returns the titles of the books with copies:
 
 ```eff
-export const inStock = (books: Book[]): Title[] =>
-  books
-    |> filter((book) => book.copies > 0)
-    |> map((book) => book.title)
+export const inStock = (books: Book[]): Title[] => {
+  const available = filter(books, (book) => book.copies > 0)
+  map(available, (book) => book.title)
+}
 ```
 
 The arrow `=>` marks a pure function. The body of `inStock` runs no effect, so its arrow is `=>`. The compiler infers the mode of each body and checks the arrow that you write.
 
-The `|>` operator gives the value on its left to the stage on its right. `filter`, `map`, and `fold` accept a pure callback or an effectful callback. An effectful callback uses the arrow `~>`. It runs once for each element, in order. The first typed failure stops the call, and the enclosing function takes the failures and services of the callback.
+`filter` takes the collection first and a callback that tests each book second. `map` takes that filtered collection and a callback that returns each title.
+
+`filter`, `map`, and `fold` accept pure or effectful callbacks. An effectful callback uses the arrow `~>`. The call runs the callback once per element, in input order by default. The first typed failure stops the call. The enclosing function takes the failures and services of the callback.
 
 The callback `(book) => book.copies > 0` has one parameter. The compiler gets the type of `book` from `filter`.
 

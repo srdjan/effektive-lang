@@ -121,7 +121,7 @@ export error PersistenceError = { reason: string }
 const lineTotal = (item: LineItem): Int => Int(item.price) * Int(item.qty)
 
 export const calcSubtotal = (items: LineItem[]): Cents => {
-  const sum = items |> fold(0, (acc, item) => acc + lineTotal(item))
+  const sum = fold(items, 0, (acc, item) => acc + lineTotal(item))
   if (sum >= 0) { Cents(sum) } else { Cents(0) }
 }
 ```

@@ -372,7 +372,7 @@ Deno.test("BP2-35.L4: the one-line header equals the emitted header up to white 
 
 Deno.test("F15: a closure parameter wider than 80 columns moves its type below the colon", () => {
   const source =
-    "export type Int = int\nconst read = (xs: Int[]) => xs |> map((a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ l: a, r: a }))\n";
+    "export type Int = int\nconst read = (xs: Int[]) => map(xs, (a: Int) => (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: Int) => ({ l: a, r: a }))\n";
   const text = emittedTexts({ "effektive.json": "{}", "m.eff": source }, [
     "m.eff",
   ]).get("m") ?? "";

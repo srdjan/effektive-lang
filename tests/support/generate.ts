@@ -201,25 +201,24 @@ const TEMPLATES: readonly Template[] = [
   item
 }`,
   ],
-  // A pure pipeline with filter and map.
+  // A pure filter and map.
   ({ n, rng }) => [
     `export const names${n} = (items: Item[]): Text[] =>
-  items
-    |> filter((it) => it.qty > ${pick(rng, 1, 99)})
-    |> map((it) => it.name)`,
+  map(filter(items, (it) => it.qty > ${pick(rng, 1, 99)}), (it) => it.name)`,
   ],
-  // A pure pipeline with fold.
+  // A pure fold.
   ({ n, rng }) => [
     `export const sum${n} = (items: Item[]): Int =>
-  items |> fold(${pick(rng, 0, 9)}, (acc, it) => acc + it.qty)`,
+  fold(items, ${pick(rng, 0, 9)}, (acc, it) => acc + it.qty)`,
   ],
-  // An effectful pipeline from a service call.
+  // An effectful traversal from a service call.
   ({ n, rng }) => [
     `export const list${n} = (): Text[]
-  with Store.list ~>
-  Store.list()
-    |> filter((it) => it.qty > ${pick(rng, 1, 99)})
-    |> map((it) => it.name)`,
+  with Store.list ~> {
+  const items = Store.list()
+  const selected = filter(items, (it) => it.qty > ${pick(rng, 1, 99)})
+  map(selected, (it) => it.name)
+}`,
   ],
   // A pure transformation of the result of an effectful call.
   ({ n, names }) => [

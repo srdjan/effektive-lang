@@ -723,7 +723,7 @@ Deno.test("BP2-28.L4: each span of a lowered IR lies within its source text, and
     ["forged own span", 24],
     ["forged payload span", 16],
     ["forged payload span without its text", 16],
-    ["own span", 800],
+    ["own span", 794],
     ["payload span", 338],
   ]);
 });

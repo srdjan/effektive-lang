@@ -308,7 +308,7 @@ Deno.test("a builtin that is not a callee gives an internal emission error", () 
   // The resolver rejects a builtin value (resolve.ts, unknown-name/004), and
   // the validator rejects it (validation/001).
   const { ir } = lowerOk(
-    "type Int = int\nconst xs: Int[] = [1]\nconst ys = xs |> map((n) => n + 1)\n",
+    "type Int = int\nconst xs: Int[] = [1]\nconst ys = map(xs, (n) => n + 1)\n",
   );
   const forged = structuredClone(ir);
   const call = find(
@@ -332,7 +332,7 @@ Deno.test("a builtin with no emission form gives an internal emission error", ()
   // traverse (check_expr.ts). The last two are effects and never
   // reach the pure call path.
   const { ir } = lowerOk(
-    "type Int = int\nconst xs: Int[] = [1]\nconst ys = xs |> map((n) => n + 1)\n",
+    "type Int = int\nconst xs: Int[] = [1]\nconst ys = map(xs, (n) => n + 1)\n",
   );
   const forged = structuredClone(ir);
   const call = find(

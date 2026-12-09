@@ -6,7 +6,7 @@ type Text = string
 service Store { read(value: Int): Int }
 
 export const direct = (callback: Fn): Int => callback(step(1))
-export const builtin = (): Text => text([step(1)] |> fold(0, (sum, value) => sum + value))
+export const builtin = (): Text => text(step(1))
 export const identity = (): Int => Int(1)
 export const serviceCall = (): Int with Store.read ~> {
   const value = step(1)

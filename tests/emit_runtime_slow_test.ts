@@ -701,7 +701,10 @@ Deno.test("effectful map, filter and fold run in order, stop at the first failur
         "  keep(n: Int): Flag fails Stop",
         "}",
         "export const m = (xs: Int[]): Int[] fails Stop with Probe.step ~> map(xs, (n) ~> Probe.step(n))",
-        "export const mp = (xs: Int[]): Int[] fails Stop with Probe.step ~> xs |> map((n) ~> Probe.step(n))",
+        "export const boundMap = (input: { values: Int[] }): Int[] fails Stop with Probe.step ~> {",
+        "  const values = input.values",
+        "  map(values, (n) ~> Probe.step(n))",
+        "}",
         "export const f = (xs: Int[]): Int[] fails Stop with Probe.keep ~> filter(xs, (n) ~> Probe.keep(n))",
         "export const g = (xs: Int[]): Int fails Stop with Probe.step ~> fold(xs, 100, (a, n) ~> a + Probe.step(n))",
         "export const pure = (xs: Int[]): Int[] => map(xs, (n) => n + 1)",
@@ -714,7 +717,7 @@ Deno.test("effectful map, filter and fold run in order, stop at the first failur
       dir,
       `
 import { Cause, Effect, Exit, Layer, Result } from "effect";
-import { Probe, Stop, m, mp, f, g, pure } from "./main.ts";
+import { Probe, Stop, m, boundMap, f, g, pure } from "./main.ts";
 
 const calls: string[] = [];
 const Live = Layer.succeed(Probe)({
@@ -739,8 +742,15 @@ const stoppedAt = (exit: Exit.Exit<unknown, Stop>) => {
 const out: Record<string, unknown> = {};
 out.map = value(run(m([1, 2])));
 out.mapCalls = calls.splice(0);
-out.piped = value(run(mp([4, 5])));
-out.pipedCalls = calls.splice(0);
+const boundJob = boundMap({
+  get values() {
+    calls.push("read values");
+    return [4, 5];
+  },
+});
+out.boundBeforeRun = calls.splice(0);
+out.bound = value(run(boundJob));
+out.boundCalls = calls.splice(0);
 out.mapStop = stoppedAt(run(m([1, 2, 3, 4])));
 out.mapStopCalls = calls.splice(0);
 out.filter = value(run(f([1, 2, 3, 4])));
@@ -759,8 +769,9 @@ console.log(JSON.stringify(out));
     assertEquals(result, {
       map: [2, 4],
       mapCalls: ["step1", "step2"],
-      piped: [8, 10],
-      pipedCalls: ["step4", "step5"],
+      boundBeforeRun: [],
+      bound: [8, 10],
+      boundCalls: ["read values", "step4", "step5"],
       mapStop: 3,
       mapStopCalls: ["step1", "step2", "step3"],
       filter: [2, 4],
@@ -2362,14 +2373,14 @@ export service Source {
 }
 
 export const pureArr = (xs: Int[]): Int[] => map(xs, (n) => n * 2)
-export const seqArr = (xs: Int[]): Int[] with Counter.next ~> xs |> map((n) ~> Counter.next(n))
+export const seqArr = (xs: Int[]): Int[] with Counter.next ~> map(xs, (n) ~> Counter.next(n))
 export const concArr = (xs: Int[]): Int[] with Counter.next ~> map(xs, (n) ~> Counter.next(n), { concurrency: 2 })
 
 const s = unfold(0, (n) ~> Source.pull(n))
 export const pureStream = (): Int[] with Source.pull ~>
-  runStream(s |> map((n) => n + 10), takeSink(3))
+  runStream(map(s, (n) => n + 10), takeSink(3))
 export const concStream = (): Int[] with Source.pull | Counter.next ~>
-  runStream(s |> map((n) ~> Counter.next(n), { concurrency: 2 }), takeSink(3))
+  runStream(map(s, (n) ~> Counter.next(n), { concurrency: 2 }), takeSink(3))
 `,
     },
     ["main.eff"],

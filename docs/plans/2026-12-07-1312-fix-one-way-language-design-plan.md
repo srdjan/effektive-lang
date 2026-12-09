@@ -123,7 +123,7 @@ Extend the existing evaluation-order scenario with an effectful left operand and
 
 **Migration evidence.** Compiler `e4253d12` evaluates each pipeline operand before it enters the stage. Carry that order into the direct call. Where lookup can precede operand evaluation, bind the operand in the same branch or job. For example, `div(1, 0) |> Output.choose(7)` reports division by zero when the host omits `Output`. Inlining reports a missing service. A local binding before `Output.choose` preserves the original defect.
 
-The CLI probes compared the pipeline, inline call, and call with a local binding. All three preserved the qualified call result, event order, and typed failure that stopped later calls. The probes also matched for `run`, `all`, `scoped`, `forkScoped`, and `provide`. They covered job creation, scope cleanup, child interruption, and provider preparation before job execution. The [stage property tests](../../tests/services_property_test.ts) compare effect sets for the eight remaining builtin stages across eight seeds. The runtime probes cover the named stages and inputs above.
+The CLI probes compared the pipeline, inline call, and call with a local binding. All three preserved the qualified call result, event order, and typed failure that stopped later calls. The probes also matched for `run`, `all`, `scoped`, `forkScoped`, and `provide`. They covered job creation, scope cleanup, child interruption, and provider preparation before job execution. The [stage property tests](../../tests/services_property_test.ts) compare effect sets for the five remaining builtin stages across eight seeds. The runtime probes cover the named stages and inputs above.
 
 The inferred input, qualified call, and tested refinement cases kept their exported interface hashes. In one refined chain, an unannotated local emitted as `number`. The pipeline emitted the temporary with the proven identity `Valid`. An explicit `Valid` annotation restored the emitted type.
 
@@ -173,13 +173,13 @@ export const probe = (x): Option<{ n: Positive }> fails SchemaError ~>
 
 With `const value = { n: x }`, the call `Some(value)` reports `type-mismatch/003` and the input type is `unknown`. With `const value: { n: Positive } = { n: x }`, it checks and restores the original interface hash. In the guarded field probe, the pipeline, inline call, and binding with a `Positive` annotation kept the same refinement result.
 
-The [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json) records an ordering difference in a pure `fold`. `bag.xs |> fold(init(), step())` reads the host getter before it calls `init()` and `step()`. `fold(bag.xs, init(), step())` reads the getter last. Binding `bag.xs` at the pipeline position preserves the event order. All three return `6`. The emitter can move a field read after argument evaluation when it emits temporary bindings for both later arguments.
+The CLI receipt at `eb2e46d8` records an ordering difference in a pure `fold`. `bag.xs |> fold(init(), step())` reads the host getter before it calls `init()` and `step()`. `fold(bag.xs, init(), step())` reads the getter last. Binding `bag.xs` at the pipeline position preserves the event order. All three return `6`. The emitter can move a field read after argument evaluation when it emits temporary bindings for both later arguments.
 
 **Traversal boundary.** `map`, `filter`, and `fold` can also run effects. In the effectful `filter` probe, the pipeline and call with a binding waited until Effect ran before reading the input and constructing the callback. The inline call evaluated both when it built the Effect. In the concurrent `map` probe, both evaluations repeated on each run of the pipeline and call with a binding. The inline call evaluated each once. Preserve that timing when you migrate those forms.
 
-The [current CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json) records `type-mismatch/015` at each of the 11 retired builtin stages. The [editor receipt](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.json) checks that completion offers `round` in a direct call and `map` after the pipeline operator.
+The CLI receipt at `164d95fa` records `type-mismatch/015` at each of the 11 retired stages for pure builtins. Its editor receipt checks that completion offers `round` in a direct call.
 
-**Traversal migration checks.** Concurrent array `map` reads fresh data on each run in the pipeline and bound forms. The second run returns `[20, 30]`. The inline call reads once at construction and returns `[10, 20]` again. Effectful `filter` evaluates the getter before it builds the callback in the pipeline and bound forms. The inline call builds the callback first, before the Effect runs. All three report `m#Rejected` at item 2 and skip item 3. [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
+**Traversal migration checks.** Concurrent array `map` reads fresh data on each run in the pipeline and bound forms. The second run returns `[20, 30]`. The inline call reads once at construction and returns `[10, 20]` again. Effectful `filter` evaluates the getter before it builds the callback in the pipeline and bound forms. The inline call builds the callback first, before the Effect runs. All three report `m#Rejected` at item 2 and skip item 3. The comparison is in the CLI receipt at `eb2e46d8`.
 
 The separate array probes matched the pipeline and the local binding in 15 observations. They covered repeated runs, failed input and initializer calls, callback failure, and interruption. The inline effectful `fold` calls changed when they read the collection or constructed the callback. An interruption ran cleanup for each callback that started, including both active callbacks in the concurrent `map` probe.
 
@@ -191,7 +191,9 @@ The checker probes kept the same exported interfaces and effect sets for the tes
 
 The pipeline, inline call, and local binding kept the exported interfaces and targeted runtime results in the order lifecycle and portable publisher applications. These probes covered a nested price rule and a publication grant. The application witnesses also kept their printed output and exit codes for the selected success and failure inputs.
 
-**Next migration.** Retire `map`, `filter`, and `fold` stages. Keep each binding in the expression where the pipeline ran. Verify direct calls against the recorded order, suspension, and refinement cases. Check the other five builtin stages separately.
+The compiler now reports `type-mismatch/015` for valid `map`, `filter`, and `fold` stages. The CLI receipt checks the direct forms and rejects old array and Stream stages. The editor and playground scenarios also verify the `map` diagnostic. [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
+
+**Next migration.** Verify direct calls for `fail`, `all`, `run`, `scoped`, and `forkScoped`. Compare failure, cancellation, cleanup, and when each Effect starts.
 
 ### OW4. Contracts and imports
 

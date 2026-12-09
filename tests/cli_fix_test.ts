@@ -193,10 +193,11 @@ export const displayName = (id: UserId): Name ~>
     UserMissing(error) => "Guest"
   }
 
-export const activeNames = (): Name[] ~>
-  Users.all()
-    |> filter((user) => user.active)
-    |> map((user) => user.name)
+export const activeNames = (): Name[] ~> {
+  const users = Users.all()
+  const active = filter(users, (user) => user.active)
+  map(active, (user) => user.name)
+}
 `;
 
 Deno.test("check --fix writes the omitted with clauses of the users module exports", async () => {

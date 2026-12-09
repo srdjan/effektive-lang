@@ -374,15 +374,15 @@ function candidates(): readonly string[] {
   const found: string[] = [];
   for (const { type, predicate, sortable } of ELEMENTS) {
     found.push(
-      `const f{k} = (xs: ${type}[]): ${type}[] => xs |> map((x) => x)`,
-      `const f{k} = (xs: ${type}[]): ${type}[][] => xs |> map((x) => [x])`,
+      `const f{k} = (xs: ${type}[]): ${type}[] => map(xs, (x) => x)`,
+      `const f{k} = (xs: ${type}[]): ${type}[][] => map(xs, (x) => [x])`,
       `const f{k} = (xs: ${type}[]): Int => len(xs)`,
       `const f{k} = (xs: ${type}[]): Option<${type}> => at(xs, 0)`,
       `const f{k} = (xs: ${type}[], ys: ${type}[]): ${type}[] => [...xs, ...ys]`,
     );
     if (predicate !== undefined) {
       found.push(
-        `const f{k} = (xs: ${type}[]): ${type}[] => xs |> filter((x) => ${predicate})`,
+        `const f{k} = (xs: ${type}[]): ${type}[] => filter(xs, (x) => ${predicate})`,
       );
     }
     if (sortable) {
@@ -390,10 +390,10 @@ function candidates(): readonly string[] {
     }
   }
   found.push(
-    "const f{k} = (xs: Item[]): Text[] => xs |> map((x) => x.name)",
+    "const f{k} = (xs: Item[]): Text[] => map(xs, (x) => x.name)",
     "const f{k} = (xs: Item[]): Item[] => sort(xs, (x) => x.qty)",
-    "const f{k} = (xs: Int[]): Int => xs |> fold(0, (a, x) => a + x)",
-    "const f{k} = (xs: Num[]): Num => xs |> fold(0.5, (a, x) => a + x)",
+    "const f{k} = (xs: Int[]): Int => fold(xs, 0, (a, x) => a + x)",
+    "const f{k} = (xs: Num[]): Num => fold(xs, 0.5, (a, x) => a + x)",
     "const f{k} = (a: Int, b: Int): Int => div(a, b)",
     "const f{k} = (x: Num): Int => floor(x)",
     "const f{k} = (x: Num): Int => ceil(x)",
@@ -783,9 +783,9 @@ Deno.test("BP2-27.L4: set keys are sorted and unique, and a forged set gives the
     ["one forgery", 42],
     ["set decodeRequirements", 6],
     ["set encodeRequirements", 6],
-    ["set failures", 740],
+    ["set failures", 735],
     ["set provides", 2],
-    ["set requirements", 740],
+    ["set requirements", 735],
     ["two forgeries", 39],
   ]);
 });
@@ -917,9 +917,9 @@ Deno.test("BP2-27.L5: each expression node has an info entry except resolved cal
   assertEquals(sorted(counts), [
     ["accepted program", 20],
     ["body", 242],
-    ["call head", 125],
-    ["expression node", 1097],
-    ["info entry on an expression", 972],
+    ["call head", 150],
+    ["expression node", 1102],
+    ["info entry on an expression", 952],
     ["module lowered", 51],
     ["rejected program", 11],
   ]);

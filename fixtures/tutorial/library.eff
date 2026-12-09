@@ -19,10 +19,10 @@ export service Shelf {
   save(book: Book): void fails StoreDown
 }
 
-export const inStock = (books: Book[]): Title[] =>
-  books
-    |> filter((book) => book.copies > 0)
-    |> map((book) => book.title)
+export const inStock = (books: Book[]): Title[] => {
+  const available = filter(books, (book) => book.copies > 0)
+  map(available, (book) => book.title)
+}
 
 export const findBook = (id: BookId): Book with Shelf.find ~>
   match Shelf.find(id) {

@@ -73,11 +73,11 @@ const length = (text: Text): ValidLength => ValidLength(text)
     [],
   );
 });
-Deno.test("pipeline captures establish refinements before their stages", () => {
+Deno.test("bindings and call arguments preserve refinement proofs", () => {
   const lowered = lower(`
 type Positive = int where (n) => n > 0
 const take = (value: Positive): Positive => value
-const constructed = (): Positive[] => [Positive(1)] |> map((n) => n)
+const constructed = (): Positive[] => map([Positive(1)], (n) => n)
 const passed = (): Positive => take(1)
 const same = (value: Positive): Positive => Positive(value)
 type Int = int

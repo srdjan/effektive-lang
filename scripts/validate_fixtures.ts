@@ -257,7 +257,7 @@ const MUTATIONS: readonly Mutation[] = [
     sources: ["collections.eff"],
     apply(ir) {
       const f = declIndex(ir, "total");
-      const path = `declarations[${f}].body.result.arguments[2].body`;
+      const path = `declarations[${f}].body.arguments[2].body`;
       setAt(ir, `${path}.operator`, "*");
       setAt(ir, `${path}.right`, {
         kind: "literal",
