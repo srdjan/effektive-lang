@@ -533,7 +533,7 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
   assertReceipt(receipt);
 });
 
-Deno.test("cli build --tsc preserves source left-to-right evaluation order in effectful fold and effectful filter", async () => {
+Deno.test("cli build --tsc preserves evaluation order in collections and qualified stages", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "emit-eval-order" },
     async (project) => {
@@ -546,6 +546,13 @@ Deno.test("cli build --tsc preserves source left-to-right evaluation order in ef
         foldLog: [],
         filterOrder: "division by zero",
         filterLog: [],
+        pipedService: { value: 9, events: ["left", "argument", "stage"] },
+        boundService: { value: 9, events: ["left", "argument", "stage"] },
+        pipedFailure: { value: "m#Rejected", events: ["left"] },
+        boundFailure: { value: "m#Rejected", events: ["left"] },
+        pipedDefect: "division by zero",
+        boundDefect: "division by zero",
+        inlinedDefect: "Service not found: m#Output",
       }]);
     },
   );

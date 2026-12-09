@@ -133,7 +133,15 @@ Pipeline lowering marks its temporary as `generated: true` in the serialized int
 
 **Ordinary function stages.** The compiler reports `type-mismatch/015` at a stage that would otherwise call an ordinary function. The CLI scenario covers imported functions, local functions, callbacks, and a function that shadows a builtin. It also checks the diagnostic in a mixed chain and preserves the existing errors for an unresolved name and a wrong argument.
 
-**Next migration.** Verify the manual rewrite for qualified service stages before retiring those stages. Compare the order of operand evaluation, service lookup, and later arguments. Then handle constructors and builtin stages in separate checks.
+**Qualified service stages.** For `operand |> Service.method(argument)`, bind `operand` at the same evaluation point. Then call `Service.method(value, argument)`. Keep the binding in the same branch or job and use a fresh name.
+
+The [CLI evaluation-order scenario](../../fixtures/e2e/cli/emit-eval-order/receipt.json) compares the pipeline with this rewrite. Both run the left operation, the later argument, and the stage in that order. Both stop after the left operation when it fails. With the service absent, both report division by zero. The inline call reports a missing service.
+
+The contract probe compared transfers of a deferred argument under an architecture rule that forbids its service. The pipe and the binding preserve exported contracts. Both permit an incoming job, also when wrapped in `Some`. Both reject a job created in the body.
+
+The rewrite preserves the tested inferred input type, the `SchemaError` failure contract, and the exported interface hash. A guarded field still supplies its proof at the call. An explicit annotation gives the binding the same refined type as the generated temporary. A missing requirement still points to the operation. The related span now covers the direct call.
+
+**Next migration.** Retire qualified service stages and keep the runtime assertions for calls with explicit bindings. Keep the existing diagnostics for invalid stages. Then handle constructors and builtin stages in separate checks.
 
 ### OW4. Contracts and imports
 

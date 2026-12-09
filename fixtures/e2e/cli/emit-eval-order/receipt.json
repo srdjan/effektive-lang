@@ -2,8 +2,8 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:ddd86a0fac93dc54a49cc0b4c7477ae51b79665acfe9adb8f9d92252dc864101",
-    "main.ts": "sha256:e2351c885b95950f2469e469f20d9eb7e24cf8df9ad6669182695c5bf5b1e4a8"
+    "m.eff": "sha256:58abd7ffe87d6ac1dcbc39ca22c5b591263d8be162a9c6535f70b52c818b10f8",
+    "main.ts": "sha256:2f02deaa37255cf09e50618b7906fd1331c8f27910f4920022d75806038a1d59"
   },
   "scenario": "cli/emit-eval-order",
   "steps": [
@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "m.ts": "sha256:8c88dcbbd381e2aa2636c9b227436315911910cdb57d88ad09a879ae35941766",
-        "m.ts.map": "sha256:8c7990eba66fdb1334f55640d57a02ee78c78fbb80c9ff8ac5b1f1b5c566496c"
+        "m.ts": "sha256:b2f7bd1a9ddad4158677cfcd72f49f6e1bfcfdde776b001b5c34e4c7e0f8e05a",
+        "m.ts.map": "sha256:a6ea6e4739d5795b7f17318e59d8104af6cca5a1024efc75bad91e2f858f5e2d"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,7 +29,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[]}\n"
+      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[],\"pipedService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"boundService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"pipedFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"boundFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"pipedDefect\":\"division by zero\",\"boundDefect\":\"division by zero\",\"inlinedDefect\":\"Service not found: m#Output\"}\n"
     }
   ],
   "twins": {}
