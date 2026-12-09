@@ -27,7 +27,7 @@ Use the compiler to remove dedicated duplicate entry points. Use existing layout
 | OWD1 (enforcement) | Retire equivalent entry points, or keep all and teach a preferred form. | Retire duplicates that have a migration with the same observable behavior. Canonicalize layout in examples. |
 | OWD2 (calls and fallback) | Use direct calls and exhaustive matching, or keep pipelines and `??`. | Use direct calls. Use an exhaustive `match` for value fallback. Use `if` for Boolean decisions. |
 | OWD3 (record tags) | Declare a record's tag at its definition, or infer tags from union aliases. | Use `tagged type` and preserve each current tag string. Reject legacy unions that would silently lose inferred tags. |
-| OWD4 (service permissions) | Require a service header for live foreign requirements, or let ordinary imports authorize them. | Require the existing service header. Keep written bounds where programmers intend to detect drift. |
+| OWD4 (service permissions) | Require a service header for live foreign requirements, or let ordinary imports authorize them. | Require the existing service header. Keep written bounds where programmers intend to detect drift. Superseded on 2026-12-08 by SHD1 of the services plan: no headers, and each export states its services in `with`. |
 | OWD5 (compatibility) | Migrate in independent commits, or add a compatibility language mode. | Maintain one grammar per commit. Provide specific diagnostics and safe edits. Get approval for each unavoidable observable change before accepting it. |
 
 The target preserves existing behavior after migration. A source incompatibility is expected when a grammar or builtin entry point retires. A changed wire value, failure, effect order, or service guarantee requires a separate decision.
@@ -137,6 +137,8 @@ Pipeline lowering marks its temporary as `generated: true` in the serialized int
 
 **Files.** `src/core/resolve.ts`, `src/core/service_bounds.ts`, `src/core/requirement_provenance.ts`, `src/core/check_project.ts`, `src/core/type_lower.ts`, `src/core/infer_inputs.ts`, `src/core/editor_actions.ts`, `src/cli/main.ts`, and the CLI and LSP scenario files.
 
+**Superseded in part.** On 2026-12-08 the owner approved the [services and host boundary plan](2026-12-08-1624-refactor-services-and-host-boundary-plan.md). Its unit SH3 removes service headers, and each export states its services in `with`. Do not implement the header rules in this paragraph. The contract spellings below stay in OW4.
+
 Apply the module service bound even when it has no headers. The bound includes local services and imported service headers. Preserve exempt input-only and transferred requirements, reserved capabilities, and service requirements that a provider discharges. Migrate each real consumer with the checker-derived requirement set. Split mixed imports and retain ordinary type bindings. Update the diagnostic text for a module without headers. A safe fix adds the known service header and retains the ordinary bindings that the module needs.
 
 Spell a written requirement with individual methods. Expand aliases to individual error identities in failure rows and type slots. Keep an explicit bound where a caller depends on drift detection. Use omission for inference. Migrate explicit `unknown` in inferable source parameters only where it selects the same inference rule. Keep `unknown` in raw data and host contracts where needed. Preserve exported requirement inference when adding a header to a module.
@@ -221,11 +223,11 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF03 (rejected outcomes) | Retain | OW8 (public reference and closure). Use return data for inspection and `fail` to leave the normal path with a typed error. Verify both channels. |
 | OWF04 (input validation) | Retain | OW7 (Schema and validation). Use inferred entry validation, wire decode, or a static refinement proof according to the boundary. |
 | OWF05 (input recovery boundary) | Retain | OW7 (Schema and validation). An explicit decode can fail inside a `try`. An entry check runs before the body. Check both. |
-| OWF06 (service dependencies) | Retire | OW4 (contracts and imports). Use a header for a live foreign requirement. Preserve ordinary imports that carry type or input-only references. |
+| OWF06 (service dependencies) | Retire | OW4 (contracts and imports). Use a header for a live foreign requirement. Preserve ordinary imports that carry type or input-only references. Superseded by services plan unit SH3. |
 | OWF07 (function contracts) | Retain | OW4 (contracts and imports). Infer an open row. Write a row to impose an upper bound. Check rejection when the body grows beyond it. |
 | OWF08 (whole-service requirements) | Retire | OW4 (contracts and imports). Enumerate methods in `with`. Compare the old set and verify later method additions leave the written set fixed. |
 | OWF09 (provider location) | Retain | OW8 (public reference and closure). Use source Layers for source composition and registered providers for imported drivers. Document host-owned execution. Verify their boundaries. |
-| OWF10 (Layer composition) | Retain | OW6 (effect and collection APIs). Merge independent providers. Use `provide` for a dependency. Check lifetime and output capabilities. |
+| OWF10 (Layer composition) | Retain | OW6 (effect and collection APIs). Merge independent providers. Use `provide` for a dependency. Check lifetime and output capabilities. Superseded by services plan unit SH4: `provide` goes, and the host wires layers. |
 | OWF11 (cleanup) | Retain | OW8 (public reference and closure). Use `using` for a borrowed resource, `try ... finally` for protected work, and `scoped` for a scope lifetime. Verify when cleanup runs. |
 | OWF12 (reference update) | Retain | OW6 (effect and collection APIs). Use `updateRef` for atomic change. Keep `getRef` and `setRef` for independent actions. Test concurrent writes. |
 | OWF13 (collection representation) | Retain | OW8 (public reference and closure). Use arrays for eager homogeneous values, tuples for fixed positions, and streams for demand. Explain bracket context. |

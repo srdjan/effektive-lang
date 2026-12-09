@@ -8,7 +8,7 @@ date: 2026-12-08
 
 ## Status
 
-Proposal. The language owner decided on 2026-12-08 that `provide`, the service header `imports`, and `.effi` files go. The owner has not decided SHD1 to SHD6 below. No compiler, fixture, or site file changes until SHD1 has an answer.
+Approved. The language owner decided on 2026-12-08 that `provide`, the service header `imports`, and `.effi` files go. On the same day, the owner chose option (a) for each of SHD1 to SHD6. Units SH1 to SH7 run on local `main`.
 
 This plan replaces the 2026-12-08 removal plan (prefix RP), which is in git history at `dc4b20ee`. Two independent advisors, Fable and codex astra, wrote design proposals from one brief. Both reached the same core design. This plan combines them and resolves their differences. The proposals and their trial sources are in `~/.claude/scratch/eff-fable-design/` and `~/.claude/scratch/eff-astra-design/`. They are outside the repository and can be lost.
 
@@ -280,9 +280,9 @@ These parts are specified but not compiled: the call-site checks of SH-R5, the r
 | SHD5 (host type check) | (a) Each project's own task runs `deno check` on its host entry. (b) `effektive.json` lists host entries, and `build --tsc` checks them | (a). It adds no configuration |
 | SHD6 (sibling site) | (a) Approve edits to the `effektive` examples, specification, and index page in unit SH6. (b) Do not approve | (a). Without it, `website_examples_slow_test` fails |
 
-The one-way plan unit OW4 (contracts and imports) has not started. If SHD1 is (a), unit SH3 below replaces the service header part of OW4, and the session that runs the one-way plan must not implement headers.
+The owner chose (a) for each decision. Unit SH3 below replaces the service header part of the one-way plan unit OW4 (contracts and imports). The session that runs the one-way plan must not implement headers.
 
-## Units (only after SHD1 a)
+## Units
 
 Sources migrate first, while the old forms still exist, so each step keeps the gate green. The turn budget is a limit on delegation, not an estimate.
 
