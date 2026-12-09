@@ -121,15 +121,14 @@ export const findBook = (id: BookId): Book with Shelf.find ~>
 The arrow `~>` marks a function that runs effects. `findBook` calls the service operation `Shelf.find` and can fail, so its arrow is `~>`. A `=>` on this body gives `execution-mode/006`, and a `~>` on a pure body gives `execution-mode/007`.
 
 The contract has three parts. The result is `Book`. The failure set holds every error that the function can raise.
-The `with` clause lists every required service operation. This module has no service header, so the exported function writes its requirements.
+The `with` clause of an exported function lists every service operation that the function needs. An omitted clause means none.
 
 The compiler infers the failure set from the body, so `findBook` has no `fails` clause. Its failure set is `BookMissing | StoreDown`.
 A `fails` clause is optional. When you write one, the compiler checks that the body raises no other error.
 
-A larger project can keep `Shelf` in a separate contract module. The consumer can start with `imports Shelf from "./shelf-service.eff"`.
+A larger project can keep `Shelf` in a separate contract module. The consumer writes `import { Shelf } from "./shelf-service.eff"`, as for any other name.
 
-The header binds `Shelf` without providing its implementation. It also bounds the consumer module's external service dependencies.
-The compiler then infers each function's actual requirements. An exported result type remains mandatory, and a written `with` clause remains optional.
+An import grants no service operation. The `with` clause of each export authorizes the operations that the export uses. The compiler reports an operation that the clause omits with `requirement-contract/001`. A local function that is not exported has its clause inferred.
 
 `Shelf.find` returns an `Option<Book>`. The `Some` arm returns the book. The `None` arm runs only when the service returns `None`. That arm fails with `BookMissing`.
 
@@ -363,6 +362,6 @@ The VS Code extension shows diagnostics, hover, references, rename, completion, 
 
 - [axiomatic-hexagonal-tutorial.md](axiomatic-hexagonal-tutorial.md) applies Axiomatic Design and Hexagonal Architecture to build a verified, concurrent quote creation workflow ([fixtures/axiomatic-hexagonal/](../fixtures/axiomatic-hexagonal/)).
 - [language-rules.md](language-rules.md) gives each language rule that the compiler uses.
-- [fixtures/examples/](../fixtures/examples/) shows a host interface file (`.effi`). With this file, the source code can name a host provider and call `provide` itself.
+- [fixtures/examples/](../fixtures/examples/) shows a service in a `.eff` file and its TypeScript layer in `users-live.ts`. A host entry supplies a layer with `Effect.provide`.
 - [fixtures/applications/](../fixtures/applications/) has larger applications with streams, schedules, Schema decoding, and retries.
 - [api.md](api.md) describes the command-line tool, the language server, and the playground.

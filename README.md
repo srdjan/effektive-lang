@@ -40,11 +40,11 @@ The compiler infers the mode of each function body and rejects a wrong arrow.
 
 | Capability            | What it gives you                                                                                                                                                                       |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inferred contracts    | Exports name their result and infer failures. Service headers permit inferred requirements within the module's declared bound. Private functions infer omitted clauses.                 |
+| Inferred contracts    | Exports name their result and infer failures. Each export lists its service methods in a `with` clause. Private functions infer omitted clauses.                                        |
 | Architecture & replay | Module `imports` and `architecture` rules enforce purity and dependency bounds; `effektive check --matrix` checks coupling; `readonly`/`idempotent` modifiers guard `retry` and layers. |
 | Domain types          | `BookId` and `Title` have separate identities even though both contain strings, with optional `where` refinement predicates checked at construction.                                    |
 | Effect arrow          | `~>` marks a function that runs effects, and `=>` marks a pure function. The compiler checks each arrow, `check --fix` repairs it, and the editor marks effectful functions.            |
-| Effect runtime        | Concurrency, unified `map`, streams, layers, and auto-scoped `using` compile to Effect 4. Typed host adapters connect external packages.                                                |
+| Effect runtime        | Concurrency, unified `map`, streams, layers, and auto-scoped `using` compile to Effect 4. The host entry supplies TypeScript layers.                                                    |
 | Editor support        | The language server supplies diagnostics, navigation, rename, completion, and quick fixes. VS Code previews generated TypeScript.                                                       |
 
 ## Requirements

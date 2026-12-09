@@ -2,8 +2,8 @@
 
 This application uses existing Effektive forms. Source code validates input,
 checks business rules, obtains a catalog price and selects transient storage
-retries. The registered StoreLive adapter supplies one atomic save operation.
-The adapter uses the pinned native SqlClient transaction wrapper and validates
+retries. The `StoreLive` layer in `adapter.ts` implements one atomic save
+operation. The layer uses the pinned native SqlClient transaction wrapper and validates
 receipt rows before commit.
 
 From the effektive-lang repository root:
@@ -23,9 +23,10 @@ deno test --allow-all tests/application_service_workflow_test.ts tests/applicati
 ```
 
 submit retains SchemaError, InvalidOrder, CatalogFailure and StoreFailure
-channels. Its service requirements are Catalog.price and Runtime.database. The
-registered provider discharges Store.save while retaining its database
-requirement.
+channels. Its service requirements are Catalog.price and Store.save. The host
+entry supplies `StoreLive` with `Layer.provideMerge`. `StoreLive` needs the host
+service `Runtime` for its database. The layer build does no I/O, and the first
+Store.save call connects.
 
 Invalid input causes no service calls. Quantity must be between 1 and 100. The
 catalog driver validates safe integer prices; source requires prices between 0
@@ -35,8 +36,8 @@ before release.
 
 Only retryable statement failures become Transient StoreFailure values. Source
 allows two additional attempts, after five and ten milliseconds. Retries
-preserve the catalog result and wait for transaction cleanup. Provider, lease,
-BEGIN and COMMIT failures remain Permanent. Mixed causes retain cleanup defects,
+preserve the catalog result and wait for transaction cleanup. Database acquisition,
+lease, BEGIN and COMMIT failures remain Permanent. Mixed causes retain cleanup defects,
 which prevent retry. Replaying one returned Effect starts a fresh workflow and
 retry budget.
 

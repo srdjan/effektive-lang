@@ -1,7 +1,7 @@
 {
   "inputs": {
     ".gitignore": "sha256:cdd2d88cbecf6269ed713debf8d49da4d536b1af49cf69f906ea5b9c72ae87ef",
-    "README.md": "sha256:93f4cde5d7dbf75e46a8b53592e73909804ca5e67f7d4d783e895f4e0bbd463f",
+    "README.md": "sha256:99984d01e466273db2543dea1606ddedcf5e2910a0b5b3602b55bf834bdd6845",
     "adapter.ts": "sha256:256f5350958c032b6926567911017367022fa881a442e886b7524a2e4a514f19",
     "contracts.eff": "sha256:906999b2bb76fc713ba07a24fd443f1b9e63d87e35c258267ea7b4631c1acb83",
     "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",

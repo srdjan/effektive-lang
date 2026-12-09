@@ -34,18 +34,13 @@ paths. The `parseFile` value replaces the parser for memoization, and
 
 The function reads `effektive.json` in the root. A missing or malformed file
 gives an error value, not an exception. The function follows imports from the
-entry files. Relative imports must end in `.eff`. The import `host:key` selects
-a host interface file from `effektive.json`.
+entry files. Relative imports must end in `.eff`.
 
 An optional `imports` array restricts direct imports. Each rule contains `from` and `allow` patterns.
-Patterns match normalized module names without `.eff` or `.effi`. A standalone `*` matches one path segment; `**` matches zero or more. Wildcards occupy a complete segment.
+Patterns match normalized module names without `.eff`. A standalone `*` matches one path segment; `**` matches zero or more. Wildcards occupy a complete segment.
 The first matching `from` rule controls the module. An unmatched module remains unrestricted.
-Host targets use exact `host:` specifiers or `host:*`. A forbidden edge reports `module/005` on the import specifier.
+A forbidden edge reports `module/005` on the import specifier.
 Configuration and import edits update these diagnostics through the existing `Program` and language server paths.
-
-The `Program` configuration key preserves host registry order.
-Opaque companion emission selects the first configured host that matches an interface file.
-Therefore, host reordering changes the configuration key.
 
 The result holds the project, one resolution table for each module, and the
 sorted diagnostics. The project holds the parse trees, the module graph, and the
@@ -79,7 +74,7 @@ on the map.
 
 Rule R1: a primitive type can occur only inside a type or error
 declaration. Each `string`, `int`, `number`, `boolean`, or literal type node
-elsewhere gives `declaration/013`, in `.eff` and `.effi` files.
+elsewhere gives `declaration/013`.
 
 A module interface holds `exports`, `values`, `types`, `errors`, and `services`.
 It also holds each declaration that an export reaches, private or from another
@@ -145,11 +140,10 @@ cascades from a half-parsed body.
 `lowerModule(checked, module)` returns the typed IR of one module, as a
 `Result`. The `checked` value comes from `checkProject`. The function returns an
 error value that names the module in four cases. The cases are an unknown
-module, a diagnostic, a missing imported interface, and an internal fault. A `.effi` module lowers to its type, error, and service
-declarations, and its IR exports each of them. Its providers are not lowered.
+module, a diagnostic, a missing imported interface, and an internal fault.
 
-`lowerProject(checked)` does this for every `.eff` and `.effi` module. Pass the
-result to `emitProject` to get each generated module and each companion module.
+`lowerProject(checked)` does this for every `.eff` module. Pass the result to
+`emitProject` to get each generated module.
 
 The IR has the `version` 13. A type declaration has the definition kind `alias`
 or `nominal`. A `nominal` definition has a `base` type. The flag `tagged` marks
@@ -162,8 +156,7 @@ no brand.
 
 The IR holds the declarations in source order, the sorted export identities, and
 one `Import` for each import declaration. The `module` of an `Import` is the
-module name for a relative import. It is the import string, such as
-`host:providers`, for a host import. A module that uses `map`, `filter`, `fold`,
+module name of the imported module. A module that uses `map`, `filter`, `fold`,
 `all`, `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, `sort`,
 or lowered `concat` / `traverse` instances has one more `Import` with the module
 `effektive:prelude`.
@@ -201,8 +194,7 @@ For each import, `validateProject` also compares the import payload with the
 producer module in the same call. It compares the exports, the bindings, the
 type definitions, the errors, the services, the value types, and the flags
 inside them. It ignores spans. A difference reports `validation/009` with the
-import, the producer, and the first differing part. A `host:` import, the
-prelude import, and an import whose producer is not in the call are skipped.
+import, the producer, and the first differing part. The prelude import and an import whose producer is not in the call are skipped.
 The comparison does not call the checker.
 Non-prelude import payloads cannot declare identities owned by the consumer module. Payloads can retain supporting types from other modules.
 
@@ -227,40 +219,25 @@ the source files of each fixture. No file holds them.
 
 ## Using the emitter
 
-`emitModule(ir, { config })` returns the TypeScript text of one module, as a
-`Result`. The `config` value is the project configuration,
-`checked.analysis.project.config`. It gives the paths of the host modules. The
-function reads only the IR and the configuration. It writes no file.
+`emitModule(ir)` returns the TypeScript text of one module, as a `Result`. The
+function reads only the IR. It writes no file.
 
-The result holds `module`, `path`, `text`, `spans`, and `hostAssertions`. The
+The result holds `module`, `path`, `text`, and `spans`. The
 `path` is the generated file next to the source, for example `users.ts`. The
 `spans` list holds the generated range of each printed declaration and
 expression, with its source span. Part A6b builds the span table and the source
 map from it.
 
-`emitProject(lowered, { config })` emits every module of the map that
+`emitProject(lowered)` emits every module of the map that
 `lowerProject` returns. A module that did not lower gives a `lowering` error
 value. An emission failure is an error value with the tag `internal`. It marks
 a violated invariant, and no source program reaches it.
 
-An import of another module becomes a relative `.ts` specifier. An import of an
-`.effi` declaration becomes a relative path to its companion module, such as
-`host.effi.ts`. An opaque type and a provider come from the host module of
-`effektive.json`. A project that lacks the host module of a `.effi` file gets a
-`module/002` diagnostic from the checker. When a caller gives `emitModule` a
-context with no host entry for that file, the emission gives an `internal`
-error value. The emitter checks provider imports against the registry:
-`const UsersLive$host: Layer.Layer<Users> = UsersLive`. The constant is always
-a plain alias. When a service method returns a tagged record value, each call
-of the method maps its result through a check constant, such as
+An import of another module becomes a relative `.ts` specifier. When a
+service method returns a tagged record value, each call of the method maps its
+result through a check constant, such as
 `Effect.map(Users.use(($s) => $s.find(id)), Users$find)`. This holds for every
 implementation of the service.
-
-The emitter also emits a companion module for each `.effi` file, such as
-`host.effi.ts`. It holds the types, types with identity, errors, and services of the
-interface, all exported, with the tags of the interface module. The TypeScript
-host module imports these from the companion module. It supplies only the
-opaque types and the providers.
 
 The emitter adds `export` to each declaration that the source exports and to
 each declaration that an exported interface reaches. It never renames a source
@@ -300,18 +277,15 @@ To change the output on purpose, edit the emitter and run
 
 ## Using the span table and the source map
 
-`buildSpanTable(emitted, importSpans)` returns the span table of one emitted
-module. The table holds the generated ranges with their source spans, nested
-from the outside in. `importSpans` maps the name that the `.eff` source binds in
-a host import to the span of that name. Get it with
-`hostImportSpans(project).get(emitted.module)`.
+`buildSpanTable(emitted)` returns the span table of one emitted module. The
+table holds the generated ranges with their source spans, nested from the
+outside in.
 
 `offsetOfGenerated(table, line, column)` returns the zero-based offset of a
 generated position, or `undefined`. The line and the column are one-based, in
 UTF-16 units. `mapOffset(table, offset)` returns the source span of an offset,
 or `undefined`. The innermost record that contains the offset wins. An offset
-outside every record has no span. The header, the imports, and the host assertions are outside
-every record.
+outside every record has no span. The header and the imports are outside every record.
 
 `buildSourceMap(table, sourceTexts)` returns a version 3 source map as
 a `Result`. The `sourceTexts` value maps each source path to its text.
@@ -320,30 +294,24 @@ a `Result`. The `sourceTexts` value maps each source path to its text.
 `.ts.map` file takes effect. `encodeVlq` is the base64 VLQ coding. The package
 has no map decoder: the tests read a map with `tests/support/source_map_decoder.ts`.
 
-## Using the host-boundary mapping
+## Using the TypeScript error mapping
 
 `parseDenoCheck(text, root)` reads the text that `deno check` prints. It returns
 the TypeScript diagnostics, each with a root-relative file, a one-based line and
 column, the TypeScript code, the message, and the detail lines. Lines that belong to no diagnostic
 go to `other`.
 
-`mapTscDiagnostic(diagnostic, tables, hosts)` maps one diagnostic. The `tables`
-value maps each generated path, such as `main.ts`, to its span table. The
-`hosts` value comes from `hostModulePaths(config)` and maps each host module
-path to its registry key. The result has one of four tags:
+`mapTscDiagnostic(diagnostic, tables)` maps one diagnostic. The `tables` value
+maps each generated path, such as `main.ts`, to its span table. The result has
+one of two tags:
 
-| Tag             | Meaning                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `host-boundary` | The position lies on a host assertion constant. The diagnostic has the code `host-boundary/001` and the span of the imported name in the `.eff` import. |
-| `host-module`   | The position lies in a registered host module. The CLI prints it with the code `host-boundary/001` at that position.                                    |
-| `source`        | The position lies inside a printed node. The result has the innermost source span. This probably means a defect of the emitter.                         |
-| `generated`     | The file has no span table and is not a host module, or the position lies outside every record. The result keeps the generated position.                |
+| Tag         | Meaning                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `source`    | The position lies inside a printed node. The result has the innermost source span. This probably means a defect of the emitter.        |
+| `generated` | The file has no span table, or the position lies outside every record. The result keeps the generated position.                         |
 
-The fixture `fixtures/host-boundary/users-live-missing-method/` holds a wrong
-`users-live.ts`. A slow test copies the examples to a temporary directory,
-replaces `users-live.ts`, and runs `deno check`. It requires exactly one
-diagnostic: `host-boundary/001` on `UsersLive` in the import of `main.eff`. The
-directory also holds two captured outputs of `deno check` for the parser tests.
+A host entry is TypeScript outside the generated files. The tool does not check
+it. The project runs `deno check` on its own host entry.
 
 ## Using the program
 
@@ -363,8 +331,7 @@ A `Revision` answers frontend queries for each module name: `checkedModule` and
 `lowered`. `TypeScriptOutputs` separately answers `emitted(revision, name)`,
 `spanTable(revision, name)`, and `sourceMap(revision, name)`. The revision also holds `diagnostics`,
 `interfaceHash`, and `rechecked`. The `rechecked` list names the modules that
-this revision checked again, in topological order. It includes the host
-interface modules.
+this revision checked again, in topological order.
 
 A `Revision` also answers read-only queries for the editor and the adapters, so
 a caller needs no access to the project or the checker state. The readonly properties
@@ -428,14 +395,13 @@ task runs in the repository directory, so pass an explicit root, for example
 | `deno task effektive check [root]`            | Prints the diagnostics of the project.                                                                    |
 | `deno task effektive check [root] --fix`      | Adds the missing entries to the written `fails` and `with` clauses of functions. Adds parentheses around a bare arrow parameter. Writes an explicit value for a shorthand record field. Replaces each wrong arrow: `=>` on a function that runs effects becomes `~>`, and `~>` on a function that runs no effect becomes `=>`. Writes the changed `.eff` files, then prints the remaining diagnostics. It writes no `.ts` file. It writes only names that the module can see, and it adds no import. |
 | `deno task effektive check [root] --matrix`   | Checks the project and, when no diagnostic is reported, prints the checked-contract Axiomatic Design FR × DP coupling matrix. |
-| `deno task effektive build [root]`            | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks, and `<name>.effi.ts` for each imported `.effi` file. |
-| `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files and the host modules, and maps each error to the source.    |
+| `deno task effektive build [root]`            | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks. |
+| `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files, and maps each error to the source.    |
 | `deno task effektive watch [root] [--tsc]`    | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
 
 The root is the project directory with `effektive.json`. The modules are the
 `.eff` files under the root, found by a recursive walk. The walk skips
-directories whose names start with `.` and directories named `node_modules`. The
-`.effi` files come from `effektive.json`. The walk reads a directory once. It
+directories whose names start with `.` and directories named `node_modules`. The walk reads a directory once. It
 skips a link to a directory that it already visited, and a link to a directory
 outside the root.
 
@@ -445,13 +411,11 @@ can resolve only inside that canonical root. An external or dangling file link
 causes a read error. Internal file links remain supported.
 
 The `build` command writes a module only when the module has no error and every
-module that it imports, directly or through other imports, is also written. A
-companion module counts as an import. The generated file of a module with an
+module that it imports, directly or through other imports, is also written. The generated file of a module with an
 error is not written, so no written file imports a missing file. In an import
 cycle, one error stops every module of the cycle. The `watch` command leaves the
 last written file of a stopped module on disk. When a module leaves the project,
-for example after a rename, `watch` removes its `<module>.ts` or
-`<module>.effi.ts` and the map. It prints `removed: <path>` on stderr for each
+for example after a rename, `watch` removes its `<module>.ts` and the map. It prints `removed: <path>` on stderr for each
 file. It removes the `.ts` file only when its first line is the emitter header
 of that source file, by the rule in the next paragraph. It removes the map only
 together with the `.ts` file. The `build` command never removes a file.
@@ -518,24 +482,20 @@ maps `effect` and `@effect/platform-node` to their pinned 4.1.2 packages. The
 tool writes the configuration and the pinned lockfile `src/cli/target_lock.json`
 to a temporary directory and removes both after the run. It passes `--lock=` with
 that lockfile, so the transitive packages stay at fixed versions. The project
-directory gets no new file. A host module can import another npm package. A host
-import whose range overlaps the pinned packages resolves to the pin. The lockfile
-covers only this check, so a project needs its own lockfile for its own `deno run`.
+directory gets no new file. The lockfile covers only this check, so a
+project needs its own lockfile for its own `deno run`.
 
-The `fixtures/host-adapter-files/` project shows a typed `host:` adapter for
+The `fixtures/host-adapter-files/` project shows a typed adapter for
 `effect/FileSystem`. `files.eff` declares the `Files.read` operation and the
-`FileReadError` error. `files-live.ts` validates the path, maps package failures to
-that error, and supplies the Node file system layer.
-`deno task effektive build fixtures/host-adapter-files --tsc` checks
-the boundary. The slow CLI test runs a successful read and both missing and
-invalid paths. Other ecosystem packages still need adapters with their own
-declared contracts.
+`FileReadError` error. `files-live.ts` is a host layer that imports the generated
+`files.ts`. It validates the path, maps package failures to that error, and
+supplies the Node file system layer. The slow CLI test runs a successful read
+and both missing and invalid paths. Other ecosystem packages still need
+adapters with their own declared contracts.
 
-The tool skips `deno check` when the build has an error. A `host-boundary`
-result prints as a normal diagnostic. A host-module error prints as
-`<hostfile>:<line>:<column>: error host-boundary/001: <message>`. A source error
-prints at the `.eff` position. A generated error prints at the generated
-position. Both use the code `TS<number>`.
+The tool skips `deno check` when the build has an error. A source error prints
+at the `.eff` position. A generated error prints at the generated position.
+Both use the code `TS<number>`.
 
 A line that belongs to no diagnostic goes to stderr. Any `deno check` diagnostic
 gives exit code 1.
@@ -547,12 +507,8 @@ events that arrive within 100 milliseconds of the previous event.
 
 After each build, `watch` prints `rechecked: <modules>` to stderr, then the
 diagnostics. A broken `effektive.json` prints an error, and the loop goes on. At
-start, a broken `effektive.json` gives exit code 2. With `--tsc`, local
-TypeScript and JavaScript dependencies and Deno, TypeScript, import-map and
-package configuration files also trigger target checking. These inputs are
-compared separately: a host-only change reuses the source revision and prints
-`host inputs changed; rechecked: (none)`. Generated modules, dot directories and
-`node_modules` are excluded. Additions, removals and polling scans follow the
+start, a broken `effektive.json` gives exit code 2. With `--tsc`, `watch` runs
+`deno check` only after a change to the Effektive sources. Additions, removals and polling scans follow the
 same rule. Source or project-configuration errors continue to prevent target
 checking. The loop takes its event source as a parameter, so a fast test drives
 it with a fake source.
@@ -591,9 +547,8 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   that it is not available. On a function name, the contract reads
   `name(params) => Result` for a pure function and
   `name(params) ~> Result fails ... with ...` for an effect function.
-- Definition. The server resolves types, errors, services, values, providers,
-  service methods, and local bindings. It also finds declarations in `.effi`
-  files. A builtin, a builtin type, and a field have no definition.
+- Definition. The server resolves types, errors, services, values,
+  service methods, and local bindings. A builtin, a builtin type, and a field have no definition.
 - Document symbols. The result lists the declarations of the file in source
   order, with service methods as children. A file with syntax errors still has a
   symbol for each declaration whose name parsed.
@@ -602,7 +557,7 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   request honors `context.includeDeclaration`.
 - Rename. Prepare-rename identifies source-origin symbols. Rename returns
   versioned `documentChanges`, rejects invalid names, capture and conflicts, and
-  re-resolves edits before returning them. Host-origin symbols and structural
+  re-resolves edits before returning them. Builtin names and structural
   fields cannot be renamed. Generated TypeScript is rebuilt through save/build.
 - Completion. Visible locals, module/imported names, applicable builtins/types,
   record fields and service methods respect scope, context, shadowing and
@@ -619,16 +574,12 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   omitted set is closed). Reliable written inline contracts receive validated
   source edits that preserve existing entries. Diagnostic prose is not parsed.
 - Clause actions. A code action of the kind `refactor.rewrite` writes the
-  inferred failure set of a function as a `fails` clause. A second action writes
-  the inferred requirement set of an export in a module with service headers as
-  a `with` clause. Each action writes `never` for an empty set. The `fails`
-  action comes first. Contract quick fixes have the kind `quickfix`. A request
+  inferred failure set of a function as a `fails` clause. The action writes
+  `never` for an empty set. Contract quick fixes have the kind `quickfix`. A request
   with `context.only` gets only the kinds that it names.
 - Inlay hints. A function with an inferred parameter type shows `: <type>` after
   the parameter name, and a function with an inferred, non-empty `fails` or
-  `with` set shows the inferred part, as the hover prints it, before the arrow
-  (including inferred `with` requirements on exports in modules with service
-  headers). For an export, the failure hint appears after the result type and
+  `with` set shows the inferred part, as the hover prints it, before the arrow. For an export, the failure hint appears after the result type and
   before a written `with` clause. Inline arrows and functions with errors have
   no hint. An architecture diagnostic (`requirement-contract/004`) does not
   remove a hint, because the checker computes it from complete inferred sets.
@@ -648,7 +599,7 @@ request.
 | Method                          | Kind         | Result                                                                                                                                                                                                       |
 | ------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `effektive/generatedTypeScript` | Request      | `{ text, stale }` or `null`. The text is the emitted module. When the module has errors, the text is the last good output and `stale` is true. The result is `null` if it never emitted.                     |
-| `effektive/generatedChanged`    | Notification | The params are `{ uri }`, the URI of the `.eff` source or `.effi` host interface file (for its companion `.effi.ts` output). The first `effektive/generatedTypeScript` request for a module subscribes it. The server sends this message when its text or its stale flag changes. |
+| `effektive/generatedChanged`    | Notification | The params are `{ uri }`, the URI of the `.eff` source. The first `effektive/generatedTypeScript` request for a module subscribes it. The server sends this message when its text or its stale flag changes. |
 | `effektive/stats`               | Request      | `{ revision, rechecked, counts, delta, typeTableSize, memory }`, or `null` for a document with no project. |
 
 In the `effektive/stats` result, `rechecked` lists the modules that the last
@@ -707,7 +658,7 @@ published. Each project also clears the diagnostics that it published for a
 file that it no longer owns. Each project that owns such a file then publishes
 its own diagnostics for it.
 
-A save round starts on `textDocument/didSave` of an `.eff` or `.effi` file, and
+A save round starts on `textDocument/didSave` of an `.eff` file, and
 on a watched-file event for the `effektive.json` of a project, because the
 client sends no `didSave` for that file. This includes a project that the event
 creates. The server does nothing when `writeOnSave` is false. `writeOnSave`
@@ -753,11 +704,8 @@ text return `null`. Document symbols parse the file on its own, and
   inner project, so one file can belong to two programs. A
   save round of the outer project does not write or remove the outputs of the
   inner project. The `build` and `watch` commands follow the same rule.
-- An `.effi` file that no `.eff` module imports is not in the module graph. For
-  such a file, the server gives document symbols only. Hover and definition
-  return `null`.
 - A generated `.ts` file has no go-to-definition into the `.eff` source.
-- Rename edits Effektive source/interface references only; it does not rename
+- Rename edits Effektive source references only; it does not rename
   TypeScript host code. Completion does not add imports, semantic tokens have no
   delta mode, and quick fixes target reliable written inline function contracts
   only. See [editor queries](editor.md).
@@ -790,7 +738,7 @@ separate.
 
 The playground is a static page in `playground/`. It runs the core in the
 browser. The examples are editable tabs. The page shows the problems, the
-generated TypeScript of each `.eff` and `.effi` file, and a hover with the
+generated TypeScript of each `.eff` file, and a hover with the
 contract and the backend type. It does not run the generated code. A reload
 discards the edits.
 
@@ -811,7 +759,7 @@ pixels, the page shows one region at a time, and a bottom bar switches between
 them. From 720 pixels, the source and the TypeScript sit side by side above
 the problems. From 1024 pixels, the file tabs become an explorer in a left
 sidebar. The URL hash holds the active file, for example
-`#host/providers.effi`.
+`#users.eff`.
 
 Fast tests cover the compile facade, the highlighter, and the page model without
 a browser. The slow test `tests/playground_build_slow_test.ts` runs the build.

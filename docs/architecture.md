@@ -14,7 +14,7 @@ below are under `src/core/` unless a path starts with another directory.
 | Lex and parse | `lex.ts`, `parse.ts`, `syntax.ts`, `syntax_queries.ts` | A lossless syntax tree with error recovery, and `syntax` diagnostics. |
 | Project, index, and resolve | `project_config.ts`, `project.ts`, `declaration_index.ts`, `resolve.ts`, `analyze.ts` | The module graph from `effektive.json`, the declaration index of each file, and names resolved to identities. |
 | Types | `types.ts`, `type_ir.ts`, `type_show.ts` | The interned type table, compatibility rules, and readable type text. |
-| Declaration check | `signatures.ts`, `type_lower.ts`, `check_declarations.ts` | The signature model, the lowering of type nodes to interned types, and `ModuleChecker` for types, errors, services, providers, and constants. |
+| Declaration check | `signatures.ts`, `type_lower.ts`, `check_declarations.ts` | The signature model, the lowering of type nodes to interned types, and `ModuleChecker` for types, errors, services, and constants. |
 | Body check | `check_expr.ts`, `check_patterns.ts`, `check_binary.ts`, `check_builtins/`, `infer_inputs.ts`, `infer_contracts.ts`, `modes.ts` | Types, effects, execution modes, contracts, and match coverage of each body. |
 | Project check | `check_project.ts`, `service_bounds.ts`, `requirement_provenance.ts`, `interface.ts`, `initialization.ts` | `checkModuleStep` pairs declaration checks with body results. `driveProject` takes the cache decision for each module. `initialization.ts` reports the initialization cycles. `service_bounds.ts` reports the service bounds. The provenance module collects carried requirements. |
 | Refinements | `check_refinements.ts`, `predicates.ts`, `predicate_source.ts`, `linear.ts` | The refinement facts of a body, the bounded proof search, and proof certificates. |
@@ -151,7 +151,7 @@ Decided by the user on 2026-10-16 and 2026-10-17. Each entry took the recommende
 | D7 Identity encoding | (b) Module-qualified strings such as `users#UserMissing`. The spec requires this: "A backend must encode resolved declaration identities in error tags, service keys, and brand tokens." |
 | D8 Mode firewall hole (I1) | (a) Source purity assertions stay deferred. The incremental model invalidates dependents on a mode change. M3 informs a later review. |
 | D9 Latency budget | (a) Set the budget after M1 and M6 give a baseline. Set on 2026-10-16: 100 ms at p90 from `didChange` to `publishDiagnostics` on the large synthetic size. Phase B is not needed while M1 meets this budget. Evidence below the table. |
-| D10 Host registry format | (a) Effektive-syntax declaration file with a `provider` form, plus a `host:` map in `effektive.json`. |
+| D10 Host wiring (amended 2026-12-08) | (a) The host entry wires implementations. It supplies a layer with `Effect.provide`, `Layer.provide`, or `Layer.provideMerge`. `.eff` source keeps all control flow. No host registry, no `.effi` file, and no `provider` form exist. |
 | D11 IR validator | (a) Independent validator in the first version, used as a differential oracle for the checker. |
 | D12 Output formatting | (a) Own printer with one fixed style. A test confirms that `deno fmt --check` accepts the output unchanged. |
 | D13 Exported constants (Q4) | (a) Every exported constant requires a type annotation. This closes firewall hole I6. |
@@ -169,7 +169,7 @@ Decided by the user on 2026-10-16 and 2026-10-17. Each entry took the recommende
 | D25 Book targets (2026-10-17) | The five examples are the golden outputs. The eight book targets are not, because they use short tags (D7) and source order (section 5.4). |
 | D26 Names for primitives (2026-10-17) | (a) R1: a primitive type outside a type, nominal, or error body is rejected. Any type declaration, alias or nominal type, gives the name. (The 2026-10-17 raw-types and nominal-records design note is in git history.) |
 | D27 R1 positions (2026-10-17) | (a) Every position outside type and error bodies, local annotations included. |
-| D28 R1 in host files (2026-10-17) | (a) `.effi` files follow the same rule. |
+| D28 R1 in host files (2026-10-17, retired 2026-12-08) | (a) Rule R1 held in `.effi` files. The language removed those files, and R1 holds in `.eff` files. |
 | D29 R1 rollout (2026-10-17) | (a) Always on. One plan migrates the examples, fixtures, tests, bench generator, and golden files. |
 | D30 R1 code (2026-10-17) | (a) `declaration/013`. |
 | D31 Other type forms (2026-10-17) | (a) R1 checks only primitive leaves. `Effect<A>`, inline records, and inline unions with named parts stay legal. |
@@ -198,7 +198,7 @@ and Q10. Q2, Q3, Q4, Q6, and Q7 follow from D7, D10, D13, D14, and D6.
 | Q5 Unannotated module-level functions | Allowed, and never exported. |
 | Q8 Diagnostic codes | Category prefix plus a number, for example `failure-contract/001`. |
 | Q9 Optional and `Option` fields | `Schema.optionalKey` for `?` fields, as the book tab does. `Schema.Option` for `Option<T>` fields, after a `deno check` probe. Correction: an earlier answer named `Schema.optional`. |
-| Q10 Providers in `provide` | Host-declared providers only. |
+| Q10 Layer supply (amended 2026-12-08) | The host entry supplies each layer with `Effect.provide`. Source has no `provide` call. |
 
 D8, D13, D14, and the answers above interpret or extend the language spec. The
 spec in the `effektive` repository does not record them yet.
