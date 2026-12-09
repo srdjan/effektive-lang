@@ -374,8 +374,14 @@ export const scopedDirect = (): Int with Audit.record ~> scoped({
   42
 })
 
-export const scopedPiped = (): Int ~> defer(7) |> scoped
-export const forkPiped = (): void ~> scoped(defer(log("piped")) |> forkScoped)
+export const scopedStored = (): Int ~> {
+  const job = defer(7)
+  scoped(job)
+}
+export const forkStored = (): void ~> scoped({
+  const job = defer(log("stored"))
+  forkScoped(job)
+})
 
 export const allInline = (): {
   arr: Int[],

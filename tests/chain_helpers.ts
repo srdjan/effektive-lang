@@ -19,8 +19,8 @@ export const CHAIN_FORMS: readonly ChainForm[] = [
 
 /**
  * One module with a chain of `links` links. The aliases keep the annotations
- * free of `declaration/013`. Only the binary and pipeline chains are valid at
- * any length: a call or field chain has no type that it can pass through.
+ * free of `declaration/013`. The pipeline uses a retired stage that takes and
+ * returns the same type. A call or field chain has no type it can pass through.
  */
 export function chainSource(form: ChainForm, links: number): string {
   switch (form) {

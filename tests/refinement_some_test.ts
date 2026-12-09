@@ -74,7 +74,7 @@ type Positive = int where (n) => n > 0
 const take = (value: Option<Positive>): Option<Positive> => value
 export const entry = (input): Option<Positive> fails SchemaError ~> take(input)
 const direct = (raw: unknown): Option<Positive> fails SchemaError ~> entry(Some(raw))
-const piped = (raw: unknown): Option<Positive> fails SchemaError ~> entry(Some(defer(raw) |> run))
+const deferred = (raw: unknown): Option<Positive> fails SchemaError ~> entry(Some(run(defer(raw))))
 `;
   assertValidProject(check(source));
   const invalid = check(

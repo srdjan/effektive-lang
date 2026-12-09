@@ -1,8 +1,7 @@
-// Laws BP2-20.L1 to L3 over services. L1: for each prelude name, a pipeline
-// stage `x |> s(a)` with an effectful left value and the call `s(x, a)` lower
-// to IR with the same effect sets, and the validator accepts both. A prelude
-// name that is direct-only gives one exact diagnostic as a stage, and its call
-// form validates. L2: a `layer(...)` call changes no later checker result and
+// Laws BP2-20.L1 to L3 over services. L1: a bound operand and an inline
+// operand give the same IR effect sets for the five tested calls. The
+// prelude census checks exact pipeline diagnostics and validates calls.
+// L2: a `layer(...)` call changes no later checker result and
 // discharges `Scope` from its acquisition. L3: the architecture matrix
 // couples two exports that share a mutable capability unless one access set is
 // a strict subset of the other or one export calls the other, and it prints the
@@ -99,7 +98,7 @@ const PREFIXES = ["Cfg.limit(); ", "Cfg.label(); ", "Feed.pull(); "] as const;
 
 type StageRow = {
   readonly name: string;
-  readonly retired?: true;
+  readonly boundCall?: string;
   readonly value: string;
   readonly pipe: string;
   /** The direct call, or "" when no call form is built. */
@@ -110,120 +109,126 @@ const INT = "Cfg.limit()";
 const LIST = "[Cfg.limit()]";
 const JOB = "defer(Feed.pull())";
 
-/** Former and current stages in the original order of the seed draws. */
-const STAGES_AND_RETIRED: readonly StageRow[] = [
+/** Retired stages in the original order of the seed draws. */
+const RETIRED: readonly StageRow[] = [
   {
     name: "text",
-    retired: true,
     value: INT,
     pipe: "text",
     call: "text(lead())",
   },
   {
     name: "Some",
-    retired: true,
     value: INT,
     pipe: "Some",
     call: "Some(lead())",
   },
   {
     name: "div",
-    retired: true,
     value: INT,
     pipe: "div(2)",
     call: "div(lead(), 2)",
   },
   {
     name: "trunc",
-    retired: true,
     value: INT,
     pipe: "trunc",
     call: "trunc(lead())",
   },
   {
     name: "floor",
-    retired: true,
     value: INT,
     pipe: "floor",
     call: "floor(lead())",
   },
   {
     name: "round",
-    retired: true,
     value: INT,
     pipe: "round",
     call: "round(lead())",
   },
   {
     name: "ceil",
-    retired: true,
     value: INT,
     pipe: "ceil",
     call: "ceil(lead())",
   },
   {
     name: "len",
-    retired: true,
     value: "Cfg.label()",
     pipe: "len",
     call: "len(lead())",
   },
   {
     name: "at",
-    retired: true,
     value: LIST,
     pipe: "at(0)",
     call: "at(lead(), 0)",
   },
   {
     name: "sort",
-    retired: true,
     value: LIST,
     pipe: "sort",
     call: "sort(lead())",
   },
   {
     name: "map",
-    retired: true,
     value: LIST,
     pipe: "map((n: Int) => n)",
     call: "map(lead(), (n: Int) => n)",
   },
   {
     name: "filter",
-    retired: true,
     value: LIST,
     pipe: "filter((n: Int) => true)",
     call: "filter(lead(), (n: Int) => true)",
   },
   {
     name: "fold",
-    retired: true,
     value: LIST,
     pipe: "fold(0, (a: Int, n: Int) => a)",
     call: "fold(lead(), 0, (a: Int, n: Int) => a)",
   },
-  { name: "scoped", value: JOB, pipe: "scoped", call: "scoped(lead())" },
-  { name: "run", value: JOB, pipe: "run", call: "run(lead())" },
+  {
+    name: "scoped",
+    value: JOB,
+    pipe: "scoped",
+    call: "scoped(lead())",
+    boundCall: "scoped(operand)",
+  },
+  {
+    name: "run",
+    value: JOB,
+    pipe: "run",
+    call: "run(lead())",
+    boundCall: "run(operand)",
+  },
   {
     name: "forkScoped",
     value: "defer(Cfg.limit())",
     pipe: "forkScoped",
     call: "forkScoped(lead())",
+    boundCall: "forkScoped(operand)",
   },
   {
     name: "retrySchedule",
-    retired: true,
     value: "((e: Stop, attempt: Int): Option<Duration> => None)",
     pipe: "retrySchedule",
     call: "retrySchedule(lead())",
   },
-  { name: "fail", value: "Boom({ n: 1 })", pipe: "fail", call: "fail(lead())" },
+  {
+    name: "fail",
+    value: "Boom({ n: 1 })",
+    pipe: "fail",
+    call: "fail(lead())",
+    boundCall: "fail(operand)",
+  },
   {
     name: "all",
     value: "[defer(Cfg.limit())]",
     pipe: "all({ concurrency: 2 })",
     call: "all(lead(), { concurrency: 2 })",
+    boundCall: "all(operand, { concurrency: 2 })",
   },
 ];
 
@@ -421,53 +426,60 @@ function lowerOkIn(compiled: Compiled, where: string): ModuleIR {
   return result.value;
 }
 
-function sweepStages(
+function sweepOperandBindings(
   counts: Map<string, number>,
   seeds: readonly number[],
 ): void {
   for (const seed of seeds) {
     const random = makeRandom(seed);
-    for (const [step, row] of STAGES_AND_RETIRED.entries()) {
+    for (const [step, row] of RETIRED.entries()) {
       const picked = Array.from(
         { length: 1 + below(random, 3) },
         () => pick(random, PREFIXES),
       ).join("");
-      if (row.retired) continue;
+      if (row.boundCall === undefined) continue;
       const where = `seed ${seed}, step ${step}, ${row.name}, prefix ${picked}`;
-      const piped = compile({
-        "m.eff": stageProgram(picked, row.value, `lead() |> ${row.pipe}`),
+      const bound = compile({
+        "m.eff": stageProgram(
+          picked,
+          row.value,
+          `{ const operand = lead(); ${row.boundCall} }`,
+        ),
       });
       const called = compile({
         "m.eff": stageProgram(picked, row.value, row.call),
       });
-      const pipeIr = lowerOk(piped, `${where}: pipe`);
+      const boundIr = lowerOk(bound, `${where}: bound`);
       const callIr = lowerOk(called, `${where}: call`);
-      const pipeBody = probeBody(pipeIr, where);
+      const boundBody = probeBody(boundIr, where);
       const callBody = probeBody(callIr, where);
       assertEquals(
-        normalized(pipeBody.effects),
+        normalized(boundBody.effects),
         normalized(callBody.effects),
         `${where}: body effects`,
       );
-      assert(pipeBody.kind === "block", `${where}: the pipe lowers to a block`);
-      assertEquals(pipeBody.steps.length, 1, `${where}: one binding`);
-      const [bind] = pipeBody.steps;
+      assert(
+        boundBody.kind === "block",
+        `${where}: the binding lowers to a block`,
+      );
+      assertEquals(boundBody.steps.length, 1, `${where}: one binding`);
+      const [bind] = boundBody.steps;
       assert(bind.kind === "bind", `${where}: the step binds the left value`);
       assertEquals(
-        union(bind.value.effects, pipeBody.result.effects),
+        union(bind.value.effects, boundBody.result.effects),
         normalized(callBody.effects),
         `${where}: left value and stage give the call effects`,
       );
-      tally(counts, "stage accepted");
+      tally(counts, "equal effect sets");
     }
   }
 }
 
 for (const seeds of [[1, 2], [3, 4], [5, 6], [7, 8]]) {
-  Deno.test(`BP2-20.L1: a stage and its call form lower to equal effect sets, seeds ${seeds.join(" and ")}`, () => {
+  Deno.test(`BP2-20.L1: a bound operand and an inline operand lower to equal effect sets, seeds ${seeds.join(" and ")}`, () => {
     const counts = new Map<string, number>();
-    sweepStages(counts, seeds);
-    assertEquals(sorted(counts), [["stage accepted", 10]]);
+    sweepOperandBindings(counts, seeds);
+    assertEquals(sorted(counts), [["equal effect sets", 10]]);
   });
 }
 
@@ -483,11 +495,11 @@ for (
     },
     {
       label: "retired",
-      rows: STAGES_AND_RETIRED.filter((row) => row.retired),
+      rows: RETIRED,
       message: (name: string) =>
         `type-mismatch/015 write a direct call for the builtin \`${name}\``,
-      accepted: 112,
-      rejected: 112,
+      accepted: 152,
+      rejected: 152,
     },
   ]
 ) {
@@ -552,7 +564,7 @@ Deno.test("BP2-20.L1: each other prelude name gives its exact diagnostics as a s
 
 Deno.test("BP2-20.L1: the tables cover each prelude name once", () => {
   const names = [
-    ...STAGES_AND_RETIRED.map((row) => row.name),
+    ...RETIRED.map((row) => row.name),
     ...DIRECT.map((row) => row.name),
     ...OTHER.map(([name]) => name),
   ].sort();

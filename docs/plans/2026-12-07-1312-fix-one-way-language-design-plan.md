@@ -123,7 +123,7 @@ Extend the existing evaluation-order scenario with an effectful left operand and
 
 **Migration evidence.** Compiler `e4253d12` evaluates each pipeline operand before it enters the stage. Carry that order into the direct call. Where lookup can precede operand evaluation, bind the operand in the same branch or job. For example, `div(1, 0) |> Output.choose(7)` reports division by zero when the host omits `Output`. Inlining reports a missing service. A local binding before `Output.choose` preserves the original defect.
 
-The CLI probes compared the pipeline, inline call, and call with a local binding. All three preserved the qualified call result, event order, and typed failure that stopped later calls. The probes also matched for `run`, `all`, `scoped`, `forkScoped`, and `provide`. They covered job creation, scope cleanup, child interruption, and provider preparation before job execution. The [stage property tests](../../tests/services_property_test.ts) compare effect sets for the five remaining builtin stages across eight seeds. The runtime probes cover the named stages and inputs above.
+The CLI probes compared the pipeline, inline call, and call with a local binding. All three preserved the qualified call result, event order, and typed failure that stopped later calls. The probes also matched for `run`, `all`, `scoped`, `forkScoped`, and `provide`. They covered job creation, scope cleanup, child interruption, and provider preparation before job execution. The [stage property tests](../../tests/services_property_test.ts) now compare effect sets for bound and inline operands in five direct calls across eight seeds.
 
 The inferred input, qualified call, and tested refinement cases kept their exported interface hashes. In one refined chain, an unannotated local emitted as `number`. The pipeline emitted the temporary with the proven identity `Valid`. An explicit `Valid` annotation restored the emitted type.
 
@@ -201,7 +201,9 @@ For `all`, bind a collection at the pipeline position to preserve its constructi
 
 For `scoped` and `forkScoped`, bind the Effect value at the pipeline position. The tested effectful constructors kept their caller's scope and ran before the jobs started. A constructor failure or interruption prevented the job from starting. All three forms waited for cleanup after interruption. A child from `forkScoped` stayed active when its spawning fiber exited and stopped when its scope closed. `scoped` retains a constructor's `Scope` requirement. `forkScoped` accepts typed failures from construction and rejects typed failures from the child itself.
 
-**Next migration.** Retire `fail`, `all`, `run`, `scoped`, and `forkScoped` as pipe stages. Preserve evaluation timing and collection types at each call site. Verify the existing runtime receipts and the diagnostics for the retired forms.
+The compiler now reports `type-mismatch/015` at valid `fail`, `all`, `run`, `scoped`, and `forkScoped` stages. The CLI receipt checks each diagnostic. The editor receipt checks that `all` is offered in a direct call. The runtime checks exercise `all` with explicit Effect values and verify the scope of forked jobs. [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
+
+**Next migration.** Review the parser, editor, and lowering paths for `|>`. Keep the diagnostics that guide callers to direct calls. Remove stale editor entries and check which lowering code is unreachable from valid source.
 
 ### OW4. Contracts and imports
 

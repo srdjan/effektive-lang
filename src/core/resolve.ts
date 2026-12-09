@@ -76,7 +76,7 @@ type PreludeEntry = {
  * checks bindings first. Every other name is reserved.
  */
 const PRELUDE = {
-  fail: { shadowable: false },
+  fail: { shadowable: false, retiredStage: true },
   retry: { shadowable: false },
   timeout: { shadowable: true },
   sleep: { shadowable: true },
@@ -87,9 +87,9 @@ const PRELUDE = {
   uninterruptible: { shadowable: true },
   repeat: { shadowable: true },
   defer: { shadowable: false },
-  run: { shadowable: true },
-  scoped: { shadowable: true },
-  forkScoped: { shadowable: true },
+  run: { shadowable: true, retiredStage: true },
+  scoped: { shadowable: true, retiredStage: true },
+  forkScoped: { shadowable: true, retiredStage: true },
   unfold: { shadowable: false },
   sinkForEach: { shadowable: false },
   takeSink: { shadowable: true },
@@ -125,7 +125,7 @@ const PRELUDE = {
   map: { shadowable: false, retiredStage: true },
   filter: { shadowable: false, retiredStage: true },
   fold: { shadowable: false, retiredStage: true },
-  all: { shadowable: true },
+  all: { shadowable: true, retiredStage: true },
   div: { shadowable: true, retiredStage: true },
   trunc: { shadowable: true, retiredStage: true },
   floor: { shadowable: true, retiredStage: true },

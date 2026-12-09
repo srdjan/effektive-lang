@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The `fail`, `all`, `run`, `scoped`, and `forkScoped` builtins require direct calls. The compiler reports `type-mismatch/015` at each valid stage name. Bind the operand at its original position when an inline call would change when it runs. Keep any tuple type annotation for `all`.
+
 - The `map`, `filter`, and `fold` builtins require direct calls. A valid stage for one of these names gives `type-mismatch/015`. Use a binding at the original evaluation point if an inline call changes when the collection is read.
 
 - A valid stage for `Some`, `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, `sort`, or `retrySchedule` gives `type-mismatch/015`. Write a direct call. If the argument needs its own type context or evaluation point, bind it there first. Add an explicit type when the binding would lose checked input evidence.

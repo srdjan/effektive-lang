@@ -269,24 +269,6 @@ Deno.test("the collections total function passes its input directly to fold", ()
   assertEquals(body.execution, "pure");
 });
 
-Deno.test("a pipeline binding skips a $p name that the source uses", () => {
-  const ir = lowerText(
-    "export const p = (y: Int): Int[] ~> {\n" +
-      "  const $p1 = defer(y)\n" +
-      "  ([$p1]) |> all\n" +
-      "}\n" +
-      "type Int = int\n",
-  );
-  const body = functionBody(ir, "p");
-  assert(body.kind === "block");
-  const pipeline = body.result;
-  assert(pipeline.kind === "block");
-  const [first] = pipeline.steps;
-  assert(first.kind === "bind");
-  assertEquals(first.binding.id, "local:m#p/$p2");
-  assertEquals(first.binding.name, "$p2");
-});
-
 Deno.test("the pay calls keep their names and effect sets", () => {
   const source = exampleText("pay");
   const body = functionBody(lowered(examples(), "pay"), "pay");
@@ -317,7 +299,7 @@ Deno.test("the pay calls keep their names and effect sets", () => {
   ]);
 });
 
-Deno.test("a pipeline stage excludes left effects and a captured perform keeps body effects", () => {
+Deno.test("direct calls keep captured effects in their bindings and enclosing blocks", () => {
   const ir = lowerText(`
 error Boom = { code: int }
 service A {
@@ -331,7 +313,10 @@ const viaPerform = (): Int with A.num | B.twice ~> {
   const value = A.num()
   B.twice(value)
 }
-const viaFail = (): Int fails Boom with A.boom ~> A.boom() |> fail
+const viaFail = (): Int fails Boom with A.boom ~> {
+  const error = A.boom()
+  fail(error)
+}
 const viaCall = (): Int with A.num ~> {
   const values = [A.num()]
   fold(values, 0, (a, n) => a + n)
@@ -769,25 +754,6 @@ const scheduled = () ~> retry(() ~> Jobs.next(), { schedule: policy })
   assertEquals(functionBody(ir, "counted").kind, "retry");
   assertEquals(functionBody(ir, "scheduled").kind, "retry-with-schedule");
   assertEquals(validateModule(ir, new Map([["m.eff", text]])), []);
-});
-
-Deno.test("an Option match numbers subject pipeline bindings before arm pipeline bindings", () => {
-  const text = `type Ints = int[]
-export const f = (xs: Effect<Ints>, ys: Effect<Ints>): Ints ~>
-  match Some(xs |> run) {
-    Some(value) => value,
-    None => ys |> run
-  }
-`;
-  const checked = checkText(text);
-  assertEquals(checked.diagnostics, []);
-  const ir = lowered(checked, "m");
-  assertEquals(
-    allExprs(ir, "block").map((block) =>
-      (block.steps[0] as unknown as { binding: { name: string } }).binding.name
-    ),
-    ["$p1", "$p2"],
-  );
 });
 
 type CheckedModule = NonNullable<

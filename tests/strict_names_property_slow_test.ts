@@ -858,11 +858,11 @@ const SHAPES: readonly Shape[] = [
     expected: (v) => v + 2,
   },
   {
-    id: "pipeline",
+    id: "collection",
     effect: true,
     extra: "",
     body: (v) =>
-      `{ const t = ({ first: defer(${v}) }) |> all\n  const u = ({ second: defer(t.first + 5) }) |> all\n  const pair = ({ result: defer(u.second + ${v}) }) |> all\n  pair.result }`,
+      `{ const firstJobs = { first: defer(${v}) }\n  const t = all(firstJobs)\n  const secondJobs = { second: defer(t.first + 5) }\n  const u = all(secondJobs)\n  const resultJobs = { result: defer(u.second + ${v}) }\n  const pair = all(resultJobs)\n  pair.result }`,
     expected: (v) => 5 + 2 * v,
   },
   {
@@ -922,7 +922,7 @@ function namedProgram(
 
 const VALUE_PLACES: readonly Place[] = ["parameter", "local", "module"];
 
-/** The body shape that makes the emitter print the name, for the names that it prints. */
+/** Body shapes that exercise emitted names and former pipeline names. */
 const AFFINITY: Readonly<Record<string, readonly string[]>> = {
   Math: ["duration"],
   RangeError: ["duration"],
@@ -932,9 +932,9 @@ const AFFINITY: Readonly<Record<string, readonly string[]>> = {
   ReadonlyArray: ["array"],
   Option: ["option"],
   Effect: ["effect"],
-  $p1: ["pipeline"],
-  $p2: ["pipeline"],
-  $p3: ["pipeline"],
+  $p1: ["collection"],
+  $p2: ["collection"],
+  $p3: ["collection"],
 };
 
 function shapeOf(id: string): Shape {
@@ -943,7 +943,7 @@ function shapeOf(id: string): Shape {
   return shape;
 }
 
-/** One program for each name of the tables with a drawn place, shape, and value, and the programs that print the name. */
+/** One random program for each name, plus its assigned body shapes. */
 function namePrograms(seed: number): Program[] {
   const random = makeRandom(seed);
   return NAMES.flatMap((name) => {

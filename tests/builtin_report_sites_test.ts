@@ -126,7 +126,7 @@ const ROWS: readonly SiteRow[] = [
   {
     builtin: "scoped",
     change: "pipe a non-Effect value into scoped",
-    valid: `${INT}const a = (): Int ~> defer(1) |> scoped\n`,
+    valid: `${INT}const a = (): Int ~> scoped(defer(1))\n`,
     invalid: `${INT}const a = (): Int ~> 1 |> scoped\n`,
     code: "type-mismatch/010",
     fragment: "`scoped` needs an Effect value",
@@ -134,7 +134,7 @@ const ROWS: readonly SiteRow[] = [
   {
     builtin: "forkScoped",
     change: "pipe a non-Effect value into forkScoped",
-    valid: `${INT}const a = (): void ~> scoped(defer(1) |> forkScoped)\n`,
+    valid: `${INT}const a = (): void ~> scoped(forkScoped(defer(1)))\n`,
     invalid: `${INT}const a = (): void ~> scoped(1 |> forkScoped)\n`,
     code: "type-mismatch/010",
     fragment: "`forkScoped` needs an Effect value",

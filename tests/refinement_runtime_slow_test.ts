@@ -46,19 +46,19 @@ export const optional = (input): Option<Positive> fails SchemaError ~> Some(inpu
 const takeOption = (value: Option<Positive>): Option<Positive> => value
 export const readOption = (input): Option<Positive> fails SchemaError ~> takeOption(input)
 export const wrapOption = (raw: unknown): Option<Positive> fails SchemaError ~> readOption(Some(raw))
-export const pipeOption = (raw: unknown): Option<Positive> fails SchemaError ~> readOption(Some(defer(raw) |> run))
+export const runOption = (raw: unknown): Option<Positive> fails SchemaError ~> readOption(Some(run(defer(raw))))
 `,
     },
     ["main.eff"],
     `
 import { Effect, Exit, Option, Schema } from "effect";
-import { read, readWindow, readPair, intermediate, Positive, constructed, made, Row, optional, wrapOption, pipeOption } from "./main.ts";
+import { read, readWindow, readPair, intermediate, Positive, constructed, made, Row, optional, wrapOption, runOption } from "./main.ts";
 if (constructed() !== 1) throw new Error("refined constructor changed its value");
 if (!Schema.is(Row)(made())) throw new Error("implicit tagged construction failed");
 const some = await Effect.runPromise(optional(1));
 if (!Option.isSome(some) || some.value !== 1) throw new Error("Some validation failed");
 if (!Exit.isFailure(await Effect.runPromiseExit(optional(0)))) throw new Error("Some accepted an invalid input");
-for (const wrap of [wrapOption, pipeOption]) {
+for (const wrap of [wrapOption, runOption]) {
   if (!Exit.isFailure(await Effect.runPromiseExit(wrap(0)))) throw new Error("raw Some payload escaped validation");
   if (!Option.isSome(await Effect.runPromise(wrap(1)))) throw new Error("valid raw Some payload failed");
 }

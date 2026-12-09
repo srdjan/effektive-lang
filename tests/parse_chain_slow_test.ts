@@ -28,10 +28,10 @@ async function coldRun(
   };
 }
 
-Deno.test("short chains pass every pass in a cold process", async () => {
+Deno.test("short chains complete in a cold process with the expected diagnostics", async () => {
   const cases: readonly [ChainForm, number, string][] = [
     ["binary", 250, "[]"],
-    ["pipeline", 250, "[]"],
+    ["pipeline", 250, '["type-mismatch/015"]'],
     ["call", 250, '["type-mismatch/008"]'],
     ["field", 250, '["type-mismatch/006"]'],
     ["array", 120, "[]"],

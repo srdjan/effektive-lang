@@ -19,15 +19,22 @@ async function runBuiltin(
   );
 }
 
-Deno.test("all runs as a pipeline stage over an array and a record", async () => {
+Deno.test("all runs over an array and a record", async () => {
   const result = await runBuiltin(
     `type Int = int
 type Pair = { left: Int, right: Int }
-export const array = (): Int[] ~> [defer(1), defer(2)] |> all
-export const bounded = (): Int[] ~>
-  [defer(3), defer(4)] |> all({ concurrency: "unbounded" })
-export const record = (): Pair ~>
-  ({ left: defer(5), right: defer(6) }) |> all
+export const array = (): Int[] ~> {
+  const jobs = [defer(1), defer(2)]
+  all(jobs)
+}
+export const bounded = (): Int[] ~> {
+  const jobs = [defer(3), defer(4)]
+  all(jobs, { concurrency: "unbounded" })
+}
+export const record = (): Pair ~> {
+  const jobs = { left: defer(5), right: defer(6) }
+  all(jobs)
+}
 `,
     `import { Effect } from "effect";
 import { array, bounded, record } from "./main.ts";
@@ -92,14 +99,14 @@ const observed = await Effect.runPromise(main().pipe(Effect.provide(Live)));
 console.log(JSON.stringify({ observed, active, released }));
 `;
 
-Deno.test("scoped runs as a pipeline stage and closes the child with its scope", async () => {
+Deno.test("scoped closes the child with its scope", async () => {
   const result = await runBuiltin(
     `${CHILD_SERVICE}const job = defer({
   forkScoped(Child.run())
   Child.wait()
   Child.alive()
 })
-export const main = (): Bool with Child.run | Child.wait | Child.alive ~> job |> scoped
+export const main = (): Bool with Child.run | Child.wait | Child.alive ~> scoped(job)
 `,
     CHILD_RUN,
     "scoped",
@@ -107,10 +114,11 @@ export const main = (): Bool with Child.run | Child.wait | Child.alive ~> job |>
   assertEquals(result, { observed: true, active: false, released: 1 });
 });
 
-Deno.test("forkScoped runs as a pipeline stage and the child closes with its scope", async () => {
+Deno.test("forkScoped runs a deferred child until its scope closes", async () => {
   const result = await runBuiltin(
     `${CHILD_SERVICE}const job = defer({
-  defer(Child.run()) |> forkScoped
+  const child = defer(Child.run())
+  forkScoped(child)
   Child.wait()
   Child.alive()
 })

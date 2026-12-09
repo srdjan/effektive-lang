@@ -338,7 +338,7 @@ Deno.test("cli requires direct calls for ordinary function stages", async () => 
           "const text = (value: Int): Int => value\n" +
           "const shadowed = () => 1 |> text\n" +
           "const keep = (_values: Int[]): Effect<Int>[] => [defer(1)]\n" +
-          "const chained = () ~> defer([1]) |> run |> keep |> all\n",
+          "const chained = () ~> run(defer([1])) |> keep |> all\n",
       );
       const legacy = await project.cli(["check", "."]);
       assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
@@ -350,7 +350,7 @@ Deno.test("cli requires direct calls for ordinary function stages", async () => 
           "legacy.eff:4:36: " + message +
           "legacy.eff:7:8: " + message +
           "legacy.eff:10:29: " + message +
-          "legacy.eff:12:44: " + message,
+          "legacy.eff:12:42: " + message,
       );
 
       await project.edit(
@@ -664,7 +664,11 @@ const filtered = () => [4] |> filter((n) => true)
 const folded = () => [4] |> fold(0, (sum, n) => sum + n)
 const concurrent = () ~> [4] |> map((n) => n, { concurrency: 2 })
 const streamed = (source: Stream<Int>): Stream<Int> => source |> map((n) => n)
-const kept = () ~> defer(4) |> run
+const failed = () ~> Stop({}) |> fail
+const collected = () ~> [defer(4)] |> all({ concurrency: 2 })
+const executed = () ~> defer(4) |> run
+const scopedJob = () ~> defer(4) |> scoped
+const forked = () ~> scoped(defer(4) |> forkScoped)
 `,
       );
       const builtins = await project.cli(["check", "."]);
@@ -686,7 +690,12 @@ const kept = () ~> defer(4) |> run
           "legacy.eff:16:31: error type-mismatch/015: write a direct call for the builtin `filter`\n" +
           "legacy.eff:17:29: error type-mismatch/015: write a direct call for the builtin `fold`\n" +
           "legacy.eff:18:33: error type-mismatch/015: write a direct call for the builtin `map`\n" +
-          "legacy.eff:19:66: error type-mismatch/015: write a direct call for the builtin `map`\n",
+          "legacy.eff:19:66: error type-mismatch/015: write a direct call for the builtin `map`\n" +
+          "legacy.eff:20:34: error type-mismatch/015: write a direct call for the builtin `fail`\n" +
+          "legacy.eff:21:39: error type-mismatch/015: write a direct call for the builtin `all`\n" +
+          "legacy.eff:22:36: error type-mismatch/015: write a direct call for the builtin `run`\n" +
+          "legacy.eff:23:37: error type-mismatch/015: write a direct call for the builtin `scoped`\n" +
+          "legacy.eff:24:41: error type-mismatch/015: write a direct call for the builtin `forkScoped`\n",
       );
 
       await project.edit(

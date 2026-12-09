@@ -349,12 +349,12 @@ Deno.test("a file that cannot be written gives a note and exit 1", async () => {
 
 // ------------------------------------------------------------------ build
 
-Deno.test("build accepts a run pipeline with an effectful left value", async () => {
+Deno.test("build accepts run with an Effect constructed by a service", async () => {
   const files = {
     [`${ROOT}/effektive.json`]: "{}",
     [`${ROOT}/m.eff`]: [
       "service S { mk(): Effect<Int> }",
-      "export const f = (): Int with S.mk ~> S.mk() |> run",
+      "export const f = (): Int with S.mk ~> { const job = S.mk(); run(job) }",
       "",
       "type Int = int",
       "",

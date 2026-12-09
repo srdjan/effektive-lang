@@ -66,7 +66,7 @@
     {
       "kind": "edit",
       "path": "legacy.eff",
-      "sha256": "sha256:5b3876e8644e11b0f7ba3efb40e03110f6c44cf074d9a6804ffc80e96973366f"
+      "sha256": "sha256:6e65f7f7431a7f93c89dcbdca1bc2972023938e673689676c5ae17545586c2bc"
     },
     {
       "argv": [
@@ -76,8 +76,8 @@
       "exit": 1,
       "files": {},
       "kind": "cli",
-      "stderr": "2 modules, 16 diagnostics\n",
-      "stdout": "legacy.eff:4:29: error type-mismatch/015: write a direct call for the builtin `div`\nlegacy.eff:5:30: error type-mismatch/015: write a direct call for the builtin `trunc`\nlegacy.eff:6:25: error type-mismatch/015: write a direct call for the builtin `floor`\nlegacy.eff:7:28: error type-mismatch/015: write a direct call for the builtin `round`\nlegacy.eff:8:23: error type-mismatch/015: write a direct call for the builtin `ceil`\nlegacy.eff:9:26: error type-mismatch/015: write a direct call for the builtin `text`\nlegacy.eff:10:27: error type-mismatch/015: write a direct call for the builtin `len`\nlegacy.eff:11:28: error type-mismatch/015: write a direct call for the builtin `at`\nlegacy.eff:12:30: error type-mismatch/015: write a direct call for the builtin `sort`\nlegacy.eff:13:27: error type-mismatch/015: write a direct call for the builtin `Some`\nlegacy.eff:14:34: error type-mismatch/015: write a direct call for the builtin `retrySchedule`\nlegacy.eff:15:29: error type-mismatch/015: write a direct call for the builtin `map`\nlegacy.eff:16:31: error type-mismatch/015: write a direct call for the builtin `filter`\nlegacy.eff:17:29: error type-mismatch/015: write a direct call for the builtin `fold`\nlegacy.eff:18:33: error type-mismatch/015: write a direct call for the builtin `map`\nlegacy.eff:19:66: error type-mismatch/015: write a direct call for the builtin `map`\n"
+      "stderr": "2 modules, 21 diagnostics\n",
+      "stdout": "legacy.eff:4:29: error type-mismatch/015: write a direct call for the builtin `div`\nlegacy.eff:5:30: error type-mismatch/015: write a direct call for the builtin `trunc`\nlegacy.eff:6:25: error type-mismatch/015: write a direct call for the builtin `floor`\nlegacy.eff:7:28: error type-mismatch/015: write a direct call for the builtin `round`\nlegacy.eff:8:23: error type-mismatch/015: write a direct call for the builtin `ceil`\nlegacy.eff:9:26: error type-mismatch/015: write a direct call for the builtin `text`\nlegacy.eff:10:27: error type-mismatch/015: write a direct call for the builtin `len`\nlegacy.eff:11:28: error type-mismatch/015: write a direct call for the builtin `at`\nlegacy.eff:12:30: error type-mismatch/015: write a direct call for the builtin `sort`\nlegacy.eff:13:27: error type-mismatch/015: write a direct call for the builtin `Some`\nlegacy.eff:14:34: error type-mismatch/015: write a direct call for the builtin `retrySchedule`\nlegacy.eff:15:29: error type-mismatch/015: write a direct call for the builtin `map`\nlegacy.eff:16:31: error type-mismatch/015: write a direct call for the builtin `filter`\nlegacy.eff:17:29: error type-mismatch/015: write a direct call for the builtin `fold`\nlegacy.eff:18:33: error type-mismatch/015: write a direct call for the builtin `map`\nlegacy.eff:19:66: error type-mismatch/015: write a direct call for the builtin `map`\nlegacy.eff:20:34: error type-mismatch/015: write a direct call for the builtin `fail`\nlegacy.eff:21:39: error type-mismatch/015: write a direct call for the builtin `all`\nlegacy.eff:22:36: error type-mismatch/015: write a direct call for the builtin `run`\nlegacy.eff:23:37: error type-mismatch/015: write a direct call for the builtin `scoped`\nlegacy.eff:24:41: error type-mismatch/015: write a direct call for the builtin `forkScoped`\n"
     },
     {
       "kind": "edit",

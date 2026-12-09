@@ -26,7 +26,7 @@
     {
       "kind": "edit",
       "path": "legacy.eff",
-      "sha256": "sha256:0f56397410e6da003f0549f5b617d5933643ea9c70f84ce556be3765dbc97207"
+      "sha256": "sha256:0c25ed5b8e48b1fa405289f8975ddd372d71a20a5b2ec709fde195da65b9b3ad"
     },
     {
       "argv": [
@@ -37,7 +37,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "3 modules, 5 diagnostics\n",
-      "stdout": "legacy.eff:3:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:4:36: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:7:8: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:10:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:12:44: error type-mismatch/015: write a direct call for this function stage\n"
+      "stdout": "legacy.eff:3:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:4:36: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:7:8: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:10:29: error type-mismatch/015: write a direct call for this function stage\nlegacy.eff:12:42: error type-mismatch/015: write a direct call for this function stage\n"
     },
     {
       "kind": "edit",

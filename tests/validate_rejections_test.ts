@@ -64,7 +64,7 @@ const boom = (): Int fails Boom ~> fail(Boom({ code: 1 }))
 const inferred = () ~> boom()
 const failing = (): Int fails Boom ~> scoped(boom())
 const inc = (n: Int): Int => n + 1
-const piped = (a: Int): Int ~> defer(a) |> run
+const bound = (a: Int): Int ~> { const job = defer(a); run(job) }
 const useHandle = (): Text with Files.open ~>
   using (handle = Files.open()) { handle.read() } finally { handle.close() }
 const useRecord = (): Int ~> using (ops = ({ get: () => 1 })) { ops.get() } finally {  }
@@ -330,7 +330,7 @@ const ROWS: readonly Row[] = [
     name: "a generated capture marker that is false",
     program: "core",
     change: (ir) => {
-      const block = find(fn(ir, "piped").body, "block");
+      const block = find(fn(ir, "bound").body, "block");
       const step = block.steps.find((s) => s.kind === "bind");
       assert(step?.kind === "bind");
       step.generated = illegal(false);

@@ -9,12 +9,12 @@ import {
 } from "./chain_helpers.ts";
 
 // A chain link costs two nesting levels, so the parser accepts 250 links and
-// reports 300. The diagnostics of the 250-link chains are the type errors that
-// the chains have by construction: no call or field chain has a valid type, and
-// the 250-link array type is deeper than the declaration limit of 128 levels.
+// reports 300. The 250-link pipeline uses a retired stage. The call and field
+// chains have no valid type. The array type exceeds the 128-level declaration
+// limit.
 const SHORT_CODES: Record<ChainForm, readonly string[]> = {
   binary: [],
-  pipeline: [],
+  pipeline: ["type-mismatch/015"],
   call: ["type-mismatch/008"],
   field: ["type-mismatch/006"],
   array: ["declaration/012"],
@@ -44,7 +44,6 @@ for (const form of CHAIN_FORMS) {
 
 Deno.test("valid chains go through check, lower, validate, emit, and the source map", () => {
   assertEquals(runAllPasses(chainSource("binary", 250)), []);
-  assertEquals(runAllPasses(chainSource("pipeline", 250)), []);
   assertEquals(runAllPasses(chainSource("array", 120)), []);
 });
 

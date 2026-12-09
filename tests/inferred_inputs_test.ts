@@ -1376,7 +1376,7 @@ export const floatLit = (x): Num ~> x + 1.5
 export const addFromDur = (d: Duration, t): Instant ~> d + t
 export const subDurBoth = (a: Duration, b): Duration ~> a - b
 export const mulPosCall = (x, d: Duration): Duration ~> d * Pos(x)
-export const mulPosPipe = (x, d: Duration): Duration ~> d * trunc(defer(Pos(x)) |> run)
+export const mulPosRun = (x, d: Duration): Duration ~> d * trunc(run(defer(Pos(x))))
 export const fieldKnownDur = (box: { d: Duration }, n): Duration ~> box.d * n
 export const fieldOriginDur = (box, n): Duration ~> {
   useDur(box.d)
@@ -1431,7 +1431,7 @@ const listUnannotated = (x) => {
     "Duration",
   ]);
   assertEquals(parameterTypes(project, "m", "mulPosCall"), ["Pos", "Duration"]);
-  assertEquals(parameterTypes(project, "m", "mulPosPipe"), ["Pos", "Duration"]);
+  assertEquals(parameterTypes(project, "m", "mulPosRun"), ["Pos", "Duration"]);
   assertEquals(parameterTypes(project, "m", "fieldKnownDur"), [
     "{ d: Duration }",
     "int",
