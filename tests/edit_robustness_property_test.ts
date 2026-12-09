@@ -400,28 +400,28 @@ for (const seed of SEEDS) {
 
 const L4_ANSWERED: Record<number, Record<string, number>> = {
   1: {
-    completions: 111,
+    completions: 110,
     hover: 4,
     signature: 1,
     definition: 15,
     references: 15,
   },
   2: {
-    completions: 114,
+    completions: 113,
     hover: 19,
     signature: 2,
     definition: 33,
     references: 33,
   },
   3: {
-    completions: 118,
+    completions: 116,
     hover: 11,
     signature: 2,
     definition: 19,
     references: 19,
   },
   4: { completions: 111, hover: 15, definition: 21, references: 21 },
-  5: { completions: 116, hover: 18, definition: 23, references: 23 },
+  5: { completions: 115, hover: 18, definition: 23, references: 23 },
   6: {
     completions: 115,
     hover: 10,
@@ -430,14 +430,14 @@ const L4_ANSWERED: Record<number, Record<string, number>> = {
     references: 24,
   },
   7: {
-    completions: 108,
+    completions: 107,
     hover: 17,
     signature: 2,
     definition: 26,
     references: 26,
   },
   8: {
-    completions: 117,
+    completions: 116,
     hover: 12,
     signature: 2,
     definition: 26,

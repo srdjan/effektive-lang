@@ -56,9 +56,7 @@ type ImportName = {
   readonly node: NodeId;
   readonly span: Span;
 };
-type ImportRole = "ordinary" | "service";
 export type ImportEntry = {
-  readonly role: ImportRole;
   readonly node: NodeId;
   readonly span: Span;
   /** The decoded specifier string, or undefined when the string is absent or broken. */
@@ -204,7 +202,6 @@ function indexImport(tree: SyntaxTree, node: NodeId): ImportEntry {
     }
   }
   return {
-    role: hasModifier(tree, node, "imports") ? "service" : "ordinary",
     node: node,
     span: nodeSpan(tree, node),
     specifier: specifier,

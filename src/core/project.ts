@@ -70,41 +70,14 @@ type PlannedImport = {
   readonly names: readonly string[];
 };
 
-/**
- * Plans the imports of a module, in link order. Imports from one module that has a service
- * import share one entry, which binds the names of every such import.
- */
+/** Plans the imports of a module, in link order. */
 export function planImports(info: ModuleInfo): readonly PlannedImport[] {
-  const serviceLabels = setFrom(
-    info.links.flatMap((link) =>
-      link.entry.role === "service" && link.label !== undefined
-        ? [link.label]
-        : []
-    ),
-  );
-  const planned: PlannedImport[] = [];
-  let mergedAt = emptyMap<string, number>();
-  for (const link of info.links) {
-    const item: PlannedImport = {
-      label: link.label,
-      target: link.target,
-      imported: link.label ?? link.entry.specifier ?? "",
-      names: link.entry.names.map((name) => name.name),
-    };
-    if (link.label === undefined || !serviceLabels.has(link.label)) {
-      planned[planned.length] = item;
-      continue;
-    }
-    const at = mergedAt.get(link.label);
-    if (at === undefined) {
-      mergedAt = mergedAt.set(link.label, planned.length);
-      planned[planned.length] = item;
-      continue;
-    }
-    const previous = planned[at];
-    planned[at] = { ...previous, names: [...previous.names, ...item.names] };
-  }
-  return planned;
+  return info.links.map((link) => ({
+    label: link.label,
+    target: link.target,
+    imported: link.label ?? link.entry.specifier ?? "",
+    names: link.entry.names.map((name) => name.name),
+  }));
 }
 
 type ExportRule = "declared" | "every-declaration";

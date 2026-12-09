@@ -231,7 +231,7 @@
       "book-retry-safety": "retry-safety.eff"
     },
     "preludes": {
-      "users.eff": "imports Users from \"./users-service.eff\"\nimport { Name, StoreUnavailable, User, UserId, UserMissing } from \"./users-service.eff\"\nimport { UsersLive } from \"host:providers\"\n",
+      "users.eff": "import { Name, StoreUnavailable, User, UserId, UserMissing, Users } from \"./users-service.eff\"\nimport { UsersLive } from \"host:providers\"\n",
       "retry-safety.eff": "export type OrderId = string\nexport type ChargeKey = string\nexport type Cents = int\nexport type Email = string\n\nexport type Order = {\n  id: OrderId,\n  totalCents: Cents,\n  email: Email\n}\n\nexport type Receipt = {\n  id: OrderId,\n  chargedCents: Cents\n}\n\nexport error GatewayUnavailable = { message: string }\n\n"
     },
     "diagnostics": {
@@ -239,10 +239,10 @@
         "main.eff:1:1: error syntax/009: unexpected `value`; expected a declaration"
       ],
       "spec-deferred": [
-        "pay.eff:31:1: error syntax/009: unexpected `retry`; expected a declaration"
+        "pay.eff:36:1: error syntax/009: unexpected `retry`; expected a declaration"
       ],
       "spec-diagnostics": [
-        "users.eff:13:29: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
+        "users.eff:11:45: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
       ]
     }
   }

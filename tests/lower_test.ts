@@ -232,22 +232,6 @@ Deno.test("main imports the users consumer, service contract, and host module", 
   assertEquals(host.values.map((v) => v.type.kind), ["provider"]);
 });
 
-Deno.test("the users header and ordinary import merge into one IR import", () => {
-  const ir = lowered(examples(), "users");
-  const imports = ir.imports.filter((entry) =>
-    entry.module === "users-service"
-  );
-  assertEquals(imports.length, 1);
-  assertEquals(imports[0].bindings.map((binding) => binding.name), [
-    "Users",
-    "Name",
-    "StoreUnavailable",
-    "User",
-    "UserId",
-    "UserMissing",
-  ]);
-});
-
 Deno.test("a module without builtins has no prelude import", () => {
   const ir = lowered(examples(), "pay");
   assertEquals(ir.imports.length, 0);

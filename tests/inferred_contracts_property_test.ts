@@ -1,11 +1,12 @@
 // Laws BP2-17.L1 to L4: the inferred contract of a function. L1 writes the
 // inferred `fails` and `with` clauses (and the inferred input types of local
 // functions) into generated accepted programs, and the result checks with no
-// diagnostic and has the interface hash of the original. L2 compares a body
-// with a local field read, a spread, a fallback, `try`, `using`, or unit and
-// refined arithmetic with its plain form. L3 gives two demand types to one
-// parameter. L4 gives an arrow with an omitted `fails` and `with` clause the
-// set of its binding annotation. A law of tested seeds is not a proof.
+// diagnostic and has the interface hash of the original. An export writes its
+// own `with` clause first. L2 compares a body with a local field read, a
+// spread, a fallback, `try`, `using`, or unit and refined arithmetic with its
+// plain form. L3 gives two demand types to one parameter. L4 gives an arrow
+// with an omitted `fails` and `with` clause the set of its binding annotation.
+// A law of tested seeds is not a proof.
 
 import { assert, assertEquals } from "@std/assert";
 import {
@@ -39,9 +40,8 @@ export service Db {
 }
 `;
 
-const HEAD = `imports Svc from "./svc.eff"
-imports Db from "./svc.eff"
-import { Boom, Int, Ints, Oops, Pos, Text, User } from "./svc.eff"
+const HEAD =
+  `import { Boom, Db, Int, Ints, Oops, Pos, Svc, Text, User } from "./svc.eff"
 type MaybeInt = Int | null
 type Wide = int where (n) => n > -1000
 type NonEmpty = Int[] where (a) => len(a) > 0
@@ -468,9 +468,17 @@ function declaration(name: string, arrow: string, exported: boolean): string {
     (/^\(([^)]*)\)/.exec(arrow)?.[1] ?? "").split(",").some((parameter) =>
       parameter.trim() !== "" && !parameter.includes(":")
     );
-  const written = checkedEntry
+  const arrowed = checkedEntry
     ? arrow.replace(/^(.*?) [=~]> /, "$1 ~> ")
     : arrow;
+  // An exported function that calls a service writes the methods in a `with`
+  // clause, because an omitted clause of an export means none.
+  const methods = [
+    ...new Set(arrow.match(/\b(?:Svc|Db)\.\w+/g) ?? []),
+  ].sort().join(" | ");
+  const written = exported && methods !== "" && !/ with /.test(arrowed)
+    ? arrowed.replace(/^(.*?) ([=~]> )/, `$1 with ${methods} $2`)
+    : arrowed;
   return `${exported ? "export " : ""}const ${name} = ${written}\n`;
 }
 
@@ -696,7 +704,7 @@ Deno.test("BP2-17.L1: the inferred clauses and input types, written out, check a
   assertEquals(sorted(counts), [
     ["action fails never", 120],
     ["action matches hint", 62],
-    ["clauses written", 75],
+    ["clauses written", 69],
     ["exported lines", 94],
     ["inputs written", 76],
     ["no action", 6],

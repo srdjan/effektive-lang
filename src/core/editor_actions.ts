@@ -9,7 +9,7 @@ import { diagnosticDelta } from "./diagnostic_delta.ts";
 import type { Diagnostic } from "./diagnostics.ts";
 import type { SourceEdit } from "./source.ts";
 import { reviseWithEdits } from "./editor_rename.ts";
-import { clauseText, effectName, requirementNames } from "./contract_names.ts";
+import { clauseText, effectName } from "./contract_names.ts";
 import {
   arrowHeaderOf,
   diagnosticInside,
@@ -113,9 +113,8 @@ export function contractActionsAt(
     const failureNames = missingFailures.map((id) =>
       effectName(revision.resolution(module.module), id)
     );
-    const useNames = requirementNames(
-      revision.resolution(module.module),
-      missingUses,
+    const useNames = missingUses.map((id) =>
+      effectName(revision.resolution(module.module), id)
     );
     if ([...failureNames, ...useNames].some((n) => n === undefined)) {
       continue;
@@ -195,7 +194,8 @@ export function arrowActionsAt(
   endInput: EditorOffset | undefined,
 ): readonly DiagnosticAction[] {
   return repairActionsAt(revision, path, start, endInput).filter((action) =>
-    action.diagnostic.code !== "syntax/018"
+    action.diagnostic.code !== "syntax/018" &&
+    action.diagnostic.code !== "syntax/021"
   );
 }
 
@@ -233,6 +233,18 @@ export function repairActionsAt(
         diagnostic: diagnostic,
       }];
     }
+    if (diagnostic.code === "syntax/021") {
+      const name = tree.text.slice(span.start + "imports".length, span.end)
+        .trim();
+      if (name === "") return [];
+      const replacement = `import { ${name} }`;
+      return [{
+        title: `Write \`${replacement}\``,
+        function: `${path}:${span.start}`,
+        edits: [{ span: span, text: replacement }],
+        diagnostic: diagnostic,
+      }];
+    }
     const arrow = arrowFixFor(diagnostic.code);
     if (arrow === undefined) return [];
     // A nested arrow has no function signature, so its key is its position.
@@ -249,9 +261,8 @@ export function repairActionsAt(
   });
 }
 /**
- * The actions that write the omitted clauses of the module-level function whose
- * header holds `start`: the inferred `fails` clause, then the inferred `with`
- * clause of an export in a module with service headers. The header runs from the
+ * The action that writes the omitted `fails` clause of the module-level function
+ * whose header holds `start`. The header runs from the
  * start of the declaration to the end of its `=>` token, so `end` is not used.
  * An action needs a visible name for every entry. Architecture diagnostics do
  * not stop an action, because they come from complete inferred sets.
@@ -296,12 +307,11 @@ export function clauseActionsAt(
     }
     const resolution = revision.resolution(module.module);
     const write = (
-      keyword: "fails" | "with",
       names: readonly (string | undefined)[],
     ): readonly ContractAction[] => {
       const known = names.filter((n) => n !== undefined);
       if (known.length !== names.length) return [];
-      const clause = clauseText(keyword, known);
+      const clause = clauseText("fails", known);
       const edit = {
         span: { source: path, start: at, end: at },
         text: ` ${clause}`,
@@ -312,15 +322,9 @@ export function clauseActionsAt(
         edits: [edit],
       }];
     };
-    return [
-      ...(signature.written.fails ? [] : write(
-        "fails",
-        fn.failures.map((id) => effectName(resolution, id)),
-      )),
-      ...(signature.exported && !signature.written.uses
-        ? write("with", requirementNames(resolution, fn.requirements))
-        : []),
-    ];
+    return signature.written.fails
+      ? []
+      : write(fn.failures.map((id) => effectName(resolution, id)));
   }
   return [];
 }

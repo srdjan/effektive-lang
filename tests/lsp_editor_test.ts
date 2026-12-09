@@ -219,7 +219,9 @@ Deno.test("LSP missing-service actions return validated versioned source edits",
   const changes = list(record(action.edit).documentChanges).map(record);
   assertEquals(record(changes[0].textDocument), { uri, version: 8 });
   assert(
-    list(changes[0].edits).every((e) => record(e).newText === "with Clock "),
+    list(changes[0].edits).every((e) =>
+      record(e).newText === "with Clock.now "
+    ),
   );
 });
 

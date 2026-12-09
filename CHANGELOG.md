@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The service header `imports Users from "./users-service.eff"` gives `syntax/021` with a fix that writes `import { Users } from "./users-service.eff"`. An ordinary import now names a service like any other declaration. The diagnostic `requirement-contract/002`, the header bound, is retired. Every exported function now closes an omitted `with` clause. A service call in such an export gives `requirement-contract/001`. The fix "Add missing with entries" always writes method names, for example `with Users.find | Users.save`.
+
 - Each service method call whose result contains a tagged record checks that result, for every implementation of the service. The check moves from the host provider wrapper to the call. A provider import is always a plain alias. The `TypeError` text for an unsound host value stays the same.
 
 - Ordinary `match` expressions with `true` and `false` arms give `pattern/005`. Use `if` for this decision. An invalid Boolean condition raises the same `TypeError` as the retired form.

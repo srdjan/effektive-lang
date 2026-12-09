@@ -45,7 +45,7 @@ export type ArchitectureRuleConfig = {
   readonly forbidServices?: readonly string[];
   /** Reject any exported declaration in matching modules that requires `Scope`. */
   readonly forbidScope?: true;
-  /** Require every exported function in matching modules to write its `fails` and, with service headers, its `with` clause. */
+  /** Require every exported function in matching modules to write its `fails` clause. */
   readonly writtenContracts?: true;
 };
 export type ProjectConfig = {

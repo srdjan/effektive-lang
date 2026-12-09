@@ -1,8 +1,6 @@
-imports Allowed from "./ports.eff"
-imports Pool from "./ports.eff"
-import { Bool, Forbidden, Int, Repo } from "./ports.eff"
+import { Allowed, Bool, Forbidden, Int, Pool, Repo } from "./ports.eff"
 
-export const forwardAt = (xs: Effect<Int, never, Forbidden.op>[]): void ~>
+export const forwardAt = (xs: Effect<Int, never, Forbidden.op>[]): void with Allowed.send ~>
   Allowed.send(at(xs, 0))
 
 export const branchLayer = (flag: Bool): Layer<Repo, never, Pool> =>

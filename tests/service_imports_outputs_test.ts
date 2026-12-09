@@ -37,7 +37,7 @@ import { Right } from "./types.eff"
   );
 });
 
-Deno.test("service imports retain both modules through validation and emission", () => {
+Deno.test("an imported service retains both modules through validation and emission", () => {
   const checked = checkProject(
     memoryHost({
       "effektive.json": "{}",
@@ -46,9 +46,8 @@ export type User = { name: string }
 export service Users { find(): User }
 `,
       "users.eff": `
-imports Users from "./users-service.eff"
-import { User } from "./users-service.eff"
-export const getUser = (): User ~> Users.find()
+import { User, Users } from "./users-service.eff"
+export const getUser = (): User with Users.find ~> Users.find()
 `,
     }),
     "",

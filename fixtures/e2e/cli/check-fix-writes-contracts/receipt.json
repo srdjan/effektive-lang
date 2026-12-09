@@ -13,7 +13,7 @@
       ],
       "exit": 0,
       "files": {
-        "a.eff": "sha256:1f3c58d85b9aaa4f44914668f7e6ce01775e38f9b49f2f2d39d7c35cf59c3528"
+        "a.eff": "sha256:60a07b3fc3b066c4dd3e00abdaa812aae618b22edd5ce91b1a275597ecaa55d7"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, fixed 1 function in 1 file\n",

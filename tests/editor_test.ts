@@ -273,7 +273,7 @@ Deno.test("definition of an imported value goes to the other module", () => {
 Deno.test("definition of a type goes to the type declaration", () => {
   const at = offsetOf(
     USERS_TEXT,
-    "(id: UserId): User ~>",
+    "(id: UserId): User with Users.find ~>",
     "(id: UserId): ".length + 1,
   );
   assertEquals(definitionAt(examples, USERS, at), USER_TYPE_SPAN);
@@ -290,8 +290,8 @@ Deno.test("definition of an error goes to the error declaration", () => {
 Deno.test("definition of a service goes to the service declaration", () => {
   const at = offsetOf(
     USERS_TEXT,
-    "imports Users from",
-    "imports ".length + 1,
+    "match Users.find(id)",
+    "match ".length + 1,
   );
   assertEquals(
     definitionAt(examples, USERS, at),

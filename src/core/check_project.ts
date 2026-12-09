@@ -41,10 +41,7 @@ import type { BodyEnv, ProofBudget } from "./body_env.ts";
 import { newProofBudget } from "./check_refinements.ts";
 import { type Diagnostic, normalizeDiagnostics } from "./diagnostics.ts";
 import { type ModuleName, serviceOfCapability } from "./ids.ts";
-import {
-  architectureRuleDiagnostics,
-  serviceBoundDiagnostics,
-} from "./service_bounds.ts";
+import { architectureRuleDiagnostics } from "./service_bounds.ts";
 import { isCycle, stronglyConnectedComponents } from "./graph.ts";
 import { arrowBody, initOf, kidsOf } from "./syntax_queries.ts";
 import { checkInitialization, referenceEdges } from "./initialization.ts";
@@ -667,14 +664,6 @@ export function checkModuleStep(
     },
     signatures,
   );
-  const boundDiagnostics = serviceBoundDiagnostics({
-    info: info,
-    resolution: resolution,
-    declaredServices: declarations.services,
-    table: declarations.env.table,
-    functions: bodies.functions.values(),
-    constants: bodies.constants.values(),
-  });
   const archDiagnostics = config === undefined
     ? []
     : architectureRuleDiagnostics({
@@ -691,7 +680,6 @@ export function checkModuleStep(
   const checkedDiagnostics = [
     ...declarations.diagnostics,
     ...bodies.diagnostics,
-    ...boundDiagnostics,
     ...archDiagnostics,
   ];
   const arrows = arrowDiagnostics({

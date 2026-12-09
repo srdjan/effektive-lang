@@ -578,20 +578,6 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
         );
         continue;
       }
-      if (entry.role === "service" && decl.kind !== "service") {
-        resolverSelf = resolverReport(
-          "unknown-name/004",
-          `a service import requires a service, but \`${imported.name}\` is a ${decl.kind}`,
-          imported.span,
-          undefined,
-        );
-        resolverSelf = resolverDeclareModuleName(
-          imported.name,
-          poison,
-          imported.node,
-        );
-        continue;
-      }
       resolverSelf = resolverDeclareModuleName(
         imported.name,
         resolverBindingFor(target.name, decl, imported.span),

@@ -257,9 +257,7 @@ interface FixOutcome {
 /**
  * Repairs source diagnostics and adds missing entries to the written `fails`
  * and `with` clauses of functions. An omitted `fails` clause is inferred, so it never misses an
- * entry. In a module without service headers, an exported function with no
- * `with` clause misses its services; a module with service headers infers an
- * omitted `with` clause. A round applies the actions of all modules and checks
+ * entry. An exported function with no `with` clause misses its services. A round applies the actions of all modules and checks
  * the edited inputs again.
  * The loop ends after a round that changes no text. A fix in one module can
  * make a closed caller in another module miss an entry, and the next round

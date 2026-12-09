@@ -9,7 +9,6 @@ import {
 import { isIdentPart, TokenKind, TriviaKind } from "./lex.ts";
 import type { Revision } from "./db.ts";
 import { SCOPE_NAME } from "./ids.ts";
-import type { ModuleInfo } from "./project.ts";
 import {
   bodyTablesOf,
   declarationKind,
@@ -25,7 +24,6 @@ import {
 } from "./resolve.ts";
 import type { Span } from "./source.ts";
 import {
-  childrenOf,
   kindOf,
   type NodeId,
   SyntaxKind,
@@ -274,41 +272,6 @@ function startsDeclaration(tree: SyntaxTree, start: number): boolean {
     (beforeOnLine.length === 1 &&
       lexed.kinds[beforeOnLine[0]] === TokenKind.KwExport);
 }
-function serviceHeaderKeywordAllowed(site: Site): boolean {
-  const revision = site.revision;
-  const module = site.module;
-  const tree = site.tree;
-  const start = site.start;
-  const headers =
-    revision.moduleInfo(module)?.index.imports.filter((entry) =>
-      entry.role === "service" && entry.span.end <= start
-    ) ?? [];
-  function insideHeader(token: number): boolean {
-    return headers.some((entry) =>
-      entry.span.start <= tree.lexed.starts[token] &&
-      tree.lexed.ends[token] <= entry.span.end
-    );
-  }
-  let previous = -1;
-  for (const i of indices(tree.lexed.count)) {
-    if (tree.lexed.ends[i] > start) {
-      break;
-    }
-    if (tree.lexed.kinds[i] !== TokenKind.Eof) {
-      previous = i;
-    }
-    if (
-      tree.lexed.kinds[i] !== TokenKind.Newline &&
-      tree.lexed.kinds[i] !== TokenKind.Semicolon &&
-      tree.lexed.kinds[i] !== TokenKind.Eof &&
-      !insideHeader(i)
-    ) {
-      return false;
-    }
-  }
-  return previous < 0 || tree.lexed.kinds[previous] === TokenKind.Newline ||
-    tree.lexed.kinds[previous] === TokenKind.Semicolon;
-}
 type NameContext = "value" | "type" | "fails" | "with";
 /** The syntax context of the word, and whether a declaration encloses it. */
 function nameContextAt(
@@ -412,9 +375,6 @@ function addContextNames(
     if (declarationStart && !values.has("sealed")) {
       values = values.set("sealed", make("sealed", "keyword"));
     }
-    if (serviceHeaderKeywordAllowed(site) && !values.has("imports")) {
-      values = values.set("imports", make("imports", "keyword"));
-    }
   } else if (context === "type") {
     for (
       const name of [
@@ -436,39 +396,6 @@ function addContextNames(
   }
   return values;
 }
-function serviceImportCompletions(
-  site: Site,
-  info: ModuleInfo,
-): readonly Completion[] | undefined {
-  const index = info.index.imports.findIndex((entry) =>
-    entry.role === "service" && entry.span.start <= site.offset &&
-    site.offset <= entry.span.end
-  );
-  if (index < 0) {
-    return undefined;
-  }
-  const entry = info.index.imports[index];
-  const atName = entry.names.some((name) =>
-    name.span.start <= site.start && site.start <= name.span.end
-  );
-  const keyword = childrenOf(info.tree, entry.node)[0];
-  const atMissingName = entry.names.length === 1 &&
-    entry.names[0].name === "from" && keyword !== undefined &&
-    info.tree.ends[keyword] <= site.offset &&
-    site.offset <= entry.names[0].span.start;
-  if (!atName && !atMissingName) {
-    return undefined;
-  }
-  const target = info.links[index]?.target;
-  if (target === undefined) {
-    return [];
-  }
-  const declarations = site.revision.moduleInfo(target)?.index.decls ?? [];
-  return site.filter(
-    declarations.filter((entry) => entry.exported && entry.kind === "service")
-      .map((entry) => site.make(entry.name, "interface")),
-  );
-}
 /** Visible names, filtered by context and prefix. No automatic import edits. */
 export function completionsAt(
   revision: Revision,
@@ -484,10 +411,6 @@ export function completionsAt(
     return [];
   }
   const site = siteAt(revision, path, offset, info.name, tree);
-  const serviceImports = serviceImportCompletions(site, info);
-  if (serviceImports !== undefined) {
-    return serviceImports;
-  }
   const previousToken = previousTokenOf(tree, site.start);
   const previousKind = previousToken >= 0
     ? tree.lexed.kinds[previousToken]

@@ -5,7 +5,7 @@
     "main.eff": "sha256:bc724646ed8ee193bad45d670b8f9a514a105863362c417367f4b1ea221ab576",
     "users-live.ts": "sha256:707afe63c86d9b84693960e1f48889d33d64c5f4957782740fc86cca34bc5ff2",
     "users-service.eff": "sha256:c14a4c0a15ec430e6a1c3d134f1018e6fffc7d167b6a3a42717b725b01617239",
-    "users.eff": "sha256:5ce7ee32a06b07256ea330b2328676124162ad1e45d4febfa6a23530cb042f91"
+    "users.eff": "sha256:52070486929e526cc45057eb3684e26abd1353495921c2b8938d3cd29ad54383"
   },
   "scenario": "cli/build-tsc-rejects-host",
   "steps": [
@@ -24,7 +24,7 @@
         "users-service.ts": "sha256:1027f4df2c28d50bd28a04699db2fcfb1c760e4efa5f9e9b75a47d0e1d00d9b9",
         "users-service.ts.map": "sha256:8a2b46058177384fae24efb3fb66ba47c283c2ae8a44f0130a044318ece84087",
         "users.ts": "sha256:03d7111a6093e0100c70a66285dfa9f0806e9044facd28ea4c53e1e1e63d9a76",
-        "users.ts.map": "sha256:93940bb9bbaf834f38a96a28367ffa5e02ae53d259b95394fbe21d2b6f4c0baf"
+        "users.ts.map": "sha256:75a7995f23ba910be78622f2a43173d1c329bd41dc5cd290cab8640c00a943cf"
       },
       "kind": "cli",
       "stderr": "4 modules, 1 diagnostic, wrote 8 files\n",

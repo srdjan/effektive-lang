@@ -1,33 +1,33 @@
-imports Users from "./users-service.eff"
 import {
   Name,
   StoreUnavailable,
   User,
   UserId,
-  UserMissing
+  UserMissing,
+  Users
 } from "./users-service.eff"
 
-export const getUser = (id: UserId): User ~>
+export const getUser = (id: UserId): User with Users.find ~>
   match Users.find(id) {
     Some(user) => user,
     None => fail(UserMissing({ id: id }))
   }
 
-export const rename = (id: UserId, name: Name): User ~> {
+export const rename = (id: UserId, name: Name): User with Users.find | Users.save ~> {
   const user = getUser(id)
   const renamed = { ...user, name: name }
   Users.save(renamed)
   renamed
 }
 
-export const displayName = (id: UserId): Name ~>
+export const displayName = (id: UserId): Name with Users.find ~>
   try {
     getUser(id).name
   } catch {
     UserMissing(error) => "Guest"
   }
 
-export const activeNames = (): Name[] ~>
+export const activeNames = (): Name[] with Users.all ~>
   Users.all()
     |> filter((user) => user.active)
     |> map((user) => user.name)

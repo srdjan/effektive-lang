@@ -1018,7 +1018,7 @@ export const f = (
   assert(checkedCodesOf(topLevelSig).includes("syntax/009"));
 });
 
-Deno.test("B20: parserSkipNl stops before service imports declaration", () => {
+Deno.test("B20: parserSkipNl stops before a retired service imports declaration", () => {
   const broken = `type Int = int
 const x =
 imports Svc from "./svc.eff"
@@ -1039,7 +1039,7 @@ export const y: Int = 1
     mDiags.map((d) => `${d.code} ${d.message}`),
     [
       "syntax/008 expected an expression, found end of line",
-      "syntax/008 a service import must precede ordinary imports and declarations",
+      'syntax/021 write `import { S } from "p"` and list the methods in the `with` clause of each export',
     ],
   );
 });

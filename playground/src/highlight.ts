@@ -3,7 +3,7 @@
 // table into one sorted list of ranges. Words and spaces that need no color give
 // no range.
 //
-// The lexer reads `imports`, `type`, `error`, `service`, `provider`, `fails`,
+// The lexer reads `type`, `error`, `service`, `provider`, `fails`,
 // `provides`, and `from` as names. This file gives them the keyword kind by
 // position, from the token stream.
 
@@ -44,44 +44,6 @@ type HighlightText = string;
 function isCapitalized(word: string): boolean {
   const first = word.charCodeAt(0);
   return first >= 0x41 && first <= 0x5a;
-}
-
-/** Token indexes of complete service headers in the leading header region. */
-function serviceImportOpeners(
-  text: string,
-  kinds: ArrayLike<number>,
-  starts: ArrayLike<number>,
-  ends: ArrayLike<number>,
-  count: number,
-): ReadonlySet<number> {
-  let openers = emptySet<number>();
-  let headersAllowed = true;
-  let lineStart = true;
-  let skipThrough = -1;
-  for (const i of indices(count)) {
-    if (i <= skipThrough) continue;
-    const kind = tokenKind(kinds[i]);
-    if (kind === TokenKind.Newline || kind === TokenKind.Semicolon) {
-      lineStart = true;
-      continue;
-    }
-    if (kind === TokenKind.Eof) break;
-    if (
-      headersAllowed && lineStart && kind === TokenKind.Ident &&
-      text.slice(starts[i], ends[i]) === "imports" &&
-      kinds[i + 1] === TokenKind.Ident && kinds[i + 2] === TokenKind.Ident &&
-      text.slice(starts[i + 2], ends[i + 2]) === "from" &&
-      kinds[i + 3] === TokenKind.String
-    ) {
-      openers = openers.add(i);
-      skipThrough = i + 3;
-      lineStart = false;
-      continue;
-    }
-    headersAllowed = false;
-    lineStart = false;
-  }
-  return openers;
 }
 
 function skipWhitespace(text: string, start: number): number {
@@ -200,16 +162,9 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
   // Keywords at the start of a line, after `;`, or after `export`.
   const declaration = contextualWordsOf(["declaration"]);
   // Keywords wherever they appear as a name: the clause words. The positional
-  // words `where` and `using`, the modifiers, `imports`, and `from` have their
+  // words `where` and `using`, the modifiers, and `from` have their
   // own rules below.
   const clause = contextualWordsOf(["clause"]);
-  const serviceImports = serviceImportOpeners(
-    text,
-    lexed.kinds,
-    lexed.starts,
-    lexed.ends,
-    lexed.count,
-  );
   const methodModifiers = methodModifierOpeners(
     text,
     lexed.kinds,
@@ -256,7 +211,7 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       const afterTypeModifier =
         (previousWord === "sealed" || previousWord === "opaque") &&
         startsDeclarationAfter(beforePrevious);
-      if (serviceImports.has(i) || methodModifiers.has(i)) result = "keyword";
+      if (methodModifiers.has(i)) result = "keyword";
       else if (
         word === "using" && lexed.kinds[i + 1] === TokenKind.LParen &&
         lexed.kinds[i + 2] === TokenKind.Ident &&

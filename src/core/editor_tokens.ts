@@ -2,7 +2,6 @@ import type { EditorPath, EditorText } from "./editor.ts";
 import { SCOPE_CAPABILITY } from "./ir.ts";
 import type { Revision } from "./db.ts";
 import type { FileIndex } from "./declaration_index.ts";
-import type { Diagnostic } from "./diagnostics.ts";
 import {
   bodyTablesOf,
   declarationKind,
@@ -50,31 +49,6 @@ type SemanticClassification = {
   readonly type: (typeof SEMANTIC_TOKEN_TYPES)[number];
   readonly modifiers: readonly (typeof SEMANTIC_TOKEN_MODIFIERS)[number][];
 };
-
-/** Starts of service headers before the first ordinary import or declaration. */
-function serviceImportKeywordStarts(
-  index: FileIndex,
-  diagnostics: readonly Diagnostic[],
-): ReadonlySet<number> {
-  const ordinaryStarts = index.decls.map((entry) => entry.span.start).concat(
-    index.imports.filter((entry) => entry.role === "ordinary").map((entry) =>
-      entry.span.start
-    ),
-  );
-  const firstOrdinary = ordinaryStarts.reduce(
-    (first, start) => Math.min(first, start),
-    Infinity,
-  );
-  return setFrom(
-    index.imports.filter((entry) =>
-      entry.role === "service" && entry.span.start < firstOrdinary &&
-      !diagnostics.some((diagnostic) =>
-        diagnostic.code === "syntax/008" &&
-        diagnostic.span.start === entry.span.start
-      )
-    ).map((entry) => entry.span.start),
-  );
-}
 
 /** Starts of `readonly`/`idempotent` modifiers on service methods. */
 function methodModifierStarts(index: FileIndex): ReadonlySet<number> {
@@ -159,12 +133,6 @@ export function semanticClassifications(
     : undefined;
   const moduleInfo = matching?.moduleInfoAt(path);
   const fileIndex = moduleInfo?.index ?? parsed?.index;
-  const serviceImports = fileIndex === undefined
-    ? emptySet<number>()
-    : serviceImportKeywordStarts(
-      fileIndex,
-      moduleInfo?.parseDiagnostics ?? parsed?.parsed.diagnostics ?? [],
-    );
   const methodModifiers = fileIndex === undefined
     ? emptySet<number>()
     : methodModifierStarts(fileIndex);
@@ -201,8 +169,7 @@ export function semanticClassifications(
     if (kind === TokenKind.Number) return "number";
     if (
       kind === TokenKind.Ident &&
-      ((serviceImports.has(span.start) && word === "imports") ||
-        methodModifiers.has(span.start) ||
+      (methodModifiers.has(span.start) ||
         isFromKeyword(word, tokenKind(lexed.kinds[i + 1])))
     ) return "keyword";
     if (

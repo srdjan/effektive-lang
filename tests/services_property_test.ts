@@ -850,10 +850,16 @@ function moduleText(
   module: "a" | "b",
   exports: readonly Export[],
 ): string {
-  const lines = [
-    ...["S0", "S1", "S2"].map((name) => `imports ${name} from "./ports.eff"`),
-    `import { Int } from "./ports.eff"`,
-  ];
+  const lines = [`import { Int, S0, S1, S2 } from "./ports.eff"`];
+  const reached = (index: number): readonly string[] => {
+    const methods: number[] = [];
+    for (let at = index; at >= 0; at = exports[at].callee) {
+      methods.push(...exports[at].own);
+    }
+    return [...new Set(methods)].sort((x, y) => x - y).map((at) =>
+      `${METHODS[at][0]}.${METHODS[at][1]}`
+    );
+  };
   const runs = (index: number): boolean =>
     exports[index].own.length > 0 ||
     (exports[index].callee >= 0 && runs(exports[index].callee));
@@ -875,10 +881,11 @@ function moduleText(
       ...item.own.map((at) => `${METHODS[at][0]}.${METHODS[at][1]}()`),
       ...callText,
     ];
+    const clause = reached(index).join(" | ");
     lines.push(
-      `export const ${item.name} = (): Int ${arrow} ${
-        calls.length === 0 ? "0" : `{ ${calls.join("; ")}; 0 }`
-      }`,
+      `export const ${item.name} = (): Int ${
+        clause === "" ? "" : `with ${clause} `
+      }${arrow} ${calls.length === 0 ? "0" : `{ ${calls.join("; ")}; 0 }`}`,
     );
   }
   return `${lines.join("\n")}\n`;

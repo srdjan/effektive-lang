@@ -147,7 +147,7 @@ Deno.test("the grammar names the scope and every lexer keyword", () => {
     ...PRELUDE_NAMES,
     ...BUILTIN_TYPE_NAMES,
     // Contextual words that the grammar matches as a bare word. The modifiers,
-    // positional words, and import words (`from`, `imports`) need a lookahead,
+    // positional words, and the import word `from` need a lookahead,
     // so a bare token does not match.
     ...contextualWordsOf(["declaration", "clause"]),
   ];
@@ -213,20 +213,8 @@ Deno.test("the grammar highlights from only before a quoted module path", () => 
       hit === "from"
     );
   assertEquals(found('import { a } from "./a.eff"'), "from");
-  assertEquals(found('imports Users from "./users.eff"'), "from");
   assertEquals(found("const from = 1"), undefined);
   assertEquals(found("from"), undefined);
-});
-
-Deno.test("the grammar highlights imports only in a service header", () => {
-  const matchers = collectMatches(
-    readJson("syntaxes/effektive.tmLanguage.json"),
-  ).map((match) => new RegExp(match, "m"));
-  const found = (text: string): boolean =>
-    matchers.some((matcher) => matcher.exec(text)?.[0].includes("imports"));
-  assert(found('imports Users from "./users.eff"'));
-  assert(found('; imports Audit from "./audit.eff"'));
-  assert(!found("const imports = 1"));
 });
 
 Deno.test("the builtin-types rule matches every builtin type name exactly", () => {
@@ -958,7 +946,6 @@ Deno.test("tmLanguage highlights opaque and borrow modifiers contextually", () =
 
 Deno.test("tmLanguage highlights from only before a quoted module path", () => {
   assertEquals(grammarHits('import { a } from "./a.eff"', "from"), [13]);
-  assertEquals(grammarHits('imports Users from "./users.eff"', "from"), [14]);
   assertEquals(grammarHits("const from = 1", "from"), []);
   assertEquals(grammarHits("const x = record.from", "from"), []);
   assertEquals(grammarHits("from", "from"), []);

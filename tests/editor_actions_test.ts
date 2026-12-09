@@ -86,7 +86,7 @@ Deno.test("contract actions: the title names the kinds of the missing entries", 
     ),
     [[
       "Add missing with entries",
-      PRELUDE + "export const f = (): Int with Clock ~> Clock.now()\n",
+      PRELUDE + "export const f = (): Int with Clock.now ~> Clock.now()\n",
     ]],
   );
   const both = "type Int = int\nerror Stop = {}\nerror Other = {}\n" +
@@ -96,7 +96,7 @@ Deno.test("contract actions: the title names the kinds of the missing entries", 
     "Add missing fails and with entries",
     "type Int = int\nerror Stop = {}\nerror Other = {}\n" +
     "service Clock { now(): Int fails Stop }\n" +
-    "export const f = (): Int fails Other | Stop with Clock ~> Clock.now()\n",
+    "export const f = (): Int fails Other | Stop with Clock.now ~> Clock.now()\n",
   ]]);
   assertEquals(actionsAt(FAILS_ONLY, 0, 500), [[
     "Add missing fails entries",
@@ -199,14 +199,8 @@ Deno.test("fails clause: W0 the users example gets its inferred failures", () =>
   assertEquals(failsActionsAt(files, at, "users.eff"), [[
     "Write fails StoreUnavailable | UserMissing",
     users.replace(
-      "(id: UserId): User ~>",
-      "(id: UserId): User fails StoreUnavailable | UserMissing ~>",
-    ),
-  ], [
-    "Write with Users.find",
-    users.replace(
-      "(id: UserId): User ~>",
       "(id: UserId): User with Users.find ~>",
+      "(id: UserId): User fails StoreUnavailable | UserMissing with Users.find ~>",
     ),
   ]]);
   const loaded = Program("").update({
@@ -386,7 +380,7 @@ Deno.test("fails clause: W16 a written with never extends by replacement", () =>
     "export const g = (): Int with never ~> Clock.now()\n";
   assertEquals(actionsAt(text, PRELUDE.length), [[
     "Add missing with entries",
-    PRELUDE + "export const g = (): Int with Clock ~> Clock.now()\n",
+    PRELUDE + "export const g = (): Int with Clock.now ~> Clock.now()\n",
   ]]);
 });
 
@@ -430,7 +424,7 @@ Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace prece
   assertEquals(actions1.length, 1);
   assertEquals(
     applySourceEdits(noSpaceWith, actions1[0].edits),
-    `${header}export const read = (): Count with Clock ~> Clock.now()\n`,
+    `${header}export const read = (): Count with Clock.now ~> Clock.now()\n`,
   );
 
   // Missing `with` clause directly after `fails Failed=>`.
@@ -450,7 +444,7 @@ Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace prece
   assertEquals(actions2.length, 1);
   assertEquals(
     applySourceEdits(noSpaceAfterFails, actions2[0].edits),
-    `${header}export const read = (): Count fails Failed with Clock ~> Clock.now()\n`,
+    `${header}export const read = (): Count fails Failed with Clock.now ~> Clock.now()\n`,
   );
 
   // Missing both `fails` entry and `with` clause at the same offset (`fails Other=>`).
@@ -470,7 +464,7 @@ Deno.test("PRU5: contractActionsAt adds a leading space when no whitespace prece
   assertEquals(actions3.length, 1);
   assertEquals(
     applySourceEdits(noSpaceBoth, actions3[0].edits),
-    `${header}export const read = (): Count fails Other | Failed with Clock ~> Clock.now()\n`,
+    `${header}export const read = (): Count fails Other | Failed with Clock.now ~> Clock.now()\n`,
   );
 });
 
@@ -517,55 +511,17 @@ export service Pool {
 }
 `;
 
-const POOL_CORE = `imports Pool from "./ports.eff"
-import { Int } from "./ports.eff"
-export const f = (n: Int): Int fails never ~> Pool.query(n)
+const POOL_CORE = `import { Int, Pool } from "./ports.eff"
+export const f = (n: Int): Int ~> Pool.query(n)
 `;
-
-Deno.test("with clause: W22 an export in a module with service headers gets its inferred with clause", () => {
-  const files = {
-    "effektive.json": WRITTEN_CONTRACTS,
-    "ports.eff": POOL_PORTS,
-    "core.eff": POOL_CORE,
-  };
-  const written = `imports Pool from "./ports.eff"
-import { Int } from "./ports.eff"
-export const f = (n: Int): Int fails never with Pool ~> Pool.query(n)
-`;
-  assertEquals(failsActionsAt(files, 79, "core.eff"), [[
-    "Write with Pool",
-    written,
-  ]]);
-  const edited = Program("").update({ set: { ...files, "core.eff": written } });
-  assert(edited.ok);
-  assertEquals(edited.value.diagnostics, []);
-});
 
 const POOL_ACTION_FILES = {
   "effektive.json": "{}",
   "ports.eff": POOL_PORTS,
 };
 
-Deno.test("with clause: W23 an export with neither clause gets the fails action, then the with action", () => {
-  const text = POOL_CORE.replace(" fails never", "");
-  assertEquals(
-    failsActionsAt(
-      { ...POOL_ACTION_FILES, "core.eff": text },
-      text.indexOf("f ="),
-      "core.eff",
-    ),
-    [
-      ["Write fails never", text.replace("Int ~>", "Int fails never ~>")],
-      ["Write with Pool", text.replace("Int ~>", "Int with Pool ~>")],
-    ],
-  );
-});
-
-Deno.test("with clause: W24 an export with no requirements gets with never", () => {
-  const text = `imports Pool from "./ports.eff"
-import { Int } from "./ports.eff"
-export const f = (n: Int): Int fails never => n
-`;
+Deno.test("with clause: W23 an export with a written with clause gets the fails action before it", () => {
+  const text = POOL_CORE.replace("Int ~>", "Int with Pool.query ~>");
   assertEquals(
     failsActionsAt(
       { ...POOL_ACTION_FILES, "core.eff": text },
@@ -573,17 +529,35 @@ export const f = (n: Int): Int fails never => n
       "core.eff",
     ),
     [[
-      "Write with never",
-      text.replace("fails never =>", "fails never with never =>"),
+      "Write fails never",
+      text.replace("Int with", "Int fails never with"),
     ]],
   );
 });
 
-Deno.test("with clause: W25 a local function in a module with service headers gets no with action", () => {
-  const text = `imports Pool from "./ports.eff"
-import { Int } from "./ports.eff"
+Deno.test("with clause: W24 an export that omits with and calls a service gets the with entry from the contract action only", () => {
+  const files = { ...POOL_ACTION_FILES, "core.eff": POOL_CORE };
+  const offset = POOL_CORE.indexOf("f =");
+  assertEquals(failsActionsAt(files, offset, "core.eff"), []);
+  const loaded = Program("").update({ set: files });
+  assert(loaded.ok);
+  assertEquals(
+    contractActionsAt(loaded.value, "core.eff", offset, undefined, undefined)
+      .map((action) => [
+        action.title,
+        applySourceEdits(POOL_CORE, action.edits),
+      ]),
+    [[
+      "Add missing with entries",
+      POOL_CORE.replace("Int ~>", "Int with Pool.query ~>"),
+    ]],
+  );
+});
+
+Deno.test("with clause: W25 a local function gets no with action", () => {
+  const text = `import { Int, Pool } from "./ports.eff"
 const f = (n: Int): Int fails never ~> Pool.query(n)
-export const g = (n: Int): Int fails never with Pool ~> f(n)
+export const g = (n: Int): Int fails never with Pool.query ~> f(n)
 `;
   assertEquals(
     failsActionsAt(
@@ -595,7 +569,7 @@ export const g = (n: Int): Int fails never with Pool ~> f(n)
   );
 });
 
-Deno.test("with clause: W26 an export in a module without service headers gets no with action", () => {
+Deno.test("with clause: W26 an export gets no with action from the fails clause actions", () => {
   const text = `export type Int = int
 export const f = (n: Int): Int fails never => n
 `;

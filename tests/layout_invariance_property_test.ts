@@ -1,7 +1,7 @@
 // Laws of layout, trivia, local names, and declaration order. Each law runs on
 // a literal table of seeds and counts each outcome. L1 puts a newline at each
 // allowed token gap of generated record literals, constructor patterns, type
-// applications, `with` and `fails` clauses, and service imports. L2 inserts
+// applications, and `with` and `fails` clauses. L2 inserts
 // whitespace and comments into example and generated programs. L3 renames
 // locals. L4 permutes declarations. L5 draws `using` and `finally` binders.
 
@@ -86,13 +86,6 @@ function shapeOf(tree: SyntaxTree, node: NodeId): string {
   const kids = Array.from(childrenOf(tree, node), (kid) => shapeOf(tree, kid))
     .filter((text) => text !== "");
   return `${kindName(kind)}(${kids.join(" ")})`;
-}
-
-/** The kind names of the top-level nodes, without Newline tokens. */
-function topKindsOf(tree: SyntaxTree): readonly string[] {
-  return Array.from(childrenOf(tree, tree.root))
-    .filter((kid) => kindOf(tree, kid) !== SyntaxKind.Token)
-    .map((kid) => kindName(kindOf(tree, kid)));
 }
 
 // ---------------------------------------------------------------------- L1
@@ -225,65 +218,57 @@ const L1_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 4,
+    "freeChanged": 5,
     "topLevelErrors": 8,
-    "imports": 8,
   },
   2: {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 8,
+    "freeChanged": 7,
     "topLevelErrors": 8,
-    "imports": 8,
   },
   3: {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 2,
+    "freeChanged": 9,
     "topLevelErrors": 8,
-    "imports": 8,
   },
   4: {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 4,
+    "freeChanged": 5,
     "topLevelErrors": 8,
-    "imports": 8,
   },
   5: {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 3,
+    "freeChanged": 5,
     "topLevelErrors": 8,
-    "imports": 8,
   },
   6: {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 7,
+    "freeChanged": 6,
     "topLevelErrors": 8,
-    "imports": 8,
   },
   7: {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 2,
+    "freeChanged": 3,
     "topLevelErrors": 8,
-    "imports": 8,
   },
   8: {
     "record": 24,
     "ctor": 24,
     "clauses": 24,
-    "freeChanged": 4,
+    "freeChanged": 2,
     "topLevelErrors": 8,
-    "imports": 8,
   },
 };
 const L1_APPLICATION_COUNTS: Readonly<Record<number, number>> = {
@@ -343,14 +328,11 @@ function assertNewlinesKeepResult(
   return chosenSets.length;
 }
 
-const SERVICE_FILE = "type Int = int\nexport service Svc { ping(): Int }\n";
 const TOP_LEVEL: readonly (readonly [string, string])[] = [
   ["Effect", "Int, Boom"],
   ["Schema", "Int"],
   ["Stream", "Int, Boom, never"],
 ];
-const INCOMPLETE: readonly string[] = ["const x =", "export const x ="];
-const PREFIX: readonly string[] = ["type Text = string", "error Boom = {}"];
 
 for (const seed of SEEDS) {
   Deno.test(`BP2-15.L1 a newline at an allowed gap keeps the tree and the result: seed ${seed}`, () => {
@@ -361,7 +343,6 @@ for (const seed of SEEDS) {
       clauses: 0,
       freeChanged: 0,
       topLevelErrors: 0,
-      imports: 0,
     };
     for (let round = 0; round < 8; round++) {
       for (const make of TEMPLATES) {
@@ -401,39 +382,6 @@ for (const seed of SEEDS) {
         `seed ${seed}, round ${round}: ${word} with a newline before <: ${codes}`,
       );
       tally.topLevelErrors++;
-      // A service import after other declarations stays a declaration of its own.
-      const prefix = PREFIX.filter(() => pick(random, 2) === 0);
-      const module = [
-        "type Int = int",
-        ...prefix,
-        oneOf(random, INCOMPLETE),
-        'imports Svc from "./svc.eff"',
-        "export const y: Int = 1",
-        "",
-      ].join("\n");
-      const where = `seed ${seed}, round ${round}: ${JSON.stringify(module)}`;
-      assertEquals(
-        topKindsOf(parse("m.eff", module, undefined).tree),
-        [
-          "TypeDecl",
-          ...prefix.map((line) =>
-            line.startsWith("type") ? "TypeDecl" : "ErrorDecl"
-          ),
-          "ConstDecl",
-          "ImportDecl",
-          "ConstDecl",
-        ],
-        where,
-      );
-      assertEquals(
-        linesOf(revisionOf({ "svc.eff": SERVICE_FILE, "m.eff": module })),
-        [
-          "syntax/008 expected an expression, found end of line",
-          "syntax/008 a service import must precede ordinary imports and declarations",
-        ],
-        where,
-      );
-      tally.imports++;
     }
     assertEquals(tally, L1_COUNTS[seed], `seed ${seed}`);
   });
@@ -515,8 +463,8 @@ const L2_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
   1: {
     "cases": 25,
     "corrupted": 17,
-    "withDiagnostics": 10,
-    "shifted": 8,
+    "withDiagnostics": 9,
+    "shifted": 7,
     "comments": 14,
     "hashes": 118,
   },
@@ -547,7 +495,7 @@ const L2_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
   5: {
     "cases": 25,
     "corrupted": 14,
-    "withDiagnostics": 8,
+    "withDiagnostics": 7,
     "shifted": 9,
     "comments": 11,
     "hashes": 126,
@@ -572,7 +520,7 @@ const L2_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 25,
     "corrupted": 12,
     "withDiagnostics": 9,
-    "shifted": 8,
+    "shifted": 7,
     "comments": 14,
     "hashes": 121,
   },
@@ -677,14 +625,14 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 20,
     "renamed": 20,
     "corrupted": 10,
-    "withDiagnostics": 7,
+    "withDiagnostics": 8,
     "interfaces": 140,
   },
   4: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 8,
-    "withDiagnostics": 5,
+    "withDiagnostics": 6,
     "interfaces": 140,
   },
   5: {
@@ -698,21 +646,21 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 20,
     "renamed": 20,
     "corrupted": 12,
-    "withDiagnostics": 6,
+    "withDiagnostics": 7,
     "interfaces": 140,
   },
   7: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 10,
-    "withDiagnostics": 7,
+    "withDiagnostics": 6,
     "interfaces": 140,
   },
   8: {
     "cases": 20,
     "renamed": 20,
-    "corrupted": 11,
-    "withDiagnostics": 8,
+    "corrupted": 9,
+    "withDiagnostics": 6,
     "interfaces": 140,
   },
 };

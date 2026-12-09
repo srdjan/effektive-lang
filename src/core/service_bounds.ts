@@ -1,8 +1,6 @@
-// The service-bound and architectural-rule policies. A module with service
-// headers bounds the external service methods that its functions and constants
-// may require (`requirement-contract/002`). Architectural rules in
-// `effektive.json` additionally constrain exported purity, allowed/forbidden
-// services, and `Scope` escape across matching modules (`requirement-contract/004`).
+// The architectural-rule policy. Architectural rules in `effektive.json`
+// constrain exported purity, allowed/forbidden services, and `Scope` escape
+// across matching modules (`requirement-contract/004`).
 
 import {
   type Diagnostic,
@@ -10,7 +8,7 @@ import {
   makeDiagnosticWithRelated,
   type RelatedSpan,
 } from "./diagnostics.ts";
-import { clauseText, effectName, requirementNames } from "./contract_names.ts";
+import { clauseText, effectName } from "./contract_names.ts";
 import { contractOrigins } from "./contract_origins.ts";
 import {
   isTypeId,
@@ -23,7 +21,6 @@ import {
   type ErrorId,
   type LocalId,
   SCOPE_CAPABILITY,
-  type ServiceId,
 } from "./ir.ts";
 import type { SolvedLookup } from "./signatures.ts";
 import type { ModuleInfo } from "./project.ts";
@@ -75,11 +72,6 @@ type PolicyBaseInput = {
   readonly table: TypeReader;
   readonly functions: Iterable<BoundedFunction>;
   readonly constants: Iterable<BoundedConstant>;
-};
-
-type ServiceBoundInput = PolicyBaseInput & {
-  /** The services that the module declares. */
-  readonly declaredServices: readonly { readonly id: ServiceId }[];
 };
 
 type ArchitectureRuleInput = PolicyBaseInput & {
@@ -135,89 +127,6 @@ function requirementRelatedSpans(
         : `requires \`${shortName(capability)}\` here`,
     }))
   );
-}
-
-/** The services that the module may require, or undefined when it has no service header. */
-function allowedServiceIds(
-  input: ServiceBoundInput,
-): Set<ServiceId> | undefined {
-  const headers = input.info.index.imports.filter((entry) =>
-    entry.role === "service"
-  );
-  if (headers.length === 0) return undefined;
-  let allowed = setFrom<ServiceId>(
-    input.declaredServices.map((service) => service.id),
-  );
-  for (const header of headers) {
-    for (const name of header.names) {
-      const target = input.resolution.namespace.get(name.name)?.target;
-      if (target?.kind === "service") allowed = allowed.add(target.id);
-    }
-  }
-  return allowed;
-}
-
-/** One `requirement-contract/002` diagnostic for each function and constant that exceeds the bound. */
-export function serviceBoundDiagnostics(
-  input: ServiceBoundInput,
-): Diagnostic[] {
-  const info = input.info;
-  const resolution = input.resolution;
-  const table = input.table;
-  const bound = allowedServiceIds(input);
-  if (bound === undefined) return [];
-  const allowed: ReadonlySet<ServiceId> = bound;
-  const diagnostics: Diagnostic[] = [];
-  function undeclared(
-    initial: Iterable<CapabilityId>,
-    produced: TypeRef,
-    body: BodyTable,
-    parameters: readonly (LocalId | undefined)[],
-  ): CapabilityId[] {
-    const all = effectiveRequirements(
-      table,
-      info,
-      resolution,
-      initial,
-      produced,
-      body,
-      parameters,
-    );
-    return all.filter((capability) => {
-      const service = serviceOfCapability(capability);
-      return service !== undefined && !allowed.has(service);
-    });
-  }
-  for (const fn of input.functions) {
-    const extra = undeclared(
-      fn.requirements,
-      fn.result,
-      fn.table,
-      fn.signature.parameters.map((parameter) => parameter.id),
-    );
-    if (extra.length === 0) continue;
-    const related = requirementRelatedSpans(info, fn, extra);
-    diagnostics[diagnostics.length] = makeDiagnosticWithRelated(
-      "requirement-contract/002",
-      `\`${fn.signature.name}\` requires undeclared service methods ${
-        extra.map(shortName).join(", ")
-      }`,
-      fn.signature.nameSpan,
-      related,
-    );
-  }
-  for (const constant of input.constants) {
-    const extra = undeclared([], constant.type, constant.table, []);
-    if (extra.length === 0) continue;
-    diagnostics[diagnostics.length] = makeDiagnostic(
-      "requirement-contract/002",
-      `\`${constant.signature.name}\` produces a value with undeclared service methods ${
-        extra.map(shortName).join(", ")
-      }`,
-      constant.signature.nameSpan,
-    );
-  }
-  return diagnostics;
 }
 
 function containsEffectOrFailure(
@@ -397,10 +306,6 @@ export function architectureRuleDiagnostics(
     }
     if (requiresWrittenContracts) {
       const written = fn.signature.written;
-      const requirementClause = requirementNames(
-        input.resolution,
-        fn.requirements,
-      );
       const missing = [
         {
           clause: "fails" as const,
@@ -408,13 +313,6 @@ export function architectureRuleDiagnostics(
           names: fn.failures.map((id) =>
             effectName(input.resolution, id) ?? shortName(id)
           ),
-        },
-        {
-          clause: "with" as const,
-          written: written.uses,
-          names: requirementClause.every((name) => name !== undefined)
-            ? requirementClause
-            : fn.requirements.map(shortName),
         },
       ].filter((part) => !part.written);
       for (const part of missing) {

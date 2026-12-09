@@ -245,12 +245,12 @@ const f = (): Int fails Stop with S.read | S.write | S.tick ~> {
       "svc.eff":
         "export type Id = string\nexport service Remote { readonly load(userId: Id): Id }\n",
       "main.eff":
-        'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id ~> Remote.load(id)\n',
+        'import { Id, Remote } from "./svc.eff"\nexport const f = (id: Id): Id with Remote.load ~> Remote.load(id)\n',
     },
   });
   assert(cross.ok);
   const crossSource =
-    'imports Remote from "./svc.eff"\nimport { Id } from "./svc.eff"\nexport const f = (id: Id): Id ~> Remote.load(id)\n';
+    'import { Id, Remote } from "./svc.eff"\nexport const f = (id: Id): Id with Remote.load ~> Remote.load(id)\n';
   assertEquals(
     signatureHelpAt(
       cross.value,

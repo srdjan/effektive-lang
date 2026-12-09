@@ -67,7 +67,7 @@
       {
         "kind": "write",
         "path": "/proj/users.ts.map",
-        "sha256": "93940bb9bbaf834f38a96a28367ffa5e02ae53d259b95394fbe21d2b6f4c0baf"
+        "sha256": "75a7995f23ba910be78622f2a43173d1c329bd41dc5cd290cab8640c00a943cf"
       },
       {
         "kind": "write",
@@ -1310,27 +1310,6 @@
       }
     ]
   },
-  "errors-requirement-contract-service-import-bound": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "m.eff:5:14: error requirement-contract/002: `bad` requires undeclared service methods Users.find\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "m.eff:5:31: note: requires `Users.find` here\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "2 modules, 1 diagnostic\n"
-      }
-    ]
-  },
   "errors-sealed-authority": {
     "args": [
       "check",
@@ -1799,6 +1778,27 @@
       {
         "kind": "stderr",
         "text": "1 module, 10 diagnostics\n"
+      }
+    ]
+  },
+  "errors-syntax-service-header": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "syntax-service-header.eff:2:1: error syntax/021: write `import { S } from \"p\"` and list the methods in the `with` clause of each export\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "syntax-service-header.eff:2:20: error module/002: cannot load services.eff: the file does not exist\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 2 diagnostics\n"
       }
     ]
   },

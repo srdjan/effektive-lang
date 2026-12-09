@@ -114,7 +114,14 @@ Deno.test("Users.find in users.eff resolves to the capability", () => {
   );
   assertEquals(
     targetsOf(examples, "users", SyntaxKind.Name, "Users"),
-    ["service:users-service#Users"],
+    [
+      "service:users-service#Users",
+      "service:users-service#Users",
+      "service:users-service#Users",
+      "service:users-service#Users",
+      "service:users-service#Users",
+      "service:users-service#Users",
+    ],
   );
 });
 

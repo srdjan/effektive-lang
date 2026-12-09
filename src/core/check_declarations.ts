@@ -149,9 +149,6 @@ function createModuleChecker(
   let methodTypes = emptyMap<CapabilityId, TypeRef>();
   let values = emptyMap<ValueId, ValueSignature>();
   let exports: DeclarationId[] = [];
-  const infersExportedRequirements = info.index.imports.some((
-    entry,
-  ) => entry.role === "service");
   function declarationIdOf<P extends DeclarationPrefix>(
     prefix: P,
     name: string,
@@ -1025,7 +1022,7 @@ function createModuleChecker(
     let requirements: CapabilityId[] = [];
     let annotation: FunctionSignature["annotation"] = "none";
     // A binding type is a type, so it closes every part. An exported function
-    // closes its omitted `with` set unless a service header enables inference.
+    // closes its omitted `with` set.
     // It leaves an omitted `fails` clause open, as a local function does.
     let closedParts: WrittenParts = {
       result: false,
@@ -1049,7 +1046,7 @@ function createModuleChecker(
         ...closedParts,
         fails: failsNode !== undefined || bound,
         uses: usesNode !== undefined || bound ||
-          (entry.exported && !infersExportedRequirements),
+          entry.exported,
       };
       if (closedParts.fails) {
         if (failsNode !== undefined) {

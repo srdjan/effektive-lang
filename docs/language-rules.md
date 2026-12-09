@@ -611,6 +611,7 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `syntax/018` | [Explicit record fields](#explicit-record-fields) | Write a field name and its value, as in `id: id`. |
 | `syntax/019` | [Explicit record fields](#explicit-record-fields) | Bind the record once and read each selected field in order. |
 | `syntax/020` | [Concise source forms](#concise-source-forms) | Write an exhaustive `match` for the fallback. |
+| `syntax/021` | [Projects and names](#projects-and-names) | Write `import { S } from "p"`, and list the service methods in the `with` clause of each export. |
 | `type-mismatch/001` | [Declarations and types](#declarations-and-types) | Write the number of type arguments that the type takes, or none. |
 | `type-mismatch/002` | [Declarations and types](#declarations-and-types) | Remove `void` from the record field, array element, or tuple element. |
 | `type-mismatch/003` | [Declarations and types](#declarations-and-types) | Change the value, or the expected type, so that the value fits. |
@@ -630,7 +631,6 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `failure-contract/003` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Keep one handler for the error in the catch clause. |
 | `failure-contract/004` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Remove the member that is not an error from the alias in the `fails` clause. |
 | `requirement-contract/001` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Add the listed service methods to the `with` clause, or remove their use. |
-| `requirement-contract/002` | [Projects and names](#projects-and-names) | Add a service header for the service, or provide the service in the module. |
 | `requirement-contract/003` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Mark the method `readonly` or `idempotent` only if its adapter keeps that guarantee. Else move the call out of `retry` or out of the `readonly`/`idempotent` `layer` method. |
 | `requirement-contract/004` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Change the export so that it follows the `architecture` rule, or change the rule. |
 | `execution-mode/001` | [Expressions, modes, and contracts](#expressions-modes-and-contracts) | Make the callback pure, with no failures and no requirements. |

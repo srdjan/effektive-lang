@@ -18,12 +18,11 @@ export service Allowed {
 }
 `,
       "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 export const forward = (
   input: { job: Effect<Int, never, Users.read>, other: Effect<Int, never, Users.read> },
   jobs: Effect<Int, never, Users.read>[]
-): void ~> {
+): void with Allowed.record | Allowed.nested | Allowed.tuple | Allowed.list ~> {
   const alias = input
   const copied = { ...alias }
   const job = copied.job

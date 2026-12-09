@@ -1,5 +1,4 @@
 // The visible names of failures and requirements, as a contract clause writes them.
-import { emptyMap, emptySet, setFrom } from "./runtime.ts";
 import { capabilityOfService, SCOPE_NAME } from "./ids.ts";
 import { SCOPE_CAPABILITY } from "./ir.ts";
 import { EFFECT_ERROR_IDS, type ModuleResolution } from "./resolve.ts";
@@ -38,46 +37,6 @@ export function effectName(
     }
   }
   return undefined;
-}
-/**
- * Names for missing requirements. A service name replaces its methods when
- * every method is missing. It takes the place of the first of those methods.
- */
-export function requirementNames(
-  resolution: ModuleResolution | undefined,
-  ids: readonly string[],
-): (string | undefined)[] {
-  const missing = setFrom(ids);
-  let whole = emptyMap<string, string>();
-  let covered = emptySet<string>();
-  for (const entry of resolution?.namespace ?? []) {
-    const name = entry[0];
-    const binding = entry[1];
-    if (binding.target.kind !== "service") {
-      continue;
-    }
-    const prefix = capabilityOfService(binding.target.id, "");
-    const methods = (binding.service?.entry.methodList ?? []).map((m) =>
-      prefix + m.name
-    );
-    if (
-      methods.length === 0 || !methods.every((m) => missing.has(m)) ||
-      methods.some((m) => covered.has(m))
-    ) {
-      continue;
-    }
-    whole = whole.set(ids.find((id) => methods.includes(id)) ?? "", name);
-    for (const m of methods) {
-      covered = covered.add(m);
-    }
-  }
-  return ids.flatMap((id) => {
-    const service = whole.get(id);
-    if (service !== undefined) {
-      return [service];
-    }
-    return covered.has(id) ? [] : [effectName(resolution, id)];
-  });
 }
 /** One contract clause as source writes it: `fails never`, or `with A | B`. */
 export function clauseText(

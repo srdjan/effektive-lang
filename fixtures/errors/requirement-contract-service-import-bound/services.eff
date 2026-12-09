@@ -1,3 +1,0 @@
-export type Int = int
-export service Allowed { read(): Int }
-export service Users { find(): Int }

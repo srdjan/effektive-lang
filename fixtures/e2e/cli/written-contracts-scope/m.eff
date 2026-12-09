@@ -1,5 +1,4 @@
-imports Audit from "./ports.eff"
-import { Int } from "./ports.eff"
+import { Audit, Int } from "./ports.eff"
 
 export const runWithScope = (
   job: Effect<void, never, Scope>,

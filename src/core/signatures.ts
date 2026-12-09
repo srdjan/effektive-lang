@@ -9,7 +9,7 @@
 //   sets. A set whose clause is not written (`written.fails` or `written.uses`
 //   is false) is open: the body checker infers it, and the signature holds an
 //   empty set for it. An exported function leaves a `fails` clause open when it
-//   writes none. Its omitted `with` set opens only in a module with service headers.
+//   writes none. An exported function closes an omitted `with` set.
 // - The execution mode and the open sets of a function come from a `Solved`
 //   lookup that the body checker supplies. `signatureType` takes the lookup
 //   and returns a Result error when an entry is missing.

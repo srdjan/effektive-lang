@@ -98,6 +98,9 @@ export const DIAGNOSTIC_CODES = {
   "syntax/018": { description: "A record field has no explicit value." },
   "syntax/019": { description: "A local binding destructures a record." },
   "syntax/020": { description: "An absence fallback uses `??`." },
+  "syntax/021": {
+    description: "An import uses the retired header form `imports S from`.",
+  },
   "type-mismatch/001": {
     description:
       "A type has the wrong number of type arguments, or a name that takes no type arguments has some.",
@@ -171,11 +174,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "requirement-contract/001": {
     description:
-      "The body of a function with a closed `with` set needs service methods that the set does not list. A written clause and a binding type close the set. An export without a service header also closes an omitted set.",
-  },
-  "requirement-contract/002": {
-    description:
-      "A module with service headers produces or executes a requirement for a service that no service header declares.",
+      "The body of a function with a closed `with` set needs service methods that the set does not list. A written clause, a binding type, and an export with no `with` clause close the set.",
   },
   "requirement-contract/003": {
     description:

@@ -51,11 +51,8 @@ export service Repo {
 }
 `,
     "m.eff": `
-imports Pool from "./ports.eff"
-imports Reader from "./ports.eff"
-imports Repo from "./ports.eff"
-import { Int } from "./ports.eff"
-export const saveWithPool = (n: Int): Int ~> Pool.query(n)
+import { Int, Pool, Reader, Repo } from "./ports.eff"
+export const saveWithPool = (n: Int): Int with Pool.query ~> Pool.query(n)
 export const RepoLive: Layer<Repo, never, Pool | Reader> =
   layer(Repo, {
     save: (n) ~> saveWithPool(n),
@@ -186,10 +183,8 @@ export service Pool { idempotent query(n: Int): Int }
 export service Repo { idempotent save(n: Int): Int }
 `,
     "m.eff": `
-imports Pool from "./ports.eff"
-imports Repo from "./ports.eff"
-import { Int } from "./ports.eff"
-export const saveFn = (n: Int): Int ~> Pool.query(n)
+import { Int, Pool, Repo } from "./ports.eff"
+export const saveFn = (n: Int): Int with Pool.query ~> Pool.query(n)
 export const RepoByRef: Layer<Repo, never, Pool> =
   layer(Repo, { save: saveFn })
 `,
@@ -463,19 +458,17 @@ export const disallowedCall = (): void with AuditPort ~> AuditPort.ping()
     "domain.eff": `
 import { Int, E, AllowedPort } from "./ports.eff"
 export const failPure = (): Int ~> fail(E({ msg: "bad" }))
-export const usePure = (): Int ~> AllowedPort.get()
+export const usePure = (): Int with AllowedPort.get ~> AllowedPort.get()
 export const badConst: Layer<AllowedPort> = layer(AllowedPort, { get: () => 1 })
 `,
     "domain2.eff": `
-imports AllowedPort from "./ports.eff"
+import { AllowedPort } from "./ports.eff"
 export const leakLayer = (): Layer<AllowedPort> =>
   layer(AllowedPort, { get: () ~> AllowedPort.get() })
 `,
     "usecase.eff": `
-imports DbPool from "./ports.eff"
-imports AuditPort from "./ports.eff"
-import { Int } from "./ports.eff"
-export const runUseCase = (): Int ~> {
+import { AuditPort, DbPool, Int } from "./ports.eff"
+export const runUseCase = (): Int with AuditPort.ping | DbPool.acquire | Scope ~> {
   forkScoped(AuditPort.ping())
   DbPool.acquire()
 }
@@ -588,8 +581,7 @@ export service B {
 }
 `,
     "domain.eff": `
-imports A from "./ports.eff"
-imports B from "./ports.eff"
+import { A, B } from "./ports.eff"
 export const leaked: Layer<B, never, A> =
   layer(B, { put: (x) ~> A.get() + x })
 `,
@@ -646,9 +638,8 @@ export type Int = int
 export service S { readonly ping(): Int }
 `,
     "other/use.eff": `
-imports S from "../sub/ports.eff"
-import { Int } from "../sub/ports.eff"
-export const ok = (): Int ~> S.ping()
+import { Int, S } from "../sub/ports.eff"
+export const ok = (): Int with S.ping ~> S.ping()
 `,
   });
   assertEquals(subCheck.diagnostics, []);
@@ -1166,23 +1157,15 @@ export const f = (n: Int): Int fails Bad ~> if (n < 0) { fail(Bad({ reason: "n" 
   }]);
 });
 
-Deno.test("writtenContracts requires a written with clause in a module with service headers", () => {
+Deno.test("writtenContracts accepts an export that writes its fails and with clauses", () => {
   const revision = check({
     "effektive.json": WRITTEN_CONTRACTS,
     "ports.eff": POOL_PORTS,
-    "core.eff": `imports Pool from "./ports.eff"
-import { Int } from "./ports.eff"
-export const f = (n: Int): Int fails never ~> Pool.query(n)
+    "core.eff": `import { Int, Pool } from "./ports.eff"
+export const f = (n: Int): Int fails never with Pool.query ~> Pool.query(n)
 `,
   });
-  assertEquals(revision.diagnostics, [{
-    code: "requirement-contract/004",
-    category: "requirement-contract",
-    severity: "error",
-    message:
-      "`f` has no `with` clause, which the `architecture` rule for `core` requires: write `with Pool`",
-    span: { source: "core.eff", start: 79, end: 80 },
-  }]);
+  assertEquals(revision.diagnostics, []);
 });
 
 Deno.test("writtenContracts leaves a module that no rule matches alone", () => {

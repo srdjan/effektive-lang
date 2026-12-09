@@ -197,12 +197,12 @@ Deno.test("parse and each syntax query never throw, and hasProblem follows the s
   }
   assertEquals(problems.slice(0, 5), []);
   assertEquals(counts, {
-    clean: 297,
-    broken: 663,
-    diagnosticOnly: 305,
-    missing: 304,
-    error: 184,
-    nodes: 144004,
+    clean: 295,
+    broken: 665,
+    diagnosticOnly: 301,
+    missing: 310,
+    error: 186,
+    nodes: 145474,
   });
 });
 
@@ -294,7 +294,7 @@ Deno.test("a corrupted declaration leaves the later declarations unchanged", () 
     checked: 160,
     tooFew: 0,
     nestingReported: 24,
-    laterNodes: 535,
+    laterNodes: 530,
   });
 });
 
@@ -359,7 +359,7 @@ Deno.test("a declaration error after a nesting-limit error is still reported", (
     tooFew: 16,
     nesting: 144,
     later: 144,
-    laterNodes: 250,
+    laterNodes: 247,
   });
 });
 

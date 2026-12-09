@@ -343,7 +343,7 @@ Deno.test("cli check --fix writes the missing contract and a second check accept
       assertEquals(fix.exit, 0);
       assert(
         Deno.readTextFileSync(`${project.root}/a.eff`).split("\n").includes(
-          "export const load = (id: Id): Id with Store ~> Store.find(id)",
+          "export const load = (id: Id): Id with Store.find ~> Store.find(id)",
         ),
       );
       const again = await project.cli(["check", "."]);
@@ -470,7 +470,7 @@ Deno.test("cli check --fix repairs a missing written clause even when an archite
       assertEquals(fix.exit, 1);
       assert(
         Deno.readTextFileSync(`${project.root}/m.eff`).split("\n").includes(
-          "export const f = (): Int with S ~> S.op()",
+          "export const f = (): Int with S.op ~> S.op()",
         ),
         Deno.readTextFileSync(`${project.root}/m.eff`),
       );
@@ -492,7 +492,7 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
       assertEquals(
         step.stdout,
         "deep.eff:3:13: error declaration/012: the type `DeepTag` is nested deeper than 128 levels, counting the levels inside its aliases\n" +
-          "ok.eff:19:3: error type-mismatch/003: the function body has type provider provides Repo.save, but provider provides Repo.save is expected\n",
+          "ok.eff:17:3: error type-mismatch/003: the function body has type provider provides Repo.save, but provider provides Repo.save is expected\n",
       );
     },
   );
@@ -529,7 +529,7 @@ Deno.test("cli check --fix and build --tsc support reserved Scope in with and Ef
       assertEquals(fix.exit, 0, fix.stdout + fix.stderr);
       assert(
         Deno.readTextFileSync(`${project.root}/m.eff`).includes(
-          "export const missingScope = (): void fails never with Scope | Audit ~> {",
+          "export const missingScope = (): void fails never with Scope | Audit.log ~> {",
         ),
         Deno.readTextFileSync(`${project.root}/m.eff`),
       );
@@ -556,10 +556,9 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
       );
       await project.edit(
         "m.eff",
-        'imports A from "./ports.eff"\n' +
-          'import { Int } from "./ports.eff"\n' +
-          "export const jobA = (n: Int): void ~> { forkScoped(A.writeA(n)) }\n" +
-          "export const jobB = (n: Int): void ~> { forkScoped(A.writeA(n)) }\n",
+        'import { A, Int } from "./ports.eff"\n' +
+          "export const jobA = (n: Int): void with A.writeA | Scope ~> { forkScoped(A.writeA(n)) }\n" +
+          "export const jobB = (n: Int): void with A.writeA | Scope ~> { forkScoped(A.writeA(n)) }\n",
       );
       const shared = await project.cli(["check", ".", "--matrix"]);
       assertEquals(shared.exit, 0, shared.stdout + shared.stderr);
@@ -598,7 +597,7 @@ Deno.test("cli check --fix writes the right arrow and a second run changes nothi
           "}\n" +
           "export const lookup = (id: Id): Id fails Missing with Store.find ~> Store.find(id)\n" +
           "export const label = (id: Id): Id => id\n" +
-          "export const load = (id: Id): Id with Store ~> Store.find(id)\n",
+          "export const load = (id: Id): Id with Store.find ~> Store.find(id)\n",
       );
       const again = await project.cli(["check", "."]);
       assertEquals(again.exit, 0);

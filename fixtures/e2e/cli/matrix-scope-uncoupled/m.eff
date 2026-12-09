@@ -1,11 +1,9 @@
-imports A from "./ports.eff"
-imports B from "./ports.eff"
-import { Int } from "./ports.eff"
+import { A, B, Int } from "./ports.eff"
 
-export const jobA = (n: Int): void ~> {
+export const jobA = (n: Int): void with A.writeA | Scope ~> {
   forkScoped(A.writeA(n))
 }
 
-export const jobB = (n: Int): void ~> {
+export const jobB = (n: Int): void with B.writeB | Scope ~> {
   forkScoped(B.writeB(n))
 }

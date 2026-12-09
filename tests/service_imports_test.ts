@@ -20,6 +20,13 @@ import { assertValidProject } from "./helpers.ts";
 
 const CONFIG = { "effektive.json": "{}" };
 
+// Forbids Users in `main`, so a produced or transferred Users requirement fails.
+const FORBID_USERS = {
+  "effektive.json": JSON.stringify({
+    architecture: [{ from: "main", forbidServices: ["services#Users"] }],
+  }),
+};
+
 type Files = Readonly<Record<string, string>>;
 
 function checked(files: Files, entries: readonly string[] = ["main.eff"]) {
@@ -58,16 +65,15 @@ function functionRequirements(
   return value.type.effects.requirements;
 }
 
-Deno.test("a service header enables exported requirement inference", () => {
+Deno.test("an export lists the service methods it uses in its with clause", () => {
   const project = checked({
     "users-service.eff": `
 export type User = { name: string }
 export service Users { find(): User }
 `,
     "main.eff": `
-imports Users from "./users-service.eff"
-import { User } from "./users-service.eff"
-export const find = (): User ~> Users.find()
+import { User, Users } from "./users-service.eff"
+export const find = (): User with Users.find ~> Users.find()
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -86,83 +92,30 @@ export const find = (): User ~> Users.find()
   assertEquals(
     lowered.value.imports[0].bindings.map((binding) => binding.name),
     [
-      "Users",
       "User",
+      "Users",
     ],
   );
 });
 
-Deno.test("service headers reject invalid targets, positions, and interface files", () => {
-  const services = `
-export type User = { name: string }
-export const value: User = User({ name: "x" })
-export service Users { find(): User }
-`;
+Deno.test("the removed service header gives syntax/021 and its name still resolves", () => {
   assertEquals(
     codes({
-      "services.eff": services,
-      "main.eff": `imports Missing from "./services.eff"\n`,
-    }),
-    ["unknown-name/002"],
-  );
-  assertEquals(
-    codes({
-      "services.eff": services,
-      "main.eff": `imports value from "./services.eff"\n`,
-    }),
-    ["unknown-name/004"],
-  );
-  assert(
-    codes({
-      "services.eff": services,
-      "main.eff": `imports Users other "./services.eff"\n`,
-    }).includes("syntax/008"),
-  );
-  assertEquals(
-    codes({
-      "main.eff": `imports Users from "./missing.eff"\n`,
-    }),
-    ["module/002"],
-  );
-  assertEquals(
-    codes({
-      "services.eff": services,
+      "services.eff": `
+export type Int = int
+export service Users { find(): Int }
+`,
       "main.eff": `
-import { User } from "./services.eff"
 imports Users from "./services.eff"
-export const user: User = User({ name: "x" })
+import { Int } from "./services.eff"
+export const find = (): Int with Users.find ~> Users.find()
 `,
     }),
-    ["syntax/008"],
-  );
-  assertEquals(
-    codes({
-      "services.eff": services,
-      "main.eff": `
-imports Users from "./services.eff" trailing
-type Int = int
-export const ok = (): Int => 1
-`,
-    }),
-    ["syntax/008"],
-  );
-
-  const config = JSON.stringify({
-    host: { h: { interface: "./h.effi", module: "./h.ts" } },
-  });
-  assertEquals(
-    codes({
-      "effektive.json": config,
-      "services.eff": services,
-      "h.effi":
-        `imports Users from "./services.eff"\nexport provider Live provides Users\n`,
-      "main.eff": `import { Live } from "host:h"\n`,
-    }),
-    ["syntax/008"],
+    ["syntax/021"],
   );
 });
 
-Deno.test("service headers accept host paths and repeated declarations", () => {
+Deno.test("an export lists host service methods in its with clause", () => {
   const config = JSON.stringify({
     host: { h: { interface: "./h.effi", module: "./h.ts" } },
   });
@@ -174,12 +127,10 @@ export service Users { find(): Int }
 export service Audit { write(): void }
 `,
     "main.eff": `
-// Headers can follow comments and blank lines.
+// Imports can follow comments and blank lines.
 
-imports Users from "host:h"
-imports Audit from "host:h"
-import { Int } from "host:h"
-export const find = (): Int ~> { Audit.write(); Users.find() }
+import { Audit, Int, Users } from "host:h"
+export const find = (): Int with Audit.write | Users.find ~> { Audit.write(); Users.find() }
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -189,18 +140,7 @@ export const find = (): Int ~> { Audit.write(); Users.find() }
   ]);
 });
 
-Deno.test("service headers use existing duplicate bindings and keep imports contextual", () => {
-  assertEquals(
-    codes({
-      "service.eff":
-        `export type Int = int\nexport service Users { find(): Int }\n`,
-      "main.eff": `
-imports Users from "./service.eff"
-imports Users from "./service.eff"
-`,
-    }),
-    ["declaration/001"],
-  );
+Deno.test("imports stays an ordinary identifier", () => {
   const project = checked({
     "main.eff": `
 type Int = int
@@ -222,7 +162,7 @@ export const value = (): Int => imports()
   assertEquals(imported.diagnostics, []);
 });
 
-Deno.test("inference settles local, recursive, transitive, and imported calls", () => {
+Deno.test("inference settles local and recursive calls, and an export lists its requirements", () => {
   const service = `
 export type Int = int
 export service Users { find(): Int }
@@ -230,13 +170,12 @@ export service Users { find(): Int }
   const local = checked({
     "service.eff": service,
     "main.eff": `
-imports Users from "./service.eff"
-import { Int } from "./service.eff"
+import { Int, Users } from "./service.eff"
 const leaf = (): Int ~> Users.find()
 const middle = (): Int ~> leaf()
-export const run = (): Int ~> middle()
-export const even = (n: Int): Int ~> if (n > 0) { odd(n - 1) } else { Users.find() }
-export const odd = (n: Int): Int ~> if (n > 0) { even(n - 1) } else { 0 }
+export const run = (): Int with Users.find ~> middle()
+export const even = (n: Int): Int with Users.find ~> if (n > 0) { odd(n - 1) } else { Users.find() }
+export const odd = (n: Int): Int with Users.find ~> if (n > 0) { even(n - 1) } else { 0 }
 `,
   });
   assertEquals(local.diagnostics, []);
@@ -249,15 +188,13 @@ export const odd = (n: Int): Int ~> if (n > 0) { even(n - 1) } else { 0 }
   const imported = checked({
     "service.eff": service,
     "lib.eff": `
-imports Users from "./service.eff"
-import { Int } from "./service.eff"
-export const load = (): Int ~> Users.find()
+import { Int, Users } from "./service.eff"
+export const load = (): Int with Users.find ~> Users.find()
 `,
     "main.eff": `
-imports Users from "./service.eff"
-import { Int } from "./service.eff"
+import { Int, Users } from "./service.eff"
 import { load } from "./lib.eff"
-export const run = (): Int ~> load()
+export const run = (): Int with Users.find ~> load()
 `,
   });
   assertEquals(imported.diagnostics, []);
@@ -266,7 +203,7 @@ export const run = (): Int ~> load()
   ]);
 });
 
-Deno.test("the closed service set rejects undeclared direct and imported requirements", () => {
+Deno.test("a with clause rejects undeclared direct and imported requirements", () => {
   const files = {
     "services.eff": `
 export type Int = int
@@ -274,19 +211,17 @@ export service Allowed { read(): Int }
 export service Users { find(): Int }
 `,
     "lib.eff": `
-imports Users from "./services.eff"
-import { Int } from "./services.eff"
-export const load = (): Int ~> Users.find()
+import { Int, Users } from "./services.eff"
+export const load = (): Int with Users.find ~> Users.find()
 `,
   };
   const directSource = `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const run = (): Int ~> Users.find()
+import { Allowed, Int, Users } from "./services.eff"
+export const run = (): Int with Allowed.read ~> Users.find()
 `;
   const direct = checked({ ...files, "main.eff": directSource });
   assertEquals(direct.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+    "requirement-contract/001",
   ]);
   assertEquals(
     direct.diagnostics[0].related?.map((note) =>
@@ -298,38 +233,24 @@ export const run = (): Int ~> Users.find()
     codes({
       ...files,
       "main.eff": `
-imports Allowed from "./services.eff"
-import { Int } from "./services.eff"
+import { Allowed, Int } from "./services.eff"
 import { load } from "./lib.eff"
-export const run = (): Int ~> load()
+export const run = (): Int with Allowed.read ~> load()
 `,
     }),
-    ["requirement-contract/002"],
-  );
-  assertEquals(
-    codes({
-      ...files,
-      "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-const hidden = (): Int ~> Users.find()
-export const run = (): Int => 1
-`,
-    }),
-    ["requirement-contract/002"],
+    ["requirement-contract/001"],
   );
 });
 
-Deno.test("unused headers, pure functions, and local services need no external service", () => {
+Deno.test("pure exports and local services need no external service", () => {
   const project = checked({
     "service.eff":
       `export type Int = int\nexport service Users { find(): Int }\n`,
     "main.eff": `
-imports Users from "./service.eff"
 import { Int } from "./service.eff"
 service Local { read(): Int }
 export const pure = (): Int => 1
-export const local = (): Int ~> Local.read()
+export const local = (): Int with Local.read ~> Local.read()
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -347,13 +268,12 @@ export service Config { read(): Int }
 export service Users { find(): Int }
 `,
     "main.eff": `
-imports Config from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Config, Int, Users } from "./services.eff"
 const live: Layer<Users, never, Config.read> = layer(Users, {
   const value = Config.read()
   { find: () => value }
 })
-export const run = (): Int ~> provide(live, Users.find())
+export const run = (): Int with Config.read ~> provide(live, Users.find())
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -362,13 +282,12 @@ export const run = (): Int ~> provide(live, Users.find())
   ]);
 });
 
-Deno.test("a service header preserves diagnostics for an invalid layer key", () => {
+Deno.test("an invalid layer key keeps its diagnostics", () => {
   assertEquals(
     codes({
       "service.eff":
         `export type Int = int\nexport service Users { find(): Int }\n`,
       "main.eff": `
-imports Users from "./service.eff"
 import { Int } from "./service.eff"
 const live = layer(1, { find: (): Int => 1 })
 `,
@@ -377,7 +296,7 @@ const live = layer(1, { find: (): Int => 1 })
   );
 });
 
-Deno.test("written bounds and modules without headers keep closed requirements", () => {
+Deno.test("a written with clause or an omitted clause closes the requirements", () => {
   const services = `
 export type Int = int
 export service Users { find(): Int }
@@ -387,9 +306,7 @@ export service Audit { write(): void }
     codes({
       "services.eff": services,
       "main.eff": `
-imports Users from "./services.eff"
-imports Audit from "./services.eff"
-import { Int } from "./services.eff"
+import { Audit, Int, Users } from "./services.eff"
 export const run = (): Int with Audit.write ~> Users.find()
 `,
     }),
@@ -399,9 +316,7 @@ export const run = (): Int with Audit.write ~> Users.find()
     codes({
       "services.eff": services,
       "main.eff": `
-imports Users from "./services.eff"
-imports Audit from "./services.eff"
-import { Int } from "./services.eff"
+import { Audit, Int, Users } from "./services.eff"
 export const run: () ~> Int with Audit.write = () ~> Users.find()
 `,
     }),
@@ -419,15 +334,14 @@ export const run = (): Int ~> Users.find()
   );
 });
 
-Deno.test("produced contracts are bounded but input-only contracts are excluded", () => {
+Deno.test("produced contracts are forbidden but input-only contracts are excluded", () => {
   const project = checked({
+    ...FORBID_USERS,
     "services.eff": `
 export type Int = int
-export service Allowed { read(): Int }
 export service Users { find(): Int }
 `,
     "main.eff": `
-imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 type Job = () ~> Int with Users.find
 export const make = (): Effect<Int, never, Users.find> => defer(Users.find())
@@ -437,9 +351,9 @@ export const accept = (job: Effect<Int, never, Users.find>): Int => 1
 `,
   });
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
-    "requirement-contract/002",
-    "requirement-contract/002",
+    "requirement-contract/004",
+    "requirement-contract/004",
+    "requirement-contract/004",
   ]);
   assert(
     project.diagnostics.some((diagnostic) =>
@@ -461,6 +375,7 @@ export const accept = (job: Effect<Int, never, Users.find>): Int => 1
 
 Deno.test("composite transfers preserve each input component origin", () => {
   const project = checked({
+    ...FORBID_USERS,
     "services.eff": `
 export type Int = int
 export service Users { read(): Int }
@@ -475,12 +390,11 @@ export service Allowed {
 }
 `,
     "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 export const forward = (
   input: { job: Effect<Int, never, Users.read>, other: Effect<Int, never, Users.read> },
   jobs: Effect<Int, never, Users.read>[]
-): void ~> {
+): void with Allowed.list | Allowed.nested | Allowed.record | Allowed.tuple ~> {
   const alias = input
   const copied = { ...alias }
   const job = copied.job
@@ -519,18 +433,18 @@ export service Allowed {
     ]
   ) {
     const project = checked({
+      ...FORBID_USERS,
       "services.eff": services,
       "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 export const forward = (input: {
   inherited: Effect<Int, never, Users.read>,
   fresh: Effect<Int, never, Users.read>
-}): void ~> ${body}
+}): void with Allowed.publish ~> ${body}
 `,
     });
     assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
-      "requirement-contract/002",
+      "requirement-contract/004",
     ], body);
   }
 });
@@ -557,24 +471,24 @@ export const replace = (
     `export const forward = (input: {
   inherited: Effect<Int, never, Users.read>,
   fresh: Effect<Int, never, Users.read>
-}): void ~> Allowed.publish(pending)`,
+}): void with Allowed.publish ~> Allowed.publish(pending)`,
     `export const forward = (input: {
   inherited: Effect<Int, never, Users.read>,
   fresh: Effect<Int, never, Users.read>
-}): void ~> Allowed.publishRecord({ inherited: input.inherited, fresh: pending })`,
+}): void with Allowed.publishRecord ~> Allowed.publishRecord({ inherited: input.inherited, fresh: pending })`,
     `export const forward = (input: {
   inherited: Effect<Int, never, Users.read>,
   fresh: Effect<Int, never, Users.read>
-}): void ~> Allowed.publishRecord({ ...input, fresh: pending })`,
-    `export const forward = (): void ~> Allowed.publishPending({ pending: pending })`,
-    `export const forward = (): void ~> Allowed.publishList([pending])`,
+}): void with Allowed.publishRecord ~> Allowed.publishRecord({ ...input, fresh: pending })`,
+    `export const forward = (): void with Allowed.publishPending ~> Allowed.publishPending({ pending: pending })`,
+    `export const forward = (): void with Allowed.publishList ~> Allowed.publishList([pending])`,
     `export const forward = (
   jobs: Effect<Int, never, Users.read>[]
-): void ~> Allowed.publishList([...jobs, pending])`,
+): void with Allowed.publishList ~> Allowed.publishList([...jobs, pending])`,
     `export const forward = (input: {
   inherited: Effect<Int, never, Users.read>,
   fresh: Effect<Int, never, Users.read>
-}): void ~> {
+}): void with Allowed.publishRecord ~> {
   const fresh = pending
   Allowed.publishRecord({ inherited: input.inherited, fresh: fresh })
 }`,
@@ -590,29 +504,29 @@ export const replace = (
   ];
   for (const declaration of cases) {
     const project = checked({
+      ...FORBID_USERS,
       "services.eff": services,
       "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users, pending, replace } from "./services.eff"
+import { Allowed, Int, Users, pending, replace } from "./services.eff"
 ${declaration}
 `,
     });
     assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
-      "requirement-contract/002",
+      "requirement-contract/004",
     ], declaration);
   }
 });
 
 Deno.test("recovery preserves deferred requirements after a missing spread value", () => {
   const project = checked({
+    ...FORBID_USERS,
     "services.eff": `
 export type Int = int
 export service Users { read(): Int }
 export service Allowed { publish(job: Effect<Int, never, Users.read>): void }
 `,
     "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 export const store = (): void => {
   const x: { job: Effect<Int, never, Users.read> } = { ... }
   Allowed.publish(x.job)
@@ -623,7 +537,7 @@ export const store = (): void => {
     project.diagnostics.some((diagnostic) => diagnostic.category === "syntax"),
   );
   const requirements = project.diagnostics.filter((diagnostic) =>
-    diagnostic.code === "requirement-contract/002"
+    diagnostic.code === "requirement-contract/004"
   );
   assertEquals(requirements.length, 1);
   assertStringIncludes(requirements[0].message, "Users.read");
@@ -637,11 +551,11 @@ export service Allowed { publish(input: { job: Effect<Int, never, Users.read> })
 `;
   for (const malformed of ["{ ... }", "{ job: }"]) {
     const project = checked({
+      ...FORBID_USERS,
       "services.eff": services,
       "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const store = (): void ~> {
+import { Allowed, Int, Users } from "./services.eff"
+export const store = (): void with Allowed.publish ~> {
   const x: { job: Effect<Int, never, Users.read> } = ${malformed}
   Allowed.publish(x)
 }
@@ -649,7 +563,7 @@ export const store = (): void ~> {
     });
     assertEquals(
       project.diagnostics.map((diagnostic) => diagnostic.code).sort(),
-      ["requirement-contract/002", "syntax/008"],
+      ["requirement-contract/004", "syntax/008"],
       malformed,
     );
   }
@@ -669,26 +583,26 @@ export service Allowed {
     {
       body:
         "const x: { payload: { job: Effect<Int, never, Users.read> } } = { payload: { ... } }\n  Allowed.nested(x)",
-      codes: ["requirement-contract/002", "syntax/008"],
+      codes: ["requirement-contract/004", "syntax/008"],
     },
     {
       body:
         "const x: { job: Effect<Int, never, Users.read> } = {}\n  Allowed.publish(x)",
-      codes: ["requirement-contract/002", "type-mismatch/005"],
+      codes: ["requirement-contract/004", "type-mismatch/005"],
     },
     {
       body:
         "const x: [Effect<Int, never, Users.read>] = []\n  Allowed.tuple(x)",
-      codes: ["requirement-contract/002", "type-mismatch/012"],
+      codes: ["requirement-contract/004", "type-mismatch/012"],
     },
   ] as const;
   for (const { body, codes: expected } of cases) {
     const project = checked({
+      ...FORBID_USERS,
       "services.eff": services,
       "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const store = (): void ~> {
+import { Allowed, Int, Users } from "./services.eff"
+export const store = (): void with Allowed.nested | Allowed.publish | Allowed.tuple ~> {
   ${body}
 }
 `,
@@ -708,16 +622,15 @@ export service Users { read(): Int }
 export service Allowed { publish(input: { job: Effect<Int, never, Users.read> }): void }
 `;
   const source = (job: string): string => `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const forward = (input: { job: Effect<Int, never, Users.read> }): void ~>
+import { Allowed, Int, Users } from "./services.eff"
+export const forward = (input: { job: Effect<Int, never, Users.read> }): void with Allowed.publish ~>
   Allowed.publish({ job: ${job} })
 `;
   const inherited = source("input.job");
   const local = source("defer(Users.read())");
   const program = Program("");
   const initial = program.update({
-    set: { ...CONFIG, "services.eff": services, "main.eff": inherited },
+    set: { ...FORBID_USERS, "services.eff": services, "main.eff": inherited },
   });
   assert(initial.ok, JSON.stringify(initial));
   assertEquals(initial.value.diagnostics, []);
@@ -736,7 +649,7 @@ export const forward = (input: { job: Effect<Int, never, Users.read> }): void ~>
   const changed = program.update({ set: { "main.eff": local } });
   assert(changed.ok, JSON.stringify(changed));
   assertEquals(changed.value.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+    "requirement-contract/004",
   ]);
   assertEquals(
     functionType(changed.value, "main", "forward").effects.requirements,
@@ -757,47 +670,45 @@ export const forward = (input: { job: Effect<Int, never, Users.read> }): void ~>
     initial.value.interfaceHash("main"),
   );
   assertEquals(changed.value.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+    "requirement-contract/004",
   ]);
 
   const fresh = Program("").update({
-    set: { ...CONFIG, "services.eff": services, "main.eff": local },
+    set: { ...FORBID_USERS, "services.eff": services, "main.eff": local },
   });
   assert(fresh.ok, JSON.stringify(fresh));
   assertEquals(fresh.value.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+    "requirement-contract/004",
   ]);
 });
 
-Deno.test("deferred writes through input references obey module service bounds", () => {
+Deno.test("deferred writes through input references obey the forbidden services", () => {
   const services = `
 export type Int = int
-export service Allowed { read(): Int }
 export service Users { read(): Int }
 `;
-  const body = `
-import { Int } from "./services.eff"
+  const source = `
+import { Int, Users } from "./services.eff"
 export const store = (target: Ref<Effect<Int, never, Users.read>>): void ~>
   setRef(target, defer(Users.read()))
 `;
-  const undeclared = checked({
+  const forbidden = checked({
+    ...FORBID_USERS,
     "services.eff": services,
-    "main.eff": `imports Allowed from "./services.eff"
-import { Users } from "./services.eff"
-${body}`,
+    "main.eff": source,
   });
-  assertEquals(undeclared.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+  assertEquals(forbidden.diagnostics.map((diagnostic) => diagnostic.code), [
+    "requirement-contract/004",
   ]);
-  const declared = checked({
+  const unruled = checked({
     "services.eff": services,
-    "main.eff": `imports Users from "./services.eff"\n${body}`,
+    "main.eff": source,
   });
-  assertEquals(declared.diagnostics, []);
+  assertEquals(unruled.diagnostics, []);
   const inputOnly = checked({
+    ...FORBID_USERS,
     "services.eff": services,
-    "main.eff": `imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+    "main.eff": `import { Int, Users } from "./services.eff"
 export const accept = (target: Ref<Effect<Int, never, Users.read>>): void => {}
 `,
   });
@@ -817,15 +728,15 @@ export service Allowed { publish(job: Effect<Int, never, Users.read>): void }
       ["updateRef(target, callbacks.make)", "~>"],
       ["accept(job)", "=>"],
       ["job |> accept", "=>"],
-      ["Allowed.publish(job)", "~>"],
-      ["job |> Allowed.publish", "~>"],
+      ["Allowed.publish(job)", "with Allowed.publish ~>"],
+      ["job |> Allowed.publish", "with Allowed.publish ~>"],
     ]
   ) {
     const project = checked({
+      ...FORBID_USERS,
       "services.eff": services,
       "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const store = (target: Ref<Effect<Int, never, Users.read>>): void ${arrow} {
   const job = defer(Users.read())
@@ -837,7 +748,7 @@ export const store = (target: Ref<Effect<Int, never, Users.read>>): void ${arrow
 `,
     });
     assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
-      "requirement-contract/002",
+      "requirement-contract/004",
     ], expression);
     assertStringIncludes(project.diagnostics[0].message, "`store`");
   }
@@ -845,14 +756,14 @@ export const store = (target: Ref<Effect<Int, never, Users.read>>): void ${arrow
 
 Deno.test("reference transfers preserve provision and input-only requirements", () => {
   const project = checked({
+    ...FORBID_USERS,
     "services.eff": `
 export type Int = int
 export service Allowed { read(): Int }
 export service Users { read(): Int }
 `,
     "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 const live: Layer<Users> = layer(Users, { read: () => 1 })
 const ignore = (target: Ref<Effect<Int, never, Users.read>>): void => {}
 const ignoreJob = (job: Effect<Int, never, Users.read>): void => {}
@@ -904,14 +815,14 @@ export const storedProvided = (target: Ref<Effect<Int, never, Users.read>>): voi
 
 Deno.test("provision does not hide a stored deferred requirement", () => {
   const project = checked({
+    ...FORBID_USERS,
     "services.eff": `
 export type Int = int
 export service Allowed { read(): Int }
 export service Users { read(): Int }
 `,
     "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 const live: Layer<Users> = layer(Users, { read: () => 1 })
 export const store = (
   target: Ref<{ tag: Int, job: Effect<Int, never, Users.read> }>,
@@ -921,20 +832,20 @@ export const store = (
 `,
   });
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+    "requirement-contract/004",
   ]);
 });
 
-Deno.test("constant callbacks cannot store undeclared deferred values", () => {
+Deno.test("constant callbacks cannot store forbidden deferred values", () => {
   const project = checked({
+    ...FORBID_USERS,
     "services.eff": `
 export type Int = int
 export service Allowed { read(): Int }
 export service Users { read(): Int }
 `,
     "main.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 export const api: { store: (target: Ref<Effect<Int, never, Users.read>>) ~> void } = {
   store: (target) ~> {
     const payload = { job: defer(Users.read()) }
@@ -944,51 +855,37 @@ export const api: { store: (target: Ref<Effect<Int, never, Users.read>>) ~> void
 `,
   });
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+    "requirement-contract/004",
   ]);
   assertStringIncludes(project.diagnostics[0].message, "`api`");
 });
 
-Deno.test("produced constant contracts obey module service bounds", () => {
-  const services = `
+Deno.test("produced constant contracts obey the forbidden services", () => {
+  const files = {
+    "services.eff": `
 export type Int = int
-export service Allowed { read(): Int }
 export service Users { find(): Int }
-`;
-  const undeclared = checked({
-    "services.eff": services,
+`,
     "main.eff": `
-imports Allowed from "./services.eff"
 import { Int, Users } from "./services.eff"
 export const pending: Effect<Int, never, Users.find> = defer(Users.find())
 `,
-  });
-  assertEquals(undeclared.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/002",
+  };
+  const forbidden = checked({ ...FORBID_USERS, ...files });
+  assertEquals(forbidden.diagnostics.map((diagnostic) => diagnostic.code), [
+    "requirement-contract/004",
   ]);
-  assertStringIncludes(
-    undeclared.diagnostics[0].message,
-    "`pending` produces a value with undeclared service methods Users.find",
-  );
+  assertStringIncludes(forbidden.diagnostics[0].message, "`pending`");
+  assertStringIncludes(forbidden.diagnostics[0].message, "Users.find");
 
-  const declared = checked({
-    "services.eff": services,
-    "main.eff": `
-imports Users from "./services.eff"
-import { Int } from "./services.eff"
-export const pending: Effect<Int, never, Users.find> = defer(Users.find())
-`,
-  });
-  assertEquals(declared.diagnostics, []);
+  const unruled = checked(files);
+  assertEquals(unruled.diagnostics, []);
 });
 
-Deno.test("reserved scope capabilities do not need a service header", () => {
+Deno.test("an export lists the reserved Scope capability in its with clause", () => {
   const project = checked({
-    "service.eff":
-      `export type Int = int\nexport service Users { find(): Int }\n`,
     "main.eff": `
-imports Users from "./service.eff"
-export const spawn = (): void ~> forkScoped(1)
+export const spawn = (): void with Scope ~> forkScoped(1)
 `,
   });
   assertEquals(project.diagnostics, []);
@@ -997,10 +894,9 @@ export const spawn = (): void ~> forkScoped(1)
   ]);
 });
 
-Deno.test("module bounds retain active origins when a function bound is invalid", () => {
+Deno.test("a with clause error reports only the active origins", () => {
   const source = `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 export const mixed = (): Effect<Int, never, Users.find> with Allowed.read ~> {
   Users.find()
   defer(Users.find())
@@ -1015,7 +911,7 @@ export service Users { find(): Int }
     "main.eff": source,
   });
   const diagnostic = project.diagnostics.find((entry) =>
-    entry.code === "requirement-contract/002"
+    entry.code === "requirement-contract/001"
   );
   assert(diagnostic !== undefined);
   assertEquals(
@@ -1026,20 +922,19 @@ export service Users { find(): Int }
   );
 });
 
-Deno.test("inferred foreign service closure changes hashes and importers", () => {
+Deno.test("a changed service requirement changes hashes and importers", () => {
   const services = `
 export type Query = { text: string }
 export type User = { name: string }
 export service Users { find(query: Query): User }
 `;
   const pureLib = `
-imports Users from "./services.eff"
-import { Query, User } from "./services.eff"
+import { Query, User, Users } from "./services.eff"
 export const lookup = (query: Query): User => User({ name: query.text })
 `;
   const requiredLib = pureLib.replace(
     "User => User({ name: query.text })",
-    "User ~> Users.find(query)",
+    "User with Users.find ~> Users.find(query)",
   );
   const program = Program("");
   const firstResult = program.update({
@@ -1048,10 +943,9 @@ export const lookup = (query: Query): User => User({ name: query.text })
       "services.eff": services,
       "lib.eff": pureLib,
       "main.eff": `
-imports Users from "./services.eff"
-import { Query, User } from "./services.eff"
+import { Query, User, Users } from "./services.eff"
 import { lookup } from "./lib.eff"
-export const run = (query: Query): User => lookup(query)
+export const run = (query: Query): User with Users.find ~> lookup(query)
 `,
     },
   });
@@ -1063,14 +957,7 @@ export const run = (query: Query): User => lookup(query)
   const secondResult = program.update({ set: { "lib.eff": requiredLib } });
   assert(secondResult.ok, JSON.stringify(secondResult));
   const second = secondResult.value;
-  // main keeps its pure arrow, so only the arrow rule reports there.
-  assertEquals(
-    second.diagnostics.map((diagnostic) => [
-      diagnostic.code,
-      diagnostic.span.source,
-    ]),
-    [["execution-mode/006", "main.eff"]],
-  );
+  assertEquals(second.diagnostics, []);
   assertEquals(second.rechecked, ["lib", "main"]);
   assertNotEquals(second.interfaceHash("lib"), first.interfaceHash("lib"));
   const type = functionType(second, "lib", "lookup");
@@ -1102,9 +989,8 @@ export type Int = int
 export service Users { find(): Int }
 `,
     "main.eff": `
-imports Users from "./service.eff"
-import { Int } from "./service.eff"
-export const find = (): Int ~> Users.find()
+import { Users, Int } from "./service.eff"
+export const find = (): Int with Users.find ~> Users.find()
 `,
   });
   const lowered = assertValidProject(project);
@@ -1159,7 +1045,7 @@ export const replaceAcc = (
 function provenanceCodes(main: string, extra: Files = {}): string[] {
   const result = checkProject(
     memoryHost({
-      ...CONFIG,
+      ...FORBID_USERS,
       "services.eff": PROVENANCE_SERVICES,
       ...extra,
       "main.eff": main,
@@ -1171,13 +1057,13 @@ function provenanceCodes(main: string, extra: Files = {}): string[] {
   return result.value.diagnostics.map((diagnostic) => diagnostic.code);
 }
 
-Deno.test("record spread name collision does not bypass service bounds", () => {
+Deno.test("record spread name collision does not bypass forbidden services", () => {
   const bypassed = [
-    `export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
+    `export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void with Allowed.publish ~> {
   const updated = { ...job, job: defer(Users.read()) }
   Allowed.publish(updated.job)
 }`,
-    `export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
+    `export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void with Allowed.publish ~> {
   const updated = { ...job, job: makeJob() }
   const replaced = updated.job
   Allowed.publish(replaced)
@@ -1185,12 +1071,12 @@ Deno.test("record spread name collision does not bypass service bounds", () => {
     `export const run = (a: {
   a: { b: Effect<Int, never, Users.read>, other: Int },
   b: { b: Effect<Int, never, Users.read>, other: Int }
-}): void ~> {
+}): void with Allowed.publish ~> {
   const b = a.b
   const updated = { ...a, a: { ...b, b: defer(Users.read()) } }
   Allowed.publish(updated.a.b)
 }`,
-    `export const run = (base: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
+    `export const run = (base: { job: Effect<Int, never, Users.read>, other: Int }): void with Allowed.publish ~> {
   const job = defer(Users.read())
   const updated = { ...base, job: job }
   Allowed.publish(updated.job)
@@ -1199,25 +1085,23 @@ Deno.test("record spread name collision does not bypass service bounds", () => {
   for (const decl of bypassed) {
     assertEquals(
       provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Int, Users, makeJob } from "./services.eff"
+import { Allowed, Int, Users, makeJob } from "./services.eff"
 ${decl}
 `),
-      ["requirement-contract/002"],
+      ["requirement-contract/004"],
       decl,
     );
   }
 
   const allowed = provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
+import { Allowed, Int, Users } from "./services.eff"
+export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void with Allowed.publish ~> {
   const updated = { ...job, other: 1 }
   const kept = updated.job
   Allowed.publish(updated.job)
   Allowed.publish(kept)
 }
-export const overrideLocal = (input: { job: Effect<Int, never, Users.read>, other: Int }): void ~> {
+export const overrideLocal = (input: { job: Effect<Int, never, Users.read>, other: Int }): void with Allowed.publish ~> {
   const local = { job: defer(Users.read()), other: 1 }
   const updated = { ...local, job: input.job }
   Allowed.publish(updated.job)
@@ -1226,53 +1110,51 @@ export const overrideLocal = (input: { job: Effect<Int, never, Users.read>, othe
   assertEquals(allowed, []);
 });
 
-Deno.test("malformed record field selection after spread preserves service bounds", () => {
+Deno.test("malformed record field selection after spread preserves forbidden services", () => {
   const found = provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 export const run = (job: { job: Effect<Int, never, Users.read>, other: Int }): void => {
   const updated: { job: Effect<Int, never, Users.read>, other: Int } = { ...job, job: }
   Allowed.publish(updated.job)
 }
 `);
-  assert(found.includes("requirement-contract/002"), JSON.stringify(found));
+  assert(found.includes("requirement-contract/004"), JSON.stringify(found));
 });
 
-Deno.test("collection builtins enforce service bounds on locally produced inputs", () => {
+Deno.test("collection builtins enforce forbidden services on locally produced inputs", () => {
   const helper = {
     "helper.eff": `
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const publishJob = (job: Effect<Int, never, Users.read>): void ~> Allowed.publish(job)
+import { Allowed, Int, Users } from "./services.eff"
+export const publishJob = (job: Effect<Int, never, Users.read>): void with Allowed.publish ~> Allowed.publish(job)
 `,
   };
   const cases = [
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = map([defer(Users.read())], (j) ~> Allowed.publish(j))
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = [defer(Users.read())] |> map((j) ~> Allowed.publish(j))
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = map([defer(Users.read())], publishJob)
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = filter([defer(Users.read())], (j) ~> { Allowed.publish(j); true })
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = map([defer(Users.read())], (j) ~> Allowed.publish(j), { concurrency: 1 })
 }`,
     `const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const run = (): void => {
   const _ = sort([defer(Users.read())], (j) => { accept(j); 1 })
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = fold([defer(Users.read())], 0, (acc, j) ~> { Allowed.publish(j); acc + 1 })
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = fold([1], defer(Users.read()), (acc, _x) ~> { Allowed.publish(acc); acc })
 }`,
-    `export const run = (xs: Int[], input: Effect<Int, never, Users.read>): void ~> {
+    `export const run = (xs: Int[], input: Effect<Int, never, Users.read>): void with Allowed.publish ~> {
   const _ = fold(xs, input, (acc, _x) ~> {
     Allowed.publish(acc)
     defer(Users.read())
@@ -1281,7 +1163,7 @@ export const run = (): void => {
     `export const run = (xs: Int[], input: Effect<Int, never, Users.read>): void => {
   const _ = fold(xs, input, replaceAcc)
 }`,
-    `export const run = (xs: Int[]): void ~> {
+    `export const run = (xs: Int[]): void with Allowed.publish ~> {
   const jobs = map(xs, (_x) => defer(Users.read()))
   const _ = map(jobs, (j) ~> Allowed.publish(j))
 }`,
@@ -1290,14 +1172,13 @@ export const run = (): void => {
     assertEquals(
       provenanceCodes(
         `
-imports Allowed from "./services.eff"
-import { Int, Users, replaceAcc } from "./services.eff"
+import { Allowed, Int, Users, replaceAcc } from "./services.eff"
 import { publishJob } from "./helper.eff"
 ${decl}
 `,
         helper,
       ),
-      ["requirement-contract/002"],
+      ["requirement-contract/004"],
       decl,
     );
   }
@@ -1305,15 +1186,14 @@ ${decl}
 
 Deno.test("collection builtins keep input-derived values exempt", () => {
   const found = provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Flag, Int, Users } from "./services.eff"
+import { Allowed, Flag, Int, Users } from "./services.eff"
 const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const forward = (
   jobs: Effect<Int, never, Users.read>[],
   nested: Effect<Int, never, Users.read>[][],
   input: Effect<Int, never, Users.read>,
   cond: Flag
-): void ~> {
+): void with Allowed.publish ~> {
   const _a = map(jobs, (j) ~> Allowed.publish(j))
   const _b = jobs |> map((j) ~> Allowed.publish(j))
   const _c = filter(jobs, (j) ~> { Allowed.publish(j); true })
@@ -1332,7 +1212,7 @@ export const forward = (
   assertEquals(found, []);
 });
 
-Deno.test("stream, ref, and repeat builtins enforce service bounds on local values", () => {
+Deno.test("stream, ref, and repeat builtins enforce forbidden services on local values", () => {
   const cases = [
     `export const run = (): void => {
   const _ = unfold(
@@ -1361,7 +1241,7 @@ export const run = (xs: Stream<Int>): void => {
   const jobs = map(xs, (_x) => defer(Users.read()))
   const _ = map(jobs, (j) => accept(j))
 }`,
-    `export const run = (xs: Stream<Int>): void ~> {
+    `export const run = (xs: Stream<Int>): void with Allowed.publish ~> {
   const jobs = map(xs, (_x) => defer(Users.read()))
   runStream(jobs, sinkForEach((j) ~> Allowed.publish(j)))
 }`,
@@ -1369,18 +1249,18 @@ export const run = (xs: Stream<Int>): void => {
   const jobs = map(xs, (_x) => defer(Users.read()))
   const _ = transduceStream(jobs, sinkForEach((j) ~> Allowed.publish(j)))
 }`,
-    `export const run = (xs: Stream<Int>): void ~> {
+    `export const run = (xs: Stream<Int>): void with Allowed.publish ~> {
   const jobs = bufferStream(map(xs, (_x) => defer(Users.read())), { capacity: 2 })
   runStream(jobs, sinkForEach((j) ~> Allowed.publish(j)))
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const r = makeRef(defer(Users.read()))
   updateRef(r, (j) ~> {
     Allowed.publish(j)
     j
   })
 }`,
-    `export const run = (): void ~> {
+    `export const run = (): void with Allowed.publish ~> {
   const _ = repeat(
     defer(Users.read()),
     { while: (j) ~> { Allowed.publish(j); false } }
@@ -1390,11 +1270,10 @@ export const run = (xs: Stream<Int>): void => {
   for (const decl of cases) {
     assertEquals(
       provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Flag, Int, Users } from "./services.eff"
+import { Allowed, Flag, Int, Users } from "./services.eff"
 ${decl}
 `),
-      ["requirement-contract/002"],
+      ["requirement-contract/004"],
       decl,
     );
   }
@@ -1402,15 +1281,14 @@ ${decl}
 
 Deno.test("stream, ref, and repeat builtins keep inputs and provided streams exempt", () => {
   const found = provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Flag, Int, Users } from "./services.eff"
+import { Allowed, Flag, Int, Users } from "./services.eff"
 const live: Layer<Users> = layer(Users, { read: () => 1 })
 const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const forwardStreams = (
   jobs: Stream<Effect<Int, never, Users.read>>,
   input: Effect<Int, never, Users.read>,
   cond: Flag
-): void ~> {
+): void with Allowed.publish ~> {
   const _a = unfold(
     input,
     (state): Option<[Int, Effect<Int, never, Users.read>]> ~> {
@@ -1424,7 +1302,7 @@ export const forwardStreams = (
   runStream(jobs, sinkForEach((j) ~> Allowed.publish(j)))
   runStream(bufferStream(jobs, { capacity: 2 }), sinkForEach((j) ~> Allowed.publish(j)))
 }
-export const forwardRefAndRepeat = (input: Effect<Int, never, Users.read>): void ~> {
+export const forwardRefAndRepeat = (input: Effect<Int, never, Users.read>): void with Allowed.publish ~> {
   const r = makeRef(input)
   updateRef(r, (j) ~> {
     Allowed.publish(j)
@@ -1443,9 +1321,8 @@ export const runProvided = (): Int ~> {
 
 Deno.test("Some unwraps input values without false positives while catching local values", () => {
   const allowed = provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const forward = (job: Effect<Int, never, Users.read>): void ~> {
+import { Allowed, Int, Users } from "./services.eff"
+export const forward = (job: Effect<Int, never, Users.read>): void with Allowed.publishListOption | Allowed.publishMaybeRecord | Allowed.publishNestedOption | Allowed.publishOption | Allowed.publishRecordOption ~> {
   const opt = Some(job)
   Allowed.publishOption(Some(job))
   Allowed.publishOption(opt)
@@ -1462,21 +1339,20 @@ export const forward = (job: Effect<Int, never, Users.read>): void ~> {
   assertEquals(allowed, []);
 
   const rejected = [
-    `export const run = (): void ~> Allowed.publishOption(Some(defer(Users.read())))`,
-    `export const run = (): void ~> Allowed.publishOption(defer(Users.read()) |> Some)`,
-    `export const run = (job: Effect<Int, never, Users.read>): void ~>
+    `export const run = (): void with Allowed.publishOption ~> Allowed.publishOption(Some(defer(Users.read())))`,
+    `export const run = (): void with Allowed.publishOption ~> Allowed.publishOption(defer(Users.read()) |> Some)`,
+    `export const run = (job: Effect<Int, never, Users.read>): void with Allowed.publishPairOption ~>
   Allowed.publishPairOption(Some({ inherited: job, fresh: defer(Users.read()) }))`,
-    `export const run = (job: Effect<Int, never, Users.read>): void ~>
+    `export const run = (job: Effect<Int, never, Users.read>): void with Allowed.publishListOption ~>
   Allowed.publishListOption(Some([job, defer(Users.read())]))`,
   ];
   for (const decl of rejected) {
     assertEquals(
       provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+import { Allowed, Int, Users } from "./services.eff"
 ${decl}
 `),
-      ["requirement-contract/002"],
+      ["requirement-contract/004"],
       decl,
     );
   }
@@ -1484,28 +1360,26 @@ ${decl}
 
 Deno.test("recovery preserves requirements through incomplete Some and if expressions", () => {
   const missingSomeArg = provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
-export const run = (): void ~> {
+import { Allowed, Int, Users } from "./services.eff"
+export const run = (): void with Allowed.publishOption ~> {
   const x: Option<Effect<Int, never, Users.read>> = Some()
   Allowed.publishOption(x)
 }
 `);
   assertEquals(
     missingSomeArg.sort(),
-    ["requirement-contract/002", "type-mismatch/004"],
+    ["requirement-contract/004", "type-mismatch/004"],
   );
 
   const missingElse = provenanceCodes(`
-imports Allowed from "./services.eff"
-import { Flag, Int, Users } from "./services.eff"
-export const run = (cond: Flag, job: Effect<Int, never, Users.read>): void ~> {
+import { Allowed, Flag, Int, Users } from "./services.eff"
+export const run = (cond: Flag, job: Effect<Int, never, Users.read>): void with Allowed.publish ~> {
   const x: Effect<Int, never, Users.read> = if (cond) { job }
   Allowed.publish(x)
 }
 `);
   assert(
-    missingElse.includes("requirement-contract/002"),
+    missingElse.includes("requirement-contract/004"),
     JSON.stringify(missingElse),
   );
 });

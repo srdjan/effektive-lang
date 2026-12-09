@@ -264,9 +264,9 @@ Deno.test("lex tiles each transformed program with its trivia and tokens", () =>
     }
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { clean: 947, withDiagnostics: 13 });
+  assertEquals(counts, { clean: 948, withDiagnostics: 12 });
   assertEquals(changed, {
-    editTokens: 119,
+    editTokens: 116,
     insertNewline: 160,
     insertTrivia: 160,
     permuteDeclarations: 117,
@@ -326,7 +326,7 @@ Deno.test("each node span equals the span of its content children, and an empty 
       }
     }
   }
-  assertEquals(stats, { withContent: 76502, empty: 84, newlineOutside: 848 });
+  assertEquals(stats, { withContent: 77418, empty: 82, newlineOutside: 843 });
   assertEquals(problems.slice(0, 5), []);
 });
 

@@ -119,7 +119,7 @@ const FIXED = [
   "export service Store {",
   "  find(id: Id): Id fails Missing",
   "}",
-  "export const load = (id: Id): Id with Store ~> Store.find(id)",
+  "export const load = (id: Id): Id with Store.find ~> Store.find(id)",
   "",
 ].join("\n");
 

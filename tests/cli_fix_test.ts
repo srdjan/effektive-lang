@@ -34,7 +34,7 @@ Deno.test("check --fix adds a missing requirement and leaves the inferred failur
   assertEquals(
     r.m.files.get(`${ROOT}/a.eff`),
     SERVICE +
-      "export const load = (id: Id): Id with Store ~> Store.find(id)\n",
+      "export const load = (id: Id): Id with Store.find ~> Store.find(id)\n",
   );
   assertEquals(r.stdout, "");
   assertEquals(
@@ -59,7 +59,7 @@ Deno.test("check --fix adds a missing failure to a written fails clause", async 
 
 Deno.test("check --fix writes no failure clause for an export that infers its failures", async () => {
   const text = SERVICE +
-    "export const load = (id: Id): Id with Store ~> Store.find(id)\n";
+    "export const load = (id: Id): Id with Store.find ~> Store.find(id)\n";
   const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": text,
@@ -133,7 +133,7 @@ Deno.test("check --fix keeps an unrelated error and still fixes a function", asy
   assertEquals(
     r.m.files.get(`${ROOT}/a.eff`),
     SERVICE +
-      "export const load = (id: Id): Id with Store ~> Store.find(id)\n" +
+      "export const load = (id: Id): Id with Store.find ~> Store.find(id)\n" +
       "export const broken = (id: Id): Id => missing(id)\n",
   );
   assertEquals(
@@ -164,15 +164,45 @@ Deno.test("watch --fix is a usage error", async () => {
   );
 });
 
-Deno.test("check --fix writes requirements when the users module removes its service header", async () => {
-  const files = exampleFiles();
-  const closed = files["users.eff"].replace(
-    'imports Users from "./users-service.eff"\nimport {\n',
-    "import {\n  Users,\n",
-  );
+const USERS_WITHOUT_CLAUSES = `import {
+  Name,
+  StoreUnavailable,
+  User,
+  UserId,
+  UserMissing,
+  Users
+} from "./users-service.eff"
+
+export const getUser = (id: UserId): User ~>
+  match Users.find(id) {
+    Some(user) => user,
+    None => fail(UserMissing({ id: id }))
+  }
+
+export const rename = (id: UserId, name: Name): User ~> {
+  const user = getUser(id)
+  const renamed = { ...user, name: name }
+  Users.save(renamed)
+  renamed
+}
+
+export const displayName = (id: UserId): Name ~>
+  try {
+    getUser(id).name
+  } catch {
+    UserMissing(error) => "Guest"
+  }
+
+export const activeNames = (): Name[] ~>
+  Users.all()
+    |> filter((user) => user.active)
+    |> map((user) => user.name)
+`;
+
+Deno.test("check --fix writes the omitted with clauses of the users module exports", async () => {
   const r = await run(["check", ROOT, "--fix"], {
-    ...files,
-    "users.eff": closed,
+    ...exampleFiles(),
+    "users.eff": USERS_WITHOUT_CLAUSES,
   });
   assertEquals(r.code, 0, r.stdout + r.stderr);
   assertEquals(r.stdout, "");

@@ -720,8 +720,8 @@ Deno.test("a header edit that adds a failure changes the users interface hash", 
   const after = checkExamples((files) => {
     const text = files["users.eff"];
     const edited = text.replace(
-      "export const displayName = (id: UserId): Name ~>",
-      "export const displayName = (id: UserId): Name\n  fails StoreUnavailable | UserMissing ~>",
+      "export const displayName = (id: UserId): Name with Users.find ~>",
+      "export const displayName = (id: UserId): Name\n  fails StoreUnavailable | UserMissing with Users.find ~>",
     );
     assertNotEquals(edited, text);
     files["users.eff"] = edited;

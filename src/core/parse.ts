@@ -706,16 +706,14 @@ function createParser(
 
   function parserParseModule(): NodeId {
     owner = parserBegin();
-    let serviceHeadersAllowed = true;
     for (const _kind of parserKinds) {
       owner = parserSkipSeps();
       const k = parserKind();
       if (k === TokenKind.Eof) break;
       if (parserIsServiceImportAt(parserPos)) {
-        owner = parserParseServiceImport(!serviceHeadersAllowed);
+        owner = parserParseServiceImport();
         owner = parserFinishTopItem();
       } else {
-        serviceHeadersAllowed = false;
         owner = parserParseTopItem(k);
       }
     }
@@ -774,28 +772,18 @@ function createParser(
     return parserEnd(SyntaxKind.ImportDecl);
   }
 
-  function parserParseServiceImport(misplaced: boolean): Parser {
+  /** Parses the retired header `imports S from "p"` as an ordinary import and reports it. */
+  function parserParseServiceImport(): Parser {
     owner = parserBegin();
     const start = parserStarts[parserPos];
-    const end = parserEnds[parserPos];
-    if (misplaced) {
-      owner = parserReport(
-        "syntax/008",
-        "a service import must precede ordinary imports and declarations",
-        start,
-        end,
-      );
-    }
-    if (parserMode === "effi") {
-      owner = parserReport(
-        "syntax/008",
-        "a host interface file cannot contain a service import",
-        start,
-        end,
-      );
-    }
     owner = parserTok();
     owner = parserParseName("binding");
+    owner = parserReport(
+      "syntax/021",
+      'write `import { S } from "p"` and list the methods in the `with` clause of each export',
+      start,
+      parserPrevEnd(),
+    );
     return parserParseImportSource();
   }
 

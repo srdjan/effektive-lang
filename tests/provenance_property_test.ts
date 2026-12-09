@@ -1,10 +1,11 @@
 // Property tests for requirement provenance and contract origins. Four laws:
-// the service bound reports a value by its origin and not by the wrappers
-// around it (L1); a record literal selects its explicit field, whatever the
-// spread beside it holds (L2); a service header never adds a diagnostic to a
-// module whose requirements it covers, and it bounds exactly the rest (L3);
-// and each related location of a contract diagnostic lies on the node that
-// adds the entry, in source order, inside the function body (L4).
+// an export that writes the service method of a call in its `with` clause
+// gets no diagnostic, whatever the origin of the forwarded value and the
+// wrappers around it (L1); a record literal selects its explicit field,
+// whatever the spread beside it holds (L2); an export without that clause
+// gets `requirement-contract/001` that names the method (L3); and each
+// related location of a contract diagnostic lies on the node that adds the
+// entry, in source order, inside the function body (L4).
 
 import { assert, assertEquals } from "@std/assert";
 import { makeRandom } from "../scripts/lib.ts";
@@ -37,49 +38,32 @@ export const pending: ${JOB} = defer(Users.read())
 export const makeJob = (): ${JOB} => pending
 `;
 
-const LOCAL_MESSAGE =
-  "requirement-contract/002: `run` requires undeclared service methods Users.read";
-
 /** The literal outcome of a function whose provenance report is clean. */
 const CLEAN = "";
 
-/** The outcome that each origin must give. A literal table. */
-const OUTCOME_OF = {
-  local: LOCAL_MESSAGE,
-  input: CLEAN,
-  provided: CLEAN,
-} as const;
-
-type Origin = keyof typeof OUTCOME_OF;
-
-type Variant = "header" | "both-headers" | "no-header";
+/** The origins of the forwarded value. */
+type Origin = "local" | "input" | "provided";
 
 interface Built {
   readonly outcomes: ReadonlyMap<string, string>;
-  readonly requirements: readonly string[];
 }
+
+/** The outcome of an export that lacks the `with` clause for `method`. */
+const missing = (method: string) =>
+  `requirement-contract/001: the body requires ${method}, which the \`with\` clause does not list`;
 
 /**
  * Checks one module of functions against `services.eff`. Each outcome is keyed
- * by the function name, and has the code and the message with that name
- * replaced by `run`.
+ * by the function that holds the span of the diagnostic, and has the code and
+ * the message.
  */
 function checkModule(
   body: string,
-  variant: Variant,
   names: readonly string[],
   seed: number,
 ): Built {
-  const header = {
-    "header": `imports Allowed from "./services.eff"
-import { Flag, Int, Users, makeJob } from "./services.eff"`,
-    "both-headers": `imports Allowed from "./services.eff"
-imports Users from "./services.eff"
-import { Flag, Int, makeJob } from "./services.eff"`,
-    "no-header":
-      `import { Allowed, Flag, Int, Users, makeJob } from "./services.eff"`,
-  }[variant];
-  const main = `${header}
+  const main =
+    `import { Allowed, Flag, Int, Users, makeJob } from "./services.eff"
 const accept = (job: ${JOB}): void => {}
 const live: Layer<Users> = layer(Users, { read: () => 1 })
 ${body}`;
@@ -95,9 +79,10 @@ ${body}`;
   assert(result.ok, `seed ${seed}: ${JSON.stringify(result)}`);
   const outcomes = new Map<string, string>();
   for (const diagnostic of result.value.diagnostics) {
-    const name = names.find((candidate) =>
-      diagnostic.message.includes(`\`${candidate}\``)
-    );
+    const name = names.filter((candidate) =>
+      main.indexOf(`export const ${candidate} =`) >= 0 &&
+      main.indexOf(`export const ${candidate} =`) <= diagnostic.span.start
+    ).at(-1);
     assert(
       name !== undefined,
       `seed ${seed}: stray diagnostic ${diagnostic.code}: ${diagnostic.message}\n${main}`,
@@ -106,21 +91,9 @@ ${body}`;
       !outcomes.has(name),
       `seed ${seed}: two diagnostics for ${name}\n${main}`,
     );
-    outcomes.set(
-      name,
-      `${diagnostic.code}: ${
-        diagnostic.message.replace(`\`${name}\``, "`run`")
-      }`,
-    );
+    outcomes.set(name, `${diagnostic.code}: ${diagnostic.message}`);
   }
-  const module = result.value.modules.get("main")?.interface;
-  assert(module?.ok, `seed ${seed}: no interface`);
-  const requirements = module.value.payload.values.flatMap((value) =>
-    value.type.kind === "function"
-      ? [`${value.name}: ${value.type.effects.requirements.join(",")}`]
-      : []
-  );
-  return { outcomes, requirements };
+  return { outcomes };
 }
 
 // ------------------------------------------------------------------- BP2-19.L1
@@ -389,13 +362,13 @@ function provenanceCases(random: Random, seedIndex: number): ProvenanceCase[] {
   return [...forwarded, ...provided];
 }
 
-/** The module text of the cases. A `with` clause is added for `no-header`. */
+/** The module text of the cases. A `with` clause is added when `written`. */
 function moduleOf(
   cases: readonly ProvenanceCase[],
-  variant: Variant,
+  written: boolean,
 ): string {
   return cases.map((c) =>
-    variant === "no-header" && c.clause !== ""
+    written && c.clause !== ""
       ? c.source.replace(
         /\): void ([=~]>) \{/,
         `): void with ${c.clause} $1 {`,
@@ -404,13 +377,12 @@ function moduleOf(
   ).join("");
 }
 
-Deno.test("BP2-19.L1: a bounded service call reports a value by its origin", () => {
+Deno.test("BP2-19.L1: an export that writes the service method reports no diagnostic, whatever the origin", () => {
   const tally: Record<string, number> = {};
   for (const [seedIndex, seed] of SEEDS.entries()) {
     const cases = provenanceCases(makeRandom(seed), seedIndex);
     const built = checkModule(
-      moduleOf(cases, "header"),
-      "header",
+      moduleOf(cases, true),
       cases.map((c) => c.name),
       seed,
     );
@@ -418,26 +390,28 @@ Deno.test("BP2-19.L1: a bounded service call reports a value by its origin", () 
       const outcome = built.outcomes.get(c.name) ?? CLEAN;
       assertEquals(
         outcome,
-        OUTCOME_OF[c.origin],
+        CLEAN,
         `seed ${seed} step ${c.step} (${c.consumer}, ${c.indirection}, ${c.origin})\n${c.source}`,
       );
-      const key = `${c.origin}: ${outcome === CLEAN ? "clean" : "002"}`;
-      tally[key] = (tally[key] ?? 0) + 1;
+      tally[`${c.origin}: clean`] = (tally[`${c.origin}: clean`] ?? 0) + 1;
     }
   }
   assertEquals(tally, {
     "input: clean": 156,
-    "local: 002": 156,
+    "local: clean": 156,
     "provided: clean": 16,
   });
 });
 
-// F10: `addStreamElement` reported an input stream inside a block or an `if`
+// F10: `addStreamElement` once read an input stream inside a block or an `if`
 // as a local value, because it did not read either form, as `addValue` does.
 Deno.test("BP2-19.L1 (F10): an input stream in a block or an if stays exempt", () => {
   const consumers = [
     ["=>", "const _ = map($V, (j) ~> Allowed.publish(j))"],
-    ["~>", "runStream($V, sinkForEach((j) ~> Allowed.publish(j)))"],
+    [
+      "with Allowed.publish ~>",
+      "runStream($V, sinkForEach((j) ~> Allowed.publish(j)))",
+    ],
   ] as const;
   const wrappers = [
     "{ const t = jobs; t }",
@@ -453,7 +427,7 @@ Deno.test("BP2-19.L1 (F10): an input stream in a block or an if stays exempt", (
   );
   const outcomes = cases.map((
     c,
-  ) => [...checkModule(c.source, "header", [c.name], 0).outcomes.values()]);
+  ) => [...checkModule(c.source, [c.name], 0).outcomes.values()]);
   assertEquals(outcomes, [[], [], [], []]);
 });
 
@@ -534,36 +508,49 @@ function spreadCases(random: Random, count: number): SpreadCase[] {
   });
 }
 
+/** The text of a spread-case function with its `with` clause written. */
+const writtenClause = (text: string) =>
+  text.replace(": void ~> {", ": void with Allowed.publish ~> {");
+
 Deno.test("BP2-19.L2: a record selection follows the explicit field, not the spread", () => {
   const tally: Record<string, number> = {};
   for (const seed of SEEDS) {
     const cases = spreadCases(makeRandom(seed), 24);
     const names = cases.map((c) => c.name);
-    const withSpread = checkModule(
-      cases.map((c) => c.spread).join(""),
-      "header",
-      names,
-      seed,
-    );
-    const bare = checkModule(
-      cases.map((c) => c.bare).join(""),
-      "header",
-      names,
-      seed,
-    );
+    const check = (select: (c: SpreadCase) => string, written: boolean) =>
+      checkModule(
+        cases.map((c) => written ? writtenClause(select(c)) : select(c)).join(
+          "",
+        ),
+        names,
+        seed,
+      );
+    const withSpread = check((c) => c.spread, true);
+    const bare = check((c) => c.bare, true);
+    const unwrittenSpread = check((c) => c.spread, false);
+    const unwrittenBare = check((c) => c.bare, false);
     for (const c of cases) {
       const outcome = withSpread.outcomes.get(c.name) ?? CLEAN;
       const at =
         `seed ${seed} step ${c.step} (${c.label}, ${c.origin})\n${c.spread}`;
-      assertEquals(outcome, OUTCOME_OF[c.origin], at);
+      assertEquals(outcome, CLEAN, at);
       assertEquals(bare.outcomes.get(c.name) ?? CLEAN, outcome, at);
-      const key = `${c.origin}: ${outcome === CLEAN ? "clean" : "002"}`;
-      tally[key] = (tally[key] ?? 0) + 1;
+      assertEquals(
+        unwrittenSpread.outcomes.get(c.name),
+        missing("Allowed.publish"),
+        at,
+      );
+      assertEquals(
+        unwrittenBare.outcomes.get(c.name),
+        missing("Allowed.publish"),
+        at,
+      );
+      tally[`${c.origin}: clean`] = (tally[`${c.origin}: clean`] ?? 0) + 1;
     }
   }
   assertEquals(tally, {
     "input: clean": 108,
-    "local: 002": 84,
+    "local: clean": 84,
   });
 });
 
@@ -574,7 +561,8 @@ Deno.test("BP2-19.L2: a spread after a field, or a second spread, is rejected", 
     "{ ...base, ...base }",
   ];
   const found = cases.map((literal) => {
-    const source = `export const run = (base: ${PAIR}, input: ${JOB}): void ~> {
+    const source =
+      `export const run = (base: ${PAIR}, input: ${JOB}): void with Allowed.publish ~> {
   const updated = ${literal}
   Allowed.publish(updated.job)
 }
@@ -583,8 +571,7 @@ Deno.test("BP2-19.L2: a spread after a field, or a second spread, is rejected", 
       memoryHost({
         "effektive.json": "{}",
         "services.eff": SERVICES,
-        "main.eff": `imports Allowed from "./services.eff"
-import { Int, Users } from "./services.eff"
+        "main.eff": `import { Allowed, Int, Users } from "./services.eff"
 ${source}`,
       }),
       "",
@@ -602,57 +589,36 @@ ${source}`,
 
 // ------------------------------------------------------------------- BP2-19.L3
 
-/** The first four seeds of the table: the module is checked in three variants. */
+/** The first four seeds of the table: the module is checked without clauses. */
 const L3_SEEDS = [11, 23, 37, 41] as const;
 
-/** What each header variant gives to a function of each origin. A literal table. */
-const BOUND_OUTCOME = {
-  "header": OUTCOME_OF,
-  "both-headers": { local: CLEAN, input: CLEAN, provided: CLEAN },
-  "no-header": { local: CLEAN, input: CLEAN, provided: CLEAN },
-} as const;
-
-Deno.test("BP2-19.L3: a service header never adds a diagnostic that it covers", () => {
+Deno.test("BP2-19.L3: an export without a with clause reports the service method that it calls", () => {
   const tally: Record<string, number> = {};
   for (const [seedIndex, seed] of L3_SEEDS.entries()) {
     const cases = provenanceCases(makeRandom(seed), seedIndex);
-    const names = cases.map((c) => c.name);
-    const variants = (["header", "both-headers", "no-header"] as const).map(
-      (variant) => ({
-        variant,
-        built: checkModule(moduleOf(cases, variant), variant, names, seed),
-      }),
+    const built = checkModule(
+      moduleOf(cases, false),
+      cases.map((c) => c.name),
+      seed,
     );
-    for (const { variant, built } of variants) {
+    for (const c of cases) {
+      const outcome = built.outcomes.get(c.name) ?? CLEAN;
+      const expected = c.clause === "" ? CLEAN : missing(c.clause);
       assertEquals(
-        built.requirements,
-        variants[0].built.requirements,
-        `seed ${seed} (${variant}): produced requirement sets differ`,
+        outcome,
+        expected,
+        `seed ${seed} step ${c.step} (${c.consumer}, ${c.indirection}, ${c.origin})\n${c.source}`,
       );
-      for (const c of cases) {
-        const outcome = built.outcomes.get(c.name) ?? CLEAN;
-        assertEquals(
-          outcome,
-          BOUND_OUTCOME[variant][c.origin],
-          `seed ${seed} step ${c.step} (${variant}, ${c.consumer}, ${c.indirection}, ${c.origin})\n${c.source}`,
-        );
-        const key = `${variant} ${c.origin}: ${
-          outcome === CLEAN ? "clean" : "002"
-        }`;
-        tally[key] = (tally[key] ?? 0) + 1;
-      }
+      const key = `${c.origin}: ${outcome === CLEAN ? "clean" : "001"}`;
+      tally[key] = (tally[key] ?? 0) + 1;
     }
   }
   assertEquals(tally, {
-    "both-headers input: clean": 78,
-    "both-headers local: clean": 78,
-    "both-headers provided: clean": 8,
-    "header input: clean": 78,
-    "header local: 002": 78,
-    "header provided: clean": 8,
-    "no-header input: clean": 78,
-    "no-header local: clean": 78,
-    "no-header provided: clean": 8,
+    "input: 001": 64,
+    "input: clean": 14,
+    "local: 001": 64,
+    "local: clean": 14,
+    "provided: clean": 8,
   });
 });
 
