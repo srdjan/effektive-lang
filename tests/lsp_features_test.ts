@@ -225,7 +225,7 @@ Deno.test("definition goes into a host interface file", () => {
     request(
       1,
       "textDocument/definition",
-      position(MAIN, at(MAIN_TEXT, "UsersLive, ", 2)),
+      position(MAIN, at(MAIN_TEXT, "= UsersLive", 4)),
     ),
   );
   assertEquals(result(h.responses(1)[0]), {
@@ -241,7 +241,7 @@ Deno.test("definition on a builtin is null", () => {
     request(
       1,
       "textDocument/definition",
-      position(MAIN, at(MAIN_TEXT, "provide(", 2)),
+      position(MAIN, at(MAIN_TEXT, "Layer<Users>", 2)),
     ),
   );
   assertEquals(result(h.responses(1)[0]), null);
@@ -345,7 +345,7 @@ Deno.test("document symbols before the first good revision", () => {
       textDocument: { uri: MAIN },
     }),
   );
-  assertEquals(symbolsOf(h, 1).map((s) => s.name), ["main"]);
+  assertEquals(symbolsOf(h, 1).map((s) => s.name), ["live", "main"]);
   assertEquals(result(h.responses(2)[0]), null);
   assertEquals(result(h.responses(3)[0]), null);
 });

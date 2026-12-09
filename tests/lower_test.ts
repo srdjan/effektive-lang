@@ -220,6 +220,7 @@ Deno.test("main imports the users consumer, service contract, and host module", 
       name: "StoreUnavailable",
       target: "error:users-service#StoreUnavailable",
     },
+    { name: "Users", target: "service:users-service#Users" },
   ]);
   assert(service.exports.includes("service:users-service#Users"));
   assertEquals(users.services.map((s) => s.id), [
@@ -610,7 +611,6 @@ Deno.test("every expression kind and pattern kind lowers", () => {
       "nominal",
       "none",
       "perform",
-      "provide",
       "record",
       "reference",
       "retry",
@@ -693,7 +693,7 @@ Deno.test("serialization is canonical JSON with a trailing newline", () => {
   assert(
     text.startsWith('{\n  "declarations": [\n    {\n      "definition": {'),
   );
-  assert(text.endsWith('  "version": 12\n}\n'));
+  assert(text.endsWith('  "version": 13\n}\n'));
   assert(text.includes('"imports": []'));
   // Keys are sorted at every level.
   const reparsed = JSON.parse(text);

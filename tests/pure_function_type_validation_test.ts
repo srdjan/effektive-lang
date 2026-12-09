@@ -57,9 +57,6 @@ function findExpression(
     case "run":
     case "scoped":
       return findExpression(expression.value, kind);
-    case "provide":
-      return findExpression(expression.provider, kind) ??
-        findExpression(expression.job, kind);
     default:
       return undefined;
   }
@@ -92,17 +89,12 @@ export const apply = (callback: () => Int): Int => callback()
   );
 });
 
-Deno.test("validator rejects empty-row run and provide nodes relabeled pure", () => {
+Deno.test("validator rejects an empty-row run node relabeled pure", () => {
   const base = lowered(`
 type Int = int
-service Clock { now(): Int }
-const clock = layer(Clock, { now: () => 1 })
 export const ran = (): Int ~> run(defer(1))
-export const provided = (): Int ~> provide(clock, Clock.now())
 `);
-  for (
-    const [name, kind] of [["ran", "run"], ["provided", "provide"]] as const
-  ) {
+  for (const [name, kind] of [["ran", "run"]] as const) {
     const module = structuredClone(base.main);
     const declaration = module.declarations.find((item) =>
       item.kind === "function" && item.name === name

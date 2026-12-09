@@ -85,7 +85,6 @@ export function createFamilyRows(): Rows<PreludeCallName, FamilyContext> {
     defer: effect.defer,
     run: effect.run,
     race: effect.race,
-    provide: layer.provide,
     layer: layer.layer,
     mergeLayers: layer.mergeLayers,
     makeRef: ref.makeRef,

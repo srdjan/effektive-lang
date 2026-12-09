@@ -92,6 +92,9 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A name resolves to a declaration of the wrong kind for its position, or a builtin appears outside a call.",
   },
+  "unknown-name/005": {
+    description: "An expression calls the removed builtin `provide`.",
+  },
   "syntax/017": {
     description: "A parameter of an arrow has no parentheses.",
   },
@@ -139,7 +142,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "type-mismatch/010": {
     description:
-      "A prelude function or constructor gets an argument that it does not accept: fail, retry, provide, an identity constructor, or a collection builtin.",
+      "A prelude function or constructor gets an argument that it does not accept: fail, retry, an identity constructor, or a collection builtin.",
   },
   "type-mismatch/011": {
     description:
@@ -352,7 +355,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "validation/006": {
     description:
-      "Control: a retry job or a provide job is not a zero-argument function, a retry count is not a finite nonnegative safe integer, or a provider expression has no provider type.",
+      "Control: a retry job is not a zero-argument function, a retry count is not a finite nonnegative safe integer, or a provider expression has no provider type.",
   },
   "validation/007": {
     description:

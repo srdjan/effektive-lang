@@ -1,5 +1,5 @@
 // Fast suite covering dependency-capturing `layer(...)`, checked replayability
-// across layers, vertical `provide(depLayer, targetLayer)`, `effektive.json`
+// across layers, `effektive.json`
 // `architecture` rules (`requirement-contract/004`), and `analyzeArchitectureMatrix`
 // + `effektive check --matrix`.
 
@@ -191,42 +191,7 @@ export const RepoByRef: Layer<Repo, never, Pool> =
   });
 });
 
-Deno.test("vertical provide(depLayer, targetLayer) discharges provided services cleanly", () => {
-  const rev = validateOk({
-    "effektive.json": "{}\n",
-    "m.eff": `
-export type Int = int
-export error PoolDown = { reason: string }
-export error RepoDown = { code: Int }
-export service Pool {
-  idempotent query(n: Int): Int fails PoolDown
-}
-export service Metrics {
-  readonly inc(): void
-}
-export service Repo {
-  idempotent save(n: Int): Int fails RepoDown
-}
-export const PoolLive: Layer<Pool> = layer(Pool, { query: (n) => n + 1 })
-export const RepoFromPool: Layer<Repo, never, Pool | Metrics> =
-  layer(Repo, {
-    save: (n) ~> {
-      Metrics.inc()
-      try { Pool.query(n) } catch { PoolDown(_e) => fail(RepoDown({ code: 500 })) }
-    },
-  })
-export const PartiallyWired: Layer<Repo, never, Metrics> =
-  provide(PoolLive, RepoFromPool)
-export const PipedWired: Layer<Repo, never, Metrics> =
-  PoolLive |> provide(RepoFromPool)
-export const runWithMetrics = (): Int fails RepoDown with Metrics ~>
-  provide(PartiallyWired, Repo.save(41))
-`,
-  });
-  assert(rev.moduleNames().includes("m"));
-});
-
-Deno.test("independent validator catches forged layer/provide-layer invariant breaks", () => {
+Deno.test("independent validator catches forged layer invariant breaks", () => {
   const baseFiles = {
     "effektive.json": "{}\n",
     "m.eff": `
@@ -243,7 +208,6 @@ export service Repo {
 export const PoolLive: Layer<Pool> = layer(Pool, { query: (n) => n })
 export const RepoFromPool: Layer<Repo, never, Pool> =
   layer(Repo, { save: (n) ~> Pool.query(n) })
-export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
 `,
   };
   const rev = check(baseFiles);
@@ -401,26 +365,6 @@ export const Wired: Layer<Repo> = provide(PoolLive, RepoFromPool)
       ),
       JSON.stringify(diags),
     );
-  }
-
-  // Forge 7: provide-layer with non-provider provider or non-provider target
-  for (const field of ["provider", "target"] as const) {
-    const ir = clone();
-    const wired = ir.declarations.find((d) =>
-      d.kind === "constant" && d.name === "Wired"
-    );
-    assert(wired?.kind === "constant");
-    const provideLayer = wired.value;
-    assert(provideLayer.kind === "provide-layer");
-    (provideLayer as Record<string, unknown>)[field] = {
-      kind: "literal",
-      value: 2,
-      type: { kind: "primitive", name: "number" },
-      execution: "pure",
-      effects: { failures: [], requirements: [] },
-      span: provideLayer.span,
-    };
-    assert(validateModule(ir, sources).length > 0);
   }
 });
 

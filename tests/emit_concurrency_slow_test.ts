@@ -583,17 +583,17 @@ console.log(JSON.stringify({ attempts, tag: error._tag }));
   });
 });
 
-Deno.test("source Layers merge and provide their declared services", async () => {
+Deno.test("source Layers merge, and the host entry provides their declared services", async () => {
   await withTemporary(async (dir) => {
     buildMain(
       dir,
       [
-        "service First { one(): Int }",
-        "service Second { two(): Int }",
+        "export service First { one(): Int }",
+        "export service Second { two(): Int }",
         "const first = layer(First, { one: () => 1 })",
         "const second = layer(Second, { two: () => 2 })",
-        "const both: Layer<First | Second> = mergeLayers(first, second)",
-        "export const main = (): Int ~> provide(both, First.one() + Second.two())",
+        "export const both: Layer<First | Second> = mergeLayers(first, second)",
+        "export const main = (): Int with First.one | Second.two ~> First.one() + Second.two()",
         "type Int = int",
         "",
       ].join("\n"),
@@ -602,8 +602,8 @@ Deno.test("source Layers merge and provide their declared services", async () =>
       dir,
       `
 import { Effect } from "effect";
-import { main } from "./main.ts";
-console.log(JSON.stringify({ value: await Effect.runPromise(main()) }));
+import { both, main } from "./main.ts";
+console.log(JSON.stringify({ value: await Effect.runPromise(main().pipe(Effect.provide(both))) }));
 `,
     );
     assertEquals(result, { value: 3 });
@@ -617,12 +617,12 @@ Deno.test("source Layer acquisition carries its failure and service requirement"
       [
         "export error Stop = {}",
         "export service Source { next(): Int fails Stop }",
-        "service First { one(): Int }",
-        "const first: Layer<First, Stop, Source.next> = layer(First, {",
+        "export service First { one(): Int }",
+        "export const first: Layer<First, Stop, Source.next> = layer(First, {",
         "  const value = Source.next()",
         "  { one: () => value }",
         "})",
-        "export const main = (): Int fails Stop with Source.next ~> provide(first, First.one())",
+        "export const main = (): Int with First.one ~> First.one()",
         "type Int = int",
         "",
       ].join("\n"),
@@ -631,9 +631,9 @@ Deno.test("source Layer acquisition carries its failure and service requirement"
       dir,
       `
 import { Effect, Layer } from "effect";
-import { Source, main } from "./main.ts";
+import { Source, first, main } from "./main.ts";
 const SourceLive = Layer.succeed(Source)({ next: () => Effect.succeed(9) });
-console.log(JSON.stringify({ value: await Effect.runPromise(main().pipe(Effect.provide(SourceLive))) }));
+console.log(JSON.stringify({ value: await Effect.runPromise(main().pipe(Effect.provide(Layer.provide(first, SourceLive)))) }));
 `,
     );
     assertEquals(result, { value: 9 });

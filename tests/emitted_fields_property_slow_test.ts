@@ -400,16 +400,17 @@ export provider FeedLive provides Feed
 
 function hostMain(t1: string, t2: string, u: string): string {
   return `import { Ev, Feed, FeedLive, Meta, Text } from "host:feed"
+export const live: Layer<Feed> = FeedLive
 ${
     SHAPES.map((s, k) =>
       `const get${k} = (mode: Text): ${
         shapeType(s)
-      } ~> provide(FeedLive, Feed.m${k}(mode))
-export const texts${k} = (mode: Text): Option<Text>[] ~> {
+      } with Feed.m${k} ~> Feed.m${k}(mode)
+export const texts${k} = (mode: Text): Option<Text>[] with Feed.m${k} ~> {
   const r = get${k}(mode);
   [r.meta.${t1}, r.meta.${t2}]
 }
-export const unknown${k} = (mode: Text): Option<unknown> ~> get${k}(mode).meta.${u}`
+export const unknown${k} = (mode: Text): Option<unknown> with Feed.m${k} ~> get${k}(mode).meta.${u}`
     ).join("\n")
   }
 `;
@@ -496,6 +497,7 @@ function expectedHost(
 const RUN_HEADER = `import { Cause, Effect, Exit, Option } from "effect";
 import * as m from "./rec.ts";
 import * as h from "./main.ts";
+import { FeedLive } from "./host.ts";
 
 type Flat = readonly (string | null)[] | "reject";
 type Canon = unknown;
@@ -538,9 +540,9 @@ ${records.map((r, i) => recordSource(i, r)).join("")}${unions.source}`;
     host.cases[`${k}`].map((_c, i) =>
       `{ texts: await host(h.texts${k}(${
         JSON.stringify(`${i}`)
-      }).pipe(Effect.map(flat))), unknown: await host(h.unknown${k}(${
+      }).pipe(Effect.map(flat), Effect.provide(FeedLive))), unknown: await host(h.unknown${k}(${
         JSON.stringify(`${i}`)
-      }).pipe(Effect.map(Option.isSome))) }`
+      }).pipe(Effect.map(Option.isSome), Effect.provide(FeedLive))) }`
     )
   );
   const run = `${RUN_HEADER}

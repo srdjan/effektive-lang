@@ -463,13 +463,13 @@ Deno.test("build --tsc prints a host-boundary diagnostic at the import and a hos
 });
 
 Deno.test("build --tsc prints a source error at the .eff position and a generated error at the generated position", async () => {
-  // Line 11, column 39 of main.ts is the call `displayName("u1")`.
-  // It comes from line 6, column 22 of main.eff.
+  // Line 11, column 3 of main.ts is the call `displayName("u1")`.
+  // It comes from line 7, column 49 of main.eff.
   const output = [
     "TS2322 [ERROR]: Type 'a' is not assignable to type 'b'.",
     '  displayName("u1")',
     "  ~",
-    `    at file://${ROOT}/main.ts:11:39`,
+    `    at file://${ROOT}/main.ts:11:3`,
     "",
     "TS2304 [ERROR]: Cannot find name 'q'.",
     "  q;",
@@ -489,7 +489,7 @@ Deno.test("build --tsc prints a source error at the .eff position and a generate
   );
   assertEquals(r.code, 1);
   assertEquals(r.stdout.trim().split("\n"), [
-    "main.eff:6:22: error TS2322: Type 'a' is not assignable to type 'b'.",
+    "main.eff:7:49: error TS2322: Type 'a' is not assignable to type 'b'.",
     "main.ts:1:1: error TS2304: Cannot find name 'q'.",
   ]);
 });

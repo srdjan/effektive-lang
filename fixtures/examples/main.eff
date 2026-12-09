@@ -1,6 +1,7 @@
 import { displayName } from "./users.eff"
-import { Name, StoreUnavailable } from "./users-service.eff"
+import { Name, StoreUnavailable, Users } from "./users-service.eff"
 import { UsersLive } from "host:providers"
 
-export const main = (): Name ~>
-  provide(UsersLive, displayName("u1"))
+export const live: Layer<Users> = UsersLive
+
+export const main = (): Name with Users.find ~> displayName("u1")

@@ -276,16 +276,6 @@ const POSITIONAL_BUILDERS: PositionalBuilders = {
     job: thunkExpr(arg(0), arg(0).type),
     options: arg(1),
   }),
-  "provide": (arg) => ({
-    kind: "provide",
-    provider: arg(0),
-    job: thunkExpr(arg(1), arg(1).type),
-  }),
-  "provide-layer": (arg) => ({
-    kind: "provide-layer",
-    provider: arg(0),
-    target: arg(1),
-  }),
   "timeout": (arg) => ({
     kind: "timeout",
     job: thunkExpr(arg(0), arg(0).type),
@@ -2315,7 +2305,7 @@ export function lowerModule(
     ok: true,
     value: {
       format: "light-functional-ir",
-      version: 12,
+      version: 13,
       module: module,
       sources: [checkedModule.path],
       imports: prelude === undefined

@@ -118,12 +118,12 @@
           },
           "range": {
             "start": {
-              "line": 5,
-              "character": 21
+              "line": 6,
+              "character": 48
             },
             "end": {
-              "line": 5,
-              "character": 32
+              "line": 6,
+              "character": 59
             }
           }
         }
@@ -176,12 +176,12 @@
             "uri": "file:///work/examples/main.eff",
             "range": {
               "start": {
-                "line": 5,
-                "character": 21
+                "line": 6,
+                "character": 48
               },
               "end": {
-                "line": 5,
-                "character": 32
+                "line": 6,
+                "character": 59
               }
             }
           },
@@ -211,12 +211,12 @@
         "result": {
           "range": {
             "start": {
-              "line": 5,
-              "character": 21
+              "line": 6,
+              "character": 48
             },
             "end": {
-              "line": 5,
-              "character": 32
+              "line": 6,
+              "character": 59
             }
           },
           "placeholder": "displayName"
@@ -254,12 +254,12 @@
                 {
                   "range": {
                     "start": {
-                      "line": 5,
-                      "character": 21
+                      "line": 6,
+                      "character": 48
                     },
                     "end": {
-                      "line": 5,
-                      "character": 32
+                      "line": 6,
+                      "character": 59
                     }
                   },
                   "newText": "shownName"
@@ -307,12 +307,12 @@
               "textEdit": {
                 "range": {
                   "start": {
-                    "line": 5,
-                    "character": 21
+                    "line": 6,
+                    "character": 48
                   },
                   "end": {
-                    "line": 5,
-                    "character": 32
+                    "line": 6,
+                    "character": 59
                   }
                 },
                 "newText": "displayName"
@@ -1018,7 +1018,7 @@
         "jsonrpc": "2.0",
         "id": 11,
         "result": {
-          "text": "sha256:59371ebe7d5600c75e31fb2b229c1e77eeeebe003fe6cb73830ccc95558aa418 (492 characters)",
+          "text": "sha256:24ed75145b807bdda30dba0d4cdb62a31112d5fb7efb8f1b3f62a0913597ca9b (502 characters)",
           "stale": false
         }
       }
@@ -1252,12 +1252,12 @@
             {
               "range": {
                 "start": {
-                  "line": 5,
-                  "character": 33
+                  "line": 6,
+                  "character": 60
                 },
                 "end": {
-                  "line": 5,
-                  "character": 34
+                  "line": 6,
+                  "character": 61
                 }
               },
               "severity": 1,

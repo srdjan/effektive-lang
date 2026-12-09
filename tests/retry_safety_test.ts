@@ -63,26 +63,6 @@ export const ok = (count: Ref<Int>): Int fails TimeoutError with Store.read | St
   assertEquals(validatedDiagnostics(source), []);
 });
 
-Deno.test("retry accepts readonly/idempotent methods inside provide layers when the layer itself is replayable", () => {
-  const source = `type Int = int
-service Unsafe {
-  charge(): Int
-}
-service Helper {
-  readonly read(): Int
-}
-const SafeLayer = layer(Unsafe, {
-  const value = Helper.read()
-  {
-    charge: () => value,
-  }
-})
-export const ok = (): Int with Helper.read ~>
-  retry(provide(SafeLayer, Unsafe.charge()), { times: 2 })
-`;
-  assertEquals(validatedDiagnostics(source), []);
-});
-
 Deno.test("retry rejects direct, transitive, indirect, parameter, piped, and multi-option unannotated capabilities with related spans", () => {
   const directSource = `type Int = int
 service Payments { charge(): Int }
@@ -215,23 +195,6 @@ export const f = (): void with Audit.write ~>
     scopeAndCap[1].related?.map((r) => spanText(scopeAndCapSource, r.span)),
     ["forkScoped(1)"],
   );
-
-  const unsafeLayer = `type Int = int
-service Target { run(): Int }
-service Audit { write(): Int }
-const BadLayer = layer(Target, {
-  const value = Audit.write()
-  {
-    run: () => value,
-  }
-})
-export const f = (): Int with Audit.write ~>
-  retry(provide(BadLayer, Target.run()), { times: 2 })
-`;
-  const layerDiags = singleDiagnostics(unsafeLayer);
-  assertEquals(layerDiags.map((d) => d.code), ["requirement-contract/003"]);
-  assert(layerDiags[0].message.includes("Audit.write"));
-  assert(!layerDiags[0].message.includes("Target.run"));
 });
 
 Deno.test("incremental updates reflect cross-module replayability modifier changes in retry", () => {

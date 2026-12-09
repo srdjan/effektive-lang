@@ -2,8 +2,8 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:c2fe213a3bd14d96af6834bdb2d1789534daf692246d4f13dc897acbbd5b18a1",
-    "main.ts": "sha256:50ae18888b2b38461c5c002a62822014608d77cf8a15d3b1e5294395794b8ae0"
+    "m.eff": "sha256:ddd86a0fac93dc54a49cc0b4c7477ae51b79665acfe9adb8f9d92252dc864101",
+    "main.ts": "sha256:e2351c885b95950f2469e469f20d9eb7e24cf8df9ad6669182695c5bf5b1e4a8"
   },
   "scenario": "cli/emit-eval-order",
   "steps": [
@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "m.ts": "sha256:176c6b8ecacd2a1cdad816b7ce032c8195c840b2e263aeabd1d60af7650f2d83",
-        "m.ts.map": "sha256:b760467154b65e56f67a46432e84f0afadaf52f6bb3491f7df3c1e8158594292"
+        "m.ts": "sha256:8c88dcbbd381e2aa2636c9b227436315911910cdb57d88ad09a879ae35941766",
+        "m.ts.map": "sha256:8c7990eba66fdb1334f55640d57a02ee78c78fbb80c9ff8ac5b1f1b5c566496c"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,7 +29,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"wiredPure\":\"division by zero\",\"wiredMixed\":\"division by zero\",\"mixedLog\":[],\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[]}\n"
+      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[]}\n"
     }
   ],
   "twins": {}

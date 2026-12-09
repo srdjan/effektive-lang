@@ -330,12 +330,6 @@ function syntheticNodes(): Record<Expr["kind"], Expr> {
       left: leaf(),
       right: leaf(),
     },
-    "provide-layer": {
-      ...a,
-      kind: "provide-layer",
-      provider: leaf(),
-      target: leaf(),
-    },
     "retry-schedule": { ...a, kind: "retry-schedule", step: leaf() },
     "retry-with-schedule": {
       ...a,
@@ -421,7 +415,6 @@ function syntheticNodes(): Record<Expr["kind"], Expr> {
     log: { ...a, kind: "log", message: leaf(), level: "info", fields: leaf() },
     random: { ...a, kind: "random" },
     "random-int": { ...a, kind: "random-int", min: leaf(), max: leaf() },
-    provide: { ...a, kind: "provide", provider: leaf(), job: leaf() },
     binary: {
       ...a,
       kind: "binary",

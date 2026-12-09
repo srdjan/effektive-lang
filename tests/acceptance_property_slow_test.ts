@@ -127,7 +127,7 @@ Deno.test("token edits of the examples keep accepted programs valid and emittabl
   const tally = newTally();
   for (const seed of SEEDS) exercise(exampleFiles(), seed, 40, tally);
   assertNoFailures(tally);
-  assertEquals([tally.accepted, tally.rejected], [681, 1239]);
+  assertEquals([tally.accepted, tally.rejected], [671, 1249]);
 });
 
 Deno.test("token edits of generated projects keep accepted programs valid and emittable", () => {
@@ -137,5 +137,5 @@ Deno.test("token edits of generated projects keep accepted programs valid and em
     exercise(Object.fromEntries(allFiles(project)), seed, 25, tally);
   }
   assertNoFailures(tally);
-  assertEquals([tally.accepted, tally.rejected], [196, 404]);
+  assertEquals([tally.accepted, tally.rejected], [205, 395]);
 });

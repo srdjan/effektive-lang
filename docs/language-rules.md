@@ -607,6 +607,7 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `unknown-name/002` | [Projects and names](#projects-and-names) | Export the declaration from its module, or import a name that the module exports. |
 | `unknown-name/003` | [Projects and names](#projects-and-names) | Call a method that the service declares, or add the method to the service. |
 | `unknown-name/004` | [Projects and names](#projects-and-names) | Use a name of the kind that the position needs, and call a builtin directly. |
+| `unknown-name/005` | [Projects and names](#projects-and-names) | Export the layer, and supply it in the host entry with `Effect.provide`. |
 | `syntax/017` | [Concise source forms](#concise-source-forms) | Put parentheses around the arrow parameter. |
 | `syntax/018` | [Explicit record fields](#explicit-record-fields) | Write a field name and its value, as in `id: id`. |
 | `syntax/019` | [Explicit record fields](#explicit-record-fields) | Bind the record once and read each selected field in order. |

@@ -326,7 +326,7 @@ Deno.test("definition of a capability goes to the method of the service", () => 
 
 Deno.test("definition of a host provider goes into the interface file", () => {
   const main = FILES["main.eff"];
-  const at = offsetOf(main, "provide(UsersLive", "provide(".length + 2);
+  const at = offsetOf(main, "= UsersLive", "= ".length + 2);
   const found = definitionAt(examples, "main.eff", at);
   const host = FILES["host/providers.effi"];
   const name = host.indexOf("UsersLive");

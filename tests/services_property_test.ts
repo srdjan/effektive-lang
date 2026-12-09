@@ -155,12 +155,6 @@ const STAGES: readonly StageRow[] = [
     call: "forkScoped(lead())",
   },
   {
-    name: "provide",
-    value: "layer(First, { const v = Feed.pull(); { one: () => v } })",
-    pipe: "provide(First.one())",
-    call: "provide(lead(), First.one())",
-  },
-  {
     name: "retrySchedule",
     value: "((e: Stop, attempt: Int): Option<Duration> => None)",
     pipe: "retrySchedule",
@@ -422,7 +416,7 @@ for (const seeds of [[1, 2], [3, 4], [5, 6], [7, 8]]) {
   Deno.test(`BP2-20.L1: a stage and its call form lower to equal effect sets, seeds ${seeds.join(" and ")}`, () => {
     const counts = new Map<string, number>();
     sweepStages(counts, seeds);
-    assertEquals(sorted(counts), [["stage accepted", 40]]);
+    assertEquals(sorted(counts), [["stage accepted", 38]]);
   });
 }
 

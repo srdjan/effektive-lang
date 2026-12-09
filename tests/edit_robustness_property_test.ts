@@ -146,14 +146,14 @@ for (const seed of SEEDS) {
 }
 
 const EXPECTED_L1: Record<number, readonly [number, number]> = {
-  1: [26, 4],
-  2: [26, 4],
-  3: [28, 2],
+  1: [24, 6],
+  2: [27, 3],
+  3: [27, 3],
   4: [21, 9],
   5: [28, 2],
-  6: [25, 5],
+  6: [26, 4],
   7: [24, 6],
-  8: [22, 8],
+  8: [25, 5],
 };
 
 const EXPECTED_SPREAD: Record<number, readonly [number, number]> = {
@@ -400,49 +400,49 @@ for (const seed of SEEDS) {
 
 const L4_ANSWERED: Record<number, Record<string, number>> = {
   1: {
-    completions: 110,
-    hover: 4,
-    signature: 1,
-    definition: 15,
-    references: 15,
+    completions: 107,
+    definition: 18,
+    hover: 8,
+    references: 18,
+    signature: 3,
   },
   2: {
-    completions: 113,
-    hover: 19,
+    completions: 114,
+    definition: 22,
+    hover: 23,
+    references: 22,
     signature: 2,
-    definition: 33,
-    references: 33,
   },
   3: {
-    completions: 116,
-    hover: 11,
+    completions: 109,
+    definition: 20,
+    hover: 13,
+    references: 20,
     signature: 2,
-    definition: 19,
-    references: 19,
   },
-  4: { completions: 111, hover: 15, definition: 21, references: 21 },
-  5: { completions: 115, hover: 18, definition: 23, references: 23 },
+  4: { completions: 112, definition: 21, hover: 15, references: 21 },
+  5: {
+    completions: 111,
+    definition: 26,
+    hover: 21,
+    references: 26,
+    signature: 3,
+  },
   6: {
-    completions: 115,
-    hover: 10,
-    signature: 1,
-    definition: 24,
-    references: 24,
+    completions: 113,
+    definition: 26,
+    hover: 11,
+    references: 26,
+    signature: 2,
   },
   7: {
-    completions: 107,
-    hover: 17,
-    signature: 2,
-    definition: 26,
-    references: 26,
+    completions: 103,
+    definition: 21,
+    hover: 18,
+    references: 21,
+    signature: 4,
   },
-  8: {
-    completions: 116,
-    hover: 12,
-    signature: 2,
-    definition: 26,
-    references: 26,
-  },
+  8: { completions: 113, definition: 26, hover: 9, references: 26 },
 };
 
 /** Programs whose signatures hold an unresolved type name. */

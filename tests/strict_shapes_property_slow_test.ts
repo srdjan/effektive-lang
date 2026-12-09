@@ -696,8 +696,16 @@ interface Position3 {
   readonly result: string;
   readonly operand: string;
   readonly body: (operand: string, d: Draws) => string;
+  /** The TypeScript expression of the value, given the module namespace. Default: the run of `main()`. */
+  readonly call?: (m: string) => string;
   readonly expected: (d: Draws) => unknown;
 }
+
+/** The sum of both services of a merged layer, supplied by the host script. */
+const mergedSum = (m: string): string =>
+  run(
+    `${m}.main().pipe(Effect.flatMap((layer) => Effect.all([${m}.Clock.use(($s) => $s.now()), ${m}.Other.use(($s) => $s.val())]).pipe(Effect.map(([a, b]) => a + b), Effect.provide(layer))))`,
+  );
 
 const caught = (expression: string): string =>
   `try { ${expression} } catch { E(e) => e.code }`;
@@ -1014,22 +1022,6 @@ const POSITIONS: readonly Position3[] = [
     expected: (d) => d.a,
   },
   {
-    name: "provide",
-    label: "layer",
-    result: "Int",
-    operand: "mkLayer()",
-    body: (o) => `provide(${o}, Clock.now())`,
-    expected: (d) => d.a,
-  },
-  {
-    name: "provide",
-    label: "job",
-    result: "Int",
-    operand: "mkInt()",
-    body: (o) => `provide(live, ${o})`,
-    expected: (d) => d.a,
-  },
-  {
     name: "run",
     label: "effect value",
     result: "Int",
@@ -1065,18 +1057,19 @@ const POSITIONS: readonly Position3[] = [
   {
     name: "mergeLayers",
     label: "first layer",
-    result: "Int",
+    result: "Layer<Clock | Other>",
     operand: "mkLayer()",
-    body: (o) =>
-      `provide(mergeLayers(${o}, otherLive), Clock.now() + Other.val())`,
+    body: (o) => `mergeLayers(${o}, otherLive)`,
+    call: mergedSum,
     expected: (d) => d.a + d.b,
   },
   {
     name: "mergeLayers",
     label: "second layer",
-    result: "Int",
+    result: "Layer<Clock | Other>",
     operand: "mkOtherLayer()",
-    body: (o) => `provide(mergeLayers(live, ${o}), Clock.now() + Other.val())`,
+    body: (o) => `mergeLayers(live, ${o})`,
+    call: mergedSum,
     expected: (d) => d.a + d.b,
   },
 ];
@@ -1120,8 +1113,8 @@ const HEAD3 = (d: Draws): string =>
 type Bool = boolean
 type Text = string
 error E = { code: Int }
-service Clock { now(): Int }
-service Other { val(): Int }
+export service Clock { now(): Int }
+export service Other { val(): Int }
 const otherLive = layer(Other, { val: () => ${d.b} })
 const live = layer(Clock, { now: () => ${d.a} })
 const failing = (): Int fails E ~> fail(E({ code: ${d.a} }))
@@ -1170,7 +1163,7 @@ function operandPrograms(random: Random): Program[] {
     const program = (form: "direct" | "bound", body: string): Program => ({
       variant: `${p.name} ${p.label}, ${form}`,
       source: `${HEAD3(d)}export const main = (): ${p.result} ~> ${body}\n`,
-      call: (m) => run(`${m}.main()`),
+      call: p.call ?? ((m) => run(`${m}.main()`)),
       expected: p.expected(d),
       outcome: p.name,
     });
@@ -1186,7 +1179,7 @@ const L3_SEEDS = [3] as const;
 for (const seed of L3_SEEDS) {
   Deno.test(`BP2-33.L3: seed ${seed} an effectful operand gives the value of its bind-first form`, async () => {
     const programs = operandPrograms(makeRandom(seed));
-    assertEquals(programs.length, 92);
+    assertEquals(programs.length, 88);
     const ran = await runPrograms(programs, "effektive-shapes-l3-");
     assertValues(seed, ran);
   });

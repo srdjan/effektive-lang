@@ -64,8 +64,7 @@ export type LeafKind =
   | "log"
   | "random"
   | "random-int"
-  | "uninterruptible"
-  | "provide";
+  | "uninterruptible";
 type ShapeTable = {
   readonly [K in ExprKind]: Shape<ExprOf<K>> & {
     readonly leaf: K extends LeafKind ? "leaf" : Exclude<LeafRule, "leaf">;
@@ -173,10 +172,6 @@ const SHAPE_ROWS: ShapeTable = {
   "update-ref": { children: (e) => [e.ref, e.transform], leaf: "leaf" },
   layer: { children: (e) => [e.acquire], leaf: "structural" },
   "merge-layers": { children: (e) => [e.left, e.right], leaf: "structural" },
-  "provide-layer": {
-    children: (e) => [e.provider, e.target],
-    leaf: "structural",
-  },
   "retry-schedule": { children: (e) => [e.step], leaf: "structural" },
   "retry-with-schedule": {
     children: (e) => effectful([e.job, e.options]),
@@ -241,11 +236,6 @@ const SHAPE_ROWS: ShapeTable = {
   uninterruptible: {
     children: (e) => effectful([e.job]),
     deferred: (e) => pure([e.job]),
-    leaf: "leaf",
-  },
-  provide: {
-    children: (e) => effectful([e.provider, e.job]),
-    deferred: (e) => pure([e.provider, e.job]),
     leaf: "leaf",
   },
   binary: { children: (e) => [e.left, e.right], leaf: "structural" },

@@ -237,8 +237,8 @@ export const ld: Layer<D> = layer(D, { d: () => 4 })
 export const three: Layer<A | B | C, never, A.a> = mergeLayers(la, lb, lc)
 export const four: Layer<A | B | C | D, never, A.a> = mergeLayers(la, lb, lc, ld)
 export const useThree = (): Int fails E1 with A.a | B.b | C.c ~> A.a() + B.b() + C.c()
-export const runAll = (): Int fails E1 | E2 with A.a ~>
-  provide(four, A.a() + B.b() + C.c() + D.d())
+export const runAll = (): Int fails E1 | E2 with A.a | B.b | C.c | D.d ~>
+  A.a() + B.b() + C.c() + D.d()
 `,
   });
 
@@ -359,7 +359,6 @@ export const retriedSched = (): Int fails Boom with Store.read ~> retry(Store.re
 export const timed = (): Int fails TimeoutError | Boom with Store.read ~> timeout(Store.read(), 100ms)
 export const repeated = (): Int fails Boom with Store.read ~> repeat(Store.read(), { times: 2 })
 export const masked = (): Int fails Boom with Store.read ~> uninterruptible(Store.read())
-export const provided = (): Int fails Boom ~> provide(storeDirect, Store.read())
 
 export const blockExpr = (): Int => {
   const x = {

@@ -199,7 +199,6 @@ export type Expr =
   | Node<{ readonly kind: "update-ref"; readonly ref: Expr; readonly transform: Expr }>
   | Node<{ readonly kind: "layer"; readonly service: ServiceId; readonly acquire: Expr }>
   | Node<{ readonly kind: "merge-layers"; readonly left: Expr; readonly right: Expr }>
-  | Node<{ readonly kind: "provide-layer"; readonly provider: Expr; readonly target: Expr }>
   | Node<{ readonly kind: "retry-schedule"; readonly step: Expr }>
   | Node<{ readonly kind: "retry-with-schedule"; readonly job: Expr; readonly options: Expr }>
   | Node<{ readonly kind: "schema"; readonly op: "identity" | "array" | "struct" | "optional-key" | "null-to-missing-key" | "option-from-optional-key" | "default-key" | "constructor-default" | "default-null-key" | "default-encoded-key" | "optional-transform" | "optional-from-required" | "union" | "transform" | "recursive"; readonly arguments: readonly Expr[] }>
@@ -227,7 +226,6 @@ export type Expr =
   | Node<{ readonly kind: "random" }>
   | Node<{ readonly kind: "random-int"; readonly min: Expr; readonly max: Expr }>
   | Node<{ readonly kind: "uninterruptible"; readonly job: Expr }>
-  | Node<{ readonly kind: "provide"; readonly provider: Expr; readonly job: Expr }>
   | Node<{
       readonly kind: "binary";
       readonly operator: "+" | "-" | "*" | "/" | "%" | "===" | "!==" | "<" | "<=" | ">" | ">=" | "&&" | "||";
@@ -327,7 +325,7 @@ export type Import = {
 
 export type ModuleIR = {
   readonly format: "light-functional-ir";
-  readonly version: 12;
+  readonly version: 13;
   readonly module: string;
   /** A validator also receives immutable source texts keyed by these identifiers. */
   readonly sources: readonly string[];

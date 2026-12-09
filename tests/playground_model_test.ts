@@ -152,7 +152,7 @@ Deno.test("hoverLines gives labelled blocks and a one-line cursor text", () => {
 Deno.test("wrapIndent hangs a wrapped part past the indent of its line", () => {
   assertEquals(wrapIndent("", 4), WRAP_HANG);
   assertEquals(wrapIndent("export const main", 4), WRAP_HANG);
-  assertEquals(wrapIndent("  provide(UsersLive)", 4), 2 + WRAP_HANG);
+  assertEquals(wrapIndent("  retry(UsersLive)", 4), 2 + WRAP_HANG);
   assertEquals(wrapIndent("\tx", 4), 4 + WRAP_HANG);
   assertEquals(wrapIndent(" \tx", 4), 4 + WRAP_HANG);
   assertEquals(wrapIndent("    ", 4), 4 + WRAP_HANG);

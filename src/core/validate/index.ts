@@ -58,7 +58,10 @@ export function validateModule(
     () => checkDeclarationHeaders(ctx, ir),
   );
   report = guard("declarations", fallback, () => checkRecursion(ctx, ir));
-  for (const entry of ir.declarations.entries()) {
+  // A string is iterable, so a forged declaration list can pass `buildWorld`.
+  // The header check above reports it, and the body checks skip it.
+  const declarations = Array.isArray(ir.declarations) ? ir.declarations : [];
+  for (const entry of declarations.entries()) {
     const d = entry[1];
     const i = entry[0];
     const path = `declarations[${i}]`;

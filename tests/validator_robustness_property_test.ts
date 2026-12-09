@@ -293,11 +293,11 @@ Deno.test("BP2-28.L1: one changed annotation of a lowered IR gives diagnostics o
     }
   }
   assertEquals(sorted(counts), [
-    ["execution", 21],
-    ["failure added", 19],
-    ["failure dropped", 7],
-    ["requirement added", 18],
-    ["requirement dropped", 5],
+    ["execution", 19],
+    ["failure added", 22],
+    ["failure dropped", 4],
+    ["requirement added", 21],
+    ["requirement dropped", 4],
     ["type", 26],
   ]);
 });
@@ -455,9 +455,9 @@ Deno.test("BP2-28.L2: a lowered IR with deletions and null values gives an array
   );
   assertEquals(sorted(counts), [
     ["deleted", 97],
-    ["deleted, valid", 13],
+    ["deleted, valid", 12],
     ["null", 95],
-    ["null, valid", 7],
+    ["null, valid", 6],
   ]);
 });
 
@@ -474,7 +474,7 @@ Deno.test("BP2-28.L2: a lowered IR with wrong-kind nodes gives an array of diagn
   );
   assertEquals(sorted(counts), [
     ["wrong kind", 192],
-    ["wrong kind, valid", 19],
+    ["wrong kind, valid", 17],
   ]);
 });
 
@@ -529,7 +529,7 @@ Deno.test("BP2-28.L2: a null declaration or a service without methods gives one 
     }
   }
   assertEquals(sorted(counts), [
-    ["null declaration", 69],
+    ["null declaration", 72],
     ["service without methods", 6],
   ]);
 });
@@ -725,8 +725,8 @@ Deno.test("BP2-28.L4: each span of a lowered IR lies within its source text, and
     ["forged own span", 24],
     ["forged payload span", 24],
     ["forged payload span without its text", 24],
-    ["own span", 843],
-    ["payload span", 662],
+    ["own span", 826],
+    ["payload span", 562],
   ]);
 });
 
@@ -848,8 +848,7 @@ Deno.test("BP2-28.L4: the failure and requirement unions of each emitted functio
     }
   }
   assertEquals(sorted(counts), [
-    ["failures, no requirements", 25],
-    ["failures, requirements", 43],
+    ["failures, requirements", 68],
     ["no failures, requirements", 20],
     ["private effect function without a header", 5],
     ["pure header", 158],

@@ -136,7 +136,6 @@ Deno.test("evaluatedChildren omits the deferred children of a leaf", () => {
   }));
   const cases: readonly [Expr, readonly Expr[], readonly Expr[]][] = [
     [{ ...A, kind: "retry", job: a, times: 1 }, [], [a]],
-    [{ ...A, kind: "provide", provider: a, job: b }, [], [a, b]],
     [{ ...A, kind: "retry-with-schedule", job: a, options: b }, [], [a, b]],
     [{ ...A, kind: "repeat", job: a, options: null }, [], [a]],
     [{ ...A, kind: "repeat", job: a, options: b }, [], [a, b]],
@@ -191,7 +190,7 @@ Deno.test("a structural node has no evaluated children, and a call has all", () 
   assertEquals(evaluatedChildren(call), [a, b]);
 });
 
-Deno.test("the table marks the 27 leaf kinds", () => {
+Deno.test("the table marks the 26 leaf kinds", () => {
   let kinds = new Set<string>();
   for (const ir of irOfExamplesAndEmitFixtures()) {
     for (const declaration of ir.declarations) {
@@ -208,7 +207,7 @@ Deno.test("the table marks the 27 leaf kinds", () => {
       );
     }
   }
-  // The fixtures reach part of the 27 kinds. Each reached kind is in the list.
+  // The fixtures reach part of the 26 kinds. Each reached kind is in the list.
   const LEAVES = {
     "schema-make": true,
     "schema-decode": true,
@@ -217,7 +216,6 @@ Deno.test("the table marks the 27 leaf kinds", () => {
     "fail": true,
     "retry": true,
     "retry-with-schedule": true,
-    "provide": true,
     "run": true,
     "scoped": true,
     "fork-scoped": true,
@@ -239,6 +237,6 @@ Deno.test("the table marks the 27 leaf kinds", () => {
     uninterruptible: true,
   } satisfies Record<LeafKind, true>;
 
-  assert(kinds.size > 5, `${kinds.size} leaf kinds reached`);
+  assert(kinds.size >= 5, `${kinds.size} leaf kinds reached`);
   for (const kind of kinds) assert(Object.hasOwn(LEAVES, kind), kind);
 });

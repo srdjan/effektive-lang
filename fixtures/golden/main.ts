@@ -7,6 +7,8 @@ import { UsersLive } from "./users-live.ts";
 
 const UsersLive$host: Layer.Layer<Users> = UsersLive;
 
-export const main = (): Effect.Effect<Name, StoreUnavailable> =>
-  Effect.provide(Effect.suspend(() => displayName("u1")), UsersLive$host);
+export const main = (): Effect.Effect<Name, StoreUnavailable, Users> =>
+  displayName("u1");
+
+export const live: Layer.Layer<Users> = UsersLive$host;
 //# sourceMappingURL=main.ts.map

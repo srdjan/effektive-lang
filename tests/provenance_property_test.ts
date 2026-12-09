@@ -42,7 +42,7 @@ export const makeJob = (): ${JOB} => pending
 const CLEAN = "";
 
 /** The origins of the forwarded value. */
-type Origin = "local" | "input" | "provided";
+type Origin = "local" | "input";
 
 interface Built {
   readonly outcomes: ReadonlyMap<string, string>;
@@ -65,7 +65,6 @@ function checkModule(
   const main =
     `import { Allowed, Flag, Int, Users, makeJob } from "./services.eff"
 const accept = (job: ${JOB}): void => {}
-const live: Layer<Users> = layer(Users, { read: () => 1 })
 ${body}`;
   const result = checkProject(
     memoryHost({
@@ -255,13 +254,6 @@ const CONSUMERS: readonly Consumer[] = [
   ),
 ];
 
-/** A statement with no value to forward, under a layer that provides `Users`. */
-const PROVIDED: readonly string[] = [
-  "const _ = provide(live, repeat(Users.read(), { until: (n) => n > 0 }))",
-  `const s = unfold(0, (n): Option<[Int, Int]> ~> if (n < 1) { Some([Users.read(), n + 1]) } else { None })
-  provide(live, runStream(s, sinkForEach((_n) => {})))`,
-];
-
 interface Indirection {
   readonly name: string;
   readonly prelude: (v: string) => string;
@@ -316,7 +308,7 @@ const HEAD =
   `(input: ${JOB}, jobs: Stream<${JOB}>, xs: Stream<Int>, cond: Flag, pair: ${PAIR}): void`;
 
 /**
- * One function for each consumer, and one for each statement under a layer.
+ * One function for each consumer.
  * The origin alternates with the step and the seed, so that the seeds cover
  * each consumer with each origin. `random` picks the local expression and the
  * indirection.
@@ -347,19 +339,7 @@ function provenanceCases(random: Random, seedIndex: number): ProvenanceCase[] {
       } {\n  ${indirection.prelude(expression)}${text}\n}\n`,
     };
   });
-  const provided = PROVIDED.map((text, index): ProvenanceCase => {
-    const step = forwarded.length + index;
-    return {
-      step,
-      origin: "provided",
-      consumer: "provided",
-      indirection: "none",
-      clause: "",
-      name: `run${step}`,
-      source: `export const run${step} = ${HEAD} ~> {\n  ${text}\n}\n`,
-    };
-  });
-  return [...forwarded, ...provided];
+  return forwarded;
 }
 
 /** The module text of the cases. A `with` clause is added when `written`. */
@@ -399,7 +379,6 @@ Deno.test("BP2-19.L1: an export that writes the service method reports no diagno
   assertEquals(tally, {
     "input: clean": 156,
     "local: clean": 156,
-    "provided: clean": 16,
   });
 });
 
@@ -618,7 +597,6 @@ Deno.test("BP2-19.L3: an export without a with clause reports the service method
     "input: clean": 14,
     "local: 001": 64,
     "local: clean": 14,
-    "provided: clean": 8,
   });
 });
 

@@ -1,4 +1,4 @@
-// Validation of the Layer builtins: layer, mergeLayers, provide, and provideLayer.
+// Validation of the Layer builtins: layer and mergeLayers.
 
 import { AREA, type ValidationPath } from "../report.ts";
 import { setFrom } from "../../runtime.ts";
@@ -9,16 +9,8 @@ import {
   SCOPE_CAPABILITY,
   type ServiceId,
 } from "../../ir.ts";
-import {
-  type Active,
-  combine,
-  EFFECT_ONLY,
-  effectOf,
-  minus,
-  sortedUnique,
-  unionEffects,
-} from "../sets.ts";
-import { asFunction, fits, show, unfold } from "../typing.ts";
+import { combine, sortedUnique, unionEffects } from "../sets.ts";
+import { asFunction, fits, unfold } from "../typing.ts";
 import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult } from "../results.ts";
 
@@ -223,81 +215,4 @@ export function mergeLayers(
       effects: unionEffects([a.acquisition.effects, b.acquisition.effects]),
     },
   }, combine([left, right]));
-}
-
-export function provide(
-  c: ValidatorCore,
-  e: Extract<Expr, { kind: "provide" }>,
-  path: ValidationPath,
-): Comp {
-  const provider = c.check(e.provider, `${path}.provider`);
-  const job = c.check(e.job, `${path}.job`);
-  const providerType = unfold(c.env, provider.type);
-  if (providerType.kind !== "provider") {
-    c = flagCore(
-      c,
-      AREA.control,
-      `${path}.provider`,
-      `provide needs a provider, but the expression has type ${
-        show(provider.type)
-      }`,
-      e.provider.span,
-    );
-  }
-  const fn = c.jobFunction(job, `${path}.job`, e.job.span, "provide");
-  if (fn === undefined || providerType.kind !== "provider") {
-    return c.poison();
-  }
-  const invocation: Active = {
-    failures: fn.effects.failures,
-    requirements: minus(fn.effects.requirements, providerType.provides),
-    execution: fn.execution,
-  };
-  const acquisition: Active = effectOf(
-    providerType.acquisition.effects.failures,
-    providerType.acquisition.effects.requirements,
-  );
-  return derivedResult(
-    fn.result,
-    combine([provider, job, invocation, acquisition, EFFECT_ONLY]),
-  );
-}
-
-export function provideLayer(
-  c: ValidatorCore,
-  e: Extract<Expr, { kind: "provide-layer" }>,
-  path: ValidationPath,
-): Comp {
-  const provider = c.check(e.provider, `${path}.provider`);
-  const target = c.check(e.target, `${path}.target`);
-  const providerType = unfold(c.env, provider.type);
-  const targetType = unfold(c.env, target.type);
-  if (providerType.kind !== "provider" || targetType.kind !== "provider") {
-    c = flagCore(
-      c,
-      AREA.types,
-      path,
-      "provide-layer needs two Layer values",
-      e.span,
-    );
-    return c.poison();
-  }
-  const remainingTarget = {
-    failures: targetType.acquisition.effects.failures,
-    requirements: minus(
-      targetType.acquisition.effects.requirements,
-      providerType.provides,
-    ),
-  };
-  return derivedResult({
-    kind: "provider",
-    provides: targetType.provides,
-    acquisition: {
-      execution: "effect",
-      effects: unionEffects([
-        providerType.acquisition.effects,
-        remainingTarget,
-      ]),
-    },
-  }, combine([provider, target]));
 }

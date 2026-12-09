@@ -250,51 +250,6 @@ Deno.test("M10: a method call is the location of a missing requirement", () => {
   );
 });
 
-Deno.test("M11: a call under provide is not a location, a call outside it is", () => {
-  const files = {
-    "effektive.json": JSON.stringify({
-      host: {
-        providers: { interface: "./host/providers.effi", module: "./live.ts" },
-      },
-    }),
-    "svc.eff": `export error Down = { m: string }
-export service Db {
-  read(): Int fails Down
-  write(n: Int): void
-}
-export type Int = int
-`,
-    "host/providers.effi": `import { Db, Down } from "../svc.eff"
-export provider DbLive provides Db fails Down
-`,
-    "main.eff": `import { Db, Down, Int } from "./svc.eff"
-import { DbLive } from "host:providers"
-export const bad = (): Int fails Down with Db.write ~> {
-  const inside = provide(DbLive, () ~> Db.read())
-  Db.read()
-}
-`,
-  };
-  const result = checkProject(memoryHost(files), "", ["main.eff"]);
-  assert(result.ok, JSON.stringify(result));
-  const text = files["main.eff"];
-  assertEquals(
-    result.value.diagnostics.map((d) => ({
-      code: d.code,
-      related: (d.related ?? []).map((r) => {
-        const at = positionOf(lineStarts(text), text, r.span.start);
-        return { line: at.line, column: at.column, message: r.message };
-      }),
-    })),
-    [{
-      code: "requirement-contract/001",
-      related: [
-        { line: 5, column: 3, message: "requires `Db.read` here" },
-      ],
-    }],
-  );
-});
-
 Deno.test("M12: an inline arrow with a written clause reports inside its own body", () => {
   assertEquals(
     one(`const m12 = (): Int => {

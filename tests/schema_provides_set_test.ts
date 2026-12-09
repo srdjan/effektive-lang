@@ -19,7 +19,7 @@ const FILES: Record<string, string> = {
   "s.eff":
     "export service S { a(): Int\n  b(): Int }\nexport error Down = { why: string }\nexport type Int = int\n",
   "m.eff":
-    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const g = (): Int ~> provide(L, S.a())\n',
+    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const live: Layer<S> = L\nexport const g = (): Int with S.a ~> S.a()\n',
 };
 
 function lowerAll(files: Record<string, string>, entries: readonly string[]) {
@@ -78,7 +78,7 @@ Deno.test("a provider type must list provides sorted and unique", () => {
   assert(module !== undefined);
   stringLists(module, "$", found);
   const provides = found.filter((f) => f.key === "provides");
-  assertEquals(provides.length, 2);
+  assertEquals(provides.length, 3);
   for (const { path, list } of provides) {
     assertEquals(list.length, 2);
     for (const bad of [[...list].reverse(), [list[0], ...list]]) {

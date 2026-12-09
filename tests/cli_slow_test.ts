@@ -194,10 +194,11 @@ Deno.test("source code constructs a host interface data type and error from its 
       `
 import { Effect } from "effect";
 import { boom, label, make, read } from "./main.ts";
+import { ClockLive } from "./adapter.ts";
 const error = await Effect.runPromise(Effect.flip(boom()));
 console.log(JSON.stringify({
   made: make("a"),
-  read: await Effect.runPromise(read()),
+  read: await Effect.runPromise(read().pipe(Effect.provide(ClockLive))),
   tag: error._tag,
   label: label(error),
 }));
@@ -464,9 +465,10 @@ Deno.test("a typed FileSystem host adapter builds and maps package failures", as
       `
 import { Effect } from "effect";
 import { main } from "./main.ts";
-const value = await Effect.runPromise(main("./sample.txt"));
-const missing = await Effect.runPromise(Effect.flip(main("./missing.txt")));
-const invalid = await Effect.runPromise(Effect.flip(main("")));
+import { FilesLive } from "./files-live.ts";
+const value = await Effect.runPromise(main("./sample.txt").pipe(Effect.provide(FilesLive)));
+const missing = await Effect.runPromise(Effect.flip(main("./missing.txt").pipe(Effect.provide(FilesLive))));
+const invalid = await Effect.runPromise(Effect.flip(main("").pipe(Effect.provide(FilesLive))));
 console.log(JSON.stringify({ value, missing: missing._tag, invalid: invalid.message }));
 `,
     );

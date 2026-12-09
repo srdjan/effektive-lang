@@ -85,7 +85,6 @@ const ARITY_ROWS: readonly ArityRow[] = [
     1,
     "`repeat` takes a job and optional options",
   ),
-  ...fixed("provide", 2),
   ...fixed("defer", 1),
   ...fixed("run", 1),
   ...fixed("scoped", 1),

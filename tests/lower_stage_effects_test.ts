@@ -87,24 +87,6 @@ const probe = () ~> makeEffect() |> run
   });
 });
 
-Deno.test("a provide stage adds the provider acquisition and removes the provided methods", () => {
-  const { stage } = lowerProbe(`type Int = int
-error Stop = {}
-service Cfg { limit(): Int }
-service Src { next(): Int fails Stop }
-service First { one(): Int }
-const makeLayer = (): Layer<First, Stop, Src.next> with Cfg.limit ~> { Cfg.limit(); layer(First, { const v = Src.next(); { one: () => v } }) }
-const probe = () ~> makeLayer() |> provide(First.one())
-`);
-  assertEquals(stage.kind, "provide");
-  assertEquals(stage.execution, "effect");
-  // First.one is provided by the layer, so only the acquisition sets remain.
-  assertEquals(stage.effects, {
-    failures: ["error:m#Stop"],
-    requirements: ["cap:m#Src.next"],
-  });
-});
-
 Deno.test("schema builtins reject a pipeline stage, so the lowering arm for them is dead", () => {
   const text =
     `type Int = int\nconst item: Schema<Int> = schema()\nconst probe = () => item |> schemaArray\n`;

@@ -11,13 +11,7 @@ import {
   recordFieldParts,
   unparen,
 } from "../syntax_queries.ts";
-import {
-  combine,
-  EFFECT_ONLY,
-  type EffectSet,
-  PURE_EFFECTS,
-  without,
-} from "../effect_set.ts";
+import { combine, PURE_EFFECTS, without } from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import type { TypeRef } from "../types.ts";
 import { typeFromIr } from "../type_ir.ts";
@@ -28,7 +22,7 @@ import type {
   ResolveView,
   SyntaxView,
 } from "./context.ts";
-import { direct, piped, type PreludeCallName, type Rows } from "./rows.ts";
+import { direct, type PreludeCallName, type Rows } from "./rows.ts";
 
 export type LayerContext =
   & Pick<
@@ -56,71 +50,7 @@ export type LayerContext =
       recordType: TypeRef,
     ): NodeInfo;
     readonly services: Pick<TypeEnv["services"], "get">;
-    suspendNonProvider(
-      node: NodeId,
-      expected: TypeRef | undefined,
-    ): NodeInfo;
   };
-
-function provideCall(
-  c: LayerContext,
-  node: NodeId,
-  args: readonly Arg[],
-  expected: TypeRef | undefined,
-): NodeInfo {
-  const providerInfo = c.argInfo(args[0], undefined);
-  const job = c.suspendNonProvider(args[1].node, expected);
-  const providerType = c.table.node(c.table.unfold(providerInfo.type));
-  const targetType = c.table.node(c.table.unfold(job.type));
-  if (providerType.kind !== "provider" && !c.isError(providerInfo.type)) {
-    c = c.report(
-      "type-mismatch/010",
-      "`provide` needs a Layer value",
-      args[0].node,
-    );
-  }
-  if (targetType.kind === "provider") {
-    c = c.fact(node, { kind: "provide-layer" });
-    if (providerType.kind !== "provider") {
-      return c.finish(node, c.table.error, combine([providerInfo, job]));
-    }
-    const type = c.table.provider({
-      provides: targetType.provides,
-      execution: "effect",
-      failures: [...providerType.failures, ...targetType.failures],
-      requirements: [
-        ...providerType.requirements,
-        ...without(targetType.requirements, providerType.provides),
-      ],
-    });
-    return c.finish(node, type, combine([providerInfo, job]));
-  }
-  const supplied = providerType.kind === "provider"
-    ? providerType.provides
-    : [];
-  c = c.fact(node, {
-    kind: "provide",
-    supplied: supplied,
-    job: args[1].node,
-  });
-  const acquisition: EffectSet = providerType.kind === "provider"
-    ? {
-      failures: providerType.failures,
-      requirements: providerType.requirements,
-      mode: "effect",
-    }
-    : PURE_EFFECTS;
-  const invocation: EffectSet = {
-    failures: job.failures,
-    requirements: without(job.requirements, supplied),
-    mode: job.mode,
-  };
-  return c.finish(
-    node,
-    job.type,
-    combine([providerInfo, invocation, acquisition, EFFECT_ONLY]),
-  );
-}
 
 /** Finds the field value node for `methodName` in an inline layer acquisition body, if present. */
 function methodBodyNode(
@@ -400,16 +330,9 @@ function mergeLayersCall(
 
 export function layerRows(): Pick<
   Rows<PreludeCallName, LayerContext>,
-  "provide" | "layer" | "mergeLayers"
+  "layer" | "mergeLayers"
 > {
   return {
-    provide: {
-      prologue: piped(2, "effect", {
-        fact: { kind: "provide" },
-      }),
-      handle: (c, node, _name, args, expected) =>
-        provideCall(c, node, args, expected),
-    },
     layer: {
       prologue: direct(2, "pure", {
         bailFact: { kind: "layer", service: undefined },

@@ -687,9 +687,9 @@ Deno.test("displayName handles UserMissing and fails only with StoreUnavailable"
   ]);
 });
 
-Deno.test("main has no requirements left after provide", () => {
+Deno.test("main requires Users.find and fails only with StoreUnavailable", () => {
   const main = fn(examples(), "main", "main");
-  assertEquals(main.body!.requirements, []);
+  assertEquals(shortIds(main.body!.requirements), ["Users.find"]);
   assertEquals(shortIds(main.body!.failures), ["StoreUnavailable"]);
   assertEquals(main.mode, "effect");
 });
@@ -813,10 +813,6 @@ Deno.test("call facts tell performs, constructions, fail, and retry apart", () =
   );
   assert(retry !== undefined && retry.kind === "retry");
   assertEquals(retry.times, 2);
-  const provide = factsOf(project, "main", "main").find((f) =>
-    f.kind === "provide"
-  );
-  assert(provide !== undefined && provide.kind === "provide");
   const perform = factsOf(project, "log", "log")[0];
   assert(perform.kind === "perform");
   assertEquals(perform.capability, "cap:log#Console.print");
@@ -1989,80 +1985,6 @@ const forged = (): Handle => Handle(1)
 `,
   }, ["main.eff"]);
   assert(codes(forged).includes("type-mismatch/010"));
-});
-
-const HOST = {
-  "effektive.json": JSON.stringify({
-    host: {
-      providers: { interface: "./host/providers.effi", module: "./live.ts" },
-    },
-  }),
-  "svc.eff": `
-export error Down = { m: string }
-export service Db {
-  read(): Int fails Down
-  write(n: Int): void
-}
-export type Int = int
-`,
-  "host/providers.effi": `
-import { Db, Down } from "../svc.eff"
-export provider DbLive provides Db fails Down
-`,
-};
-
-Deno.test("provide with a host provider has the callback's failures and the acquisition failures", () => {
-  const project = checkFiles({
-    ...HOST,
-    "main.eff": `
-import { Db, Down, Int } from "./svc.eff"
-import { DbLive } from "host:providers"
-export const run = (): Int fails Down ~>
-  provide(DbLive, Db.read())
-export const bad = (): Int fails Down with Db.read ~>
-  provide(DbLive, Db.read())
-`,
-  }, ["main.eff"]);
-  assertEquals(messages(project), []);
-  const run = fn(project, "main", "run");
-  assertEquals(run.body!.requirements, []);
-  assertEquals(shortIds(run.body!.failures), ["Down"]);
-  assertEquals(fn(project, "main", "bad").mode, "effect");
-});
-
-Deno.test("provide needs a host provider and checks result types", () => {
-  const project = checkFiles({
-    ...HOST,
-    "main.eff": `
-import { Db, Down, Int } from "./svc.eff"
-import { DbLive } from "host:providers"
-export const a = (n: Int): Int fails Down ~> provide(n, 1)
-export const b = (): Int fails Down ~> provide(DbLive, (n: Int) => n)
-export const c = (): Int fails Down ~> provide(DbLive)
-`,
-  }, ["main.eff"]);
-  assertEquals(codes(project), [
-    "type-mismatch/010",
-    "type-mismatch/003",
-    "type-mismatch/004",
-  ]);
-});
-
-Deno.test("a provide with empty sets still has effect mode", () => {
-  const project = checkFiles({
-    ...HOST,
-    "main.eff": `
-import { Down } from "./svc.eff"
-import { DbLive } from "host:providers"
-export const run = (): Int fails Down ~> provide(DbLive, 1)
-const quiet = (): Int ~> provide(DbLive, 1)
-type Int = int
-`,
-  }, ["main.eff"]);
-  // quiet is local, so it infers the failure Down.
-  assertEquals(codes(project), []);
-  assertEquals(fn(project, "main", "quiet").mode, "effect");
-  assertEquals(shortIds(fn(project, "main", "quiet").failures), ["Down"]);
 });
 
 // ------------------------------------------------------------------ try and catch

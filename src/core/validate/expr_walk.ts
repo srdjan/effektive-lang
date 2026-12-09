@@ -57,7 +57,6 @@ export function exprChildren(e: Expr): readonly Expr[] {
   if (e.kind === "update-ref") return [e.ref, e.transform];
   if (e.kind === "layer") return [e.acquire];
   if (e.kind === "merge-layers") return [e.left, e.right];
-  if (e.kind === "provide-layer") return [e.provider, e.target];
   if (e.kind === "retry-schedule") return [e.step];
   if (e.kind === "retry-with-schedule") return [e.job, e.options];
   if (e.kind === "schema") return [...e.arguments];
@@ -81,7 +80,6 @@ export function exprChildren(e: Expr): readonly Expr[] {
     return [e.body, ...e.handlers.map((h) => h.body), ...defect];
   }
   if (e.kind === "ensure") return [e.body, e.finalizer];
-  if (e.kind === "provide") return [e.provider, e.job];
   return [e.left, e.right];
 }
 

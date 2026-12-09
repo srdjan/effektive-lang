@@ -264,14 +264,14 @@ Deno.test("lex tiles each transformed program with its trivia and tokens", () =>
     }
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { clean: 948, withDiagnostics: 12 });
+  assertEquals(counts, { clean: 943, withDiagnostics: 17 });
   assertEquals(changed, {
-    editTokens: 116,
+    editTokens: 115,
     insertNewline: 160,
     insertTrivia: 160,
-    permuteDeclarations: 117,
+    permuteDeclarations: 123,
     renameLocal: 16,
-    splice: 158,
+    splice: 156,
   });
 });
 
@@ -294,7 +294,7 @@ Deno.test("lex tiles each prefix of a program, also one that ends inside a comme
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(places, { comment: 22, string: 287, elsewhere: 331 });
+  assertEquals(places, { comment: 22, string: 292, elsewhere: 326 });
 });
 
 Deno.test("the printed tree of each transformed or cut program equals the input", () => {
@@ -310,7 +310,7 @@ Deno.test("the printed tree of each transformed or cut program equals the input"
       else counts.clean++;
     }
   }
-  assertEquals(counts, { clean: 720, broken: 400 });
+  assertEquals(counts, { clean: 718, broken: 402 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -326,7 +326,7 @@ Deno.test("each node span equals the span of its content children, and an empty 
       }
     }
   }
-  assertEquals(stats, { withContent: 77418, empty: 82, newlineOutside: 843 });
+  assertEquals(stats, { withContent: 79244, empty: 83, newlineOutside: 871 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -360,7 +360,7 @@ Deno.test("two parses of one program give the same tree and diagnostics, with a 
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { clean: 360, broken: 120 });
+  assertEquals(counts, { clean: 352, broken: 128 });
 });
 
 /** The lexer outcome for the generated literals of one seed. */

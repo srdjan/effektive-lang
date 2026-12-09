@@ -10,7 +10,7 @@
 //
 // The feature modules use the features of the six examples: types, brands,
 // errors, services, providers through the host module, explicit and inferred
-// contracts, `match`, `try` and `catch`, `retry`, `provide`, pipelines with
+// contracts, `match`, `try` and `catch`, `retry`, pipelines with
 // `map`, `filter`, and `fold`, records with spread, and options.
 
 import { makeRandom } from "../../scripts/lib.ts";
@@ -254,20 +254,21 @@ const TEMPLATES: readonly Template[] = [
   next
 }`,
   ],
-  // provide with a provider from the host module.
+  // A lookup that lists its service method.
   ({ n, names }) => [
     `export const run${n} = (raw: Text): Text
-  fails NotFound ~>
-  provide(StoreLive, ${names.get}(Id(raw)).name)`,
+  fails NotFound
+  with Store.find ~>
+  ${names.get}(Id(raw)).name`,
   ],
-  // provide with a second provider.
+  // A retried call to a second service.
   ({ n, rng }) => [
     `export const pay${n} = (item: Item): Item
-  fails Declined ~>
-  provide(GateLive, {
-    retry(Gate.charge(item.qty), { times: ${pick(rng, 1, 3)} })
-    item
-  })`,
+  fails Declined
+  with Gate.charge ~> {
+  retry(Gate.charge(item.qty), { times: ${pick(rng, 1, 3)} })
+  item
+}`,
   ],
   // A constant with an annotation.
   ({ n, rng }) => [`export const limit${n}: Int = ${pick(rng, 1, 9999)}`],
@@ -357,7 +358,6 @@ function prologue(
 function importsOf(index: number): string {
   const lines = [
     `import { Declined, Gate, Id, Int, Item, NotFound, Num, Shape, Status, Store, Text } from "./base.eff"`,
-    `import { GateLive, StoreLive } from "host:providers"`,
   ];
   if (index > 0) {
     lines.push(
@@ -410,13 +410,15 @@ export function generateProject(options: GenerateOptions): GeneratedProject {
   sources.set("base.eff", BASE);
   sources.set(
     "app.eff",
-    `import { Id, Int, Item, NotFound, Text } from "./base.eff"
+    `import { Id, Int, Item, NotFound, Store, Text } from "./base.eff"
 import { StoreLive } from "host:providers"
 import { get${last}, link${moduleCount - 1} } from "./${last}.eff"
 
+export const live: Layer<Store> = StoreLive
+
 export const main = (raw: Text): Text
-  fails NotFound ~>
-  provide(StoreLive, get${last}(Id(raw)).name)
+  fails NotFound
+  with Store.find ~> get${last}(Id(raw)).name
 
 export const total = (n: Int): Int => link${moduleCount - 1}(n)
 `,

@@ -29,14 +29,6 @@ Deno.test("a retry job suspends directly while an effectful while option binds f
   );
 });
 
-const SERVICE = `service Clock { now(): Int }
-const live = layer(Clock, { now: () => 1 })
-const makeLayer = (): Layer<Clock> ~> { sleep(1ms)
-  layer(Clock, { now: () => 1 }) }
-const makeJob = (): Int with Clock.now ~> { sleep(1ms)
-  Clock.now() }
-`;
-
 const SCHEDULE = `error E = { code: Int }
 const stepNone = (error: E, attempt: Int): Option<Duration> => None
 const makeStep = (n: Int): (error: E, attempt: Int) => Option<Duration> =>
@@ -63,30 +55,6 @@ Deno.test("an uninterruptible job suspends directly inside Effect.uninterruptibl
   assertStringIncludes(
     output,
     "Effect.uninterruptible(Effect.suspend(() => make()))",
-  );
-});
-
-Deno.test("an effectful provide layer is bound before provide", () => {
-  const output = emit(
-    HEAD + SERVICE +
-      `export const main = (): Int ~> provide(makeLayer(), makeJob())\n`,
-  );
-  assertStringIncludes(
-    output,
-    "const $t0: Layer.Layer<Clock> = yield* makeLayer();\n" +
-      "    return yield* Effect.provide(Effect.suspend(() => makeJob()), $t0);",
-  );
-});
-
-Deno.test("an effectful provide layer is bound before inline provide job", () => {
-  const output = emit(
-    HEAD + SERVICE +
-      `export const main = (): Int ~> provide(makeLayer(), Clock.now())\n`,
-  );
-  assertStringIncludes(
-    output,
-    "const $t0: Layer.Layer<Clock> = yield* makeLayer();\n" +
-      "    return yield* Effect.provide(",
   );
 });
 

@@ -61,11 +61,7 @@ import {
   through,
 } from "./doc.ts";
 import { effectLeaf, effectStructural } from "./families/effect.ts";
-import {
-  layerLeaf,
-  layerStructural,
-  provideLayerStructural,
-} from "./families/layer.ts";
+import { layerStructural } from "./families/layer.ts";
 import { schemaLeaf, schemaStructural } from "./families/schema.ts";
 import { scopeLeaf } from "./families/scope.ts";
 import { streamStructural } from "./families/stream.ts";
@@ -1373,9 +1369,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     if (e.kind === "layer") {
       return layerStructural(exprEmitterSelf, e);
-    }
-    if (e.kind === "provide-layer") {
-      return provideLayerStructural(exprEmitterSelf, e, kid);
     }
     if (e.kind === "schema") {
       return schemaStructural(exprEmitterSelf, e, kid);
@@ -2729,19 +2722,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           member(effect, "map", callArguments([use, plainEmitted(check)])),
         );
       }
-      const stream = exprEmitterScope.effect("Stream");
-      const mapStream = plainEmitted(
+      // The data-last `Stream.map(check)` checks each element of the result stream.
+      const mapper = plainEmitted(
         member(
-          stream,
+          exprEmitterScope.effect("Stream"),
           "map",
-          callArguments([plainEmitted("stream"), plainEmitted(check)]),
+          callArguments([plainEmitted(check)]),
         ),
-      );
-      const streamGroup: GroupId = {};
-      const mapper = emitted(
-        exprEmitterArrow("(stream)", mapStream, streamGroup),
-        PREC.yield,
-        { huggable: true, bodyGroup: streamGroup },
       );
       return plainEmitted(member(effect, "map", callArguments([use, mapper])));
     }
@@ -2762,9 +2749,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     if (e.kind === "fork-scoped" || e.kind === "with-resource") {
       return scopeLeaf(exprEmitterSelf, e, children);
-    }
-    if (e.kind === "provide") {
-      return layerLeaf(exprEmitterSelf, e, children);
     }
     if (e.kind === "catch") {
       return exprEmitterCatchEffect(e, expected);

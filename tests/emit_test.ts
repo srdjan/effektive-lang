@@ -385,13 +385,13 @@ service First { one(): Int }
 service Second { two(): Int }
 const first = layer(First, { one: () => 1 })
 const second = layer(Second, { two: () => 2 })
-const both: Layer<First | Second> = mergeLayers(first, second)
-export const main = (): Int ~> provide(both, First.one() + Second.two())
+export const both: Layer<First | Second> = mergeLayers(first, second)
+export const main = (): Int with First.one | Second.two ~> First.one() + Second.two()
 type Int = int
 `);
   assertStringIncludes(output, "Layer.effect(");
   assertStringIncludes(output, "Layer.merge(first, second)");
-  assertStringIncludes(output, "Effect.provide(");
+  assertEquals(output.includes("Effect.provide("), false);
 });
 
 Deno.test("defer stores an Effect and run executes it in an effect function", () => {
@@ -851,7 +851,8 @@ Deno.test("imports and host modules are rewritten relative to a nested module", 
     "sub/m.eff": [
       'import { S, Int } from "../s.eff"',
       'import { L } from "host:p"',
-      "export const g = (): Int ~> provide(L, S.f())",
+      "export const live: Layer<S> = L",
+      "export const g = (): Int with S.f ~> S.f()",
       "",
     ].join("\n"),
   }, ["s.eff", "sub/m.eff"]);
@@ -860,10 +861,6 @@ Deno.test("imports and host modules are rewritten relative to a nested module", 
   assertStringIncludes(text, 'from "../s.ts";');
   assertStringIncludes(text, 'import { L } from "../impl/live.ts";');
   assertStringIncludes(text, "const L$host: Layer.Layer<S> = L;");
-  assertStringIncludes(
-    text,
-    "Effect.provide(Effect.suspend(() => S.use(($s) => $s.f())), L$host)",
-  );
 });
 
 // ------------------------------------------------------------------ host checks
@@ -950,7 +947,7 @@ Deno.test("a service call with a data result checks it, with one check constant 
   );
   assertStringIncludes(
     text,
-    "Effect.map(Rows.use(($s) => $s.watch()), (stream) =>\n        Stream.map(stream, Rows$watch))",
+    "Effect.map(Rows.use(($s) => $s.watch()), Stream.map(Rows$watch))",
   );
   // A method without a data result has no check.
   assertStringIncludes(text, "Rows.use(($s) => $s.total())");
@@ -1614,8 +1611,8 @@ Deno.test("a layer method parameter and an unfold state parameter whose type doe
 export error Boom = {}
 type Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int
 service S { one(x: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int }
-const live = layer(S, { one: (x: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) => 1 })
-export const main = (): Int ~> provide(live, S.one(1))
+export const live: Layer<S> = layer(S, { one: (x: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) => 1 })
+export const main = (): Int with S.one ~> S.one(1)
 service Clock { tick(n: Int): Int fails Boom }
 type ParamPure = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt) => Int
 const paramPure = (n: Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt): Int => 1
@@ -1922,7 +1919,7 @@ Deno.test("emitModule returns an error value for a host module that the project 
       'import { S } from "../s.eff"\nexport provider L provides S\n',
     "s.eff": "export service S { f(): Int }\ntype Int = int\n",
     "m.eff":
-      'import { L } from "host:p"\nexport const g = (): Int ~> provide(L, 1)\ntype Int = int\n',
+      'import { S } from "./s.eff"\nimport { L } from "host:p"\nexport const live: Layer<S> = L\n',
   };
   const checked = checkProject(memoryHost(files), "", ["s.eff", "m.eff"]);
   assert(checked.ok);
@@ -3230,7 +3227,8 @@ Deno.test("a forged host schema field emits no field adapter", () => {
     ].join("\n"),
     "main.eff": [
       'import { Row, Rows, RowsLive } from "host:p"',
-      "export const load = (): Row ~> provide(RowsLive, Rows.get())",
+      "export const live: Layer<Rows> = RowsLive",
+      "export const load = (): Row with Rows.get ~> Rows.get()",
       "",
     ].join("\n"),
   };
@@ -3658,10 +3656,11 @@ export service Feed {
 export provider FeedLive provides Feed
 `,
       "main.eff": `import { Ev, Feed, FeedLive } from "host:feed"
-export const getAt = (): { ev: Ev, at: Instant } ~>
-  provide(FeedLive, Feed.atInstant())
-export const getDur = (): { ev: Ev, d: Duration } ~>
-  provide(FeedLive, Feed.withDuration())
+export const live: Layer<Feed> = FeedLive
+export const getAt = (): { ev: Ev, at: Instant } with Feed.atInstant ~>
+  Feed.atInstant()
+export const getDur = (): { ev: Ev, d: Duration } with Feed.withDuration ~>
+  Feed.withDuration()
 `,
     },
     "main.eff",
@@ -5135,7 +5134,7 @@ Deno.test("a lifted parameter that ends at column 80 before its comma breaks its
 Deno.test("a layer method parameter that ends at column 80 before its comma breaks its type argument like deno fmt (F59)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice S { one(x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int }\nconst live = layer(S, { one: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>) => 1 })\nexport const main = (): Int ~> provide(live, S.one(None))\n",
+      "type Int = int\ntype Tttttttttttttttttttttttttttttttttttttttttttttttttttt = int\nservice S { one(x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>): Int }\nexport const live: Layer<S> = layer(S, { one: (x: Option<Tttttttttttttttttttttttttttttttttttttttttttttttttttt>) => 1 })\nexport const main = (): Int with S.one ~> S.one(None)\n",
     ),
     "    ($t0) => ({\n      one: (\n        $t1: Option.Option<\n          Tttttttttttttttttttttttttttttttttttttttttttttttttttt\n        >,\n      ) => $t0.one($t1),\n    }),\n",
   );

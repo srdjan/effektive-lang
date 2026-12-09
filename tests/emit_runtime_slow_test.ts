@@ -783,7 +783,7 @@ console.log(JSON.stringify(out));
   });
 });
 
-Deno.test("the emitted examples run: main, a provided fallback, collections, and pay", async () => {
+Deno.test("the emitted examples run: main, a fallback, collections, and pay", async () => {
   await withTemporary(async (dir) => {
     buildExamples(dir);
     const result = await runScript(
@@ -813,7 +813,7 @@ const paid = Effect.runSync(
   ),
 );
 console.log(JSON.stringify({
-  main: Effect.runSync(main()),
+  main: Effect.runSync(main().pipe(Effect.provide(UsersLive))),
   guest: Effect.runSync(displayName("nobody").pipe(Effect.provide(UsersLive))),
   active: Effect.runSync(activeNames().pipe(Effect.provide(UsersLive))),
   total: total([1, 2, 3]),
@@ -1811,22 +1811,23 @@ export provider FeedLive provides Feed
 `,
       "main.eff": `
 import { Ev, Feed, FeedLive, Text } from "host:feed"
-export const getAt = (mode: Text): { ev: Ev, at: Instant } ~>
-  provide(FeedLive, Feed.atInstant(mode))
-export const getDur = (mode: Text): { ev: Ev, d: Duration } ~>
-  provide(FeedLive, Feed.withDuration(mode))
+export const live: Layer<Feed> = FeedLive
+export const getAt = (mode: Text): { ev: Ev, at: Instant } with Feed.atInstant ~>
+  Feed.atInstant(mode)
+export const getDur = (mode: Text): { ev: Ev, d: Duration } with Feed.withDuration ~>
+  Feed.withDuration(mode)
 `,
     },
     ["main.eff"],
     `
 import { Cause, Effect, Exit } from "effect";
-import { getAt, getDur } from "./main.ts";
+import { getAt, getDur, live } from "./main.ts";
 
-const goodAt = await Effect.runPromise(getAt("good"));
-const badTagAt = await Effect.runPromiseExit(getAt("bad-tag"));
-const badInstant = await Effect.runPromiseExit(getAt("bad-instant"));
-const goodDur = await Effect.runPromise(getDur("good"));
-const badDur = await Effect.runPromiseExit(getDur("bad-dur"));
+const goodAt = await Effect.runPromise(getAt("good").pipe(Effect.provide(live)));
+const badTagAt = await Effect.runPromiseExit(getAt("bad-tag").pipe(Effect.provide(live)));
+const badInstant = await Effect.runPromiseExit(getAt("bad-instant").pipe(Effect.provide(live)));
+const goodDur = await Effect.runPromise(getDur("good").pipe(Effect.provide(live)));
+const badDur = await Effect.runPromiseExit(getDur("bad-dur").pipe(Effect.provide(live)));
 
 const squashMsg = (exit: Exit.Exit<unknown, unknown>) =>
   Exit.isFailure(exit) ? String(Cause.squash(exit.cause)) : "ok";
@@ -2194,7 +2195,7 @@ export const bgLayer: Layer<Bg> = layer(Bg, {
   forkScoped(1)
   { get: () => 42 }
 })
-export const useBg = (): Int ~> provide(bgLayer, Bg.get())
+export const useBg = (): Int with Bg.get ~> Bg.get()
 `,
     },
     ["main.eff"],
@@ -2208,6 +2209,7 @@ import {
   ensureLiteral,
   Gate,
   Boom,
+  bgLayer,
   useBg,
 } from "./main.ts";
 
@@ -2224,7 +2226,7 @@ const lit = await Effect.runPromise(catchLiteral().pipe(Effect.provide(GateLive)
 const fn = await Effect.runPromise(catchPureFn().pipe(Effect.provide(GateLive)));
 const fnOut = await Effect.runPromise(fn(5));
 const ensureOut = await Effect.runPromiseExit(ensureLiteral().pipe(Effect.provide(GateLive)));
-const bgOut = await Effect.runPromise(useBg());
+const bgOut = await Effect.runPromise(useBg().pipe(Effect.provide(bgLayer)));
 
 console.log(JSON.stringify({
   badNodeFailed: Exit.isFailure(badNode),
@@ -2349,19 +2351,19 @@ export const l2: Layer<S2> = layer(S2, { v2: () => 20 })
 export const l3: Layer<S3> = layer(S3, { v3: () => 30 })
 export const merged: Layer<S1 | S2 | S3> = mergeLayers(l1, l2, l3)
 
-export const sumAll = (): Int ~>
-  provide(merged, S1.v1() + S2.v2() + S3.v3())
+export const sumAll = (): Int with S1.v1 | S2.v2 | S3.v3 ~>
+  S1.v1() + S2.v2() + S3.v3()
 `,
     },
     ["main.eff"],
     `
 import { Effect, Exit } from "effect";
-import { encodeUser, parseUser, sumAll } from "./main.ts";
+import { encodeUser, merged, parseUser, sumAll } from "./main.ts";
 
 const okUser = await Effect.runPromise(parseUser({ name: "Ada", age: 30 }));
 const badUser = await Effect.runPromiseExit(parseUser({ name: "Ada", age: 0 }));
 const encoded = await Effect.runPromise(encodeUser(okUser));
-const total = await Effect.runPromise(sumAll());
+const total = await Effect.runPromise(sumAll().pipe(Effect.provide(merged)));
 
 console.log(JSON.stringify({
   okUser,
@@ -2448,20 +2450,20 @@ export service Audit {
   wait(): void
 }
 
-const directStore: Layer<Store> = layer(Store, {
+export const directStore: Layer<Store> = layer(Store, {
   next: () => 10,
 })
 
-const blockStore: Layer<Store, never, Audit.mark> = layer(Store, {
+export const blockStore: Layer<Store, never, Audit.mark> = layer(Store, {
   Audit.mark(100)
   { next: () => 25 }
 })
 
+export const useStore = (): Int fails Boom with Store.next ~> Store.next()
+
 export const runDd4 = (): {
   retried: Int,
   timed: Int,
-  directProvided: Int,
-  blockProvided: Int,
   scopedSum: Int,
   allRec: { a: Int, b: Int },
   allArr: Int[],
@@ -2469,8 +2471,6 @@ export const runDd4 = (): {
 } fails Boom | TimeoutError with Store.next | Audit.mark | Audit.wait ~> {
   const retried = retry(Store.next(), { times: 2 })
   const timed = timeout(Store.next(), 500ms)
-  const directProvided = provide(directStore, Store.next())
-  const blockProvided = provide(blockStore, Store.next())
   const scopedSum = scoped({
     forkScoped(Audit.mark(7))
     Audit.wait()
@@ -2479,14 +2479,14 @@ export const runDd4 = (): {
   const allRec = all({ a: Store.next(), b: 2 })
   const allArr = all([Store.next(), 3])
   const raced = race(Store.next(), 99)
-  { retried: retried, timed: timed, directProvided: directProvided, blockProvided: blockProvided, scopedSum: scopedSum, allRec: allRec, allArr: allArr, raced: raced }
+  { retried: retried, timed: timed, scopedSum: scopedSum, allRec: allRec, allArr: allArr, raced: raced }
 }
 `,
     },
     ["main.eff"],
     `
 import { Deferred, Effect, Layer, Ref } from "effect";
-import { Audit, Boom, Store, runDd4 } from "./main.ts";
+import { Audit, Boom, Store, blockStore, directStore, runDd4, useStore } from "./main.ts";
 
 const marks: number[] = [];
 const attempts = Ref.makeUnsafe(0);
@@ -2506,9 +2506,14 @@ const AuditLive = Layer.succeed(Audit)({
   wait: () => Deferred.await(childMarked),
 });
 
-const result = await Effect.runPromise(
+const directProvided = await Effect.runPromise(useStore().pipe(Effect.provide(directStore)));
+const blockProvided = await Effect.runPromise(
+  useStore().pipe(Effect.provide(Layer.provide(blockStore, AuditLive))),
+);
+const rest = await Effect.runPromise(
   runDd4().pipe(Effect.provide(Layer.mergeAll(StoreLive, AuditLive))),
 );
+const result = { ...rest, directProvided, blockProvided };
 
 console.log(JSON.stringify({ result, marks }));
 `,

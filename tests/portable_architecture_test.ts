@@ -173,26 +173,6 @@ export const initialized: Int = runEmpty()
   );
 });
 
-Deno.test("fully provided effects keep effect mode after discharging requirements", () => {
-  const lowered = validated({
-    ...CONFIG,
-    "main.eff": `
-type Int = int
-service Clock { now(): Int }
-const supplied = layer(Clock, { now: () => 1 })
-export const closed = (): Int ~> provide(supplied, Clock.now())
-`,
-  }, ["main.eff"]);
-  const module = lowered.get("main");
-  assert(module?.ok);
-  const closed = module.value.declarations.find((declaration) =>
-    declaration.kind === "function" && declaration.name === "closed"
-  );
-  assert(closed?.kind === "function");
-  assertEquals(closed.type.execution, "effect");
-  assertEquals(closed.type.effects, { failures: [], requirements: [] });
-});
-
 Deno.test("unmarked function parameters retain effect execution and map accepts them", () => {
   assertEquals(
     codes({
@@ -226,8 +206,9 @@ export const MovingClock: Layer<Clock> = layer(Clock, { now: () => 2 })
 import { Int, Clock } from "./clock.eff"
 import { FixedClock } from "./fixed.eff"
 import { MovingClock } from "./moving.eff"
-export const fixed = (): Int ~> provide(FixedClock, Clock.now())
-export const moving = (): Int ~> provide(MovingClock, Clock.now())
+export const fixed: Layer<Clock> = FixedClock
+export const moving: Layer<Clock> = MovingClock
+export const now = (): Int with Clock.now ~> Clock.now()
 `,
   }, ["main.eff"]);
 });
@@ -243,7 +224,8 @@ export provider ClockLive provides Clock
 `,
   "domain.eff": `
 import { Int, Clock, ClockLive } from "host:clock"
-export const current = (): Int ~> provide(ClockLive, Clock.now())
+export const live: Layer<Clock> = ClockLive
+export const current = (): Int with Clock.now ~> Clock.now()
 `,
 };
 

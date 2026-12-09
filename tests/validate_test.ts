@@ -459,7 +459,7 @@ for (const version of [1, 2, 3, 4, 8, 9, 10, 11]) {
     assert(
       diagnostics.some((diagnostic) =>
         diagnostic.code === "validation/008" &&
-        diagnostic.message.includes("light-functional-ir version 12") &&
+        diagnostic.message.includes("light-functional-ir version 13") &&
         diagnostic.message.includes(`version ${version}`)
       ),
     );
@@ -919,7 +919,7 @@ Deno.test("a provider with acquisition failures validates with zero diagnostics"
     "db.eff":
       "export error Down = { why: string }\nexport service Db { q(): Int fails Down }\nexport type Int = int\n",
     "m.eff":
-      'import { Db, Down, Int } from "./db.eff"\nimport { DbLive } from "host:providers"\nexport const g = (): Int fails Down ~> provide(DbLive, Db.q())\nexport const h = (): Int fails Down ~> DbLive |> provide(Db.q())\n',
+      'import { Db, Down, Int } from "./db.eff"\nimport { DbLive } from "host:providers"\nexport const live: Layer<Db, Down> = DbLive\nexport const g = (): Int fails Down with Db.q ~> Db.q()\n',
   }, ["db.eff", "m.eff"]);
   assertEquals(lowered.modules.size, 3);
   for (const [name, ir] of lowered.modules) {
@@ -941,8 +941,7 @@ Deno.test("a provider from a host module carries the service it provides", () =>
     "host/p.effi":
       'import { S } from "../s.eff"\nexport provider L provides S\n',
     "s.eff": "export service S { f(): Int }\ntype Int = int\n",
-    "m.eff":
-      'import { L } from "host:p"\nexport const g = (): Int ~> provide(L, 1)\ntype Int = int\n',
+    "m.eff": 'import { L } from "host:p"\nconst live = L\n',
   }, ["s.eff", "m.eff"]);
   const m = lowered.modules.get("m");
   assert(m !== undefined);
@@ -1014,7 +1013,6 @@ Deno.test("the forged fixtures carry the pinned validation codes", () => {
     { file: "execution-function-pure.json", code: "validation/004" },
     { file: "recovery-absent-handler.json", code: "validation/005" },
     { file: "control-retry-negative.json", code: "validation/006" },
-    { file: "control-provide-job-with-parameter.json", code: "validation/006" },
     { file: "initialization-constant-perform.json", code: "validation/007" },
     { file: "serialization-unsorted-set.json", code: "validation/008" },
     { file: "serialization-span-past-end.json", code: "validation/008" },
@@ -1599,23 +1597,6 @@ Deno.test("control: a retry count is a finite nonnegative safe integer", () => {
       String(times),
     );
   }
-});
-
-Deno.test("control: the provider of provide has a provider type", () => {
-  assertEquals(
-    mutated(EXAMPLES, "main", (ir, base) => {
-      const f = base("main");
-      setAt(ir, `${f}.body.provider`, {
-        kind: "literal",
-        value: "UsersLive",
-        type: STRING,
-        execution: "pure",
-        effects: NO_EFFECTS,
-        span: at(ir, `${f}.body.provider.span`),
-      });
-    }),
-    ["validation/006"],
-  );
 });
 
 // ------------------------------------------------------------------ serialization

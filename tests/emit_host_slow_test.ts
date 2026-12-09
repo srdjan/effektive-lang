@@ -315,7 +315,8 @@ Deno.test("Sink host providers retain leftover types across the existing interfa
 import { Effect, Stream } from "effect";
 import { make } from "./host-main.ts";
 import { Add, Pull } from "./contracts.ts";
-const source = await Effect.runPromise(make());
+import { FactoryLive } from "./host.ts";
+const source = await Effect.runPromise(make().pipe(Effect.provide(FactoryLive)));
 const values = await Effect.runPromise(Stream.runCollect(source).pipe(
   Effect.provideService(Add, { add: (sum, n) => Effect.succeed(sum + n) }),
   Effect.provideService(Pull, { next: () => Effect.die("unexpected pull service") }),
@@ -436,22 +437,25 @@ const HOST_CHECKS_SCRIPT = `
 import { Cause, Effect, Exit, Layer, Option, Stream } from "effect";
 import * as C from "./contracts.ts";
 import * as M from "./main.ts";
+import { AuthLive, RowsLive } from "./host.ts";
 
 const ClockLive = Layer.succeed(C.Clock)({ now: () => Effect.succeed(7) });
-const exitOf = <A, E>(job: Effect.Effect<A, E, C.Clock>) =>
-  Effect.runPromiseExit(job.pipe(Effect.provide(ClockLive)));
-const value = async <A, E>(job: Effect.Effect<A, E, C.Clock>): Promise<A> => {
+const HostLive = Layer.mergeAll(Layer.provide(RowsLive, ClockLive), AuthLive, ClockLive);
+type Host = Layer.Success<typeof HostLive>;
+const exitOf = <A, E>(job: Effect.Effect<A, E, Host>) =>
+  Effect.runPromiseExit(job.pipe(Effect.provide(HostLive)));
+const value = async <A, E>(job: Effect.Effect<A, E, Host>): Promise<A> => {
   const exit = await exitOf(job);
   if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause));
   return exit.value;
 };
-const defect = async <A, E>(job: Effect.Effect<A, E, C.Clock>): Promise<string> => {
+const defect = async <A, E>(job: Effect.Effect<A, E, Host>): Promise<string> => {
   const exit = await exitOf(job);
   return Exit.isFailure(exit) && Cause.hasDies(exit.cause) && !Cause.hasFails(exit.cause)
     ? (Cause.squash(exit.cause) as Error).message
     : "no defect";
 };
-const streamValue = <A, E>(job: Effect.Effect<Stream.Stream<A, E, C.Clock>, E, C.Clock>) =>
+const streamValue = <A, E>(job: Effect.Effect<Stream.Stream<A, E, C.Clock>, E, Host>) =>
   job.pipe(Effect.flatMap((stream) => Effect.all([Stream.runCollect(stream), Stream.runCollect(Stream.chunks(stream))])));
 `;
 
@@ -476,7 +480,8 @@ Deno.test("a host check accepts a data value with a missing optional prototype-n
       ].join("\n"),
       "main.eff": [
         'import { Tok, Auth, AuthLive } from "host:h"',
-        "export const token = (): Tok ~> provide(AuthLive, Auth.token())",
+        "export const live: Layer<Auth> = AuthLive",
+        "export const token = (): Tok with Auth.token ~> Auth.token()",
         "",
       ].join("\n"),
       "h.ts": [
@@ -499,7 +504,8 @@ Deno.test("a host check accepts a data value with a missing optional prototype-n
       `
 import { Effect } from "effect";
 import { token } from "./main.ts";
-console.log(JSON.stringify(await Effect.runPromise(token())));
+import { AuthLive } from "./h.ts";
+console.log(JSON.stringify(await Effect.runPromise(token().pipe(Effect.provide(AuthLive)))));
 `,
     );
     assertEquals(result, { _tag: "h#Tok", label: "a" });
@@ -526,7 +532,9 @@ Deno.test("a checked service call passes correct values, keeps stream chunks, an
       main,
     );
     assert(
-      main.includes("Effect.map(Rows.use(($s) => $s.watch()), (stream) =>"),
+      main.includes(
+        "Effect.map(Rows.use(($s) => $s.watch()), Stream.map(Rows$watch))",
+      ),
       main,
     );
     assert(main.includes("Rows.use(($s) => $s.total())"), main);
@@ -544,7 +552,7 @@ console.log(JSON.stringify({
   chunks: chunks.length,
   total: await value(M.total()),
   ping: await value(M.ping()),
-  token: await Effect.runPromise(M.token()),
+  token: await value(M.token()),
   boomFails: Exit.isFailure(boom) && Cause.hasFails(boom.cause) && !Cause.hasDies(boom.cause),
 }));
 `,

@@ -1,26 +1,29 @@
 import { Text, Count, Entry, Row, Boom, Clock, Rows, Pings } from "./contracts.eff"
 import { RowsLive, AuthLive, Auth, Token } from "host:store"
 
-export const get = (key: Text): Entry fails Boom with Clock.now ~>
-  provide(RowsLive, Rows.get(key, 1))
+export const live: Layer<Rows | Pings, Boom, Clock> = RowsLive
+export const authLive: Layer<Auth> = AuthLive
 
-export const find = (key: Text): Option<Row> fails Boom with Clock.now ~>
-  provide(RowsLive, Rows.find(key))
+export const get = (key: Text): Entry fails Boom with Rows.get ~>
+  Rows.get(key, 1)
 
-export const list = (): Entry[] fails Boom with Clock.now ~>
-  provide(RowsLive, Rows.list())
+export const find = (key: Text): Option<Row> with Rows.find ~>
+  Rows.find(key)
 
-export const watch = (): Stream<Entry, Boom, Clock.now> fails Boom with Clock.now ~>
-  provide(RowsLive, Rows.watch())
+export const list = (): Entry[] with Rows.list ~>
+  Rows.list()
 
-export const summary = (): { count: Count, first: Row } fails Boom with Clock.now ~>
-  provide(RowsLive, Rows.summary())
+export const watch = (): Stream<Entry, Boom, Clock.now> with Rows.watch ~>
+  Rows.watch()
 
-export const total = (): Count fails Boom with Clock.now ~>
-  provide(RowsLive, Rows.total())
+export const summary = (): { count: Count, first: Row } with Rows.summary ~>
+  Rows.summary()
 
-export const ping = (): Text fails Boom with Clock.now ~>
-  provide(RowsLive, Pings.ping())
+export const total = (): Count with Rows.total ~>
+  Rows.total()
 
-export const token = (): Token ~>
-  provide(AuthLive, Auth.token())
+export const ping = (): Text with Pings.ping ~>
+  Pings.ping()
+
+export const token = (): Token with Auth.token ~>
+  Auth.token()

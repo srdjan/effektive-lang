@@ -64,8 +64,9 @@ export const sortNums = (xs: Nums): Nums => sort(xs)
 export const sortTexts = (xs: Texts): Texts => sort(xs)
 export const byNum = (rows: NRows): NRows => sort(rows, (r) => r.v)
 export const byText = (rows: SRows): SRows => sort(rows, (r) => r.s)
-export const get = (): Entry ~> provide(StoreLive, Store.get())
-export const list = (): Entries ~> provide(StoreLive, Store.list())
+export const live: Layer<Store> = StoreLive
+export const get = (): Entry with Store.get ~> Store.get()
+export const list = (): Entries with Store.list ~> Store.list()
 `;
 
 const HOST_INTERFACE = `export type Text = string
@@ -96,7 +97,7 @@ const script = (plan: unknown): string => `
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import * as M from "./main.ts";
 import { Entry, Gap, Row } from "./host.effi.ts";
-import { state } from "./host.ts";
+import { state, StoreLive } from "./host.ts";
 
 type Slot = readonly ["s" | "n" | "null", string];
 type Spec =
@@ -197,8 +198,8 @@ for (const { method, specs } of input.host) {
   state.get = values[0];
   state.list = values;
   const exit: Exit.Exit<unknown> = method === "get"
-    ? await Effect.runPromiseExit(M.get())
-    : await Effect.runPromiseExit(M.list());
+    ? await Effect.runPromiseExit(M.get().pipe(Effect.provide(StoreLive)))
+    : await Effect.runPromiseExit(M.list().pipe(Effect.provide(StoreLive)));
   const result = Exit.isSuccess(exit)
     ? { ok: true, same: exit.value === (method === "get" ? state.get : state.list) }
     : (() => {

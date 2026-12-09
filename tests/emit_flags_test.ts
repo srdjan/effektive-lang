@@ -92,7 +92,8 @@ Deno.test("host emission ignores a forged nonboolean opaque flag", () => {
     ].join("\n"),
     "main.eff": [
       'import { Row, Rows, RowsLive } from "host:p"',
-      "export const load = (): Row ~> provide(RowsLive, Rows.get())",
+      "export const live: Layer<Rows> = RowsLive",
+      "export const load = (): Row with Rows.get ~> Rows.get()",
       "",
     ].join("\n"),
   };
@@ -142,11 +143,10 @@ const RowsLive$host: Layer.Layer<Rows> = RowsLive;
 
 const Rows$get = $hostCheck(Row, "Rows.get");
 
-export const load = (): Effect.Effect<Row> =>
-  Effect.provide(
-    Effect.suspend(() => Effect.map(Rows.use(($s) => $s.get()), Rows$get)),
-    RowsLive$host,
-  );
+export const load = (): Effect.Effect<Row, never, Rows> =>
+  Effect.map(Rows.use(($s) => $s.get()), Rows$get);
+
+export const live: Layer.Layer<Rows> = RowsLive$host;
 //# sourceMappingURL=main.ts.map
 `,
   );

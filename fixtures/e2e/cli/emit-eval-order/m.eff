@@ -1,40 +1,12 @@
 export type Int = int
 export type Bool = boolean
 
-export service A {
-  a(): Int
-}
-
-export service B {
-  b(): Int
-}
-
 export service S {
   log(n: Int): void
 }
 
 type Step = (acc: Int, x: Int) ~> Int with S.log
 type Pred = (x: Int) ~> Bool with S.log
-
-const pureLayerA = (): Layer<A> => {
-  const x = div(1, 0)
-  layer(A, { a: () => x })
-}
-
-const pureLayerB = (): Layer<B, never, A> => {
-  const y = 9007199254740991 + 1
-  layer(B, { b: () ~> A.a() + y })
-}
-
-const effLayerB = (): Layer<B, never, A> with S.log ~> {
-  S.log(1)
-  layer(B, { b: () ~> A.a() })
-}
-
-export const wiredPure = (): Layer<B> => provide(pureLayerA(), pureLayerB())
-
-export const wiredMixed = (): Layer<B> with S.log ~>
-  provide(pureLayerA(), effLayerB())
 
 const makeInit = (): Int => div(1, 0)
 

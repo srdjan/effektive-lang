@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The IR version is 13. The compiler removes `provide` in both forms, with the IR nodes `provide` and `provide-layer`. A source call of `provide` gives `unknown-name/005`. Export the layer from source, and list the service methods in the `with` clause of each job. The host entry supplies the layer with `Effect.provide`, `Layer.provide`, or `Layer.provideMerge`.
+
 - The service header `imports Users from "./users-service.eff"` gives `syntax/021` with a fix that writes `import { Users } from "./users-service.eff"`. An ordinary import now names a service like any other declaration. The diagnostic `requirement-contract/002`, the header bound, is retired. Every exported function now closes an omitted `with` clause. A service call in such an export gives `requirement-contract/001`. The fix "Add missing with entries" always writes method names, for example `with Users.find | Users.save`.
 
 - Each service method call whose result contains a tagged record checks that result, for every implementation of the service. The check moves from the host provider wrapper to the call. A provider import is always a plain alias. The `TypeError` text for an unsound host value stays the same.

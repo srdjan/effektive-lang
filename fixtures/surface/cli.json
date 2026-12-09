@@ -72,12 +72,12 @@
       {
         "kind": "write",
         "path": "/proj/main.ts",
-        "sha256": "59371ebe7d5600c75e31fb2b229c1e77eeeebe003fe6cb73830ccc95558aa418"
+        "sha256": "24ed75145b807bdda30dba0d4cdb62a31112d5fb7efb8f1b3f62a0913597ca9b"
       },
       {
         "kind": "write",
         "path": "/proj/main.ts.map",
-        "sha256": "79979464de2a3ba5863bc62b529b0f239bebbe934d66fb1e7be1527c5e4180a7"
+        "sha256": "396e7c86e902642f6166b9bb3ba2d762c5bc4ceb15e1f86683c5cf9bd8b314fa"
       },
       {
         "kind": "write",
@@ -2402,6 +2402,23 @@
       {
         "kind": "stderr",
         "text": "1 module, 3 diagnostics\n"
+      }
+    ]
+  },
+  "errors-unknown-name-removed-provide": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "unknown-name-removed-provide.eff:8:46: error unknown-name/005: `provide` is removed: export the layer and supply it in the host entry with `Effect.provide`\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
       }
     ]
   },

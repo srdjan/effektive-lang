@@ -85,7 +85,6 @@ const PRELUDE = {
   randomInt: { shadowable: true },
   uninterruptible: { shadowable: true },
   repeat: { shadowable: true },
-  provide: { shadowable: false },
   defer: { shadowable: false },
   run: { shadowable: true },
   scoped: { shadowable: true },
@@ -784,6 +783,15 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     position: Position,
   ): Resolver {
     const found = resolverLookupValue(name, resolverSpan(node));
+    if (found === undefined && name === "provide") {
+      resolverSelf = resolverReport(
+        "unknown-name/005",
+        "`provide` is removed: export the layer and supply it in the host entry with `Effect.provide`",
+        resolverSpan(node),
+        undefined,
+      );
+      return resolverUnresolved(node, name);
+    }
     if (found === undefined) {
       return resolverUnknown(node, name, "name");
     }

@@ -17,6 +17,7 @@ import {
   diskHost,
   listEffFiles,
   loweredModule,
+  spanText,
 } from "./helpers.ts";
 
 function analyzeDisk(root: string, entries: readonly string[]): Analysis {
@@ -739,4 +740,17 @@ service Jobs { open(): { read: () ~> Int, close: () ~> void } }
 `;
   assertEquals(diagnosticsOf(independent), []);
   loweredModule(independent);
+});
+
+Deno.test("a source call of the removed `provide` names the host entry and marks the name", () => {
+  const text = "type Int = int\nexport const run = (): Int ~> provide(1)\n";
+  const { diagnostics } = checkModule(text);
+  assertEquals(
+    diagnostics.map((d) =>
+      `${d.code} | ${d.message} | ${spanText(text, d.span)}`
+    ),
+    [
+      "unknown-name/005 | `provide` is removed: export the layer and supply it in the host entry with `Effect.provide` | provide",
+    ],
+  );
 });

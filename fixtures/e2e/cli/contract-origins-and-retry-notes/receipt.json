@@ -1,7 +1,7 @@
 {
   "inputs": {
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:449107536505177387ebdd9107ae17d6d6e8b1b044a963dc073eb8d4fd50e664"
+    "m.eff": "sha256:8f70dbf4e42e676c0af1af830fe86e684b6ce3c459c74d1c2c45d5d657592a6f"
   },
   "scenario": "cli/contract-origins-and-retry-notes",
   "steps": [
@@ -13,8 +13,8 @@
       "exit": 1,
       "files": {},
       "kind": "cli",
-      "stderr": "1 module, 4 diagnostics\n",
-      "stdout": "m.eff:17:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\nm.eff:17:26: note: requires `S.op` here\nm.eff:20:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\nm.eff:20:18: note: requires `S.op` here\nm.eff:23:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\nm.eff:23:11: note: requires `S.op` here\nm.eff:26:28: error requirement-contract/003: `retry` cannot replay S.unsafe, which is not declared `readonly` or `idempotent`\nm.eff:26:35: note: requires `S.unsafe` here\n"
+      "stderr": "1 module, 3 diagnostics\n",
+      "stdout": "m.eff:12:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\nm.eff:12:26: note: requires `S.op` here\nm.eff:15:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\nm.eff:15:18: note: requires `S.op` here\nm.eff:18:28: error requirement-contract/003: `retry` cannot replay S.unsafe, which is not declared `readonly` or `idempotent`\nm.eff:18:35: note: requires `S.unsafe` here\n"
     }
   ],
   "twins": {}

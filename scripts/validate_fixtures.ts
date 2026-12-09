@@ -289,9 +289,7 @@ const MUTATIONS: readonly Mutation[] = [
       );
       const path = `imports[${users}].types[${t}].definition`;
       setAt(ir, `${path}.sealed`, true);
-      return `declarations[${
-        declIndex(ir, "main")
-      }].body.job.body.arguments[0]`;
+      return `declarations[${declIndex(ir, "main")}].body.arguments[0]`;
     },
   },
   {
@@ -422,24 +420,6 @@ const MUTATIONS: readonly Mutation[] = [
       }].body.steps[0].value`;
       setAt(ir, `${path}.times`, -1);
       return `${path}.times`;
-    },
-  },
-  {
-    name: "control-provide-job-with-parameter",
-    area: "control",
-    base: "main",
-    mutation: "The provide job takes one parameter.",
-    sources: MAIN,
-    apply(ir) {
-      const job = `declarations[${declIndex(ir, "main")}].body.job`;
-      arr(ir, `${job}.parameters`).push({
-        id: "local:main#main/extra",
-        name: "extra",
-        type: STRING,
-        span: span("main.eff", 167, 169),
-      });
-      arr(ir, `${job}.type.parameters`).push(STRING);
-      return `declarations[${declIndex(ir, "main")}].body.job`;
     },
   },
   {

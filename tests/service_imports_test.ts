@@ -260,28 +260,6 @@ export const local = (): Int with Local.read ~> Local.read()
   ]);
 });
 
-Deno.test("provide removes the supplied service and keeps acquisition requirements", () => {
-  const project = checked({
-    "services.eff": `
-export type Int = int
-export service Config { read(): Int }
-export service Users { find(): Int }
-`,
-    "main.eff": `
-import { Config, Int, Users } from "./services.eff"
-const live: Layer<Users, never, Config.read> = layer(Users, {
-  const value = Config.read()
-  { find: () => value }
-})
-export const run = (): Int with Config.read ~> provide(live, Users.find())
-`,
-  });
-  assertEquals(project.diagnostics, []);
-  assertEquals(functionRequirements(project, "main", "run"), [
-    "cap:services#Config.read",
-  ]);
-});
-
 Deno.test("an invalid layer key keeps its diagnostics", () => {
   assertEquals(
     codes({
@@ -754,7 +732,7 @@ export const store = (target: Ref<Effect<Int, never, Users.read>>): void ${arrow
   }
 });
 
-Deno.test("reference transfers preserve provision and input-only requirements", () => {
+Deno.test("reference transfers preserve input-only requirements", () => {
   const project = checked({
     ...FORBID_USERS,
     "services.eff": `
@@ -764,7 +742,6 @@ export service Users { read(): Int }
 `,
     "main.eff": `
 import { Allowed, Int, Users } from "./services.eff"
-const live: Layer<Users> = layer(Users, { read: () => 1 })
 const ignore = (target: Ref<Effect<Int, never, Users.read>>): void => {}
 const ignoreJob = (job: Effect<Int, never, Users.read>): void => {}
 export const forward = (target: Ref<Effect<Int, never, Users.read>>): void ~> {
@@ -802,38 +779,9 @@ export const fieldUpdate = (target: Ref<Effect<Int, never, Users.read>>): void ~
 export const inspect = (target: Ref<Effect<Int, never, Users.read>>): void ~> {
   const ignored = getRef(target)
 }
-export const store = (target: Ref<Int>): void ~>
-  provide(live, setRef(target, Users.read()))
-export const update = (target: Ref<Int>): void ~>
-  provide(live, updateRef(target, (previous) ~> Users.read()))
-export const storedProvided = (target: Ref<Effect<Int, never, Users.read>>): void ~>
-  setRef(target, defer(provide(live, Users.read())))
 `,
   });
   assertEquals(project.diagnostics, []);
-});
-
-Deno.test("provision does not hide a stored deferred requirement", () => {
-  const project = checked({
-    ...FORBID_USERS,
-    "services.eff": `
-export type Int = int
-export service Allowed { read(): Int }
-export service Users { read(): Int }
-`,
-    "main.eff": `
-import { Allowed, Int, Users } from "./services.eff"
-const live: Layer<Users> = layer(Users, { read: () => 1 })
-export const store = (
-  target: Ref<{ tag: Int, job: Effect<Int, never, Users.read> }>,
-  input: { tag: Int, job: Effect<Int, never, Users.read> }
-): void ~>
-  provide(live, setRef(target, { ...input, job: defer(Users.read()) }))
-`,
-  });
-  assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
-    "requirement-contract/004",
-  ]);
 });
 
 Deno.test("constant callbacks cannot store forbidden deferred values", () => {
@@ -1279,10 +1227,9 @@ ${decl}
   }
 });
 
-Deno.test("stream, ref, and repeat builtins keep inputs and provided streams exempt", () => {
+Deno.test("stream, ref, and repeat builtins keep inputs exempt", () => {
   const found = provenanceCodes(`
 import { Allowed, Flag, Int, Users } from "./services.eff"
-const live: Layer<Users> = layer(Users, { read: () => 1 })
 const accept = (job: Effect<Int, never, Users.read>): void => {}
 export const forwardStreams = (
   jobs: Stream<Effect<Int, never, Users.read>>,
@@ -1309,11 +1256,6 @@ export const forwardRefAndRepeat = (input: Effect<Int, never, Users.read>): void
     j
   })
   const _ = repeat(input, { while: (j) ~> { Allowed.publish(j); false } })
-}
-export const runProvided = (): Int ~> {
-  const s = unfold(0, (n): Option<[Int, Int]> ~> if (n < 1) { Some([Users.read(), n + 1]) } else { None })
-  provide(live, runStream(s, sinkForEach((_n) => {})))
-  provide(live, repeat(Users.read(), { until: (n) => n > 0 }))
 }
 `);
   assertEquals(found, []);

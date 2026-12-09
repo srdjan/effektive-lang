@@ -174,9 +174,9 @@ Deno.test("BP2-27.L1: lowering twice, and a serialize and parse cycle, give equa
     }
   }
   assertEquals(sorted(counts), [
-    ["accepted program", 12],
-    ["module round trip", 48],
-    ["rejected program", 12],
+    ["accepted program", 13],
+    ["module round trip", 52],
+    ["rejected program", 11],
   ]);
 });
 
@@ -681,7 +681,7 @@ const PROVIDES_FILES: Files = new Map([
   ],
   [
     "m.eff",
-    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const g = (): Int ~> provide(L, S.a())\n',
+    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const live: Layer<S> = L\nexport const g = (): Int with S.a ~> S.a()\n',
   ],
 ]);
 
@@ -781,18 +781,18 @@ Deno.test("BP2-27.L4: set keys are sorted and unique, and a forged set gives the
     }
   }
   assertEquals(sorted(counts), [
-    ["first violation: NaN in set", 17],
-    ["first violation: NaN number", 24],
+    ["first violation: NaN in set", 19],
+    ["first violation: NaN number", 28],
     ["first violation: infinite number", 23],
-    ["first violation: repeating set", 29],
-    ["first violation: reversed set", 12],
+    ["first violation: repeating set", 26],
+    ["first violation: reversed set", 9],
     ["module", 35],
     ["one forgery", 57],
     ["set decodeRequirements", 6],
     ["set encodeRequirements", 6],
-    ["set failures", 888],
-    ["set provides", 36],
-    ["set requirements", 888],
+    ["set failures", 827],
+    ["set provides", 30],
+    ["set requirements", 827],
     ["two forgeries", 48],
   ]);
 });
@@ -922,12 +922,12 @@ Deno.test("BP2-27.L5: each expression node has an info entry except resolved cal
     }
   }
   assertEquals(sorted(counts), [
-    ["accepted program", 19],
-    ["body", 231],
-    ["call head", 129],
-    ["expression node", 1106],
-    ["info entry on an expression", 977],
-    ["module lowered", 61],
-    ["rejected program", 12],
+    ["accepted program", 20],
+    ["body", 256],
+    ["call head", 113],
+    ["expression node", 1107],
+    ["info entry on an expression", 994],
+    ["module lowered", 65],
+    ["rejected program", 11],
   ]);
 });

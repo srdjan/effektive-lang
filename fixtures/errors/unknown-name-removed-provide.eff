@@ -1,0 +1,10 @@
+service Clock {
+  now(): Int
+}
+
+const live: Layer<Clock> = layer(Clock, { now: () => 1 })
+
+// error: unknown-name/005
+export const run = (): Int with Clock.now ~> provide(live, Clock.now())
+
+type Int = int

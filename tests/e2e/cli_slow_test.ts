@@ -440,7 +440,7 @@ Deno.test("cli watch rebuilds the application after a source edit and ends on SI
   assertReceipt(receipt);
 });
 
-Deno.test("cli check reports exact contract origins without blaming uninvoked closures or discharged provide jobs, and attaches retry callback notes", async () => {
+Deno.test("cli check reports exact contract origins without blaming uninvoked closures, and attaches retry callback notes", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "contract-origins-and-retry-notes" },
     async (project) => {
@@ -448,14 +448,12 @@ Deno.test("cli check reports exact contract origins without blaming uninvoked cl
       assertEquals(step.exit, 1);
       assertEquals(
         step.stdout,
-        "m.eff:17:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
-          "m.eff:17:26: note: requires `S.op` here\n" +
-          "m.eff:20:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
-          "m.eff:20:18: note: requires `S.op` here\n" +
-          "m.eff:23:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
-          "m.eff:23:11: note: requires `S.op` here\n" +
-          "m.eff:26:28: error requirement-contract/003: `retry` cannot replay S.unsafe, which is not declared `readonly` or `idempotent`\n" +
-          "m.eff:26:35: note: requires `S.unsafe` here\n",
+        "m.eff:12:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
+          "m.eff:12:26: note: requires `S.op` here\n" +
+          "m.eff:15:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\n" +
+          "m.eff:15:18: note: requires `S.op` here\n" +
+          "m.eff:18:28: error requirement-contract/003: `retry` cannot replay S.unsafe, which is not declared `readonly` or `idempotent`\n" +
+          "m.eff:18:35: note: requires `S.unsafe` here\n",
       );
     },
   );
@@ -499,7 +497,7 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
   assertReceipt(receipt);
 });
 
-Deno.test("cli build --tsc preserves source left-to-right evaluation order in provide-layer, effectful fold, and effectful filter", async () => {
+Deno.test("cli build --tsc preserves source left-to-right evaluation order in effectful fold and effectful filter", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "emit-eval-order" },
     async (project) => {
@@ -508,9 +506,6 @@ Deno.test("cli build --tsc preserves source left-to-right evaluation order in pr
       const run = await runApplication(project, "main.ts");
       assertEquals(run.exit, 0, run.stderr);
       assertEquals(run.lines, [{
-        wiredPure: "division by zero",
-        wiredMixed: "division by zero",
-        mixedLog: [],
         foldOrder: "division by zero",
         foldLog: [],
         filterOrder: "division by zero",

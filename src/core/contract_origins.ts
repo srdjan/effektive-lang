@@ -62,13 +62,6 @@ export function contractOrigins(
         kindOf(tree, k) === SyntaxKind.Block
       );
     }
-    const fact = body.facts.get(node);
-    if (
-      entry.kind === "requirement" && fact?.kind === "provide" &&
-      fact.supplied?.includes(entry.capability)
-    ) {
-      return fact.job;
-    }
     return undefined;
   }
   // The syntax children that stand in for the children of `node`.

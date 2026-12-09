@@ -84,20 +84,6 @@ export const bad = (): Int with Clock.now ~> apply(effectful)
     "type-mismatch/003",
   ]);
 
-  const provided = checked({
-    "main.eff": `
-type Int = int
-service Clock { now(): Int }
-const clock = layer(Clock, { now: () => 1 })
-const effectful = (): Int ~> provide(clock, Clock.now())
-const apply = (callback: () => Int): Int => callback()
-export const bad = (): Int => apply(effectful)
-`,
-  }, ["main.eff"]);
-  assertEquals(provided.diagnostics.map((diagnostic) => diagnostic.code), [
-    "type-mismatch/003",
-  ]);
-
   const binding = checked({
     "main.eff": `
 type Int = int
@@ -123,20 +109,17 @@ export type Requiring = () => Int with Clock.now
   ]);
 });
 
-Deno.test("run and provide stay effectful while constructing defer stays pure", () => {
+Deno.test("run stays effectful while constructing defer stays pure", () => {
   const project = checked({
     "main.eff": `
 type Int = int
-service Clock { now(): Int }
-const clock = layer(Clock, { now: () => 1 })
 export const ran = (): Int ~> run(defer(1))
-export const provided = (): Int ~> provide(clock, Clock.now())
 `,
   }, ["main.eff"]);
   assertEquals(project.diagnostics, []);
   const main = lowerProject(project).get("main");
   assert(main?.ok);
-  for (const name of ["ran", "provided"]) {
+  for (const name of ["ran"]) {
     const declaration = functionDeclaration(main.value.declarations, name);
     assertEquals(declaration.type.execution, "effect", name);
     assertEquals(declaration.type.effects, {

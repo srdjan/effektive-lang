@@ -846,17 +846,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     );
   }
 
-  function suspendNonProvider(
-    node: NodeId,
-    expected: TypeRef | undefined,
-  ): NodeInfo {
-    return suspendMatching(
-      node,
-      expected,
-      (type) => table.node(table.unfold(type)).kind !== "provider",
-    );
-  }
-
   function layerAcquireInfo(
     arg: Arg,
     expected: TypeRef | undefined,
@@ -1508,7 +1497,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return { ok: true, value: values };
   }
 
-  /** The zero-argument function type of a `retry` or `provide` job, or undefined after a diagnostic. */
+  /** The zero-argument function type of a `retry` job, or undefined after a diagnostic. */
   /**
    * The uses of a local in `body`, in syntax order. Each use has its two nearest
    * ancestors and tells whether an arrow function encloses it. The name in a
@@ -3354,7 +3343,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     argInfo: argInfo,
     suspendExpr: suspendExpr,
     suspendNonEffect: suspendNonEffect,
-    suspendNonProvider: suspendNonProvider,
     layerAcquireInfo: layerAcquireInfo,
     arity: arity,
     literalRecord: literalRecord,

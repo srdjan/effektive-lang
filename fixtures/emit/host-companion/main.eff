@@ -6,4 +6,6 @@ export const label = (e: Boom): Text => e.message
 
 export const boom = (): Count fails Boom ~> fail(Boom({ message: "x" }))
 
-export const read = (): Count fails Boom ~> provide(ClockLive, Clock.now())
+export const live: Layer<Clock> = ClockLive
+
+export const read = (): Count fails Boom with Clock.now ~> Clock.now()
