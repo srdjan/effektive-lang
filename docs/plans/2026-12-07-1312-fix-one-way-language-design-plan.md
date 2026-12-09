@@ -193,7 +193,15 @@ The pipeline, inline call, and local binding kept the exported interfaces and ta
 
 The compiler now reports `type-mismatch/015` for valid `map`, `filter`, and `fold` stages. The CLI receipt checks the direct forms and rejects old array and Stream stages. The editor and playground scenarios also verify the `map` diagnostic. [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
 
-**Next migration.** Verify direct calls for `fail`, `all`, `run`, `scoped`, and `forkScoped`. Compare failure, cancellation, cleanup, and when each Effect starts.
+**Effect stage migration checks.** At `8044f0f4`, an inline call to each of the five remaining stages can read a host getter when it constructs the Effect. The pipeline reads the getter during execution. A local binding at the pipeline position preserves the read on each run. For `run` and `fail`, the bound calls use values `1` and `2` on two runs. The inline calls use `1` on both runs. `fail` delivers these values in the payload of the same named error. [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
+
+In the `run`, `fail`, `scoped`, and `forkScoped` probes, a throwing getter caused an Effect defect during execution in the pipeline and bound forms. The inline call threw during construction. For `run` and `fail`, the forms kept the same exported contracts for guarded operands, checked input inference, typed failures, and services. The bound calls kept the order of missing contract diagnostics in those probes. The diagnostics for the bound forms identify the full calls.
+
+For `all`, bind a collection at the pipeline position to preserve its construction before `all` runs. The tested array, typed tuple, and record kept their result shapes and order. Serial, bounded, and unbounded calls kept the order of results and the cleanup of interrupted jobs. At concurrency two, a failed collection producer started no jobs. A child failure interrupted its blocked sibling. `all` waited for both cleanups before it returned the typed failure. Direct `all` on a literal can supply an expected tuple type and suspend individual expressions. The pipeline requires Effect values in the collection. Keep the type annotation when binding a heterogeneous tuple.
+
+For `scoped` and `forkScoped`, bind the Effect value at the pipeline position. The tested effectful constructors kept their caller's scope and ran before the jobs started. A constructor failure or interruption prevented the job from starting. All three forms waited for cleanup after interruption. A child from `forkScoped` stayed active when its spawning fiber exited and stopped when its scope closed. `scoped` retains a constructor's `Scope` requirement. `forkScoped` accepts typed failures from construction and rejects typed failures from the child itself.
+
+**Next migration.** Retire `fail`, `all`, `run`, `scoped`, and `forkScoped` as pipe stages. Preserve evaluation timing and collection types at each call site. Verify the existing runtime receipts and the diagnostics for the retired forms.
 
 ### OW4. Contracts and imports
 

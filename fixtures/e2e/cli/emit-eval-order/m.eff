@@ -105,3 +105,22 @@ export const boundDefect = (): Int with Output.choose ~> {
 
 export const inlinedDefect = (): Int with Output.choose ~>
   Output.choose(div(1, 0), 7)
+
+type JobBox = { job: Effect<Int> }
+
+export const runInlined = (box: JobBox): Int ~> run(box.job)
+
+export const runBound = (box: JobBox): Int ~> {
+  const job = box.job
+  run(job)
+}
+
+export error AttemptFault = { attempt: Int }
+type FaultBox = { error: AttemptFault }
+
+export const failInlined = (box: FaultBox): void fails AttemptFault ~> fail(box.error)
+
+export const failBound = (box: FaultBox): void fails AttemptFault ~> {
+  const error = box.error
+  fail(error)
+}

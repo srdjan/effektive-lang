@@ -1,7 +1,10 @@
 import { Cause, Effect, Exit, Layer, Stream } from "effect";
 import {
+  AttemptFault,
   boundDefect,
   boundService,
+  failBound,
+  failInlined,
   filterBound,
   filterInlined,
   filterOrder,
@@ -14,6 +17,8 @@ import {
   mapInlined,
   Output,
   Rejected,
+  runBound,
+  runInlined,
   S,
   streamBound,
   streamInlined,
@@ -124,6 +129,38 @@ async function streamReuse(consume: typeof streamBound) {
   return { beforeRun, first, second, reads };
 }
 
+async function runReuse(build: typeof runBound) {
+  let reads = 0;
+  const effect = build({
+    get job() {
+      return Effect.succeed(++reads);
+    },
+  });
+  const beforeRun = reads;
+  const first = await Effect.runPromise(effect);
+  const second = await Effect.runPromise(effect);
+  return { beforeRun, first, second, reads };
+}
+
+async function failReuse(build: typeof failBound) {
+  let reads = 0;
+  const effect = Effect.flip(build({
+    get error() {
+      return new AttemptFault({ attempt: ++reads });
+    },
+  }));
+  const beforeRun = reads;
+  const first = await Effect.runPromise(effect);
+  const second = await Effect.runPromise(effect);
+  return {
+    beforeRun,
+    tag: first._tag,
+    first: first.attempt,
+    second: second.attempt,
+    reads,
+  };
+}
+
 async function serviceOrder(reject: boolean) {
   const events: string[] = [];
   const input = Layer.succeed(Input)({
@@ -183,5 +220,9 @@ const result = {
   boundFailure: await serviceOrder(true),
   boundDefect: await missingServiceDefect(boundDefect),
   inlinedDefect: await missingServiceDefect(inlinedDefect),
+  runInlined: await runReuse(runInlined),
+  runBound: await runReuse(runBound),
+  failInlined: await failReuse(failInlined),
+  failBound: await failReuse(failBound),
 };
 console.log(JSON.stringify(result));

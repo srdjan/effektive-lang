@@ -588,6 +588,22 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
         boundFailure: { value: "m#Rejected", events: ["left"] },
         boundDefect: "division by zero",
         inlinedDefect: "Service not found: m#Output",
+        runInlined: { beforeRun: 1, first: 1, second: 1, reads: 1 },
+        runBound: { beforeRun: 0, first: 1, second: 2, reads: 2 },
+        failInlined: {
+          beforeRun: 1,
+          tag: "m#AttemptFault",
+          first: 1,
+          second: 1,
+          reads: 1,
+        },
+        failBound: {
+          beforeRun: 0,
+          tag: "m#AttemptFault",
+          first: 1,
+          second: 2,
+          reads: 2,
+        },
       }]);
 
       await project.edit(
