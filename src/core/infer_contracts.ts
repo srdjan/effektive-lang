@@ -21,7 +21,7 @@ type StructuralNode = Exclude<
       | "named"
       | "primitive"
       | "literal"
-      | "provider";
+      | "layer";
   }
 >;
 function covariant(type: TypeRef): VariantChild {
@@ -593,13 +593,13 @@ export function InputContractResolver(
     }
     if (
       tn.kind === "primitive" || tn.kind === "literal" ||
-      tn.kind === "provider"
+      tn.kind === "layer"
     ) {
       return true;
     }
     if (
       sn.kind === "primitive" || sn.kind === "literal" ||
-      sn.kind === "provider" || sn.kind !== tn.kind
+      sn.kind === "layer" || sn.kind !== tn.kind
     ) {
       return false;
     }

@@ -23,7 +23,7 @@ Unconstrained parameters remain `unknown`.
 Recursive inferred parameters and unresolved callback elements need concrete annotations.
 A declaration without a body defaults omitted parameter types to `unknown`.
 Host interfaces cannot declare refinements or expose types whose reachable contracts contain refinements.
-This rule includes imported types, errors, deferred results, callbacks, and services supplied by host providers.
+This rule includes imported types, errors, deferred results, callbacks, and services supplied by host layers.
 Host adapters return unrefined data to checked source entries.
 
 An annotated local arrow retains callable evidence for an inferred argument.

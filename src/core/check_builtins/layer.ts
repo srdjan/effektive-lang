@@ -255,7 +255,7 @@ function layerCall(
       args[1].node,
     );
   }
-  const type = c.table.provider({
+  const type = c.table.layer({
     provides: provides,
     execution: "effect",
     failures: acquire.failures,
@@ -273,11 +273,11 @@ function mergeLayersCall(
   args: readonly Arg[],
 ): NodeInfo {
   const infos = args.map((arg) => c.argInfo(arg, undefined));
-  const providers = infos.map((info) =>
+  const layerArgs = infos.map((info) =>
     c.table.node(c.table.unfold(info.type))
   );
-  const layerTypes = providers.filter((p) => p.kind === "provider");
-  if (layerTypes.length !== providers.length) {
+  const layerTypes = layerArgs.filter((p) => p.kind === "layer");
+  if (layerTypes.length !== layerArgs.length) {
     if (!infos.some((info) => c.isError(info.type))) {
       c = c.report(
         "type-mismatch/010",
@@ -304,7 +304,7 @@ function mergeLayersCall(
       node,
     );
   }
-  const type = c.table.provider({
+  const type = c.table.layer({
     provides: layerTypes.flatMap((p) => p.provides),
     execution: "effect",
     failures: layerTypes.flatMap((p) => p.failures),

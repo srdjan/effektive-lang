@@ -1191,15 +1191,15 @@ function BodyLowerer(
         right: layers[1],
       };
     }
-    const providerOf = (argNode: NodeId) => {
+    const layerOf = (argNode: NodeId) => {
       const unfolded = bodyLowererCtx.types.node(
         bodyLowererCtx.types.unfold(bodyLowererInfo(argNode).type),
       );
-      return unfolded.kind === "provider"
+      return unfolded.kind === "layer"
         ? unfolded
-        : internal("mergeLayers argument does not have a provider type");
+        : internal("mergeLayers argument does not have a Layer type");
     };
-    const first = providerOf(argNodes[0]);
+    const first = layerOf(argNodes[0]);
     let accProvides = sortedUnique(first.provides);
     let accAcqFailures = sortedUnique(first.failures);
     let accAcqRequirements = sortedUnique(first.requirements);
@@ -1207,22 +1207,22 @@ function BodyLowerer(
     for (const i of indices(layers.length - 2)) {
       const index = i + 1;
       const next = layers[index];
-      const nextProvider = providerOf(argNodes[index]);
-      accProvides = sortedUnique([...accProvides, ...nextProvider.provides]);
+      const nextLayer = layerOf(argNodes[index]);
+      accProvides = sortedUnique([...accProvides, ...nextLayer.provides]);
       accAcqFailures = sortedUnique([
         ...accAcqFailures,
-        ...nextProvider.failures,
+        ...nextLayer.failures,
       ]);
       accAcqRequirements = sortedUnique([
         ...accAcqRequirements,
-        ...nextProvider.requirements,
+        ...nextLayer.requirements,
       ]);
       acc = {
         kind: "merge-layers",
         left: acc,
         right: next,
         type: {
-          kind: "provider",
+          kind: "layer",
           provides: accProvides,
           acquisition: {
             execution: "effect",

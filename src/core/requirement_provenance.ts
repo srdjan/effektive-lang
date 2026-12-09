@@ -84,7 +84,7 @@ export function producedRequirements(
     into = visit(node.result);
     return into;
   }
-  if (node.kind === "provider") {
+  if (node.kind === "layer") {
     into = add(node.requirements);
     return into;
   }

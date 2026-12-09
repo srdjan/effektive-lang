@@ -2,7 +2,7 @@ import { fieldKey } from "./fields.ts";
 // The type printer and the schema printer.
 //
 // `typeDoc` prints a TypeScript type. `schemaDoc` prints the Effect Schema
-// value of a type that has no function or provider inside.
+// value of a type that has no function or Layer inside.
 import type {
   CapabilityId,
   Effects,
@@ -800,7 +800,7 @@ export function typeDoc(
       ]),
     ];
   }
-  if (type.kind === "provider") {
+  if (type.kind === "layer") {
     // `Layer.Layer<S1 | S2, E, Rq>`.
     const services = servicesOf(type.provides).map((id) => scope.nameOf(id));
     return [
@@ -982,7 +982,7 @@ function suspendDoc(schema: string, name: string, encoded: string): Doc {
     ),
   );
 }
-/** The Effect Schema value of a type. The type has no function or provider in it. */
+/** The Effect Schema value of a type. The type has no function or Layer in it. */
 export function schemaDoc(
   scope: EmitNames,
   type: Type,

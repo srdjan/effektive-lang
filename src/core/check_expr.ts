@@ -2027,7 +2027,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
 
   /**
    * The type of a field value that a name reference gives without context: a
-   * settled local, a value, or a provider. It records no fact and reports nothing.
+   * settled local, a value, or a Layer. It records no fact and reports nothing.
    */
   function knownNameType(node: NodeId): TypeRef | undefined {
     const target = targets.get(node);

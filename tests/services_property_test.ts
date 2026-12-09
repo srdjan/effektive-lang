@@ -623,7 +623,7 @@ Deno.test("BP2-20.L2: an accepted layer has no Scope requirement and validates",
         item.kind === "constant" && item.name === "bg"
       );
       assert(found?.kind === "constant", `${where}: no constant bg`);
-      assert(found.type.kind === "provider", `${where}: bg is a provider`);
+      assert(found.type.kind === "layer", `${where}: bg is a Layer`);
       assertEquals(
         found.type.acquisition.effects.requirements,
         row.expected,

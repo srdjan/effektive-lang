@@ -4,7 +4,7 @@
 // and the module checker (check_declarations.ts) both build on it.
 //
 // - `ModuleDeclarations.values` holds one signature for each module-level const
-//   and provider. The body checker checks each body against its signature.
+//   and Layer. The body checker checks each body against its signature.
 // - A function signature without a written result has no result and empty
 //   sets. A set whose clause is not written (`written.fails` or `written.uses`
 //   is false) is open: the body checker infers it, and the signature holds an
@@ -127,7 +127,7 @@ export type ModuleDeclarations = {
   readonly errors: readonly ErrorDecl[];
   readonly services: readonly ServiceDecl[];
   readonly methodTypes: ReadonlyMap<CapabilityId, TypeRef>;
-  /** Module-level consts and providers in source order. */
+  /** Module-level consts and Layers in source order. */
   readonly values: ReadonlyMap<ValueId, ValueSignature>;
   /** Identities of the exported declarations, sorted. */
   readonly exports: readonly DeclarationId[];

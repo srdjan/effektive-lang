@@ -1,5 +1,5 @@
 // Type compatibility for the validator. The rules come from the spec ("Data
-// and types", "Execution order and mode", "Retry and providers") and from the
+// and types", "Execution order and mode", "Retry and layers") and from the
 // lift rule in docs/language-rules.md. This file does not use the checker.
 //
 //   - A transparent alias unfolds structurally. An alias with identity and an
@@ -612,7 +612,7 @@ function assignable(
     key,
     depth,
     frame,
-    s.kind === "provider" && sameSet(s.provides, t.provides) &&
+    s.kind === "layer" && sameSet(s.provides, t.provides) &&
       executionFits(s.acquisition.execution, t.acquisition.execution) &&
       effectsFit(s.acquisition.effects, t.acquisition.effects),
   );
@@ -1147,7 +1147,7 @@ function sameAt(
     key,
     depth,
     frame,
-    b.kind === "provider" &&
+    b.kind === "layer" &&
       sameSet(a.provides, b.provides) &&
       a.acquisition.execution === b.acquisition.execution &&
       sameEffects(a.acquisition.effects, b.acquisition.effects),
@@ -1520,7 +1520,7 @@ export function show(type: Type): ValidationText {
       show(type.result)
     }${fails}${withText} [${type.execution}]`;
   }
-  return `provider provides ${
+  return `layer provides ${
     type.provides.join(" | ")
   } [${type.acquisition.execution}]`;
 }

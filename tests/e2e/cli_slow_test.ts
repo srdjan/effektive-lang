@@ -474,7 +474,7 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
       assertEquals(
         step.stdout,
         "deep.eff:3:13: error declaration/012: the type `DeepTag` is nested deeper than 128 levels, counting the levels inside its aliases\n" +
-          "ok.eff:17:3: error type-mismatch/003: the function body has type provider provides Repo.save, but provider provides Repo.save is expected\n",
+          "ok.eff:17:3: error type-mismatch/003: the function body has type Layer<Repo, never, Pool.query>, but Layer<Repo, never, never> is expected\n",
       );
     },
   );

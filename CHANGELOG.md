@@ -8,6 +8,8 @@
 
 - The compiler removes `.effi` host interface files, `provider` declarations, `opaque type`, the `borrow` parameter qualifier, `host:` imports, the `host` registry in `effektive.json`, and the companion module. The IR drops the fields `FunctionType.borrows`, `Parameter.borrow`, `TypeDecl.opaque`, and `MethodDecl.borrows`. The diagnostics `syntax/012`, `syntax/013`, `declaration/016`, and `host-boundary/001` no longer exist. A `.effi` file gives `module/006`. A `host:` import gives `module/007`. A `host` key in `effektive.json` gives `module/008`. Write a `service` declaration and a `layer`, and supply the layer with `Effect.provide` in the host entry. The host's own `deno check` reports a missing service or a wrong method type.
 
+- The IR type kind `provider` is now `layer`. Diagnostics print a Layer type as `Layer<Services, E, R>`, the form that source writes.
+
 - `watch --tsc` reruns `deno check` only after a source revision. The check reads only the generated modules, with its own `--config` and `--lock`. A change to a hand-written `.ts` file, `deno.json`, or `deno.lock` no longer prints `host inputs changed; rechecked: (none)`.
 
 - Each service method call whose result contains a tagged record checks that result, for every implementation of the service. The check moves from the removed host provider wrapper to the call. The `TypeError` text for an unsound host value stays the same.

@@ -37,8 +37,8 @@ const SAMPLES: { readonly [K in Type["kind"]]: Extract<Type, { kind: K }> } = {
     result: STRING,
     effects: NONE,
   },
-  "provider": {
-    kind: "provider",
+  "layer": {
+    kind: "layer",
     provides: [],
     acquisition: { execution: "pure", effects: NONE },
   },
@@ -51,7 +51,7 @@ Deno.test("isDeferredKind holds for exactly the eight deferred kinds", () => {
   assertEquals(deferred, [
     "effect",
     "function",
-    "provider",
+    "layer",
     "ref",
     "retry-schedule",
     "schema",

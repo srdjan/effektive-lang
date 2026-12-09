@@ -118,7 +118,7 @@ export type TypeLowerer = {
   readonly lower: (node: NodeId) => Lowered;
   readonly fields: (node: NodeId, errorDeclaration: boolean) => LoweredField[];
   readonly recordOf: (fields: readonly LoweredField[]) => Lowered;
-  readonly providerOf: (
+  readonly layerOf: (
     provides: readonly CapabilityId[],
     failures: readonly ErrorId[],
     requirements: readonly CapabilityId[],
@@ -647,7 +647,7 @@ function createTypeLowerer(
           }
         }
       }
-      return providerOf(provides, failures, requirements);
+      return layerOf(provides, failures, requirements);
     }
     if (kind === SyntaxKind.StreamType) {
       return {
@@ -689,21 +689,21 @@ function createTypeLowerer(
       ir: { kind: "effect", result: first.ir, effects: effects },
     };
   }
-  function providerOf(
+  function layerOf(
     provides: readonly CapabilityId[],
     failures: readonly ErrorId[],
     requirements: readonly CapabilityId[],
   ): Lowered {
     const provided = sortedUnique(provides);
     return {
-      ref: env.table.provider({
+      ref: env.table.layer({
         provides: provided,
         execution: "effect",
         failures: failures,
         requirements: requirements,
       }),
       ir: {
-        kind: "provider",
+        kind: "layer",
         provides: provided,
         acquisition: {
           execution: "effect",
@@ -820,7 +820,7 @@ function createTypeLowerer(
     lower: lowerType,
     fields: lowerFields,
     recordOf: recordOf,
-    providerOf: providerOf,
+    layerOf: layerOf,
     parameters: lowerParameters,
     failures: lowerFailures,
     requirements: lowerRequirements,

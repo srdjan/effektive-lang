@@ -78,6 +78,15 @@ function listText(names: Names, ids: readonly string[]): string {
   return ids.map((id) => idText(names, id)).join(" | ");
 }
 
+/** The services of capability ids: each id without its method, once, in first-seen order. */
+function serviceText(names: Names, ids: readonly string[]): string {
+  const services = ids.map((id) => {
+    const text = idText(names, id);
+    return text.slice(0, text.lastIndexOf("."));
+  });
+  return [...setFrom(services)].join(" | ") || "never";
+}
+
 function print(table: TypeReader, names: Names, ref: TypeRef): string {
   const node = table.node(ref);
   if (node.kind === "primitive") {
@@ -161,8 +170,10 @@ function print(table: TypeReader, names: Names, ref: TypeRef): string {
       )
     }`;
   }
-  if (node.kind === "provider") {
-    return `provider provides ${listText(names, node.provides)}`;
+  if (node.kind === "layer") {
+    return `Layer<${serviceText(names, node.provides)}, ${
+      listText(names, node.failures) || "never"
+    }, ${listText(names, node.requirements) || "never"}>`;
   }
   return "<error>";
 }

@@ -123,7 +123,7 @@ export type TypeNode =
     readonly requirements: readonly CapabilityId[];
   }
   | {
-    readonly kind: "provider";
+    readonly kind: "layer";
     /** Sorted and unique. */
     readonly provides: readonly CapabilityId[];
     readonly execution: Execution;
@@ -142,7 +142,7 @@ type FunctionSpec = {
   readonly requirements: readonly CapabilityId[];
 };
 
-type ProviderSpec = {
+type LayerSpec = {
   readonly provides: readonly CapabilityId[];
   readonly execution: Execution;
   readonly failures: readonly ErrorId[];
@@ -381,7 +381,7 @@ function structuralChildren(
   if (node.kind === "function") return [...node.parameters, node.result];
   if (
     node.kind === "primitive" || node.kind === "literal" ||
-    node.kind === "provider" || node.kind === "error"
+    node.kind === "layer" || node.kind === "error"
   ) return [];
   const unreachable: never = node;
   return unreachable;
@@ -443,7 +443,7 @@ export type TypeTable = {
   ) => TypeRef;
   readonly union: (members: readonly TypeRef[]) => TypeRef;
   readonly function: (spec: FunctionSpec) => TypeRef;
-  readonly provider: (spec: ProviderSpec) => TypeRef;
+  readonly layer: (spec: LayerSpec) => TypeRef;
   readonly defineAlias: (
     id: TypeId,
     target: TypeRef,
@@ -605,7 +605,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
         ])
       }`;
     }
-    if (node.kind === "provider") {
+    if (node.kind === "layer") {
       return `v:${
         JSON.stringify([
           node.provides,
@@ -796,9 +796,9 @@ function createTypeTable(state: TypeTableState): TypeTable {
     });
   }
 
-  function provider(spec: ProviderSpec): TypeRef {
+  function layer(spec: LayerSpec): TypeRef {
     return intern({
-      kind: "provider",
+      kind: "layer",
       provides: sortedUnique(spec.provides),
       execution: spec.execution,
       failures: sortedUnique(spec.failures),
@@ -1473,13 +1473,13 @@ function createTypeTable(state: TypeTableState): TypeTable {
         }
         return finish(key, depth, savedMaxDepth, savedDepthHit, true);
       }
-      if (tn.kind === "provider") {
+      if (tn.kind === "layer") {
         return finish(
           key,
           depth,
           savedMaxDepth,
           savedDepthHit,
-          sn.kind === "provider" &&
+          sn.kind === "layer" &&
             sameList(sn.provides, tn.provides) &&
             executionFits(sn.execution, tn.execution) &&
             isSubset(sn.failures, tn.failures) &&
@@ -1569,7 +1569,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     sink: sink,
     union: union,
     function: functionType,
-    provider: provider,
+    layer: layer,
     defineAlias: defineAlias,
     defineIdentity: defineIdentity,
     defineTagged: defineTagged,

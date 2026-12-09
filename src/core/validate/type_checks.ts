@@ -276,7 +276,7 @@ const DEFERRED_KINDS: readonly Type["kind"][] = [
   "retry-schedule",
   "ref",
   "schema",
-  "provider",
+  "layer",
 ];
 
 /**

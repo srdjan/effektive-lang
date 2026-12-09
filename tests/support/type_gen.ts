@@ -246,7 +246,7 @@ export const COMPOSITE_KINDS = [
   "ref",
   "retry-schedule",
   "schema",
-  "provider",
+  "layer",
 ] as const;
 
 /** A type over every kind of the IR, with nesting up to `depth`. */
@@ -292,7 +292,7 @@ export function anyType(g: Generator, depth: number): Type {
         ...(g.random() < 0.25 ? { makeInput: inner() } : {}),
         ...(g.random() < 0.25 ? { constructorDefault: true as const } : {}),
       };
-    case "provider":
+    case "layer":
       return {
         kind,
         provides: subset(g, CAPABILITIES),
@@ -1056,7 +1056,7 @@ function typeText(type: Type, atom: boolean): string | undefined {
 /**
  * Prints a generated type as `.eff` type text, or `undefined` for a type that
  * has no source form here: an Effect, a Stream, a Sink, a Ref, a Schema with
- * services, a provider, a function with effects, and a retry schedule. A bare
+ * services, a Layer, a function with effects, and a retry schedule. A bare
  * `int`, `number`, `string`, `boolean`, or literal is legal only inside the
  * body of a `type` declaration (rule `declaration/013`), so a caller prints
  * such a type there, and refers to it by name elsewhere.
@@ -1337,9 +1337,9 @@ export function permuteType(g: Generator, type: Type): Type {
         result: next(type.result),
         effects: permuteEffects(g, type.effects),
       };
-    case "provider":
+    case "layer":
       return {
-        kind: "provider",
+        kind: "layer",
         provides: shuffleWithRepeats(g, type.provides),
         acquisition: {
           execution: type.acquisition.execution,

@@ -162,7 +162,7 @@ function containsEffectOrFailure(
     case "effect":
     case "stream":
     case "sink":
-    case "provider":
+    case "layer":
       return true;
     case "function":
       return node.execution !== "pure" ||

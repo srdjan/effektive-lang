@@ -773,8 +773,8 @@ const ROWS: readonly Row[] = [
       );
     },
     expected: [
-      "validation/002 declarations[11].value.type: expected provider provides cap:m#Tick.now [effect], recorded provider provides cap:m#Clock.now [effect]",
-      "validation/002 declarations[11].value: the initializer type provider provides cap:m#Tick.now [effect] does not fit the constant type provider provides cap:m#Clock.now [effect]",
+      "validation/002 declarations[11].value.type: expected layer provides cap:m#Tick.now [effect], recorded layer provides cap:m#Clock.now [effect]",
+      "validation/002 declarations[11].value: the initializer type layer provides cap:m#Tick.now [effect] does not fit the constant type layer provides cap:m#Clock.now [effect]",
       "validation/006 declarations[11].value: layer acquisition requires a method it provides",
     ],
   },
@@ -978,19 +978,19 @@ const ROWS: readonly Row[] = [
     ],
   },
   {
-    name: "a provider of a method that no service declares",
+    name: "a Layer of a method that no service declares",
     program: "effects",
     change: (ir) => {
       const type = constant(ir, "clockLive").type;
-      assert(type.kind === "provider");
+      assert(type.kind === "layer");
       type.provides = [illegal("cap:m#Clock.missing")];
     },
     expected: [
       "validation/001 declarations[9].type.provides[0]: the provided capability cap:m#Clock.missing is not a declared service method",
-      "validation/002 declarations[9].value: the initializer type provider provides cap:m#Clock.now [effect] does not fit the constant type provider provides cap:m#Clock.missing [effect]",
-      "validation/002 declarations[12].value.type: expected provider provides cap:m#Clock.missing | cap:m#Log.write [effect], recorded provider provides cap:m#Clock.now | cap:m#Log.write [effect]",
-      "validation/002 declarations[12].value: the initializer type provider provides cap:m#Clock.missing | cap:m#Log.write [effect] does not fit the constant type provider provides cap:m#Clock.now | cap:m#Log.write [effect]",
-      "validation/002 declarations[12].value.left.type: expected provider provides cap:m#Clock.missing [effect], recorded provider provides cap:m#Clock.now [effect]",
+      "validation/002 declarations[9].value: the initializer type layer provides cap:m#Clock.now [effect] does not fit the constant type layer provides cap:m#Clock.missing [effect]",
+      "validation/002 declarations[12].value.type: expected layer provides cap:m#Clock.missing | cap:m#Log.write [effect], recorded layer provides cap:m#Clock.now | cap:m#Log.write [effect]",
+      "validation/002 declarations[12].value: the initializer type layer provides cap:m#Clock.missing | cap:m#Log.write [effect] does not fit the constant type layer provides cap:m#Clock.now | cap:m#Log.write [effect]",
+      "validation/002 declarations[12].value.left.type: expected layer provides cap:m#Clock.missing [effect], recorded layer provides cap:m#Clock.now [effect]",
     ],
   },
   {
@@ -1001,8 +1001,8 @@ const ROWS: readonly Row[] = [
       merge.right = structuredClone(merge.left);
     },
     expected: [
-      "validation/002 declarations[12].value.type: expected provider provides cap:m#Clock.now [effect], recorded provider provides cap:m#Clock.now | cap:m#Log.write [effect]",
-      "validation/002 declarations[12].value: the initializer type provider provides cap:m#Clock.now [effect] does not fit the constant type provider provides cap:m#Clock.now | cap:m#Log.write [effect]",
+      "validation/002 declarations[12].value.type: expected layer provides cap:m#Clock.now [effect], recorded layer provides cap:m#Clock.now | cap:m#Log.write [effect]",
+      "validation/002 declarations[12].value: the initializer type layer provides cap:m#Clock.now [effect] does not fit the constant type layer provides cap:m#Clock.now | cap:m#Log.write [effect]",
       "validation/006 declarations[12].value: mergeLayers cannot provide one service twice",
     ],
   },
@@ -1566,7 +1566,7 @@ Deno.test("same(): rejects swapped nominal/base fields and checks all type kinds
     true,
   );
 
-  // Tuples, arrays, options, refs, effects, streams, sinks, functions, providers.
+  // Tuples, arrays, options, refs, effects, streams, sinks, functions, Layers.
   assertEquals(
     same(env, { kind: "tuple", elements: [idA, INT] }, {
       kind: "tuple",
@@ -1689,7 +1689,7 @@ Deno.test("same(): rejects swapped nominal/base fields and checks all type kinds
     same(
       env,
       {
-        kind: "provider",
+        kind: "layer",
         provides: ["cap:m#S.a"],
         acquisition: {
           execution: "effect",
@@ -1697,7 +1697,7 @@ Deno.test("same(): rejects swapped nominal/base fields and checks all type kinds
         },
       },
       {
-        kind: "provider",
+        kind: "layer",
         provides: ["cap:m#S.a"],
         acquisition: {
           execution: "pure",

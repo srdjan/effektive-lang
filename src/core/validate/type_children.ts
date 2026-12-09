@@ -34,7 +34,7 @@ function child(type: Type, suffix: string): TypeChild {
 export function typeChildren(t: Type): readonly TypeChild[] {
   if (
     t.kind === "primitive" || t.kind === "literal" || t.kind === "named" ||
-    t.kind === "provider"
+    t.kind === "layer"
   ) return [];
   if (t.kind === "record") {
     return t.fields.map((f, i) => child(f.type, `.fields[${i}].type`));

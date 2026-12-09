@@ -71,7 +71,7 @@ export function referencedIds<Id extends string>(
     ids = effectIds(type.effects.failures, type.effects.requirements, ids);
     return ids;
   }
-  if (type.kind === "provider") {
+  if (type.kind === "layer") {
     ids = effectIds([], type.provides, ids);
     ids = effectIds(
       type.acquisition.effects.failures,

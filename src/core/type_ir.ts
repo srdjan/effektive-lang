@@ -99,8 +99,8 @@ export function typeFromIr(table: TypeTable, type: Type): TypeRef {
     );
   }
   if (type.kind === "function") return functionTypeFromIr(table, type);
-  if (type.kind === "provider") {
-    return table.provider({
+  if (type.kind === "layer") {
+    return table.layer({
       provides: type.provides,
       execution: type.acquisition.execution,
       failures: type.acquisition.effects.failures,
@@ -249,9 +249,9 @@ export function typeToIr(table: TypeTable, ref: TypeRef): Type {
     };
   }
   if (node.kind === "function") return functionTypeToIr(table, ref);
-  if (node.kind === "provider") {
+  if (node.kind === "layer") {
     return {
-      kind: "provider",
+      kind: "layer",
       provides: node.provides,
       acquisition: {
         execution: node.execution,

@@ -53,7 +53,7 @@ function refsOf(node: TypeNode): readonly TypeRef[] {
     case "literal":
     case "named":
     case "error":
-    case "provider":
+    case "layer":
       return [];
     case "record":
       return node.fields.map((field) => field.type);
@@ -104,7 +104,7 @@ function listsOf(node: TypeNode): readonly (readonly string[])[] {
       return [node.failures, node.requirements];
     case "function":
       return [node.failures, node.requirements];
-    case "provider":
+    case "layer":
       return [node.provides, node.failures, node.requirements];
     case "schema":
       return [node.decodeRequirements, node.encodeRequirements];
@@ -359,7 +359,7 @@ function namedIds(table: TypeTable, ref: TypeRef): readonly string[] {
     const lists = listsOf(node);
     const failures = node.kind === "effect" || node.kind === "stream" ||
         node.kind === "sink" || node.kind === "function" ||
-        node.kind === "provider"
+        node.kind === "layer"
       ? node.failures
       : [];
     const capabilities = lists.flat()

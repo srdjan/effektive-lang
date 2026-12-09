@@ -202,7 +202,7 @@ Deno.test("leaf kinds have no child for any walker", () => {
     INT,
     { kind: "literal", value: "x" },
     {
-      kind: "provider",
+      kind: "layer",
       provides: [],
       acquisition: { execution: "pure", effects: NONE },
     },
@@ -297,7 +297,7 @@ Deno.test("typeChildren gives no child for a leaf kind", () => {
     { kind: "literal", value: "x" },
     MISSING,
     {
-      kind: "provider",
+      kind: "layer",
       provides: [],
       acquisition: { execution: "pure", effects: NONE },
     },

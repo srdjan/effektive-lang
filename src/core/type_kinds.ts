@@ -11,7 +11,7 @@ export type DeferredKind =
   | "effect"
   | "stream"
   | "sink"
-  | "provider"
+  | "layer"
   | "ref"
   | "retry-schedule"
   | "schema";
@@ -20,7 +20,7 @@ const DEFERRED_KINDS: Record<DeferredKind, true> = {
   "effect": true,
   "stream": true,
   "sink": true,
-  "provider": true,
+  "layer": true,
   "ref": true,
   "retry-schedule": true,
   "schema": true,

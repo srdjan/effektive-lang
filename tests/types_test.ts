@@ -403,21 +403,32 @@ Deno.test("function types sort and deduplicate their sets", () => {
   assertNotEquals(pure, effectFn(t, [t.int], t.string));
 });
 
-Deno.test("provider types sort what they provide", () => {
+Deno.test("Layer types sort what they provide", () => {
   const t = fresh();
-  const a = t.provider({
+  const a = t.layer({
     provides: ["cap:m#S.b", "cap:m#S.a"],
     execution: "effect",
     failures: [],
     requirements: [],
   });
-  const b = t.provider({
+  const b = t.layer({
     provides: ["cap:m#S.a", "cap:m#S.b"],
     execution: "effect",
     failures: [],
     requirements: [],
   });
   assertEquals(a, b);
+});
+
+Deno.test("a Layer type prints each service once and its requirements by method", () => {
+  const t = fresh();
+  const layer = t.layer({
+    provides: ["cap:m#S.b", "cap:m#S.a", "cap:m#T.c"],
+    execution: "effect",
+    failures: [],
+    requirements: ["cap:m#P.q"],
+  });
+  assertEquals(showType(t, layer), "Layer<S | T, never, P.q>");
 });
 
 // ------------------------------------------------------------------ IR conversion
@@ -770,10 +781,10 @@ Deno.test("errors are nominal: two errors with equal fields are different", () =
   assert(!t.isAssignable(record, t.named(MISSING)));
 });
 
-Deno.test("providers fit a provider with the same provision and no larger acquisition", () => {
+Deno.test("Layers fit a Layer with the same provision and no larger acquisition", () => {
   const t = fresh();
   const make = (failures: ErrorId[]) =>
-    t.provider({
+    t.layer({
       provides: ["cap:m#S.a"],
       execution: "effect",
       failures,

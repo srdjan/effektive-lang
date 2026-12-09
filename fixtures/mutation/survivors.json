@@ -740,8 +740,8 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1362,
-    "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"provider\" || sn.kind !== tn.kind",
+    "offset": 1359,
+    "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"layer\" || sn.kind !== tn.kind",
     "operator": "logical",
     "class": "equivalent",
     "reason": "The kind-mismatch guard runs only after assignability holds for the pair, and assignability needs the same structural kind, with the same arity and fields. A selection probe of 7,766 type pairs, with tuples, options, arrays, records, and functions of other arities against each other, never reached it. The guard stays because it narrows the source node for variantChildren."
@@ -749,8 +749,8 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1362,
-    "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"provider\"",
+    "offset": 1359,
+    "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"layer\"",
     "operator": "logical",
     "class": "equivalent",
     "reason": "The kind-mismatch guard runs only after assignability holds for the pair, and assignability needs the same structural kind, with the same arity and fields. A selection probe of 7,766 type pairs, with tuples, options, arrays, records, and functions of other arities against each other, never reached it. The guard stays because it narrows the source node for variantChildren."
@@ -758,7 +758,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1362,
+    "offset": 1359,
     "text": "sn.kind === \"primitive\" || sn.kind === \"literal\"",
     "operator": "logical",
     "class": "equivalent",
@@ -767,7 +767,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1480,
+    "offset": 1474,
     "text": "return false;",
     "operator": "boolean-return",
     "class": "equivalent",

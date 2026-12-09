@@ -150,7 +150,7 @@ export function layer(
     );
   }
   return derivedResult({
-    kind: "provider",
+    kind: "layer",
     provides: provides,
     acquisition: {
       execution: "effect",
@@ -174,7 +174,7 @@ export function mergeLayers(
   const right = c.check(e.right, `${path}.right`);
   const a = unfold(c.env, left.type);
   const b = unfold(c.env, right.type);
-  if (a.kind !== "provider" || b.kind !== "provider") {
+  if (a.kind !== "layer" || b.kind !== "layer") {
     c = flagCore(
       c,
       AREA.types,
@@ -199,7 +199,7 @@ export function mergeLayers(
     );
   }
   return derivedResult({
-    kind: "provider",
+    kind: "layer",
     provides: sortedUnique([...a.provides, ...b.provides]),
     acquisition: {
       execution: "effect",

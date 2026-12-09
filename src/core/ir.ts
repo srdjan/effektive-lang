@@ -90,7 +90,7 @@ export type Type =
   | { readonly kind: "sink"; readonly input: Type; readonly result: Type; readonly leftover?: Type; readonly effects: Effects }
   | FunctionType
   | {
-      readonly kind: "provider";
+      readonly kind: "layer";
       readonly provides: readonly CapabilityId[];
       readonly acquisition: {
         readonly execution: Execution;
