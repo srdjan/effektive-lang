@@ -90,6 +90,95 @@ Deno.test("the editor jumps from a use of a type name to its declaration", async
   assertReceipt(receipt);
 });
 
+const QUALIFIED_STAGE_COMPLETION_TEXT = `type Order = { id: string }
+
+service Orders {
+  idempotent save(order: Order): void
+}
+
+const direct = (order: Order): void with Orders.save ~> Orders.save(order)
+const staged = (order: Order): void with Orders.save ~>
+  order |>
+    Orders.save()
+`;
+
+Deno.test("the editor does not offer a service method as a pipeline stage", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "lsp",
+      name: "qualified-stage-completion",
+      source: "e2e/lsp/arrow-quick-fix",
+    },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        const opened = await editor.open(
+          "main.eff",
+          QUALIFIED_STAGE_COMPLETION_TEXT,
+          1,
+        );
+        assertEquals((opened as { diagnostics: unknown[] }).diagnostics, [{
+          code: "type-mismatch/015",
+          message: "write a direct call for this service stage",
+          range: {
+            start: { line: 9, character: 4 },
+            end: { line: 9, character: 15 },
+          },
+          severity: 1,
+          source: "effektive",
+        }]);
+        assertEquals(
+          await editor.completion("main.eff", {
+            line: 6,
+            character: 48,
+          }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "save",
+              kind: 2,
+              textEdit: {
+                range: {
+                  start: { line: 6, character: 48 },
+                  end: { line: 6, character: 52 },
+                },
+                newText: "save",
+              },
+            }],
+          },
+        );
+        assertEquals(
+          await editor.completion("main.eff", {
+            line: 6,
+            character: 63,
+          }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "save",
+              kind: 2,
+              textEdit: {
+                range: {
+                  start: { line: 6, character: 63 },
+                  end: { line: 6, character: 67 },
+                },
+                newText: "save",
+              },
+            }],
+          },
+        );
+        assertEquals(
+          await editor.completion("main.eff", {
+            line: 9,
+            character: 11,
+          }),
+          { isIncomplete: false, items: [] },
+        );
+      }),
+  );
+  assertReceipt(receipt);
+});
+
 const RETYPED_TEXT =
   'type Int = int\ntype Text = string\n\nexport const answer = (): Text => "x"\n';
 

@@ -199,20 +199,22 @@ const b = (n: Int): Int ~> if (n === 0) { fail(Boom({ id: "" })) } else { a(n - 
   );
 });
 
-Deno.test("M8: a pipeline gives the left value and the stage their own errors", () => {
+Deno.test("M8: a captured value and a service call give their own errors", () => {
   assertEquals(
     one(
       `const left = (): Int fails BookMissing ~> fail(BookMissing({ id: "x" }))
 service Stage { next(n: Int): Int fails Boom }
-const m8 = (): Int fails StoreDown with Stage.next ~>
-  left() |> Stage.next()
+const m8 = (): Int fails StoreDown with Stage.next ~> {
+  const value = left()
+  Stage.next(value)
+}
 `,
     ),
     [{
       code: "failure-contract/001",
       related: [
-        { line: 18, column: 3, message: "can fail with `BookMissing` here" },
-        { line: 18, column: 13, message: "can fail with `Boom` here" },
+        { line: 18, column: 17, message: "can fail with `BookMissing` here" },
+        { line: 19, column: 3, message: "can fail with `Boom` here" },
       ],
     }],
   );

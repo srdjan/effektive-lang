@@ -138,7 +138,10 @@ const CONSUMERS: readonly Consumer[] = [
   value("direct", "Allowed.publish($V)"),
   value("some", "Allowed.publishOption(Some($V))"),
   value("some-pipe", "Allowed.publishOption($V |> Some)"),
-  value("some-stage", "$V |> Some |> Allowed.publishOption"),
+  value(
+    "some-pipe-bound",
+    "const wrapped = $V |> Some\n  Allowed.publishOption(wrapped)",
+  ),
   value("some-some", "Allowed.publishNestedOption(Some(Some($V)))"),
   value("some-record", "Allowed.publishRecordOption(Some({ job: $V }))"),
   value("some-list", "Allowed.publishListOption(Some([$V]))"),

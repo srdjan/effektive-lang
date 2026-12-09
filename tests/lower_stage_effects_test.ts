@@ -1,9 +1,9 @@
 // Tests for the stage effect sets of `x |> stage` in src/core/lower.ts. The
 // stage sets are the sets of the stage arguments plus the stage invocation.
 // They exclude the effects of the left value, which the lowering evaluates in
-// its own binding. A stage with an effect-free left value does not use this
-// code, so each left value here calls a service method. Each test runs through
-// the public entries `checkProject`, `lowerProject`, and `validateModule`.
+// its own binding. The direct service-call case uses the same captured-value
+// shape to check the perform effects. Each test runs through the public entries
+// `checkProject`, `lowerProject`, and `validateModule`.
 
 import { assert, assertEquals } from "@std/assert";
 import { lowerProject } from "../src/core/frontend.ts";
@@ -117,13 +117,16 @@ const probe = () ~> makeValue() |> div(Jobs.next())
   });
 });
 
-Deno.test("a perform stage adds the method capability", () => {
+Deno.test("a direct perform adds the method capability after a captured value", () => {
   const { stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(n: Int): Int fails Stop }
 const makeValue = (): Int with Cfg.limit ~> Cfg.limit()
-const probe = () ~> makeValue() |> Jobs.next
+const probe = () ~> {
+  const value = makeValue()
+  Jobs.next(value)
+}
 `);
   assertEquals(stage.kind, "perform");
   assertEquals(stage.execution, "effect");

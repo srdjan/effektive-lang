@@ -229,6 +229,10 @@ function memberCompletions(
     : lexed.starts[previousToken];
   const baseOccurrence = occurrenceAt(revision, path, baseEnd);
   if (baseOccurrence?.target.kind === "service") {
+    const beforeBase = previousTokenOf(tree, lexed.starts[baseToken]);
+    if (beforeBase >= 0 && lexed.kinds[beforeBase] === TokenKind.PipeGt) {
+      return [];
+    }
     // The resolver's namespace contains imported service declarations too.
     const binding = revision.resolution(site.module)?.namespace.get(
       text.slice(baseOccurrence.span.start, baseOccurrence.span.end),

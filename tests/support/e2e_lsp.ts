@@ -34,6 +34,7 @@ export interface Editor {
   change(path: string, text: string, version: number): Promise<unknown>;
   hover(path: string, position: Position): Promise<unknown>;
   definition(path: string, position: Position): Promise<unknown>;
+  completion(path: string, position: Position): Promise<unknown>;
   /** The code actions for a range of an open document. */
   codeActions(
     path: string,
@@ -264,6 +265,13 @@ export async function withEditor(
     definition: async (path, position) =>
       normalize(
         await client.request("textDocument/definition", {
+          textDocument: { uri: uri(path) },
+          position,
+        }),
+      ),
+    completion: async (path, position) =>
+      normalize(
+        await client.request("textDocument/completion", {
           textDocument: { uri: uri(path) },
           position,
         }),

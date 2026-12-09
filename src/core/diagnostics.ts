@@ -153,7 +153,8 @@ export const DIAGNOSTIC_CODES = {
       "Uses of one inferred input require conflicting types or identities.",
   },
   "type-mismatch/015": {
-    description: "A pipeline stage calls an ordinary function.",
+    description:
+      "A pipeline stage calls an ordinary function or a service method.",
   },
   "failure-contract/001": {
     description:

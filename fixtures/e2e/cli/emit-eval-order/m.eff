@@ -45,18 +45,11 @@ export service Output {
   choose(left: Int, right: Int): Int
 }
 
-export const pipedService = (reject: Bool): Int
-  with Input.read | Input.extra | Output.choose ~>
-  Input.read(reject) |> Output.choose(Input.extra())
-
 export const boundService = (reject: Bool): Int
   with Input.read | Input.extra | Output.choose ~> {
   const value = Input.read(reject)
   Output.choose(value, Input.extra())
 }
-
-export const pipedDefect = (): Int with Output.choose ~>
-  div(1, 0) |> Output.choose(7)
 
 export const boundDefect = (): Int with Output.choose ~> {
   const value = div(1, 0)

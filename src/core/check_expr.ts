@@ -1652,13 +1652,16 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       ? unresolvedCall(stage, args)
       : invoke(stage, qualified, target, args, expected);
     if (
-      (target?.kind === "local" || target?.kind === "value") &&
+      (target?.kind === "local" || target?.kind === "value" ||
+        target?.kind === "cap") &&
       !isError(leftInfo.type) && !isError(q.type) &&
       sink.length === diagnosticsBefore && errorCount === errorsBefore
     ) {
       checker = report(
         "type-mismatch/015",
-        "write a direct call for this function stage",
+        target.kind === "cap"
+          ? "write a direct call for this service stage"
+          : "write a direct call for this function stage",
         qualified,
       );
     }
@@ -1681,9 +1684,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (target?.kind === "cap") {
       checker = report(
         "type-mismatch/008",
-        `the service method \`${
-          shortName(target.id)
-        }\` can only be called or used as a pipeline stage`,
+        `the service method \`${shortName(target.id)}\` can only be called`,
         node,
       );
       return errorInfo(node);

@@ -323,7 +323,7 @@ Deno.test("the pay calls keep their names and effect sets", () => {
   ]);
 });
 
-Deno.test("a stage call excludes the effects of its left value", () => {
+Deno.test("a pipeline stage excludes left effects and a captured perform keeps body effects", () => {
   const ir = lowerText(`
 error Boom = { code: int }
 service A {
@@ -333,7 +333,10 @@ service A {
 service B {
   twice(x: Int): Int
 }
-const viaPerform = (): Int with A.num | B.twice ~> A.num() |> B.twice
+const viaPerform = (): Int with A.num | B.twice ~> {
+  const value = A.num()
+  B.twice(value)
+}
 const viaFail = (): Int fails Boom with A.boom ~> A.boom() |> fail
 const viaCall = (): Int with A.num ~> A.num() |> div(1)
 type Int = int

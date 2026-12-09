@@ -533,7 +533,7 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
   assertReceipt(receipt);
 });
 
-Deno.test("cli build --tsc preserves evaluation order in collections and qualified stages", async () => {
+Deno.test("cli requires direct service calls and preserves their evaluation order", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "emit-eval-order" },
     async (project) => {
@@ -546,14 +546,48 @@ Deno.test("cli build --tsc preserves evaluation order in collections and qualifi
         foldLog: [],
         filterOrder: "division by zero",
         filterLog: [],
-        pipedService: { value: 9, events: ["left", "argument", "stage"] },
         boundService: { value: 9, events: ["left", "argument", "stage"] },
-        pipedFailure: { value: "m#Rejected", events: ["left"] },
         boundFailure: { value: "m#Rejected", events: ["left"] },
-        pipedDefect: "division by zero",
         boundDefect: "division by zero",
         inlinedDefect: "Service not found: m#Output",
       }]);
+
+      await project.edit(
+        "legacy.eff",
+        'import { Bool, Input, Int, Output } from "./m.eff"\n' +
+          "const bare = (v: Bool): Int with Input.read ~> v |> Input.read\n" +
+          "const empty = (v: Bool): Int with Input.read ~> v |> Input.read()\n" +
+          "const args = (v: Bool): Int with Input.read | Input.extra | Output.choose ~>\n" +
+          "  Input.read(v) |> Output.choose(Input.extra())\n",
+      );
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
+      const message =
+        "error type-mismatch/015: write a direct call for this service stage\n";
+      assertEquals(
+        legacy.stdout,
+        "legacy.eff:2:53: " + message +
+          "legacy.eff:3:54: " + message +
+          "legacy.eff:5:20: " + message,
+      );
+
+      await project.edit(
+        "legacy.eff",
+        'import { Bool, Input, Int } from "./m.eff"\n' +
+          "const wrongType = (): Int with Input.read ~> 1 |> Input.read\n" +
+          "const wrongArity = (v: Bool): Int with Input.read ~> v |> Input.read(false)\n" +
+          "const missing = () => 1 |> Input.missing\n" +
+          "const member = () => Input.read\n",
+      );
+      const invalid = await project.cli(["check", "."]);
+      assertEquals(invalid.exit, 1, invalid.stdout + invalid.stderr);
+      assertEquals(
+        invalid.stdout,
+        "legacy.eff:2:46: error type-mismatch/003: argument 1 has type int, but Bool is expected\n" +
+          "legacy.eff:3:59: error type-mismatch/004: the function takes 1 argument, but 2 are given\n" +
+          "legacy.eff:4:34: error unknown-name/003: service `Input` has no method named `missing`\n" +
+          "legacy.eff:5:22: error type-mismatch/008: the service method `Input.read` can only be called\n",
+      );
     },
   );
   assertReceipt(receipt);

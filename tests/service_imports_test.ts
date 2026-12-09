@@ -689,7 +689,7 @@ export const accept = (target: Ref<Effect<Int, never, Users.read>>): void => {}
   assertEquals(inputOnly.diagnostics, []);
 });
 
-Deno.test("deferred argument transfers include aliases, callbacks, and pipelines", () => {
+Deno.test("deferred argument transfers include aliases, callbacks, and service calls", () => {
   const services = `
 export type Int = int
 export service Users { read(): Int }
@@ -703,7 +703,10 @@ export service Allowed { publish(job: Effect<Int, never, Users.read>): void }
       ["accept(job)", "=>"],
       ["{ const forwarded = job; accept(forwarded) }", "=>"],
       ["Allowed.publish(job)", "with Allowed.publish ~>"],
-      ["job |> Allowed.publish", "with Allowed.publish ~>"],
+      [
+        "{ const forwarded = job; Allowed.publish(forwarded) }",
+        "with Allowed.publish ~>",
+      ],
     ]
   ) {
     const project = checked({
@@ -1263,7 +1266,8 @@ export const forward = (job: Effect<Int, never, Users.read>): void with Allowed.
   Allowed.publishOption(Some(job))
   Allowed.publishOption(opt)
   Allowed.publishOption(job |> Some)
-  job |> Some |> Allowed.publishOption
+  const piped = job |> Some
+  Allowed.publishOption(piped)
   Allowed.publishOption(None)
   Allowed.publishNestedOption(Some(Some(job)))
   Allowed.publishRecordOption(Some({ job: job }))

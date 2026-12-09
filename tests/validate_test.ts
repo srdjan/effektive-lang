@@ -717,7 +717,7 @@ service S {
 }
 const inc = (n: Int): Int => n + 1
 export const f = (): Int[] fails E with S.all ~> S.all() |> map(inc)
-export const g = (n: Int): Int with S.one ~> n |> S.one |> div(1)
+export const g = (n: Int): Int with S.one ~> S.one(n) |> div(1)
 export const k = (): Int fails F ~> F({ x: 1 }) |> fail
 type Int = int
 `,

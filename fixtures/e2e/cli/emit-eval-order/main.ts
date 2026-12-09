@@ -7,8 +7,6 @@ import {
   inlinedDefect,
   Input,
   Output,
-  pipedDefect,
-  pipedService,
   Rejected,
   S,
 } from "./m.ts";
@@ -43,7 +41,7 @@ async function effectCallDefect<A, E>(
 const foldLog: string[] = [];
 const filterLog: string[] = [];
 
-async function serviceOrder(run: typeof pipedService, reject: boolean) {
+async function serviceOrder(reject: boolean) {
   const events: string[] = [];
   const input = Layer.succeed(Input)({
     read: (reject) =>
@@ -65,7 +63,7 @@ async function serviceOrder(run: typeof pipedService, reject: boolean) {
       }),
   });
   const exit = await Effect.runPromiseExit(
-    run(reject).pipe(Effect.provide(Layer.merge(input, output))),
+    boundService(reject).pipe(Effect.provide(Layer.merge(input, output))),
   );
   const value = Exit.isSuccess(exit)
     ? exit.value
@@ -75,7 +73,7 @@ async function serviceOrder(run: typeof pipedService, reject: boolean) {
 }
 
 async function missingServiceDefect(
-  build: typeof pipedDefect,
+  build: typeof boundDefect,
 ): Promise<string> {
   // Deliberately omit Output to observe when the host lookup runs.
   const exit = await Effect.runPromiseExit(
@@ -89,11 +87,8 @@ const result = {
   foldLog,
   filterOrder: await effectCallDefect(() => filterOrder(), filterLog),
   filterLog,
-  pipedService: await serviceOrder(pipedService, false),
-  boundService: await serviceOrder(boundService, false),
-  pipedFailure: await serviceOrder(pipedService, true),
-  boundFailure: await serviceOrder(boundService, true),
-  pipedDefect: await missingServiceDefect(pipedDefect),
+  boundService: await serviceOrder(false),
+  boundFailure: await serviceOrder(true),
   boundDefect: await missingServiceDefect(boundDefect),
   inlinedDefect: await missingServiceDefect(inlinedDefect),
 };

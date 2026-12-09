@@ -1846,10 +1846,10 @@ type Int = int
   assertEquals(codes(project), ["type-mismatch/004"]);
 });
 
-Deno.test("a service stage is a perform with the left value as the first argument", () => {
+Deno.test("a service call is a perform with its argument", () => {
   const project = checkText(`
 service S { put(n: Int): void }
-const f = (n: Int): void with S.put ~> n |> S.put
+const f = (n: Int): void with S.put ~> S.put(n)
 type Int = int
 `);
   assertEquals(messages(project), []);
@@ -2330,11 +2330,11 @@ type Int = int
   assertEquals(fn(project, "m", "inc").mode, "pure");
 });
 
-Deno.test("a service stage with extra arguments and a brand stage are performs and constructions", () => {
+Deno.test("a service call with extra arguments and a brand stage are performs and constructions", () => {
   const project = checkText(`
 type Id = string
 service S { put(a: Int, b: Int): void }
-const f = (n: Int): void with S.put ~> n |> S.put(2)
+const f = (n: Int): void with S.put ~> S.put(n, 2)
 const g = (s: Text): Id => s |> Id
 type Int = int
 type Text = string

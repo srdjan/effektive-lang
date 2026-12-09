@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A service method in a pipeline gives `type-mismatch/015`. Bind the pipeline input at its original evaluation point. Then pass the binding as the first argument of a direct service call.
+
 - A pipeline into an ordinary function gives `type-mismatch/015`. Write a direct call and pass the pipeline input as its first argument.
 
 - The service header `imports Users from "./users-service.eff"` gives `syntax/021` with a fix that writes `import { Users } from "./users-service.eff"`. An ordinary import now names a service like any other declaration, and an import grants no service method. The diagnostic `requirement-contract/002`, the header bound, is retired. Every exported function now closes an omitted `with` clause. A service call in such an export gives `requirement-contract/001`. The fix "Add missing with entries" always writes method names, for example `with Users.find | Users.save`.
