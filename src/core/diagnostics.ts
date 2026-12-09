@@ -350,7 +350,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "validation/006": {
     description:
-      "Control: a retry job is not a zero-argument function, a retry count is not a finite nonnegative safe integer, or a provider expression has no provider type.",
+      "Control: a retry job is not a zero-argument function, a retry count is not a finite nonnegative safe integer, or a `layer` call has no declared service.",
   },
   "validation/007": {
     description:

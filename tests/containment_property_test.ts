@@ -14,10 +14,9 @@
 //     URI. `unsafeLocation` is true exactly when the output directory contains
 //     the root or lies inside the root outside `playground/dist`.
 // L3: `relativeWatchPaths` returns the root-relative `/` paths of the input
-//     paths that lie strictly under the root and that name a workspace input
-//     or a target file, in input order, for `\` and `/` separators.
-// L4: `isTargetPath` and `isWorkspaceInput` agree with a table of leaf names,
-//     and are never both true.
+//     paths that lie strictly under the root and that name a workspace input,
+//     in input order, for `\` and `/` separators.
+// L4: `isWorkspaceInput` agrees with a table of leaf names.
 //
 // L2 (symbolic links in a temporary directory) is in
 // `tests/containment_property_slow_test.ts`.
@@ -36,7 +35,6 @@ import type { FileFailure } from "../src/host/ports.ts";
 import { relativeWatchPaths } from "../src/host/deno_io.ts";
 import {
   containedProjectPath,
-  isTargetPath,
   isWorkspaceInput,
 } from "../src/host/workspace.ts";
 import { pathToUri, uriToPath } from "../src/lsp/positions.ts";
@@ -183,21 +181,21 @@ function randomRelated(random: Random, root: NativePath): NativePath {
   }
 }
 
-type LeafKind = "workspace" | "target" | "none" | "config";
+type LeafKind = "workspace" | "none" | "config";
 
 /** Leaf names and their kind, as literals. `effektive.json` depends on its place. */
 const LEAVES: readonly (readonly [string, LeafKind])[] = [
   ["m.eff", "workspace"],
   ["p.effi", "workspace"],
-  ["a.ts", "target"],
-  ["b.mjs", "target"],
-  ["c.tsx", "target"],
-  ["d.json", "target"],
-  ["e.jsonc", "target"],
-  ["f.cjs", "target"],
-  ["g.mts", "target"],
-  ["h.jsx", "target"],
-  ["deno.lock", "target"],
+  ["a.ts", "none"],
+  ["b.mjs", "none"],
+  ["c.tsx", "none"],
+  ["d.json", "none"],
+  ["e.jsonc", "none"],
+  ["f.cjs", "none"],
+  ["g.mts", "none"],
+  ["h.jsx", "none"],
+  ["deno.lock", "none"],
   ["notes.txt", "none"],
   ["x.eff.bak", "none"],
   ["t.json5", "none"],
@@ -216,7 +214,7 @@ function kindOfSegments(segments: readonly string[]): LeafKind {
   const leaf = LEAF_KIND.get(segments[segments.length - 1]);
   if (hidden || leaf === undefined) return "none";
   if (leaf !== "config") return leaf;
-  return directories.length === 0 ? "workspace" : "target";
+  return directories.length === 0 ? "workspace" : "none";
 }
 
 function randomLeaf(random: Random): string {
@@ -703,7 +701,7 @@ Deno.test("BP2-37.L3: relativeWatchPaths returns the root-relative paths of the 
           startsWith(parts, rootParts);
         const rest = parts.slice(rootParts.length);
         const kind = under ? kindOfSegments(rest) : "none";
-        if (kind === "workspace" || kind === "target") {
+        if (kind === "workspace") {
           expected.push(rest.join("/"));
           tally(counts, "kept");
         } else tally(counts, under ? "not an input" : "outside");
@@ -718,15 +716,15 @@ Deno.test("BP2-37.L3: relativeWatchPaths returns the root-relative paths of the 
     }
   }
   assertEquals(tallyOf(counts), {
-    kept: 311,
-    "not an input": 191,
+    kept: 167,
+    "not an input": 335,
     outside: 140,
   });
 });
 
-// ---- L4: target paths and workspace inputs --------------------------------
+// ---- L4: workspace inputs --------------------------------
 
-Deno.test("BP2-37.L4: isTargetPath and isWorkspaceInput are never both true and match the leaf table", () => {
+Deno.test("BP2-37.L4: isWorkspaceInput matches the leaf table", () => {
   const counts = new Map<string, number>();
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
@@ -740,23 +738,16 @@ Deno.test("BP2-37.L4: isTargetPath and isWorkspaceInput are never both true and 
       ];
       const path = segments.join("/");
       const kind = kindOfSegments(segments);
-      const workspace = isWorkspaceInput(path);
-      const target = isTargetPath(path);
-      assert(!(workspace && target), `seed ${seed} step ${step}: ${path}`);
       assertEquals(
-        { workspace, target },
-        {
-          workspace: kind === "workspace",
-          target: kind === "target",
-        },
+        isWorkspaceInput(path),
+        kind === "workspace",
         `seed ${seed} step ${step}: ${path}`,
       );
       tally(counts, kind);
     }
   }
   assertEquals(tallyOf(counts), {
-    none: 264,
-    target: 104,
+    none: 368,
     workspace: 112,
   });
 });

@@ -401,7 +401,7 @@ export const raceAlias = (eff: ReadEff): Int fails Boom with Store.read ~> race(
   });
 });
 
-Deno.test("DD4: rejects duplicate record keys in all, handle/resource escapes across suspended args, and piped direct-only calls", () => {
+Deno.test("DD4: rejects duplicate record keys in all, operation-record escapes across suspended args, and piped direct-only calls", () => {
   const dup = check({
     "effektive.json": "{}\n",
     "m.eff": `
@@ -414,36 +414,32 @@ const bad = () ~> all({ a: 1, a: 2 })
     JSON.stringify(dup.diagnostics),
   );
 
-  // Borrowed handles and `using` operation records cannot escape into implicitly suspended slots.
-  const hostFiles = {
-    "effektive.json": JSON.stringify({
-      host: { files: { interface: "./host.effi", module: "./files.ts" } },
-    }),
-    "host.effi": `
-export opaque type Handle
+  // `using` operation records cannot escape into implicitly suspended slots.
+  const escapeDiags = check({
+    "effektive.json": "{}",
+    "files.eff": `
+export type Handle = { use: () ~> int, close: () ~> void }
 export service Files {
   open(): Handle
-  use(borrow h: Handle): int
-  close(borrow h: Handle): void
 }
 `,
     "m.eff": `
-import { Handle, Files } from "host:files"
+import { Files } from "./files.eff"
 
-export const badBorrowDefer = (borrow h: Handle) => defer(Files.use(h))
-export const badBorrowAll = (borrow h: Handle) ~> all({ a: Files.use(h) })
-export const badBorrowScoped = (borrow h: Handle) ~> scoped(forkScoped(Files.use(h)))
-export const badUsingDefer = () ~> using (h = Files.open()) { defer(Files.use(h)) } finally { Files.close(h) }
-export const badUsingShorthandAll = () ~> using (h = Files.open()) { all({ h: h }) } finally { Files.close(h) }
-export const badUsingRace = () ~> using (h = Files.open()) { scoped(forkScoped(race(Files.use(h), 1))) } finally { Files.close(h) }
+const badUsingDefer = () ~> using (h = Files.open()) { defer(h.use()) } finally { h.close() }
+const badUsingShorthandAll = () ~> using (h = Files.open()) { all({ h: h }) } finally { h.close() }
+const badUsingRace = () ~> using (h = Files.open()) { scoped(forkScoped(race(h.use(), 1))) } finally { h.close() }
 `,
-  };
-  const escapeDiags = check(hostFiles);
+  });
   assertEquals(
-    escapeDiags.diagnostics.filter((d) => d.code === "type-mismatch/010")
-      .length >= 6,
-    true,
-    JSON.stringify(escapeDiags.diagnostics),
+    escapeDiags.diagnostics.map((d) => `${d.code} ${d.message}`),
+    [
+      "type-mismatch/010 the use result must be data only",
+      "type-mismatch/010 a scoped operation record may only be used as the direct receiver of an operation call",
+      "type-mismatch/010 the use result must be data only",
+      "type-mismatch/010 a scoped operation record may only be used as the direct receiver of an operation call",
+      "type-mismatch/010 a scoped operation record may only be used as the direct receiver of an operation call",
+    ],
   );
 
   // Pipeline rejection on direct-only builtins

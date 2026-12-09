@@ -53,7 +53,6 @@ Deno.test("workspace reads fail when inspection of a directory link is denied", 
     Deno.mkdirSync(hidden, { recursive: true });
     Deno.writeTextFileSync(join(root, "effektive.json"), "{}");
     Deno.writeTextFileSync(join(hidden, "a.eff"), "type I = int\n");
-    Deno.writeTextFileSync(join(hidden, "host.ts"), "export const host = 1;\n");
     Deno.writeTextFileSync(join(hidden, "a.ts"), "previous output\n");
     Deno.writeTextFileSync(join(hidden, "a.ts.map"), "previous map\n");
     Deno.symlinkSync(hidden, link);
@@ -63,12 +62,10 @@ Deno.test("workspace reads fail when inspection of a directory link is denied", 
     Deno.writeTextFileSync(
       probe,
       `import { denoFs } from ${JSON.stringify(host)};
-import { readWorkspace, readTargetInputs } from ${JSON.stringify(workspace)};
+import { readWorkspace } from ${JSON.stringify(workspace)};
 const source = readWorkspace(denoFs, ${JSON.stringify(root)});
-const target = readTargetInputs(denoFs, ${JSON.stringify(root)});
-console.log(JSON.stringify({ source: source.ok, target: target.ok,
-  sourceError: source.ok ? null : source.error,
-  targetError: target.ok ? null : target.error }));
+console.log(JSON.stringify({ source: source.ok,
+  sourceError: source.ok ? null : source.error }));
 `,
     );
     const output = await new Deno.Command(Deno.execPath(), {
@@ -88,10 +85,8 @@ console.log(JSON.stringify({ source: source.ok, target: target.ok,
     const result: unknown = JSON.parse(new TextDecoder().decode(output.stdout));
     assert(isRecord(result));
     assertEquals(result.source, false);
-    assertEquals(result.target, false);
     assert(typeof result.sourceError === "string");
     assertStringIncludes(result.sourceError, link);
-    assertEquals(result.targetError, result.sourceError);
     assertEquals(
       Deno.readTextFileSync(join(hidden, "a.ts")),
       "previous output\n",

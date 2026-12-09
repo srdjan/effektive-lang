@@ -9,9 +9,10 @@
 // file where a directory must be.
 // L3: after each step of a generated revision sequence, `Session.sync` gives
 // `unchanged` when no file changed, and otherwise the revision of a fresh
-// program on the same files. A `watch --tsc` run that gets edits of local host
-// files prints the diagnostics of a fresh `check`, and runs one `deno check`
-// exactly after a change of a host input of a clean project.
+// program on the same files. A `watch --tsc` run that gets edits of local files
+// prints the diagnostics of a fresh `check`, and runs one `deno check`
+// exactly after a change of a module of a clean project. An edit of another
+// local file prints nothing and runs no `deno check`.
 // L4: `build --tsc` on a tree with zero owned modules exits 0 and runs no
 // `deno check`, and `build` of a module with a generated count of diagnostics
 // prints each diagnostic and exits 1.
@@ -415,7 +416,7 @@ for (const seed of L3A_SEEDS) {
         ...sequence.steps,
       ];
       const m = memoryIo({});
-      const session = new Session(m.io, ROOT, false);
+      const session = new Session(m.io, ROOT);
       let before: ReadonlyMap<string, string> = new Map();
       steps.forEach((step, index) => {
         const where = `seed ${seed} ${profile} step ${index} (${step.label})`;
@@ -463,17 +464,18 @@ for (const seed of L3A_SEEDS) {
   });
 }
 
-/** A local path and whether the watch counts it as a host input. */
-const HOST_PATHS: readonly (readonly [string, boolean])[] = [
-  ["helper.ts", true],
-  ["lib/util.mjs", true],
-  ["data/cfg.json", true],
-  ["deno.lock", true],
-  ["a/b/types.d.ts", true],
-  ["node_modules/skip.ts", false],
-  [".cache/skip.ts", false],
-  ["notes.txt", false],
-  ["sub/note.md", false],
+/** Local paths that the watch ignores. */
+const LOCAL_PATHS: readonly string[] = [
+  "helper.ts",
+  "lib/util.mjs",
+  "data/cfg.json",
+  "deno.json",
+  "deno.lock",
+  "a/b/types.d.ts",
+  "node_modules/skip.ts",
+  ".cache/skip.ts",
+  "notes.txt",
+  "sub/note.md",
 ];
 
 interface WatchState {
@@ -490,29 +492,17 @@ function watchFiles(state: WatchState): Map<string, string> {
   return files;
 }
 
-/** The host inputs that the watch must see: the local paths that count. */
-function targetsOf(hosts: ReadonlyMap<string, string>): string {
-  const counted = new Set(
-    HOST_PATHS.filter(([, counts]) => counts).map(([path]) => path),
-  );
-  return JSON.stringify(
-    [...hosts].filter(([path]) => counted.has(path)).sort(),
-  );
-}
-
 const L3B_SEEDS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const L3B_STEPS = 12;
 
 const L3B_COUNTS: readonly (readonly [string, number])[] = [
-  ["host change, clean", 23],
-  ["host change, with diagnostics", 24],
-  ["ignored edit", 20],
-  ["no edit", 52],
-  ["revision, clean", 18],
-  ["revision, with diagnostics", 19],
+  ["ignored edit", 69],
+  ["no edit", 51],
+  ["revision, clean", 16],
+  ["revision, with diagnostics", 20],
 ];
 
-Deno.test("BP2-40.L3: a watch run rechecks host edits and prints the diagnostics of a fresh check", async () => {
+Deno.test("BP2-40.L3: a watch run ignores local edits and prints the diagnostics of a fresh check", async () => {
   const counts: Counts = new Map();
   for (const seed of L3B_SEEDS) {
     const random = makeRandom(seed);
@@ -524,7 +514,7 @@ Deno.test("BP2-40.L3: a watch run rechecks host edits and prints the diagnostics
       const before = states[states.length - 1];
       const hosts = new Map(before.hosts);
       for (let edit = randomBelow(random, 3); edit > 0; edit--) {
-        const [path] = randomPick(random, HOST_PATHS);
+        const path = randomPick(random, LOCAL_PATHS);
         if (hosts.has(path) && randomChance(random, 0.4)) hosts.delete(path);
         else hosts.set(path, `export const n = ${randomBelow(random, 3)}\n`);
       }
@@ -574,12 +564,7 @@ Deno.test("BP2-40.L3: a watch run rechecks host edits and prints the diagnostics
       const checks = to.checks - from.checks;
       const before = round === 0 ? undefined : states[round - 1];
       const state = states[round];
-      const tag = before === undefined || before.module !== state.module
-        ? "revision"
-        : targetsOf(before.hosts) !== targetsOf(state.hosts)
-        ? "host change"
-        : "no change";
-      if (tag === "no change") {
+      if (before !== undefined && before.module === state.module) {
         assertEquals([out, err, checks], ["", [], 0], where);
         const edited = before !== undefined &&
           JSON.stringify([...before.hosts].sort()) !==
@@ -600,16 +585,7 @@ Deno.test("BP2-40.L3: a watch run rechecks host edits and prints the diagnostics
       assertEquals(summary, fresh.err.join(""), where);
       const clean = fresh.out.length === 0;
       assertEquals(checks, clean ? 1 : 0, where);
-      if (tag === "host change") {
-        assertEquals(
-          err.filter((line) =>
-            line === "host inputs changed; rechecked: (none)\n"
-          ).length,
-          1,
-          where,
-        );
-      }
-      tally(counts, `${tag}, ${clean ? "clean" : "with diagnostics"}`);
+      tally(counts, `revision, ${clean ? "clean" : "with diagnostics"}`);
     }
   }
   assertEquals(sorted(counts), L3B_COUNTS);

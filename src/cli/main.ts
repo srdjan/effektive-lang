@@ -100,13 +100,6 @@ async function watchLoop(
         lastReadError = undefined;
         io.stderr(`error: ${synced.message}\n`);
         return;
-      case "host-change": {
-        lastReadError = undefined;
-        const outcome = await session.build(synced.revision, options, []);
-        io.stderr("host inputs changed; rechecked: (none)\n");
-        printOutcome(io, outcome, synced.revision.moduleNames().length);
-        return;
-      }
       case "revision": {
         lastReadError = undefined;
         const outcome: BuildOutcome = await session.build(
@@ -205,11 +198,7 @@ async function runProject(
   command: ProjectCommand,
 ): Promise<number> {
   const root = command.root;
-  const session = new Session(
-    io,
-    root,
-    command.kind === "watch" && command.tsc,
-  );
+  const session = new Session(io, root);
   const options: BuildOptions = command.kind === "check"
     ? { write: false, tsc: false }
     : { write: true, tsc: command.tsc };

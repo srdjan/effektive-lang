@@ -7,7 +7,6 @@ import {
   caught,
   compareText,
   CONFIG_FILE,
-  generatedSourceOf,
   isRetiredInterfacePath,
   isSourcePath,
   joinPath,
@@ -167,29 +166,4 @@ export function readWorkspace(
   return failure === undefined
     ? { ok: true, value: files }
     : { ok: false, error: failure };
-}
-
-/** Local target-check inputs; generated modules are filtered after reading. */
-export function isTargetPath(path: string): boolean {
-  if (path === CONFIG_FILE) return false;
-  const parts = path.split("/");
-  if (parts.slice(0, -1).some(skippedDirectory)) return false;
-  return /\.(?:[cm]?[jt]sx?|jsonc?)$/.test(path) ||
-    parts[parts.length - 1] === "deno.lock";
-}
-
-export function readTargetInputs(
-  fs: HostFs,
-  root: string,
-): Result<ReadonlyMap<string, string>, string> {
-  const read = readWorkspace(fs, root, isTargetPath);
-  if (!read.ok) return read;
-  return {
-    ok: true,
-    value: new Map(
-      [...read.value].filter(([, text]) =>
-        generatedSourceOf(text) === undefined
-      ),
-    ),
-  };
 }

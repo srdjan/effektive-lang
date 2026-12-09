@@ -9,7 +9,30 @@ import { memoryIo } from "./cli_helpers.ts";
 
 const source = "type Int = int\nexport const answer = (): Int => 42\n";
 
-Deno.test("watch target checks local hosts on edits, additions, removals and polling without source rechecks", async () => {
+Deno.test("watch retains configuration and source errors across edits", async () => {
+  const m = memoryIo({ "p/effektive.json": "{}", "p/m.eff": source });
+  m.script = [
+    () => {
+      m.files.set("p/effektive.json", "{");
+    },
+    () => {
+      m.files.set("p/effektive.json", "{}");
+      m.files.set("p/m.eff", source.replace("42", '"bad"'));
+    },
+    () => {
+      m.files.set("p/m.eff", source);
+    },
+  ];
+  assertEquals(await main(["watch", "p", "--tsc"], m.io), 0);
+  assertEquals(m.checks.length, 2);
+  assert(m.err.some((text) => text.includes("not valid JSON")));
+  assertEquals(
+    m.out.filter((text) => text.includes("type-mismatch")).length,
+    1,
+  );
+});
+
+Deno.test("watch --tsc ignores edits of local scripts and configuration files", async () => {
   const m = memoryIo({
     "p/effektive.json": "{}",
     "p/m.eff": source,
@@ -21,62 +44,17 @@ Deno.test("watch target checks local hosts on edits, additions, removals and pol
       return ["helper.ts"];
     },
     () => {
-      m.files.set("p/helper.ts", "export const n = 2");
+      m.files.set("p/deno.json", '{"compilerOptions":{"strict":false}}');
+      m.files.set("p/deno.lock", "{");
+      return ["deno.json", "deno.lock"];
     },
     () => {
-      m.files.set("p/local.js", "export const value = 1");
-    },
-    () => {
-      m.files.delete("p/local.js");
-    },
-    () => {
-      m.files.set("p/deno.json", '{"compilerOptions":{"strict":true}}');
-    },
-    () => {
-      m.files.set("p/config/strict.json", '{"strict":true}');
-    },
-    () => ["m.ts", "m.ts.map"],
-    () => {
-      m.files.set("p/node_modules/skip.ts", "bad");
-      m.files.set("p/.cache/skip.ts", "bad");
+      m.files.delete("p/helper.ts");
     },
   ];
   assertEquals(await main(["watch", "p", "--tsc"], m.io), 0);
-  assertEquals(m.checks.length, 7);
-  assertEquals(m.err.filter((text) => text === "rechecked: m\n").length, 1);
-  assertEquals(
-    m.err.filter((text) => text.includes("host inputs changed")).length,
-    6,
-  );
-});
-
-Deno.test("watch retains configuration and source errors during host-only changes", async () => {
-  const m = memoryIo({ "p/effektive.json": "{}", "p/m.eff": source });
-  m.script = [
-    () => {
-      m.files.set("p/effektive.json", "{");
-    },
-    () => {
-      m.files.set("p/helper.ts", "export const n = 1");
-    },
-    () => {
-      m.files.set("p/effektive.json", "{}");
-      m.files.set("p/m.eff", source.replace("42", '"bad"'));
-    },
-    () => {
-      m.files.set("p/helper.ts", "export const n = 2");
-    },
-    () => {
-      m.files.set("p/m.eff", source);
-    },
-  ];
-  assertEquals(await main(["watch", "p", "--tsc"], m.io), 0);
-  assertEquals(m.checks.length, 2);
-  assert(m.err.some((text) => text.includes("not valid JSON")));
-  assertEquals(
-    m.out.filter((text) => text.includes("type-mismatch")).length,
-    2,
-  );
+  assertEquals(m.checks.length, 1);
+  assertEquals(m.err.filter((text) => text.includes("rechecked")).length, 1);
 });
 
 const WATCH_ROOT = "/proj";
@@ -229,7 +207,7 @@ Deno.test("PRU5: relativeWatchPaths normalizes Windows backslashes and filters s
       "C:\\repo\\proj-other\\main.eff",
       "C:\\repo\\proj\\notes.txt",
     ]),
-    ["effektive.json", "sub/main.eff", "deno.lock"],
+    ["effektive.json", "sub/main.eff"],
   );
   assertEquals(
     relativeWatchPaths("C:\\", ["C:\\main.eff", "D:\\main.eff"]),

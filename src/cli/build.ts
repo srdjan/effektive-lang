@@ -15,7 +15,7 @@ import { runTsc, type TscContext } from "./tsc.ts";
 export interface BuildOptions {
   /** Write the generated file and its map for each module without an error whose imported modules are also written. */
   readonly write: boolean;
-  /** Run `deno check` over the written files and the host modules. */
+  /** Run `deno check` over the written files. */
   readonly tsc: boolean;
 }
 

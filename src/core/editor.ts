@@ -338,7 +338,7 @@ function indexOfFile(
  * The declarations of the file in source order, with the methods of a service as
  * children. A declaration whose name parsed appears even when it has a syntax
  * error. The revision may be undefined, or may lack the file: the text is then
- * parsed on its own, as for a host interface file that no module imports.
+ * parsed on its own, as for a file that no module imports.
  */
 export function documentSymbols(
   revision: Revision | undefined,

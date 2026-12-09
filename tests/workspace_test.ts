@@ -2,11 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import type { ReadError, Result } from "../src/core/frontend.ts";
 import type { DirectoryEntry, HostFs } from "../src/host/io.ts";
 import type { FileFailure } from "../src/host/ports.ts";
-import {
-  isTargetPath,
-  readTargetInputs,
-  readWorkspace,
-} from "../src/host/workspace.ts";
+import { readWorkspace } from "../src/host/workspace.ts";
 import { memoryIo } from "./cli_helpers.ts";
 
 /**
@@ -268,38 +264,6 @@ Deno.test("readWorkspace skips a listed file that disappears before its read", (
   assertEquals(read.ok && [...read.value.values()].sort(), ["a", "{}"]);
 });
 
-Deno.test("readTargetInputs leaves out the generated modules of .eff files", () => {
-  const header = (source: string) =>
-    `// Generated from ${source} by the Effektive compiler. Do not edit.\n`;
-  const m = memoryIo({
-    "/p/a.ts": `${header("a.eff")}export {};\n`,
-    "/p/host.ts": "export const host = 1;\n",
-  });
-  const result = readTargetInputs(m.io.fs, "/p");
-  assertEquals(result.ok && [...result.value.keys()], ["host.ts"]);
-});
-
-Deno.test("readTargetInputs rejects a required directory that cannot be resolved", () => {
-  const m = memoryIo({ "/p/sub/host.ts": "export const host = 1;\n" });
-  const result = readTargetInputs({
-    ...m.io.fs,
-    absolute: (path) => {
-      if (path === "/p/sub") throw new Error("permission denied");
-      return m.io.fs.absolute(path);
-    },
-  }, "/p");
-  assertEquals(result, { ok: false, error: "sub: cannot be resolved" });
-});
-
-Deno.test("target watching excludes hidden and dependency directories", () => {
-  assertEquals(
-    ["host.ts", "sub/host.ts", ".hidden/host.ts", "node_modules/host.ts"].map(
-      isTargetPath,
-    ),
-    [true, true, false, false],
-  );
-});
-
 Deno.test("H3: readWorkspace visits real directories before alphabetically earlier symlink directories", () => {
   const fs = linkedFs(
     {
@@ -366,17 +330,4 @@ Deno.test("H3: readWorkspace fails closed when entryKind fails on a directory", 
     "/p",
   );
   assertEquals(read, { ok: false, error: "sub: denied" });
-});
-
-Deno.test("PRU5: isTargetPath excludes effektive.json and matches deno.lock", () => {
-  assertEquals(isTargetPath("effektive.json"), false);
-  assertEquals(isTargetPath("deno.lock"), true);
-  assertEquals(isTargetPath("sub/deno.lock"), true);
-  assertEquals(isTargetPath("deno.json"), true);
-  assertEquals(isTargetPath("deno.jsonc"), true);
-  assertEquals(isTargetPath("tsconfig.json"), true);
-  assertEquals(isTargetPath("host.ts"), true);
-  assertEquals(isTargetPath(".hidden/deno.lock"), false);
-  assertEquals(isTargetPath("node_modules/deno.lock"), false);
-  assertEquals(isTargetPath("README.md"), false);
 });

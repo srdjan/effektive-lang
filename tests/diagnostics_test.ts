@@ -33,7 +33,6 @@ Deno.test("registered diagnostics use documented categories", () => {
     "execution-mode",
     "pattern",
     "validation",
-    "host-boundary",
     "sealed",
   ];
   for (const code of registeredCodes()) {
