@@ -66,6 +66,7 @@ type PreludeRole = "option-some" | "option-none" | "service-argument";
 type PreludeEntry = {
   readonly shadowable: boolean;
   readonly role?: PreludeRole;
+  readonly retiredStage?: true;
 };
 /**
  * The prelude operations, in one table. `shadowable` marks a name that a module
@@ -102,7 +103,7 @@ const PRELUDE = {
   updateRef: { shadowable: false },
   layer: { shadowable: false, role: "service-argument" },
   mergeLayers: { shadowable: false },
-  retrySchedule: { shadowable: false },
+  retrySchedule: { shadowable: false, retiredStage: true },
   schema: { shadowable: true },
   schemaArray: { shadowable: true },
   schemaStruct: { shadowable: true },
@@ -119,23 +120,30 @@ const PRELUDE = {
   schemaDecode: { shadowable: true },
   schemaEncode: { shadowable: true },
   schemaMake: { shadowable: true },
-  Some: { shadowable: false, role: "option-some" },
+  Some: { shadowable: false, role: "option-some", retiredStage: true },
   None: { shadowable: false, role: "option-none" },
   map: { shadowable: false },
   filter: { shadowable: false },
   fold: { shadowable: false },
   all: { shadowable: true },
-  div: { shadowable: true },
-  trunc: { shadowable: true },
-  floor: { shadowable: true },
-  round: { shadowable: true },
-  ceil: { shadowable: true },
-  text: { shadowable: true },
-  len: { shadowable: true },
-  at: { shadowable: true },
-  sort: { shadowable: true },
+  div: { shadowable: true, retiredStage: true },
+  trunc: { shadowable: true, retiredStage: true },
+  floor: { shadowable: true, retiredStage: true },
+  round: { shadowable: true, retiredStage: true },
+  ceil: { shadowable: true, retiredStage: true },
+  text: { shadowable: true, retiredStage: true },
+  len: { shadowable: true, retiredStage: true },
+  at: { shadowable: true, retiredStage: true },
+  sort: { shadowable: true, retiredStage: true },
 } as const;
 export type PreludeName = keyof typeof PRELUDE;
+/** True for a prelude call whose pipeline stage has been retired. */
+export function isRetiredPreludeStage(text: string): boolean {
+  const name = asPrelude(text);
+  if (name === undefined) return false;
+  const entry: PreludeEntry = PRELUDE[name];
+  return entry.retiredStage ?? false;
+}
 /** The prelude names that are option constructors. */
 export type OptionConstructorName = {
   [K in PreludeName]: typeof PRELUDE[K] extends {
@@ -803,10 +811,13 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       if (position === "callee" || optionRole(found.name) === "none") {
         return resolverSet(node, { kind: "builtin", name: found.name });
       }
+      const stage = isRetiredPreludeStage(found.name)
+        ? ""
+        : " or used as a pipeline stage";
       return resolverWrongKind(
         node,
         name,
-        `the builtin \`${name}\` can only be called or used as a pipeline stage`,
+        `the builtin \`${name}\` can only be called${stage}`,
       );
     }
     const target = found.binding.target;

@@ -377,7 +377,7 @@ function candidates(): readonly string[] {
       `const f{k} = (xs: ${type}[]): ${type}[] => xs |> map((x) => x)`,
       `const f{k} = (xs: ${type}[]): ${type}[][] => xs |> map((x) => [x])`,
       `const f{k} = (xs: ${type}[]): Int => len(xs)`,
-      `const f{k} = (xs: ${type}[]): Option<${type}> => xs |> at(0)`,
+      `const f{k} = (xs: ${type}[]): Option<${type}> => at(xs, 0)`,
       `const f{k} = (xs: ${type}[], ys: ${type}[]): ${type}[] => [...xs, ...ys]`,
     );
     if (predicate !== undefined) {
@@ -917,9 +917,9 @@ Deno.test("BP2-27.L5: each expression node has an info entry except resolved cal
   assertEquals(sorted(counts), [
     ["accepted program", 20],
     ["body", 242],
-    ["call head", 113],
+    ["call head", 125],
     ["expression node", 1097],
-    ["info entry on an expression", 984],
+    ["info entry on an expression", 972],
     ["module lowered", 51],
     ["rejected program", 11],
   ]);

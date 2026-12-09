@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A valid stage for `Some`, `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, `sort`, or `retrySchedule` gives `type-mismatch/015`. Write a direct call. If the argument needs its own type context or evaluation point, bind it there first. Add an explicit type when the binding would lose checked input evidence.
+
 - An identity constructor in a pipeline gives `type-mismatch/015` if the stage passes the call checks. Write `Target(value)`. If the constructor changes the operand's inferred type, bind the operand at its original position before you call the constructor.
 
 - A service method in a pipeline gives `type-mismatch/015`. Bind the pipeline input at its original evaluation point. Then pass the binding as the first argument of a direct service call.

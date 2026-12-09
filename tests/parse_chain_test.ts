@@ -20,11 +20,20 @@ const SHORT_CODES: Record<ChainForm, readonly string[]> = {
   array: ["declaration/012"],
 };
 
+// The last filter stage also has a parenthesized argument at the limit.
+const OVER_LIMIT_PREFIX: Partial<Record<ChainForm, readonly string[]>> = {
+  array: ["declaration/012"],
+  pipeline: ["syntax/009"],
+};
+
 for (const form of CHAIN_FORMS) {
   Deno.test(`a 300-link ${form} chain is reported as too deep and does not throw`, () => {
     const codes = diagnosticCodes(chainSource(form, 300));
-    const nesting = form === "array" ? ["declaration/012"] : [];
-    assertEquals(codes, [...nesting, "syntax/009", "syntax/008"]);
+    assertEquals(codes, [
+      ...OVER_LIMIT_PREFIX[form] ?? [],
+      "syntax/009",
+      "syntax/008",
+    ]);
   });
 
   Deno.test(`a 250-link ${form} chain passes the parser and the later passes`, () => {

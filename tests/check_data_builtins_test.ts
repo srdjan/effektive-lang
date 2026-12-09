@@ -1,6 +1,5 @@
-// The pure builtins `div`, `trunc`, `floor`, `round`, and `ceil`. A pipeline
-// left side is the first argument, a unit type (`Duration`, `Instant`) is
-// refused, and a module constant can shadow the name.
+// The pure builtins `div`, `trunc`, `floor`, `round`, and `ceil` require direct
+// calls. Each rejects unit types. A module constant can shadow each name.
 
 import { assert, assertEquals } from "@std/assert";
 import { checkProject, memoryHost } from "../src/core/mod.ts";
@@ -97,7 +96,7 @@ Deno.test("a Duration or an Instant argument is a type mismatch in each builtin"
   assertEquals(body("i: Instant", "div(i, 2)", "Int"), [
     "type-mismatch/003 the argument has type Instant, but int is expected",
   ]);
-  assertEquals(body("d: Duration", "Int(d) |> round", "Int"), []);
+  assertEquals(body("d: Duration", "round(Int(d))", "Int"), []);
 });
 
 Deno.test("a foreign sealed argument is a type mismatch", () => {
@@ -160,18 +159,30 @@ export const f = (m: Meters, c: Cents): Cents => round(m) + div(c, c)
 Deno.test("a bare builtin name is not a value", () => {
   assertEquals(
     body("xs: Nums", "map(xs, round)", "Ints"),
-    ["unknown-name/004 the builtin `round` can only be called or used as a pipeline stage"],
+    ["unknown-name/004 the builtin `round` can only be called"],
   );
 });
 
-Deno.test("a builtin takes a pipeline left side as its first argument", () => {
-  assertEquals(body("x: Num", "x |> round", "Int"), []);
-  assertEquals(body("x: Num", "x * 1.5 |> floor", "Int"), []);
-  assertEquals(body("s: Int", "s * 90 |> div(100)", "Int"), []);
-  assertEquals(body("x: Num", "x |> round |> div(3)", "Int"), []);
+Deno.test("div and the rounding builtins require direct calls", () => {
+  assertEquals(body("x: Num", "x |> trunc", "Int"), [
+    "type-mismatch/015 write a direct call for the builtin `trunc`",
+  ]);
+  assertEquals(body("x: Num", "x * 1.5 |> floor", "Int"), [
+    "type-mismatch/015 write a direct call for the builtin `floor`",
+  ]);
+  assertEquals(body("x: Num", "x |> round", "Int"), [
+    "type-mismatch/015 write a direct call for the builtin `round`",
+  ]);
+  assertEquals(body("x: Num", "x |> ceil", "Int"), [
+    "type-mismatch/015 write a direct call for the builtin `ceil`",
+  ]);
+  assertEquals(body("s: Int", "s * 90 |> div(100)", "Int"), [
+    "type-mismatch/015 write a direct call for the builtin `div`",
+  ]);
   assertEquals(body("x: Num", "x |> div(3)", "Int"), [
     "type-mismatch/003 the argument has type Num, but int is expected",
   ]);
+  assertEquals(body("x: Num", "div(round(x), 3)", "Int"), []);
   assertEquals(body("xs: Nums", "map(xs, (x) => round(x))", "Ints"), []);
 });
 

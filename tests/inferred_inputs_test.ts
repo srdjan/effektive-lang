@@ -1376,7 +1376,7 @@ export const floatLit = (x): Num ~> x + 1.5
 export const addFromDur = (d: Duration, t): Instant ~> d + t
 export const subDurBoth = (a: Duration, b): Duration ~> a - b
 export const mulPosCall = (x, d: Duration): Duration ~> d * Pos(x)
-export const mulPosPipe = (x, d: Duration): Duration ~> d * (Pos(x) |> trunc)
+export const mulPosPipe = (x, d: Duration): Duration ~> d * trunc(defer(Pos(x)) |> run)
 export const fieldKnownDur = (box: { d: Duration }, n): Duration ~> box.d * n
 export const fieldOriginDur = (box, n): Duration ~> {
   useDur(box.d)

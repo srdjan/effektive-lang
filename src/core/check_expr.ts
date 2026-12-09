@@ -65,6 +65,7 @@ import type {
 } from "./ir.ts";
 import {
   isOptionConstructorName,
+  isRetiredPreludeStage,
   optionConstructorOf,
   optionRole,
   type PreludeName,
@@ -1652,19 +1653,22 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       ? unresolvedCall(stage, args)
       : invoke(stage, qualified, target, args, expected);
     const kind = target?.kind;
+    const builtin = target?.kind === "builtin" &&
+        isRetiredPreludeStage(target.name)
+      ? target.name
+      : undefined;
     if (
       (kind === "local" || kind === "value" || kind === "cap" ||
-        kind === "type") &&
+        kind === "type" || builtin !== undefined) &&
       !isError(leftInfo.type) && !isError(q.type) &&
       sink.length === diagnosticsBefore && errorCount === errorsBefore
     ) {
       const callKind = kind === "cap" ? "service" : "function";
       const stageKind = kind === "type" ? "constructor" : callKind;
-      checker = report(
-        "type-mismatch/015",
-        `write a direct call for this ${stageKind} stage`,
-        qualified,
-      );
+      const message = builtin === undefined
+        ? `write a direct call for this ${stageKind} stage`
+        : `write a direct call for the builtin \`${builtin}\``;
+      checker = report("type-mismatch/015", message, qualified);
     }
     if (quiet) return finish(node, q.type, q);
     bodyBuilder = bodyBuilder.recordStageSet(stage, {

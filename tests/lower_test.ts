@@ -279,7 +279,7 @@ Deno.test("a pipeline binding skips a $p name that the source uses", () => {
   const ir = lowerText(
     "export const p = (y: Int): Int => {\n" +
       "  const $p1 = 10\n" +
-      "  y |> div($p1)\n" +
+      "  [y] |> fold($p1, (a, n) => a + n)\n" +
       "}\n" +
       "type Int = int\n",
   );
@@ -338,7 +338,7 @@ const viaPerform = (): Int with A.num | B.twice ~> {
   B.twice(value)
 }
 const viaFail = (): Int fails Boom with A.boom ~> A.boom() |> fail
-const viaCall = (): Int with A.num ~> A.num() |> div(1)
+const viaCall = (): Int with A.num ~> [A.num()] |> fold(0, (a, n) => a + n)
 type Int = int
 `);
   const stage = (name: string) => {

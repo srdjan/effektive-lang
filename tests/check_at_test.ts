@@ -32,7 +32,12 @@ Deno.test("at takes an array and an int and gives an option of the element", () 
     ),
     [],
   );
-  assertEquals(body("xs: Ints", "xs |> at(0)", "Option<Int>"), []);
+});
+
+Deno.test("at requires a direct call", () => {
+  assertEquals(body("xs: Ints", "xs |> at(0)", "Option<Int>"), [
+    "type-mismatch/015 write a direct call for the builtin `at`",
+  ]);
 });
 
 Deno.test("at of an array with identity elements fits the matching option", () => {

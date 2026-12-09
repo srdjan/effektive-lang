@@ -62,6 +62,22 @@
       "kind": "cli",
       "stderr": "2 modules, 4 diagnostics\n",
       "stdout": "legacy.eff:2:46: error type-mismatch/003: argument 1 has type int, but Bool is expected\nlegacy.eff:3:59: error type-mismatch/004: the function takes 1 argument, but 2 are given\nlegacy.eff:4:34: error unknown-name/003: service `Input` has no method named `missing`\nlegacy.eff:5:22: error type-mismatch/008: the service method `Input.read` can only be called\n"
+    },
+    {
+      "kind": "edit",
+      "path": "legacy.eff",
+      "sha256": "sha256:6d8874c67d075a3373fe50d791dcebf0611384f1779f7248dc1c47fa92fe48ee"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 11 diagnostics\n",
+      "stdout": "legacy.eff:4:29: error type-mismatch/015: write a direct call for the builtin `div`\nlegacy.eff:5:30: error type-mismatch/015: write a direct call for the builtin `trunc`\nlegacy.eff:6:25: error type-mismatch/015: write a direct call for the builtin `floor`\nlegacy.eff:7:28: error type-mismatch/015: write a direct call for the builtin `round`\nlegacy.eff:8:23: error type-mismatch/015: write a direct call for the builtin `ceil`\nlegacy.eff:9:26: error type-mismatch/015: write a direct call for the builtin `text`\nlegacy.eff:10:27: error type-mismatch/015: write a direct call for the builtin `len`\nlegacy.eff:11:28: error type-mismatch/015: write a direct call for the builtin `at`\nlegacy.eff:12:30: error type-mismatch/015: write a direct call for the builtin `sort`\nlegacy.eff:13:27: error type-mismatch/015: write a direct call for the builtin `Some`\nlegacy.eff:14:34: error type-mismatch/015: write a direct call for the builtin `retrySchedule`\n"
     }
   ],
   "twins": {}

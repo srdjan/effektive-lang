@@ -1,11 +1,10 @@
 import { assertEquals } from "@std/assert";
 import { compileStrictTarget } from "./target_helpers.ts";
 
-// Each program uses one builtin as a pipeline stage. `compileStrictTarget`
-// checks the project, lowers it, validates the IR, emits the module, runs
-// `deno check` under the strict target configuration, and runs `run.ts`.
+// `compileStrictTarget` checks the project, lowers it, validates the IR, and
+// emits the module. Then it checks and runs `run.ts` with the strict settings.
 
-async function stage(
+async function runBuiltin(
   source: string,
   run: string,
   name: string,
@@ -15,13 +14,13 @@ async function stage(
       { "main.eff": source },
       ["main.eff"],
       run,
-      `effektive-stage-${name}-`,
+      `effektive-builtin-${name}-`,
     ),
   );
 }
 
 Deno.test("all runs as a pipeline stage over an array and a record", async () => {
-  const result = await stage(
+  const result = await runBuiltin(
     `type Int = int
 type Pair = { left: Int, right: Int }
 export const array = (): Int[] ~> [defer(1), defer(2)] |> all
@@ -47,13 +46,13 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("retrySchedule runs as a pipeline stage and stops on None", async () => {
-  const result = await stage(
+Deno.test("a direct call to retrySchedule makes a schedule that stops on None", async () => {
+  const result = await runBuiltin(
     `type Int = int
 export error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
 const step = (error: Stop, attempt: Int): Option<Duration> => if (attempt < 3) { Some(0ms) } else { None }
-const policy: RetrySchedule<Stop> = step |> retrySchedule
+const policy: RetrySchedule<Stop> = retrySchedule(step)
 export const main = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })
 `,
     `import { Effect, Layer } from "effect";
@@ -94,7 +93,7 @@ console.log(JSON.stringify({ observed, active, released }));
 `;
 
 Deno.test("scoped runs as a pipeline stage and closes the child with its scope", async () => {
-  const result = await stage(
+  const result = await runBuiltin(
     `${CHILD_SERVICE}const job = defer({
   forkScoped(Child.run())
   Child.wait()
@@ -109,7 +108,7 @@ export const main = (): Bool with Child.run | Child.wait | Child.alive ~> job |>
 });
 
 Deno.test("forkScoped runs as a pipeline stage and the child closes with its scope", async () => {
-  const result = await stage(
+  const result = await runBuiltin(
     `${CHILD_SERVICE}const job = defer({
   defer(Child.run()) |> forkScoped
   Child.wait()

@@ -1,6 +1,6 @@
 // The pure builtins `text` and `len`. `text` takes an `int`, a `number`, or a
 // `boolean` and gives a `string`. `len` takes a `string` or an array and gives
-// an `int`. A pipeline left side is the first argument, a unit type
+// an `int`. Both require direct calls. A unit type
 // (`Duration`, `Instant`) is not a `text` argument, and a module constant can
 // shadow each name. The refinement predicate `len` stays syntactic.
 
@@ -177,11 +177,11 @@ Deno.test("an int result of len fits an owned identity, and not a refined one", 
 Deno.test("a bare text or len is not a value", () => {
   assertEquals(
     body("xs: Ints", "map(xs, text)", "Texts"),
-    ["unknown-name/004 the builtin `text` can only be called or used as a pipeline stage"],
+    ["unknown-name/004 the builtin `text` can only be called"],
   );
   assertEquals(
     body("xs: Texts", "map(xs, len)", "Ints"),
-    ["unknown-name/004 the builtin `len` can only be called or used as a pipeline stage"],
+    ["unknown-name/004 the builtin `len` can only be called"],
   );
   assertEquals(
     body("xs: Ints", "map(xs, (x) => text(x))", "Texts"),
@@ -189,19 +189,20 @@ Deno.test("a bare text or len is not a value", () => {
   );
 });
 
-Deno.test("text and len take a pipeline left side as the first argument", () => {
-  assertEquals(body("n: Int", "n |> text", "Text"), []);
-  assertEquals(body("n: Int", "n * 2 |> text", "Text"), []);
-  assertEquals(body("f: Flag", "f |> text", "Text"), []);
-  assertEquals(body("xs: Ints", "xs |> len", "Int"), []);
-  assertEquals(body("s: Text", "s |> len", "Int"), []);
-  assertEquals(body("n: Int", "n |> text |> len", "Int"), []);
+Deno.test("text and len require direct calls", () => {
+  assertEquals(body("n: Int", "n * 2 |> text", "Text"), [
+    "type-mismatch/015 write a direct call for the builtin `text`",
+  ]);
+  assertEquals(body("xs: Ints", "xs |> len", "Int"), [
+    "type-mismatch/015 write a direct call for the builtin `len`",
+  ]);
   assertEquals(body("s: Text", "s |> text", "Text"), [
     "type-mismatch/003 the argument has type Text, but number or boolean is expected",
   ]);
   assertEquals(body("n: Int", "n |> len", "Int"), [
     "type-mismatch/003 the argument has type Int, but string or an array is expected",
   ]);
+  assertEquals(body("n: Int", "len(text(n))", "Int"), []);
 });
 
 Deno.test("a string concatenation with text checks, and without it does not", () => {

@@ -1834,11 +1834,10 @@ type Int = int
   assertEquals(codes(project), ["type-mismatch/003"]);
 });
 
-Deno.test("a pipeline evaluates the left value once and passes it first", () => {
+Deno.test("a pipeline accepts map and checks the arity of a function stage", () => {
   const project = checkText(`
 service S { all(): Int[] }
 const add = (a: Int, b: Int): Int => a + b
-const f = (): Int => 4 |> div(2)
 const g = (): Int[] with S.all ~> S.all() |> map((n) => n + 1)
 const h = (x: Int): Int => x |> add
 type Int = int

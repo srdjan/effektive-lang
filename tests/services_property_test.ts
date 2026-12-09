@@ -99,8 +99,10 @@ const PREFIXES = ["Cfg.limit(); ", "Cfg.label(); ", "Feed.pull(); "] as const;
 
 type StageRow = {
   readonly name: string;
+  readonly retired?: true;
   readonly value: string;
   readonly pipe: string;
+  /** The direct call, or "" when no call form is built. */
   readonly call: string;
 };
 
@@ -108,18 +110,78 @@ const INT = "Cfg.limit()";
 const LIST = "[Cfg.limit()]";
 const JOB = "defer(Feed.pull())";
 
-/** The prelude names that accept a pipeline stage, with the call form. */
-const STAGES: readonly StageRow[] = [
-  { name: "text", value: INT, pipe: "text", call: "text(lead())" },
-  { name: "Some", value: INT, pipe: "Some", call: "Some(lead())" },
-  { name: "div", value: INT, pipe: "div(2)", call: "div(lead(), 2)" },
-  { name: "trunc", value: INT, pipe: "trunc", call: "trunc(lead())" },
-  { name: "floor", value: INT, pipe: "floor", call: "floor(lead())" },
-  { name: "round", value: INT, pipe: "round", call: "round(lead())" },
-  { name: "ceil", value: INT, pipe: "ceil", call: "ceil(lead())" },
-  { name: "len", value: "Cfg.label()", pipe: "len", call: "len(lead())" },
-  { name: "at", value: LIST, pipe: "at(0)", call: "at(lead(), 0)" },
-  { name: "sort", value: LIST, pipe: "sort", call: "sort(lead())" },
+/** Former and current stages in the original order of the seed draws. */
+const STAGES_AND_RETIRED: readonly StageRow[] = [
+  {
+    name: "text",
+    retired: true,
+    value: INT,
+    pipe: "text",
+    call: "text(lead())",
+  },
+  {
+    name: "Some",
+    retired: true,
+    value: INT,
+    pipe: "Some",
+    call: "Some(lead())",
+  },
+  {
+    name: "div",
+    retired: true,
+    value: INT,
+    pipe: "div(2)",
+    call: "div(lead(), 2)",
+  },
+  {
+    name: "trunc",
+    retired: true,
+    value: INT,
+    pipe: "trunc",
+    call: "trunc(lead())",
+  },
+  {
+    name: "floor",
+    retired: true,
+    value: INT,
+    pipe: "floor",
+    call: "floor(lead())",
+  },
+  {
+    name: "round",
+    retired: true,
+    value: INT,
+    pipe: "round",
+    call: "round(lead())",
+  },
+  {
+    name: "ceil",
+    retired: true,
+    value: INT,
+    pipe: "ceil",
+    call: "ceil(lead())",
+  },
+  {
+    name: "len",
+    retired: true,
+    value: "Cfg.label()",
+    pipe: "len",
+    call: "len(lead())",
+  },
+  {
+    name: "at",
+    retired: true,
+    value: LIST,
+    pipe: "at(0)",
+    call: "at(lead(), 0)",
+  },
+  {
+    name: "sort",
+    retired: true,
+    value: LIST,
+    pipe: "sort",
+    call: "sort(lead())",
+  },
   {
     name: "map",
     value: LIST,
@@ -148,6 +210,7 @@ const STAGES: readonly StageRow[] = [
   },
   {
     name: "retrySchedule",
+    retired: true,
     value: "((e: Stop, attempt: Int): Option<Duration> => None)",
     pipe: "retrySchedule",
     call: "retrySchedule(lead())",
@@ -161,16 +224,8 @@ const STAGES: readonly StageRow[] = [
   },
 ];
 
-type DirectRow = {
-  readonly name: string;
-  readonly value: string;
-  readonly pipe: string;
-  /** The direct call, or "" when no call form is built. */
-  readonly call: string;
-};
-
 /** The prelude names that need direct call syntax. */
-const DIRECT: readonly DirectRow[] = [
+const DIRECT: readonly StageRow[] = [
   { name: "defer", value: INT, pipe: "defer", call: "defer(lead())" },
   { name: "log", value: "Cfg.label()", pipe: "log", call: "log(lead())" },
   { name: "makeRef", value: INT, pipe: "makeRef", call: "makeRef(lead())" },
@@ -369,11 +424,12 @@ function sweepStages(
 ): void {
   for (const seed of seeds) {
     const random = makeRandom(seed);
-    for (const [step, row] of STAGES.entries()) {
+    for (const [step, row] of STAGES_AND_RETIRED.entries()) {
       const picked = Array.from(
         { length: 1 + below(random, 3) },
         () => pick(random, PREFIXES),
       ).join("");
+      if (row.retired) continue;
       const where = `seed ${seed}, step ${step}, ${row.name}, prefix ${picked}`;
       const piped = compile({
         "m.eff": stageProgram(picked, row.value, `lead() |> ${row.pipe}`),
@@ -408,42 +464,68 @@ for (const seeds of [[1, 2], [3, 4], [5, 6], [7, 8]]) {
   Deno.test(`BP2-20.L1: a stage and its call form lower to equal effect sets, seeds ${seeds.join(" and ")}`, () => {
     const counts = new Map<string, number>();
     sweepStages(counts, seeds);
-    assertEquals(sorted(counts), [["stage accepted", 38]]);
+    assertEquals(sorted(counts), [["stage accepted", 16]]);
   });
 }
 
-Deno.test("BP2-20.L1: a direct-only name rejects a stage with one message and validates as a call", () => {
-  const counts = new Map<string, number>();
-  for (const seed of SEEDS) {
-    const random = makeRandom(seed);
-    for (const [step, row] of DIRECT.entries()) {
-      const picked = Array.from(
-        { length: 1 + below(random, 3) },
-        () => pick(random, PREFIXES),
-      ).join("");
-      const where = `seed ${seed}, step ${step}, ${row.name}, prefix ${picked}`;
-      const piped = compile({
-        "m.eff": stageProgram(picked, row.value, `lead() |> ${row.pipe}`),
-      });
-      assertEquals(
-        piped.messages,
-        [`type-mismatch/010 \`${row.name}\` requires direct call syntax`],
-        where,
-      );
-      tally(counts, "direct rejected");
-      if (row.call === "") continue;
-      const called = compile({
-        "m.eff": stageProgram(picked, row.value, row.call),
-      });
-      lowerOk(called, `${where}: call`);
-      tally(counts, "direct call accepted");
+for (
+  const { label, rows, message, accepted, rejected } of [
+    {
+      label: "direct-only",
+      rows: DIRECT,
+      message: (name: string) =>
+        `type-mismatch/010 \`${name}\` requires direct call syntax`,
+      accepted: 80,
+      rejected: 88,
+    },
+    {
+      label: "retired",
+      rows: STAGES_AND_RETIRED.filter((row) => row.retired),
+      message: (name: string) =>
+        `type-mismatch/015 write a direct call for the builtin \`${name}\``,
+      accepted: 88,
+      rejected: 88,
+    },
+  ]
+) {
+  Deno.test(`BP2-20.L1: a ${label} name rejects a stage with one message and validates as a call`, () => {
+    const counts = new Map<string, number>();
+    for (const seed of SEEDS) {
+      const random = makeRandom(seed);
+      for (const [step, row] of rows.entries()) {
+        const picked = Array.from(
+          { length: 1 + below(random, 3) },
+          () => pick(random, PREFIXES),
+        ).join("");
+        const where =
+          `seed ${seed}, step ${step}, ${row.name}, prefix ${picked}`;
+        const source = stageProgram(picked, row.value, `lead() |> ${row.pipe}`);
+        const piped = compile({ "m.eff": source });
+        assertEquals(piped.messages, [message(row.name)], where);
+        if (label === "retired") {
+          const [{ span }] = piped.revision.diagnostics;
+          const start = source.indexOf(`|> ${row.pipe}`) + "|> ".length;
+          assertEquals(span, {
+            source: "m.eff",
+            start,
+            end: start + row.name.length,
+          }, where);
+        }
+        tally(counts, "stage rejected");
+        if (row.call === "") continue;
+        const called = compile({
+          "m.eff": stageProgram(picked, row.value, row.call),
+        });
+        lowerOk(called, `${where}: call`);
+        tally(counts, "direct call accepted");
+      }
     }
-  }
-  assertEquals(sorted(counts), [
-    ["direct call accepted", 80],
-    ["direct rejected", 88],
-  ]);
-});
+    assertEquals(sorted(counts), [
+      ["direct call accepted", accepted],
+      ["stage rejected", rejected],
+    ]);
+  });
+}
 
 Deno.test("BP2-20.L1: each other prelude name gives its exact diagnostics as a stage", () => {
   const counts = new Map<string, number>();
@@ -465,9 +547,9 @@ Deno.test("BP2-20.L1: each other prelude name gives its exact diagnostics as a s
   assertEquals(sorted(counts), [["other rejected", 232]]);
 });
 
-Deno.test("BP2-20.L1: the three tables cover each prelude name once", () => {
+Deno.test("BP2-20.L1: the tables cover each prelude name once", () => {
   const names = [
-    ...STAGES.map((row) => row.name),
+    ...STAGES_AND_RETIRED.map((row) => row.name),
     ...DIRECT.map((row) => row.name),
     ...OTHER.map(([name]) => name),
   ].sort();

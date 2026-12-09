@@ -46,12 +46,15 @@ function lowerProbe(text: string) {
   return rest;
 }
 
-Deno.test("a retrySchedule stage keeps only its own sets", () => {
+Deno.test("a retrySchedule call keeps the capture effects in its binding", () => {
   const { stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
 const makeStep = () ~> { Cfg.limit(); ((e: Stop, attempt: Int): Option<Duration> => None) }
-const probe = () ~> makeStep() |> retrySchedule
+const probe = () ~> {
+  const step = makeStep()
+  retrySchedule(step)
+}
 `);
   assertEquals(stage.kind, "retry-schedule");
   assertEquals(stage.execution, "pure");
@@ -106,8 +109,8 @@ Deno.test("a builtin call stage adds the effects of its arguments", () => {
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(): Int fails Stop }
-const makeValue = (): Int with Cfg.limit ~> Cfg.limit()
-const probe = () ~> makeValue() |> div(Jobs.next())
+const makeValues = (): Int[] with Cfg.limit ~> [Cfg.limit()]
+const probe = () ~> makeValues() |> fold(Jobs.next(), (a, _n) => a)
 `);
   assertEquals(stage.kind, "call");
   assertEquals(stage.execution, "effect");

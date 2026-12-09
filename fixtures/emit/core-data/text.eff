@@ -14,6 +14,4 @@ export const label = (n: Int): Text => "n=" + text(n)
 export const size = (s: Text): Int => len(s)
 export const count = (xs: Ints): Int => len(xs)
 export const nameSize = (n: Name): Int => len(n)
-export const textPiped = (n: Int): Text => n |> text
-export const lenPiped = (xs: Ints): Int => xs |> len
 export const joined = (a: Text, b: Text): Int => len(a + b)

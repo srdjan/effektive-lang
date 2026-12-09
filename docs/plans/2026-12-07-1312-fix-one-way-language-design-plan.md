@@ -123,7 +123,7 @@ Extend the existing evaluation-order scenario with an effectful left operand and
 
 **Migration evidence.** Compiler `e4253d12` evaluates each pipeline operand before it enters the stage. Carry that order into the direct call. Where lookup can precede operand evaluation, bind the operand in the same branch or job. For example, `div(1, 0) |> Output.choose(7)` reports division by zero when the host omits `Output`. Inlining reports a missing service. A local binding before `Output.choose` preserves the original defect.
 
-The CLI probes compared the pipeline, inline call, and call with a local binding. All three preserved the qualified call result, event order, and typed failure that stopped later calls. The probes also matched for `run`, `all`, `scoped`, `forkScoped`, and `provide`. They covered job creation, scope cleanup, child interruption, and provider preparation before job execution. The [stage property tests](../../tests/services_property_test.ts) compare effect sets for 20 builtin stages across eight seeds. The runtime probes cover the named stages and inputs above.
+The CLI probes compared the pipeline, inline call, and call with a local binding. All three preserved the qualified call result, event order, and typed failure that stopped later calls. The probes also matched for `run`, `all`, `scoped`, `forkScoped`, and `provide`. They covered job creation, scope cleanup, child interruption, and provider preparation before job execution. The [stage property tests](../../tests/services_property_test.ts) compare effect sets for the eight remaining builtin stages across eight seeds. The runtime probes cover the named stages and inputs above.
 
 The inferred input, qualified call, and tested refinement cases kept their exported interface hashes. In one refined chain, an unannotated local emitted as `number`. The pipeline emitted the temporary with the proven identity `Valid`. An explicit `Valid` annotation restored the emitted type.
 
@@ -177,7 +177,9 @@ The [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json) records a
 
 **Traversal boundary.** `map`, `filter`, and `fold` can also run effects. In the effectful `filter` probe, the pipeline and call with a binding waited until Effect ran before reading the input and constructing the callback. The inline call evaluated both when it built the Effect. In the concurrent `map` probe, both evaluations repeated on each run of the pipeline and call with a binding. The inline call evaluated each once. Preserve that timing when you migrate those forms.
 
-**Next migration.** Retire the builtin stages that always use a pure operator. Keep `map`, `filter`, and `fold` together for the checks on evaluation and suspension. Check the remaining effectful stages separately.
+The [current CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json) records `type-mismatch/015` at each of the 11 retired builtin stages. The [editor receipt](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.json) checks that completion offers `round` in a direct call and `map` after the pipeline operator.
+
+**Next migration.** Complete the direct-call checks for `map`, `filter`, and `fold` before retiring their stages. Check pure callbacks, effectful callbacks, and concurrency options. Preserve evaluation and suspension in each case. Check the other remaining builtin stages separately.
 
 ### OW4. Contracts and imports
 

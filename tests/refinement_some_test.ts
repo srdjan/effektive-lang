@@ -38,12 +38,15 @@ Deno.test("Some context infers local and checked entry inputs", () => {
   const project = check(`
 type Positive = int where (n) => n > 0
 const local = (input): Option<Positive> => Some(input)
-const piped = (input): Option<Positive> => input |> Some
+const captured = (input): Option<Positive> => {
+  const wrapped: Option<Positive> = Some(input)
+  wrapped
+}
 export const entry = (input): Option<Positive> fails SchemaError ~> Some(input)
 `);
   assertValidProject(project);
   assertEquals(parameterType(project, "local"), "Positive");
-  assertEquals(parameterType(project, "piped"), "Positive");
+  assertEquals(parameterType(project, "captured"), "Positive");
   assertEquals(parameterType(project, "entry"), "Positive");
 });
 
@@ -71,7 +74,7 @@ type Positive = int where (n) => n > 0
 const take = (value: Option<Positive>): Option<Positive> => value
 export const entry = (input): Option<Positive> fails SchemaError ~> take(input)
 const direct = (raw: unknown): Option<Positive> fails SchemaError ~> entry(Some(raw))
-const piped = (raw: unknown): Option<Positive> fails SchemaError ~> entry(raw |> Some)
+const piped = (raw: unknown): Option<Positive> fails SchemaError ~> entry(Some(defer(raw) |> run))
 `;
   assertValidProject(check(source));
   const invalid = check(

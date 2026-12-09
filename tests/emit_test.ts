@@ -2114,10 +2114,7 @@ export type Cents = typeof Cents.Type;
 
 export const quotient = (a: Int, b: Int): Int => $div(a, b);
 
-export const share = (subtotal: Int): Int => {
-  const $p1: Int = $int(subtotal * 90);
-  return $div($p1, 100);
-};
+export const share = (subtotal: Int): Int => $div($int(subtotal * 90), 100);
 
 export const cut = (c: Cents): Int => $div(c, 100);
 
@@ -2131,10 +2128,7 @@ export const near = (x: Num): Int => $int($round(x));
 
 export const up = (x: Num): Int => $int(Math.ceil(x) + 0);
 
-export const nearPiped = (x: Num): Int => {
-  const $p1: Num = x * 1.5;
-  return $int($round($p1));
-};
+export const nearScaled = (x: Num): Int => $int($round(x * 1.5));
 
 export const area = (a: Int, b: Int): Int =>
   $int($int($div(a, b) * b) + $rem(a, b));
@@ -2200,16 +2194,6 @@ export const count = (xs: Ints): Int => xs.length;
 
 export const nameSize = (n: Name): Int => n.length;
 
-export const textPiped = (n: Int): Text => {
-  const $p1: Int = n;
-  return String($p1);
-};
-
-export const lenPiped = (xs: Ints): Int => {
-  const $p1: Ints = xs;
-  return $p1.length;
-};
-
 export const joined = (a: Text, b: Text): Int => (a + b).length;
 //# sourceMappingURL=text.ts.map
 `,
@@ -2268,11 +2252,6 @@ export const first = (xs: Ints): Int =>
   Option.match($at(xs, 0), { onNone: () => 0, onSome: (value) => value });
 
 export const priced = (ps: Prices): Option.Option<Cents> => $at(ps, 0);
-
-export const piped = (xs: Ints): Option.Option<Int> => {
-  const $p1: Ints = xs;
-  return $at($p1, 0);
-};
 
 export const describe = (xs: Ints, i: Int): Int =>
   Option.match($at(xs, i), { onNone: () => $int(0 - 1), onSome: (v) => v });
@@ -2425,16 +2404,6 @@ export const names = (ns: Names): Names => $sort(ns);
 export const byK = (rows: Rows): Rows => $sort(rows, (r) => r.k);
 
 export const byTag = (rows: Rows): Rows => $sort(rows, (r) => r.tag);
-
-export const piped = (xs: Ints): Ints => {
-  const $p1: Ints = xs;
-  return $sort($p1);
-};
-
-export const pipedKey = (rows: Rows): Rows => {
-  const $p1: Rows = rows;
-  return $sort($p1, (r) => r.k);
-};
 
 export const literal = (): Ints => $sort([3, 1, 2]);
 

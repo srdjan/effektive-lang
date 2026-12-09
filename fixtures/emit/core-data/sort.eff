@@ -22,8 +22,6 @@ export const prices = (ps: Prices): Prices => sort(ps)
 export const names = (ns: Names): Names => sort(ns)
 export const byK = (rows: Rows): Rows => sort(rows, (r) => r.k)
 export const byTag = (rows: Rows): Rows => sort(rows, (r) => r.tag)
-export const piped = (xs: Ints): Ints => xs |> sort
-export const pipedKey = (rows: Rows): Rows => rows |> sort((r) => r.k)
 export const literal = (): Ints => sort([3, 1, 2])
 export const withNaN = (): Nums => sort([2, 0 / 0, 1])
 export const byNum = (ps: Points): Points => sort(ps, (p) => p.k)

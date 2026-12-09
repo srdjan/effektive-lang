@@ -137,10 +137,10 @@ function stream(name: string, text: string): Consumer {
 const CONSUMERS: readonly Consumer[] = [
   value("direct", "Allowed.publish($V)"),
   value("some", "Allowed.publishOption(Some($V))"),
-  value("some-pipe", "Allowed.publishOption($V |> Some)"),
+  value("at-map", "Allowed.publishOption(at([$V] |> map((j) => j), 0))"),
   value(
-    "some-pipe-bound",
-    "const wrapped = $V |> Some\n  Allowed.publishOption(wrapped)",
+    "some-bound",
+    "const wrapped = Some($V)\n  Allowed.publishOption(wrapped)",
   ),
   value("some-some", "Allowed.publishNestedOption(Some(Some($V)))"),
   value("some-record", "Allowed.publishRecordOption(Some({ job: $V }))"),
@@ -156,7 +156,7 @@ const CONSUMERS: readonly Consumer[] = [
   ),
   value(
     "some-sort",
-    "Allowed.publishListOption(Some([$V] |> sort((_j) => 1)))",
+    "Allowed.publishListOption(Some(sort([$V], (_j) => 1)))",
   ),
   ...[
     ["record-fields", "Allowed.record({ job: $V, other: pair.other })"],

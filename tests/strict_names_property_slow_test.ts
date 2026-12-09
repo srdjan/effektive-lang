@@ -862,7 +862,7 @@ const SHAPES: readonly Shape[] = [
     effect: false,
     extra: "",
     body: (v) =>
-      `{ const t = 5\n  const u = t + ${v} |> trunc\n  u + ${v} |> trunc }`,
+      `{ const t = 5\n  const u = [${v}] |> fold(t, (a, n) => a + n)\n  [${v}] |> fold(u, (a, n) => a + n) }`,
     expected: (v) => 5 + 2 * v,
   },
   {

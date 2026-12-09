@@ -1150,7 +1150,7 @@ export const forward = (
     if (cond) { acc } else { j }
   })
   const _g = jobs |> filter((_j) => true) |> map((j) ~> Allowed.publish(j))
-  const _h = jobs |> sort((_j) => 1) |> map((j) ~> Allowed.publish(j))
+  const _h = sort(jobs, (_j) => 1) |> map((j) ~> Allowed.publish(j))
   const _i = map(nested, (xs) ~> map(xs, (j) ~> Allowed.publish(j)))
 }
 `);
@@ -1265,9 +1265,6 @@ export const forward = (job: Effect<Int, never, Users.read>): void with Allowed.
   const opt = Some(job)
   Allowed.publishOption(Some(job))
   Allowed.publishOption(opt)
-  Allowed.publishOption(job |> Some)
-  const piped = job |> Some
-  Allowed.publishOption(piped)
   Allowed.publishOption(None)
   Allowed.publishNestedOption(Some(Some(job)))
   Allowed.publishRecordOption(Some({ job: job }))
@@ -1280,7 +1277,6 @@ export const forward = (job: Effect<Int, never, Users.read>): void with Allowed.
 
   const rejected = [
     `export const run = (): void with Allowed.publishOption ~> Allowed.publishOption(Some(defer(Users.read())))`,
-    `export const run = (): void with Allowed.publishOption ~> Allowed.publishOption(defer(Users.read()) |> Some)`,
     `export const run = (job: Effect<Int, never, Users.read>): void with Allowed.publishPairOption ~>
   Allowed.publishPairOption(Some({ inherited: job, fresh: defer(Users.read()) }))`,
     `export const run = (job: Effect<Int, never, Users.read>): void with Allowed.publishListOption ~>

@@ -337,7 +337,8 @@ Deno.test("cli requires direct calls for ordinary function stages", async () => 
           "}\n" +
           "const text = (value: Int): Int => value\n" +
           "const shadowed = () => 1 |> text\n" +
-          "const chained = () => 1 |> floor |> step |> trunc\n",
+          "const keep = (values: Int[]): Int[] => values\n" +
+          "const chained = () => [1] |> map((n) => n) |> keep |> filter((n) => true)\n",
       );
       const legacy = await project.cli(["check", "."]);
       assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
@@ -349,7 +350,7 @@ Deno.test("cli requires direct calls for ordinary function stages", async () => 
           "legacy.eff:4:36: " + message +
           "legacy.eff:7:8: " + message +
           "legacy.eff:10:29: " + message +
-          "legacy.eff:11:37: " + message,
+          "legacy.eff:12:47: " + message,
       );
 
       await project.edit(
@@ -533,7 +534,7 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
   assertReceipt(receipt);
 });
 
-Deno.test("cli checks service calls and the evaluation order of pipeline rewrites", async () => {
+Deno.test("cli checks retired builtin and service stages and preserves evaluation order", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "emit-eval-order" },
     async (project) => {
@@ -590,6 +591,42 @@ Deno.test("cli checks service calls and the evaluation order of pipeline rewrite
           "legacy.eff:3:59: error type-mismatch/004: the function takes 1 argument, but 2 are given\n" +
           "legacy.eff:4:34: error unknown-name/003: service `Input` has no method named `missing`\n" +
           "legacy.eff:5:22: error type-mismatch/008: the service method `Input.read` can only be called\n",
+      );
+
+      await project.edit(
+        "legacy.eff",
+        `type Int = int
+error Stop = {}
+const policy = (error: Stop, attempt: Int): Option<Duration> => None
+const quotient = () => 4 |> div(2)
+const truncated = () => 4 |> trunc
+const down = () => 4 |> floor
+const rounded = () => 4 |> round
+const up = () => 4 |> ceil
+const shown = () => 4 |> text
+const size = () => "x" |> len
+const first = () => [4] |> at(0)
+const ordered = () => [4] |> sort
+const option = () => 4 |> Some
+const schedule = () => policy |> retrySchedule
+const kept = () => [4] |> map((n) => n)
+`,
+      );
+      const builtins = await project.cli(["check", "."]);
+      assertEquals(builtins.exit, 1, builtins.stdout + builtins.stderr);
+      assertEquals(
+        builtins.stdout,
+        "legacy.eff:4:29: error type-mismatch/015: write a direct call for the builtin `div`\n" +
+          "legacy.eff:5:30: error type-mismatch/015: write a direct call for the builtin `trunc`\n" +
+          "legacy.eff:6:25: error type-mismatch/015: write a direct call for the builtin `floor`\n" +
+          "legacy.eff:7:28: error type-mismatch/015: write a direct call for the builtin `round`\n" +
+          "legacy.eff:8:23: error type-mismatch/015: write a direct call for the builtin `ceil`\n" +
+          "legacy.eff:9:26: error type-mismatch/015: write a direct call for the builtin `text`\n" +
+          "legacy.eff:10:27: error type-mismatch/015: write a direct call for the builtin `len`\n" +
+          "legacy.eff:11:28: error type-mismatch/015: write a direct call for the builtin `at`\n" +
+          "legacy.eff:12:30: error type-mismatch/015: write a direct call for the builtin `sort`\n" +
+          "legacy.eff:13:27: error type-mismatch/015: write a direct call for the builtin `Some`\n" +
+          "legacy.eff:14:34: error type-mismatch/015: write a direct call for the builtin `retrySchedule`\n",
       );
     },
   );

@@ -20,6 +20,7 @@ import { isTypeKind, kidsOf, nameTextOf } from "./syntax_queries.ts";
 import {
   BUILTIN_TYPE_NAMES,
   EFFECT_ERROR_IDS,
+  isRetiredPreludeStage,
   PRELUDE_NAMES,
 } from "./resolve.ts";
 import type { Span } from "./source.ts";
@@ -447,7 +448,9 @@ export function completionsAt(
   const candidates = [...values.values()];
   return site.filter(
     previousKind === TokenKind.PipeGt
-      ? candidates.filter((completion) => completion.kind !== "type")
+      ? candidates.filter((completion) =>
+        completion.kind !== "type" && !isRetiredPreludeStage(completion.label)
+      )
       : candidates,
   );
 }

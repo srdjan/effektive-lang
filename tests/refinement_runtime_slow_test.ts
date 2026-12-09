@@ -46,7 +46,7 @@ export const optional = (input): Option<Positive> fails SchemaError ~> Some(inpu
 const takeOption = (value: Option<Positive>): Option<Positive> => value
 export const readOption = (input): Option<Positive> fails SchemaError ~> takeOption(input)
 export const wrapOption = (raw: unknown): Option<Positive> fails SchemaError ~> readOption(Some(raw))
-export const pipeOption = (raw: unknown): Option<Positive> fails SchemaError ~> readOption(raw |> Some)
+export const pipeOption = (raw: unknown): Option<Positive> fails SchemaError ~> readOption(Some(defer(raw) |> run))
 `,
     },
     ["main.eff"],

@@ -29,9 +29,8 @@ export function chainSource(form: ChainForm, links: number): string {
         Array(links + 1).fill("1").join(" + ")
       }\n`;
     case "pipeline":
-      return `type I = int\nexport const x: I = 1${
-        " |> trunc".repeat(links)
-      }\n`;
+      return `type I = int\nconst keep = (_value: I) => true
+export const x: I[] = [1]${" |> filter(keep)".repeat(links)}\n`;
     case "call":
       return `type I = int\nconst f = (): I => 1\nexport const x: I = f${
         "()".repeat(links)

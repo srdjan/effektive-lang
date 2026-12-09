@@ -38,8 +38,15 @@ Deno.test("sort takes an array of an orderable type, with an optional key", () =
   assertEquals(body("ds: Duration[]", "sort(ds)", "Duration[]"), []);
   assertEquals(body("rows: Rows", "sort(rows, (r) => r.k)", "Rows"), []);
   assertEquals(body("rows: Rows", "sort(rows, (r) => r.tag)", "Rows"), []);
-  assertEquals(body("xs: Ints", "xs |> sort", "Ints"), []);
-  assertEquals(body("rows: Rows", "rows |> sort((r) => r.k)", "Rows"), []);
+});
+
+Deno.test("sort requires a direct call, with or without a key", () => {
+  assertEquals(body("xs: Ints", "xs |> sort", "Ints"), [
+    "type-mismatch/015 write a direct call for the builtin `sort`",
+  ]);
+  assertEquals(body("rows: Rows", "rows |> sort((r) => r.k)", "Rows"), [
+    "type-mismatch/015 write a direct call for the builtin `sort`",
+  ]);
 });
 
 Deno.test("sort of an array of an identity fits the matching array", () => {
