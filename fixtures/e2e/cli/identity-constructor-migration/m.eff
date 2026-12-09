@@ -1,0 +1,31 @@
+export type Id = string
+export type Pin = { id: Id }
+export type Stored = { id: Id }
+export type Entity = Pin | Stored
+export type Box = { n: int }
+export type Positive = int where (n) => n > 0
+export type Queue = int[]
+
+const pinSchema: Schema<Pin> = schema()
+
+export const pipe = (stored: Stored): Pin => stored |> Pin
+export const direct = (stored: Stored): Pin => Pin(stored)
+export const captured = (stored: Stored): Pin => {
+  const value = stored
+  Pin(value)
+}
+
+export const pipeProof = (box: Box): Positive =>
+  if (box.n > 0) { box.n |> Positive } else { Positive(1) }
+export const directProof = (box: Box): Positive =>
+  if (box.n > 0) { Positive(box.n) } else { Positive(1) }
+export const capturedProof = (box: Box): Positive =>
+  if (box.n > 0) {
+    const value: Positive = box.n
+    Positive(value)
+  } else { Positive(1) }
+
+export const wire = (pin: Pin): Pin fails SchemaError ~>
+  schemaEncode(pinSchema, pin)
+
+export const contextual = (): Queue => Queue([])

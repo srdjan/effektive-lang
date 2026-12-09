@@ -145,7 +145,17 @@ The [current CLI scenario](../../fixtures/e2e/cli/emit-eval-order/receipt.json) 
 
 The [editor scenario](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.json) checks that completion omits service methods after the pipeline operator. It also checks completion in a direct call and in a `with` clause.
 
-**Next migration.** Verify direct calls for identity constructors. Compare contextual types, refinement proofs, and wire tags before retiring their pipeline form. Handle builtin stages in separate checks.
+**Identity constructor stages.** For `operand |> Target`, use `Target(operand)` when the constructor's expected type leaves the operand unchanged. To preserve the operand's original type context, bind it before the call at the same evaluation point. Use a fresh name in the same branch or job. Then call `Target(value)`.
+
+The [CLI scenario](../../fixtures/e2e/cli/identity-constructor-migration/receipt.json) compares the pipeline, the inline call, and the call with a binding. All three retag `Stored` as `Pin`, encode `m#Pin`, and accept the same guarded refinement. The call with a binding uses a `Positive` annotation. In the literal probe, all three forms have the same exported interface hash. The compiler emits the pipeline temporary as `Positive` and an unannotated local as `number`. When the proof is available at the binding, an explicit `Positive` annotation keeps the refined type of the temporary.
+
+The direct call checks its argument against the base type of the identity. A pipeline checks the operand before it knows the stage's expected type. For `type MaybeInt = Option<Int>`, both `None |> MaybeInt` and `MaybeInt(None)` pass and have the same exported interface hash. The pipeline infers `None` as `Option<never>`. The inline call infers `Option<Int>`. Binding `None` before the call keeps `Option<never>`.
+
+`Queue([])` passes. The pipeline `[] |> Queue` fails with `type-mismatch/012` because the empty list needs an expected type. The editor must leave invalid pipelines for manual repair.
+
+Both forms enforce module ownership for sealed types. A transparent alias has no constructor. Error constructors already require a direct call with a record literal.
+
+**Next migration.** Retire identity constructor stages. Keep builtin stages for separate checks.
 
 ### OW4. Contracts and imports
 

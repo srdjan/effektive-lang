@@ -593,6 +593,44 @@ Deno.test("cli requires direct service calls and preserves their evaluation orde
   assertReceipt(receipt);
 });
 
+Deno.test("cli constructor migration preserves refinement proofs and wire tags", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "identity-constructor-migration" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.mts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        stored: { _tag: "m#Stored", id: "p1" },
+        piped: { _tag: "m#Pin", id: "p1" },
+        called: { _tag: "m#Pin", id: "p1" },
+        bound: { _tag: "m#Pin", id: "p1" },
+        pipedWire: { _tag: "m#Pin", id: "p1" },
+        calledWire: { _tag: "m#Pin", id: "p1" },
+        boundWire: { _tag: "m#Pin", id: "p1" },
+        pipedProof: [2, 1],
+        calledProof: [2, 1],
+        boundProof: [2, 1],
+        contextual: [],
+      }]);
+
+      await project.edit(
+        "legacy.eff",
+        'import { Queue } from "./m.eff"\n' +
+          "const empty = (): Queue => [] |> Queue\n",
+      );
+      const untyped = await project.cli(["check", "."]);
+      assertEquals(untyped.exit, 1, untyped.stdout + untyped.stderr);
+      assertEquals(
+        untyped.stdout,
+        "legacy.eff:2:28: error type-mismatch/012: an empty list needs an expected array or tuple type\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check --fix and build --tsc support reserved Scope in with and Effect requirement clauses under writtenContracts", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "written-contracts-scope" },
