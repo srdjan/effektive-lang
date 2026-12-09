@@ -208,7 +208,7 @@ export function intSchemaDeclaration(scope: ModuleState): Doc {
     ");",
   ];
 }
-/** `const $hostCheck = ...`: the synchronous check of a wrapped host provider. */
+/** `const $hostCheck = ...`: the synchronous check of a service call result. */
 export function hostCheckDeclaration(scope: ModuleState): Doc {
   const name = scope.hostCheck();
   const schema = scope.effect("Schema");

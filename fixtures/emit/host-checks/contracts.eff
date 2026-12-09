@@ -1,5 +1,5 @@
-// Services whose method results contain data types. A provider that provides
-// them is wrapped, and a data result is checked when the host returns it.
+// Services whose method results contain data types. Each call of a method
+// checks a data result when the layer returns it.
 export type Text = string
 export type Count = int
 export type Row = { id: Text }

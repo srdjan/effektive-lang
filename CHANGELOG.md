@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Each service method call whose result contains a tagged record checks that result, for every implementation of the service. The check moves from the host provider wrapper to the call. A provider import is always a plain alias. The `TypeError` text for an unsound host value stays the same.
+
 - Ordinary `match` expressions with `true` and `false` arms give `pattern/005`. Use `if` for this decision. An invalid Boolean condition raises the same `TypeError` as the retired form.
 
 - The source operator `??` gives `syntax/020`. Use an exhaustive `match` for an `Option` or a nullable union.

@@ -138,19 +138,13 @@ const $hostCheck = <T>(
   };
 };
 
-const RowsLive$get = $hostCheck(Row, "Rows.get");
-const RowsLive$host: Layer.Layer<Rows> = Layer.effect(Rows)(
-  Effect.gen(function* () {
-    const $s = yield* Rows;
-    return {
-      get: () => Effect.map($s.get(), RowsLive$get),
-    };
-  }),
-).pipe(Layer.provide(RowsLive));
+const RowsLive$host: Layer.Layer<Rows> = RowsLive;
+
+const Rows$get = $hostCheck(Row, "Rows.get");
 
 export const load = (): Effect.Effect<Row> =>
   Effect.provide(
-    Effect.suspend(() => Rows.use(($s) => $s.get())),
+    Effect.suspend(() => Effect.map(Rows.use(($s) => $s.get()), Rows$get)),
     RowsLive$host,
   );
 //# sourceMappingURL=main.ts.map

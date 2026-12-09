@@ -250,9 +250,11 @@ An import of another module becomes a relative `.ts` specifier. An import of an
 `module/002` diagnostic from the checker. When a caller gives `emitModule` a
 context with no host entry for that file, the emission gives an `internal`
 error value. The emitter checks provider imports against the registry:
-`const UsersLive$host: Layer.Layer<Users> = UsersLive`. When a provided service
-method returns a tagged record value, the constant wraps the host Layer with run-time
-checks. The wrapped constant keeps the same declared type.
+`const UsersLive$host: Layer.Layer<Users> = UsersLive`. The constant is always
+a plain alias. When a service method returns a tagged record value, each call
+of the method maps its result through a check constant, such as
+`Effect.map(Users.use(($s) => $s.find(id)), Users$find)`. This holds for every
+implementation of the service.
 
 The emitter also emits a companion module for each `.effi` file, such as
 `host.effi.ts`. It holds the types, types with identity, errors, and services of the

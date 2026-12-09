@@ -82,17 +82,21 @@ Each row gives the state of one area, with one link to its rule.
 | Test strength | `deno task coverage` enforces floors of 97% lines, 95% branches, and 99% functions over production modules from both suites. The ownership manifest lists the exceptions, and every other production module needs a complete LCOV record. The historical sample at seed 20261031 covered 1,364 sites: 1,338 kills, 25 registered survivors, and one timeout. That sample does not establish current mutation acceptance. The 2026-11-05 codebase reset plan (in git history) records its directed runs and dispositions. The two `hasSchemaMetadata` (`src/core/emit/types.ts`) survivors found on 2026-11-09 are now covered by `tests/emit_test.ts`. | [testing.md](testing.md) |
 | Emitted layout | `tests/emit_slow_test.ts` checks that `deno fmt` keeps the emitted forms, refined types, checked entries, and sensitive-field helpers unchanged, as design record D12 requires. A long type argument of `Option.some<...>(...)` (PH23) and a binding name longer than the line (PH24) now lay out like `deno fmt`. A binding value breaks before `.some<` when only `Option` fits beside the `=` (F67), like `deno fmt`. A tuple type argument that fits with its `=` stays on one line (F68), like `deno fmt`. A result type that is a function type with parameters or a long record (N2 of the 2026-11-10 completeness review) is now a fixed point of `deno fmt` in 516 generated cases, with names of 5 to 90 characters. A scan on 2026-11-29 found that `deno fmt` changes 27 of 80 emitted fixture modules. Findings F34 to F68 in the 2026-11-28 property batches plan (in git history) record these shapes. F34, F35, F36, F37, F38, F39, F40, F41, F42, F43, F44, F45, F46, F47, F48, F49, F50, F51, F52, F54, F55, F56, F57, F58, F59, F60, F61, F62, F63, F64, F65, F66, F67, and F68 are fixed. `deno fmt` now keeps each of the 88 emitted fixture modules unchanged. | [architecture.md](architecture.md#decision-record) |
 
-The table gives the measured cost of host checks on emitted code, with an in-memory host. The
-machine was an Apple M4 Pro with Deno 2.9.8 and Effect 4.0.5. The cost in an
-application with real I/O is not measured.
+The table gives the measured cost of service call checks on emitted code, with an in-memory host. The
+machine was an Apple M5 Max with 18 logical cores, Deno 2.9.8, and Effect 4.1.2. Other processes loaded the
+machine during both runs: the load averages were 49.07, 56.61, and 43.63 before run 1, and 46.24, 55.75, and
+43.48 before run 2. Each cell gives run 1 and run 2. Each run is one `deno bench` pass. The cost in an
+application with real I/O is not measured. The last row comes from an earlier run on an Apple M4 Pro with Deno
+2.9.8 and Effect 4.0.5. A third run at a load average of 57 gave means three to four times higher, with single iterations up to 100 ms.
+The numbers need a rerun on a quiet machine.
 
-| Case                                   | Plain alias | Wrapped provider | Added cost                     |
-| -------------------------------------- | ----------- | ---------------- | ------------------------------ |
-| One `provide`, one data result         | 3.7 us      | 9.0 us           | 5.3 us                         |
-| One `provide`, 100 calls               | 12.0 us     | 31.6 us          | about 0.14 us for each call    |
-| One `provide`, one array of 100 values | 3.6 us      | 19.4 us          | 15.8 us                        |
-| One `provide`, a stream of 1000 values | 6.6 us      | 133.4 us         | about 0.13 us for each element |
-| The extra arm test of one `match`      | -           | -                | about 0.27 ns                  |
+| Case                              | Without check    | With check         | Added cost                              |
+| --------------------------------- | ---------------- | ------------------ | --------------------------------------- |
+| One call, one data result         | 1.7 us, 1.8 us   | 1.9 us, 1.9 us     | 0.2 us, 0.1 us                          |
+| 100 calls                         | 20.1 us, 20.6 us | 36.6 us, 38.4 us   | about 0.17 us and 0.18 us for each call |
+| One call, one array of 100 values | 1.7 us, 1.7 us   | 18.1 us, 15.9 us   | 16.4 us, 14.2 us                        |
+| One call, a stream of 1000 values | 20.2 us, 18.1 us | 180.6 us, 181.8 us | about 0.16 us for each element          |
+| The extra arm test of one `match` | -                | -                  | about 0.27 ns                           |
 
 ## Remaining and deferred gaps
 

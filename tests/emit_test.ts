@@ -910,61 +910,65 @@ Deno.test("an opaque type that a module names without importing it comes from th
   assertEquals(text.includes("host.effi.ts"), false);
 });
 
-Deno.test("a provider with data results is wrapped, with a check for each data method", () => {
+Deno.test("a service call with a data result checks it, with one check constant for each method", () => {
   const { text, start, end } = hostChecksMain();
-  // The helper and the check constants come once, before the assertion.
+  // The helper and the check constants come once, before the functions.
   assertEquals(text.split("const $hostCheck = ").length - 1, 1);
   for (
     const line of [
-      'const RowsLive$get = $hostCheck(Entry, "Rows.get");',
-      'const RowsLive$find = $hostCheck(Schema.Option(Row), "Rows.find");',
-      'const RowsLive$list = $hostCheck(Schema.Array(Entry), "Rows.list");',
-      'const RowsLive$watch = $hostCheck(Entry, "Rows.watch");',
+      'const Rows$get = $hostCheck(Entry, "Rows.get");',
+      'const Rows$find = $hostCheck(Schema.Option(Row), "Rows.find");',
+      'const Rows$list = $hostCheck(Schema.Array(Entry), "Rows.list");',
+      'const Rows$watch = $hostCheck(Entry, "Rows.watch");',
       "Schema.Struct({ count: Count, first: Row }),",
-      'const AuthLive$token = $hostCheck(Token, "Auth.token");',
+      'const Auth$token = $hostCheck(Token, "Auth.token");',
     ]
   ) assertStringIncludes(text, line);
   assertEquals(text.split("= $hostCheck(").length - 1, 6);
   assert(
     indexOfOrFail(text, "const $hostCheck = ") <
-      indexOfOrFail(text, "const RowsLive$get = "),
+      indexOfOrFail(text, "const Rows$get = "),
   );
-  // Each service is rebuilt with every method named. The result and stream checks are synchronous.
-  const wrapper = text.slice(start, end);
+  assert(
+    indexOfOrFail(text, "const Auth$token = ") <
+      indexOfOrFail(text, "export const get = "),
+  );
+  // The provider import is a plain alias. Each call maps its result through the check.
+  assertEquals(
+    text.slice(start, end),
+    "const RowsLive$host: Layer.Layer<Pings | Rows, Boom, Clock> = RowsLive;",
+  );
+  assertEquals(text.includes("Layer.mergeAll("), false);
+  assertEquals(text.includes("Layer.effect("), false);
   assertStringIncludes(
-    wrapper,
-    "const RowsLive$host: Layer.Layer<Pings | Rows, Boom, Clock> = Layer.mergeAll(",
+    text,
+    "Effect.map(Rows.use(($s) => $s.get(key, 1)), Rows$get)",
   );
-  assertStringIncludes(wrapper, "Layer.effect(Pings)(");
-  assertStringIncludes(wrapper, "Layer.effect(Rows)(");
-  assertStringIncludes(wrapper, "const $s = yield* Rows;");
-  assertStringIncludes(wrapper, "ping: () => $s.ping(),");
   assertStringIncludes(
-    wrapper,
-    "get: (a, b) => Effect.map($s.get(a, b), RowsLive$get),",
+    text,
+    "Effect.map(Rows.use(($s) => $s.list()), Rows$list)",
   );
-  assertStringIncludes(wrapper, "total: () => $s.total(),");
   assertStringIncludes(
-    wrapper,
-    "(stream) => Stream.map(stream, RowsLive$watch)",
+    text,
+    "Effect.map(Rows.use(($s) => $s.watch()), (stream) =>\n        Stream.map(stream, Rows$watch))",
   );
-  assertEquals(wrapper.includes("mapEffect"), false);
-  assertEquals(wrapper.includes("..."), false);
-  assert(wrapper.endsWith(").pipe(Layer.provide(RowsLive));"), wrapper);
+  // A method without a data result has no check.
+  assertStringIncludes(text, "Rows.use(($s) => $s.total())");
+  assertStringIncludes(text, "Pings.use(($s) => $s.ping())");
   // The helper names the method and the issue, and throws a TypeError.
   assertStringIncludes(text, "throw new TypeError(");
   assertStringIncludes(text, "host value of ${label} does not match its type");
 });
 
-Deno.test("a provider whose data type comes from its host interface is checked against the companion module", () => {
+Deno.test("a service call whose data type comes from its host interface is checked against the companion module", () => {
   const { text } = hostChecksMain();
   assertStringIncludes(
     text,
-    "const AuthLive$host: Layer.Layer<Auth> = Layer.effect(Auth)(",
+    "const AuthLive$host: Layer.Layer<Auth> = AuthLive;",
   );
   assertStringIncludes(
     text,
-    "token: () => Effect.map($s.token(), AuthLive$token),",
+    "Effect.map(Auth.use(($s) => $s.token()), Auth$token)",
   );
   assertStringIncludes(text, 'import { Auth, Token } from "./host.effi.ts";');
   assertStringIncludes(text, 'import { AuthLive, RowsLive } from "./host.ts";');
@@ -982,11 +986,11 @@ Deno.test("a provider without data results keeps the plain assertion and emits n
 Deno.test("the names of the host check helper and constants are fresh names", () => {
   const files = projectFiles("emit/host-checks");
   files["main.eff"] += '\nexport const $hostCheck = (): Text => "x"\n' +
-    'export const RowsLive$get = (): Text => "y"\n';
+    'export const Rows$get = (): Text => "y"\n';
   const text = emitFiles(files, ["main.eff"]).get("main")?.text ?? "";
   assertStringIncludes(text, "const $hostCheck$1 = <T>(");
-  assertStringIncludes(text, "const RowsLive$get$1 = $hostCheck$1(Entry,");
-  assertStringIncludes(text, "Effect.map($s.get(a, b), RowsLive$get$1)");
+  assertStringIncludes(text, "const Rows$get$1 = $hostCheck$1(Entry,");
+  assertStringIncludes(text, "Rows.use(($s) => $s.get(key, 1)), Rows$get$1)");
 });
 
 // ------------------------------------------------------------------ forms
@@ -3257,7 +3261,7 @@ Deno.test("a forged host schema field emits no field adapter", () => {
   });
   assertStringIncludes(
     text,
-    'const RowsLive$get = $hostCheck(Row, "Rows.get");',
+    'const Rows$get = $hostCheck(Row, "Rows.get");',
   );
   assertEquals(text.includes("function $fields"), false);
 });
@@ -3637,7 +3641,7 @@ export const alreadyEffect = (run: () ~> Int with Clock.tick): Handler => ({ run
   );
 });
 
-Deno.test("PRU4.2: host providers returning tagged data paired with Instant or Duration emit $hostCheck", () => {
+Deno.test("PRU4.2: service calls returning tagged data paired with Instant or Duration emit $hostCheck", () => {
   const output = emitValidatedProject(
     {
       "effektive.json": JSON.stringify({
@@ -3666,11 +3670,11 @@ export const getDur = (): { ev: Ev, d: Duration } ~>
   assertStringIncludes(output, "const $hostCheck = ");
   assertStringIncludes(
     output,
-    'const FeedLive$atInstant = $hostCheck(\n  Schema.Struct({ ev: Ev, at: $Int }),\n  "Feed.atInstant",\n);',
+    'const Feed$atInstant = $hostCheck(\n  Schema.Struct({ ev: Ev, at: $Int }),\n  "Feed.atInstant",\n);',
   );
   assertStringIncludes(
     output,
-    'const FeedLive$withDuration = $hostCheck(\n  Schema.Struct({ ev: Ev, d: $Int }),\n  "Feed.withDuration",\n);',
+    'const Feed$withDuration = $hostCheck(\n  Schema.Struct({ ev: Ev, d: $Int }),\n  "Feed.withDuration",\n);',
   );
 });
 

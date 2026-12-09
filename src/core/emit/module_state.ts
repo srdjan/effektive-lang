@@ -3,6 +3,7 @@ import { emptyMap, emptySet, indices, mapFrom } from "../runtime.ts";
 // that the module owns, the names that the emitter generates, the imports that
 // the module must print, and the host registry.
 import type {
+  CapabilityId,
   Declaration,
   DeclarationId,
   ErrorDecl,
@@ -33,7 +34,12 @@ import type { ProjectConfig } from "../project_config.ts";
 import { compareText, trueFlag } from "../util.ts";
 import { isValueId } from "../ids.ts";
 import { internal } from "./failure.ts";
-import { moduleOfId, nameOfId } from "./identity.ts";
+import {
+  methodOfCapability,
+  moduleOfId,
+  nameOfId,
+  serviceOfCapability,
+} from "./identity.ts";
 import type { EffectModule } from "./type_query.ts";
 import { binderNames } from "./walk.ts";
 const INT_TYPE: Type = { kind: "primitive", name: "int" };
@@ -106,6 +112,13 @@ type FieldAdapter = {
   readonly name: string;
   readonly type: Type;
 };
+/** A service method whose result each call checks against the declared type. */
+export type ServiceCheck = {
+  readonly capability: CapabilityId;
+  readonly name: string;
+  readonly type: Type;
+  readonly stream: boolean;
+};
 /** Names for the emitted module. Each member records the name on first use. */
 export interface EmitNames {
   effect(module: EffectModule): string;
@@ -126,6 +139,11 @@ export interface EmitNames {
   serviceParameter(): string;
   fieldHelper(key: FieldHelperKey): string;
   fieldAdapter(type: Type): string;
+  /** The constant that checks the result of one service method. */
+  serviceCheck(
+    capability: CapabilityId,
+    result: { readonly type: Type; readonly stream: boolean },
+  ): string;
 }
 interface Temporaries {
   fresh(base: string): string;
@@ -161,6 +179,7 @@ export type ModuleState =
     readonly hosts: ReadonlyMap<DeclarationId, HostBinding>;
     readonly fieldHelpers: ReadonlyMap<FieldHelperKey, string>;
     readonly fieldAdapters: () => Iterable<FieldAdapter>;
+    readonly serviceChecks: () => Iterable<ServiceCheck>;
     readonly ir: ModuleIR;
     readonly resetTemporaries: () => ModuleState;
     readonly usesHelper: (key: HelperKey) => boolean;
@@ -196,6 +215,7 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
   let moduleStateEffectAliases = emptyMap<EffectModule, string>();
   let moduleStateFieldHelpers = emptyMap<FieldHelperKey, string>();
   let moduleStateFieldAdaptersByKey = emptyMap<string, FieldAdapter>();
+  let moduleStateServiceChecks = emptyMap<CapabilityId, ServiceCheck>();
   let moduleStateHelperNames = emptyMap<HelperKey, string>();
   let moduleStateOutcomeHelper: OutcomeNames | undefined;
   let moduleStateServiceName: string | undefined;
@@ -273,6 +293,29 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     moduleStateFieldAdaptersByKey = moduleStateFieldAdaptersByKey.set(key, {
       name: name,
       type: type,
+    });
+    return name;
+  }
+  function moduleStateServiceCheckList(): Iterable<ServiceCheck> {
+    return moduleStateServiceChecks.values();
+  }
+  function moduleStateServiceCheck(
+    capability: CapabilityId,
+    result: { readonly type: Type; readonly stream: boolean },
+  ): string {
+    const existing = moduleStateServiceChecks.get(capability);
+    if (existing !== undefined) {
+      return existing.name;
+    }
+    const service = moduleStateNameOf(serviceOfCapability(capability));
+    const name = moduleStateFresh(
+      `${service}$${methodOfCapability(capability)}`,
+    );
+    moduleStateServiceChecks = moduleStateServiceChecks.set(capability, {
+      capability: capability,
+      name: name,
+      type: result.type,
+      stream: result.stream,
     });
     return name;
   }
@@ -680,6 +723,8 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     fieldHelpers: moduleStateFieldHelpers,
     fieldAdapters: moduleStateFieldAdapters,
     fieldAdapter: moduleStateFieldAdapter,
+    serviceCheck: moduleStateServiceCheck,
+    serviceChecks: moduleStateServiceCheckList,
     fieldHelper: moduleStateFieldHelper,
     ir: moduleStateIr,
     fresh: moduleStateFresh,

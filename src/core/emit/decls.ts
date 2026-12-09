@@ -14,9 +14,6 @@ import type {
   TypeDecl,
   ValueId,
 } from "../ir.ts";
-import { isClosedUnitId } from "../ir.ts";
-import { childTypes, isDeferredKind } from "../type_kinds.ts";
-import { trueFlag } from "../util.ts";
 import { isCycle, stronglyConnectedComponents } from "../graph.ts";
 import { containsNamed } from "../recursion_guard.ts";
 import { declarationReferencedIds } from "../referenced_ids.ts";
@@ -36,7 +33,6 @@ import {
   ifBroke,
   ifFits,
   indent,
-  join,
   line,
   marked,
   property,
@@ -53,12 +49,15 @@ import { ExprEmitter } from "./expr.ts";
 import { internal } from "./failure.ts";
 import type { ModuleState } from "./module_state.ts";
 import { tokenOfId } from "../ids.ts";
-import { nameOfId, servicesOf } from "./identity.ts";
+import {
+  methodOfCapability,
+  nameOfId,
+  serviceOfCapability,
+} from "./identity.ts";
 import {
   encodedTypeAlias,
   encodedTypeDoc,
   parameterDoc,
-  parameterName,
   resultAnnotationDoc,
   schemaChainDoc,
   schemaDoc,
@@ -292,6 +291,7 @@ export function constantTypeDoc(scope: ModuleState, d: ConstantDecl): Doc {
 export type DeclarationEmitter = {
   readonly declaration: (declaration: Declaration) => Doc;
   readonly hostAssertions: () => Doc[];
+  readonly serviceChecks: () => Doc[];
 };
 export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
   const declarationEmitterGroups = recursiveGroups(scope.ir);
@@ -750,179 +750,29 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       value,
     );
   }
-  function declarationEmitterCheckKind(
-    type: Type,
-    seen: Set<DeclarationId>,
-  ): "tagged" | "plain" | "none" {
-    if (isDeferredKind(type)) {
-      return "none";
-    }
-    function all(types: readonly Type[]): "tagged" | "plain" | "none" {
-      let kind: "tagged" | "plain" | "none" = "plain";
-      for (const t of types) {
-        const found = declarationEmitterCheckKind(t, seen);
-        if (found === "none") {
-          return "none";
-        }
-        if (found === "tagged") {
-          kind = "tagged";
-        }
-      }
-      return kind;
-    }
-    if (type.kind === "primitive" || type.kind === "literal") return "plain";
-    if (type.kind === "named") {
-      if (isClosedUnitId(type.id)) return "plain";
-      if (seen.has(type.id)) return "plain";
-      seen = seen.add(type.id);
-      const declaration = declarationEmitterScope.typeLevelDeclaration(type.id);
-      if (declaration === undefined || declaration.kind === "service") {
-        return "none";
-      }
-      if (declaration.kind === "error") return "plain";
-      if (trueFlag(declaration.opaque)) return "none";
-      if (taggedFields(declaration) !== undefined) return "tagged";
-      return declaration.definition.kind === "alias"
-        ? declarationEmitterCheckKind(declaration.definition.type, seen)
-        : "plain";
-    }
-    return all(childTypes(type));
-  }
-  function declarationEmitterWrappedProvider(
-    host: {
-      readonly local: string;
-    },
-    provider: Extract<Type, {
-      readonly kind: "provider";
-    }>,
-  ): {
-    readonly checks: Doc[];
-    readonly value: Doc;
-  } | undefined {
-    const services = servicesOf(provider.provides).map((id) => {
-      const declaration = declarationEmitterScope.typeLevelDeclaration(id);
-      if (declaration?.kind !== "service") {
-        return internal(`the provided service ${id} is not a service`);
-      }
-      return declaration;
-    });
-    const planned = services.map((service) =>
-      service.methods.map((method) => {
-        // A method checks its result, or the element of a result stream.
-        const resolved = declarationEmitterScope.resolve(method.type.result);
-        const stream = resolved.kind === "stream";
-        const type = resolved.kind === "stream"
-          ? resolved.element
-          : method.type.result;
-        const checked =
-          declarationEmitterCheckKind(type, emptySet()) === "tagged"
-            ? { type: type, stream: stream }
-            : undefined;
-        return { method: method, checked: checked };
-      })
-    );
-    if (!planned.some((methods) => methods.some((m) => m.checked))) {
-      return undefined;
-    }
-    const layer = declarationEmitterScope.effect("Layer");
-    const effect = declarationEmitterScope.effect("Effect");
-    const checks: Doc[] = [];
-    const rebuilt = services.map((service, i) => {
-      const serviceName = declarationEmitterScope.nameOf(service.id);
-      const self = declarationEmitterScope.serviceParameter();
-      const entries = planned[i].map((plannedMethod) => {
-        const method = plannedMethod.method;
-        const checked = plannedMethod.checked;
-        const names = method.type.parameters.map((_, k) => parameterName(k));
-        const call: Doc = [
-          `${self}.${method.name}`,
-          bracketed("(", ")", names, false),
-        ];
-        let body: Doc = call;
-        if (checked !== undefined) {
-          const check = declarationEmitterScope.fresh(
-            `${host.local}$${method.name}`,
-          );
-          const label = `${nameOfId(service.id)}.${method.name}`;
-          checks[checks.length] = [
-            assignment(`const ${check}`, [
-              declarationEmitterScope.hostCheck(),
-              bracketed("(", ")", [
-                schemaDoc(declarationEmitterScope, checked.type, undefined),
-                JSON.stringify(label),
-                // A missing optional field named as on `Object.prototype` needs a copy without a prototype.
-                ...(needsFieldAdapter(declarationEmitterScope, checked.type)
-                  ? [declarationEmitterScope.fieldAdapter(checked.type)]
-                  : []),
-              ], false),
-            ], undefined),
-            ";",
-          ];
-          if (checked.stream) {
-            const stream = declarationEmitterScope.effect("Stream");
-            body = [
-              `${effect}.map`,
-              bracketed("(", ")", [
-                call,
-                group(
-                  [
-                    "(stream) =>",
-                    indent([
-                      line,
-                      `${stream}.map`,
-                      bracketed("(", ")", ["stream", check], false),
-                    ]),
-                  ],
-                  undefined,
-                  undefined,
-                ),
-              ], false),
-            ];
-          } else {
-            body = [`${effect}.map`, bracketed("(", ")", [call, check], false)];
-          }
-        }
-        return [
-          `${method.name}: (${names.join(", ")}) =>`,
-          group(indent([line, body]), undefined, undefined),
-        ];
-      });
-      const object: Doc = entries.length === 0 ? "{}" : [
-        "{",
-        indent([hard, join([",", hard], entries), ","]),
-        hard,
-        "}",
+  /** One check constant for each service method that a call of this module checks. */
+  function declarationEmitterServiceChecks(): Doc[] {
+    const result: Doc[] = [];
+    for (const check of declarationEmitterScope.serviceChecks()) {
+      const label = `${nameOfId(serviceOfCapability(check.capability))}.${
+        methodOfCapability(check.capability)
+      }`;
+      result[result.length] = [
+        assignment(`const ${check.name}`, [
+          declarationEmitterScope.hostCheck(),
+          bracketed("(", ")", [
+            schemaDoc(declarationEmitterScope, check.type, undefined),
+            JSON.stringify(label),
+            // A missing optional field named as on `Object.prototype` needs a copy without a prototype.
+            ...(needsFieldAdapter(declarationEmitterScope, check.type)
+              ? [declarationEmitterScope.fieldAdapter(check.type)]
+              : []),
+          ], false),
+        ], undefined),
+        ";",
       ];
-      return [
-        `${layer}.effect(${serviceName})(`,
-        indent([
-          hard,
-          `${effect}.gen(function* () {`,
-          indent([
-            hard,
-            `const ${self} = yield* ${serviceName};`,
-            hard,
-            "return ",
-            object,
-            ";",
-          ]),
-          hard,
-          "}),",
-        ]),
-        hard,
-        ")",
-      ];
-    });
-    const merged: Doc = rebuilt.length === 1 ? rebuilt[0] : [
-      `${layer}.mergeAll(`,
-      indent([hard, join(hard, rebuilt.map((r) => [r, ","]))]),
-      hard,
-      ")",
-    ];
-    return {
-      checks: checks,
-      value: [merged, `.pipe(${layer}.provide(${host.local}))`],
-    };
+    }
+    return result;
   }
   function declarationEmitterHostAssertions(): Doc[] {
     const result: Doc[] = [];
@@ -939,12 +789,6 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       if (provider === undefined || provider.kind !== "provider") {
         return internal(`the host binding ${host.local} is not a provider`);
       }
-      const wrapped = declarationEmitterWrappedProvider(host, provider);
-      if (wrapped !== undefined) {
-        for (const check of wrapped.checks) {
-          result[result.length] = check;
-        }
-      }
       const data = {
         name: host.hostName,
         local: host.local,
@@ -955,7 +799,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         `const ${host.hostName}: `,
         typeDoc(declarationEmitterScope, provider, undefined),
         " = ",
-        wrapped === undefined ? host.local : wrapped.value,
+        host.local,
         ";",
       ]);
     }
@@ -964,6 +808,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
   return {
     declaration: declarationEmitterDeclaration,
     hostAssertions: declarationEmitterHostAssertions,
+    serviceChecks: declarationEmitterServiceChecks,
   };
 }
 /** True when `predicateDoc` already wraps the predicate in outer parentheses. */

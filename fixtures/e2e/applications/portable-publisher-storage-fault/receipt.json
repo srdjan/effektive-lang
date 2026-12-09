@@ -36,8 +36,8 @@
       "files": {
         "domain.ts": "sha256:82860d5bae49edade110a9355c241a70eb922fd49ac8216f1eb54ca366992e44",
         "domain.ts.map": "sha256:75e9a127b99c03e675dc920623a79412785e8b8ffaef60f3fc4b75fb1e8ea0a8",
-        "feature.ts": "sha256:ddd173617441b1b9cd115aae9e5adc2336322e1e0442e69134e51c040972b5fa",
-        "feature.ts.map": "sha256:1e62c059f3388b2027b96c72c0dc41438ffd8fed810b1de3c9301108a15d3d5a",
+        "feature.ts": "sha256:e58bb8890f4fb96cf9902b3f0920295e309884429a3167d26230413035271f0a",
+        "feature.ts.map": "sha256:d7e1ff8ef448492ea7c15ee113ff51e5af4870fdfda2b20c035f64350f198111",
         "grants.ts": "sha256:f8ec09be694936efb43982631bd26dae2d2958323d542df725f1d3845e9f1da4",
         "grants.ts.map": "sha256:e78e9d031306c744e42c4dcf7f576af039386c26edf7b729277790a77d4b6b57",
         "platform.ts": "sha256:7b281924c78d532e3352763d2fc2ec1d2a11d34ff522f74f28a09373d82cd1c6",

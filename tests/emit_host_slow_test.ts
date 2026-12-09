@@ -506,7 +506,7 @@ console.log(JSON.stringify(await Effect.runPromise(token())));
   });
 });
 
-Deno.test("a wrapped host provider passes correct values, keeps stream chunks, and leaves other methods alone", async () => {
+Deno.test("a checked service call passes correct values, keeps stream chunks, and leaves other methods alone", async () => {
   await withTemporary(async (dir) => {
     const built = buildHostChecks(dir);
     assertEquals([...built.paths].sort(), [
@@ -516,7 +516,20 @@ Deno.test("a wrapped host provider passes correct values, keeps stream chunks, a
     ]);
     await check(dir, ["main.ts", "contracts.ts", "host.ts"]);
     const main = built.emitted.get("main")?.text ?? "";
-    assert(main.includes("Layer.mergeAll("), main);
+    assert(!main.includes("Layer.mergeAll("), main);
+    assert(
+      main.includes('const Rows$get = $hostCheck(Entry, "Rows.get");'),
+      main,
+    );
+    assert(
+      main.includes("Effect.map(Rows.use(($s) => $s.list()), Rows$list)"),
+      main,
+    );
+    assert(
+      main.includes("Effect.map(Rows.use(($s) => $s.watch()), (stream) =>"),
+      main,
+    );
+    assert(main.includes("Rows.use(($s) => $s.total())"), main);
     const result = await runScript(
       dir,
       HOST_CHECKS_SCRIPT + `
@@ -614,6 +627,61 @@ console.log(JSON.stringify({
   });
 });
 
+Deno.test("a service call checks the result of any layer that Effect.provide supplies", async () => {
+  await withTemporary(async (dir) => {
+    Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
+    Deno.writeTextFileSync(
+      `${dir}/contracts.eff`,
+      [
+        "export type Text = string",
+        "export type Row = { id: Text }",
+        "export type Gap = { id: Text }",
+        "export type Entry = Row | Gap",
+        "export service Rows { get(key: Text): Entry }",
+        "",
+      ].join("\n"),
+    );
+    Deno.writeTextFileSync(
+      `${dir}/main.eff`,
+      [
+        'import { Text, Entry, Rows } from "./contracts.eff"',
+        "export const get = (key: Text): Entry with Rows ~> Rows.get(key)",
+        "",
+      ].join("\n"),
+    );
+    build(dir, ["main.eff"]);
+    await check(dir, ["main.ts", "contracts.ts"]);
+    const result = await runScript(
+      dir,
+      `
+import { Effect, Layer } from "effect";
+import * as C from "./contracts.ts";
+import * as M from "./main.ts";
+
+const wrongLayer = Layer.succeed(C.Rows)({
+  get: () => Effect.succeed({ _tag: "contracts#Nope", id: "x" } as never),
+});
+const rightLayer = Layer.succeed(C.Rows)({
+  get: (key) => Effect.succeed(C.Row.make({ id: key })),
+});
+const right = await Effect.runPromise(M.get("k").pipe(Effect.provide(rightLayer)));
+const wrong = await Effect.runPromise(
+  M.get("k").pipe(
+    Effect.provide(wrongLayer),
+    Effect.catchDefect((defect) => Effect.succeed((defect as Error).message)),
+  ),
+);
+console.log(JSON.stringify({ right, wrong }));
+`,
+    );
+    assertEquals(result, {
+      right: { _tag: "contracts#Row", id: "k" },
+      wrong:
+        'host value of Rows.get does not match its type: Expected { readonly "_tag": "contracts#Row", ... } | { readonly "_tag": "contracts#Gap", ... }',
+    });
+  });
+});
+
 Deno.test("the emitted host check modules are a fixed point of deno fmt", async () => {
   await withTemporary(async (dir) => {
     const built = buildHostChecks(dir);
@@ -626,7 +694,7 @@ Deno.test("the emitted host check modules are a fixed point of deno fmt", async 
   });
 });
 
-Deno.test("a host module with its own service class and a missing method gives one host-boundary diagnostic on the wrapped provider", async () => {
+Deno.test("a host module with its own service class and a missing method gives one host-boundary diagnostic on the provider import", async () => {
   await withTemporary(async (dir) => {
     const built = buildHostChecks(dir);
     Deno.writeTextFileSync(

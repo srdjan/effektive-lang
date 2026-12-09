@@ -8,6 +8,7 @@ import {
   needsFieldAdapter,
   prototypeField,
   sensitiveField,
+  serviceResultCheck,
   taggedFields,
 } from "./fields.ts";
 import type {
@@ -2708,7 +2709,41 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         PREC.yield,
         { huggable: true, bodyGroup: bodyGroup },
       );
-      return plainEmitted(member(service, "use", callArguments([arrow])));
+      const use = plainEmitted(member(service, "use", callArguments([arrow])));
+      const declaration = exprEmitterScope.typeLevelDeclaration(
+        serviceOfCapability(e.capability),
+      );
+      const declared = declaration?.kind === "service"
+        ? declaration.methods.find((m) => m.id === e.capability)
+        : undefined;
+      const checked = declared === undefined
+        ? undefined
+        : serviceResultCheck(exprEmitterScope, declared.type.result);
+      if (checked === undefined) {
+        return use;
+      }
+      const check = exprEmitterScope.serviceCheck(e.capability, checked);
+      const effect = exprEmitterScope.effect("Effect");
+      if (!checked.stream) {
+        return plainEmitted(
+          member(effect, "map", callArguments([use, plainEmitted(check)])),
+        );
+      }
+      const stream = exprEmitterScope.effect("Stream");
+      const mapStream = plainEmitted(
+        member(
+          stream,
+          "map",
+          callArguments([plainEmitted("stream"), plainEmitted(check)]),
+        ),
+      );
+      const streamGroup: GroupId = {};
+      const mapper = emitted(
+        exprEmitterArrow("(stream)", mapStream, streamGroup),
+        PREC.yield,
+        { huggable: true, bodyGroup: streamGroup },
+      );
+      return plainEmitted(member(effect, "map", callArguments([use, mapper])));
     }
     if (
       e.kind === "schema-make" || e.kind === "schema-decode" ||

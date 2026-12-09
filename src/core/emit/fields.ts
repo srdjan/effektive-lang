@@ -2,8 +2,10 @@ import { emptySet, setFrom } from "../runtime.ts";
 // Property semantics at the JavaScript boundary. Adapters follow declared data
 // shapes only: they do not traverse arbitrary host objects or deferred values.
 import { tokenOfId } from "../ids.ts";
-import type { Field, Type, TypeDecl } from "../ir.ts";
-import { isDeferredKind } from "../type_kinds.ts";
+import type { DeclarationId, Field, Type, TypeDecl } from "../ir.ts";
+import { isClosedUnitId } from "../ir.ts";
+import { childTypes, isDeferredKind } from "../type_kinds.ts";
+import { trueFlag } from "../util.ts";
 import {
   braces,
   bracketed,
@@ -36,6 +38,62 @@ export function taggedFields(d: TypeDecl): readonly Field[] | undefined {
       typeof d.definition.tagged === "boolean" && d.definition.tagged &&
       d.definition.base.kind === "record"
     ? d.definition.base.fields
+    : undefined;
+}
+type CheckKind = "tagged" | "plain" | "none";
+function checkKind(
+  scope: TypeLookup,
+  type: Type,
+  seen: Set<DeclarationId>,
+): CheckKind {
+  if (isDeferredKind(type)) {
+    return "none";
+  }
+  function all(types: readonly Type[]): CheckKind {
+    let kind: CheckKind = "plain";
+    for (const t of types) {
+      const found = checkKind(scope, t, seen);
+      if (found === "none") {
+        return "none";
+      }
+      if (found === "tagged") {
+        kind = "tagged";
+      }
+    }
+    return kind;
+  }
+  if (type.kind === "primitive" || type.kind === "literal") return "plain";
+  if (type.kind === "named") {
+    if (isClosedUnitId(type.id)) return "plain";
+    if (seen.has(type.id)) return "plain";
+    seen = seen.add(type.id);
+    const declaration = scope.typeLevelDeclaration(type.id);
+    if (declaration === undefined || declaration.kind === "service") {
+      return "none";
+    }
+    if (declaration.kind === "error") return "plain";
+    if (trueFlag(declaration.opaque)) return "none";
+    if (taggedFields(declaration) !== undefined) return "tagged";
+    return declaration.definition.kind === "alias"
+      ? checkKind(scope, declaration.definition.type, seen)
+      : "plain";
+  }
+  return all(childTypes(type));
+}
+/**
+ * The type that a service method result must match at each call: the result,
+ * or the element of a result stream. It is undefined when the result holds no
+ * tagged record or holds a position that the host owns.
+ */
+export function serviceResultCheck(
+  scope: TypeLookup,
+  result: Type,
+): { readonly type: Type; readonly stream: boolean } | undefined {
+  const resolved = scope.resolve(result);
+  const stream = resolved.kind === "stream";
+  const type = resolved.kind === "stream" ? resolved.element : result;
+  return checkKind(scope, type, emptySet<DeclarationId>()) === "tagged"
+    ? { type: type, stream: stream }
     : undefined;
 }
 /** The type that a type declaration stands for: the alias target or the nominal base. */

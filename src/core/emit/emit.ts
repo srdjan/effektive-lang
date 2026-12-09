@@ -101,7 +101,9 @@ function build(source: ModuleIR, context: EmitContext): EmittedModule {
   const typeDocs = printed(typeLevel);
   const functionDocs = printed(functions);
   const constantDocs = printed(constants);
-  // The host assertions come first: their check schemas register `$Int` and `$hostCheck`.
+  // The service checks come first: their schemas register `$Int` and `$hostCheck`.
+  // A call in a function or a constant has already named its check.
+  const serviceChecks = emitter.serviceChecks();
   const hostAssertions = emitter.hostAssertions();
   const helperDeclarations: readonly (readonly [
     HelperKey,
@@ -132,7 +134,12 @@ function build(source: ModuleIR, context: EmitContext): EmittedModule {
   // Every name and import is allocated by now: the import lists are final.
   const imports: Doc[] = scope.finish().map(importLine);
   const header: Doc = generatedHeader(scope.source);
-  const declarationDocs = [...typeDocs, ...functionDocs, ...constantDocs];
+  const declarationDocs = [
+    ...typeDocs,
+    ...serviceChecks,
+    ...functionDocs,
+    ...constantDocs,
+  ];
   // A companion module without a declaration would not be a module without this line.
   const moduleMarker: Doc[] =
     isInterfacePath(scope.source) && declarationDocs.length === 0 &&
