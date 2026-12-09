@@ -783,9 +783,9 @@ Deno.test("BP2-27.L4: set keys are sorted and unique, and a forged set gives the
     ["one forgery", 42],
     ["set decodeRequirements", 6],
     ["set encodeRequirements", 6],
-    ["set failures", 747],
+    ["set failures", 746],
     ["set provides", 2],
-    ["set requirements", 747],
+    ["set requirements", 746],
     ["two forgeries", 39],
   ]);
 });
@@ -918,8 +918,8 @@ Deno.test("BP2-27.L5: each expression node has an info entry except resolved cal
     ["accepted program", 20],
     ["body", 242],
     ["call head", 113],
-    ["expression node", 1093],
-    ["info entry on an expression", 980],
+    ["expression node", 1097],
+    ["info entry on an expression", 984],
     ["module lowered", 51],
     ["rejected program", 11],
   ]);

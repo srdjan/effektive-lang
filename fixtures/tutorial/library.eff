@@ -45,7 +45,7 @@ const takeCopy = (book: Book) ~> {
 }
 
 export const lend = (id: BookId): Book with Shelf.find | Shelf.save ~> {
-  const lent = findBook(id) |> takeCopy
+  const lent = takeCopy(findBook(id))
   Shelf.save(lent)
   lent
 }

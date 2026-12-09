@@ -5,7 +5,7 @@
       "collections.eff": "type Name = string\ntype Amount = int\n\ntype User = { name: string, active: boolean }\n\nexport const activeNames = (users: User[]): Name[] =>\n  users\n    |> filter((user) => user.active)\n    |> map((user) => user.name)\n\nexport const total = (amounts: Amount[]): Amount =>\n  amounts |> fold(0, (sum, amount) => sum + amount)\n",
       "log.eff": "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const log = (message: Message): void with Console ~>\n  Console.print(message)\n",
       "main.eff": "import { displayName } from \"./users.eff\"\nimport { Name, Users } from \"./users-service.eff\"\n\nexport const main = (): Name with Users.find ~> displayName(\"u1\")\n",
-      "pay.eff": "type Cents = int\ntype ChargeId = string\n\ntype OrderId = string\ntype Order = {\n  id: OrderId,\n  totalCents: int,\n  status: \"pending\" | \"paid\"\n}\n\nerror OrderNotFound = { id: OrderId }\nerror PaymentDeclined = { reason: string }\n\nservice Orders {\n  readonly find(id: OrderId): Option<Order>\n  idempotent save(order: Order): void\n}\n\nservice Payments {\n  idempotent charge(amount: Cents): ChargeId fails PaymentDeclined\n}\n\nconst findOrder = (id: OrderId) ~>\n  match Orders.find(id) {\n    Some(order) => order,\n    None => fail(OrderNotFound({ id: id }))\n  }\n\nconst chargeOrder = (order: Order) ~> {\n  retry(Payments.charge(order.totalCents), { times: 2 })\n  order\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) ~> {\n  Orders.save(order)\n  order\n}\n\nexport const pay = (id: OrderId): Order\n  with Orders | Payments ~>\n  id\n    |> findOrder\n    |> chargeOrder\n    |> markPaid\n    |> saveOrder\n",
+      "pay.eff": "type Cents = int\ntype ChargeId = string\n\ntype OrderId = string\ntype Order = {\n  id: OrderId,\n  totalCents: int,\n  status: \"pending\" | \"paid\"\n}\n\nerror OrderNotFound = { id: OrderId }\nerror PaymentDeclined = { reason: string }\n\nservice Orders {\n  readonly find(id: OrderId): Option<Order>\n  idempotent save(order: Order): void\n}\n\nservice Payments {\n  idempotent charge(amount: Cents): ChargeId fails PaymentDeclined\n}\n\nconst findOrder = (id: OrderId) ~>\n  match Orders.find(id) {\n    Some(order) => order,\n    None => fail(OrderNotFound({ id: id }))\n  }\n\nconst chargeOrder = (order: Order) ~> {\n  retry(Payments.charge(order.totalCents), { times: 2 })\n  order\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) ~> {\n  Orders.save(order)\n  order\n}\n\nexport const pay = (id: OrderId): Order\n  with Orders | Payments ~> {\n  const order = findOrder(id)\n  const charged = chargeOrder(order)\n  const paid = markPaid(charged)\n  saveOrder(paid)\n}\n",
       "users-service.eff": "export type UserId = string\nexport type Name = string\n\nexport type User = {\n  id: string,\n  name: string,\n  active: boolean\n}\n\nexport error UserMissing = { id: string }\nexport error StoreUnavailable = { message: string }\n\nexport service Users {\n  readonly find(id: UserId): Option<User> fails StoreUnavailable\n  idempotent save(user: User): void fails StoreUnavailable\n  readonly all(): User[] fails StoreUnavailable\n}\n",
       "users.eff": "import {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users\n} from \"./users-service.eff\"\n\nexport const getUser = (id: UserId): User with Users.find ~>\n  match Users.find(id) {\n    Some(user) => user,\n    None => fail(UserMissing({ id: id }))\n  }\n\nexport const rename = (id: UserId, name: Name): User with Users.find | Users.save ~> {\n  const user = getUser(id)\n  const renamed = { ...user, name: name }\n  Users.save(renamed)\n  renamed\n}\n\nexport const displayName = (id: UserId): Name with Users.find ~>\n  try {\n    getUser(id).name\n  } catch {\n    UserMissing(error) => \"Guest\"\n  }\n\nexport const activeNames = (): Name[] with Users.all ~>\n  Users.all()\n    |> filter((user) => user.active)\n    |> map((user) => user.name)\n\n"
     },
@@ -3314,11 +3314,11 @@
                       "execution": "pure",
                       "kind": "reference",
                       "span": {
-                        "end": 922,
+                        "end": 984,
                         "source": "pay.eff",
-                        "start": 868
+                        "start": 980
                       },
-                      "target": "local:pay#pay/$p4",
+                      "target": "local:pay#pay/paid",
                       "type": {
                         "id": "type:pay#Order",
                         "kind": "named"
@@ -3333,9 +3333,9 @@
                     "execution": "pure",
                     "kind": "reference",
                     "span": {
-                      "end": 939,
+                      "end": 979,
                       "source": "pay.eff",
-                      "start": 930
+                      "start": 970
                     },
                     "target": "value:pay#saveOrder",
                     "type": {
@@ -3368,9 +3368,9 @@
                   "execution": "effect",
                   "kind": "call",
                   "span": {
-                    "end": 939,
+                    "end": 985,
                     "source": "pay.eff",
-                    "start": 930
+                    "start": 970
                   },
                   "type": {
                     "id": "type:pay#Order",
@@ -3378,61 +3378,25 @@
                   }
                 },
                 "span": {
-                  "end": 939,
+                  "end": 987,
                   "source": "pay.eff",
-                  "start": 868
+                  "start": 866
                 },
                 "steps": [
                   {
                     "binding": {
-                      "id": "local:pay#pay/$p1",
-                      "name": "$p1",
+                      "id": "local:pay#pay/order",
+                      "name": "order",
                       "span": {
-                        "end": 870,
+                        "end": 881,
                         "source": "pay.eff",
-                        "start": 868
-                      },
-                      "type": {
-                        "id": "type:pay#OrderId",
-                        "kind": "named"
-                      }
-                    },
-                    "generated": true,
-                    "kind": "bind",
-                    "value": {
-                      "effects": {
-                        "failures": [],
-                        "requirements": []
-                      },
-                      "execution": "pure",
-                      "kind": "reference",
-                      "span": {
-                        "end": 870,
-                        "source": "pay.eff",
-                        "start": 868
-                      },
-                      "target": "local:pay#pay/id",
-                      "type": {
-                        "id": "type:pay#OrderId",
-                        "kind": "named"
-                      }
-                    }
-                  },
-                  {
-                    "binding": {
-                      "id": "local:pay#pay/$p2",
-                      "name": "$p2",
-                      "span": {
-                        "end": 887,
-                        "source": "pay.eff",
-                        "start": 868
+                        "start": 876
                       },
                       "type": {
                         "id": "type:pay#Order",
                         "kind": "named"
                       }
                     },
-                    "generated": true,
                     "kind": "bind",
                     "value": {
                       "arguments": [
@@ -3444,11 +3408,11 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 870,
+                            "end": 896,
                             "source": "pay.eff",
-                            "start": 868
+                            "start": 894
                           },
-                          "target": "local:pay#pay/$p1",
+                          "target": "local:pay#pay/id",
                           "type": {
                             "id": "type:pay#OrderId",
                             "kind": "named"
@@ -3463,9 +3427,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 887,
+                          "end": 893,
                           "source": "pay.eff",
-                          "start": 878
+                          "start": 884
                         },
                         "target": "value:pay#findOrder",
                         "type": {
@@ -3502,9 +3466,9 @@
                       "execution": "effect",
                       "kind": "call",
                       "span": {
-                        "end": 887,
+                        "end": 897,
                         "source": "pay.eff",
-                        "start": 878
+                        "start": 884
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3514,19 +3478,18 @@
                   },
                   {
                     "binding": {
-                      "id": "local:pay#pay/$p3",
-                      "name": "$p3",
+                      "id": "local:pay#pay/charged",
+                      "name": "charged",
                       "span": {
-                        "end": 906,
+                        "end": 913,
                         "source": "pay.eff",
-                        "start": 868
+                        "start": 906
                       },
                       "type": {
                         "id": "type:pay#Order",
                         "kind": "named"
                       }
                     },
-                    "generated": true,
                     "kind": "bind",
                     "value": {
                       "arguments": [
@@ -3538,11 +3501,11 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 887,
+                            "end": 933,
                             "source": "pay.eff",
-                            "start": 868
+                            "start": 928
                           },
-                          "target": "local:pay#pay/$p2",
+                          "target": "local:pay#pay/order",
                           "type": {
                             "id": "type:pay#Order",
                             "kind": "named"
@@ -3557,9 +3520,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 906,
+                          "end": 927,
                           "source": "pay.eff",
-                          "start": 895
+                          "start": 916
                         },
                         "target": "value:pay#chargeOrder",
                         "type": {
@@ -3596,9 +3559,9 @@
                       "execution": "effect",
                       "kind": "call",
                       "span": {
-                        "end": 906,
+                        "end": 934,
                         "source": "pay.eff",
-                        "start": 895
+                        "start": 916
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3608,19 +3571,18 @@
                   },
                   {
                     "binding": {
-                      "id": "local:pay#pay/$p4",
-                      "name": "$p4",
+                      "id": "local:pay#pay/paid",
+                      "name": "paid",
                       "span": {
-                        "end": 922,
+                        "end": 947,
                         "source": "pay.eff",
-                        "start": 868
+                        "start": 943
                       },
                       "type": {
                         "id": "type:pay#Order",
                         "kind": "named"
                       }
                     },
-                    "generated": true,
                     "kind": "bind",
                     "value": {
                       "arguments": [
@@ -3632,11 +3594,11 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 906,
+                            "end": 966,
                             "source": "pay.eff",
-                            "start": 868
+                            "start": 959
                           },
-                          "target": "local:pay#pay/$p3",
+                          "target": "local:pay#pay/charged",
                           "type": {
                             "id": "type:pay#Order",
                             "kind": "named"
@@ -3651,9 +3613,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 922,
+                          "end": 958,
                           "source": "pay.eff",
-                          "start": 914
+                          "start": 950
                         },
                         "target": "value:pay#markPaid",
                         "type": {
@@ -3682,9 +3644,9 @@
                       "execution": "pure",
                       "kind": "call",
                       "span": {
-                        "end": 922,
+                        "end": 967,
                         "source": "pay.eff",
-                        "start": 914
+                        "start": 950
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3717,7 +3679,7 @@
                 }
               ],
               "span": {
-                "end": 939,
+                "end": 987,
                 "source": "pay.eff",
                 "start": 798
               },
@@ -3767,7 +3729,7 @@
         "emitted": {
           "module": "pay",
           "path": "pay.ts",
-          "text": "// Generated from pay.eff by the Effektive compiler. Do not edit.\n\nimport { Context, Effect, Option, Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nexport const Cents = $Int;\nexport type Cents = typeof Cents.Type;\n\nexport const ChargeId = Schema.String;\nexport type ChargeId = typeof ChargeId.Type;\n\nexport const OrderId = Schema.String;\nexport type OrderId = typeof OrderId.Type;\n\nexport const Order = Schema.Struct({\n  id: OrderId,\n  totalCents: $Int,\n  status: Schema.Literals([\"pending\", \"paid\"]),\n});\nexport type Order = typeof Order.Type;\n\nexport class OrderNotFound extends Schema.TaggedError<OrderNotFound>()(\n  \"pay#OrderNotFound\",\n  { id: OrderId },\n) {}\n\nexport class PaymentDeclined extends Schema.TaggedError<PaymentDeclined>()(\n  \"pay#PaymentDeclined\",\n  { reason: Schema.String },\n) {}\n\nexport class Orders extends Context.Service<Orders, {\n  readonly find: (a: OrderId) => Effect.Effect<Option.Option<Order>>;\n  readonly save: (a: Order) => Effect.Effect<void>;\n}>()(\"pay#Orders\") {}\n\nexport class Payments extends Context.Service<Payments, {\n  readonly charge: (a: Cents) => Effect.Effect<ChargeId, PaymentDeclined>;\n}>()(\"pay#Payments\") {}\n\nconst findOrder = (id: OrderId) =>\n  Effect.gen(function* () {\n    return yield* Option.match(yield* Orders.use(($s) => $s.find(id)), {\n      onNone: () => Effect.fail(new OrderNotFound({ id })),\n      onSome: (order) => Effect.succeed(order),\n    });\n  });\n\nconst chargeOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Effect.retry(\n      Effect.suspend(() => Payments.use(($s) => $s.charge(order.totalCents))),\n      { times: 2 },\n    );\n    return order;\n  });\n\nconst markPaid = (order: Order) => ({ ...order, status: \"paid\" as const });\n\nconst saveOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Orders.use(($s) => $s.save(order));\n    return order;\n  });\n\nexport const pay = (id: OrderId): Effect.Effect<\n  Order,\n  OrderNotFound | PaymentDeclined,\n  Orders | Payments\n> =>\n  Effect.gen(function* () {\n    const $p1: OrderId = id;\n    const $p2: Order = yield* findOrder($p1);\n    const $p3: Order = yield* chargeOrder($p2);\n    const $p4: Order = markPaid($p3);\n    return yield* saveOrder($p4);\n  });\n//# sourceMappingURL=pay.ts.map\n",
+          "text": "// Generated from pay.eff by the Effektive compiler. Do not edit.\n\nimport { Context, Effect, Option, Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nexport const Cents = $Int;\nexport type Cents = typeof Cents.Type;\n\nexport const ChargeId = Schema.String;\nexport type ChargeId = typeof ChargeId.Type;\n\nexport const OrderId = Schema.String;\nexport type OrderId = typeof OrderId.Type;\n\nexport const Order = Schema.Struct({\n  id: OrderId,\n  totalCents: $Int,\n  status: Schema.Literals([\"pending\", \"paid\"]),\n});\nexport type Order = typeof Order.Type;\n\nexport class OrderNotFound extends Schema.TaggedError<OrderNotFound>()(\n  \"pay#OrderNotFound\",\n  { id: OrderId },\n) {}\n\nexport class PaymentDeclined extends Schema.TaggedError<PaymentDeclined>()(\n  \"pay#PaymentDeclined\",\n  { reason: Schema.String },\n) {}\n\nexport class Orders extends Context.Service<Orders, {\n  readonly find: (a: OrderId) => Effect.Effect<Option.Option<Order>>;\n  readonly save: (a: Order) => Effect.Effect<void>;\n}>()(\"pay#Orders\") {}\n\nexport class Payments extends Context.Service<Payments, {\n  readonly charge: (a: Cents) => Effect.Effect<ChargeId, PaymentDeclined>;\n}>()(\"pay#Payments\") {}\n\nconst findOrder = (id: OrderId) =>\n  Effect.gen(function* () {\n    return yield* Option.match(yield* Orders.use(($s) => $s.find(id)), {\n      onNone: () => Effect.fail(new OrderNotFound({ id })),\n      onSome: (order) => Effect.succeed(order),\n    });\n  });\n\nconst chargeOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Effect.retry(\n      Effect.suspend(() => Payments.use(($s) => $s.charge(order.totalCents))),\n      { times: 2 },\n    );\n    return order;\n  });\n\nconst markPaid = (order: Order) => ({ ...order, status: \"paid\" as const });\n\nconst saveOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Orders.use(($s) => $s.save(order));\n    return order;\n  });\n\nexport const pay = (id: OrderId): Effect.Effect<\n  Order,\n  OrderNotFound | PaymentDeclined,\n  Orders | Payments\n> =>\n  Effect.gen(function* () {\n    const order: Order = yield* findOrder(id);\n    const charged: Order = yield* chargeOrder(order);\n    const paid: Order = markPaid(charged);\n    return yield* saveOrder(paid);\n  });\n//# sourceMappingURL=pay.ts.map\n",
           "spans": [
             {
               "start": 263,
@@ -4076,143 +4038,134 @@
               }
             },
             {
+              "start": 2146,
+              "end": 2155,
+              "span": {
+                "source": "pay.eff",
+                "start": 884,
+                "end": 893
+              }
+            },
+            {
+              "start": 2156,
+              "end": 2158,
+              "span": {
+                "source": "pay.eff",
+                "start": 894,
+                "end": 896
+              }
+            },
+            {
               "start": 2139,
-              "end": 2141,
+              "end": 2159,
               "span": {
                 "source": "pay.eff",
-                "start": 868,
-                "end": 870
+                "start": 884,
+                "end": 897
               }
             },
             {
-              "start": 2173,
-              "end": 2182,
+              "start": 2195,
+              "end": 2206,
               "span": {
                 "source": "pay.eff",
-                "start": 878,
-                "end": 887
+                "start": 916,
+                "end": 927
               }
             },
             {
-              "start": 2183,
-              "end": 2186,
+              "start": 2207,
+              "end": 2212,
               "span": {
                 "source": "pay.eff",
-                "start": 868,
-                "end": 870
+                "start": 928,
+                "end": 933
               }
             },
             {
-              "start": 2166,
-              "end": 2187,
+              "start": 2188,
+              "end": 2213,
               "span": {
                 "source": "pay.eff",
-                "start": 878,
-                "end": 887
+                "start": 916,
+                "end": 934
               }
             },
             {
-              "start": 2219,
-              "end": 2230,
+              "start": 2239,
+              "end": 2247,
               "span": {
                 "source": "pay.eff",
-                "start": 895,
-                "end": 906
+                "start": 950,
+                "end": 958
               }
             },
             {
-              "start": 2231,
-              "end": 2234,
+              "start": 2248,
+              "end": 2255,
               "span": {
                 "source": "pay.eff",
-                "start": 868,
-                "end": 887
+                "start": 959,
+                "end": 966
               }
             },
             {
-              "start": 2212,
-              "end": 2235,
+              "start": 2239,
+              "end": 2256,
               "span": {
                 "source": "pay.eff",
-                "start": 895,
-                "end": 906
+                "start": 950,
+                "end": 967
               }
             },
             {
-              "start": 2260,
-              "end": 2268,
+              "start": 2276,
+              "end": 2285,
               "span": {
                 "source": "pay.eff",
-                "start": 914,
-                "end": 922
-              }
-            },
-            {
-              "start": 2269,
-              "end": 2272,
-              "span": {
-                "source": "pay.eff",
-                "start": 868,
-                "end": 906
-              }
-            },
-            {
-              "start": 2260,
-              "end": 2273,
-              "span": {
-                "source": "pay.eff",
-                "start": 914,
-                "end": 922
-              }
-            },
-            {
-              "start": 2293,
-              "end": 2302,
-              "span": {
-                "source": "pay.eff",
-                "start": 930,
-                "end": 939
-              }
-            },
-            {
-              "start": 2303,
-              "end": 2306,
-              "span": {
-                "source": "pay.eff",
-                "start": 868,
-                "end": 922
+                "start": 970,
+                "end": 979
               }
             },
             {
               "start": 2286,
-              "end": 2307,
+              "end": 2290,
               "span": {
                 "source": "pay.eff",
-                "start": 930,
-                "end": 939
+                "start": 980,
+                "end": 984
+              }
+            },
+            {
+              "start": 2269,
+              "end": 2291,
+              "span": {
+                "source": "pay.eff",
+                "start": 970,
+                "end": 985
               }
             },
             {
               "start": 2088,
-              "end": 2313,
+              "end": 2297,
               "span": {
                 "source": "pay.eff",
-                "start": 868,
-                "end": 939
+                "start": 866,
+                "end": 987
               }
             },
             {
               "start": 1968,
-              "end": 2314,
+              "end": 2298,
               "span": {
                 "source": "pay.eff",
                 "start": 798,
-                "end": 939
+                "end": 987
               }
             }
           ]
         },
-        "map": "{\n  \"version\": 3,\n  \"file\": \"pay.ts\",\n  \"sources\": [\n    \"pay.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,4C;;AAEA;AAAA,0C;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA,sC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA,qB;;AAKA;AAAA;AAAA,uB;;AAIA;AAAA,EACE;AAAA,+BAAM,kCAAY,EAAZ,EAAN;AAAA,oBAEU,YAAK,yBAAL,CAFV;AAAA,yBACiB,qBADjB;AAAA;AAAA,IADF,C;;AAMA;AAAA,EAAsC;AAAA,IACpC;AAAA,qBAAM,qCAAgB,gBAAhB,EAAN;AAAA;AAAA,KADoC;AAAA,WAEpC,KAFoC;AAAA,IAAtC,C;;AAKA,oCACE,KAAK,KAAL,UAAoB,eAApB,EADF,E;;AAGA;AAAA,EAAoC;AAAA,IAClC,kCAAY,KAAZ,EADkC;AAAA,WAElC,KAFkC;AAAA,IAApC,C;;AAKA;AAAA;AAAA;AAAA;AAAA;AAAA,EAEE;AAAA;AAAA,uBACK,iBADL,GACK,CADL;AAAA,uBAEK,mBAFL,GAEK,CAFL;AAAA,uBAGK,SAHL,GAGK,CAHL;AAAA,WAIK,iBAJL,GAIK,CAJL;AAAA,IAFF,C;;\"\n}\n",
+        "map": "{\n  \"version\": 3,\n  \"file\": \"pay.ts\",\n  \"sources\": [\n    \"pay.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,4C;;AAEA;AAAA,0C;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA,sC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA,qB;;AAKA;AAAA;AAAA,uB;;AAIA;AAAA,EACE;AAAA,+BAAM,kCAAY,EAAZ,EAAN;AAAA,oBAEU,YAAK,yBAAL,CAFV;AAAA,yBACiB,qBADjB;AAAA;AAAA,IADF,C;;AAMA;AAAA,EAAsC;AAAA,IACpC;AAAA,qBAAM,qCAAgB,gBAAhB,EAAN;AAAA;AAAA,KADoC;AAAA,WAEpC,KAFoC;AAAA,IAAtC,C;;AAKA,oCACE,KAAK,KAAL,UAAoB,eAApB,EADF,E;;AAGA;AAAA,EAAoC;AAAA,IAClC,kCAAY,KAAZ,EADkC;AAAA,WAElC,KAFkC;AAAA,IAApC,C;;AAKA;AAAA;AAAA;AAAA;AAAA;AAAA,EAC4B;AAAA,yBACZ,iBAAU,EAAV,CADY;AAAA,2BAEV,mBAAY,KAAZ,CAFU;AAAA,wBAGb,SAAS,OAAT,CAHa;AAAA,WAI1B,iBAAU,IAAV,CAJ0B;AAAA,IAD5B,C;;\"\n}\n",
         "hash": "2bd4c683bf8ff4ae"
       },
       {

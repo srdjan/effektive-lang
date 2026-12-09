@@ -799,19 +799,28 @@ import { type Order, OrderId, Orders, pay, Payments } from "./pay.ts";
 const orders = new Map<string, Order>([
   ["o1", { id: OrderId.make("o1"), totalCents: 250, status: "pending" }],
 ]);
+const events: string[] = [];
 const OrdersMemory = Layer.succeed(Orders)({
-  find: (id) => Effect.succeed(Option.fromNullishOr(orders.get(id))),
-  save: (order) => Effect.sync(() => { orders.set(order.id, order); }),
+  find: (id) => Effect.sync(() => {
+    events.push("find:" + id);
+    return Option.fromNullishOr(orders.get(id));
+  }),
+  save: (order) => Effect.sync(() => {
+    events.push("save:" + order.id);
+    orders.set(order.id, order);
+  }),
 });
 const charges: number[] = [];
 const PaymentsMemory = Layer.succeed(Payments)({
-  charge: (amount) => Effect.sync(() => { charges.push(amount); return "ok"; }),
+  charge: (amount) => Effect.sync(() => {
+    events.push("charge:" + amount);
+    charges.push(amount);
+    return "ok";
+  }),
 });
-const paid = Effect.runSync(
-  pay(OrderId.make("o1")).pipe(
-    Effect.provide(Layer.mergeAll(OrdersMemory, PaymentsMemory)),
-  ),
-);
+const withPayments = Effect.provide(Layer.mergeAll(OrdersMemory, PaymentsMemory));
+const paid = Effect.runSync(pay(OrderId.make("o1")).pipe(withPayments));
+const missing = Effect.runSync(Effect.flip(pay(OrderId.make("missing")).pipe(withPayments)));
 console.log(JSON.stringify({
   main: Effect.runSync(main().pipe(Effect.provide(UsersLive))),
   guest: Effect.runSync(displayName("nobody").pipe(Effect.provide(UsersLive))),
@@ -825,6 +834,8 @@ console.log(JSON.stringify({
   paidTotal: paid.totalCents,
   stored: orders.get("o1")?.status,
   charges,
+  missing: missing._tag,
+  events,
 }));
 `,
     );
@@ -838,6 +849,8 @@ console.log(JSON.stringify({
       paidTotal: 250,
       stored: "paid",
       charges: [250],
+      missing: "pay#OrderNotFound",
+      events: ["find:o1", "charge:250", "save:o1", "find:missing"],
     });
   });
 });

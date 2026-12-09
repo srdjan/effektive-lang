@@ -191,12 +191,12 @@ Deno.test("parse and each syntax query never throw, and hasProblem follows the s
   }
   assertEquals(problems.slice(0, 5), []);
   assertEquals(counts, {
-    clean: 206,
-    broken: 178,
+    clean: 209,
+    broken: 175,
     diagnosticOnly: 44,
-    missing: 114,
-    error: 61,
-    nodes: 67612,
+    missing: 112,
+    error: 62,
+    nodes: 68036,
   });
 });
 

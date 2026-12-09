@@ -255,7 +255,7 @@ Deno.test("BP2-24.L1: semantic tokens are sorted, disjoint, and cut at each line
     mixed: 15,
     broken: 33,
     spanning: 17,
-    pieces: 2442,
+    pieces: 2450,
   });
 });
 
@@ -433,13 +433,13 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
   }
   assertEquals(counts, {
     steps: 64,
-    offsets: 598,
-    listed: 383,
+    offsets: 601,
+    listed: 391,
     comment: 55,
     string: 56,
     closedEnd: 45,
     closedEndListed: 45,
-    fieldValues: 121,
+    fieldValues: 124,
   });
 });
 

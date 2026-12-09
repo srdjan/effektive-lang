@@ -266,7 +266,7 @@ Deno.test("lex tiles each transformed program with its trivia and tokens", () =>
   assertEquals(problems.slice(0, 5), []);
   assertEquals(counts, { clean: 758, withDiagnostics: 10 });
   assertEquals(changed, {
-    editTokens: 89,
+    editTokens: 92,
     insertNewline: 128,
     insertTrivia: 128,
     permuteDeclarations: 105,
@@ -310,7 +310,7 @@ Deno.test("the printed tree of each transformed or cut program equals the input"
       else counts.clean++;
     }
   }
-  assertEquals(counts, { broken: 305, clean: 591 });
+  assertEquals(counts, { broken: 303, clean: 593 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -326,7 +326,7 @@ Deno.test("each node span equals the span of its content children, and an empty 
       }
     }
   }
-  assertEquals(stats, { empty: 81, newlineOutside: 792, withContent: 74994 });
+  assertEquals(stats, { empty: 64, newlineOutside: 787, withContent: 75433 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -360,7 +360,7 @@ Deno.test("two parses of one program give the same tree and diagnostics, with a 
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { broken: 90, clean: 294 });
+  assertEquals(counts, { broken: 89, clean: 295 });
 });
 
 /** The lexer outcome for the generated literals of one seed. */

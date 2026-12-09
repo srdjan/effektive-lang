@@ -183,13 +183,13 @@ Deno.test("the pipeline stages filter, map, and fold resolve to the prelude", ()
   );
 });
 
-Deno.test("pipeline stages in pay.eff resolve to module functions", () => {
+Deno.test("the calls in pay.eff resolve to module functions", () => {
   assertEquals(
-    targetsOf(examples, "pay", SyntaxKind.QualifiedName, "findOrder"),
+    targetsOf(examples, "pay", SyntaxKind.NameExpr, "findOrder"),
     ["value:pay#findOrder"],
   );
   assertEquals(
-    targetsOf(examples, "pay", SyntaxKind.QualifiedName, "saveOrder"),
+    targetsOf(examples, "pay", SyntaxKind.NameExpr, "saveOrder"),
     ["value:pay#saveOrder"],
   );
 });

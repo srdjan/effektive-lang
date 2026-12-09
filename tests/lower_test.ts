@@ -294,28 +294,27 @@ Deno.test("a pipeline binding skips a $p name that the source uses", () => {
   assertEquals(first.binding.name, "$p2");
 });
 
-Deno.test("the pay pipeline numbers its bindings and keeps stage sets", () => {
+Deno.test("the pay calls keep their names and effect sets", () => {
   const source = exampleText("pay");
   const body = functionBody(lowered(examples(), "pay"), "pay");
   assert(body.kind === "block");
   assertEquals(
     body.steps.map((s) => s.kind === "bind" ? s.binding.name : "?"),
-    ["$p1", "$p2", "$p3", "$p4"],
+    ["order", "charged", "paid"],
   );
   const calls = [...body.steps.map((s) => s.value), body.result];
   assertEquals(
     calls.map((c) => textOf(source, c.span)),
     [
-      "id",
-      "findOrder",
-      "chargeOrder",
-      "markPaid",
-      "saveOrder",
+      "findOrder(id)",
+      "chargeOrder(order)",
+      "markPaid(charged)",
+      "saveOrder(paid)",
     ],
   );
-  // `markPaid` is pure although its input came from effectful stages.
-  assertEquals(calls[3].execution, "pure");
-  assertEquals(calls[1].effects, {
+  // `markPaid` is pure although its input came from effectful calls.
+  assertEquals(calls[2].execution, "pure");
+  assertEquals(calls[0].effects, {
     failures: ["error:pay#OrderNotFound"],
     requirements: ["cap:pay#Orders.find"],
   });

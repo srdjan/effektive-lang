@@ -74,10 +74,9 @@ export const pay = (id: OrderId): Effect.Effect<
   Orders | Payments
 > =>
   Effect.gen(function* () {
-    const $p1: OrderId = id;
-    const $p2: Order = yield* findOrder($p1);
-    const $p3: Order = yield* chargeOrder($p2);
-    const $p4: Order = markPaid($p3);
-    return yield* saveOrder($p4);
+    const order: Order = yield* findOrder(id);
+    const charged: Order = yield* chargeOrder(order);
+    const paid: Order = markPaid(charged);
+    return yield* saveOrder(paid);
   });
 //# sourceMappingURL=pay.ts.map
