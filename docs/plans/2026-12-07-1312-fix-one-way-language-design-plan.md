@@ -137,7 +137,7 @@ Pipeline lowering marks its temporary as `generated: true` in the serialized int
 
 **Files.** `src/core/resolve.ts`, `src/core/service_bounds.ts`, `src/core/requirement_provenance.ts`, `src/core/check_project.ts`, `src/core/type_lower.ts`, `src/core/infer_inputs.ts`, `src/core/editor_actions.ts`, `src/cli/main.ts`, and the CLI and LSP scenario files.
 
-**Superseded in part.** On 2026-12-08 the owner approved the [services and host boundary plan](2026-12-08-1624-refactor-services-and-host-boundary-plan.md). Its unit SH3 removes service headers, and each export states its services in `with`. Do not implement the header rules in this paragraph. The contract spellings below stay in OW4.
+**Superseded in part.** On 2026-12-08 the owner approved the services and host boundary plan (prefix SH, completed, in git history). Its unit SH3 removed service headers, and each export states its services in `with`. Do not implement the header rules in this paragraph. The contract spellings below stay in OW4.
 
 Apply the module service bound even when it has no headers. The bound includes local services and imported service headers. Preserve exempt input-only and transferred requirements, reserved capabilities, and service requirements that a provider discharges. Migrate each real consumer with the checker-derived requirement set. Split mixed imports and retain ordinary type bindings. Update the diagnostic text for a module without headers. A safe fix adds the known service header and retains the ordinary bindings that the module needs.
 

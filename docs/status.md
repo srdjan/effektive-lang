@@ -233,6 +233,7 @@ complete Effect API parity nor external integration coverage.
 | Transaction cancellation        | Body interruption awaits rollback and release. Interruption after COMMIT starts can preserve a committed row. The simulated COMMIT error proves no retry, not actual ambiguous-commit behavior. A COMMIT that takes effect and then fails gives a permanent `StoreFailure` with the order stored. The user kept this behavior on 2026-12-02, and the scenario `service-workflow-commit-fails-after-effect` asserts it. |
 | Stream failure and buffering    | Native transduction can emit a partial batch before upstream failure. The pinned backpressure trace establishes no global memory bound.                                                         |
 | Delivery guarantees             | The applications promise neither exactly-once delivery nor rollback of earlier successful batches.                                                                                              |
+| Lazy adapters                   | `Effect.cached` keeps a failed first connection for the life of the layer. Each test builds a new layer, so no test covers a long-lived server layer. Concurrent first calls and interruption during the first connection have no direct test.|
 | External services               | Seven [loopback HTTP and file-backed SQLite checks](integration.md) cover the service workflow. Remote services, RPC, AI and telemetry acceptance remain outside that coverage.                 |
 
 The [service workflow](../fixtures/applications/service-workflow/README.md) and
