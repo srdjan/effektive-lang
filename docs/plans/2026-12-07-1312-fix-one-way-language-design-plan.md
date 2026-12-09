@@ -203,7 +203,11 @@ For `scoped` and `forkScoped`, bind the Effect value at the pipeline position. T
 
 The compiler now reports `type-mismatch/015` at valid `fail`, `all`, `run`, `scoped`, and `forkScoped` stages. The CLI receipt checks each diagnostic. The editor receipt checks that `all` is offered in a direct call. The runtime checks exercise `all` with explicit Effect values and verify the scope of forked jobs. [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
 
-**Next migration.** Review the parser, editor, and lowering paths for `|>`. Keep the diagnostics that guide callers to direct calls. Remove stale editor entries and check which lowering code is unreachable from valid source.
+**Pipeline recovery.** The parser keeps the old stage tree for migration diagnostics. An unfinished stage asks for a direct call. Editors suppress stage completions and the inferred result hover for a retired pipeline. They still offer completion inside arguments. The public grammar lists direct calls. [Editor receipt](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.json)
+
+If a retired pipe expression reaches lowering, lowering returns an internal error. The checker keeps the stages' effect sets for contract diagnostics. The validator still accepts generated bindings in existing version 13 IR. The comparison found identical IR, TypeScript, source maps, and interface hashes for 87 accepted modules in a census of 59 fixture projects.
+
+**Next migration.** Review the remaining contract spellings in OW4 (contracts and imports). Check each proposed change against the completed services and host boundary plan.
 
 ### OW4. Contracts and imports
 

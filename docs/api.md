@@ -163,10 +163,11 @@ or lowered `concat` / `traverse` instances has one more `Import` with the module
 
 Each distinct closed instance of a builtin gets the identity
 `value:<module>#$builtin/<name>/<hash>`. The hash is the first 12 hex digits of
-the SHA-256 of the canonical JSON of the closed function type. A pipeline lowers
-to a block with the generated bindings `$p1`, `$p2`, and so on. A generated
-binding and each reference to it carry the span of the left expression. Each
-call carries the span of its stage.
+the SHA-256 of the canonical JSON of the closed function type.
+
+The parser recognizes retired pipelines for migration diagnostics. A module
+with pipeline diagnostics gets the `diagnostics` lowering error. The validator
+accepts the `generated: true` marker on bindings in existing version 13 IR.
 
 `serializeModule(ir)` returns the canonical JSON text: sorted object keys,
 two-space indentation, and a trailing newline. It returns an error value when an

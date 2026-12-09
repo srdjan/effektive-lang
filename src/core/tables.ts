@@ -196,9 +196,8 @@ export type BodyTable = {
   /** The type of each parameter, block binding, and pattern binding. */
   readonly locals: ReadonlyMap<LocalId, TypeRef>;
   /**
-   * The sets of a pipeline stage without its left value. A stage has an entry
-   * only when its left value is not quiet. The stage's own `info` includes the
-   * left value, but the lowering evaluates the left value in its own binding.
+   * The stage's own effect set for contract diagnostics. A stage has an entry
+   * when the left value contributes effects to the combined `info` entry.
    */
   readonly stageSets: ReadonlyMap<NodeId, EffectSet>;
 };

@@ -180,21 +180,22 @@ Deno.test("a record spread after a field lowers to an internal error when the di
   });
 });
 
-Deno.test("a pipeline into an error constructor lowers to an internal error when the diagnostics are forged away", () => {
-  // The checker rejects the program (type-mismatch/010). Removing the
-  // diagnostics reaches the lowering of the error construction.
-  const text = "error Stop = { code: int }\n" +
-    "const mk = (): Stop => ({ code: 1 }) |> Stop()\n";
+Deno.test("lowering rejects a retired pipeline even when its diagnostics are removed", () => {
+  const text = "type Int = int\n" +
+    "const keep = (n: Int): Int => n\n" +
+    "const legacy = (): Int => 1 |> keep\n";
   const checked = check({ "main.eff": text });
-  assertEquals(checked.diagnostics.map((d) => d.code), ["type-mismatch/010"]);
-  assert(!lowerModule(checked, "main").ok);
+  assertEquals(checked.diagnostics.map((d) => d.code), ["type-mismatch/015"]);
+  assertEquals(lowerModule(checked, "main"), {
+    ok: false,
+    error: { tag: "diagnostics", module: "main", count: 1 },
+  });
   const forged = lowerModule(withoutDiagnostics(checked), "main");
   assert(!forged.ok);
   assertEquals(forged.error, {
     tag: "internal",
     module: "main",
-    message:
-      "an error is constructed from a record literal; this argument is not one",
+    message: "a retired pipeline reached lowering",
   });
 });
 

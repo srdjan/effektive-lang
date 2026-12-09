@@ -1,8 +1,7 @@
 // Lowering of a checked module to typed IR.
 //
 // The lowering reads the syntax tree and the side tables that body checking
-// built. It never infers a type or an effect set itself. A pipeline stage whose
-// left value moved into a fresh binding takes its set from `stageSets`.
+// built. It never infers a type or an effect set itself.
 //
 // The IR exists only for a module whose diagnostics are empty. Expected
 // failures are error values. A violated internal invariant throws inside the
@@ -22,9 +21,7 @@ import {
   nameTextOf,
   operatorOf,
   paramNodes,
-  pipeParts,
   recordFieldParts,
-  stageParts,
   unaryOperatorOf,
 } from "./syntax_queries.ts";
 import { solvedSignatureType } from "./signatures.ts";
@@ -63,7 +60,6 @@ import {
   type Result,
   rethrow,
 } from "./source.ts";
-import { TokenKind } from "./lex.ts";
 import { type ModuleInfo, planImports } from "./project.ts";
 import type { ModuleResolution, Target } from "./resolve.ts";
 import { sha256Hex } from "./sha256.ts";
@@ -76,12 +72,7 @@ import {
   SyntaxKind,
   type SyntaxTree,
 } from "./syntax.ts";
-import {
-  combine,
-  type EffectSet,
-  isQuiet,
-  PURE_EFFECTS,
-} from "./effect_set.ts";
+import { combine, type EffectSet, PURE_EFFECTS } from "./effect_set.ts";
 import type { BodyTable, NodeFact, NodeInfo } from "./tables.ts";
 import type { TypeRef, TypeTable } from "./types.ts";
 import { functionTypeToIr, typeToIr } from "./type_ir.ts";
@@ -89,12 +80,11 @@ import {
   bodyLocalId,
   builtinInstanceId,
   type BuiltinInstanceName,
-  localId,
   type ModuleName,
   shortName,
 } from "./ids.ts";
 import { PRELUDE_MODULE } from "./paths.ts";
-import { emptyMap, emptySet, indices, reverseIndices } from "./runtime.ts";
+import { emptyMap, indices } from "./runtime.ts";
 export type LowerError =
   /** The module name is not part of the checked project. */
   | {
@@ -159,8 +149,6 @@ type ModuleContext = {
   readonly targets: ReadonlyMap<NodeId, Target>;
   /** Specialized builtins in the order of first use. */
   readonly builtins: BuiltinInstances;
-  /** The identifier texts of the module, which a generated `$p<n>` name skips. */
-  readonly identifiers: ReadonlySet<string>;
 };
 const EMPTY_EFFECTS: Effects = { failures: [], requirements: [] };
 function setOf(expr: Expr): EffectSet {
@@ -330,33 +318,17 @@ function positionalBody<K extends PositionalKind>(
 ): BodyOf<K> {
   return POSITIONAL_BUILDERS[kind](arg, fact);
 }
-/**
- * Lowers the expressions of one top-level declaration. The counter of generated
- * pipeline bindings belongs to the declaration and starts at 1.
- */
+/** Lowers the expressions of one top-level declaration. */
 type BodyLowerer = {
   readonly expr: (node: NodeId) => Expr;
-};
-
-type PipelineLink = {
-  readonly pipe: NodeId;
-  readonly stage: NodeId;
-};
-
-type PipelineParts = {
-  readonly base: NodeId;
-  readonly links: readonly PipelineLink[];
 };
 
 function BodyLowerer(
   ctx: ModuleContext,
   body: BodyTable,
-  owner: string,
 ): BodyLowerer {
-  const bodyLowererOwner = owner;
   const bodyLowererBody = body;
   const bodyLowererCtx = ctx;
-  let bodyLowererPipelines = 0;
   let bodyLowererResourceBindings = emptyMap<LocalId, LocalId>();
   function bodyLowererKids(node: NodeId): NodeId[] {
     return kidsOf(bodyLowererCtx.tree, node);
@@ -471,22 +443,6 @@ function BodyLowerer(
       bodyLowererSpan(nameNode),
     );
   }
-  function bodyLowererNextPipelineBinding(): {
-    readonly id: LocalId;
-    readonly name: string;
-  } {
-    for (const _index of indices(bodyLowererCtx.identifiers.size + 1)) {
-      bodyLowererPipelines = bodyLowererPipelines + 1;
-      if (!bodyLowererCtx.identifiers.has(`$p${bodyLowererPipelines}`)) {
-        const name = `$p${bodyLowererPipelines}`;
-        return {
-          id: localId(bodyLowererCtx.module, bodyLowererOwner, name),
-          name: name,
-        };
-      }
-    }
-    return internal("cannot allocate a pipeline binding");
-  }
   function bodyLowererExpr(node: NodeId): Expr {
     const tree = bodyLowererCtx.tree;
     const kind = kindOf(tree, node);
@@ -555,7 +511,7 @@ function BodyLowerer(
       return bodyLowererUnary(node);
     }
     if (kind === SyntaxKind.PipeExpr) {
-      return bodyLowererPipeline(node);
+      return internal("a retired pipeline reached lowering");
     }
     if (kind === SyntaxKind.RecordExpr) {
       return bodyLowererRecord(node);
@@ -711,12 +667,6 @@ function BodyLowerer(
       ),
     };
   }
-  function bodyLowererCall(node: NodeId): Expr {
-    const kids = bodyLowererKids(node);
-    const callee = bodyLowererRequired(kids[0], "the callee", node);
-    const args = argNodes(bodyLowererCtx.tree, node);
-    return bodyLowererInvoke(node, callee, args, undefined);
-  }
   function bodyLowererEffectDataSet(
     expr: Expr,
     node: NodeId,
@@ -756,16 +706,6 @@ function BodyLowerer(
       return expr;
     }
     return deferExpr(expr, targetResult ?? expr.type);
-  }
-  function bodyLowererInvokeAnnotation(node: NodeId): Annotation {
-    const stageSet = bodyLowererBody.stageSets.get(node);
-    return stageSet === undefined
-      ? bodyLowererAnnotation(node)
-      : bodyLowererAnnotationWith(
-        bodyLowererInfo(node).type,
-        stageSet,
-        bodyLowererSpan(node),
-      );
   }
   function bodyLowererAllContainer(
     containerArgNode: NodeId,
@@ -845,7 +785,7 @@ function BodyLowerer(
     calleeNode: NodeId,
     argNodes: readonly NodeId[],
   ): Expr {
-    const annotation = bodyLowererInvokeAnnotation(node);
+    const annotation = bodyLowererAnnotation(node);
     const id = bodyLowererSpecialize(fact.name, fact.ir);
     const firstArg = bodyLowererAllContainer(argNodes[0], fact.ir);
     const restArgs = argNodes.slice(1).map((a) => bodyLowererExpr(a));
@@ -866,12 +806,8 @@ function BodyLowerer(
   function bodyLowererInvokeRace(
     node: NodeId,
     argNodes: readonly NodeId[],
-    pre: Expr | undefined,
   ): Expr {
-    if (pre !== undefined) {
-      return internal("race does not accept a pipeline input");
-    }
-    const annotation = bodyLowererInvokeAnnotation(node);
+    const annotation = bodyLowererAnnotation(node);
     const leftNode = bodyLowererRequired(argNodes[0], "argument 1", node);
     const rightNode = bodyLowererRequired(argNodes[1], "argument 2", node);
     const left = bodyLowererEnsureEffect(
@@ -913,12 +849,8 @@ function BodyLowerer(
   function bodyLowererInvokeRaceAll(
     node: NodeId,
     argNodes: readonly NodeId[],
-    pre: Expr | undefined,
   ): Expr {
-    if (pre !== undefined) {
-      return internal("race does not accept a pipeline input");
-    }
-    const annotation = bodyLowererInvokeAnnotation(node);
+    const annotation = bodyLowererAnnotation(node);
     const listArg = bodyLowererRequired(argNodes[0], "argument 1", node);
     const kids = bodyLowererKids(listArg);
     const isPlainList =
@@ -989,47 +921,44 @@ function BodyLowerer(
     };
     return { ...annotation, kind: "run", value: innerRaceAll };
   }
-  function bodyLowererInvoke(
-    node: NodeId,
-    calleeNode: NodeId,
-    argNodes: readonly NodeId[],
-    pre: Expr | undefined,
-  ): Expr {
+  function bodyLowererCall(node: NodeId): Expr {
+    const calleeNode = bodyLowererRequired(
+      bodyLowererKids(node)[0],
+      "the callee",
+      node,
+    );
+    const argumentNodes = argNodes(bodyLowererCtx.tree, node);
     const fact = bodyLowererRequired(
       bodyLowererFact(node),
       "the call fact",
       node,
     );
     if (fact.kind === "layer") {
-      return bodyLowererInvokeLayer(fact, node, argNodes, pre);
+      return bodyLowererInvokeLayer(fact, node, argumentNodes);
     }
     if (fact.kind === "merge-layers") {
-      return bodyLowererInvokeMergeLayers(node, argNodes, pre);
+      return bodyLowererInvokeMergeLayers(node, argumentNodes);
     }
     if (fact.kind === "race") {
-      return bodyLowererInvokeRace(node, argNodes, pre);
+      return bodyLowererInvokeRace(node, argumentNodes);
     }
     if (fact.kind === "race-all") {
-      return bodyLowererInvokeRaceAll(node, argNodes, pre);
+      return bodyLowererInvokeRaceAll(node, argumentNodes);
     }
     if (
       fact.kind === "builtin" &&
       fact.name === "all" &&
-      pre === undefined &&
-      argNodes.length >= 1
+      argumentNodes.length >= 1
     ) {
-      return bodyLowererInvokeAll(fact, node, calleeNode, argNodes);
+      return bodyLowererInvokeAll(fact, node, calleeNode, argumentNodes);
     }
     const callee: Expr | undefined = fact.kind === "call"
-      ? bodyLowererCalleeExpr(calleeNode)
+      ? bodyLowererExpr(calleeNode)
       : undefined;
-    const args: Expr[] = pre === undefined ? [] : [pre];
-    if (fact.kind !== "error-construction") {
-      for (const argNode of argNodes) {
-        args[args.length] = bodyLowererExpr(argNode);
-      }
-    }
-    const annotation = bodyLowererInvokeAnnotation(node);
+    const args = fact.kind === "error-construction"
+      ? []
+      : argumentNodes.map(bodyLowererExpr);
+    const annotation = bodyLowererAnnotation(node);
     function arg(i: number): Expr {
       return bodyLowererRequired(args[i], `argument ${i + 1}`, node);
     }
@@ -1068,8 +997,7 @@ function BodyLowerer(
     if (fact.kind === "error-construction") {
       return bodyLowererInvokeErrorConstruction(
         fact,
-        argNodes,
-        pre,
+        argumentNodes,
         annotation,
       );
     }
@@ -1102,9 +1030,11 @@ function BodyLowerer(
       };
     }
     if (fact.kind === "scoped" || fact.kind === "fork-scoped") {
-      const target = pre === undefined
-        ? bodyLowererEnsureEffect(arg(0), argNodes[0], undefined)
-        : arg(0);
+      const target = bodyLowererEnsureEffect(
+        arg(0),
+        argumentNodes[0],
+        undefined,
+      );
       if (fact.kind === "scoped") {
         return {
           ...annotation,
@@ -1176,9 +1106,8 @@ function BodyLowerer(
   function bodyLowererInvokeMergeLayers(
     node: NodeId,
     argNodes: readonly NodeId[],
-    pre: Expr | undefined,
   ): Expr {
-    if (pre !== undefined || argNodes.length < 2) {
+    if (argNodes.length < 2) {
       return internal("mergeLayers needs at least two direct Layer arguments");
     }
     const layers = argNodes.map(bodyLowererExpr);
@@ -1259,11 +1188,7 @@ function BodyLowerer(
     fact: FactOf<"layer">,
     node: NodeId,
     argNodes: readonly NodeId[],
-    pre: Expr | undefined,
   ): Expr {
-    if (pre !== undefined) {
-      return internal("layer does not accept a pipeline input");
-    }
     const acquireNode = bodyLowererRequired(
       argNodes[1],
       "the layer acquisition",
@@ -1283,12 +1208,11 @@ function BodyLowerer(
   function bodyLowererInvokeErrorConstruction(
     fact: FactOf<"error-construction">,
     argNodes: readonly NodeId[],
-    pre: Expr | undefined,
     annotation: Annotation,
   ): Expr {
     const record = argNodes[0];
     if (
-      pre !== undefined || argNodes.length !== 1 || record === undefined ||
+      argNodes.length !== 1 || record === undefined ||
       kindOf(bodyLowererCtx.tree, record) !== SyntaxKind.RecordExpr
     ) {
       return internal(
@@ -1390,16 +1314,6 @@ function BodyLowerer(
       message: arg(0),
       level: bodyLowererRequired(fact.level, "the log level", node),
       fields: fields ?? null,
-    };
-  }
-  function bodyLowererCalleeExpr(calleeNode: NodeId): Expr {
-    if (kindOf(bodyLowererCtx.tree, calleeNode) !== SyntaxKind.QualifiedName) {
-      return bodyLowererExpr(calleeNode);
-    }
-    return {
-      ...bodyLowererAnnotation(calleeNode),
-      kind: "reference",
-      target: bodyLowererValueTarget(calleeNode),
     };
   }
   function bodyLowererConcat(node: NodeId, type: FunctionType): Expr {
@@ -1508,107 +1422,6 @@ function BodyLowerer(
       left: minus ? literal : operand,
       right: minus ? operand : literal,
     };
-  }
-  function bodyLowererPipeline(node: NodeId): Expr {
-    const parts = bodyLowererPipelineParts(node);
-    const chain = parts.links;
-    const base = parts.base;
-    // One binding for the base value and one for each stage but the last.
-    const bindings = chain.map(() => bodyLowererNextPipelineBinding());
-    const steps: Step[] = [];
-    let left: NodeId = base;
-    let value = bodyLowererExpr(base);
-    let result: Expr | undefined;
-    let bindingIndex = 0;
-    for (const i of reverseIndices(chain.length)) {
-      const link = chain[i];
-      const leftInfo = bodyLowererInfo(left);
-      const leftSpan = bodyLowererSpan(left);
-      const proofs = bodyLowererBody.proofs.get(left);
-      if (proofs !== undefined) {
-        value = { ...value, proofs: proofs };
-      }
-      const adoption = value.proofs?.find((proof) =>
-        bodyLowererCtx.types.identityBaseOf(proof.target) !== undefined
-      );
-      const type: Type = adoption === undefined
-        ? bodyLowererIr(leftInfo.type)
-        : { kind: "named", id: adoption.target };
-      const bindingStep: Step = {
-        kind: "bind",
-        generated: true,
-        binding: {
-          id: bindings[bindingIndex].id,
-          name: bindings[bindingIndex].name,
-          type: type,
-          span: leftSpan,
-        },
-        value: value,
-      };
-      steps[steps.length] = bindingStep;
-      const reference: Expr = {
-        kind: "reference",
-        target: bindings[bindingIndex].id,
-        type: type,
-        execution: "pure",
-        effects: EMPTY_EFFECTS,
-        span: leftSpan,
-      };
-      const call = bodyLowererStage(link.stage, reference, leftInfo);
-      if (i === 0) {
-        result = call;
-      } else {
-        value = call;
-        left = link.pipe;
-      }
-      bindingIndex = bindingIndex + 1;
-    }
-    const last = bodyLowererRequired(result, "the pipeline result", node);
-    const outer = bodyLowererInfo(node);
-    const set = combine([...steps.map((s) => setOf(s.value)), setOf(last)]);
-    const proofs = bodyLowererBody.proofs.get(node);
-    const block: Expr = {
-      ...bodyLowererAnnotationWith(outer.type, set, bodyLowererSpan(node)),
-      kind: "block",
-      steps: steps,
-      result: last,
-    };
-    return proofs === undefined ? block : { ...block, proofs: proofs };
-  }
-
-  function bodyLowererPipelineParts(node: NodeId): PipelineParts {
-    let base = node;
-    const links: PipelineLink[] = [];
-    for (const _index of indices(bodyLowererCtx.tree.count)) {
-      if (kindOf(bodyLowererCtx.tree, base) !== SyntaxKind.PipeExpr) {
-        return { base: base, links: links };
-      }
-      const parts = pipeParts(bodyLowererCtx.tree, base);
-      links[links.length] = {
-        pipe: base,
-        stage: bodyLowererRequired(parts.stage, "the pipeline stage", base),
-      };
-      base = bodyLowererRequired(parts.left, "the pipeline value", base);
-    }
-    return internal("a pipeline is deeper than its syntax tree");
-  }
-  function bodyLowererStage(
-    stage: NodeId,
-    pre: Expr,
-    leftInfo: NodeInfo,
-  ): Expr {
-    const parts = stageParts(bodyLowererCtx.tree, stage);
-    const callee = parts.callee;
-    const stageArgs = parts.args;
-    const qualified = bodyLowererRequired(callee, "the stage name", stage);
-    if (!isQuiet(leftInfo)) {
-      if (bodyLowererBody.stageSets.get(stage) === undefined) {
-        return internal(
-          `the stage effect set is missing at ${bodyLowererDescribe(stage)}`,
-        );
-      }
-    }
-    return bodyLowererInvoke(stage, qualified, stageArgs, pre);
   }
   function bodyLowererSchemaArguments(
     fact: FactOf<"schema">,
@@ -2164,7 +1977,7 @@ function lowerFunction(
   fn: FunctionBody,
 ): Declaration {
   const signature = fn.signature;
-  const lowerer = BodyLowerer(ctx, fn.table, signature.name);
+  const lowerer = BodyLowerer(ctx, fn.table);
   if (fn.bodyNode === undefined) {
     return internal(`the function ${signature.name} has no body`);
   }
@@ -2224,7 +2037,7 @@ function lowerConstant(
   if (constant.initNode === undefined) {
     return internal(`the constant ${signature.name} has no initializer`);
   }
-  const lowerer = BodyLowerer(ctx, constant.table, signature.name);
+  const lowerer = BodyLowerer(ctx, constant.table);
   return {
     kind: "constant",
     id: signature.id,
@@ -2262,22 +2075,12 @@ export function lowerModule(
   if (!imports.ok) {
     return imports;
   }
-  const lexed = checkedModule.tree.lexed;
-  let identifiers = emptySet<string>();
-  for (const t of indices(lexed.count)) {
-    if (lexed.kinds[t] === TokenKind.Ident) {
-      identifiers = identifiers.add(
-        lexed.text.slice(lexed.starts[t], lexed.ends[t]),
-      );
-    }
-  }
   const ctx: ModuleContext = {
     module: module,
     tree: checkedModule.tree,
     types: checked.table,
     targets: resolution.targets,
     builtins: BuiltinInstances(),
-    identifiers: identifiers,
   };
   const lowered = caught(() => lowerDeclarations(checked, checkedModule, ctx));
   if (!lowered.ok) {

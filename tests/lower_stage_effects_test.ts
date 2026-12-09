@@ -91,7 +91,7 @@ const probe = () ~> {
   });
 });
 
-Deno.test("schema builtins reject a pipeline stage, so the lowering arm for them is dead", () => {
+Deno.test("schema builtins report their direct-call diagnostic for a pipeline stage", () => {
   const text =
     `type Int = int\nconst item: Schema<Int> = schema()\nconst probe = () => item |> schemaArray\n`;
   const checked = checkModule(text);

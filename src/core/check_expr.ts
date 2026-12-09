@@ -1637,8 +1637,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       const stageError = errorInfo(stage);
       return finish(node, stageError.type, leftInfo);
     }
-    // The lowering evaluates a left value with effects in its own binding, so
-    // the handler sees it as pure and the stage keeps its own sets.
+    // Attribute the operand's effects to the left expression in the contract
+    // diagnostics. The stage keeps its own effects.
     const quiet = isQuiet(leftInfo);
     const pre: NodeInfo = quiet
       ? leftInfo
