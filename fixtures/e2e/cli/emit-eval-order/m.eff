@@ -52,6 +52,49 @@ export const foldBound = (bag: Bag, init: Init, step: GetStep): Int => {
 
 export error Rejected = {}
 
+type Project = (x: Int) => Int
+type MakeProject = () => Project
+type Keep = (x: Int) ~> Bool fails Rejected
+type MakeKeep = () => Keep
+
+export const mapPiped = (bag: Bag, project: MakeProject): Int[] ~>
+  bag.xs |> map(project(), { concurrency: 2 })
+
+export const mapInlined = (bag: Bag, project: MakeProject): Int[] ~>
+  map(bag.xs, project(), { concurrency: 2 })
+
+export const mapBound = (bag: Bag, project: MakeProject): Int[] ~> {
+  const xs = bag.xs
+  map(xs, project(), { concurrency: 2 })
+}
+
+export const filterPiped = (bag: Bag, keep: MakeKeep): Int[] fails Rejected ~>
+  bag.xs |> filter(keep())
+
+export const filterInlined = (bag: Bag, keep: MakeKeep): Int[] fails Rejected ~>
+  filter(bag.xs, keep())
+
+export const filterBound = (bag: Bag, keep: MakeKeep): Int[] fails Rejected ~> {
+  const xs = bag.xs
+  filter(xs, keep())
+}
+
+type StreamBox = { source: Stream<Int> }
+
+export const streamPiped = (box: StreamBox): Int[] ~>
+  runStream(box.source |> map((n) => n + 1), takeSink(2))
+
+export const streamInlined = (box: StreamBox): Int[] ~>
+  runStream(map(box.source, (n) => n + 1), takeSink(2))
+
+export const streamBound = (box: StreamBox): Int[] ~>
+  runStream({ const source = box.source; map(source, (n) => n + 1) }, takeSink(2))
+
+export const streamOuterBinding = (box: StreamBox): Int[] ~> {
+  const source = box.source
+  runStream(map(source, (n) => n + 1), takeSink(2))
+}
+
 export service Input {
   read(reject: Bool): Int fails Rejected
   extra(): Int

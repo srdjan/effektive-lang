@@ -179,7 +179,19 @@ The [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json) records a
 
 The [current CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json) records `type-mismatch/015` at each of the 11 retired builtin stages. The [editor receipt](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.json) checks that completion offers `round` in a direct call and `map` after the pipeline operator.
 
-**Next migration.** Complete the direct-call checks for `map`, `filter`, and `fold` before retiring their stages. Check pure callbacks, effectful callbacks, and concurrency options. Preserve evaluation and suspension in each case. Check the other remaining builtin stages separately.
+**Traversal migration checks.** Concurrent array `map` reads fresh data on each run in the pipeline and bound forms. The second run returns `[20, 30]`. The inline call reads once at construction and returns `[10, 20]` again. Effectful `filter` evaluates the getter before it builds the callback in the pipeline and bound forms. The inline call builds the callback first, before the Effect runs. All three report `m#Rejected` at item 2 and skip item 3. [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
+
+The separate array probes matched the pipeline and the local binding in 15 observations. They covered repeated runs, failed input and initializer calls, callback failure, and interruption. The inline effectful `fold` calls changed when they read the collection or constructed the callback. An interruption ran cleanup for each callback that started, including both active callbacks in the concurrent `map` probe.
+
+For `runStream(box.source |> map(...), sink)`, an inline call or a binding inside the Stream argument reads `box.source` at Effect construction. Pulls wait until the Effect runs. A binding in the enclosing `~>` block moves the getter to each run. The receipt shows the second result changes from `[2, 3]` to `[3, 4]`.
+
+In the Stream probes, all three forms kept the split between source construction and pull failures. The serial, bounded, and unbounded calls returned results in input order. For three elements, they reached one, two, and three active workers respectively. A failure at bound two interrupted its blocked sibling and waited for both cleanups. Keep the Stream `map` callback inline. The `filter` and `fold` builtins require an array.
+
+The checker probes kept the same exported interfaces and effect sets for the tested checked inputs, array identities, and Stream callbacks. For `fold`, keep the result in its original type context so the accumulator retains its expected type. A guard on `row.n` proves `Positive(row.n)` in the pipeline and inline call. Binding an effectful collection before `fold` clears the proof and gives `type-mismatch/013`. The inline call in this case still evaluates the service before the initializer reads the field. Keep the checked field read after the service.
+
+The pipeline, inline call, and local binding kept the exported interfaces and targeted runtime results in the order lifecycle and portable publisher applications. These probes covered a nested price rule and a publication grant. The application witnesses also kept their printed output and exit codes for the selected success and failure inputs.
+
+**Next migration.** Retire `map`, `filter`, and `fold` stages. Keep each binding in the expression where the pipeline ran. Verify direct calls against the recorded order, suspension, and refinement cases. Check the other five builtin stages separately.
 
 ### OW4. Contracts and imports
 

@@ -550,6 +550,53 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
         foldPiped: { value: 6, events: ["read", "init", "step"] },
         foldInlined: { value: 6, events: ["init", "step", "read"] },
         foldBound: { value: 6, events: ["read", "init", "step"] },
+        mapPiped: {
+          beforeRun: [],
+          first: [10, 20],
+          second: [20, 30],
+          events: ["read", "project", "read", "project"],
+        },
+        mapInlined: {
+          beforeRun: ["read", "project"],
+          first: [10, 20],
+          second: [10, 20],
+          events: ["read", "project"],
+        },
+        mapBound: {
+          beforeRun: [],
+          first: [10, 20],
+          second: [20, 30],
+          events: ["read", "project", "read", "project"],
+        },
+        filterPiped: {
+          beforeRun: [],
+          failure: "m#Rejected",
+          events: ["read", "keep", "item:1", "item:2"],
+        },
+        filterInlined: {
+          beforeRun: ["keep", "read"],
+          failure: "m#Rejected",
+          events: ["keep", "read", "item:1", "item:2"],
+        },
+        filterBound: {
+          beforeRun: [],
+          failure: "m#Rejected",
+          events: ["read", "keep", "item:1", "item:2"],
+        },
+        streamPiped: { beforeRun: 1, first: [2, 3], second: [2, 3], reads: 1 },
+        streamInlined: {
+          beforeRun: 1,
+          first: [2, 3],
+          second: [2, 3],
+          reads: 1,
+        },
+        streamBound: { beforeRun: 1, first: [2, 3], second: [2, 3], reads: 1 },
+        streamOuterBinding: {
+          beforeRun: 0,
+          first: [2, 3],
+          second: [3, 4],
+          reads: 2,
+        },
         boundService: { value: 9, events: ["left", "argument", "stage"] },
         boundFailure: { value: "m#Rejected", events: ["left"] },
         boundDefect: "division by zero",
@@ -627,6 +674,30 @@ const kept = () => [4] |> map((n) => n)
           "legacy.eff:12:30: error type-mismatch/015: write a direct call for the builtin `sort`\n" +
           "legacy.eff:13:27: error type-mismatch/015: write a direct call for the builtin `Some`\n" +
           "legacy.eff:14:34: error type-mismatch/015: write a direct call for the builtin `retrySchedule`\n",
+      );
+
+      await project.edit(
+        "legacy.eff",
+        `import { Int, S } from "./m.eff"
+type Positive = int where (n) => n > 0
+type Row = { n: Int }
+const read = (): Int[] with S.log ~> { S.log(1); [1] }
+const piped = (row: Row): Positive with S.log ~>
+  if (row.n > 0) { read() |> fold(Positive(row.n), (acc, item) => acc) } else { Positive(1) }
+const inlined = (row: Row): Positive with S.log ~>
+  if (row.n > 0) { fold(read(), Positive(row.n), (acc, item) => acc) } else { Positive(1) }
+const captured = (row: Row): Positive with S.log ~>
+  if (row.n > 0) {
+    const values = read()
+    fold(values, Positive(row.n), (acc, item) => acc)
+  } else { Positive(1) }
+`,
+      );
+      const refinement = await project.cli(["check", "."]);
+      assertEquals(refinement.exit, 1, refinement.stdout + refinement.stderr);
+      assertEquals(
+        refinement.stdout,
+        "legacy.eff:12:27: error type-mismatch/013: the value of Positive does not prove the required refinement Positive\n",
       );
     },
   );

@@ -1,17 +1,27 @@
-import { Cause, Effect, Exit, Layer } from "effect";
+import { Cause, Effect, Exit, Layer, Stream } from "effect";
 import {
   boundDefect,
   boundService,
+  filterBound,
+  filterInlined,
   filterOrder,
+  filterPiped,
   foldBound,
   foldInlined,
   foldOrder,
   foldPiped,
   inlinedDefect,
   Input,
+  mapBound,
+  mapInlined,
+  mapPiped,
   Output,
   Rejected,
   S,
+  streamBound,
+  streamInlined,
+  streamOuterBinding,
+  streamPiped,
 } from "./m.ts";
 
 function defectMessage(cause: Cause.Cause<unknown>): string {
@@ -60,6 +70,62 @@ function pureFoldOrder(fold: typeof foldPiped) {
     return (acc, x) => acc + x;
   });
   return { value, events };
+}
+
+async function mapReuse(map: typeof mapPiped) {
+  const events: string[] = [];
+  let reads = 0;
+  const bag = {
+    get xs(): readonly number[] {
+      events.push("read");
+      reads += 1;
+      return [reads, reads + 1];
+    },
+  };
+  const effect = map(bag, () => {
+    events.push("project");
+    return (n) => n * 10;
+  });
+  const beforeRun = [...events];
+  const first = await Effect.runPromise(effect);
+  const second = await Effect.runPromise(effect);
+  return { beforeRun, first, second, events };
+}
+
+async function filterFailure(filter: typeof filterPiped) {
+  const events: string[] = [];
+  const bag = {
+    get xs(): readonly number[] {
+      events.push("read");
+      return [1, 2, 3];
+    },
+  };
+  const effect = filter(bag, () => {
+    events.push("keep");
+    return (n) =>
+      Effect.suspend(() => {
+        events.push(`item:${n}`);
+        return n === 2 ? Effect.fail(new Rejected({})) : Effect.succeed(true);
+      });
+  });
+  const beforeRun = [...events];
+  const error = await Effect.runPromise(Effect.flip(effect));
+  return { beforeRun, failure: error._tag, events };
+}
+
+async function streamReuse(consume: typeof streamPiped) {
+  let reads = 0;
+  const box = {
+    get source() {
+      reads += 1;
+      return Stream.make(reads, reads + 1);
+    },
+  };
+  const effect = consume(box);
+  const beforeRun = reads;
+  const first = await Effect.runPromise(effect);
+  const second = await Effect.runPromise(effect);
+  return { beforeRun, first, second, reads };
 }
 
 async function serviceOrder(reject: boolean) {
@@ -111,6 +177,16 @@ const result = {
   foldPiped: pureFoldOrder(foldPiped),
   foldInlined: pureFoldOrder(foldInlined),
   foldBound: pureFoldOrder(foldBound),
+  mapPiped: await mapReuse(mapPiped),
+  mapInlined: await mapReuse(mapInlined),
+  mapBound: await mapReuse(mapBound),
+  filterPiped: await filterFailure(filterPiped),
+  filterInlined: await filterFailure(filterInlined),
+  filterBound: await filterFailure(filterBound),
+  streamPiped: await streamReuse(streamPiped),
+  streamInlined: await streamReuse(streamInlined),
+  streamBound: await streamReuse(streamBound),
+  streamOuterBinding: await streamReuse(streamOuterBinding),
   boundService: await serviceOrder(false),
   boundFailure: await serviceOrder(true),
   boundDefect: await missingServiceDefect(boundDefect),
