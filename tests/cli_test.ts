@@ -73,7 +73,7 @@ Deno.test("check on the examples prints no diagnostic and exits 0", async () => 
   const r = await run(["check", ROOT], under(ROOT, exampleFiles()));
   assertEquals(r.code, 0);
   assertEquals(r.stdout, "");
-  assertEquals(r.stderr, "7 modules, 0 diagnostics\n");
+  assertEquals(r.stderr, "6 modules, 0 diagnostics\n");
 });
 
 Deno.test("check prints 130,000 diagnostics and exits 1", async () => {
@@ -313,25 +313,7 @@ Deno.test("build writes each .ts and .ts.map next to its source", async () => {
     assert(map !== undefined, name);
     assertEquals(JSON.parse(map).file, `${name}.ts`);
   }
-  // The host interface gives the companion module `host/providers.effi.ts`.
-  assertEquals(
-    r.m.files.get(`${ROOT}/host/providers.effi.ts`),
-    Deno.readTextFileSync(new URL("golden/host/providers.effi.ts", FIXTURES)),
-  );
-  const companionMap = r.m.files.get(`${ROOT}/host/providers.effi.ts.map`);
-  assert(companionMap !== undefined);
-  assertEquals(JSON.parse(companionMap).file, "providers.effi.ts");
-  assertEquals(r.stderr, "7 modules, 0 diagnostics, wrote 14 files\n");
-});
-
-Deno.test("build writes the companion of the host interface, and a second build writes nothing", async () => {
-  const first = await run(["build", ROOT], under(ROOT, exampleFiles()));
-  assertEquals(first.m.files.has(`${ROOT}/host/providers.ts`), false);
-  assert(first.m.files.has(`${ROOT}/host/providers.effi.ts`));
-  const again = memoryIo(Object.fromEntries(first.m.files));
-  const code = await main(["build", ROOT], again.io);
-  assertEquals(code, 0);
-  assertEquals(again.err.join(""), "7 modules, 0 diagnostics\n");
+  assertEquals(r.stderr, "6 modules, 0 diagnostics, wrote 12 files\n");
 });
 
 Deno.test("build writes nothing for a module with an error and keeps its last good file", async () => {
@@ -388,14 +370,7 @@ Deno.test("build accepts a run pipeline with an effectful left value", async () 
 
 // ------------------------------------------------------------------ build --tsc
 
-const HOST_BOUNDARY_OUTPUT = Deno.readTextFileSync(
-  new URL(
-    "host-boundary/users-live-missing-method/deno-check-two.txt",
-    FIXTURES,
-  ),
-).replaceAll("file:///work/project/", `file://${ROOT}/`);
-
-Deno.test("build --tsc runs deno check over the generated files and the host module", async () => {
+Deno.test("build --tsc runs deno check over the generated files", async () => {
   const r = await run(["build", ROOT, "--tsc"], under(ROOT, exampleFiles()));
   assertEquals(r.code, 0, r.stderr);
   assertEquals(r.m.checks.length, 1);
@@ -403,11 +378,9 @@ Deno.test("build --tsc runs deno check over the generated files and the host mod
   assertEquals(request.cwd, ROOT);
   assertEquals([...request.files].sort(), [
     "collections.ts",
-    "host/providers.effi.ts",
     "log.ts",
     "main.ts",
     "pay.ts",
-    "users-live.ts",
     "users-service.ts",
     "users.ts",
   ]);
@@ -437,39 +410,14 @@ Deno.test("build --tsc passes the pinned lockfile of the Effect target", async (
   );
 });
 
-Deno.test("build --tsc prints a host-boundary diagnostic at the import and a host-module diagnostic in the host file", async () => {
-  const r = await run(
-    ["build", ROOT, "--tsc"],
-    under(ROOT, exampleFiles()),
-    (m) => {
-      m.denoCheckStderr = HOST_BOUNDARY_OUTPUT;
-      m.denoCheckCode = 1;
-    },
-  );
-  assertEquals(r.code, 1);
-  const lines = r.stdout.trim().split("\n");
-  assertEquals(lines.length, 2, r.stdout);
-  assert(
-    lines[0].startsWith(
-      'main.eff:3:10: error host-boundary/001: The host module "providers" does not match its declaration file for UsersLive: TS2375 ',
-    ),
-    lines[0],
-  );
-  assertEquals(
-    lines[1],
-    "users-live.ts:21:14: error host-boundary/001: Type 'string' is not assignable to type 'number'.",
-  );
-  assertEquals(r.stderr, "7 modules, 2 diagnostics, wrote 14 files\n");
-});
-
 Deno.test("build --tsc prints a source error at the .eff position and a generated error at the generated position", async () => {
-  // Line 11, column 3 of main.ts is the call `displayName("u1")`.
-  // It comes from line 7, column 49 of main.eff.
+  // Line 8, column 3 of main.ts is the call `displayName("u1")`.
+  // It comes from line 4, column 49 of main.eff.
   const output = [
     "TS2322 [ERROR]: Type 'a' is not assignable to type 'b'.",
     '  displayName("u1")',
     "  ~",
-    `    at file://${ROOT}/main.ts:11:3`,
+    `    at file://${ROOT}/main.ts:8:3`,
     "",
     "TS2304 [ERROR]: Cannot find name 'q'.",
     "  q;",
@@ -489,7 +437,7 @@ Deno.test("build --tsc prints a source error at the .eff position and a generate
   );
   assertEquals(r.code, 1);
   assertEquals(r.stdout.trim().split("\n"), [
-    "main.eff:7:49: error TS2322: Type 'a' is not assignable to type 'b'.",
+    "main.eff:4:49: error TS2322: Type 'a' is not assignable to type 'b'.",
     "main.ts:1:1: error TS2304: Cannot find name 'q'.",
   ]);
 });
@@ -567,7 +515,7 @@ Deno.test("watch builds once, then rebuilds for each event and prints the rechec
   const err = m.err.join("");
   const rechecked = err.split("\n").filter((l) => l.startsWith("rechecked: "));
   assertEquals(rechecked, [
-    "rechecked: collections, users-service, host/providers, log, users, main, pay",
+    "rechecked: collections, log, users-service, users, main, pay",
     "rechecked: users",
     "rechecked: users, main",
     "rechecked: pay",
@@ -600,7 +548,7 @@ Deno.test("watch goes on after a broken project file", async () => {
   const rechecked = err.split("\n").filter((l) => l.startsWith("rechecked: "));
   // The fix brings back the same keys, so the program checks nothing again.
   assertEquals(rechecked, [
-    "rechecked: collections, users-service, host/providers, log, users, main, pay",
+    "rechecked: collections, log, users-service, users, main, pay",
     "rechecked: none",
   ]);
 });

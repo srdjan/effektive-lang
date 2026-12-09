@@ -8,7 +8,6 @@ import {
   generatedSourceOf,
   joinPath,
   type LowerError,
-  modulePathsOf,
   type Result,
   type Revision,
   serializeSourceMap,
@@ -74,7 +73,6 @@ export function planWrites(revision: Revision): WritePlan {
     return lowered !== undefined && lowered.ok && passed.has(name);
   };
   // A fixpoint, because one forward pass is wrong inside an import cycle.
-  // The graph also holds host interface targets: their companion modules count.
   for (let changed = true; changed;) {
     changed = false;
     for (const name of [...passed]) {
@@ -145,7 +143,7 @@ function containedPaths(
 /**
  * Emits the named modules of the revision. It writes the generated file and its
  * map under `root` for each module whose text changed:
- * `<module>.ts` for `.eff`, `<module>.effi.ts` for `.effi`. A module with
+ * `<module>.ts` for `.eff`. A module with
  * diagnostics is skipped without a note: the caller reports it. The caller also leaves out the modules that failed validation.
  */
 export function writeGenerated(
@@ -249,61 +247,53 @@ export function writeGenerated(
 }
 
 /**
- * Removes stale outputs of `module`. When `activeSources` is omitted, `module`
- * left the project, so it tries `<module>.ts` for `<module>.eff` and
- * `<module>.effi.ts` for `<module>.effi`, each with its `.map`. When
- * `activeSources` is provided, active source extensions are kept and only
- * inactive extensions are removed. A `.ts` file goes only when its first line
- * is the emitter header of that source, so a hand-written file at the same path
- * stays. The header can name the source from another project root. The map goes
- * only together with its `.ts` file, and before it. Returns the root-relative
- * paths that it removed, and messages for stderr.
+ * Removes stale outputs of `module`: `<module>.ts` for `<module>.eff`, with its
+ * `.map`. A `.ts` file goes only when its first line is the emitter header of
+ * that source, so a hand-written file at the same path stays. The header can
+ * name the source from another project root. The map goes only together with
+ * its `.ts` file, and before it. Returns the root-relative paths that it
+ * removed, and messages for stderr.
  */
 export function removeStaleOutputs(
   fs: HostFs,
   root: string,
   module: string,
-  activeSources?: ReadonlySet<string>,
 ): { readonly removed: string[]; readonly notes: string[] } {
   const removed: string[] = [];
   const notes: string[] = [];
-  for (const source of modulePathsOf(module)) {
-    if (activeSources?.has(source)) continue;
-    const path = generatedPathOf(source);
-    const output = containedProjectPath(fs, root, path);
-    if (!output.ok) {
-      notes.push(`error: cannot remove ${path}: ${output.error.message}`);
-      continue;
+  const source = `${module}.eff`;
+  const path = generatedPathOf(source);
+  const output = containedProjectPath(fs, root, path);
+  if (!output.ok) {
+    notes.push(`error: cannot remove ${path}: ${output.error.message}`);
+    return { removed, notes };
+  }
+  const read = fs.readText(output.value);
+  if (!read.ok) {
+    if (read.error.tag === "unreadable") {
+      notes.push(`error: cannot read ${path}: ${read.error.message}`);
     }
-    const read = fs.readText(output.value);
-    if (!read.ok) {
-      if (read.error.tag === "unreadable") {
-        notes.push(`error: cannot read ${path}: ${read.error.message}`);
-      }
-      continue;
-    }
-    if (!namesSource(fs, root, source, generatedSourceOf(read.value))) {
-      continue;
-    }
-    // The map goes first. When it fails, the `.ts` file keeps the header that
-    // proves ownership, so a later call can retry. A missing file counts as removed.
-    const mapPath = sourceMapPathOf(path);
-    const map = containedProjectPath(fs, root, mapPath);
-    if (!map.ok) {
-      notes.push(`error: cannot remove ${mapPath}: ${map.error.message}`);
-      continue;
-    }
-    for (
-      const [target, full] of [[mapPath, map.value], [path, output.value]]
-    ) {
-      const existed = fs.kind(full) !== "missing";
-      const result = fs.remove(full);
-      if (result.ok) {
-        if (existed) removed.push(target);
-      } else {
-        notes.push(`error: cannot remove ${target}: ${result.error.message}`);
-        break;
-      }
+    return { removed, notes };
+  }
+  if (!namesSource(fs, root, source, generatedSourceOf(read.value))) {
+    return { removed, notes };
+  }
+  // The map goes first. When it fails, the `.ts` file keeps the header that
+  // proves ownership, so a later call can retry. A missing file counts as removed.
+  const mapPath = sourceMapPathOf(path);
+  const map = containedProjectPath(fs, root, mapPath);
+  if (!map.ok) {
+    notes.push(`error: cannot remove ${mapPath}: ${map.error.message}`);
+    return { removed, notes };
+  }
+  for (const [target, full] of [[mapPath, map.value], [path, output.value]]) {
+    const existed = fs.kind(full) !== "missing";
+    const result = fs.remove(full);
+    if (result.ok) {
+      if (existed) removed.push(target);
+    } else {
+      notes.push(`error: cannot remove ${target}: ${result.error.message}`);
+      break;
     }
   }
   return { removed, notes };

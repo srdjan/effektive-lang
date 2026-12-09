@@ -75,9 +75,7 @@ function programNamed(label: string): SeedProgram {
 }
 
 /** The file name that a program gets in a one-file project. */
-function fileNameOf(program: SeedProgram): string {
-  return program.path.endsWith(".effi") ? "m.effi" : "m.eff";
-}
+const FILE_NAME = "m.eff";
 
 function revisionOf(path: string, text: string): Revision {
   const updated = Program("").update({
@@ -216,7 +214,7 @@ Deno.test("BP2-24.L1: semantic tokens are sorted, disjoint, and cut at each line
       const where = `seed ${seed} step ${step} mode ${mode} ${program.label} ${
         JSON.stringify(edited.edit)
       }`;
-      const path = fileNameOf(program);
+      const path = FILE_NAME;
       const classes = semanticClassifications(
         revisionOf(path, text),
         path,
@@ -251,13 +249,13 @@ Deno.test("BP2-24.L1: semantic tokens are sorted, disjoint, and cut at each line
   }
   assertEquals(counts, {
     steps: 48,
-    lf: 10,
-    cr: 12,
+    lf: 9,
+    cr: 14,
     crlf: 10,
-    mixed: 16,
-    broken: 25,
-    spanning: 18,
-    pieces: 2056,
+    mixed: 15,
+    broken: 33,
+    spanning: 17,
+    pieces: 2442,
   });
 });
 
@@ -372,7 +370,7 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
         ? program.text
         : editTokens(tokenize(program.text), random).text;
       const where = `seed ${seed} step ${step} ${program.label}`;
-      const path = fileNameOf(program);
+      const path = FILE_NAME;
       const revision = revisionOf(path, text);
       const quoted = quotedOf(text);
       const offsets: number[] = [];
@@ -435,13 +433,13 @@ Deno.test("BP2-24.L2: completions are sorted, unique, prefix-filtered, and empty
   }
   assertEquals(counts, {
     steps: 64,
-    offsets: 593,
-    listed: 293,
-    comment: 54,
-    string: 79,
-    closedEnd: 51,
-    closedEndListed: 35,
-    fieldValues: 103,
+    offsets: 598,
+    listed: 383,
+    comment: 55,
+    string: 56,
+    closedEnd: 45,
+    closedEndListed: 45,
+    fieldValues: 121,
   });
 });
 

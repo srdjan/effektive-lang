@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- The IR version is 13. The compiler removes `provide` in both forms, with the IR nodes `provide` and `provide-layer`. A source call of `provide` gives `unknown-name/005`. Export the layer from source, and list the service methods in the `with` clause of each job. The host entry supplies the layer with `Effect.provide`, `Layer.provide`, or `Layer.provideMerge`.
+- The compiler removes `.effi` host interface files, `provider` declarations, `opaque type`, the `borrow` parameter qualifier, `host:` imports, the `host` registry in `effektive.json`, and the companion module. The diagnostics `syntax/012`, `syntax/013`, `declaration/016`, and `host-boundary/001` no longer exist. A `.effi` file gives `module/006`. A `host:` import gives `module/007`. A `host` key in `effektive.json` gives `module/008`. Write a `service` declaration and a `layer`, and supply the layer with `Effect.provide` in the host entry.
+
+- The IR version is 13. The compiler removes `provide` in both forms, with the IR nodes `provide` and `provide-layer`. A source call of `provide` gives `unknown-name/005`. Export the layer from source, and list the service methods in the `with` clause of each job. The host entry supplies the layer with `Effect.provide`, `Layer.provide`, or `Layer.provideMerge`. The IR also drops the fields `FunctionType.borrows`, `Parameter.borrow`, `TypeDecl.opaque`, and `MethodDecl.borrows`.
 
 - The service header `imports Users from "./users-service.eff"` gives `syntax/021` with a fix that writes `import { Users } from "./users-service.eff"`. An ordinary import now names a service like any other declaration. The diagnostic `requirement-contract/002`, the header bound, is retired. Every exported function now closes an omitted `with` clause. A service call in such an export gives `requirement-contract/001`. The fix "Add missing with entries" always writes method names, for example `with Users.find | Users.save`.
 

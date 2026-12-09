@@ -10,7 +10,6 @@ const emitted: EmittedModule = {
   path: "m.ts",
   text: "new text\n",
   spans: [],
-  hostAssertions: [],
 };
 
 Deno.test("a successful emit gives its text, not stale, and becomes the last good text", () => {

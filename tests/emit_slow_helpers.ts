@@ -61,9 +61,7 @@ export function buildProject(root: string, entries: readonly string[]): Built {
   const checked = checkProject(fileHost, root, entries);
   assert(checked.ok, JSON.stringify(checked));
   assertEquals(checked.value.diagnostics.map((d) => d.code), []);
-  const emitted = emitProject(lowerProject(checked.value), {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowerProject(checked.value));
   const paths: string[] = [];
   const modules = new Map<string, EmittedModule>();
   for (const [name, module] of emitted) {

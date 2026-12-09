@@ -39,7 +39,6 @@ function messages(project: Project): string[] {
 Deno.test("module names drop the extension and keep the path", () => {
   assertEquals(moduleNameOf("users.eff"), "users");
   assertEquals(moduleNameOf("example/log.eff"), "example/log");
-  assertEquals(moduleNameOf("host/providers.effi"), "host/providers");
 });
 
 Deno.test("paths normalize against the root", () => {
@@ -72,10 +71,6 @@ Deno.test("an effektive.json with the wrong shape is an error value", () => {
   for (
     const text of [
       "[]",
-      '{"host": 3}',
-      '{"host": {"a": 3}}',
-      '{"host": {"a": {"interface": 1, "module": "./x.ts"}}}',
-      '{"host": {"a": {"interface": "./a.effi"}}}',
     ]
   ) {
     const result = parseConfig(text);
@@ -87,16 +82,10 @@ Deno.test("an effektive.json with the wrong shape is an error value", () => {
 Deno.test("unknown keys in effektive.json are module diagnostics on the key", () => {
   const text = `{
   "extra": 1,
-  "host": {
-    "p": { "interface": "./p.effi", "module": "./p.ts", "colour": "red" }
-  }
+  "colour": "red"
 }`;
   const result = parseConfig(text);
   assert(result.ok);
-  assertEquals(result.value.config.host.get("p"), {
-    interfacePath: "p.effi",
-    modulePath: "p.ts",
-  });
   const found = result.value.diagnostics.map((d) => ({
     code: d.code,
     key: text.slice(d.span.start, d.span.end),
@@ -108,13 +97,18 @@ Deno.test("unknown keys in effektive.json are module diagnostics on the key", ()
   ]);
 });
 
-Deno.test("a host interface must be an .effi path inside the root", () => {
-  const result = parseConfig(
-    '{"host": {"a": {"interface": "../a.effi", "module": "./a.ts"}, "b": {"interface": "./b.eff", "module": "./b.ts"}}}',
-  );
+Deno.test("the removed host key in effektive.json is a module/008 diagnostic on the key", () => {
+  const text =
+    `{ "host": { "p": { "interface": "./p.effi", "module": "./p.ts" } } }`;
+  const result = parseConfig(text);
   assert(result.ok);
-  assertEquals(result.value.config.host.size, 0);
-  assertEquals(result.value.diagnostics.length, 2);
+  assertEquals(
+    result.value.diagnostics.map((d) => ({
+      code: d.code,
+      key: text.slice(d.span.start, d.span.end),
+    })),
+    [{ code: "module/008", key: '"host"' }],
+  );
 });
 
 Deno.test("the examples form a graph with the service contract before its consumers", () => {
@@ -133,7 +127,6 @@ Deno.test("the examples form a graph with the service contract before its consum
   assertEquals(messages(project), []);
   assertEquals([...project.modules.keys()].sort(), [
     "collections",
-    "host/providers",
     "log",
     "main",
     "pay",
@@ -141,38 +134,12 @@ Deno.test("the examples form a graph with the service contract before its consum
     "users-service",
   ]);
   const order = project.order;
-  assertEquals(order.length, 7);
+  assertEquals(order.length, 6);
   assert(order.indexOf("users-service") < order.indexOf("users"));
   assert(order.indexOf("users") < order.indexOf("main"));
-  assert(order.indexOf("host/providers") < order.indexOf("main"));
-  assert(order.indexOf("users-service") < order.indexOf("host/providers"));
-  assertEquals(project.graph.get("main"), [
-    "host/providers",
-    "users",
-    "users-service",
-  ]);
-  assertEquals(project.graph.get("host/providers"), ["users-service"]);
+  assertEquals(project.graph.get("main"), ["users", "users-service"]);
   assertEquals(project.graph.get("users"), ["users-service"]);
   assertEquals(project.graph.get("users-service"), []);
-});
-
-Deno.test("the host import links to the interface file and keeps the import string", () => {
-  const result = loadProject(diskHost(), "examples", ["main.eff"], undefined);
-  assert(result.ok);
-  const main = result.value.modules.get("main")!;
-  assertEquals(
-    main.links.map((l) => [l.target, l.label, l.isHost]),
-    [
-      ["users", "users", false],
-      ["users-service", "users-service", false],
-      ["host/providers", "host:providers", true],
-    ],
-  );
-  assertEquals(result.value.modules.get("host/providers")!.tree.mode, "effi");
-  assertEquals(
-    result.value.modules.get("host/providers")!.path,
-    "host/providers.effi",
-  );
 });
 
 Deno.test("discovery follows imports from the entry files", () => {
@@ -239,15 +206,12 @@ Deno.test("two separate cycles give two diagnostics", () => {
 
 Deno.test("import problems are module diagnostics on the specifier", () => {
   const files = {
-    "effektive.json":
-      '{"host": {"known": {"interface": "./k.effi", "module": "./k.ts"}}}',
+    "effektive.json": "{}",
     "dir/main.eff": [
       'import { a } from "./lib"',
       'import { b } from "pkg"',
       'import { c } from "../../up.eff"',
       'import { d } from "./gone.eff"',
-      'import { e } from "host:nothing"',
-      'import { f } from "host:known"',
       "",
     ].join("\n"),
   };
@@ -258,8 +222,6 @@ Deno.test("import problems are module diagnostics on the specifier", () => {
       "module/001",
       "module/001",
       "module/001",
-      "module/002",
-      "module/002",
       "module/002",
     ],
   );
@@ -305,18 +267,6 @@ Deno.test("an entry that cannot be read is a module diagnostic", () => {
     "module/001",
     "module/002",
   ]);
-});
-
-Deno.test("two files with one module name conflict", () => {
-  const project = load({
-    "effektive.json":
-      '{"host": {"h": {"interface": "./m.effi", "module": "./m.ts"}}}',
-    "main.eff":
-      'import { x } from "./m.eff"\nimport { y } from "host:h"\nexport const a = (): int => 1\n',
-    "m.eff": "export const x = (): int => 1\n",
-    "m.effi": "",
-  }, ["main.eff"]);
-  assertEquals(project.diagnostics.map((d) => d.code), ["module/001"]);
 });
 
 Deno.test("a module path with special characters is a module diagnostic", () => {
@@ -376,20 +326,6 @@ Deno.test("an unknown imports key is a module diagnostic on the key", () => {
       code: "module/001",
       message: "unknown key `extra` in imports entry 1",
       key: '"extra"',
-    }],
-  );
-});
-
-Deno.test("a host module outside the project root is a module diagnostic", () => {
-  assertEquals(
-    configDiagnostics(
-      '{"host":{"p":{"interface":"./p.effi","module":"../x.ts"}}}',
-    ),
-    [{
-      code: "module/001",
-      message:
-        "the module of host entry `p` must be a path inside the project root",
-      key: '"module"',
     }],
   );
 });

@@ -40,7 +40,6 @@ Deno.test("a type declaration parses its refinement clause", () => {
   const parsed = parse(
     "m.eff",
     "export type Positive = int where (n) => n > 0\n",
-    undefined,
   );
   assertEquals(parsed.diagnostics, []);
   const declaration = childrenOf(parsed.tree, parsed.tree.root).find((node) =>

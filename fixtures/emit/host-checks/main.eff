@@ -1,8 +1,4 @@
-import { Text, Count, Entry, Row, Boom, Clock, Rows, Pings } from "./contracts.eff"
-import { RowsLive, AuthLive, Auth, Token } from "host:store"
-
-export const live: Layer<Rows | Pings, Boom, Clock> = RowsLive
-export const authLive: Layer<Auth> = AuthLive
+import { Text, Count, Entry, Row, Boom, Clock, Rows, Pings, Auth, Token } from "./contracts.eff"
 
 export const get = (key: Text): Entry fails Boom with Rows.get ~>
   Rows.get(key, 1)

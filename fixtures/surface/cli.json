@@ -8,7 +8,7 @@
     "events": [
       {
         "kind": "stderr",
-        "text": "7 modules, 0 diagnostics\n"
+        "text": "6 modules, 0 diagnostics\n"
       }
     ]
   },
@@ -31,26 +31,6 @@
       },
       {
         "kind": "write",
-        "path": "/proj/users-service.ts",
-        "sha256": "1027f4df2c28d50bd28a04699db2fcfb1c760e4efa5f9e9b75a47d0e1d00d9b9"
-      },
-      {
-        "kind": "write",
-        "path": "/proj/users-service.ts.map",
-        "sha256": "8a2b46058177384fae24efb3fb66ba47c283c2ae8a44f0130a044318ece84087"
-      },
-      {
-        "kind": "write",
-        "path": "/proj/host/providers.effi.ts",
-        "sha256": "b97a64eba2b59904eb7dce155f3a164d47147933b65ecc18d19b1735aadd8888"
-      },
-      {
-        "kind": "write",
-        "path": "/proj/host/providers.effi.ts.map",
-        "sha256": "8ff1374bd855a3e0bc7f35b26b4abe8f9faf17fda62629d2625a324cd7af5861"
-      },
-      {
-        "kind": "write",
         "path": "/proj/log.ts",
         "sha256": "9ee6082d3dbb6a0cda6d798e7daf94c99292c8f5eba7f8ea37c194a78312a859"
       },
@@ -58,6 +38,16 @@
         "kind": "write",
         "path": "/proj/log.ts.map",
         "sha256": "b83b88f988d16e57150bfe3773ba5932d350e09fe99abe5a44cb932c4d646e84"
+      },
+      {
+        "kind": "write",
+        "path": "/proj/users-service.ts",
+        "sha256": "1027f4df2c28d50bd28a04699db2fcfb1c760e4efa5f9e9b75a47d0e1d00d9b9"
+      },
+      {
+        "kind": "write",
+        "path": "/proj/users-service.ts.map",
+        "sha256": "8a2b46058177384fae24efb3fb66ba47c283c2ae8a44f0130a044318ece84087"
       },
       {
         "kind": "write",
@@ -72,12 +62,12 @@
       {
         "kind": "write",
         "path": "/proj/main.ts",
-        "sha256": "24ed75145b807bdda30dba0d4cdb62a31112d5fb7efb8f1b3f62a0913597ca9b"
+        "sha256": "1675cc5fb04432e04b3c43f4b03a7c2703ce8bc6d4c9fcec47831e9bc232ed58"
       },
       {
         "kind": "write",
         "path": "/proj/main.ts.map",
-        "sha256": "396e7c86e902642f6166b9bb3ba2d762c5bc4ceb15e1f86683c5cf9bd8b314fa"
+        "sha256": "6ff338f0358c76390441e2ca962cedbbb1587118bf23c42632deb264dbf649e7"
       },
       {
         "kind": "write",
@@ -91,7 +81,7 @@
       },
       {
         "kind": "stderr",
-        "text": "7 modules, 0 diagnostics, wrote 14 files\n"
+        "text": "6 modules, 0 diagnostics, wrote 12 files\n"
       }
     ]
   },
@@ -385,72 +375,6 @@
       }
     ]
   },
-  "errors-declaration-opaque-field": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "host.effi:6:30: error declaration/016: the field `conn` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:6:23: error declaration/016: the field `conn` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:9:24: error declaration/016: the field `conn` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:13:10: error declaration/016: the field `maybe` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:15:9: error declaration/016: the field `pair` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:17:11: error declaration/016: the field `nested` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:19:11: error declaration/016: the field `either` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:23:30: error declaration/016: the field `conns` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "main.eff:27:23: error declaration/016: the field `later` has an opaque type, which has no schema\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "2 modules, 9 diagnostics\n"
-      }
-    ]
-  },
-  "errors-declaration-primitive-position-host": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "host.effi:5:13: error declaration/013: the primitive type `string` can occur only inside a type or error declaration\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "2 modules, 1 diagnostic\n"
-      }
-    ]
-  },
   "errors-declaration-primitive-position": {
     "args": [
       "check",
@@ -505,11 +429,11 @@
     "events": [
       {
         "kind": "stdout",
-        "text": "host.effi:4:31: error declaration/003: a provider provides whole services; a method name is not allowed here\n"
+        "text": "main.eff:4:33: error declaration/003: a layer provides whole services; a method name is not allowed here\n"
       },
       {
         "kind": "stderr",
-        "text": "3 modules, 1 diagnostic\n"
+        "text": "2 modules, 1 diagnostic\n"
       }
     ]
   },
@@ -940,7 +864,7 @@
       },
       {
         "kind": "stdout",
-        "text": "main.eff:4:19: error module/001: import `lodash` must start with ./ or ../, or use the host: prefix\n"
+        "text": "main.eff:4:19: error module/001: import `lodash` must start with ./ or ../\n"
       },
       {
         "kind": "stdout",
@@ -1019,12 +943,59 @@
         "text": "main.eff:2:19: error module/002: cannot load nothere.eff: the file does not exist\n"
       },
       {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-module-removed-effi": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
         "kind": "stdout",
-        "text": "main.eff:4:19: error module/002: host module `nothing` is not registered in effektive.json\n"
+        "text": "host.effi:1:1: error module/006: host interface files are removed: move services, types, and errors into a `.eff` file and host code into TypeScript\n"
       },
       {
         "kind": "stderr",
-        "text": "1 module, 2 diagnostics\n"
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-module-removed-host-import": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "main.eff:2:27: error module/007: `host:` imports are removed: import the layer in the host entry and supply it with `Effect.provide`\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-module-removed-host-key": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "effektive.json:1:3: error module/008: the `host` key in effektive.json is removed: import the layer in the host entry and supply it with `Effect.provide`\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
       }
     ]
   },
@@ -1499,19 +1470,6 @@
       }
     ]
   },
-  "errors-syntax-host-const": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 0,
-    "events": [
-      {
-        "kind": "stderr",
-        "text": "0 modules, 0 diagnostics\n"
-      }
-    ]
-  },
   "errors-syntax-invalid-pattern": {
     "args": [
       "check",
@@ -1637,48 +1595,6 @@
       {
         "kind": "stderr",
         "text": "1 module, 2 diagnostics\n"
-      }
-    ]
-  },
-  "errors-syntax-opaque-in-eff": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "syntax-opaque-in-eff.eff:2:1: error syntax/012: an opaque type belongs in a host interface file\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "1 module, 1 diagnostic\n"
-      }
-    ]
-  },
-  "errors-syntax-provider-in-eff": {
-    "args": [
-      "check",
-      "/proj"
-    ],
-    "code": 1,
-    "events": [
-      {
-        "kind": "stdout",
-        "text": "syntax-provider-in-eff.eff:1:23: error module/002: cannot load users.eff: the file does not exist\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "syntax-provider-in-eff.eff:3:1: error syntax/013: a provider declaration is allowed only in a host interface file (.effi)\n"
-      },
-      {
-        "kind": "stdout",
-        "text": "syntax-provider-in-eff.eff:5:8: error syntax/013: a provider declaration is allowed only in a host interface file (.effi)\n"
-      },
-      {
-        "kind": "stderr",
-        "text": "1 module, 3 diagnostics\n"
       }
     ]
   },

@@ -7,8 +7,8 @@ import { fromFileUrl } from "@std/path";
 import { decodeMappings } from "./support/source_map_decoder.ts";
 import { tscConfig, tscLock } from "../src/cli/tsc.ts";
 import { validationProblems } from "./validate_helpers.ts";
-import { COMPANION_FILES, copyDirectory, FIXTURES } from "./helpers.ts";
-import { deno, type Run, runScript } from "./process_helpers.ts";
+import { copyDirectory, FIXTURES } from "./helpers.ts";
+import { deno, type Run } from "./process_helpers.ts";
 import { withTempDir } from "../scripts/lib.ts";
 
 const REPOSITORY = fromFileUrl(new URL("../", import.meta.url));
@@ -34,7 +34,7 @@ Deno.test("check on fixtures/examples prints nothing and exits 0", async () => {
   const run = await effektive(["check", "fixtures/examples"]);
   assertEquals(run.code, 0, run.stderr);
   assertEquals(run.stdout, "");
-  assert(run.stderr.includes("7 modules, 0 diagnostics"), run.stderr);
+  assert(run.stderr.includes("6 modules, 0 diagnostics"), run.stderr);
   // The check wrote nothing next to the fixtures.
   for (const name of MODULES) {
     assertEquals(
@@ -116,7 +116,6 @@ Deno.test("build --tsc writes the golden files and the source maps, and exits 0"
       "collections.ts",
       "collections.ts.map",
       "effektive.json",
-      "host",
       "log.eff",
       "log.ts",
       "log.ts.map",
@@ -134,105 +133,6 @@ Deno.test("build --tsc writes the golden files and the source maps, and exits 0"
       "users.ts",
       "users.ts.map",
     ]);
-  });
-});
-
-Deno.test("build --tsc checks the companion module of a host interface, and deno fmt accepts it unchanged", async () => {
-  await withTemporary(async (dir) => {
-    const files = {
-      ...COMPANION_FILES,
-      "host.ts": [
-        'import { Effect, Layer } from "effect";',
-        'import { Boom, Store } from "./host.effi.ts";',
-        "",
-        "export { Boom, Store };",
-        "export type Conn = { readonly name: string };",
-        "export const StoreLive = Layer.succeed(",
-        "  Store,",
-        "  Store.of({",
-        '    open: () => Effect.succeed({ name: "c" }),',
-        '    fetch: (_c, id) => Effect.succeed({ _tag: "domain#Item" as const, id }),',
-        "    token: () =>",
-        "      Effect.succeed({",
-        '        _tag: "host#Token" as const,',
-        '        id: "a",',
-        '        handle: "h",',
-        "      }),",
-        "  }),",
-        ");",
-        "",
-      ].join("\n"),
-    };
-    for (const [path, text] of Object.entries(files)) {
-      Deno.writeTextFileSync(`${dir}/${path}`, text);
-    }
-    const run = await effektive(["build", dir, "--tsc"]);
-    assertEquals(run.code, 0, `${run.stdout}${run.stderr}`);
-    assert(run.stderr.includes("3 modules, 0 diagnostics"), run.stderr);
-    assertEquals(
-      Deno.readTextFileSync(`${dir}/host.effi.ts`).split("\n", 1)[0],
-      "// Generated from host.effi by the Effektive compiler. Do not edit.",
-    );
-    const map: unknown = JSON.parse(
-      Deno.readTextFileSync(`${dir}/host.effi.ts.map`),
-    );
-    assert(typeof map === "object" && map !== null && "sources" in map);
-    assertEquals(map.sources, ["host.effi"]);
-    const fmt = await deno(dir, ["fmt", "--check", "host.effi.ts"]);
-    assertEquals(fmt.code, 0, `deno fmt --check failed:\n${fmt.stderr}`);
-  });
-});
-
-Deno.test("source code constructs a host interface data type and error from its companion module, and runs", async () => {
-  await withTemporary(async (dir) => {
-    copyDirectory(new URL("emit/host-companion/", FIXTURES), dir);
-    const built = await effektive(["build", dir, "--tsc"]);
-    assertEquals(built.code, 0, `${built.stdout}${built.stderr}`);
-    Deno.writeTextFileSync(`${dir}/deno.json`, tscConfig());
-    const result = await runScript(
-      dir,
-      `
-import { Effect } from "effect";
-import { boom, label, make, read } from "./main.ts";
-import { ClockLive } from "./adapter.ts";
-const error = await Effect.runPromise(Effect.flip(boom()));
-console.log(JSON.stringify({
-  made: make("a"),
-  read: await Effect.runPromise(read().pipe(Effect.provide(ClockLive))),
-  tag: error._tag,
-  label: label(error),
-}));
-`,
-    );
-    assertEquals(result, {
-      made: { id: "a" },
-      read: 7,
-      tag: "h#Boom",
-      label: "x",
-    });
-  });
-});
-
-Deno.test("build --tsc maps a wrong host module to the import in the .eff file", async () => {
-  await withTemporary(async (dir) => {
-    copyDirectory(new URL("examples/", FIXTURES), dir);
-    Deno.copyFileSync(
-      new URL(
-        "host-boundary/users-live-missing-method/users-live.ts",
-        FIXTURES,
-      ),
-      `${dir}/users-live.ts`,
-    );
-    const run = await effektive(["build", dir, "--tsc"]);
-    assertEquals(run.code, 1, run.stderr);
-    const lines = run.stdout.trim().split("\n");
-    assertEquals(lines.length, 1, run.stdout);
-    assert(
-      lines[0].startsWith(
-        'main.eff:3:10: error host-boundary/001: The host module "providers" does not match its declaration file for UsersLive: TS2375',
-      ),
-      lines[0],
-    );
   });
 });
 
@@ -488,86 +388,6 @@ console.log(JSON.stringify({ value, missing: missing._tag, invalid: invalid.mess
       value: "hello from Effect\n",
       missing: "files#FileReadError",
       invalid: "invalid path",
-    });
-  });
-});
-
-Deno.test("opaque host handles pass only through borrowed scoped methods", async () => {
-  await withTemporary(async (dir) => {
-    Deno.writeTextFileSync(
-      `${dir}/effektive.json`,
-      JSON.stringify({
-        host: { files: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-    );
-    Deno.writeTextFileSync(
-      `${dir}/host.effi`,
-      [
-        "export opaque type Handle",
-        "export type Text = string",
-        "export service Files {",
-        "  open(): Handle",
-        "  read(borrow handle: Handle): Text",
-        "  close(borrow handle: Handle): void",
-        "}",
-        "",
-      ].join("\n"),
-    );
-    Deno.writeTextFileSync(
-      `${dir}/main.eff`,
-      [
-        'import { Handle, Text, Files } from "host:files"',
-        "const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)",
-        "export const load = (): Text with Files.open | Files.read | Files.close ~>",
-        "  using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }",
-        "",
-      ].join("\n"),
-    );
-    Deno.writeTextFileSync(
-      `${dir}/host.ts`,
-      `
-import { Context, Effect } from "effect";
-export type Handle = { readonly value: string };
-export type Text = string;
-export let closes = 0;
-export class Files extends Context.Service<Files, {
-  readonly open: () => Effect.Effect<Handle>;
-  readonly read: (handle: Handle) => Effect.Effect<Text>;
-  readonly close: (handle: Handle) => Effect.Effect<void>;
-}>()("host#Files") {}
-`,
-    );
-    const built = await effektive(["build", dir, "--tsc"]);
-    assertEquals(validationProblems(dir), []);
-    assertEquals(built.code, 0, built.stdout + built.stderr);
-    Deno.writeTextFileSync(`${dir}/deno.json`, tscConfig());
-    Deno.writeTextFileSync(
-      `${dir}/run.ts`,
-      `
-import { Effect, Layer } from "effect";
-import { Files } from "./host.ts";
-import { load } from "./main.ts";
-let closes = 0;
-const Live = Layer.succeed(Files)({
-  open: () => Effect.succeed({ value: "hello" }),
-  read: (handle) => Effect.succeed(handle.value),
-  close: () => Effect.sync(() => { closes++; }),
-});
-const value = await Effect.runPromise(load().pipe(Effect.provide(Live)));
-console.log(JSON.stringify({ value, closes }));
-`,
-    );
-    const run = await deno(dir, [
-      "run",
-      "--config",
-      "deno.json",
-      "--check",
-      "run.ts",
-    ]);
-    assertEquals(run.code, 0, run.stderr);
-    assertEquals(JSON.parse(run.stdout.trim()), {
-      value: "hello",
-      closes: 1,
     });
   });
 });

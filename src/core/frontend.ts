@@ -48,10 +48,9 @@ export {
   generatedHeader,
   generatedPathOf,
   generatedSourceOf,
-  isInterfacePath,
-  isModulePath,
+  isRetiredInterfacePath,
+  isSourcePath,
   joinPath,
-  modulePathsOf,
   sourceMapPathOf,
 } from "./paths.ts";
 export type { Project } from "./project.ts";

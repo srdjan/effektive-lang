@@ -1,6 +1,3 @@
 import { load, Path, Text, FileReadError, Files } from "./files.eff"
-import { FilesLive } from "host:providers"
-
-export const live: Layer<Files> = FilesLive
 
 export const main = (path: Path): Text fails FileReadError with Files.read ~> load(path)

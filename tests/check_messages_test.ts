@@ -1,7 +1,7 @@
 // Messages and spans of checker diagnostics that other tests assert by code only
 // or not at all: block-local recursion, error-construction arity, a stream
-// callback that is not an inline arrow, a duplicate record binding field, the
-// service borrow checks, and three constructor and wildcard pattern messages.
+// callback that is not an inline arrow, a duplicate record binding field, and
+// constructor and wildcard pattern messages.
 // Every test runs through the public entry `checkProject`.
 
 import { assertEquals } from "@std/assert";
@@ -18,19 +18,6 @@ function located(files: Readonly<Record<string, string>>): string[] {
 function locatedModule(source: string): string[] {
   return located({ "effektive.json": "{}", "main.eff": source });
 }
-
-const HOST_FILES = {
-  "effektive.json": JSON.stringify({
-    host: { files: { interface: "./host.effi", module: "./host.ts" } },
-  }),
-  "host.effi": `export opaque type Handle
-export type Text = string
-export service Files {
-  read(borrow handle: Handle): Text
-}
-`,
-  "host.ts": "export {};",
-};
 
 Deno.test("a local function that refers to itself is execution-mode/003", () => {
   assertEquals(
@@ -105,18 +92,6 @@ export const f = (r: R): Int => {
   );
 });
 
-Deno.test("a service borrow parameter in a source module gets two diagnostics at one span", () => {
-  assertEquals(
-    locatedModule(`type Int = int
-export service S { read(borrow x: Int): Int }
-`),
-    [
-      "type-mismatch/010 a service borrow parameter belongs in a host interface 39-52",
-      "type-mismatch/010 borrow parameters need an opaque type 39-52",
-    ],
-  );
-});
-
 Deno.test("a wildcard arm after arms that cover every value is unreachable", () => {
   assertEquals(
     locatedModule(`type Int = int
@@ -177,25 +152,6 @@ export const f = (s: Tagged): Text =>
 `),
     [
       "pattern/004 an earlier arm matches on the field `kind`; every arm must use the same discriminator field 180-196",
-    ],
-  );
-});
-
-Deno.test("a constructor pattern on an opaque type is rejected", () => {
-  assertEquals(
-    located({
-      ...HOST_FILES,
-      "main.eff": `import { Handle, Files, Text } from "host:files"
-const a = (h: Handle): Text =>
-  match h {
-    Handle(x) => "t",
-    _ => "other"
-  }
-`,
-    }),
-    [
-      "pattern/004 a match cannot take a value of type Handle; version 0 matches options, errors, tagged records, records with a literal discriminator field, literals, primitives, and nullable unions 88-89",
-      "pattern/004 `Handle` is an opaque type, not a tagged record; a constructor pattern names a tagged record or an error 96-105",
     ],
   );
 });

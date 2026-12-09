@@ -1,7 +1,7 @@
 // Rename proves that declaration anchors remain the same after re-resolution,
 // including uses of symbols that the requested rename does not edit.
 import type { EditorOffset, EditorPath, EditorText } from "./editor.ts";
-import { isModulePath, isSourcePath } from "./paths.ts";
+import { isSourcePath } from "./paths.ts";
 import {
   BUILTIN_TYPE_NAMES,
   PRELUDE_NAMES,
@@ -40,7 +40,7 @@ export function prepareRenameAt(
   ) return undefined;
   const occurrences = revision.symbolIndex().byIdentity.get(hit.identity) ?? [];
   if (
-    occurrences.some((o) => !isModulePath(o.span.source))
+    occurrences.some((o) => !isSourcePath(o.span.source))
   ) {
     return undefined;
   }

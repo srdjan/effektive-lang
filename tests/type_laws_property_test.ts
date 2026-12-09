@@ -58,7 +58,7 @@ Deno.test("each generated type fits itself on both implementations", () => {
     }
   }
   assertEquals(failures.length, 0, report(failures));
-  assertEquals(checked, 16248);
+  assertEquals(checked, 16240);
 });
 
 Deno.test("assignment of plain types is transitive on both implementations", () => {
@@ -101,7 +101,7 @@ Deno.test("assignment of plain types is transitive on both implementations", () 
     validator += check("validator", validatorTable);
   }
   assertEquals(failures.length, 0, report(failures));
-  assertEquals({ checker, validator }, { checker: 19846, validator: 19846 });
+  assertEquals({ checker, validator }, { checker: 13429, validator: 13429 });
 });
 
 Deno.test("the checker and the validator agree on generated pairs", () => {
@@ -140,25 +140,25 @@ Deno.test("the checker and the validator agree on generated pairs", () => {
     }
   }
   assertEquals(disagreements.length, 0, report(disagreements));
-  assertEquals(answers, { fit: 33912, rejected: 46088 });
-  assertEquals(authorityDecided, 967);
+  assertEquals(answers, { fit: 33763, rejected: 46237 });
+  assertEquals(authorityDecided, 1041);
   assertEquals(Object.fromEntries([...kinds].sort()), {
-    "retry-schedule": 1530,
-    array: 2329,
-    effect: 5577,
-    function: 5178,
-    literal: 851,
-    named: 5354,
-    option: 2309,
-    primitive: 1363,
-    provider: 1542,
-    record: 1596,
-    ref: 1580,
-    schema: 1628,
-    sink: 3620,
-    stream: 1569,
-    tuple: 1577,
-    union: 2397,
+    "retry-schedule": 1498,
+    array: 2351,
+    effect: 5539,
+    function: 5109,
+    literal: 885,
+    named: 5264,
+    option: 2411,
+    primitive: 1445,
+    provider: 1591,
+    record: 1602,
+    ref: 1591,
+    schema: 1572,
+    sink: 3670,
+    stream: 1545,
+    tuple: 1546,
+    union: 2381,
   });
 });
 

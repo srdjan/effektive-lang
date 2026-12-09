@@ -35,9 +35,7 @@ Deno.test("service workflow passes real loopback HTTP and file-backed SQLite acc
       );
     }
     for (
-      const result of emitProject(lowered, {
-        config: project.value.analysis.project.config,
-      }).values()
+      const result of emitProject(lowered).values()
     ) {
       assert(result.ok, JSON.stringify(result));
       Deno.writeTextFileSync(`${dir}/${result.value.path}`, result.value.text);

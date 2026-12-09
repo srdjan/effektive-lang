@@ -66,7 +66,6 @@ export type FunctionType = {
   readonly kind: "function";
   readonly execution: Execution;
   readonly parameters: readonly Type[];
-  readonly borrows?: readonly boolean[];
   /** Checked inputs accept raw unknown values and validate before body execution. */
   readonly checked?: readonly boolean[];
   readonly result: Type;
@@ -103,7 +102,6 @@ export type Parameter = {
   readonly id: LocalId;
   readonly name: string;
   readonly type: Type;
-  readonly borrow?: boolean;
   readonly span: Span;
 };
 
@@ -246,7 +244,6 @@ export type TypeDecl = {
       readonly sealed?: true;
     };
   readonly predicate?: Predicate;
-  readonly opaque?: boolean;
   readonly span: Span;
 };
 
@@ -266,7 +263,6 @@ export type MethodDecl = {
   readonly name: string;
   readonly type: FunctionType;
   readonly replayability?: Replayability;
-  readonly borrows?: readonly boolean[];
   readonly span: Span;
 };
 

@@ -76,26 +76,13 @@ export function runSaveRound(input: SaveRoundInput): SaveRound {
   const { fs, root, revision, owns } = input;
   const names = revision.moduleNames();
   const present = new Set(names);
-  const activeSources = new Set(revision.sourceTexts().keys());
   const removals: ModuleRemoval[] = [];
   const kept: string[] = [];
   for (const name of input.previous) {
-    if (!owns(name)) continue;
-    if (!present.has(name)) {
-      const { removed, notes } = removeStaleOutputs(fs, root, name);
-      removals.push({ name, removed, notes });
-      if (input.removal === "retry" && notes.length > 0) kept.push(name);
-      continue;
-    }
-    const { removed, notes } = removeStaleOutputs(
-      fs,
-      root,
-      name,
-      activeSources,
-    );
-    if (removed.length > 0 || notes.length > 0) {
-      removals.push({ name, removed, notes });
-    }
+    if (!owns(name) || present.has(name)) continue;
+    const { removed, notes } = removeStaleOutputs(fs, root, name);
+    removals.push({ name, removed, notes });
+    if (input.removal === "retry" && notes.length > 0) kept.push(name);
   }
   const { writable, held } = planWrites(revision);
   const outputs = writeGenerated(

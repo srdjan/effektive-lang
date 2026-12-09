@@ -1,12 +1,10 @@
-// Scope operations, resource lifetimes and opaque borrowed parameters.
+// Scope operations and resource lifetimes.
 import type { TypeEnv } from "../signatures.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
-import { isTypeId, serviceOfCapability } from "../ids.ts";
 import {
   type ErrorId,
   type LocalId,
   SCOPE_CAPABILITY,
-  type ServiceId,
   type ValueId,
 } from "../ir.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
@@ -202,10 +200,7 @@ export function withResourceCall(
   expected: TypeRef | undefined,
 ): NodeInfo {
   const acquire = c.callback("using", args[0], [], undefined, true);
-  const opaque = opaqueHandle(c, acquire.result);
-  if (!opaque) {
-    c = operationRecord(c, acquire.result, args[0].node);
-  }
+  c = operationRecord(c, acquire.result, args[0].node);
   const use = c.callback(
     "using",
     args[1],
@@ -241,11 +236,7 @@ export function withResourceCall(
     if (fact?.kind === "arrow" && fact.parameters[0]?.id !== undefined) {
       const body = c.kids(arg.node).at(-1);
       if (body !== undefined) {
-        if (opaque) {
-          c = scopedBorrowUses(c, body, fact.parameters[0].id);
-        } else {
-          c = scopedUses(c, body, fact.parameters[0].id);
-        }
+        c = scopedUses(c, body, fact.parameters[0].id);
       }
     }
   }
@@ -264,40 +255,6 @@ export function withResourceCall(
       EFFECT_ONLY,
     ]),
   );
-}
-
-export function checkBorrowedParameter(
-  c: ScopeContext,
-  body: NodeId | undefined,
-  parameter: {
-    readonly id: LocalId | undefined;
-    readonly type: {
-      readonly ref: TypeRef;
-    };
-  },
-  result: TypeRef,
-): ScopeContext {
-  if (parameter.id === undefined) {
-    return c;
-  }
-  if (!c.isError(parameter.type.ref) && !opaqueHandle(c, parameter.type.ref)) {
-    c = c.report(
-      "type-mismatch/010",
-      "a borrow parameter needs an opaque type",
-      body ?? c.tree.root,
-    );
-  }
-  if (!dataOnly(c.table, result, "value", true)) {
-    c = c.report(
-      "type-mismatch/010",
-      "a borrow function must return data only",
-      body ?? c.tree.root,
-    );
-  }
-  if (body !== undefined) {
-    c = scopedBorrowUses(c, body, parameter.id);
-  }
-  return c;
 }
 
 function scopedUses(
@@ -356,61 +313,6 @@ function operationRecord(
       c = c.report(
         "type-mismatch/010",
         `operation ${field.name} must take and return data-only values`,
-        node,
-      );
-    }
-  }
-  return c;
-}
-
-function opaqueHandle(c: ScopeContext, ref: TypeRef): boolean {
-  const type = c.table.node(c.table.unfold(ref));
-  return type.kind === "named" && isTypeId(type.id) &&
-    c.table.isOpaque(type.id);
-}
-
-function scopedBorrowUses(
-  c: ScopeContext,
-  body: NodeId,
-  id: LocalId,
-): ScopeContext {
-  for (const use of c.localUses(body, id)) {
-    const node = use.node;
-    const parent = use.parent;
-    const grandparent = use.grandparent;
-    const nested = use.nested;
-    const call = parent !== undefined &&
-        kindOf(c.tree, parent) === SyntaxKind.ArgList &&
-        grandparent !== undefined &&
-        kindOf(c.tree, grandparent) === SyntaxKind.CallExpr
-      ? grandparent
-      : undefined;
-    const callee = call === undefined ? undefined : c.kids(call)[0];
-    const method = callee === undefined ? undefined : c.targets.get(callee);
-    const index = parent === undefined ? -1 : c.kids(parent).indexOf(node);
-    const capability = method?.kind === "cap" ? method.id : undefined;
-    const serviceId: ServiceId | undefined = capability === undefined
-      ? undefined
-      : serviceOfCapability(capability);
-    const signature = serviceId === undefined
-      ? undefined
-      : c.services.get(serviceId)?.methods.find((m) => m.id === capability);
-    const functionType = method?.kind === "value"
-      ? c.functionOf(c.valueType(method.id))
-      : undefined;
-    const signatureBorrows = signature?.borrows;
-    const functionBorrows = functionType?.borrows;
-    const signatureBorrowed = signatureBorrows === undefined
-      ? false
-      : signatureBorrows[index] ?? false;
-    const functionBorrowed = functionBorrows === undefined
-      ? false
-      : functionBorrows[index] ?? false;
-    const borrowed = signatureBorrowed || functionBorrowed;
-    if (nested || index < 0 || !borrowed) {
-      c = c.report(
-        "type-mismatch/010",
-        "a borrowed handle may only pass to a borrow-qualified method",
         node,
       );
     }

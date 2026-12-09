@@ -18,9 +18,8 @@ const emitted: EmittedModule = {
   text:
     "// Generated from m.eff by the Effektive compiler. Do not edit.\nexport {};\n",
   spans: [],
-  hostAssertions: [],
 };
-const table = buildSpanTable(emitted, undefined);
+const table = buildSpanTable(emitted);
 const map: SourceMapV3 = {
   version: 3,
   file: "m.ts",

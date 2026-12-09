@@ -7,7 +7,6 @@ import {
   TokenKind,
 } from "../src/core/frontend.ts";
 import { parse } from "../src/core/parse.ts";
-import { fileModeOf } from "../src/core/paths.ts";
 import {
   childrenOf,
   hasProblem,
@@ -121,8 +120,8 @@ function constInitializer(tree: SyntaxTree, name: string): NodeId {
 }
 
 /** Parses text, checks the invariants that hold for every input, and returns the result. */
-function parseChecked(text: string, mode: "eff" | "effi" = "eff") {
-  const result = parse(mode === "eff" ? "t.eff" : "t.effi", text, mode);
+function parseChecked(text: string) {
+  const result = parse("t.eff", text);
   assertEquals(
     printTree(result.tree),
     text,
@@ -132,8 +131,8 @@ function parseChecked(text: string, mode: "eff" | "effi" = "eff") {
   return result;
 }
 
-function parseClean(text: string, mode: "eff" | "effi" = "eff"): SyntaxTree {
-  const result = parseChecked(text, mode);
+function parseClean(text: string): SyntaxTree {
+  const result = parseChecked(text);
   assertEquals(result.diagnostics.map(show), []);
   return result.tree;
 }
@@ -449,41 +448,6 @@ Deno.test("a service method clause on the next line continues the method", () =>
   assertEquals(countKind(tree, SyntaxKind.FailsClause), 1);
 });
 
-Deno.test("host interface files accept provider declarations", () => {
-  const tree = parseClean(
-    'import { Users } from "../users.eff"\nexport provider UsersLive provides Users\n',
-    "effi",
-  );
-  assertEquals(declSummaries(tree).map((d) => d.kind), [
-    "ImportDecl",
-    "ProviderDecl",
-  ]);
-  const full = parseClean(
-    "provider P provides A | B fails E with C.m",
-    "effi",
-  );
-  assertEquals(countKind(full, SyntaxKind.ProvidesClause), 1);
-  assertEquals(countKind(full, SyntaxKind.FailsClause), 1);
-  assertEquals(countKind(full, SyntaxKind.WithClause), 1);
-});
-
-Deno.test("host interface files reject const, and source files reject provider", () => {
-  const constResult = parseChecked("const a = (x: int): int => x", "effi");
-  assertEquals(constResult.diagnostics.map((d) => d.code), ["syntax/012"]);
-  const providerResult = parseChecked("provider P provides S", "eff");
-  assertEquals(providerResult.diagnostics.map((d) => d.code), ["syntax/013"]);
-});
-
-Deno.test("fileModeOf follows the extension", () => {
-  assertEquals(fileModeOf("host/providers.effi"), "effi");
-  assertEquals(fileModeOf("users.eff"), "eff");
-  assertEquals(fileModeOf("anything"), "eff");
-  assertEquals(
-    parse("a.effi", "provider P provides S", undefined).diagnostics,
-    [],
-  );
-});
-
 Deno.test("void is valid as a type and reserved as a name", () => {
   parseClean("const f = (): void => 1");
   parseClean("service S { f(): void }");
@@ -547,7 +511,7 @@ Deno.test("an error span covers a token on the same line and ends a line when th
 });
 
 Deno.test("diagnostic spans carry the source path", () => {
-  const result = parse("dir/a.eff", "const a = )", undefined);
+  const result = parse("dir/a.eff", "const a = )");
   assertEquals(
     result.diagnostics.map((d) => [d.span.source, d.code, d.message]),
     [["dir/a.eff", "syntax/008", "expected an expression, found `)`"]],
@@ -680,7 +644,7 @@ Deno.test("data is an ordinary name and no declaration word", () => {
 
 Deno.test("unparen strips nested parenthesis expressions and keeps a malformed one", () => {
   const kindsAfterUnparen = (source: string): string => {
-    const { tree } = parse("t.eff", source, undefined);
+    const { tree } = parse("t.eff", source);
     const initializer = constInitializer(tree, "x");
     return kindName(kindOf(tree, unparen(tree, initializer)));
   };
@@ -734,7 +698,7 @@ Deno.test("a block arrow body without a record start parses as before", () => {
   assertEquals(countKind(empty.tree, SyntaxKind.Block), 1);
 });
 
-Deno.test("a with clause parses after an arrow header, in a function type, and in a provider", () => {
+Deno.test("a with clause parses after an arrow header, and in a function type", () => {
   const arrow = parseClean("const f = (): int fails E with S.m => 1");
   assertEquals(countKind(arrow, SyntaxKind.FailsClause), 1);
   assertEquals(countKind(arrow, SyntaxKind.WithClause), 1);
@@ -743,8 +707,6 @@ Deno.test("a with clause parses after an arrow header, in a function type, and i
   );
   assertEquals(countKind(functionType, SyntaxKind.FunctionType), 1);
   assertEquals(countKind(functionType, SyntaxKind.WithClause), 1);
-  const provider = parseClean("provider P provides S with C.m", "effi");
-  assertEquals(countKind(provider, SyntaxKind.WithClause), 1);
 });
 
 Deno.test("uses is an ordinary name and starts no clause", () => {
@@ -896,7 +858,7 @@ Deno.test("isArithmeticOperator accepts the four arithmetic operators only", () 
 });
 
 Deno.test("memberAccessParts returns the base and the member of a field access", () => {
-  const result = parse("t.eff", "const x = a.b\n", "eff");
+  const result = parse("t.eff", "const x = a.b\n");
   const node = findFirst(result.tree, SyntaxKind.FieldExpr);
   assertEquals(node === undefined, false);
   const parts = memberAccessParts(result.tree, node!);
@@ -916,7 +878,7 @@ function fieldExprs(tree: SyntaxTree): NodeId[] {
 }
 
 Deno.test("memberAccessParts returns no member when the only Name child is the base", () => {
-  const result = parse("t.eff", "const v = a . ( .\n", "eff");
+  const result = parse("t.eff", "const v = a . ( .\n");
   const nodes = fieldExprs(result.tree);
   assertEquals(nodes.length, 2);
   const parts = memberAccessParts(result.tree, nodes[0]);
@@ -925,7 +887,7 @@ Deno.test("memberAccessParts returns no member when the only Name child is the b
 });
 
 Deno.test("printTree prints the tokens and trivia of the tree, not the stored text", () => {
-  const { tree } = parse("t.eff", "const a = 1\n", "eff");
+  const { tree } = parse("t.eff", "const a = 1\n");
   assertEquals(printTree(tree), "const a = 1\n");
   assertEquals(
     printTree({ ...tree, text: tree.text + "tail" }),
@@ -1069,31 +1031,11 @@ export const f = (): Int
   }
 `;
   assertEquals(diagnosticsOf(source), []);
-
-  const effi = Program(undefined).update({
-    set: {
-      "effektive.json": "{}",
-      "dep.eff": `type Int = int
-export error Err = {}
-export service Logger { log(): void }
-export service S { op(): Int fails Err }
-`,
-      "host.effi": `import { Err, Logger, S } from "./dep.eff"
-export provider P provides S
-  fails
-    Err
-  with
-    Logger.log
-`,
-    },
-  });
-  assert(effi.ok);
-  assertEquals(effi.value.diagnostics, []);
 });
 
 Deno.test("syntax: hoisted kindName returns the exact name for every SyntaxKind and fallback for unknown", () => {
   const entries = Object.entries(SyntaxKind);
-  assertEquals(entries.length, 73);
+  assertEquals(entries.length, 72);
   for (const [name, value] of entries) {
     assertEquals(kindName(value), name);
   }
@@ -1141,28 +1083,19 @@ Deno.test("PRU3-9: malformed [...] spread reports diagnostics without inserting 
   }
 });
 
-Deno.test("service method replayability modifiers parse contextually in .eff and .effi without colliding with idempotent names", () => {
+Deno.test("service method replayability modifiers parse contextually without colliding with idempotent names", () => {
   const checked = checkProject(
     memoryHost({
-      "effektive.json": JSON.stringify({
-        host: { files: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": `export type Int = int
-export service HostSvc {
-  readonly fetch(): Int
-  idempotent commit(): void
-  readonly idempotent(): Int
-}
-`,
-      "main.eff": `import { Int, HostSvc } from "host:files"
+      "effektive.json": "{}",
+      "main.eff": `type Int = int
 service LocalSvc {
   readonly read(): Int
   idempotent write(): void
   idempotent(): Int
 }
 export const idempotent: Int = 1
-export const use = (): Int with HostSvc.fetch | HostSvc.idempotent | LocalSvc.idempotent ~>
-  idempotent + HostSvc.fetch() + HostSvc.idempotent() + LocalSvc.idempotent()
+export const use = (): Int with LocalSvc.idempotent ~>
+  idempotent + LocalSvc.idempotent()
 `,
     }),
     "",
@@ -1178,19 +1111,7 @@ export const use = (): Int with HostSvc.fetch | HostSvc.idempotent | LocalSvc.id
       "service S { readonly readonly m(): Int }\ntype Int = int\n",
     ]
   ) {
-    const parsed = parse("m.eff", duplicate, fileModeOf("m.eff"));
+    const parsed = parse("m.eff", duplicate);
     assertEquals(parsed.diagnostics.map((d) => d.code), ["syntax/009"]);
   }
-
-  const effiDup = checkProject(
-    memoryHost({
-      "effektive.json": "{}",
-      "host.effi":
-        "export type Int = int\nexport service S { readonly idempotent m(): Int }\n",
-    }),
-    "",
-    ["host.effi"],
-  );
-  assert(effiDup.ok);
-  assertEquals(effiDup.value.diagnostics.map((d) => d.code), ["syntax/009"]);
 });

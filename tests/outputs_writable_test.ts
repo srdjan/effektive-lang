@@ -25,30 +25,6 @@ Deno.test("planWrites writes no member of an import cycle with an error", () => 
   );
 });
 
-Deno.test("planWrites writes the companion of a host interface target", () => {
-  const read = (path: string) =>
-    Deno.readTextFileSync(
-      new URL(`../fixtures/examples/${path}`, import.meta.url),
-    );
-  const revision = Program(undefined).update({
-    set: {
-      "effektive.json": read("effektive.json"),
-      "users-service.eff": read("users-service.eff"),
-      "users.eff": read("users.eff"),
-      "host/providers.effi": read("host/providers.effi"),
-      "main.eff": read("main.eff"),
-    },
-  });
-  if (!revision.ok) throw new Error(JSON.stringify(revision));
-  assertEquals(revision.value.diagnostics.map((d) => d.code), []);
-  assertEquals([...planWrites(revision.value).writable].sort(), [
-    "host/providers",
-    "main",
-    "users",
-    "users-service",
-  ]);
-});
-
 Deno.test("planWrites writes every module of a clean chain", () => {
   assertEquals(
     writable({
@@ -62,7 +38,7 @@ Deno.test("planWrites writes every module of a clean chain", () => {
   );
 });
 
-Deno.test("planWrites writes no module whose imported host interface has an error", () => {
+Deno.test("planWrites writes no module whose imported module has an error", () => {
   const read = (path: string) =>
     Deno.readTextFileSync(
       new URL(`../fixtures/examples/${path}`, import.meta.url),
@@ -70,23 +46,18 @@ Deno.test("planWrites writes no module whose imported host interface has an erro
   const revision = Program(undefined).update({
     set: {
       "effektive.json": read("effektive.json"),
-      "users-service.eff": read("users-service.eff"),
+      "users-service.eff": `${read("users-service.eff")}type Bad = Missing\n`,
       "users.eff": read("users.eff"),
-      "host/providers.effi": `${
-        read("host/providers.effi")
-      }type Bad = Missing\n`,
       "main.eff": read("main.eff"),
     },
   });
   if (!revision.ok) throw new Error(JSON.stringify(revision));
   assertEquals(
     revision.value.diagnostics.map((d) => d.span.source),
-    ["host/providers.effi"],
+    ["users-service.eff"],
   );
-  // The broken companion stays in the list, and `writeGenerated` skips it. Main is out.
+  // The broken module stays in the list, and `writeGenerated` skips it. Its importers are out.
   assertEquals([...planWrites(revision.value).writable].sort(), [
-    "host/providers",
-    "users",
     "users-service",
   ]);
 });

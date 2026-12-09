@@ -8,7 +8,7 @@ import { parse } from "../src/core/parse.ts";
 import { FIXTURES } from "./helpers.ts";
 
 function indexOf(text: string, path = "m.eff") {
-  return buildIndex(parse(path, text, undefined).tree);
+  return buildIndex(parse(path, text).tree);
 }
 
 function decl(text: string, name: string): DeclEntry {
@@ -92,20 +92,14 @@ Deno.test("a service method span covers the method signature", () => {
   );
 });
 
-Deno.test("a provider in an interface file is indexed with the provider kind", () => {
-  const text = 'import { U } from "./u.eff"\nexport provider P provides U\n';
-  const p = indexOf(text, "h.effi").byName.get("P")!;
-  assertEquals(p.kind, "provider");
-  assertEquals(sliceOf(text, p.span), "export provider P provides U");
-});
-
 Deno.test("an import entry holds its names and its decoded specifier", () => {
-  const text = 'import { a, b } from "./lib.eff"\nimport { c } from "host:x"\n';
+  const text =
+    'import { a, b } from "./lib.eff"\nimport { c } from "./x.eff"\n';
   const imports = indexOf(text).imports;
   assertEquals(imports.length, 2);
   assertEquals(imports[0].names.map((n) => n.name), ["a", "b"]);
   assertEquals(imports[0].specifier, "./lib.eff");
-  assertEquals(imports[1].specifier, "host:x");
+  assertEquals(imports[1].specifier, "./x.eff");
   assertEquals(sliceOf(text, imports[0].specifierSpan!), '"./lib.eff"');
 });
 

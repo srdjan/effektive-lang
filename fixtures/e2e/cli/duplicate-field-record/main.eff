@@ -1,4 +1,4 @@
-import { Dup } from "host:x"
+type Dup = { a: int, a: int }
 type Two = { a: int, b: int }
 
 export const widen = (x: Two): Dup => x

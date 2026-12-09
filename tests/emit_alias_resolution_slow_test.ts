@@ -15,7 +15,7 @@ Deno.test("pure functions lift through alias chains up to the accepted depth", a
   const checked = checkModule(source, "main.eff");
   const lowered = assertValidProject(checked);
   const output = await runStrictTarget(
-    emitProject(lowered, { config: checked.analysis.project.config }),
+    emitProject(lowered),
     `import { Effect } from "effect";
 import { ${
       depths.map((depth) => `lifted${depth}`).join(", ")

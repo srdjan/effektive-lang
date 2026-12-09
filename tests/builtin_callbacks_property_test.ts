@@ -507,22 +507,6 @@ const WRAPS: readonly string[] = [
 
 const ESCAPE_RECORD =
   "type-mismatch/010 a scoped operation record may only be used as the direct receiver of an operation call";
-const ESCAPE_HANDLE =
-  "type-mismatch/010 a borrowed handle may only pass to a borrow-qualified method";
-
-const HOST_FILES = {
-  "effektive.json": JSON.stringify({
-    host: { files: { interface: "./host.effi", module: "./host.ts" } },
-  }),
-  "host.effi": `export opaque type Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
-  close(borrow handle: Handle): void
-}
-`,
-};
 
 function diagnosticsOfFiles(files: Readonly<Record<string, string>>): string[] {
   const updated = Program("").update({ set: new Map(Object.entries(files)) });
@@ -541,24 +525,6 @@ function scopedProgram(field: string, wrap: string, record: string): string {
 service Files { open(): { read: () ~> Text, close: () ~> void } }
 const probe = () ~> using (file = Files.open()) { ${text} } finally { file.close() }
 `;
-}
-
-/** A borrowed host handle in a record, with the selected field name. */
-function handleFiles(
-  field: string,
-  wrap: string,
-  record: string,
-): Readonly<Record<string, string>> {
-  const text = wrap.replace("RECORD", record.replace("$", field))
-    .replace("USE", "Files.read(handle)")
-    .replace("END", "Files.read(handle)");
-  return {
-    ...HOST_FILES,
-    "main.eff": `import { Handle, Text, Files } from "host:files"
-const probe = (): Text with Files.open | Files.read | Files.close ~>
-  using (handle = Files.open()) { ${text} } finally { Files.close(handle) }
-`,
-  };
 }
 
 function sweepScoped(
@@ -587,19 +553,6 @@ function sweepScoped(
         `${where}: changed scoped name`,
       );
       tally(counts, "scoped record");
-      const sameHandle = diagnosticsOfFiles(
-        handleFiles("handle: handle", wrap, record),
-      );
-      const renamedHandle = diagnosticsOfFiles(
-        handleFiles("captured: handle", wrap, record),
-      );
-      assertEquals(sameHandle, [ESCAPE_HANDLE], `${where}: same handle name`);
-      assertEquals(
-        renamedHandle,
-        [ESCAPE_HANDLE],
-        `${where}: changed handle name`,
-      );
-      tally(counts, "borrowed handle");
     }
   }
 }
@@ -607,10 +560,7 @@ function sweepScoped(
 Deno.test("BP2-21.L3: a scoped handle in a record escapes with the local name or another field name", () => {
   const counts = new Map<string, number>();
   sweepScoped(counts, [1, 2, 3, 4, 5, 6, 7, 8], 8);
-  assertEquals(sorted(counts), [
-    ["borrowed handle", 64],
-    ["scoped record", 64],
-  ]);
+  assertEquals(sorted(counts), [["scoped record", 64]]);
 });
 // ------------------------------------------------------------------ L4
 

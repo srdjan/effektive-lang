@@ -278,7 +278,6 @@ const DECLARATION_WORDS: readonly string[] = [
   "type",
   "error",
   "service",
-  "provider",
 ];
 
 /**
@@ -489,7 +488,7 @@ export const greeting: Text = "caf\\u00e9 /* not a comment */" /* after a value 
 // A line comment at the end without a newline`;
 
 /**
- * The `.eff` and `.effi` files of the example project, one commented program,
+ * The `.eff` files of the example project, one commented program,
  * and one generated project for each seed. The label names the origin of a file.
  */
 export function seedPrograms(
@@ -498,7 +497,7 @@ export function seedPrograms(
   const seeds: SeedProgram[] = [];
   const add = (label: string, files: Record<string, string>) => {
     for (const [path, text] of Object.entries(files)) {
-      if (path.endsWith(".eff") || path.endsWith(".effi")) {
+      if (path.endsWith(".eff")) {
         seeds.push({ label, path, text });
       }
     }

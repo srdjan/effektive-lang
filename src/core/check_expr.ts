@@ -24,7 +24,6 @@ import {
   arrowBody,
   type BinaryOperator,
   functionParts,
-  hasModifier,
   initOf,
   isArithmeticOperator,
   isDurationLiteral,
@@ -109,7 +108,6 @@ import {
   type NodeInfo,
 } from "./tables.ts";
 import {
-  containsOpaqueType,
   containsUnknownPredicateInput,
   dataOnly,
   literalFitsPrimitive,
@@ -147,7 +145,6 @@ import type {
 } from "./check_builtins/rows.ts";
 import type { SchemaContext } from "./check_builtins/schema.ts";
 import {
-  checkBorrowedParameter,
   outcomeType,
   type ScopeContext,
   withResourceCall,
@@ -916,7 +913,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         PURE_EFFECTS,
       );
     }
-    if (target.kind === "value" || target.kind === "provider") {
+    if (target.kind === "value") {
       return finish(node, benv.values(target.id), PURE_EFFECTS);
     }
     if (optionConstructorOf(target) === "none") {
@@ -980,10 +977,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       return constructFrom(node, target.id, record, "tagged record", args);
     }
     if (target.kind === "cap") return perform(node, target.id, args);
-    if (
-      target.kind === "local" || target.kind === "value" ||
-      target.kind === "provider"
-    ) {
+    if (target.kind === "local" || target.kind === "value") {
       return apply(node, referenceInfo(callee, target, undefined), args);
     }
     return unresolvedCall(node, args);
@@ -1270,12 +1264,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     id: TypeId,
     args: readonly Arg[],
   ): NodeInfo {
-    if (table.isOpaque(id)) {
-      return rejectCall(node, args, {
-        code: "type-mismatch/010",
-        message: "an opaque type cannot be constructed in source",
-      });
-    }
     const base = table.identityBaseOf(id);
     if (base === undefined) {
       // A body that did not parse has the error type, so its uses report nothing more.
@@ -2049,7 +2037,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       if (!pendingLocals.has(target.id)) {
         type = bodyTable.locals.get(target.id);
       }
-    } else if (target.kind === "value" || target.kind === "provider") {
+    } else if (target.kind === "value") {
       type = benv.values(target.id);
     }
     return type === undefined || type === table.error ? undefined : type;
@@ -2466,18 +2454,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       readonly type: TypeRef;
       readonly inferred: boolean;
     }[] = [];
-    let borrowed = false;
     for (const parameter of params.entries()) {
       const i = parameter[0];
       const param = parameter[1];
-      if (hasModifier(tree, param, "borrow")) {
-        checker = report(
-          "type-mismatch/010",
-          "a local function cannot declare a borrow parameter",
-          param,
-        );
-        borrowed = true;
-      }
       const parameterParts = paramParts(tree, param);
       const nameNode = parameterParts.name;
       const typeNode = parameterParts.type;
@@ -2546,7 +2525,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       context?.result,
     );
     refinements = refinements.restore(refinementScope);
-    return borrowed ? finish(node, table.error, PURE_EFFECTS) : result;
+    return result;
   }
 
   function implicitArrow(
@@ -2837,18 +2816,13 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     declared: FunctionNode,
     requirements: readonly CapabilityId[],
   ): TypeRef {
-    const spec = {
+    return table.function({
       execution: declared.execution,
       parameters: declared.parameters,
       result: declared.result,
       failures: declared.failures,
       requirements: requirements,
-    };
-    return table.function(
-      declared.borrows === undefined
-        ? spec
-        : { ...spec, borrows: declared.borrows },
-    );
+    });
   }
 
   /**
@@ -3384,11 +3358,6 @@ export function checkFunctionBody(
       nodeSpan(benv.env.tree, bodyNode),
     ));
   }
-  for (const parameter of signature.parameters) {
-    if (parameter.borrow) {
-      checker = checkBorrowedBody(checker, bodyNode, parameter, run.result);
-    }
-  }
   const table = benv.env.table;
   const failures = checkedInput && !run.failures.includes(SCHEMA_ERROR_ID)
     ? sortedUnique([...run.failures, SCHEMA_ERROR_ID])
@@ -3431,7 +3400,6 @@ function reportCheckedInputs(
     const table = benv.env.table;
     if (
       !dataOnly(table, parameter.type.ref, "entry", true) ||
-      containsOpaqueType(table, parameter.type.ref) ||
       table.foreignSealedOf(benv.env.module, parameter.type.ref) !== undefined
     ) {
       checker = checker.addDiagnostic(makeDiagnostic(
@@ -3458,18 +3426,6 @@ function reportCheckedInputs(
           : []
       ),
     ));
-  }
-  return checker;
-}
-
-function checkBorrowedBody(
-  checker: BodyChecker,
-  body: NodeId | undefined,
-  parameter: FunctionSignature["parameters"][number],
-  result: TypeRef,
-): BodyChecker {
-  if (checkBorrowedParameter(checker, body, parameter, result) === checker) {
-    return checker;
   }
   return checker;
 }

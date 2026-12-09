@@ -9,7 +9,6 @@ import {
   type LowerError,
   lowerModule,
   lowerProject,
-  memoryHost,
   serializeModule,
 } from "../src/core/frontend.ts";
 import type { Expr, ModuleIR, Span } from "../src/core/ir.ts";
@@ -121,7 +120,6 @@ Deno.test("the six examples lower, serialize, and keep sorted unique sets", () =
   const results = lowerProject(examples());
   assertEquals([...results.keys()].sort(), [
     "collections",
-    "host/providers",
     "log",
     "main",
     "pay",
@@ -135,8 +133,7 @@ Deno.test("the six examples lower, serialize, and keep sorted unique sets", () =
     assertSetsSorted(JSON.parse(text.value));
     assert(text.value.endsWith("}\n"));
     assertEquals(result.value.module, name);
-    const extension = name === "host/providers" ? "effi" : "eff";
-    assertEquals(result.value.sources, [`${name}.${extension}`]);
+    assertEquals(result.value.sources, [`${name}.eff`]);
   }
 });
 
@@ -145,43 +142,6 @@ Deno.test("a module outside the project is not lowered", () => {
     tag: "unknown-module",
     module: "nowhere",
   });
-});
-
-Deno.test("a host interface lowers its declarations, exports each one, and validates", () => {
-  const files = {
-    "effektive.json":
-      '{ "host": { "x": { "interface": "./host.effi", "module": "./adapter.ts" } } }',
-    "host.effi": `export opaque type Conn
-export type Text = string
-error Boom = { message: Text }
-export type Token = { id: Text }
-export service Clock { now(): Text fails Boom }
-export provider ClockLive provides Clock fails Boom
-`,
-    "main.eff": `import { Token, Clock, ClockLive } from "host:x"
-export const id = (t: Token): Token => t
-`,
-  };
-  const result = checkProject(memoryHost(files), "", ["main.eff"]);
-  assert(result.ok, JSON.stringify(result));
-  assertEquals(result.value.diagnostics.map((d) => d.code), []);
-  const ir = lowered(result.value, "host");
-  assertEquals(ir.sources, ["host.effi"]);
-  assertEquals(
-    ir.declarations.map((d) => `${d.kind} ${d.name}`),
-    ["type Conn", "type Text", "error Boom", "type Token", "service Clock"],
-  );
-  assertEquals(ir.exports, [
-    "error:host#Boom",
-    "service:host#Clock",
-    "type:host#Conn",
-    "type:host#Text",
-    "type:host#Token",
-  ]);
-  assertEquals(
-    validateModule(ir, new Map([["host.effi", files["host.effi"]]])),
-    [],
-  );
 });
 
 Deno.test("the service contract keeps declaration order and sorted exports", () => {
@@ -203,34 +163,24 @@ Deno.test("the service contract keeps declaration order and sorted exports", () 
 
 // ------------------------------------------------------------------ imports
 
-Deno.test("main imports the users consumer, service contract, and host module", () => {
+Deno.test("main imports the users consumer and the service contract", () => {
   const ir = lowered(examples(), "main");
   assertEquals(ir.imports.map((i) => i.module), [
     "users",
     "users-service",
-    "host:providers",
   ]);
-  const [users, service, host] = ir.imports;
+  const [users, service] = ir.imports;
   assertEquals(users.bindings, [
     { name: "displayName", target: "value:users#displayName" },
   ]);
   assertEquals(service.bindings, [
     { name: "Name", target: "type:users-service#Name" },
-    {
-      name: "StoreUnavailable",
-      target: "error:users-service#StoreUnavailable",
-    },
     { name: "Users", target: "service:users-service#Users" },
   ]);
   assert(service.exports.includes("service:users-service#Users"));
   assertEquals(users.services.map((s) => s.id), [
     "service:users-service#Users",
   ]);
-  assertEquals(host.bindings, [
-    { name: "UsersLive", target: "value:host/providers#UsersLive" },
-  ]);
-  assertEquals(host.exports, ["value:host/providers#UsersLive"]);
-  assertEquals(host.values.map((v) => v.type.kind), ["provider"]);
 });
 
 Deno.test("a module without builtins has no prelude import", () => {

@@ -415,7 +415,7 @@ Deno.test("BP2-41.L3: each identity that a payload mentions is declared in the p
     for (const declarations of GENERATED_SIZES) {
       const generated = generateProject({ declarations, seed });
       const entries = [...generated.sources.keys()].filter((path) =>
-        path.endsWith(".eff") || path.endsWith(".effi")
+        path.endsWith(".eff")
       );
       const message = `seed ${seed} declarations ${declarations}`;
       const checked = checkProject(
@@ -468,8 +468,8 @@ Deno.test("BP2-41.L3: each identity that a payload mentions is declared in the p
 
 const EXPECTED_L3: Tally = {
   "own declarations only": 32,
-  "payload that mentions ids": 152,
-  "payload with foreign declarations": 120,
+  "payload that mentions ids": 120,
+  "payload with foreign declarations": 88,
 };
 
 Deno.test("BP2-41.L4: the lowered modules do not depend on the insertion order of the files", () => {

@@ -13,7 +13,6 @@ import { PARSER_CHECKED_WORDS } from "../src/core/lex.ts";
 import { parse } from "../src/core/parse.ts";
 import {
   childrenOf,
-  type FileMode,
   hasProblem,
   kindName,
   kindOf,
@@ -29,7 +28,6 @@ import {
   hasModifier,
   initOf,
   isDurationLiteral,
-  isOpaqueTypeDecl,
   kidsOf,
   kidsOfKind,
   literalOf,
@@ -60,7 +58,6 @@ import {
 
 const SEEDS: readonly number[] = [1, 2, 3, 5, 8, 13, 21, 34];
 const PROGRAMS = seedPrograms([1, 2, 3]);
-const MODES: readonly FileMode[] = ["eff", "effi"];
 
 /** One edited text, with the context for a failure message. */
 interface Variant {
@@ -110,10 +107,9 @@ function queryProblem(tree: SyntaxTree, node: NodeId): string | undefined {
         );
       }
     });
-    const opaque: ContextualWord = "opaque";
+    const sealed: ContextualWord = "sealed";
     tokenKindOf(tree, node);
-    hasModifier(tree, node, opaque);
-    isOpaqueTypeDecl(tree, node);
+    hasModifier(tree, node, sealed);
     nameTextOf(tree, node);
     numberTextOf(tree, node);
     isDurationLiteral(tree, node);
@@ -150,59 +146,57 @@ Deno.test("parse and each syntax query never throw, and hasProblem follows the s
   };
   for (const seed of SEEDS) {
     for (const variant of variants(seed)) {
-      for (const mode of MODES) {
-        const context = `${variant.context} ${mode}`;
-        try {
-          const parsed = parse(variant.path, variant.text, mode);
-          const tree = parsed.tree;
-          const syntax = parsed.diagnostics.some((d) =>
-            d.code.startsWith("syntax/")
-          );
-          let missing = false;
-          let error = false;
-          for (let node = 0; node < tree.count; node++) {
-            const kind = kindOf(tree, node);
-            if (kind === SyntaxKind.Missing) missing = true;
-            if (kind === SyntaxKind.Error) error = true;
-            const problem = queryProblem(tree, node);
-            if (problem !== undefined) problems.push(`${context}: ${problem}`);
-          }
-          counts.nodes += tree.count;
-          if (missing) counts.missing++;
-          if (error) counts.error++;
-          const flagged = hasProblem(tree, tree.root);
-          if (flagged !== (missing || error)) {
-            problems.push(
-              `${context}: hasProblem is ${flagged} with missing ${missing} and error ${error}`,
-            );
-          }
-          if (flagged && !syntax) {
-            problems.push(
-              `${context}: hasProblem is true with no syntax diagnostic`,
-            );
-          }
-          if (syntax && !flagged) counts.diagnosticOnly++;
-          if (missing && !syntax) {
-            problems.push(
-              `${context}: a Missing node has no syntax diagnostic`,
-            );
-          }
-          if (syntax) counts.broken++;
-          else counts.clean++;
-        } catch (thrown) {
-          problems.push(`${context}: threw ${String(thrown)}`);
+      const context = variant.context;
+      try {
+        const parsed = parse(variant.path, variant.text);
+        const tree = parsed.tree;
+        const syntax = parsed.diagnostics.some((d) =>
+          d.code.startsWith("syntax/")
+        );
+        let missing = false;
+        let error = false;
+        for (let node = 0; node < tree.count; node++) {
+          const kind = kindOf(tree, node);
+          if (kind === SyntaxKind.Missing) missing = true;
+          if (kind === SyntaxKind.Error) error = true;
+          const problem = queryProblem(tree, node);
+          if (problem !== undefined) problems.push(`${context}: ${problem}`);
         }
+        counts.nodes += tree.count;
+        if (missing) counts.missing++;
+        if (error) counts.error++;
+        const flagged = hasProblem(tree, tree.root);
+        if (flagged !== (missing || error)) {
+          problems.push(
+            `${context}: hasProblem is ${flagged} with missing ${missing} and error ${error}`,
+          );
+        }
+        if (flagged && !syntax) {
+          problems.push(
+            `${context}: hasProblem is true with no syntax diagnostic`,
+          );
+        }
+        if (syntax && !flagged) counts.diagnosticOnly++;
+        if (missing && !syntax) {
+          problems.push(
+            `${context}: a Missing node has no syntax diagnostic`,
+          );
+        }
+        if (syntax) counts.broken++;
+        else counts.clean++;
+      } catch (thrown) {
+        problems.push(`${context}: threw ${String(thrown)}`);
       }
     }
   }
   assertEquals(problems.slice(0, 5), []);
   assertEquals(counts, {
-    clean: 299,
-    broken: 661,
-    diagnosticOnly: 279,
-    missing: 324,
-    error: 216,
-    nodes: 147210,
+    clean: 206,
+    broken: 178,
+    diagnosticOnly: 44,
+    missing: 114,
+    error: 61,
+    nodes: 67612,
   });
 });
 
@@ -254,7 +248,7 @@ Deno.test("a corrupted declaration leaves the later declarations unchanged", () 
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
     PROGRAMS.forEach((program, index) => {
-      const original = parse(program.path, program.text, undefined).tree;
+      const original = parse(program.path, program.text).tree;
       const declarations = kidsOf(original, original.root);
       if (declarations.length < 2) {
         counts.tooFew++;
@@ -267,7 +261,7 @@ Deno.test("a corrupted declaration leaves the later declarations unchanged", () 
           JSON.stringify(replacement.slice(0, 24))
         }`;
       const broken = corrupt(original, declarations, target, replacement);
-      const result = parse(program.path, broken.text, undefined);
+      const result = parse(program.path, broken.text);
       const before = declarationsFrom(
         original,
         original.starts[declarations[target + 1]],
@@ -291,10 +285,10 @@ Deno.test("a corrupted declaration leaves the later declarations unchanged", () 
   }
   assertEquals(problems.slice(0, 5), []);
   assertEquals(counts, {
-    checked: 160,
+    checked: 128,
     tooFew: 0,
-    nestingReported: 24,
-    laterNodes: 531,
+    nestingReported: 16,
+    laterNodes: 449,
   });
 });
 
@@ -304,7 +298,7 @@ Deno.test("a declaration error after a nesting-limit error is still reported", (
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
     PROGRAMS.forEach((program, index) => {
-      const original = parse(program.path, program.text, undefined).tree;
+      const original = parse(program.path, program.text).tree;
       const declarations = kidsOf(original, original.root);
       if (declarations.length < 3) {
         counts.tooFew++;
@@ -316,13 +310,13 @@ Deno.test("a declaration error after a nesting-limit error is still reported", (
         `seed ${seed} program ${index} (${program.label} ${program.path}) declarations ${first} and ${second} of ${declarations.length}`;
       // Replace the later declaration first, so the earlier offsets stay valid.
       const late = corrupt(original, declarations, second, "const broken = )");
-      const lateTree = parse(program.path, late.text, undefined).tree;
+      const lateTree = parse(program.path, late.text).tree;
       const lateDeclarations = kidsOf(lateTree, lateTree.root);
       const both = corrupt(lateTree, lateDeclarations, first, DEEP_PAREN);
       const secondStart = both.after +
         (lateTree.starts[lateDeclarations[second]] -
           lateTree.ends[lateDeclarations[first]]);
-      const result = parse(program.path, both.text, undefined);
+      const result = parse(program.path, both.text);
       const nesting = result.diagnostics.filter((d) =>
         d.code === "syntax/009" && d.span.start < both.after
       );
@@ -355,11 +349,11 @@ Deno.test("a declaration error after a nesting-limit error is still reported", (
   }
   assertEquals(problems.slice(0, 5), []);
   assertEquals(counts, {
-    checked: 144,
-    tooFew: 16,
-    nesting: 144,
-    later: 144,
-    laterNodes: 244,
+    checked: 120,
+    tooFew: 8,
+    nesting: 120,
+    later: 120,
+    laterNodes: 214,
   });
 });
 
@@ -373,7 +367,7 @@ function parseRow(
   readonly nodes: number;
   readonly later: number;
 } {
-  const parsed = parse("main.eff", source, undefined);
+  const parsed = parse("main.eff", source);
   const revision = Program(undefined).update({
     set: { "effektive.json": "{}", "main.eff": source },
   });
@@ -674,7 +668,7 @@ Deno.test("a generated expression printed with its needed parentheses parses bac
       const text = printExpr(expr, 0);
       const source = `const x = ${text}\n`;
       const context = `seed ${seed} step ${step} ${JSON.stringify(text)}`;
-      const parsed = parse("main.eff", source, undefined);
+      const parsed = parse("main.eff", source);
       counts.trees++;
       // A grouping parenthesis follows a space, `!`, or `-`. A call parenthesis follows a name.
       if (/(^|[ !-])\(/.test(text)) counts.grouped++;
@@ -704,7 +698,7 @@ Deno.test("a generated expression printed with its needed parentheses parses bac
 });
 
 function codesOf(source: string): string {
-  return parse("main.eff", source, undefined).diagnostics.map((d) => d.code)
+  return parse("main.eff", source).diagnostics.map((d) => d.code)
     .join(",");
 }
 

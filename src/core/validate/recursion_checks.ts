@@ -161,9 +161,7 @@ function guardedDataGroups(
   for (const id of ids) {
     const roots: Type[] = [];
     const alias = env.aliases.get(id);
-    const opaqueBase = env.opaqueBases.get(id);
     if (alias !== undefined) roots[roots.length] = alias;
-    if (opaqueBase !== undefined) roots[roots.length] = opaqueBase;
     for (
       const f of env.taggedRecords.get(id)?.fields ?? env.errors.get(id) ?? []
     ) {
@@ -287,7 +285,7 @@ export function checkRecursion(ctx: Ctx, ir: ModuleIR): Report {
     if (d.kind !== "type") continue;
     let body: Type | undefined;
     if (d.definition.kind === "alias") body = d.definition.type;
-    else if (!isTrue(d.opaque) && !isTrue(d.definition.tagged)) {
+    else if (!isTrue(d.definition.tagged)) {
       body = d.definition.base;
     }
     if (
@@ -352,13 +350,9 @@ export function checkRecursion(ctx: Ctx, ir: ModuleIR): Report {
     }
     state = state.set(id, 1);
     const alias = world.env.aliases.get(id);
-    const opaqueBase = world.env.opaqueBases.get(id);
     const fields = world.env.taggedRecords.get(id)?.fields ??
       world.env.errors.get(id);
     if (alias !== undefined) currentCtx = reaches(currentCtx, alias, id, 0);
-    if (opaqueBase !== undefined) {
-      currentCtx = reaches(currentCtx, opaqueBase, id, 0);
-    }
     if (fields !== undefined) {
       for (const f of fields) {
         currentCtx = reaches(currentCtx, f.type, id, 0);

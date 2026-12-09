@@ -205,7 +205,7 @@ export function headOf(d: Doc): Doc | undefined {
     return head === undefined ? undefined : [...before, head];
   }
   if (!("k" in d)) return undefined;
-  if (d.k === "span" || d.k === "mark") return headOf(d.d);
+  if (d.k === "span") return headOf(d.d);
   if (d.k !== "group" && d.k !== "alt") return undefined;
   const text = firstText(d) ?? "";
   const open = text.slice(0, 1);
@@ -224,7 +224,7 @@ export function openedHead(d: Doc): Doc {
     return d.map((part, i) => i === last ? openedHead(part) : part);
   }
   if (!("k" in d)) return d;
-  if (d.k === "span" || d.k === "mark") return { ...d, d: openedHead(d.d) };
+  if (d.k === "span") return { ...d, d: openedHead(d.d) };
   return d.k === "group" ? { ...d, brk: true } : d;
 }
 /** The first text of `d`. */
@@ -238,7 +238,7 @@ function firstText(d: Doc): string | undefined {
     return undefined;
   }
   if (!("k" in d)) return undefined;
-  if (d.k === "span" || d.k === "mark" || d.k === "group") {
+  if (d.k === "span" || d.k === "group") {
     return firstText(d.d);
   }
   return d.k === "alt" ? firstText(d.options[0]) : undefined;
@@ -267,7 +267,7 @@ export function huggedArrow(d: Doc): Hug | undefined {
     return last === undefined ? undefined : huggedArrow(last);
   }
   if (!("k" in d)) return undefined;
-  if (d.k === "span" || d.k === "mark") return huggedArrow(d.d);
+  if (d.k === "span") return huggedArrow(d.d);
   return d.k === "alt" ? d.hug : undefined;
 }
 /** Call arguments: one line, or the last function or object printed in place, or one for each line. */

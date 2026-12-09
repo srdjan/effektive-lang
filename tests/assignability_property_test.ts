@@ -10,14 +10,7 @@
 
 import { assertEquals } from "@std/assert";
 import type { Type } from "../src/core/ir.ts";
-import {
-  type LowerError,
-  type ModuleIR,
-  Program,
-  type Result,
-} from "../src/core/frontend.ts";
-import { makeRandom } from "../scripts/lib.ts";
-import { validateRevision } from "./validate_helpers.ts";
+import { type ModuleIR, Program } from "../src/core/frontend.ts";
 import { typeFromIr } from "../src/core/type_ir.ts";
 import { validateModule } from "../src/core/validate/index.ts";
 import { fits, show } from "../src/core/validate/typing.ts";
@@ -118,9 +111,9 @@ Deno.test("a union source fits a target exactly when each member fits", () => {
   assertEquals(counts, {
     unions: 6338,
     collapsed: 62,
-    fit: 1123,
-    rejected: 5215,
-    listed: 14964,
+    fit: 1150,
+    rejected: 5188,
+    listed: 14969,
   });
 });
 
@@ -512,9 +505,9 @@ Deno.test("a chain of transparent aliases never changes an answer", () => {
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
     cases: 3200,
-    aliased: 2578,
-    fit: 1672,
-    rejected: 1528,
+    aliased: 2572,
+    fit: 1688,
+    rejected: 1512,
   });
 });
 
@@ -596,96 +589,11 @@ Deno.test("schema() treats a chain of transparent aliases as the type under it",
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
-    identical: 51,
-    different: 45,
-    accepted: 51,
-    rejected: 45,
+    identical: 52,
+    different: 44,
+    accepted: 52,
+    rejected: 44,
   });
-});
-
-const HOST = {
-  "effektive.json": JSON.stringify({
-    host: { files: { interface: "./host.effi", module: "./host.ts" } },
-  }),
-  "host.effi": `export opaque type Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
-  close(borrow handle: Handle): void
-}
-`,
-};
-
-/** A program that passes a borrowed handle to a function through a chain of aliases. */
-function borrowProgram(links: number, borrow: boolean): string {
-  const qualifier = borrow ? "borrow " : "";
-  const chain = Array.from(
-    { length: links },
-    (_, index) => `type F${index + 1} = F${index}`,
-  ).join("\n");
-  return `import { Handle, Files, Text } from "host:files"
-type F0 = (${qualifier}handle: Handle) ~> Text with Files.read
-${chain}
-const impl = (${qualifier}handle: Handle): Text with Files.read ~>
-  Files.read(handle)
-const callBorrow: F${links} = impl
-export const run = (): Text with Files.open | Files.read | Files.close ~>
-  using (h = Files.open()) { callBorrow(h) } finally { Files.close(h) }
-`;
-}
-
-/** The checker codes and the validator codes of the module `main`. */
-function bothCodes(files: Readonly<Record<string, string>>) {
-  const updated = Program("").update({
-    set: new Map(Object.entries(files)),
-  });
-  if (!updated.ok) throw new Error("the project has no valid configuration");
-  const revision = updated.value;
-  const lowered = new Map<string, Result<ModuleIR, LowerError>>();
-  for (const name of revision.moduleNames()) {
-    const result = revision.lowered(name);
-    if (result !== undefined) lowered.set(name, result);
-  }
-  return {
-    checker: revision.diagnostics.map((item) => item.code),
-    validator: validateRevision(revision, lowered).get("main")?.map((item) =>
-      item.code
-    ),
-  };
-}
-
-// BP-N59. The validator unfolds a chain of function aliases to read the borrow
-// marks of a callee.
-Deno.test("a borrowed handle passes through a chain of function aliases", () => {
-  const failures: string[] = [];
-  const counts = { borrow: 0, plain: 0, accepted: 0, rejected: 0 };
-  for (const seed of SEEDS) {
-    const random = makeRandom(seed);
-    for (let step = 0; step < 6; step++) {
-      const links = Math.floor(random() * 6);
-      const borrow = random() < 0.7;
-      const found = bothCodes({
-        ...HOST,
-        "main.eff": borrowProgram(links, borrow),
-      });
-      if (borrow) counts.borrow++;
-      else counts.plain++;
-      const accepted = found.checker.length === 0 &&
-        found.validator !== undefined && found.validator.length === 0;
-      if (accepted) counts.accepted++;
-      else counts.rejected++;
-      if (accepted !== borrow) {
-        failures.push(
-          `seed ${seed} step ${step} links ${links} borrow ${borrow}: ${
-            JSON.stringify(found)
-          }`,
-        );
-      }
-    }
-  }
-  assertEquals(failures.length, 0, report(failures));
-  assertEquals(counts, { borrow: 36, plain: 12, accepted: 36, rejected: 12 });
 });
 
 // -------------------------------------------------------------- closed units
@@ -727,7 +635,7 @@ Deno.test("a checked entry takes closed-unit shapes exactly when they fit", () =
     }
   }
   assertEquals(failures.length, 0, report(failures));
-  assertEquals(counts, { accepted: 128, rejected: 192 });
+  assertEquals(counts, { accepted: 129, rejected: 191 });
 });
 
 /** The module IR of a caller whose parameter has the type `source`, and its text. */
@@ -779,7 +687,7 @@ Deno.test("the validator takes closed-unit arguments of a checked entry exactly 
     }
   }
   assertEquals(failures.length, 0, report(failures));
-  assertEquals(counts, { accepted: 128, rejected: 192 });
+  assertEquals(counts, { accepted: 129, rejected: 191 });
 });
 
 // ------------------------------------------------------------ typeSource

@@ -38,7 +38,7 @@ export function compileStrictTarget(
   assert(project.ok, JSON.stringify(project));
   const lowered = assertValidProject(project.value);
   return runStrictTarget(
-    emitProject(lowered, { config: project.value.analysis.project.config }),
+    emitProject(lowered),
     run,
     prefix,
     extraFiles,

@@ -35,7 +35,6 @@ import {
   TokenKind,
   tokenKind,
 } from "./lex.ts";
-import { fileModeOf } from "./paths.ts";
 import {
   byteArrayFrom,
   int32Array,
@@ -44,7 +43,6 @@ import {
 } from "./runtime.ts";
 import { panic } from "./source.ts";
 import {
-  type FileMode,
   type NodeId,
   SyntaxKind,
   type SyntaxTree,
@@ -64,11 +62,9 @@ export type ParseText = string;
 export function parse(
   source: ParseSource,
   text: ParseText,
-  mode: FileMode | undefined,
 ): ParseResult {
-  const resolvedMode = mode ?? fileModeOf(source);
   const lexed = lex(source, text);
-  const parser = createParser(source, text, resolvedMode, lexed);
+  const parser = createParser(source, text, lexed);
   const tree = parser.run();
   const diagnostics = normalizeDiagnostics([
     ...lexed.diagnostics,
@@ -90,7 +86,6 @@ type Parser = {
 function createParser(
   source: ParseSource,
   text: ParseText,
-  mode: FileMode,
   lexed: Lexed,
 ): Parser {
   const parserDiagnostics: Diagnostic[] = [];
@@ -115,7 +110,6 @@ function createParser(
   const parserStack: NodeId[][] = [];
   const parserSource = source;
   const parserText = text;
-  const parserMode = mode;
   const parserLexed = lexed;
   let owner: Parser;
 
@@ -172,7 +166,6 @@ function createParser(
     return {
       source: parserSource,
       text: parserText,
-      mode: parserMode,
       lexed: parserLexed,
       root: root,
       count: parserNodeKinds.length,
@@ -803,9 +796,6 @@ function createParser(
       if (word === "type") {
         kind = SyntaxKind.TypeDecl;
         owner = parserParseTypeBody();
-      } else if (word === "opaque") {
-        kind = SyntaxKind.TypeDecl;
-        owner = parserParseOpaqueTypeBody();
       } else if (word === "sealed") {
         kind = SyntaxKind.TypeDecl;
         owner = parserParseSealedTypeBody();
@@ -816,8 +806,7 @@ function createParser(
         kind = SyntaxKind.ServiceDecl;
         owner = parserParseServiceBody();
       } else {
-        kind = SyntaxKind.ProviderDecl;
-        owner = parserParseProviderBody();
+        owner = parserMissing("a declaration");
       }
     } else {
       owner = parserMissing("a declaration");
@@ -826,12 +815,6 @@ function createParser(
   }
 
   function parserParseConstBody(topLevel: boolean): Parser {
-    if (topLevel && parserMode === "effi") {
-      owner = parserReportAtToken(
-        "syntax/012",
-        "a host interface file cannot contain `const`",
-      );
-    }
     owner = parserTok();
     if (!topLevel && parserKind() === TokenKind.LBrace) {
       owner = parserReportAtToken(
@@ -891,17 +874,7 @@ function createParser(
   }
 
   function parserParseSealedTypeBody(): Parser {
-    const start = parserStarts[parserPos];
-    const end = parserEnds[parserPos];
     owner = parserTok();
-    if (parserMode === "effi") {
-      owner = parserReport(
-        "syntax/008",
-        "a sealed type declaration is not allowed in a host interface file",
-        start,
-        end,
-      );
-    }
     if (parserKind() === TokenKind.Ident && parserIsWordAt(parserPos, "type")) {
       owner = parserParseTypeBody();
     } else {
@@ -909,20 +882,6 @@ function createParser(
     }
 
     return owner;
-  }
-
-  function parserParseOpaqueTypeBody(): Parser {
-    if (parserMode !== "effi") {
-      owner = parserReportAtToken(
-        "syntax/012",
-        "an opaque type belongs in a host interface file",
-      );
-    }
-    owner = parserTok();
-    if (parserKind() === TokenKind.Ident && parserIsWordAt(parserPos, "type")) {
-      owner = parserTok();
-    } else owner = parserMissing("`type`");
-    return parserParseName("binding");
   }
 
   function parserParseErrorBody(): Parser {
@@ -982,28 +941,6 @@ function createParser(
       owner = parserParseKeywordClause(SyntaxKind.FailsClause, false);
     }
     return parserEnd(SyntaxKind.ServiceMethod);
-  }
-
-  function parserParseProviderBody(): Parser {
-    if (parserMode !== "effi") {
-      owner = parserReportAtToken(
-        "syntax/013",
-        "a provider declaration is allowed only in a host interface file (.effi)",
-      );
-    }
-    owner = parserTok();
-    owner = parserParseName("binding");
-    if (
-      parserKind() === TokenKind.Ident && parserIsWordAt(parserPos, "provides")
-    ) {
-      owner = parserBegin();
-      owner = parserTok();
-      owner = parserParseNameSet(true);
-      owner = parserEnd(SyntaxKind.ProvidesClause);
-    } else {
-      owner = parserMissing("`provides`");
-    }
-    return parserParseEffects();
   }
 
   function parserParseEffects(): Parser {
@@ -1091,12 +1028,6 @@ function createParser(
 
   function parserParseParam(): Parser {
     owner = parserBegin();
-    if (
-      parserKind() === TokenKind.Ident && parserIsWordAt(parserPos, "borrow") &&
-      parserKinds[parserPos + 1] === TokenKind.Ident
-    ) {
-      owner = parserTok();
-    }
     owner = parserParseName("binding");
     if (parserKind() === TokenKind.Colon) {
       owner = parserTok();

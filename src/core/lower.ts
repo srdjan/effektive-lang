@@ -4,8 +4,7 @@
 // built. It never infers a type or an effect set itself. A pipeline stage whose
 // left value moved into a fresh binding takes its set from `stageSets`.
 //
-// The IR exists only for a module whose diagnostics are empty. A module in a
-// `.effi` file lowers to its declarations, without its providers. Expected
+// The IR exists only for a module whose diagnostics are empty. Expected
 // failures are error values. A violated internal invariant throws inside the
 // lowering and the entry point turns it into an `internal` error value.
 import {
@@ -65,7 +64,7 @@ import {
   rethrow,
 } from "./source.ts";
 import { TokenKind } from "./lex.ts";
-import { exportRuleOf, type ModuleInfo, planImports } from "./project.ts";
+import { type ModuleInfo, planImports } from "./project.ts";
 import type { ModuleResolution, Target } from "./resolve.ts";
 import { sha256Hex } from "./sha256.ts";
 import { canonicalJson } from "./content_id.ts";
@@ -590,10 +589,7 @@ function BodyLowerer(
   }
   function bodyLowererValueTarget(nameNode: NodeId): LocalId | ValueId {
     const target = bodyLowererCtx.targets.get(nameNode);
-    if (
-      target?.kind === "local" || target?.kind === "value" ||
-      target?.kind === "provider"
-    ) {
+    if (target?.kind === "local" || target?.kind === "value") {
       return target.kind === "local"
         ? bodyLowererResourceBindings.get(target.id) ?? target.id
         : target.id;
@@ -2037,8 +2033,7 @@ function targetId(target: Target | undefined): DeclarationId | undefined {
   if (target === undefined) return undefined;
   if (
     target.kind === "type" || target.kind === "error" ||
-    target.kind === "service" || target.kind === "provider" ||
-    target.kind === "value"
+    target.kind === "service" || target.kind === "value"
   ) {
     return target.id;
   }
@@ -2198,7 +2193,7 @@ function lowerFunction(
       type: p.type.ir,
       span: p.span,
     };
-    return p.borrow ? { ...parameter, borrow: true } : parameter;
+    return parameter;
   });
   const checkedParameters = type.checked;
   const entryValidation = checkedParameters?.some(Boolean)
@@ -2241,8 +2236,7 @@ function lowerConstant(
 }
 /**
  * Lowers one checked module to typed IR. A module that `checked.blocked` lists
- * has an error value. A `.effi` module lowers to its type, error, and service
- * declarations.
+ * has an error value.
  */
 export function lowerModule(
   checked: CheckedProject,
@@ -2312,16 +2306,12 @@ export function lowerModule(
         ? imports.value
         : [...imports.value, prelude],
       declarations: declarations,
-      // The companion module of a `.effi` file exports every declaration,
-      // because the host module needs each one. Providers are not lowered.
-      exports: exportRuleOf(info) === "every-declaration"
-        ? sortedUnique(declarations.map((d) => d.id))
-        : checkedModule.declarations.exports,
+      exports: checkedModule.declarations.exports,
     },
   };
 }
 /**
- * Lowers every `.eff` and `.effi` module of the project, in topological order.
+ * Lowers every module of the project, in topological order.
  * A module with an error value has no IR.
  */
 export function lowerProject(

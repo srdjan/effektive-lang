@@ -86,14 +86,11 @@ export function buildWorld(ir: ModuleIR): World {
   }
   let aliases = emptyMap<string, Type>();
   let identities = emptySet<string>();
-  let opaqueBases = emptyMap<string, Type>();
   let taggedRecords = emptyMap<string, Extract<Type, { kind: "record" }>>();
-  let opaque = emptySet<string>();
   let sealed = emptySet<string>();
   let refined = emptySet<string>();
   let predicates = emptyMap<string, Predicate>();
   for (const t of types.values()) {
-    if (isTrue(t.opaque)) opaque = opaque.add(t.id);
     if (t.predicate !== undefined) {
       refined = refined.add(t.id);
       predicates = predicates.set(t.id, t.predicate);
@@ -107,8 +104,6 @@ export function buildWorld(ir: ModuleIR): World {
       isTrue(t.definition.tagged) && t.definition.base.kind === "record"
     ) {
       taggedRecords = taggedRecords.set(t.id, t.definition.base);
-    } else if (isTrue(t.opaque)) {
-      opaqueBases = opaqueBases.set(t.id, t.definition.base);
     } else {
       aliases = aliases.set(t.id, t.definition.base);
       identities = identities.add(t.id);
@@ -124,10 +119,8 @@ export function buildWorld(ir: ModuleIR): World {
       module: ir.module,
       aliases: aliases,
       identities: identities,
-      opaqueBases: opaqueBases,
       taggedRecords: taggedRecords,
       errors: errorFields,
-      opaque: opaque,
       sealed: sealed,
       refined: refined,
       predicates: predicates,

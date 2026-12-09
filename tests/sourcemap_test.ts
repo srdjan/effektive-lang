@@ -6,7 +6,6 @@ import {
   buildSourceMap,
   buildSpanTable,
   encodeVlq,
-  hostImportSpans,
   mapOffset,
   serializeSourceMap,
   type SpanTable,
@@ -137,7 +136,7 @@ function tableOf(
 ): SpanTable {
   const module = project.emitted.get(name);
   assert(module !== undefined, `module ${name} was not emitted`);
-  return buildSpanTable(module, hostImportSpans(project.project).get(name));
+  return buildSpanTable(module);
 }
 
 Deno.test("a source map has version 3, the file, the relative source, and no names", () => {

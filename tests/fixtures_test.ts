@@ -16,7 +16,6 @@ import {
   declSummaries,
   diagnosticsOfCase,
   FIXTURES,
-  hostBoundaryManifest,
   listErrorCases,
   listFixtures,
   treeProblems,
@@ -70,12 +69,8 @@ function expectedMarkers(markers: readonly Marker[]): string[] {
   return markers.map((m) => `${m.line} ${m.code}`).sort();
 }
 
-function modeOfFixture(path: string): "eff" | "effi" {
-  return path.endsWith(".effi") ? "effi" : "eff";
-}
-
 function parseFixture(file: FixtureFile) {
-  return parse(file.path, file.text, modeOfFixture(file.path));
+  return parse(file.path, file.text);
 }
 
 function syntaxCodes(): DiagnosticCode[] {
@@ -106,13 +101,13 @@ function caseExpected(c: ErrorCase): string[] {
       result.push(`${f.path}:${m.line} ${m.code}`);
     }
   }
-  return result.sort();
+  return [...result, ...c.extra].sort();
 }
 
 const VALID = [
-  ...listFixtures("examples", /\.effi?$/),
-  ...listFixtures("ir", /\.effi?$/),
-  ...listFixtures("parse", /^ok-.*\.effi?$/),
+  ...listFixtures("examples", /\.eff$/),
+  ...listFixtures("ir", /\.eff$/),
+  ...listFixtures("parse", /^ok-.*\.eff$/),
 ];
 const CASES = listErrorCases();
 /** Marked files of every case, for the registry checks. */
@@ -123,7 +118,7 @@ const ERROR_FILES: FixtureFile[] = CASES.flatMap((c) =>
   }))
 );
 /** Single files in `fixtures/errors/` whose diagnostics come from the parser alone. */
-const ERRORS = listFixtures("errors", /\.effi?$/).filter((f) =>
+const ERRORS = listFixtures("errors", /\.eff$/).filter((f) =>
   f.path.split("/").length === 2 &&
   f.path.startsWith("errors/syntax-")
 );
@@ -143,22 +138,11 @@ Deno.test("fixtures exist in every group", () => {
       "examples/pay.eff",
       "examples/users-service.eff",
       "examples/users.eff",
-      "examples/host/providers.effi",
       "ir/example/log.eff",
     ]
   ) {
     assert(names.includes(required), required);
   }
-});
-
-Deno.test("the host interface imports the service contract", () => {
-  const providers = VALID.find((f) =>
-    f.path === "examples/host/providers.effi"
-  )!;
-  assertEquals(
-    providers.text,
-    'import { Users } from "../users-service.eff"\nexport provider UsersLive provides Users\n',
-  );
 });
 
 for (const file of VALID) {
@@ -211,13 +195,13 @@ Deno.test("every registered code has at least one error fixture", () => {
   for (const f of ERROR_FILES) {
     for (const m of readMarkers(f.text)) marked.add(m.code);
   }
+  for (const c of CASES) {
+    for (const entry of c.extra) marked.add(entry.split(" ")[1]);
+  }
   // A validation code has a forged IR fixture in scripts/validate_fixtures.ts
   // instead of a marked source file, because the validator reads IR and not
   // source.
   for (const f of buildFixtures()) marked.add(f.code);
-  // A host-boundary code has a wrong host module in fixtures/host-boundary/,
-  // because only `deno check` finds the error.
-  for (const f of hostBoundaryManifest()) marked.add(f.code);
   // validation/009 compares two modules, and a mutation fixture holds one
   // module. tests/validate_import_binding_test.ts covers the code instead.
   marked.add("validation/009");
@@ -248,7 +232,6 @@ const CATEGORIES = [
   "declaration",
   "module",
   "sealed",
-  "host-boundary",
 ];
 
 Deno.test("error fixtures are named <category>-<topic>, as a file or as a project directory", () => {
@@ -264,7 +247,7 @@ Deno.test("error fixtures are named <category>-<topic>, as a file or as a projec
         `${c.path} has no effektive.json`,
       );
     } else {
-      assert(/\.effi?$/.test(c.files[0].path), c.path);
+      assert(/\.eff$/.test(c.files[0].path), c.path);
     }
   }
 });
@@ -340,11 +323,10 @@ Deno.test("recovery inside a block keeps the items on both sides of the broken i
 
 Deno.test("parsing every prefix of every fixture never throws and always round-trips", () => {
   for (const file of EVERYTHING) {
-    const mode = modeOfFixture(file.path);
     const step = Math.max(1, Math.floor(file.text.length / 250));
     for (let n = 0; n <= file.text.length; n += step) {
       const prefix = file.text.slice(0, n);
-      const result = parse(file.path, prefix, mode);
+      const result = parse(file.path, prefix);
       if (printTree(result.tree) !== prefix) {
         throw new Error(
           `${file.path}: prefix of ${n} units does not round-trip`,
@@ -360,11 +342,10 @@ Deno.test("parsing every prefix of every fixture never throws and always round-t
 
 Deno.test("deleting one character anywhere keeps the tree sound", () => {
   for (const file of VALID) {
-    const mode = modeOfFixture(file.path);
     const step = Math.max(1, Math.floor(file.text.length / 120));
     for (let i = 0; i < file.text.length; i += step) {
       const mutated = file.text.slice(0, i) + file.text.slice(i + 1);
-      const result = parse(file.path, mutated, mode);
+      const result = parse(file.path, mutated);
       if (printTree(result.tree) !== mutated) {
         throw new Error(
           `${file.path}: deleting offset ${i} does not round-trip`,
@@ -439,7 +420,7 @@ Deno.test("seeded random edits keep the parser total, lossless, and sound", () =
         text = text.slice(0, at) + text.slice(at + 1 + next(12));
       }
     }
-    const result = parse(file.path, text, modeOfFixture(file.path));
+    const result = parse(file.path, text);
     if (printTree(result.tree) !== text) {
       throw new Error(
         `iteration ${i}: no round trip of ${JSON.stringify(text)}`,

@@ -12,7 +12,6 @@ import {
   CONFIG_FILE,
   errorMessage,
   generatedPathOf,
-  isInterfacePath,
   type Result,
 } from "../../src/core/mod.ts";
 import {
@@ -270,10 +269,7 @@ async function main(): Promise<void> {
   // the undo history and the cursor stay with the file.
 
   const extensions = sourceExtensions({
-    hover: (offset) => {
-      if (isInterfacePath(active)) return undefined;
-      return session.hover(active, offset);
-    },
+    hover: (offset) => session.hover(active, offset),
     onUpdate: (update: ViewUpdate) => {
       if (update.docChanged) {
         clearTimeout(cursorTimer);
@@ -314,12 +310,8 @@ async function main(): Promise<void> {
   }
 
   function refreshCursorLine(): void {
-    let text = "";
-    if (!isInterfacePath(active)) {
-      const offset = sourceView.state.selection.main.head;
-      const hit = session.hover(active, offset);
-      text = hoverLines(hit).cursor;
-    }
+    const offset = sourceView.state.selection.main.head;
+    const text = hoverLines(session.hover(active, offset)).cursor;
     if (text !== cursorLine.textContent) cursorLine.textContent = text;
   }
 
@@ -417,7 +409,7 @@ async function main(): Promise<void> {
   function renderOutput(): void {
     const state = outputState(latest, active);
     staleBanner.hidden = state.tag !== "stale";
-    saving.textContent = outputSaving(state, active, texts[active] ?? "");
+    saving.textContent = outputSaving(state, texts[active] ?? "");
     saving.hidden = saving.textContent === "";
     switch (state.tag) {
       case "text":

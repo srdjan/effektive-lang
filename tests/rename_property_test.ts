@@ -502,8 +502,6 @@ function programNameRenames(seed: number, classes: readonly Class[]): Counts {
 const CONFLICT =
   "refused: The new name is reserved or conflicts with an existing binding.";
 const RESERVED = "refused: The new name is reserved.";
-const CAPTURE =
-  "refused: The rename would capture or conflict with another binding.";
 
 const NAME_GROUPS: readonly (readonly Class[])[] = [
   ["local", "type"],
@@ -518,55 +516,39 @@ const NAME_CASES: readonly {
   {
     seed: 1,
     group: 0,
-    expected: [[CONFLICT, 2], [CAPTURE, 1], ["renamed", 3]],
-  },
-  { seed: 1, group: 1, expected: [[CONFLICT, 4], ["renamed", 8]] },
-  {
-    seed: 2,
-    group: 0,
-    expected: [[CONFLICT, 1], ["renamed", 5]],
+    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 3]],
   },
   {
-    seed: 2,
-    group: 1,
-    expected: [[CONFLICT, 3], ["renamed", 9]],
-  },
-  {
-    seed: 3,
-    group: 0,
-    expected: [[CONFLICT, 3], ["renamed", 3]],
-  },
-  {
-    seed: 3,
-    group: 1,
-    expected: [[CONFLICT, 6], ["renamed", 6]],
-  },
-  { seed: 4, group: 0, expected: [[CONFLICT, 2], ["renamed", 4]] },
-  {
-    seed: 4,
+    seed: 1,
     group: 1,
     expected: [[CONFLICT, 6], [RESERVED, 1], ["renamed", 5]],
   },
   {
-    seed: 5,
+    seed: 2,
     group: 0,
-    expected: [[CONFLICT, 1], [RESERVED, 1], ["renamed", 4]],
+    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 3]],
   },
   {
-    seed: 5,
+    seed: 2,
     group: 1,
-    expected: [[CONFLICT, 3], [RESERVED, 1], ["renamed", 7], ["same name", 1]],
+    expected: [[CONFLICT, 4], [RESERVED, 2], ["renamed", 6]],
   },
+  { seed: 3, group: 0, expected: [["renamed", 6]] },
+  { seed: 3, group: 1, expected: [[CONFLICT, 3], ["renamed", 9]] },
   {
-    seed: 6,
+    seed: 4,
     group: 0,
-    expected: [[CONFLICT, 1], [RESERVED, 2], ["renamed", 3]],
+    expected: [[CONFLICT, 2], [RESERVED, 1], ["renamed", 3]],
   },
   {
-    seed: 6,
+    seed: 4,
     group: 1,
-    expected: [[CONFLICT, 2], [RESERVED, 2], ["renamed", 8]],
+    expected: [[CONFLICT, 6], [RESERVED, 2], ["renamed", 4]],
   },
+  { seed: 5, group: 0, expected: [[CONFLICT, 1], ["renamed", 5]] },
+  { seed: 5, group: 1, expected: [[CONFLICT, 5], ["renamed", 7]] },
+  { seed: 6, group: 0, expected: [["renamed", 6]] },
+  { seed: 6, group: 1, expected: [[CONFLICT, 3], ["renamed", 9]] },
 ];
 
 for (const { seed, group, expected } of NAME_CASES) {
@@ -676,33 +658,33 @@ const INDEX_CASES: readonly {
 }[] = [
   {
     seed: 1,
-    whole: [["references", 248]],
-    edited: [["references", 987], ["valid", 2], ["with diagnostics", 2]],
+    whole: [["references", 238]],
+    edited: [["references", 951], ["valid", 2], ["with diagnostics", 2]],
   },
   {
     seed: 2,
-    whole: [["references", 236]],
-    edited: [["references", 869], ["valid", 1], ["with diagnostics", 3]],
+    whole: [["references", 226]],
+    edited: [["references", 832], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 3,
-    whole: [["references", 238]],
-    edited: [["references", 944], ["valid", 3], ["with diagnostics", 1]],
+    whole: [["references", 228]],
+    edited: [["references", 903], ["valid", 2], ["with diagnostics", 2]],
   },
   {
     seed: 4,
-    whole: [["references", 212]],
-    edited: [["references", 813], ["valid", 1], ["with diagnostics", 3]],
+    whole: [["references", 202]],
+    edited: [["references", 785], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 5,
-    whole: [["references", 221]],
-    edited: [["references", 866], ["valid", 1], ["with diagnostics", 3]],
+    whole: [["references", 211]],
+    edited: [["references", 826], ["valid", 1], ["with diagnostics", 3]],
   },
   {
     seed: 6,
-    whole: [["references", 220]],
-    edited: [["references", 791], ["valid", 2], ["with diagnostics", 2]],
+    whole: [["references", 210]],
+    edited: [["references", 756], ["valid", 2], ["with diagnostics", 2]],
   },
 ];
 

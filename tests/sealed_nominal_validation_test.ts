@@ -6,7 +6,6 @@ import type {
   LowerError,
   ModuleIR,
   Result,
-  TypeDecl,
 } from "../src/core/mod.ts";
 
 const LIBRARY = `
@@ -161,41 +160,5 @@ Deno.test("validator rejects a sealed flag on an alias", () => {
   assertStringIncludes(
     diagnostics[0].message,
     "belongs only to a type with identity",
-  );
-});
-
-Deno.test("validator rejects sealed type metadata from an effi source", () => {
-  const files = {
-    "effektive.json": JSON.stringify({
-      host: { x: { interface: "./host.effi", module: "./x.ts" } },
-    }),
-    "host.effi": "export type Token = int\n",
-    "main.eff":
-      'import { Token } from "host:x"\nexport const keep = (value: Token): Token => value\n',
-  };
-  const checked = checkProject(memoryHost(files), "", ["main.eff"]);
-  assert(checked.ok, JSON.stringify(checked));
-  assertEquals(checked.value.diagnostics, []);
-  const lowered = lowerProject(checked.value);
-  const host = [...lowered.entries()].find(([name]) => name !== "main");
-  assert(host?.[1].ok, JSON.stringify(host));
-  const forged = structuredClone(host[1].value);
-  const token = forged.declarations.find((item): item is TypeDecl =>
-    item.kind === "type" && item.name === "Token"
-  );
-  assert(token?.definition.kind === "nominal");
-  const definition: unknown = token.definition;
-  assertMutable(definition);
-  definition.sealed = true;
-  const modules = new Map(lowered);
-  modules.set(host[0], { ok: true, value: forged });
-  const diagnostics = validateProject(checked.value.analysis.project, modules)
-    .get(host[0]) ?? [];
-  assert(
-    diagnostics.some((diagnostic) =>
-      diagnostic.code === "validation/002" &&
-      diagnostic.message.includes("host interface")
-    ),
-    JSON.stringify(diagnostics),
   );
 });

@@ -202,8 +202,8 @@ export const OPERATOR_KINDS: OperatorKinds = { has: hasOperatorKind };
  * position when the word acts as a keyword. Each of them reads the words of the
  * roles it needs from this table.
  *
- * - `declaration`: names the declaration form (`type`, `error`, `service`, `provider`).
- * - `modifier`: marks the declaration or the type that follows (`sealed`, `opaque`, `borrow`).
+ * - `declaration`: names the declaration form (`type`, `error`, `service`).
+ * - `modifier`: marks the declaration or the type that follows (`sealed`).
  * - `method-modifier`: marks a service method replayability contract (`readonly`, `idempotent`).
  * - `clause`: starts a clause of a header (`fails`, `provides`).
  * - `positional`: a keyword only in one syntactic position (`where`, `using`).
@@ -213,10 +213,7 @@ const CONTEXTUAL_ROLES = {
   type: "declaration",
   error: "declaration",
   service: "declaration",
-  provider: "declaration",
   sealed: "modifier",
-  opaque: "modifier",
-  borrow: "modifier",
   readonly: "method-modifier",
   idempotent: "method-modifier",
   fails: "clause",
@@ -249,9 +246,7 @@ const DECLARATION_START_WORDS: readonly LexerText[] = [
   "type",
   "error",
   "service",
-  "provider",
   "sealed",
-  "opaque",
 ];
 
 /** True when token `index` is an identifier that spells a declaration start word. */

@@ -64,9 +64,7 @@ export const getUser = (): User with Users.find ~> Users.find()
   assertEquals([...validation.keys()].sort(), modules);
   assertEquals([...validation.values()].flat(), []);
 
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   assertEquals([...emitted.keys()].sort(), modules);
   for (const result of emitted.values()) assert(result.ok);
   const consumer = emitted.get("users");

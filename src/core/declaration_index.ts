@@ -21,7 +21,7 @@ import {
   SyntaxKind,
   type SyntaxTree,
 } from "./syntax.ts";
-type DeclKind = "type" | "error" | "service" | "provider" | "const";
+type DeclKind = "type" | "error" | "service" | "const";
 export type MethodEntry = {
   readonly name: string;
   readonly replayability: Replayability | undefined;
@@ -103,7 +103,6 @@ function declarationKind(kind: SyntaxKind): DeclKind | undefined {
   if (kind === SyntaxKind.TypeDecl) return "type";
   if (kind === SyntaxKind.ErrorDecl) return "error";
   if (kind === SyntaxKind.ServiceDecl) return "service";
-  if (kind === SyntaxKind.ProviderDecl) return "provider";
   if (kind === SyntaxKind.ConstDecl) return "const";
   return undefined;
 }

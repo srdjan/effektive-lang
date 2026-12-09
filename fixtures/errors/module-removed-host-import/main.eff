@@ -1,0 +1,6 @@
+// error: module/007
+import { UsersLive } from "host:providers"
+
+export const main = (): Int => 1
+
+type Int = int

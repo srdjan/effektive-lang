@@ -11,13 +11,7 @@
 // The equations come from the spec, "Equations and validation".
 
 import { flagAt, isTrue } from "./guards.ts";
-import {
-  deleteMapEntry,
-  emptyMap,
-  emptySet,
-  hasProperty,
-  setFrom,
-} from "../runtime.ts";
+import { deleteMapEntry, emptyMap, emptySet, setFrom } from "../runtime.ts";
 import {
   type BuiltinCallName,
   CALLBACK_SHAPES,
@@ -75,7 +69,6 @@ import {
   comparisonClass,
   compatibleClasses,
   containsUnknown,
-  dataOnly,
   entrySchemaDerivable,
   fieldsOf,
   fits,
@@ -126,13 +119,7 @@ import {
   uninterruptible,
 } from "./families/effect.ts";
 import { layer, mergeLayers } from "./families/layer.ts";
-import {
-  borrowedReferences,
-  ensure,
-  forkScoped,
-  scoped,
-  withResource,
-} from "./families/scope.ts";
+import { ensure, forkScoped, scoped, withResource } from "./families/scope.ts";
 import {
   bufferStream,
   mapElements,
@@ -264,7 +251,7 @@ function literalFitsOpen(
 
 function isDeclaredName(env: TypeEnv, id: string): boolean {
   return env.aliases.has(id) || env.taggedRecords.has(id) ||
-    env.errors.has(id) || env.opaqueBases.has(id) || env.opaque.has(id);
+    env.errors.has(id);
 }
 
 /** Independently derives the match domain of a subject type in the validator. */
@@ -477,7 +464,7 @@ function literalFitsAnyMember(
   const next = setFrom(seen).add(type);
   if (type.kind === "named") {
     if (isDurationType(env, type) || isInstantType(env, type)) return false;
-    const base = env.aliases.get(type.id) ?? env.opaqueBases.get(type.id);
+    const base = env.aliases.get(type.id);
     return base !== undefined && literalFitsAnyMember(env, base, value, next);
   }
   if (type.kind === "union") {
@@ -507,7 +494,7 @@ function tagMayEqualSeen(
   if (seen.size >= MAX_DEPTH) return false;
   const next = setFrom(seen).add(type);
   if (type.kind === "named") {
-    const base = env.aliases.get(type.id) ?? env.opaqueBases.get(type.id);
+    const base = env.aliases.get(type.id);
     return base !== undefined && tagMayEqualSeen(env, base, value, next);
   }
   if (type.kind === "union") {
@@ -813,76 +800,6 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         d.span,
       );
       const checked = check(d.body, `${path}.body`);
-      if (
-        d.type.borrows !== undefined &&
-        d.type.borrows.length !== d.parameters.length
-      ) {
-        ctx = flag(
-          ctx,
-          AREA.types,
-          `${path}.type.borrows`,
-          "borrow flags must match function parameters",
-          d.span,
-        );
-      }
-      const borrowFlags = d.type.borrows;
-      for (const entry of d.parameters.entries()) {
-        const parameter = entry[1];
-        const index = entry[0];
-        const borrowFlag = borrowFlags === undefined
-          ? undefined
-          : borrowFlags[index];
-        if (isTrue(borrowFlag) && !isTrue(parameter.borrow)) {
-          ctx = flag(
-            ctx,
-            AREA.types,
-            `${path}.parameters[${index}]`,
-            "borrow parameter flag disagrees with function type",
-            parameter.span,
-          );
-        }
-        if (!isTrue(parameter.borrow)) continue;
-        const type = unfold(env, parameter.type);
-        if (
-          type.kind !== "named" ||
-          !isTrue(ctx.world.types.get(type.id)?.opaque)
-        ) {
-          ctx = flag(
-            ctx,
-            AREA.types,
-            `${path}.parameters[${index}]`,
-            "a borrow parameter needs an opaque type",
-            parameter.span,
-          );
-        }
-        if (!isTrue(borrowFlag)) {
-          ctx = flag(
-            ctx,
-            AREA.types,
-            `${path}.type.borrows[${index}]`,
-            "borrow flag missing from function type",
-            parameter.span,
-          );
-        }
-        if (!dataOnly(env, d.type.result, "value")) {
-          ctx = flag(
-            ctx,
-            AREA.types,
-            `${path}.type.result`,
-            "a borrow function must return data only",
-            d.span,
-          );
-        }
-        ctx = {
-          ...ctx,
-          report: borrowedReferences(
-            validator,
-            d.body,
-            parameter.id,
-            `${path}.body`,
-          ).ctx.report,
-        };
-      }
       return checked;
     });
     const activeBody = checkedIds.length === 0 ? body : {
@@ -1527,14 +1444,6 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         `${e.nominal} is not a type with identity`,
         e.span,
       );
-    } else if (isTrue(decl.opaque)) {
-      ctx = flag(
-        ctx,
-        AREA.types,
-        `${path}.nominal`,
-        "an opaque type cannot be constructed in source",
-        e.span,
-      );
     } else if (
       isTrue(decl.definition.sealed) &&
       !ownsSealed(env, e.nominal)
@@ -1623,15 +1532,6 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       for (const entry of e.parameters.entries()) {
         const p = entry[1];
         const j = entry[0];
-        if (hasProperty(p, "borrow")) {
-          ctx = flag(
-            ctx,
-            AREA.types,
-            `${path}.parameters[${j}].borrow`,
-            "a closure cannot declare a borrow parameter",
-            p.span,
-          );
-        }
         ctx = declare(p, `${path}.parameters[${j}]`, undefined, false);
       }
       return check(e.body, `${path}.body`);
@@ -1654,15 +1554,6 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         AREA.contracts,
         `${path}.type.checked`,
         "a closure cannot claim checked entry validation",
-        e.span,
-      );
-    }
-    if (fn.borrows?.some(Boolean)) {
-      ctx = flag(
-        ctx,
-        AREA.types,
-        `${path}.type.borrows`,
-        "a closure cannot claim borrow parameters",
         e.span,
       );
     }

@@ -1,25 +1,11 @@
-// Slow tests of the emitter: the host boundary and host checks. Each test
+// Slow tests of the emitter: host checks. Each test
 // copies a fixture project to a temporary directory, builds there, and runs
 // `deno check`, `deno fmt`, or `deno run` on the result. Nothing is written
 // under fixtures/.
 
 import { assert, assertEquals } from "@std/assert";
-import { checkProject, lineStarts, positionOf } from "../src/core/frontend.ts";
-import {
-  buildSpanTable,
-  hostImportSpans,
-  hostModulePaths,
-  mapTscDiagnostic,
-  parseDenoCheck,
-} from "../src/core/typescript.ts";
-import {
-  assertValidProject,
-  copyDirectory,
-  EXAMPLE_ENTRIES,
-  FIXTURES,
-  hostBoundaryManifest,
-  spanText,
-} from "./helpers.ts";
+import { checkProject } from "../src/core/frontend.ts";
+import { assertValidProject, copyDirectory, FIXTURES } from "./helpers.ts";
 import { deno, runScript } from "./process_helpers.ts";
 import {
   build,
@@ -31,111 +17,6 @@ import {
 } from "./emit_slow_helpers.ts";
 
 // ------------------------------------------------------------------ host boundary (A6b)
-
-Deno.test("a wrong host module gives one host-boundary diagnostic on the import of UsersLive", async () => {
-  const fixtures = hostBoundaryManifest();
-  assertEquals(fixtures.length, 1);
-  for (const fixture of fixtures) {
-    await withTemporary(async (dir) => {
-      copyDirectory(new URL("examples/", FIXTURES), dir);
-      const built = buildProject(dir, EXAMPLE_ENTRIES);
-      // The wrong module replaces the right one.
-      Deno.copyFileSync(
-        new URL(
-          `host-boundary/${fixture.directory}/${fixture.host}`,
-          FIXTURES,
-        ),
-        `${dir}/users-live.ts`,
-      );
-      const run = await deno(dir, [
-        "check",
-        "--config",
-        "deno.json",
-        ...built.paths,
-        "users-live.ts",
-      ]);
-      assertEquals(run.code, 1, `deno check should fail:\n${run.stderr}`);
-
-      const output = parseDenoCheck(run.stderr, Deno.realPathSync(dir));
-      assertEquals(output.other, [], run.stderr);
-      const imports = hostImportSpans(built.project);
-      const tables = new Map(
-        [...built.emitted].map(([name, module]) => [
-          module.path,
-          buildSpanTable(module, imports.get(name)),
-        ]),
-      );
-      const mapped = output.diagnostics.map((d) =>
-        mapTscDiagnostic(d, tables, undefined)
-      );
-      assertEquals(mapped.length, 1, run.stderr);
-      const only = mapped[0];
-      assert(only.tag === "host-boundary", JSON.stringify(only));
-      assertEquals(only.diagnostic.code, fixture.code);
-
-      const source = Deno.readTextFileSync(`${dir}/${fixture.expected.source}`);
-      const position = positionOf(
-        lineStarts(source),
-        source,
-        only.diagnostic.span.start,
-      );
-      assertEquals(only.diagnostic.span.source, fixture.expected.source);
-      assertEquals(
-        [position.line, position.column],
-        [fixture.expected.line, fixture.expected.column],
-      );
-      assertEquals(spanText(source, only.diagnostic.span), "UsersLive");
-    });
-  }
-});
-
-Deno.test("a host layer of the declared service that lacks a method gives one host-module diagnostic", async () => {
-  await withTemporary(async (dir) => {
-    copyDirectory(new URL("examples/", FIXTURES), dir);
-    const built = buildProject(dir, EXAMPLE_ENTRIES);
-    Deno.writeTextFileSync(
-      `${dir}/users-live.ts`,
-      [
-        'import { Effect, Layer, Option } from "effect";',
-        'import { Users } from "./users.ts";',
-        "export const UsersLive = Layer.succeed(Users)({",
-        "  find: () => Effect.succeed(Option.none()),",
-        "  save: () => Effect.void,",
-        "});",
-        "",
-      ].join("\n"),
-    );
-    const run = await deno(dir, [
-      "check",
-      "--config",
-      "deno.json",
-      ...built.paths,
-      "users-live.ts",
-    ]);
-    assertEquals(run.code, 1, `deno check should fail:\n${run.stderr}`);
-    const output = parseDenoCheck(run.stderr, Deno.realPathSync(dir));
-    assertEquals(output.other, [], run.stderr);
-    const imports = hostImportSpans(built.project);
-    const tables = new Map(
-      [...built.emitted].map(([name, module]) => [
-        module.path,
-        buildSpanTable(module, imports.get(name)),
-      ]),
-    );
-    const hosts = hostModulePaths(built.project.config);
-    const mapped = output.diagnostics.map((d) =>
-      mapTscDiagnostic(d, tables, hosts)
-    );
-    assertEquals(mapped.length, 1, run.stderr);
-    const only = mapped[0];
-    assert(only.tag === "host-module", JSON.stringify(only));
-    assertEquals([only.key, only.file, only.line], [
-      "providers",
-      "users-live.ts",
-      2,
-    ]);
-  });
-});
 
 Deno.test("Sink transduction replays chunks, repeats with fresh state, and preserves terminal semantics", async () => {
   await withTemporary(async (dir) => {
@@ -299,15 +180,10 @@ console.log(JSON.stringify({ normal, consumerReleased, interrupted, seen, defect
   });
 });
 
-Deno.test("Sink host providers retain leftover types across the existing interface boundary", async () => {
+Deno.test("Sink host layers retain leftover types across the host boundary", async () => {
   await withTemporary(async (dir) => {
     copyDirectory(new URL("emit/sinks/", FIXTURES), dir);
-    Deno.writeTextFileSync(
-      `${dir}/effektive.json`,
-      JSON.stringify({
-        host: { sinks: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-    );
+    Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
     build(dir, ["host-main.eff"]);
     const result = await runScript(
       dir,
@@ -336,7 +212,7 @@ export const FactoryLive = Layer.succeed(Factory)({
 });
 `,
     );
-    const wrong = await deno(dir, ["check", "host-main.ts"]);
+    const wrong = await deno(dir, ["check", "run.ts"]);
     assert(
       wrong.code !== 0 && wrong.stderr.includes("string") &&
         wrong.stderr.includes("number"),
@@ -467,26 +343,23 @@ function buildHostChecks(dir: string): Built {
 Deno.test("a host check accepts a data value with a missing optional prototype-named field", async () => {
   await withTemporary(async (dir) => {
     const files: Record<string, string> = {
-      "effektive.json":
-        '{ "host": { "h": { "interface": "./h.effi", "module": "./h.ts" } } }',
-      "h.effi": [
+      "effektive.json": "{}",
+      "contracts.eff": [
         "export type Text = string",
         "export type Tok = { label: Text, toString?: Text }",
         "export type Other = { label: Text }",
         "export type Records = Tok | Other",
         "export service Auth { token(): Tok }",
-        "export provider AuthLive provides Auth",
         "",
       ].join("\n"),
       "main.eff": [
-        'import { Tok, Auth, AuthLive } from "host:h"',
-        "export const live: Layer<Auth> = AuthLive",
+        'import { Tok, Auth } from "./contracts.eff"',
         "export const token = (): Tok with Auth.token ~> Auth.token()",
         "",
       ].join("\n"),
       "h.ts": [
         'import { Effect, Layer } from "effect";',
-        'import { Auth, Tok } from "./h.effi.ts";',
+        'import { Auth, Tok } from "./contracts.ts";',
         "// `make` reads the missing `toString` through the prototype chain.",
         'const input = Object.assign(Object.create(null), { label: "a" });',
         "export const AuthLive = Layer.succeed(Auth)({",
@@ -508,7 +381,7 @@ import { AuthLive } from "./h.ts";
 console.log(JSON.stringify(await Effect.runPromise(token().pipe(Effect.provide(AuthLive)))));
 `,
     );
-    assertEquals(result, { _tag: "h#Tok", label: "a" });
+    assertEquals(result, { _tag: "contracts#Tok", label: "a" });
   });
 });
 
@@ -517,7 +390,6 @@ Deno.test("a checked service call passes correct values, keeps stream chunks, an
     const built = buildHostChecks(dir);
     assertEquals([...built.paths].sort(), [
       "contracts.ts",
-      "host.effi.ts",
       "main.ts",
     ]);
     await check(dir, ["main.ts", "contracts.ts", "host.ts"]);
@@ -577,7 +449,7 @@ console.log(JSON.stringify({
       chunks: 1,
       total: 7,
       ping: "pong",
-      token: { _tag: "host#Token", id: "t" },
+      token: { _tag: "contracts#Token", id: "t" },
       boomFails: true,
     });
   });
@@ -625,7 +497,7 @@ console.log(JSON.stringify({
     // A method without a data result passes the value through.
     assertEquals(found.total, 1.5);
     assertEquals(found.ping, "pong");
-    // A data type of the host interface has a schema in the companion module, so its result is checked too.
+    // A data type of a contracts module has a schema, so the result of Auth.token is checked too.
     const token = found.token;
     assert(typeof token === "string", JSON.stringify(token));
     assert(
@@ -696,57 +568,8 @@ Deno.test("the emitted host check modules are a fixed point of deno fmt", async 
     const run = await deno(dir, ["fmt", "--check", ...built.paths]);
     assertEquals(run.code, 0, `deno fmt --check failed:\n${run.stderr}`);
     assert(
-      run.stderr.includes("Checked 3 files"),
-      `deno fmt did not check all three files:\n${run.stderr}`,
+      run.stderr.includes("Checked 2 files"),
+      `deno fmt did not check both files:\n${run.stderr}`,
     );
-  });
-});
-
-Deno.test("a host module with its own service class and a missing method gives one host-boundary diagnostic on the provider import", async () => {
-  await withTemporary(async (dir) => {
-    const built = buildHostChecks(dir);
-    Deno.writeTextFileSync(
-      `${dir}/host.ts`,
-      [
-        'import { Context, Effect, Layer } from "effect";',
-        'import { Pings, Row } from "./contracts.ts";',
-        'import { Auth, Token } from "./host.effi.ts";',
-        'export const AuthLive = Layer.succeed(Auth)({ token: () => Effect.succeed(Token.make({ id: "t" })) });',
-        'class OwnRows extends Context.Service<OwnRows, { readonly get: (key: string) => Effect.Effect<Row> }>()("contracts#Rows") {}',
-        "export const RowsLive = Layer.merge(",
-        '  Layer.succeed(OwnRows)({ get: () => Effect.succeed(Row.make({ id: "x" })) }),',
-        '  Layer.succeed(Pings)({ ping: () => Effect.succeed("pong") }),',
-        ");",
-        "",
-      ].join("\n"),
-    );
-    const run = await deno(dir, [
-      "check",
-      "--config",
-      "deno.json",
-      ...built.paths,
-      "host.ts",
-    ]);
-    assertEquals(run.code, 1, `deno check should fail:\n${run.stderr}`);
-    const output = parseDenoCheck(run.stderr, Deno.realPathSync(dir));
-    assertEquals(output.other, [], run.stderr);
-    const imports = hostImportSpans(built.project);
-    const tables = new Map(
-      [...built.emitted].map(([name, module]) => [
-        module.path,
-        buildSpanTable(module, imports.get(name)),
-      ]),
-    );
-    const mapped = output.diagnostics.map((d) =>
-      mapTscDiagnostic(d, tables, undefined)
-    );
-    assertEquals(mapped.length, 1, run.stderr);
-    const only = mapped[0];
-    assert(only.tag === "host-boundary", JSON.stringify(only));
-    assertEquals(only.diagnostic.code, "host-boundary/001");
-    const source = Deno.readTextFileSync(
-      `${dir}/${only.diagnostic.span.source}`,
-    );
-    assertEquals(spanText(source, only.diagnostic.span), "RowsLive");
   });
 });

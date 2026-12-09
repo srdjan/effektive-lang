@@ -117,19 +117,6 @@ Deno.test("the first round writes every writable module and its map, as the orac
   assert(logsOf(h, 4).includes("wrote main.ts"));
 });
 
-Deno.test("a save of an .effi file writes its companion module", () => {
-  const h = started();
-  h.deliver(save(MAIN));
-  const companion = `${ROOT}/host/providers.effi.ts`;
-  assertStringIncludes(h.files.get(companion) ?? "", "export {};");
-  const effi = "host/providers.effi";
-  setDisk(h, effi, `${F[effi]}export type Extra = { n: int }\n`);
-  h.deliver(save(exampleUri(effi)));
-  assertStringIncludes(h.files.get(companion) ?? "", "export const Extra =");
-  assert(h.files.has(`${companion}.map`));
-  assertMatchesOracle(h);
-});
-
 Deno.test("a save with no change writes and logs nothing", () => {
   const h = started();
   h.deliver(save(MAIN));
@@ -374,7 +361,6 @@ Deno.test("a held module is logged once at type 3 and cleared when it is writabl
   const held = logsOf(h, 3);
   assertEquals(held.length, 2);
   assert(held.includes("users is not written: it has 1 diagnostics"));
-  assert(h.files.has(`${ROOT}/host/providers.effi.ts`));
   assert(
     held.includes(
       "main is not written: it imports users, which is not written",

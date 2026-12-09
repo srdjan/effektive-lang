@@ -161,12 +161,10 @@ Deno.test("references of an alias include its use in a fails clause", () => {
   assertEquals(refs.length, 2);
 });
 
-Deno.test("an alias works in a host interface file", () => {
+Deno.test("an alias works in an imported service module", () => {
   const files = {
-    "effektive.json": JSON.stringify({
-      host: { h: { interface: "./h.effi", module: "./h.ts" } },
-    }),
-    "h.effi": `export error NotFound = { id: Text }
+    "effektive.json": "{}",
+    "h.eff": `export error NotFound = { id: Text }
 export error Declined = { id: Text }
 export type Text = string
 export type PayFailure = NotFound | Declined
@@ -174,7 +172,7 @@ export service Bank {
   charge(id: Text): Text fails PayFailure
 }
 `,
-    "m.eff": `import { Bank, Declined, NotFound, Text } from "host:h"
+    "m.eff": `import { Bank, Declined, NotFound, Text } from "./h.eff"
 export const pay = (id: Text): Text fails Declined | NotFound with Bank.charge ~> Bank.charge(id)
 `,
   };

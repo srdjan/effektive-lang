@@ -34,7 +34,7 @@ const ir: ModuleIR = {
 };
 
 Deno.test("finish gives the effect imports sorted, and an alias that is in use stays readable", () => {
-  const scope = ModuleState(ir, { host: new Map() });
+  const scope = ModuleState(ir);
   assertEquals(scope.effect("Schema"), "Schema");
   assertEquals(scope.effect("Effect"), "Effect");
   assertEquals(scope.finish(), [{
@@ -48,11 +48,11 @@ Deno.test("finish gives the effect imports sorted, and an alias that is in use s
 });
 
 Deno.test("a module without allocation finishes with no import", () => {
-  assertEquals(ModuleState(ir, { host: new Map() }).finish(), []);
+  assertEquals(ModuleState(ir).finish(), []);
 });
 
 Deno.test("an allocation after finish is an internal failure", () => {
-  const scope = ModuleState(ir, { host: new Map() });
+  const scope = ModuleState(ir);
   scope.finish();
   const streamError = assertThrows(() => scope.effect("Stream"));
   assert(isInvariantFailure(streamError, "emit"));
@@ -107,7 +107,7 @@ const scopeWithDecls = (declarations: readonly Declaration[]) => {
     declarations,
     exports: [],
   };
-  return ModuleState(moduleIr, { host: new Map() });
+  return ModuleState(moduleIr);
 };
 
 const renderDoc = (doc: Doc) => render(doc, undefined).text;

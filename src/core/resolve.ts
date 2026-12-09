@@ -4,7 +4,7 @@ import { emptyMap, emptySet, mapFrom, setFrom } from "./runtime.ts";
 // a builtin type.
 //
 // Scope rules. Module-level names live in one namespace for the whole module
-// (types, errors, services, providers, consts, and imports) and are visible
+// (types, errors, services, consts, and imports) and are visible
 // everywhere, in any order. A local scope holds parameters, block consts, match
 // pattern bindings, and catch handler bindings. A block that follows a parameter
 // list, a pattern, or a handler binding shares that scope, because the emitted
@@ -266,10 +266,6 @@ export type Target =
     readonly id: ServiceId;
   }
   | {
-    readonly kind: "provider";
-    readonly id: ValueId;
-  }
-  | {
     readonly kind: "value";
     readonly id: ValueId;
   }
@@ -313,8 +309,8 @@ export function targetText(target: Target): TargetText {
   }
   if (
     target.kind === "type" || target.kind === "error" ||
-    target.kind === "service" || target.kind === "provider" ||
-    target.kind === "value" || target.kind === "cap" ||
+    target.kind === "service" || target.kind === "value" ||
+    target.kind === "cap" ||
     target.kind === "local"
   ) {
     return target.id;
@@ -396,7 +392,6 @@ const KIND_DESCRIPTIONS: Record<Target["kind"], string> = {
   type: "a type",
   error: "an error",
   service: "a service",
-  provider: "a provider",
   value: "a value",
   cap: "a service method",
   local: "a local binding",
@@ -636,9 +631,6 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
         span: span,
       };
     }
-    if (decl.kind === "provider") {
-      return { target: { kind: "provider", id: id("value") }, span: span };
-    }
     if (decl.kind === "const") {
       return { target: { kind: "value", id: id("value") }, span: span };
     }
@@ -819,8 +811,7 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     }
     const target = found.binding.target;
     if (
-      target.kind === "value" || target.kind === "provider" ||
-      target.kind === "unresolved"
+      target.kind === "value" || target.kind === "unresolved"
     ) {
       return resolverSet(node, target);
     }
@@ -1063,7 +1054,7 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       if (context === "provides") {
         resolverSelf = resolverReport(
           "declaration/003",
-          "a provider provides whole services; a method name is not allowed here",
+          "a layer provides whole services; a method name is not allowed here",
           resolverSpan(qn),
           undefined,
         );
@@ -1230,14 +1221,6 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
             resolverSelf = resolverResolveType(kid);
           }
         }
-      }
-    } else if (decl.kind === "provider") {
-      for (const kid of kidsOf(resolverTree, node)) {
-        const k = kindOf(resolverTree, kid);
-        if (k === SyntaxKind.Name) {
-          continue;
-        }
-        resolverSelf = resolverClause(kid);
       }
     } else {
       // The type annotation and the initializer of a top-level const.

@@ -25,7 +25,6 @@ Deno.test("the emitted examples and users-live.ts pass deno check under strict s
       [...generated].sort(),
       [
         "collections.ts",
-        "host/providers.effi.ts",
         "log.ts",
         "main.ts",
         "pay.ts",

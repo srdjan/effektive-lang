@@ -1942,51 +1942,6 @@ type Int = int
   assertEquals(shortIds(fn(project, "m", "run").body!.failures), ["Stop"]);
 });
 
-Deno.test("opaque handles require borrowed host parameters and cannot escape", () => {
-  const files = {
-    "effektive.json": JSON.stringify({
-      host: { files: { interface: "./host.effi", module: "./host.ts" } },
-    }),
-    "host.effi": `
-export opaque type Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
-  plain(handle: Handle): Text
-  close(borrow handle: Handle): void
-}
-`,
-    "main.eff": `
-import { Handle, Text, Files } from "host:files"
-const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
-const good = (): Text with Files.open | Files.read | Files.close ~>
-  using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
-const bad = (): Text with Files.open | Files.plain | Files.close ~>
-  using (handle = Files.open()) { Files.plain(handle) } finally { Files.close(handle) }
-`,
-  };
-  const project = checkFiles(files, ["main.eff"]);
-  assertEquals(codes(project), ["type-mismatch/010"]);
-  const escaped = checkFiles({
-    ...files,
-    "main.eff": `
-import { Handle, Text, Files } from "host:files"
-const bad = (): Handle with Files.open | Files.close ~>
-  using (handle = Files.open()) { handle } finally { Files.close(handle) }
-`,
-  }, ["main.eff"]);
-  assert(codes(escaped).includes("type-mismatch/010"));
-  const forged = checkFiles({
-    ...files,
-    "main.eff": `
-import { Handle } from "host:files"
-const forged = (): Handle => Handle(1)
-`,
-  }, ["main.eff"]);
-  assert(codes(forged).includes("type-mismatch/010"));
-});
-
 // ------------------------------------------------------------------ try and catch
 
 Deno.test("catch removes handled tags and unions the handler sets", () => {
@@ -2941,23 +2896,6 @@ const data = (x: Int): Int => x
 const use = (data: Int): Int => data
 const call = (): Int => data(1)
 `);
-  assertEquals(messages(project), []);
-});
-
-Deno.test("a data type is legal in a host interface file", () => {
-  const project = checkFiles({
-    "effektive.json": JSON.stringify({
-      host: { rows: { interface: "./rows.effi", module: "./rows.ts" } },
-    }),
-    "rows.effi": `
-export type Row = { id: string, total: int }
-export service Rows { next(): Row }
-`,
-    "main.eff": `
-import { Row, Rows } from "host:rows"
-export const first = (): Row with Rows.next ~> Rows.next()
-`,
-  }, ["main.eff"]);
   assertEquals(messages(project), []);
 });
 

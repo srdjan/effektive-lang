@@ -1,4 +1,4 @@
-import { decodeUriComponent, emptyMap } from "../runtime.ts";
+import { decodeUriComponent } from "../runtime.ts";
 // The `tsc` oracle on the Effektive side. Two pure functions:
 //
 // - `parseDenoCheck` reads the text that `deno check` prints on failure and
@@ -6,22 +6,9 @@ import { decodeUriComponent, emptyMap } from "../runtime.ts";
 // - `mapTscDiagnostic` maps one TypeScript diagnostic of a generated file back
 //   to the Effektive source, through the span table of that file.
 //
-// A diagnostic on a host assertion constant (`const UsersLive$host: ... =
-// UsersLive;`) means that the host module disagrees with its declaration file.
-// It maps to the code `host-boundary/001` on the imported name in the `.eff`
-// import. A diagnostic inside a registered host module means the same thing,
-// for example a layer of the declared service that lacks a method. It keeps
-// its position in the host module.
-import { type Diagnostic, makeDiagnostic } from "../diagnostics.ts";
 import type { Span } from "../ir.ts";
 import { caught } from "../source.ts";
-import type { ProjectConfig } from "../project_config.ts";
-import {
-  hostAssertionAtOffset,
-  mapOffset,
-  offsetOfGenerated,
-  type SpanTable,
-} from "./spans.ts";
+import { mapOffset, offsetOfGenerated, type SpanTable } from "./spans.ts";
 // ------------------------------------------------------------------ parsing
 /** One TypeScript diagnostic from `deno check`. */
 export type TscDiagnostic = {
@@ -233,12 +220,6 @@ export function parseDenoCheck(
 // ------------------------------------------------------------------ mapping
 /** A TypeScript diagnostic mapped to the Effektive side. */
 export type TscMapping =
-  /** The diagnostic lies on a host assertion constant. */
-  | {
-    readonly tag: "host-boundary";
-    readonly diagnostic: Diagnostic;
-    readonly tsCode: number;
-  }
   /**
    * The diagnostic lies inside a printed node. Correct generated code has no
    * such error, so it points at a defect of the emitter. The span is the
@@ -251,23 +232,7 @@ export type TscMapping =
     readonly message: string;
   }
   /**
-   * The diagnostic lies in a registered host module, so the host module does
-   * not fit the types that the generated code declares. The position is in the
-   * host module. Print it with the code `host-boundary/001`.
-   */
-  | {
-    readonly tag: "host-module";
-    /** The registry key: `providers` for `host:providers`. */
-    readonly key: string;
-    readonly file: string;
-    readonly line: number;
-    readonly column: number;
-    readonly tsCode: number;
-    readonly message: string;
-  }
-  /**
-   * The diagnostic has no source span: its file has no span table and is not a
-   * host module, or its position lies outside every record. The position is in
+   * The diagnostic has no source span: its file has no span table, or its position lies outside every record. The position is in
    * the generated file.
    */
   | {
@@ -278,42 +243,14 @@ export type TscMapping =
     readonly tsCode: number;
     readonly message: string;
   };
-/** The root-relative path of each host module to its registry key. */
-export function hostModulePaths(
-  config: ProjectConfig,
-): ReadonlyMap<string, string> {
-  let paths = emptyMap<string, string>();
-  for (const entry of config.host) {
-    const key = entry[0];
-    const host = entry[1];
-    paths = paths.set(host.modulePath, key);
-  }
-  return paths;
-}
 /**
  * Maps one TypeScript diagnostic. `tables` maps the root-relative path of a
- * generated file, such as `users.ts`, to its span table. `hosts` maps the
- * root-relative path of a host module to its registry key; see
- * `hostModulePaths`.
+ * generated file, such as `users.ts`, to its span table.
  */
 export function mapTscDiagnostic(
   diagnostic: TscDiagnostic,
   tables: ReadonlyMap<string, SpanTable>,
-  requestedHosts: ReadonlyMap<string, string> | undefined,
 ): TscMapping {
-  const hosts = requestedHosts ?? emptyMap<string, string>();
-  const key = hosts.get(diagnostic.file);
-  if (key !== undefined) {
-    return {
-      tag: "host-module",
-      key: key,
-      file: diagnostic.file,
-      line: diagnostic.line,
-      column: diagnostic.column,
-      tsCode: diagnostic.code,
-      message: diagnostic.message,
-    };
-  }
   const unmapped: TscMapping = {
     tag: "generated",
     file: diagnostic.file,
@@ -329,18 +266,6 @@ export function mapTscDiagnostic(
   const offset = offsetOfGenerated(table, diagnostic.line, diagnostic.column);
   if (offset === undefined) {
     return unmapped;
-  }
-  const assertion = hostAssertionAtOffset(table, offset);
-  if (assertion !== undefined && assertion.importSpan !== undefined) {
-    return {
-      tag: "host-boundary",
-      tsCode: diagnostic.code,
-      diagnostic: makeDiagnostic(
-        "host-boundary/001",
-        `The host module "${assertion.key}" does not match its declaration file for ${assertion.local}: TS${diagnostic.code} ${diagnostic.message}`,
-        assertion.importSpan,
-      ),
-    };
   }
   const span = mapOffset(table, offset);
   if (span === undefined) {

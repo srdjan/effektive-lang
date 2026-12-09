@@ -34,7 +34,6 @@ import {
   ifFits,
   indent,
   line,
-  marked,
   property,
   soft,
 } from "./doc.ts";
@@ -290,7 +289,6 @@ export function constantTypeDoc(scope: ModuleState, d: ConstantDecl): Doc {
 }
 export type DeclarationEmitter = {
   readonly declaration: (declaration: Declaration) => Doc;
-  readonly hostAssertions: () => Doc[];
   readonly serviceChecks: () => Doc[];
 };
 export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
@@ -774,40 +772,8 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     }
     return result;
   }
-  function declarationEmitterHostAssertions(): Doc[] {
-    const result: Doc[] = [];
-    for (const hostEntry of declarationEmitterScope.hosts) {
-      const target = hostEntry[0];
-      const host = hostEntry[1];
-      let provider: Type | undefined;
-      for (const imported of declarationEmitterScope.ir.imports) {
-        const found = imported.values.find((v) => v.id === target);
-        if (found !== undefined) {
-          provider = found.type;
-        }
-      }
-      if (provider === undefined || provider.kind !== "provider") {
-        return internal(`the host binding ${host.local} is not a provider`);
-      }
-      const data = {
-        name: host.hostName,
-        local: host.local,
-        exported: host.exported,
-        key: host.key,
-      };
-      result[result.length] = marked(data, [
-        `const ${host.hostName}: `,
-        typeDoc(declarationEmitterScope, provider, undefined),
-        " = ",
-        host.local,
-        ";",
-      ]);
-    }
-    return result;
-  }
   return {
     declaration: declarationEmitterDeclaration,
-    hostAssertions: declarationEmitterHostAssertions,
     serviceChecks: declarationEmitterServiceChecks,
   };
 }

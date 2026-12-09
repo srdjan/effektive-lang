@@ -93,12 +93,7 @@ export async function buildRevision(
     if (failed) {
       notes.push("deno check skipped: the build has errors");
     } else {
-      const outcome = await runTsc(
-        context,
-        revision.config,
-        generated,
-        tables,
-      );
+      const outcome = await runTsc(context, generated, tables);
       for (const message of outcome.lines) {
         lines.push(message);
       }

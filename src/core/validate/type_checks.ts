@@ -17,13 +17,7 @@ import {
   type Span,
   type Type,
 } from "../ir.ts";
-import {
-  containsRefinement,
-  dataOnly,
-  entrySchemaDerivable,
-  type TypeEnv,
-  unfold,
-} from "./typing.ts";
+import { dataOnly, entrySchemaDerivable, type TypeEnv } from "./typing.ts";
 import { MAX_DEPTH, typeChildren, walkTypeBounded } from "./type_children.ts";
 import { type Ctx, flag } from "./world_table.ts";
 
@@ -36,16 +30,6 @@ export function checkTypeIds(
   type: Type,
   path: ValidationPath,
   span: Span,
-): { readonly ctx: Ctx; readonly valid: ValidationFlag } {
-  return checkTypeIdsWithMode(ctx, type, path, span, false);
-}
-
-function checkTypeIdsWithMode(
-  ctx: Ctx,
-  type: Type,
-  path: ValidationPath,
-  span: Span,
-  skipTopBorrowOpaque: ValidationFlag,
 ): { readonly ctx: Ctx; readonly valid: ValidationFlag } {
   const world = ctx.world;
   type State = {
@@ -96,33 +80,6 @@ function checkTypeIdsWithMode(
     let next = state;
     function invalid(current: State, message: string): State {
       return reject(current, AREA.contracts, `${at}.checked`, message);
-    }
-    if (
-      t.borrows !== undefined &&
-      (t.borrows.length !== t.parameters.length ||
-        t.borrows.some((borrow) => typeof borrow !== "boolean"))
-    ) {
-      next = fail(next, at, "borrow flags must match function parameters");
-    } else if (
-      t.borrows?.some(Boolean) && !(skipTopBorrowOpaque && at === path)
-    ) {
-      const borrowFlags = t.borrows;
-      for (const entry of t.parameters.entries()) {
-        const parameter = entry[1];
-        const index = entry[0];
-        if (!isTrue(borrowFlags[index])) continue;
-        const unfolded = unfold(world.env, parameter);
-        if (
-          unfolded.kind !== "named" || !world.env.opaque.has(unfolded.id)
-        ) {
-          next = reject(
-            next,
-            AREA.types,
-            `${at}.borrows[${index}]`,
-            "a borrow parameter needs an opaque type",
-          );
-        }
-      }
     }
     if (
       t.checked !== undefined &&
@@ -325,7 +282,7 @@ const DEFERRED_KINDS: readonly Type["kind"][] = [
 /**
  * True when the type contains a function or deferred type, directly or
  * through an alias. A repeated alias stops a cycle. Data types, errors, and
- * opaque types stop the walk, because their own declarations are checked on their own.
+ * nothing else stops the walk, because their own declarations are checked on their own.
  */
 function containsDeferred(
   env: TypeEnv,
@@ -368,53 +325,6 @@ export function checkDeferredFields(
   return ctx;
 }
 
-/**
- * True when the type contains an opaque type directly or through aliases and
- * containers. Tagged records, errors, and deferred types stop the walk because
- * their own checks report them.
- */
-function containsOpaque(
-  env: TypeEnv,
-  type: Type,
-  seen: ReadonlySet<string>,
-  depth: number,
-): boolean {
-  if (DEFERRED_KINDS.includes(type.kind)) return false;
-  if (depth > MAX_DEPTH) return false;
-  if (type.kind === "named") {
-    if (env.opaque.has(type.id)) return true;
-    const alias = env.aliases.get(type.id);
-    if (alias === undefined || seen.has(type.id)) return false;
-    return containsOpaque(env, alias, setFrom(seen).add(type.id), depth + 1);
-  }
-  return typeChildren(type).some((c) =>
-    containsOpaque(env, c.type, seen, depth + 1)
-  );
-}
-
-/** Reports each field of a data or error declaration that holds an opaque type. */
-export function checkOpaqueFields(
-  ctx: Ctx,
-  fields: readonly Field[],
-  path: ValidationPath,
-  span: Span,
-): Ctx {
-  for (const entry of fields.entries()) {
-    const f = entry[1];
-    const i = entry[0];
-    if (containsOpaque(ctx.world.env, f.type, emptySet<string>(), 0)) {
-      ctx = flag(
-        ctx,
-        AREA.types,
-        `${path}[${i}].type`,
-        `the field ${f.name} has an opaque type, which a tagged record or error declaration cannot hold`,
-        span,
-      );
-    }
-  }
-  return ctx;
-}
-
 export function checkRecordFields(
   ctx: Ctx,
   type: Type,
@@ -443,37 +353,6 @@ export function checkDeclaredType(
   path: ValidationPath,
   span: Span,
 ): Ctx {
-  return checkDeclaredTypeWithMode(ctx, type, path, span, false);
-}
-
-/** Checks a function declaration's type; top-level borrow opacity is checked in `checkFunction`. */
-export function checkFunctionDeclaredType(
-  ctx: Ctx,
-  type: Type,
-  path: ValidationPath,
-  span: Span,
-): Ctx {
-  return checkDeclaredTypeWithMode(ctx, type, path, span, true);
-}
-
-function checkDeclaredTypeWithMode(
-  ctx: Ctx,
-  type: Type,
-  path: ValidationPath,
-  span: Span,
-  skipTopBorrowOpaque: ValidationFlag,
-): Ctx {
-  if (
-    span.source.endsWith(".effi") && containsRefinement(ctx.world.env, type)
-  ) {
-    ctx = flag(
-      ctx,
-      AREA.types,
-      path,
-      "host interfaces must expose unrefined data",
-      span,
-    );
-  }
-  ctx = checkTypeIdsWithMode(ctx, type, path, span, skipTopBorrowOpaque).ctx;
+  ctx = checkTypeIds(ctx, type, path, span).ctx;
   return checkRecordFields(ctx, type, path, span);
 }

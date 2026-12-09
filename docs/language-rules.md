@@ -600,8 +600,6 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `syntax/009` | [Lexer and parser](#lexer-and-parser) | Remove the token that cannot continue the construct, or reduce the nesting depth. |
 | `syntax/010` | [Lexer and parser](#lexer-and-parser) | Remove the unary `+`. Write a block item that starts with `-` as `(-x)`. |
 | `syntax/011` | [Lexer and parser](#lexer-and-parser) | Rewrite the pattern as a flat form that the language supports. |
-| `syntax/012` | [Lexer and parser](#lexer-and-parser) | Move the const declaration from the `.effi` file to a `.eff` file. |
-| `syntax/013` | [Lexer and parser](#lexer-and-parser) | Move the provider declaration to a `.effi` host interface file. |
 | `syntax/014` | [Lexer and parser](#lexer-and-parser) | Keep one spread in the record expression, and write it first. |
 | `unknown-name/001` | [Projects and names](#projects-and-names) | Declare the name, import it, or correct its spelling. |
 | `unknown-name/002` | [Projects and names](#projects-and-names) | Export the declaration from its module, or import a name that the module exports. |
@@ -658,7 +656,6 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `declaration/012` | [Declarations and types](#declarations-and-types) | Flatten the type declaration to at most 128 levels. |
 | `declaration/013` | [Declarations and types](#declarations-and-types) | Declare a named type for the primitive, and use that name here. |
 | `declaration/015` | [Declarations and types](#declarations-and-types) | Remove the function or deferred type from the field, or use an untagged record. |
-| `declaration/016` | [Declarations and types](#declarations-and-types) | Remove the opaque type from the field. |
 | `declaration/017` | [Declarations and types](#declarations-and-types) | Remove `sealed`, or give the type a body with identity. |
 | `declaration/018` | [Inferred inputs and refinements](#inferred-inputs-and-refinements) | Use a supported predicate on a type with identity, outside a host interface contract. |
 | `declaration/020` | [Lexer and parser](#lexer-and-parser) | Remove the empty `else` branch. Move any comments before removing it. |
@@ -667,11 +664,13 @@ The table lists every registered code once. The registry in `src/core/diagnostic
 | `module/003` | [Projects and names](#projects-and-names) | Remove one import to break the cycle between the modules. |
 | `module/004` | [Projects and names](#projects-and-names) | Remove one dependency to break the cycle between the module constants. |
 | `module/005` | [Projects and names](#projects-and-names) | Remove the import, or change the first matching project import rule. |
+| `module/006` | [Projects and names](#projects-and-names) | Delete the `.effi` file. Import a layer in the host entry and supply it with `Effect.provide`. |
+| `module/007` | [Projects and names](#projects-and-names) | Replace the `host:` import with an import of a `.eff` module. |
+| `module/008` | [Projects and names](#projects-and-names) | Delete the `host` key from `effektive.json`. |
 | `sealed/001` | [Declarations and types](#declarations-and-types) | Construct the value in the declaring module, and import an exported constructor function. |
 | `sealed/002` | [Declarations and types](#declarations-and-types) | Update the record in the declaring module, and export a function for the update. |
 | `sealed/003` | [Declarations and types](#declarations-and-types) | Do the arithmetic in the declaring module, and export a function for it. |
 | `sealed/004` | [Declarations and types](#declarations-and-types) | Derive the Schema in the declaring module, and export it. |
-| `host-boundary/001` | [Spans and formatting](#spans-and-formatting) | Change the host TypeScript module to match the provider type in the `.effi` file. |
 | `validation/001` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
 | `validation/002` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
 | `validation/003` | [Independent validator](#independent-validator) | Report a compiler defect with the source that produced the IR. |
@@ -753,7 +752,7 @@ These rules concern the stages after checking. They do not change what a program
 | Other `tsc` errors | No code is registered. The mapper returns `source` (the innermost source span, probably an emitter defect) or `generated` (no span table and no host module, or outside every record). The tool prints both as `TS<number>` | [api.md, Using the host-boundary mapping](api.md#using-the-host-boundary-mapping) |
 | Output of `deno check` | The parser keeps the first line of each message and the first location of each diagnostic. Lines after the location, such as notes about related declarations, are dropped | [tsc.ts](../src/core/emit/tsc.ts) |
 | Wrong host module | A host layer of the declared service tag that lacks a method fails inside the host module. The mapper returns `host-module`, and the tool prints it as `host-boundary/001` at that position | [api.md, Using the host-boundary mapping](api.md#using-the-host-boundary-mapping) |
-| Own service class in a host module | `tsc` accepts a layer of a host-defined service class with fewer methods, because `Layer` is contravariant in its service. The fixture therefore changes the type of `find` as well | [users-live.ts](../fixtures/host-boundary/users-live-missing-method/users-live.ts) |
+| Own service class in a host module | `tsc` accepts a layer of a host-defined service class with fewer methods, because `Layer` is contravariant in its service. The fixture therefore changes the type of `find` as well | The fixture was removed with `host-boundary/001` |
 | Layout of an arrow chain | One line when it fits. Else the heads stay on the first line and the body moves down. Else the chain moves below `=` and the body moves down again. When the heads do not fit below the `=` either, each head gets a line of its own | [emit_test.ts](../tests/emit_test.ts) |
 | Layout of a selector call | When the body of the selector arrow moves down, the arguments of the call get one more indent level | [conditional-chains.eff](../fixtures/emit/forms/conditional-chains.eff) |
 | Function type parameters | A broken parameter list of a function type ends with a comma | [users.ts](../fixtures/golden/users.ts) |

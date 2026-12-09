@@ -42,16 +42,6 @@ Deno.test("each effektive.json shape error gives its exact message", () => {
       '{"imports":[{"from":"a","allow":[]},{"from":"b","allow":["c","a@b"]}]}',
       "imports entry 2 has an invalid `allow` pattern `a@b`",
     ],
-    ['{"host":3}', "`host` must be an object"],
-    ['{"host":{"a":3}}', "host entry `a` must be an object"],
-    [
-      '{"host":{"a":{"module":"./x.ts"}}}',
-      "host entry `a` needs a string `interface`",
-    ],
-    [
-      '{"host":{"a":{"interface":"./a.effi"}}}',
-      "host entry `a` needs a string `module`",
-    ],
   ];
   assertEquals(
     cases.map((row) => shapeError(row[0])),
@@ -73,28 +63,10 @@ Deno.test("a malformed effektive.json gives the parser message", () => {
 Deno.test("each effektive.json diagnostic gives its exact message and span", () => {
   const cases: readonly (readonly [string, string, number, number])[] = [
     [
-      '{"host":{"a":{"interface":"../a.effi","module":"./x.ts"}}}',
-      "the interface of host entry `a` must be a path inside the project root that ends in .effi",
-      14,
-      25,
-    ],
-    [
-      '{"host":{"a":{"interface":"./a.effi","module":"../x.ts"}}}',
-      "the module of host entry `a` must be a path inside the project root",
-      37,
-      45,
-    ],
-    [
       '{"imports":[{"from":"a","allow":[],"zz":1}]}',
       "unknown key `zz` in imports entry 1",
       35,
       39,
-    ],
-    [
-      '{"host":{"a":{"interface":"./a.effi","module":"./x.ts","zz":1}}}',
-      "unknown key `zz` in host entry `a`",
-      55,
-      59,
     ],
     ['{"zz":1}', "unknown key `zz` in effektive.json", 1, 5],
   ];
@@ -127,21 +99,17 @@ function loadMessages(
 
 Deno.test("each loader failure gives its exact message, in order", () => {
   const host = memoryHost({
-    "effektive.json":
-      '{"host":{"known":{"interface":"./k.effi","module":"./k.ts"},"h":{"interface":"./m.effi","module":"./m.ts"}},"imports":[{"from":"main","allow":["ok"]}]}',
+    "effektive.json": '{"imports":[{"from":"main","allow":["ok"]}]}',
     "dir/main.eff": [
       'import { a } from "./lib"',
       'import { b } from "pkg"',
       'import { c } from "../../up.eff"',
       'import { d } from "./gone.eff"',
-      'import { e } from "host:nothing"',
-      'import { f } from "host:known"',
       "",
     ].join("\n"),
     "main.eff":
-      'import { x } from "./m.eff"\nimport { y } from "host:h"\nimport { z } from "./ok.eff"\nimport { w } from "./a#b.eff"\n',
+      'import { x } from "./m.eff"\nimport { z } from "./ok.eff"\nimport { w } from "./a#b.eff"\n',
     "m.eff": "export const x = (): int => 1\n",
-    "m.effi": "",
     "ok.eff": "",
     "a#b.eff": "",
   });
@@ -158,16 +126,13 @@ Deno.test("each loader failure gives its exact message, in order", () => {
       "../x.eff:0-0 module/001 the entry path `../x.eff` is not a path inside the project root",
       "a#b.eff:0-0 module/001 the module path a#b.eff may contain only letters, digits, and _ . - /",
       "dir/main.eff:18-25 module/001 relative import `./lib` must end in .eff",
-      "dir/main.eff:44-49 module/001 import `pkg` must start with ./ or ../, or use the host: prefix",
+      "dir/main.eff:44-49 module/001 import `pkg` must start with ./ or ../",
       "dir/main.eff:68-82 module/001 import `../../up.eff` leaves the project root",
       "dir/main.eff:101-113 module/002 cannot load dir/gone.eff: the file does not exist",
-      "dir/main.eff:132-146 module/002 host module `nothing` is not registered in effektive.json",
-      "dir/main.eff:165-177 module/002 cannot load k.effi: the file does not exist",
       "gone.eff:0-0 module/002 cannot load gone.eff: the file does not exist",
       "main.eff:18-27 module/005 module `main` cannot import `m` under the project import rules",
-      "main.eff:46-54 module/001 m.effi and m.eff have the same module name",
-      "main.eff:102-113 module/001 the module path a#b.eff may contain only letters, digits, and _ . - /",
-      "notes.txt:0-0 module/001 the entry path `notes.txt` does not end in .eff or .effi",
+      "main.eff:75-86 module/001 the module path a#b.eff may contain only letters, digits, and _ . - /",
+      "notes.txt:0-0 module/001 the entry path `notes.txt` does not end in .eff",
     ],
   );
 });

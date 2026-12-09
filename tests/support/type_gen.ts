@@ -71,7 +71,6 @@ export const EXECUTIONS: readonly Execution[] = ["pure", "effect"];
 
 export interface TypeDecl {
   readonly id: TypeId;
-  readonly opaque?: boolean;
   readonly predicate?: Predicate;
   readonly definition:
     | { readonly kind: "alias"; readonly type: Type }
@@ -98,9 +97,7 @@ export interface Definitions {
 export function envOf(definitions: Definitions): TypeEnv {
   const aliases = new Map<string, Type>();
   const identities = new Set<string>();
-  const opaqueBases = new Map<string, Type>();
   const taggedRecords = new Map<string, Extract<Type, { kind: "record" }>>();
-  const opaque = new Set<string>();
   const sealed = new Set<string>();
   const refined = new Set<string>();
   const predicates = new Map<string, Predicate>();
@@ -109,7 +106,6 @@ export function envOf(definitions: Definitions): TypeEnv {
     { id: INSTANT_ID, definition: { kind: "nominal", base: INT } },
   ];
   for (const decl of [...builtins, ...definitions.types]) {
-    if (decl.opaque === true) opaque.add(decl.id);
     if (decl.predicate !== undefined) {
       refined.add(decl.id);
       predicates.set(decl.id, decl.predicate);
@@ -123,8 +119,6 @@ export function envOf(definitions: Definitions): TypeEnv {
       decl.definition.tagged === true && decl.definition.base.kind === "record"
     ) {
       taggedRecords.set(decl.id, decl.definition.base);
-    } else if (decl.opaque === true) {
-      opaqueBases.set(decl.id, decl.definition.base);
     } else {
       aliases.set(decl.id, decl.definition.base);
       identities.add(decl.id);
@@ -136,10 +130,8 @@ export function envOf(definitions: Definitions): TypeEnv {
     module: OWNER,
     aliases,
     identities,
-    opaqueBases,
     taggedRecords,
     errors,
-    opaque,
     sealed,
     refined,
     predicates,
@@ -230,13 +222,11 @@ export function tuple(g: Generator, inner: () => Type): Type {
 export function functionType(g: Generator, depth: number): FunctionType {
   const inner = () => anyType(g, depth - 1);
   const parameters = [inner(), inner()].slice(0, Math.floor(g.random() * 3));
-  const borrows = parameters.map(() => g.random() < 0.1);
   const checked = parameters.map(() => g.random() < 0.1);
   return {
     kind: "function",
     execution: pick(g, EXECUTIONS),
     parameters,
-    ...(borrows.some(Boolean) ? { borrows } : {}),
     ...(checked.some(Boolean) ? { checked } : {}),
     result: inner(),
     effects: effects(g),
@@ -449,7 +439,7 @@ export function wrapBoth(
 export function contravariantPair(g: Generator): readonly [Type, Type] {
   const input = anyType(g, 1);
   const wider = widen(g, input, false);
-  const { borrows: _borrows, checked: _checked, ...plain } = functionType(g, 1);
+  const { checked: _checked, ...plain } = functionType(g, 1);
   const shared = { effects: effects(g) };
   switch (Math.floor(g.random() * 2)) {
     case 0:
@@ -688,12 +678,6 @@ export function generateWorld(seed: number): World {
   tagged("type:owner#Tag", false);
   tagged("type:owner#SealedTag", true);
   tagged("type:other#SealedTag", true);
-  types.push({
-    id: "type:owner#Handle",
-    opaque: true,
-    definition: { kind: "nominal", base: UNKNOWN },
-  });
-  g.names.push(named("type:owner#Handle"));
   types.push({
     id: "type:owner#Refined",
     predicate: { kind: "constant", value: true },
@@ -1051,7 +1035,7 @@ function typeText(type: Type, atom: boolean): string | undefined {
         type.execution !== "pure" ||
         type.effects.failures.length > 0 ||
         type.effects.requirements.length > 0 ||
-        type.borrows !== undefined || type.checked !== undefined
+        type.checked !== undefined
       ) return undefined;
       const parameters = parts(type.parameters);
       const result = typeText(type.result, false);
@@ -1366,14 +1350,12 @@ export function permuteType(g: Generator, type: Type): Type {
 }
 
 /** The end of an alias chain. */
-export type ChainEnd = "data" | "opaque" | "cycle";
+export type ChainEnd = "data" | "cycle";
 
 /**
- * A chain of aliases `type:owner#C0 -> C1 -> ...` that ends in a data type, in
- * an opaque type, or in a return to one of its own aliases. The opaque type
- * has an alias body, an unknown body, or a data body, so a walk that does not
- * stop at an opaque type goes on through it or reads it as data. `stop` is the
- * type that `unfold` must return for `start`.
+ * A chain of aliases `type:owner#C0 -> C1 -> ...` that ends in a data type or
+ * in a return to one of its own aliases. `stop` is the type that `unfold` must
+ * return for `start`.
  */
 export interface AliasChain {
   readonly end: ChainEnd;
@@ -1388,15 +1370,11 @@ export function generateAliasChain(g: Generator, end: ChainEnd): AliasChain {
     { length },
     (_unused, index) => `type:owner#C${index}` as const,
   );
-  const opaqueId = "type:owner#End";
   const body = plainType(g, 1);
   const types: TypeDecl[] = ids.map((id, index) => {
     const next = ids[index + 1];
     if (next !== undefined) {
       return { id, definition: { kind: "alias", type: named(next) } };
-    }
-    if (end === "opaque") {
-      return { id, definition: { kind: "alias", type: named(opaqueId) } };
     }
     if (end === "cycle") {
       const entry = ids[Math.floor(g.random() * length)];
@@ -1406,28 +1384,7 @@ export function generateAliasChain(g: Generator, end: ChainEnd): AliasChain {
   });
   const lastBody = types[types.length - 1].definition;
   const cycleEntry = lastBody.kind === "alias" ? lastBody.type : body;
-  if (end === "opaque") {
-    // An alias body, a nominal body that is unknown, and a nominal body that is data.
-    const variant = Math.floor(g.random() * 3);
-    types.push(
-      variant === 0
-        ? {
-          id: opaqueId,
-          opaque: true,
-          definition: { kind: "alias", type: INT },
-        }
-        : {
-          id: opaqueId,
-          opaque: true,
-          definition: { kind: "nominal", base: variant === 1 ? UNKNOWN : INT },
-        },
-    );
-  }
-  const stop = end === "data"
-    ? body
-    : end === "opaque"
-    ? named(opaqueId)
-    : cycleEntry;
+  const stop = end === "data" ? body : cycleEntry;
   return {
     end,
     definitions: { types, errors: [] },

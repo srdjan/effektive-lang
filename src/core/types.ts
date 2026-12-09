@@ -115,7 +115,6 @@ export type TypeNode =
     readonly kind: "function";
     readonly execution: Execution;
     readonly parameters: readonly TypeRef[];
-    readonly borrows?: readonly boolean[];
     readonly checked?: readonly boolean[];
     readonly result: TypeRef;
     /** Sorted and unique. */
@@ -137,7 +136,6 @@ export type TypeNode =
 type FunctionSpec = {
   readonly execution: Execution;
   readonly parameters: readonly TypeRef[];
-  readonly borrows?: readonly boolean[];
   readonly checked?: readonly boolean[];
   readonly result: TypeRef;
   readonly failures: readonly ErrorId[];
@@ -206,7 +204,7 @@ const NO_MODULE = "";
 /**
  * The definition of a type id. `transparent` unfolds. `identity` has identity by
  * name and widens to its body. `tagged` is an identity record that carries a
- * tag. `opaque` has no body. `guarded` marks a recursive record that needs an
+ * tag. `guarded` marks a recursive record that needs an
  * array, an optional key, or a tagged terminal choice.
  */
 type AliasDef =
@@ -227,8 +225,7 @@ type AliasDef =
     readonly body: TypeRef;
     readonly sealed: boolean;
     readonly predicate?: Predicate;
-  }
-  | { readonly kind: "opaque" };
+  };
 
 /** True for a guarded alias or a guarded untagged identity. */
 function guarded(def: AliasDef | undefined): boolean {
@@ -465,9 +462,7 @@ export type TypeTable = {
     sealed: boolean,
     predicate: Predicate | undefined,
   ) => TypeTable;
-  readonly defineOpaque: (id: TypeId) => TypeTable;
   readonly isIdentity: (id: TypeId) => boolean;
-  readonly isOpaque: (id: TypeId) => boolean;
   readonly isSealed: (id: TypeId) => boolean;
   readonly ownsSealed: (module: string, id: TypeId) => boolean;
   readonly sealedRootOf: (ref: TypeRef) => TypeId | undefined;
@@ -603,7 +598,6 @@ function createTypeTable(state: TypeTableState): TypeTable {
         JSON.stringify([
           node.execution,
           node.parameters,
-          node.borrows ?? [],
           node.checked ?? [],
           node.result,
           node.failures,
@@ -789,15 +783,8 @@ function createTypeTable(state: TypeTableState): TypeTable {
 
   /** Sorts and deduplicates the failure and requirement sets. */
   function functionType(spec: FunctionSpec): TypeRef {
-    const borrowOption: {
-      readonly borrows?: readonly boolean[];
-    } = spec.borrows?.some(Boolean) ? { borrows: [...spec.borrows] } : {};
-    const options: {
-      readonly borrows?: readonly boolean[];
-      readonly checked?: readonly boolean[];
-    } = spec.checked?.some(Boolean)
-      ? { ...borrowOption, checked: [...spec.checked] }
-      : borrowOption;
+    const options: { readonly checked?: readonly boolean[] } =
+      spec.checked?.some(Boolean) ? { checked: [...spec.checked] } : {};
     return intern({
       ...options,
       kind: "function",
@@ -881,11 +868,6 @@ function createTypeTable(state: TypeTableState): TypeTable {
     });
   }
 
-  /** Defines an opaque type. It has no body and is never sealed. */
-  function defineOpaque(id: TypeId): TypeTable {
-    return writeDefinition(id, { kind: "opaque" });
-  }
-
   /** The definition behind a named type, or undefined for an error or another node. */
   function defOf(node: TypeNode): AliasDef | undefined {
     return node.kind === "named" && !isErrorId(node.id)
@@ -893,14 +875,10 @@ function createTypeTable(state: TypeTableState): TypeTable {
       : undefined;
   }
 
-  /** True for an opaque type, an alias with identity, or a tagged record. */
+  /** True for an alias with identity or a tagged record. */
   function isIdentity(id: TypeId): boolean {
     const kind = defs.get(id)?.kind;
-    return kind === "identity" || kind === "tagged" || kind === "opaque";
-  }
-
-  function isOpaque(id: TypeId): boolean {
-    return defs.get(id)?.kind === "opaque";
+    return kind === "identity" || kind === "tagged";
   }
 
   function isSealed(id: TypeId): boolean {
@@ -981,13 +959,12 @@ function createTypeTable(state: TypeTableState): TypeTable {
 
   function aliasOf(id: TypeId): TypeRef | undefined {
     const def = defs.get(id);
-    return def === undefined || def.kind === "opaque" ? undefined : def.body;
+    return def?.body;
   }
 
-  /** The base of an opaque type, or the body of an untagged identity. */
+  /** The body of an untagged identity. */
   function identityBaseOf(id: TypeId): TypeRef | undefined {
     const def = defs.get(id);
-    if (def?.kind === "opaque") return unknown;
     return def?.kind === "identity" ? def.body : undefined;
   }
 
@@ -1018,7 +995,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     return errorRecords.get(id);
   }
 
-  /** True for a named error or a tagged record. An untagged identity, an opaque type, and an alias are not. */
+  /** True for a named error or a tagged record. An untagged identity and an alias are not. */
   function isErrorOrTagged(id: TypeId | ErrorId): boolean {
     return isErrorId(id) || taggedRecordOf(id) !== undefined;
   }
@@ -1028,7 +1005,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     return isErrorId(id) ? errorRecordOf(id) : taggedRecordOf(id);
   }
 
-  /** The record body, or the base of an untagged identity or an opaque type. An error has no base. */
+  /** The record body, or the base of an untagged identity. An error has no base. */
   function nominalBodyOf(id: TypeId | ErrorId): TypeRef | undefined {
     return isErrorId(id)
       ? errorRecordOf(id)
@@ -1073,7 +1050,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
         return current;
       }
       const def = defs.get(currentNode.id);
-      if (def === undefined || def.kind === "opaque") return current;
+      if (def === undefined) return current;
       if (stopAtIdentity && def.kind !== "transparent") return current;
       current = def.body;
     }
@@ -1124,8 +1101,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     if (isErrorId(node.id)) return [];
     const def = defs.get(node.id);
     if (
-      def === undefined || def.kind === "opaque" || def.kind === "tagged" ||
-      def.guarded
+      def === undefined || def.kind === "tagged" || def.guarded
     ) return [];
     return [def.body];
   }
@@ -1461,14 +1437,6 @@ function createTypeTable(state: TypeTableState): TypeTable {
         if (sn.parameters.length !== tn.parameters.length) {
           return finish(key, depth, savedMaxDepth, savedDepthHit, false);
         }
-        const sourceBorrows = sn.borrows ?? [];
-        if (
-          (tn.borrows ?? []).some((borrow, index) =>
-            borrow && !sourceBorrows[index]
-          )
-        ) {
-          return finish(key, depth, savedMaxDepth, savedDepthHit, false);
-        }
         const sourceChecked = sn.checked ?? [];
         if (
           (tn.checked ?? []).some((checked, index) =>
@@ -1605,9 +1573,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     defineAlias: defineAlias,
     defineIdentity: defineIdentity,
     defineTagged: defineTagged,
-    defineOpaque: defineOpaque,
     isIdentity: isIdentity,
-    isOpaque: isOpaque,
     isSealed: isSealed,
     ownsSealed: ownsSealed,
     sealedRootOf: sealedRootOf,
@@ -1770,7 +1736,7 @@ export function containsUnknownPredicateInput(
  * Whether the type contains a function or deferred type at any depth: a value
  * without an encoded form, such as an Effect, a Stream, or a Ref. Aliases and
  * untagged identities unfold, and a repeated type stops a cycle. A tagged
- * record, an error, and an opaque type stop the walk, because their own
+ * record and an error stop the walk, because their own
  * declarations are checked on their own.
  */
 export function containsDeferredType(
@@ -1794,40 +1760,6 @@ export function containsDeferredType(
     if (
       type.kind === "primitive" || type.kind === "literal" ||
       type.kind === "error"
-    ) return false;
-    const unreachable: never = type;
-    return unreachable;
-  }
-  return visit(ref);
-}
-
-/**
- * Whether the type names an opaque type at any depth, which has no schema.
- * Aliases and untagged identities unfold, and a repeated type stops a cycle. A
- * tagged record and an error stop the walk, as in `containsDeferredType`. A
- * function or deferred type is `containsDeferredType`'s case, so it reports
- * nothing here.
- */
-export function containsOpaqueType(
-  table: TypeTable,
-  ref: TypeRef,
-): TypeDecision {
-  let seen = emptySet<TypeRef>();
-  function visit(current: TypeRef): TypeDecision {
-    if (seen.has(current)) return false;
-    seen = seen.add(current);
-    const type = table.node(current);
-    if (type.kind === "named") {
-      if (isErrorId(type.id)) return false;
-      if (table.isOpaque(type.id)) return true;
-      if (table.taggedRecordOf(type.id) !== undefined) return false;
-      const alias = table.aliasOf(type.id);
-      return alias !== undefined && visit(alias);
-    }
-    if (isContainerKind(type)) return childTypes(type).some(visit);
-    if (
-      type.kind === "primitive" || type.kind === "literal" ||
-      type.kind === "error" || isDeferredKind(type)
     ) return false;
     const unreachable: never = type;
     return unreachable;

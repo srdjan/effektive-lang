@@ -1,6 +1,6 @@
 {
   "inputs": {
-    "effektive.json": "sha256:3878b4b9d6485f6455dd09f2eea911d65732b15b6bfa45a534370fdb8e4cbb8b",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "m.eff": "sha256:c1ce4827f27f40fc3330a22ff62e39b4766689680964e3577bd92ef1253a4ca0"
   },
   "scenario": "cli/inferred-contract-selection",

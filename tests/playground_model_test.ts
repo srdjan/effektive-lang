@@ -176,17 +176,16 @@ Deno.test("savingLabel compares code characters and skips whitespace and comment
   assertEquals(savingLabel("x", "// only a comment\n"), "");
 });
 
-Deno.test("outputSaving labels current output of a source file only", () => {
+Deno.test("outputSaving labels current output only", () => {
   const text = "export const abcdefghijkl = 1;";
   const current = { tag: "text", text } as const;
   assertEquals(
-    outputSaving(current, "a.eff", "abcdefghij =  1;"),
+    outputSaving(current, "abcdefghij =  1;"),
     "50% fewer characters than Effect-TS",
   );
-  assertEquals(outputSaving(current, "a.effi", "abcdefghij =  1;"), "");
   assertEquals(
-    outputSaving({ tag: "stale", text }, "a.eff", "abcdefghij =  1;"),
+    outputSaving({ tag: "stale", text }, "abcdefghij =  1;"),
     "",
   );
-  assertEquals(outputSaving({ tag: "none" }, "a.eff", "abcdefghij =  1;"), "");
+  assertEquals(outputSaving({ tag: "none" }, "abcdefghij =  1;"), "");
 });

@@ -1,5 +1,5 @@
 // Laws of paths over seeded generated values: `normalizeRelative`,
-// `moduleNameOf` with `modulePathsOf`, `generatedHeader` with
+// `moduleNameOf`, `generatedHeader` with
 // `generatedSourceOf`, `relativeSpecifier`, and the import specifiers that
 // `loadProject` resolves. The memory file system of `tests/support/file_trees.ts`
 // is compared with the real file system in `tests/paths_property_slow_test.ts`.
@@ -14,7 +14,6 @@ import {
   generatedHeader,
   generatedSourceOf,
   memoryHost,
-  modulePathsOf,
 } from "../src/core/frontend.ts";
 import {
   moduleNameOf,
@@ -84,15 +83,13 @@ Deno.test("BP2-05.L2: normalizeRelative is idempotent and leaves no dot segment"
   });
 });
 
-Deno.test("BP2-05.L3: moduleNameOf inverts modulePathsOf", () => {
+Deno.test("BP2-05.L3: moduleNameOf inverts adding .eff", () => {
   const tally: Tally = {};
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
     for (let step = 0; step < 300; step++) {
       const name = randomModuleName(random);
-      const paths = modulePathsOf(name);
-      assertEquals(moduleNameOf(paths[0]), name, where(seed, step));
-      assertEquals(moduleNameOf(paths[1]), name, where(seed, step));
+      assertEquals(moduleNameOf(`${name}.eff`), name, where(seed, step));
       bump(tally, name.includes(".") ? "dotted" : "plain");
     }
   }
@@ -100,7 +97,7 @@ Deno.test("BP2-05.L3: moduleNameOf inverts modulePathsOf", () => {
 });
 
 const HEADER_LINE =
-  /^\/\/ Generated from (.+\.effi?) by the Effektive compiler\. Do not edit\.$/;
+  /^\/\/ Generated from (.+\.eff) by the Effektive compiler\. Do not edit\.$/;
 const SOURCE_PIECES: readonly string[] = ["a", "b/c", " ", ".", "é", "x.eff"];
 const TERMINATORS: readonly string[] = ["\r", "\u2028", "\u2029", "\n"];
 const EXTENSIONS: readonly string[] = [".eff", ".eff", ".effi", ".ts", ".eff "];
@@ -182,9 +179,9 @@ Deno.test("BP2-05.L4: generatedSourceOf matches the header pattern, and round-tr
     }
   }
   assertEquals(sortedTally(tally), {
-    accepted: 978,
+    accepted: 662,
     "rejected frame": 1172,
-    "rejected source": 1050,
+    "rejected source": 1366,
   });
 });
 

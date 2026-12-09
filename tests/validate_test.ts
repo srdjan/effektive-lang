@@ -578,7 +578,6 @@ Deno.test("the six examples validate with zero diagnostics", () => {
   const report = validateProject(checked.value.analysis.project, lowered);
   assertEquals([...report.keys()].sort(), [
     "collections",
-    "host/providers",
     "log",
     "main",
     "pay",
@@ -808,46 +807,6 @@ export const main = (): void ~> scoped(job)
   assert(codesOf(leaked, sources).includes("validation/003"));
 });
 
-Deno.test("borrowed host handle validation rejects a lost qualifier", () => {
-  const files = {
-    "effektive.json": JSON.stringify({
-      host: { files: { interface: "./host.effi", module: "./host.ts" } },
-    }),
-    "host.effi": `
-export opaque type Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
-  close(borrow handle: Handle): void
-}
-`,
-    "main.eff": `
-import { Handle, Text, Files } from "host:files"
-const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
-export const load = (): Text with Files.open | Files.read | Files.close ~>
-  using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
-`,
-  };
-  const checked = checkProject(memoryHost(files), "", ["main.eff"]);
-  assert(checked.ok);
-  assertEquals(checked.value.diagnostics.map((d) => d.code), []);
-  const result = lowerProject(checked.value).get("main");
-  assert(result?.ok === true);
-  const sources = new Map([["main.eff", files["main.eff"]], [
-    "host.effi",
-    files["host.effi"],
-  ]]);
-  assertEquals(validateModule(result.value, sources), []);
-  const wrong = copy(result.value);
-  const service = wrong.imports[0].services.find((s) => s.name === "Files");
-  assert(service !== undefined);
-  const read = service.methods.find((m) => m.name === "read");
-  assert(read?.borrows?.[0] === true);
-  setAt(wrong, "imports[0].services[0].methods[1].borrows[0]", false);
-  assert(codesOf(wrong, sources).includes("validation/006"));
-});
-
 Deno.test("array and contextual tuple literals validate with ordered element effects", () => {
   const { ir, sources } = lowerText(
     [
@@ -905,50 +864,6 @@ Deno.test("traverse validates callback effects in direct and pipeline calls", ()
     [],
   );
   assertEquals(codesOf(wrong, sources), ["validation/003"]);
-});
-
-Deno.test("a provider with acquisition failures validates with zero diagnostics", () => {
-  const lowered = lowerFiles({
-    "effektive.json": JSON.stringify({
-      host: {
-        providers: { interface: "./host/providers.effi", module: "./live.ts" },
-      },
-    }),
-    "host/providers.effi":
-      'import { Db, Down } from "../db.eff"\nexport provider DbLive provides Db fails Down\n',
-    "db.eff":
-      "export error Down = { why: string }\nexport service Db { q(): Int fails Down }\nexport type Int = int\n",
-    "m.eff":
-      'import { Db, Down, Int } from "./db.eff"\nimport { DbLive } from "host:providers"\nexport const live: Layer<Db, Down> = DbLive\nexport const g = (): Int fails Down with Db.q ~> Db.q()\n',
-  }, ["db.eff", "m.eff"]);
-  assertEquals(lowered.modules.size, 3);
-  for (const [name, ir] of lowered.modules) {
-    assertEquals(
-      validateModule(ir, lowered.sources).map((d) => `${d.code} ${d.message}`),
-      [],
-      name,
-    );
-  }
-});
-
-Deno.test("a provider from a host module carries the service it provides", () => {
-  // m imports only the provider L. The interface of host:p carries the
-  // service S of s.eff, so the capability in the provider type resolves.
-  const lowered = lowerFiles({
-    "effektive.json": JSON.stringify({
-      host: { p: { interface: "./host/p.effi", module: "./live.ts" } },
-    }),
-    "host/p.effi":
-      'import { S } from "../s.eff"\nexport provider L provides S\n',
-    "s.eff": "export service S { f(): Int }\ntype Int = int\n",
-    "m.eff": 'import { L } from "host:p"\nconst live = L\n',
-  }, ["s.eff", "m.eff"]);
-  const m = lowered.modules.get("m");
-  assert(m !== undefined);
-  assertEquals(
-    validateModule(m, lowered.sources).map((d) => `${d.code} ${d.message}`),
-    [],
-  );
 });
 
 Deno.test("log.ir.json validates with the source text of log.eff under log.lft", () => {
@@ -1671,7 +1586,7 @@ Deno.test("F13: a declaration of a wrong kind gives diagnostics at the module sp
     ),
     [
       "validation/001 log.eff:0 declarations[0].id: expected the identity undefinedlog#undefined, recorded undefined",
-      "validation/008 log.eff:0 declarations: the IR has an unexpected shape: Cannot read properties of undefined (reading 'source')",
+      "validation/008 log.eff:0 declarations: the IR has an unexpected shape: Cannot read properties of undefined (reading 'kind')",
       "validation/001 log.eff:169 declarations[3].parameters[0].type: the type type:log#Message is not declared",
       "validation/001 log.eff:225 declarations[3].body.arguments[0].type: the type type:log#Message is not declared",
     ],
@@ -1694,10 +1609,8 @@ const ENV: TypeEnv = {
     }],
   ]),
   identities: new Set<string>(["type:m#Id"]),
-  opaqueBases: new Map<string, Type>(),
   taggedRecords: new Map(),
   errors: new Map<string, readonly Field[]>(),
-  opaque: new Set<string>(),
   sealed: new Set<string>(),
 };
 
@@ -2434,65 +2347,7 @@ function validateFnBody(ir: ModuleIR, name: string): Expr {
   return decl.body;
 }
 
-Deno.test("PRU3-12: host interface service borrow parameter via transparent alias passes checker and validator", () => {
-  checkAndValidateFiles(
-    {
-      "effektive.json": JSON.stringify({
-        host: { h: { interface: "./h.effi", module: "./h.ts" } },
-      }),
-      "h.effi": `
-export opaque type Handle
-export type HandleAlias = Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow h: HandleAlias): Text
-  close(borrow h: HandleAlias): void
-}
-`,
-      "main.eff": `
-import { Files, Text } from "host:h"
-export const run = (): Text with Files.open | Files.read | Files.close ~> using (h = Files.open()) { Files.read(h) } finally { Files.close(h) }
-`,
-    },
-    ["main.eff"],
-  );
-});
-
-Deno.test("PRU3-12 validator: rejects non-boolean m.borrows entries and unfolds aliased Some type", () => {
-  const ir = cloneValidateIr(
-    checkAndValidateFiles(
-      {
-        "effektive.json": JSON.stringify({
-          host: { h: { interface: "./h.effi", module: "./h.ts" } },
-        }),
-        "h.effi": `
-export opaque type Handle
-export service Files {
-  read(borrow h: Handle): void
-}
-`,
-        "main.eff": `
-import { Files, Handle } from "host:h"
-export const use = (borrow h: Handle): void with Files.read ~> Files.read(h)
-`,
-      },
-      ["main.eff"],
-    ),
-  );
-  const hostImport = ir.imports.find((imp) => imp.module === "host:h");
-  assert(hostImport !== undefined);
-  Object.assign(hostImport.services[0].methods[0], {
-    borrows: [1 as unknown as boolean],
-  });
-  const findings = validateModule(ir, new Map());
-  assert(
-    findings.some((f) =>
-      f.message.includes("borrow flags must match method parameters")
-    ),
-    JSON.stringify(findings),
-  );
-
+Deno.test("PRU3-12 validator: unfolds aliased Some type", () => {
   // Some with transparent alias Option type validates cleanly and rejects mismatched value.
   const someSource = `
 type Int = int

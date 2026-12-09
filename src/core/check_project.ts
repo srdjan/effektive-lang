@@ -170,15 +170,10 @@ function collectEntries(args: CheckArguments): Entry[] {
   const targets = resolution.targets;
   let local = emptySet<ValueId>();
   for (const signature of declarations.values.values()) {
-    if (signature.kind !== "provider") {
-      local = local.add(signature.id);
-    }
+    local = local.add(signature.id);
   }
   const entries: Entry[] = [];
   for (const signature of declarations.values.values()) {
-    if (signature.kind === "provider") {
-      continue;
-    }
     const initNode = initOf(tree, signature.node, signature.nameNode);
     let references = emptySet<ValueId>();
     if (initNode !== undefined) {
@@ -300,10 +295,7 @@ function moduleValues(
         const type = signatureType(table, signature, view);
         return type.ok ? type.value.ref : table.error;
       }
-      if (signature.kind === "constant") {
-        return signature.type?.ref ?? constantTypes.get(id) ?? table.error;
-      }
-      return signature.type.ref;
+      return signature.type?.ref ?? constantTypes.get(id) ?? table.error;
     }
     return value;
   }

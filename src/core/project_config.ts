@@ -4,15 +4,7 @@ import type { ModuleName } from "./ids.ts";
 import type { ServiceId } from "./ir.ts";
 import { emptyMap } from "./runtime.ts";
 import { type Diagnostic, makeDiagnostic } from "./diagnostics.ts";
-import {
-  hostKeyOf,
-  isHostLabel,
-  isInterfacePath,
-  isModulePath,
-  joinPath,
-  normalizeRelative,
-  type PathText,
-} from "./paths.ts";
+import { isSourcePath, joinPath, type PathText } from "./paths.ts";
 import {
   parseJson,
   type Result,
@@ -22,20 +14,14 @@ import {
 } from "./source.ts";
 import { errorMessage, isRecord, type Text } from "./util.ts";
 export const CONFIG_FILE = "effektive.json";
-type HostModuleConfig = {
-  /** Root-relative path of the `.effi` interface file. */
-  readonly interfacePath: string;
-  /** Root-relative path of the TypeScript module that implements the interface. */
-  readonly modulePath: string;
-};
 type ImportRuleConfig = {
-  /** Glob over root-relative module names, without `.eff` or `.effi`. */
+  /** Glob over root-relative module names, without `.eff`. */
   readonly from: string;
-  /** Module-name globs or `host:` specifier patterns. */
+  /** Module-name globs. */
   readonly allow: readonly string[];
 };
 export type ArchitectureRuleConfig = {
-  /** Glob over root-relative module names, without `.eff` or `.effi`. */
+  /** Glob over root-relative module names, without `.eff`. */
   readonly from: string;
   /** Require every exported declaration in matching modules to be pure with empty channels. */
   readonly pure?: true;
@@ -49,8 +35,6 @@ export type ArchitectureRuleConfig = {
   readonly writtenContracts?: true;
 };
 export type ProjectConfig = {
-  /** Host modules by registry key. The import `host:providers` selects the key `providers`. */
-  readonly host: ReadonlyMap<string, HostModuleConfig>;
   /** The first matching rule controls a module. No rules leave imports unrestricted. */
   readonly imports?: readonly ImportRuleConfig[];
   /** Architectural constraints enforced across matching module globs. */
@@ -62,9 +46,6 @@ type ImportTarget = string;
 /** The cache key of a configuration. It lists every field, so a new field must be added here. */
 export function configKey(config: ProjectConfig): ConfigKey {
   return JSON.stringify([
-    [...config.host].map((
-      entry,
-    ) => [entry[0], entry[1].interfacePath, entry[1].modulePath]),
     config.imports?.map((rule) => [rule.from, ...rule.allow]) ?? null,
     config.architecture?.map((rule) => [
       rule.from,
@@ -116,8 +97,7 @@ function keySpan(text: string, name: string, from: number): Span {
     ? { source: CONFIG_FILE, start: 0, end: 0 }
     : { source: CONFIG_FILE, start: at, end: at + quoted.length };
 }
-const TOP_KEYS: readonly string[] = ["host", "imports", "architecture"];
-const HOST_KEYS: readonly string[] = ["interface", "module"];
+const TOP_KEYS: readonly string[] = ["imports", "architecture"];
 const IMPORT_RULE_KEYS: readonly string[] = ["from", "allow"];
 const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "from",
@@ -149,14 +129,7 @@ function validModulePattern(pattern: string): boolean {
     return false;
   }
   const last = parts[parts.length - 1];
-  return !isModulePath(last);
-}
-function validTargetPattern(pattern: string): boolean {
-  if (!isHostLabel(pattern)) {
-    return validModulePattern(pattern);
-  }
-  const key = hostKeyOf(pattern);
-  return key !== "" && (key === "*" || !key.includes("*"));
+  return !isSourcePath(last);
 }
 function modulePatternMatches(pattern: string, module: string): boolean {
   const patterns = pattern.split("/");
@@ -229,11 +202,7 @@ export function importAllowed(
     modulePatternMatches(candidate.from, source)
   );
   return rule === undefined ||
-    rule.allow.some((pattern) =>
-      isHostLabel(target)
-        ? pattern === "host:*" || pattern === target
-        : !isHostLabel(pattern) && modulePatternMatches(pattern, target)
-    );
+    rule.allow.some((pattern) => modulePatternMatches(pattern, target));
 }
 type ConfigResult = {
   readonly config: ProjectConfig;
@@ -266,7 +235,13 @@ export function parseConfig(
   }
   const diagnostics: Diagnostic[] = [];
   for (const key of Object.keys(data)) {
-    if (!TOP_KEYS.includes(key)) {
+    if (key === "host") {
+      diagnostics[diagnostics.length] = makeDiagnostic(
+        "module/008",
+        `the \`host\` key in ${CONFIG_FILE} is removed: import the layer in the host entry and supply it with \`Effect.provide\``,
+        keySpan(text, key, 0),
+      );
+    } else if (!TOP_KEYS.includes(key)) {
       diagnostics[diagnostics.length] = makeDiagnostic(
         "module/001",
         `unknown key \`${key}\` in ${CONFIG_FILE}`,
@@ -305,7 +280,7 @@ export function parseConfig(
         return invalid(`imports entry ${i + 1} needs a string array \`allow\``);
       }
       for (const pattern of allow) {
-        if (!validTargetPattern(pattern)) {
+        if (!validModulePattern(pattern)) {
           return invalid(
             `imports entry ${
               i + 1
@@ -327,61 +302,6 @@ export function parseConfig(
       rules[rules.length] = { from: from, allow: allow };
     }
     imports = rules;
-  }
-  const hostData = data["host"];
-  let host = emptyMap<string, HostModuleConfig>();
-  if (hostData !== undefined) {
-    if (!isRecord(hostData)) {
-      return invalid("`host` must be an object");
-    }
-    const hostStart = keySpan(text, "host", 0).start;
-    for (const key of Object.keys(hostData)) {
-      const entry = hostData[key];
-      if (!isRecord(entry)) {
-        return invalid(`host entry \`${key}\` must be an object`);
-      }
-      const entryStart = keySpan(text, key, hostStart).start;
-      for (const field of Object.keys(entry)) {
-        if (!HOST_KEYS.includes(field)) {
-          diagnostics[diagnostics.length] = makeDiagnostic(
-            "module/001",
-            `unknown key \`${field}\` in host entry \`${key}\``,
-            keySpan(text, field, entryStart),
-          );
-        }
-      }
-      const interfaceValue = entry["interface"];
-      const moduleValue = entry["module"];
-      if (typeof interfaceValue !== "string") {
-        return invalid(`host entry \`${key}\` needs a string \`interface\``);
-      }
-      if (typeof moduleValue !== "string") {
-        return invalid(`host entry \`${key}\` needs a string \`module\``);
-      }
-      const interfacePath = normalizeRelative(interfaceValue);
-      const modulePath = normalizeRelative(moduleValue);
-      const interfaceSpan = keySpan(text, "interface", entryStart);
-      if (interfacePath === undefined || !isInterfacePath(interfacePath)) {
-        diagnostics[diagnostics.length] = makeDiagnostic(
-          "module/001",
-          `the interface of host entry \`${key}\` must be a path inside the project root that ends in .effi`,
-          interfaceSpan,
-        );
-        continue;
-      }
-      if (modulePath === undefined) {
-        diagnostics[diagnostics.length] = makeDiagnostic(
-          "module/001",
-          `the module of host entry \`${key}\` must be a path inside the project root`,
-          keySpan(text, "module", entryStart),
-        );
-        continue;
-      }
-      host = host.set(key, {
-        interfacePath: interfacePath,
-        modulePath: modulePath,
-      });
-    }
   }
   const architectureData = data["architecture"];
   let architecture: readonly ArchitectureRuleConfig[] | undefined;
@@ -481,7 +401,7 @@ export function parseConfig(
     }
     architecture = rules;
   }
-  let config: ProjectConfig = { host: host };
+  let config: ProjectConfig = {};
   if (imports !== undefined) config = { ...config, imports: imports };
   if (architecture !== undefined) {
     config = { ...config, architecture: architecture };

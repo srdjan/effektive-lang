@@ -19,7 +19,7 @@
 // modules or new modules. A revision against itself gives an empty list, and
 // no previous revision gives every module.
 // L3: `configKey` differs for two configurations that differ in one field, for
-// 18 kinds of change on a host entry, an import rule, or an architecture rule,
+// 14 kinds of change on an import rule or an architecture rule,
 // and it is equal for a deep copy. `diffFiles` gives `set` and `remove` equal
 // to a model of its definition, in map order, and applying them to `known`
 // gives `wanted`, for random pairs of file maps and for each pair of the file
@@ -159,38 +159,38 @@ const L1_CASES: readonly SequenceCase[] = [
   {
     profile: "graph",
     seed: 1,
-    expected: { updates: 9, repeats: 9, sameObjects: 106, singleFile: 2 },
+    expected: { repeats: 9, sameObjects: 79, singleFile: 2, updates: 9 },
   },
   {
     profile: "graph",
     seed: 3,
-    expected: { updates: 9, repeats: 9, sameObjects: 103, singleFile: 2 },
+    expected: { repeats: 9, sameObjects: 76, singleFile: 2, updates: 9 },
   },
   {
     profile: "unions",
     seed: 1,
-    expected: { updates: 8, repeats: 8, sameObjects: 103, singleFile: 1 },
+    expected: { repeats: 8, sameObjects: 79, singleFile: 1, updates: 8 },
   },
   {
     profile: "config",
     seed: 2,
     expected: {
-      updates: 8,
-      configErrors: 2,
-      repeats: 8,
-      sameObjects: 72,
+      configErrors: 3,
+      repeats: 7,
+      sameObjects: 36,
       singleFile: 1,
+      updates: 7,
     },
   },
   {
     profile: "config",
     seed: 9,
     expected: {
-      updates: 8,
-      configErrors: 1,
-      repeats: 8,
-      sameObjects: 84,
+      configErrors: 2,
+      repeats: 7,
+      sameObjects: 45,
       singleFile: 1,
+      updates: 7,
     },
   },
 ];
@@ -308,70 +308,70 @@ const L2_CASES: readonly SequenceCase[] = [
     profile: "graph",
     seed: 1,
     expected: {
-      revisions: 9,
-      notRechecked: 81,
-      sameObjects: 76,
-      refreshed: 5,
-      hashPairs: 36,
-      interfaceChangedPairs: 12,
-      interfaceChangedModules: 1,
       absentFromPrevious: 12,
+      hashPairs: 36,
+      interfaceChangedModules: 1,
+      interfaceChangedPairs: 12,
+      notRechecked: 57,
+      refreshed: 5,
+      revisions: 9,
+      sameObjects: 52,
     },
   },
   {
     profile: "graph",
     seed: 3,
     expected: {
-      revisions: 9,
-      notRechecked: 78,
-      sameObjects: 71,
-      refreshed: 7,
-      hashPairs: 36,
-      interfaceChangedPairs: 20,
-      interfaceChangedModules: 3,
       absentFromPrevious: 15,
+      hashPairs: 36,
+      interfaceChangedModules: 3,
+      interfaceChangedPairs: 20,
+      notRechecked: 54,
+      refreshed: 7,
+      revisions: 9,
+      sameObjects: 47,
     },
   },
   {
     profile: "unions",
     seed: 1,
     expected: {
-      revisions: 8,
-      notRechecked: 84,
-      sameObjects: 83,
-      refreshed: 1,
-      hashPairs: 28,
-      interfaceChangedPairs: 27,
-      interfaceChangedModules: 6,
       absentFromPrevious: 7,
+      hashPairs: 28,
+      interfaceChangedModules: 6,
+      interfaceChangedPairs: 27,
+      notRechecked: 63,
+      refreshed: 1,
+      revisions: 8,
+      sameObjects: 62,
     },
   },
   {
     profile: "config",
     seed: 2,
     expected: {
-      revisions: 6,
-      configErrors: 2,
-      notRechecked: 21,
-      sameObjects: 20,
-      refreshed: 1,
-      hashPairs: 15,
-      interfaceChangedPairs: 8,
+      configErrors: 3,
+      hashPairs: 6,
       interfaceChangedModules: 1,
+      interfaceChangedPairs: 3,
+      notRechecked: 24,
+      refreshed: 1,
+      revisions: 4,
+      sameObjects: 23,
     },
   },
   {
     profile: "config",
     seed: 9,
     expected: {
-      revisions: 7,
-      configErrors: 1,
-      notRechecked: 33,
-      sameObjects: 32,
-      refreshed: 1,
-      hashPairs: 21,
-      interfaceChangedPairs: 10,
+      configErrors: 2,
+      hashPairs: 10,
       interfaceChangedModules: 1,
+      interfaceChangedPairs: 4,
+      notRechecked: 33,
+      refreshed: 1,
+      revisions: 5,
+      sameObjects: 32,
     },
   },
 ];
@@ -384,13 +384,9 @@ for (const { profile, seed, expected } of L2_CASES) {
 
 // ------------------------------------------------------------------ L3
 
-const HOST_KEYS = ["providers", "a", "b", "c", "d"] as const;
-const PATHS = ["./a.effi", "./b.effi", "./c.effi", "./d.effi"] as const;
-const MODULES = ["./a.ts", "./b.ts", "./c.ts", "./d.ts"] as const;
 const GLOBS = ["*", "app/*", "lib/**", "a", "b/c"] as const;
 const SERVICES = ["*", "app#Store", "lib#*", "a#B"] as const;
 
-type HostEntry = { interfacePath: string; modulePath: string };
 type Rule = {
   from: string;
   pure?: true;
@@ -400,7 +396,6 @@ type Rule = {
   writtenContracts?: true;
 };
 type Draft = {
-  host: Map<string, HostEntry>;
   imports?: { from: string; allow: string[] }[];
   architecture?: Rule[];
 };
@@ -436,15 +431,7 @@ function draftRule(random: Random): Rule {
 }
 
 function draft(random: Random): Draft {
-  const host = new Map<string, HostEntry>();
-  const keys = take(random, HOST_KEYS, 2, 3);
-  for (const key of keys) {
-    host.set(key, {
-      interfacePath: PATHS[pick(random, PATHS.length)],
-      modulePath: MODULES[pick(random, MODULES.length)],
-    });
-  }
-  const result: Draft = { host };
+  const result: Draft = {};
   if (random() < 0.8) {
     result.imports = Array.from({ length: 1 + pick(random, 2) }, () => ({
       from: GLOBS[pick(random, GLOBS.length)],
@@ -475,40 +462,6 @@ function toConfig(source: Draft): ProjectConfig {
 const CHANGES: Readonly<
   Record<string, (source: Draft, random: Random) => Draft | undefined>
 > = {
-  hostKey(source) {
-    const next = copyDraft(source);
-    const [key, entry] = [...next.host][0];
-    const fresh = HOST_KEYS.find((candidate) => !next.host.has(candidate));
-    if (fresh === undefined) return undefined;
-    next.host = new Map(
-      [...next.host].map(([k, v]) => k === key ? [fresh, entry] : [k, v]),
-    );
-    return next;
-  },
-  hostInterface(source, random) {
-    const next = copyDraft(source);
-    const entry = [...next.host.values()][pick(random, next.host.size)];
-    entry.interfacePath = other(random, PATHS, entry.interfacePath);
-    return next;
-  },
-  hostModule(source, random) {
-    const next = copyDraft(source);
-    const entry = [...next.host.values()][pick(random, next.host.size)];
-    entry.modulePath = other(random, MODULES, entry.modulePath);
-    return next;
-  },
-  hostAdd(source) {
-    const next = copyDraft(source);
-    const fresh = HOST_KEYS.find((candidate) => !next.host.has(candidate));
-    if (fresh === undefined) return undefined;
-    next.host.set(fresh, { interfacePath: PATHS[0], modulePath: MODULES[0] });
-    return next;
-  },
-  hostRemove(source, random) {
-    const next = copyDraft(source);
-    next.host.delete([...next.host.keys()][pick(random, next.host.size)]);
-    return next;
-  },
   importsPresence(source) {
     const next = copyDraft(source);
     if (next.imports === undefined) next.imports = [];
@@ -652,7 +605,7 @@ function runConfigKeys(seed: number): Tally {
 }
 
 const CONFIG_EXPECTED: Tally = {
-  copies: 760,
+  copies: 560,
   architectureAllow: 40,
   architectureDrop: 40,
   architectureForbid: 40,
@@ -662,11 +615,6 @@ const CONFIG_EXPECTED: Tally = {
   architectureRule: 40,
   architectureScope: 40,
   architectureWritten: 40,
-  hostAdd: 40,
-  hostInterface: 40,
-  hostKey: 40,
-  hostModule: 40,
-  hostRemove: 40,
   importsAllow: 40,
   importsDrop: 40,
   importsFrom: 40,
@@ -684,7 +632,7 @@ const FILE_PATHS = [
   "a.eff",
   "b.eff",
   "c.eff",
-  "d.effi",
+  "d.eff",
   "effektive.json",
   "e/f.eff",
 ] as const;

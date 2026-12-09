@@ -56,9 +56,7 @@ async function checkEmitted(removeArm: boolean) {
     if (removeArm) {
       lowered.set("main", { ok: true, value: withoutLastArm(main.value) });
     }
-    const emitted = emitProject(lowered, {
-      config: checked.value.analysis.project.config,
-    }).get("main");
+    const emitted = emitProject(lowered).get("main");
     assert(emitted !== undefined && emitted.ok, JSON.stringify(emitted));
     Deno.writeTextFileSync(`${dir}/${emitted.value.path}`, emitted.value.text);
     Deno.writeTextFileSync(

@@ -114,9 +114,7 @@ export function formatDiagnostics(
 }
 
 /**
- * The output lines of the mapped `deno check` diagnostics. A host-boundary
- * diagnostic prints like any diagnostic. A host-module diagnostic prints at its
- * position in the host module with the code `host-boundary/001`. A source or a
+ * The output lines of the mapped `deno check` diagnostics. A source or a
  * generated diagnostic prints with the code `TS<number>`.
  */
 export function formatTscMappings(
@@ -126,18 +124,6 @@ export function formatTscMappings(
   const positions = new Positions(textOf);
   const located: Located[] = mappings.map((mapping): Located => {
     switch (mapping.tag) {
-      case "host-boundary": {
-        const d = mapping.diagnostic;
-        return locate(positions, d.span, d.code, d.message);
-      }
-      case "host-module":
-        return {
-          path: mapping.file,
-          line: mapping.line,
-          column: mapping.column,
-          code: "host-boundary/001",
-          message: mapping.message,
-        };
       case "source":
         return locate(
           positions,

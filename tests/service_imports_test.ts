@@ -115,13 +115,9 @@ export const find = (): Int with Users.find ~> Users.find()
   );
 });
 
-Deno.test("an export lists host service methods in its with clause", () => {
-  const config = JSON.stringify({
-    host: { h: { interface: "./h.effi", module: "./h.ts" } },
-  });
+Deno.test("an export lists imported service methods in its with clause", () => {
   const project = checked({
-    "effektive.json": config,
-    "h.effi": `
+    "h.eff": `
 export type Int = int
 export service Users { find(): Int }
 export service Audit { write(): void }
@@ -129,7 +125,7 @@ export service Audit { write(): void }
     "main.eff": `
 // Imports can follow comments and blank lines.
 
-import { Audit, Int, Users } from "host:h"
+import { Audit, Int, Users } from "./h.eff"
 export const find = (): Int with Audit.write | Users.find ~> { Audit.write(); Users.find() }
 `,
   });
@@ -942,9 +938,7 @@ export const find = (): Int with Users.find ~> Users.find()
 `,
   });
   const lowered = assertValidProject(project);
-  const emitted = emitProject(lowered, {
-    config: project.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   for (const result of emitted.values()) {
     assert(result.ok, JSON.stringify(result));
   }

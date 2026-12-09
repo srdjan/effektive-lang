@@ -43,23 +43,21 @@ interface Program {
   readonly entry: string;
 }
 
-const HOST_INTERFACE = `export opaque type Handle
-export type Text = string
+const FILES_SOURCE = `export type Text = string
+export type Handle = { read: () ~> Text, close: () ~> void }
 export service Files {
   open(): Handle
-  read(borrow handle: Handle): Text
-  close(borrow handle: Handle): void
   peek(): Text
-  lookup(borrow handle: Handle): Text
+  lookup(): Text
 }
 `;
 
-const CORE_SOURCE = `import { Handle, Text, Files } from "host:files"
+const CORE_SOURCE = `import { Handle, Text, Files } from "./files.eff"
 type Int = int
 type Small = int where (n) => n > 0
 error Boom = { code: Int }
 export const exported = (): Int => 1
-const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
+const readHandle = (handle: Handle): Text ~> handle.read()
 const pair = (): [Int, Int] => [1, 2]
 const some1 = (): Option<Int> => Some(1)
 const boom = (): Int fails Boom ~> fail(Boom({ code: 1 }))
@@ -67,8 +65,8 @@ const inferred = () ~> boom()
 const failing = (): Int fails Boom ~> scoped(boom())
 const inc = (n: Int): Int => n + 1
 const piped = (a: Int): Int => a |> inc
-const useHandle = (): Text with Files.open | Files.read | Files.close ~>
-  using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
+const useHandle = (): Text with Files.open ~>
+  using (handle = Files.open()) { handle.read() } finally { handle.close() }
 const useRecord = (): Int ~> using (ops = ({ get: () => 1 })) { ops.get() } finally {  }
 const outcome = (): Int ~> try { 1 } finally (o) { }
 const sc = (): Int ~> scoped(1)
@@ -122,10 +120,8 @@ const mapped = (source: Stream<Int>): Stream<Int> => map(source, (n: Int): Int =
 const PROGRAMS = {
   core: {
     files: {
-      "effektive.json": JSON.stringify({
-        host: { files: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": HOST_INTERFACE,
+      "effektive.json": "{}",
+      "files.eff": FILES_SOURCE,
       "m.eff": CORE_SOURCE,
     },
     entry: "m.eff",
@@ -218,8 +214,8 @@ function find<K extends Expr["kind"]>(
   return found;
 }
 
-function hostImport(ir: ForgedIR): ForgedIR["imports"][number] {
-  const found = ir.imports.find((i) => i.module === "host:files");
+function filesImport(ir: ForgedIR): ForgedIR["imports"][number] {
+  const found = ir.imports.find((i) => i.module === "files");
   assert(found !== undefined);
   return found;
 }
@@ -240,7 +236,9 @@ function closureType(
 }
 
 function method(ir: ForgedIR, name: string) {
-  const found = hostImport(ir).services[0].methods.find((m) => m.name === name);
+  const found = filesImport(ir).services[0].methods.find((m) =>
+    m.name === name
+  );
   assert(found !== undefined, name);
   return found;
 }
@@ -278,71 +276,6 @@ const ROWS: readonly Row[] = [
     expected: [
       "validation/001 declarations[10].parameters[0].id: value:m#n is not a local identity",
       "validation/001 declarations[10].body.left.target: the target local:m#inc/n is not a parameter, a binding, or a declaration in scope",
-    ],
-  },
-  {
-    name: "more borrow flags than parameters",
-    program: "core",
-    change: (ir) => {
-      fn(ir, "readBorrowed").type.borrows = [true, true];
-    },
-    expected: [
-      "validation/001 declarations[4].type: borrow flags must match function parameters",
-      "validation/002 declarations[4].type.borrows: borrow flags must match function parameters",
-      "validation/002 declarations[12].body.use.body.result.callee.type: expected (type:host#Handle) => type:host#Text with cap:host#Files.read [effect], recorded (type:host#Handle) => type:host#Text with cap:host#Files.read [effect]",
-    ],
-  },
-  {
-    name: "a borrow flag in the type that the parameter lacks",
-    program: "core",
-    change: (ir) => {
-      fn(ir, "readBorrowed").parameters[0].borrow = false;
-    },
-    expected: [
-      "validation/002 declarations[4].parameters[0]: borrow parameter flag disagrees with function type",
-    ],
-  },
-  {
-    name: "a borrow parameter of a type that is not opaque",
-    program: "core",
-    change: (ir) => {
-      const f = fn(ir, "readBorrowed");
-      f.parameters[0].type = INT;
-      f.type.parameters[0] = INT;
-    },
-    expected: [
-      "validation/002 declarations[4].parameters[0]: a borrow parameter needs an opaque type",
-      "validation/002 declarations[4].body.arguments[0].type: expected int, recorded type:host#Handle",
-      "validation/002 declarations[4].body.arguments[0]: the argument has type int, which does not fit the parameter type:host#Handle",
-      "validation/002 declarations[12].body.use.body.result.callee.type: expected (int) => type:host#Text with cap:host#Files.read [effect], recorded (type:host#Handle) => type:host#Text with cap:host#Files.read [effect]",
-      "validation/002 declarations[12].body.use.body.result.arguments[0]: the argument has type type:host#Handle, which does not fit the parameter int",
-    ],
-  },
-  {
-    name: "a borrow parameter whose type flag is false",
-    program: "core",
-    change: (ir) => {
-      fn(ir, "readBorrowed").type.borrows = [false];
-    },
-    expected: [
-      "validation/002 declarations[4].type.borrows[0]: borrow flag missing from function type",
-      "validation/002 declarations[12].body.use.body.result.callee.type: expected (type:host#Handle) => type:host#Text with cap:host#Files.read [effect], recorded (type:host#Handle) => type:host#Text with cap:host#Files.read [effect]",
-      "validation/006 declarations[12].body.use.body: borrowed handle may only pass to a borrow-qualified method",
-    ],
-  },
-  {
-    name: "a borrow function that returns a value that is not data",
-    program: "core",
-    change: (ir) => {
-      fn(ir, "readBorrowed").type.result = UNKNOWN;
-    },
-    expected: [
-      "validation/002 declarations[4].type.result: a borrow function must return data only",
-      "validation/002 declarations[4].body: the body type type:host#Text does not fit the declared result unknown",
-      "validation/002 declarations[12].body.use.body.type: expected unknown, recorded type:host#Text",
-      "validation/002 declarations[12].body.use.body: the body type unknown does not fit the closure result type:host#Text",
-      "validation/002 declarations[12].body.use.body.result.callee.type: expected (type:host#Handle) => unknown with cap:host#Files.read [effect], recorded (type:host#Handle) => type:host#Text with cap:host#Files.read [effect]",
-      "validation/002 declarations[12].body.use.body.result.type: expected unknown, recorded type:host#Text",
     ],
   },
   {
@@ -493,7 +426,7 @@ const ROWS: readonly Row[] = [
     },
     expected: [
       "validation/002 declarations[12].body: use and release must accept the acquired operation record",
-      "validation/002 declarations[12].body.release.type.parameters[0]: expected type:host#Handle, recorded int",
+      "validation/002 declarations[12].body.release.type.parameters[0]: expected type:files#Handle, recorded int",
     ],
   },
   {
@@ -518,31 +451,21 @@ const ROWS: readonly Row[] = [
       use.type.result = UNKNOWN;
     },
     expected: [
-      "validation/002 declarations[12].body.type: expected unknown, recorded type:host#Text",
-      "validation/002 declarations[12].body: the body type unknown does not fit the declared result type:host#Text",
-      "validation/002 declarations[12].body.use.body: the body type type:host#Text does not fit the closure result unknown",
+      "validation/002 declarations[12].body.type: expected unknown, recorded type:files#Text",
+      "validation/002 declarations[12].body: the body type unknown does not fit the declared result type:files#Text",
+      "validation/002 declarations[12].body.use.body: the body type type:files#Text does not fit the closure result unknown",
       "validation/002 declarations[12].body.use.type.result: use must return data only",
     ],
   },
   // ------------------------------------------- type, declaration, recursion, import checks
   {
-    name: "a host interface method that exposes a refined type",
-    program: "core",
-    change: (ir) => {
-      method(ir, "peek").type.result = { kind: "named", id: "type:m#Small" };
-    },
-    expected: [
-      "validation/002 imports[0].services[0].methods[3].type: host interfaces must expose unrefined data",
-    ],
-  },
-  {
     name: "a service method with a wrong capability identity",
     program: "core",
     change: (ir) => {
-      method(ir, "peek").id = "cap:host#Files.other";
+      method(ir, "peek").id = "cap:files#Files.other";
     },
     expected: [
-      "validation/001 imports[0].services[0].methods[3].id: expected the capability identity cap:host#Files.peek, recorded cap:host#Files.other",
+      "validation/001 imports[0].services[0].methods[1].id: expected the capability identity cap:files#Files.peek, recorded cap:files#Files.other",
     ],
   },
   {
@@ -555,7 +478,7 @@ const ROWS: readonly Row[] = [
       lookup.id = peek.id;
     },
     expected: [
-      "validation/001 imports[0].services[0].methods[4].id: the capability cap:host#Files.peek is declared twice",
+      "validation/001 imports[0].services[0].methods[2].id: the capability cap:files#Files.peek is declared twice",
     ],
   },
   {
@@ -565,39 +488,9 @@ const ROWS: readonly Row[] = [
       method(ir, "peek").type.checked = [true];
     },
     expected: [
-      "validation/001 imports[0].services[0].methods[3].type: checked flags must be booleans and match function parameters",
-      "validation/003 imports[0].services[0].methods[3].type.checked: a checked function must declare SchemaError",
-      "validation/003 imports[0].services[0].methods[3].type.checked: a service method cannot claim checked entry validation",
-    ],
-  },
-  {
-    name: "a service method with the wrong number of borrow flags",
-    program: "core",
-    change: (ir) => {
-      method(ir, "lookup").borrows = [];
-    },
-    expected: [
-      "validation/002 imports[0].services[0].methods[4].borrows: borrow flags must match method parameters",
-    ],
-  },
-  {
-    name: "a service borrow parameter outside a host interface",
-    program: "core",
-    change: (ir) => {
-      method(ir, "lookup").span.source = "m.eff";
-    },
-    expected: [
-      "validation/002 imports[0].services[0].methods[4].borrows[0]: a service borrow parameter belongs in a host interface",
-    ],
-  },
-  {
-    name: "a service borrow parameter of a type that is not opaque",
-    program: "core",
-    change: (ir) => {
-      method(ir, "lookup").type.parameters[0] = INT;
-    },
-    expected: [
-      "validation/002 imports[0].services[0].methods[4].borrows[0]: a borrow parameter needs an opaque type",
+      "validation/001 imports[0].services[0].methods[1].type: checked flags must be booleans and match function parameters",
+      "validation/003 imports[0].services[0].methods[1].type.checked: a checked function must declare SchemaError",
+      "validation/003 imports[0].services[0].methods[1].type.checked: a service method cannot claim checked entry validation",
     ],
   },
   {
@@ -636,11 +529,11 @@ const ROWS: readonly Row[] = [
     name: "an import payload that declares an identity twice",
     program: "core",
     change: (ir) => {
-      const imp = hostImport(ir);
+      const imp = filesImport(ir);
       imp.types.push(structuredClone(imp.types[0]));
     },
     expected: [
-      "validation/001 imports[0].types[2].id: the payload declares type:host#Handle twice",
+      "validation/001 imports[0].types[2].id: the payload declares type:files#Handle twice",
     ],
   },
   {
@@ -661,7 +554,7 @@ const ROWS: readonly Row[] = [
     name: "a prelude import with a type",
     program: "core",
     change: (ir) => {
-      preludeImport(ir).types.push(structuredClone(hostImport(ir).types[0]));
+      preludeImport(ir).types.push(structuredClone(filesImport(ir).types[0]));
     },
     expected: [
       "validation/001 imports[1]: the prelude import has no bindings, types, errors, or services",
@@ -1085,20 +978,6 @@ const ROWS: readonly Row[] = [
     ],
   },
   {
-    name: "a sealed type in a host interface",
-    program: "core",
-    change: (ir) => {
-      Object.assign(hostImport(ir).types[1].definition, {
-        kind: "nominal",
-        base: STRING,
-        sealed: true,
-      });
-    },
-    expected: [
-      "validation/002 imports[0].types[1].definition.sealed: a sealed type cannot be declared in a host interface",
-    ],
-  },
-  {
     name: "a provider of a method that no service declares",
     program: "effects",
     change: (ir) => {
@@ -1205,12 +1084,6 @@ function typeDecl(ir: ForgedIR, name: string): Mutable<TypeDecl> {
   const found = ir.declarations.find(
     (d): d is Mutable<TypeDecl> => d.kind === "type" && d.name === name,
   );
-  assert(found !== undefined, name);
-  return found;
-}
-
-function findDecl(ir: ForgedIR, name: string): Mutable<Declaration> {
-  const found = ir.declarations.find((d) => d.name === name);
   assert(found !== undefined, name);
   return found;
 }
@@ -1641,10 +1514,8 @@ Deno.test("same(): rejects swapped nominal/base fields and checks all type kinds
       ["type:m#Loop", loop],
     ]),
     identities: new Set(["type:m#A", "type:m#B"]),
-    opaqueBases: new Map<string, Type>(),
     taggedRecords: new Map(),
     errors: new Map<string, readonly Field[]>(),
-    opaque: new Set<string>(),
     sealed: new Set<string>(),
   };
 
@@ -1875,87 +1746,9 @@ const id = (p: Pair): Pair => p
   );
 });
 
-// ------------------------------------------------------------------ 3. containsOpaque
+// ------------------------------------------------------------------ 4. hasIdentity
 
-const OPAQUE_HOST = `export opaque type Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
-  close(borrow handle: Handle): void
-}
-`;
-
-const OPAQUE_MODULE = `import { Handle, Text, Files } from "host:files"
-type Int = int
-type Box = { count: Int }
-type Empty = {}
-type Union = Box | Empty
-type Holder = { h: Handle }
-error Failed = { code: Int }
-type Fn = (x: Int) ~> Int
-const readBorrowed = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)
-const useHandle = (): Text with Files.open | Files.read | Files.close ~>
-  using (handle = Files.open()) { readBorrowed(handle) } finally { Files.close(handle) }
-`;
-
-Deno.test("declaration_checks: tagged records and errors reject opaque fields (direct, wrapped, and aliased)", () => {
-  const handle: Type = { kind: "named", id: "type:host#Handle" };
-  const holder: Type = { kind: "named", id: "type:m#Holder" };
-  const cases: readonly Type[] = [
-    handle,
-    { kind: "array", element: handle },
-    { kind: "option", element: handle },
-    holder,
-  ];
-  for (const target of ["Box", "Failed"]) {
-    for (const badType of cases) {
-      const { ir, sources } = lowerFiles({
-        "effektive.json": JSON.stringify({
-          host: { files: { interface: "./host.effi", module: "./host.ts" } },
-        }),
-        "host.effi": OPAQUE_HOST,
-        "m.eff": OPAQUE_MODULE,
-      });
-      const decl = findDecl(ir, target);
-      if (
-        decl.kind === "type" && decl.definition.kind === "nominal" &&
-        decl.definition.base.kind === "record"
-      ) {
-        decl.definition.base.fields[0].type = mut(badType);
-      } else if (decl.kind === "error") {
-        decl.fields[0].type = mut(badType);
-      } else {
-        assert(false, target);
-      }
-      const found = messages(ir, sources);
-      assert(
-        found.some((m) =>
-          m.includes("validation/002") && m.includes("has an opaque type")
-        ),
-        `${target}: ${JSON.stringify(found)}`,
-      );
-    }
-  }
-});
-
-// ------------------------------------------------------------------ 4. hasIdentity & opaque: false
-
-Deno.test("checkTypeDecl: rejects opaque: false, alias with identity body, and sealed/refined nominal without identity body", () => {
-  // opaque: false
-  {
-    const { ir, sources } = lowerSource("type Int = int\n");
-    typeDecl(ir, "Int").opaque = false;
-    const found = messages(ir, sources);
-    assert(
-      found.some((m) =>
-        m.includes("validation/002") &&
-        m.includes("opaque must be absent or true")
-      ),
-      JSON.stringify(found),
-    );
-  }
-
+Deno.test("checkTypeDecl: rejects alias with identity body, and sealed/refined nominal without identity body", () => {
   // Transparent alias wrapping a record, array, or literal-only union
   const identityBodies: readonly Type[] = [
     { kind: "record", fields: [{ name: "a", type: INT, optional: false }] },
@@ -2113,103 +1906,6 @@ type Tree = Node | Leaf
         d.code === "validation/002" && d.message.includes("refers to itself")
       ),
       JSON.stringify(report.items()),
-    );
-  }
-});
-
-// ------------------------------------------------------------------ 6. closure & FunctionType borrows
-
-Deno.test("borrows: rejects non-boolean flags, non-opaque FunctionType borrow, and closure borrow flags", () => {
-  // Non-boolean entry in FunctionType.borrows
-  {
-    const { ir, sources } = lowerFiles({
-      "effektive.json": JSON.stringify({
-        host: { files: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": OPAQUE_HOST,
-      "m.eff": OPAQUE_MODULE,
-    });
-    const fnType = typeDecl(ir, "Fn");
-    assert(
-      fnType.definition.kind === "nominal" &&
-        fnType.definition.base.kind === "function",
-    );
-    fnType.definition.base.borrows = illegal(["yes"]);
-    const found = messages(ir, sources);
-    assert(
-      found.some((m) =>
-        m.includes("validation/001") &&
-        m.includes("borrow flags must match function parameters")
-      ),
-      JSON.stringify(found),
-    );
-  }
-
-  // FunctionType.borrows[0] = true on a non-opaque parameter
-  {
-    const { ir, sources } = lowerFiles({
-      "effektive.json": JSON.stringify({
-        host: { files: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": OPAQUE_HOST,
-      "m.eff": OPAQUE_MODULE,
-    });
-    const fnType = typeDecl(ir, "Fn");
-    assert(
-      fnType.definition.kind === "nominal" &&
-        fnType.definition.base.kind === "function",
-    );
-    fnType.definition.base.borrows = [true];
-    const found = messages(ir, sources);
-    assert(
-      found.some((m) =>
-        m.includes("validation/002") &&
-        m.includes("a borrow parameter needs an opaque type")
-      ),
-      JSON.stringify(found),
-    );
-  }
-
-  // Closure parameter with `borrow` property
-  {
-    const { ir, sources } = lowerSource(`type Int = int
-const mapped = (): Int[] => map([1], (n) => n + 1)
-`);
-    const [closure] = allExprs(ir as unknown as ModuleIR, "closure");
-    (closure.parameters[0] as unknown as { borrow: boolean }).borrow = true;
-    const found = messages(ir, sources);
-    assert(
-      found.some((m) =>
-        m.includes("validation/002") &&
-        m.includes("a closure cannot declare a borrow parameter")
-      ),
-      JSON.stringify(found),
-    );
-  }
-
-  // Closure FunctionType with `borrows: [true]`
-  {
-    const { ir, sources } = lowerFiles({
-      "effektive.json": JSON.stringify({
-        host: { files: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": OPAQUE_HOST,
-      "m.eff": `import { Handle, Text, Files } from "host:files"
-const run = (): Text with Files.open | Files.read | Files.close ~>
-  using (h = Files.open()) { Files.read(h) } finally { Files.close(h) }
-`,
-    });
-    const closures = allExprs(ir as unknown as ModuleIR, "closure");
-    const useClosure = closures.find((c) => c.parameters.length === 1);
-    assert(useClosure !== undefined && useClosure.type.kind === "function");
-    (useClosure.type as unknown as { borrows: boolean[] }).borrows = [true];
-    const found = messages(ir, sources);
-    assert(
-      found.some((m) =>
-        m.includes("validation/002") &&
-        m.includes("a closure cannot claim borrow parameters")
-      ),
-      JSON.stringify(found),
     );
   }
 });

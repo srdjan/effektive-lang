@@ -290,7 +290,7 @@ function nameContextAt(
     if (
       kind === SyntaxKind.ConstDecl || kind === SyntaxKind.ImportDecl ||
       kind === SyntaxKind.TypeDecl || kind === SyntaxKind.ErrorDecl ||
-      kind === SyntaxKind.ServiceDecl || kind === SyntaxKind.ProviderDecl
+      kind === SyntaxKind.ServiceDecl
     ) {
       insideDeclaration = true;
     }

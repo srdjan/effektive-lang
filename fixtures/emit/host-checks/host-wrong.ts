@@ -2,8 +2,7 @@
 // Unsound host code: each data result has a wrong tag through a cast, and
 // `total` returns a number that is not an integer.
 import { Effect, Layer, Option, Stream } from "effect";
-import { Clock, Pings, Row, Rows } from "./contracts.ts";
-import { Auth } from "./host.effi.ts";
+import { Auth, Clock, Pings, Row, Rows } from "./contracts.ts";
 
 export const AuthLive = Layer.succeed(Auth)({
   token: () => Effect.succeed({ _tag: "host#Nope", id: "t" } as never),

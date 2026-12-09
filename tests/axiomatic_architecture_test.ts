@@ -326,26 +326,6 @@ export const RepoFromPool: Layer<Repo, never, Pool> =
     );
   }
 
-  // Forge 5: layer implementing service with borrow parameter
-  {
-    const ir = clone();
-    const poolDecl = ir.declarations.find((d) =>
-      d.kind === "service" && d.name === "Pool"
-    );
-    assert(poolDecl?.kind === "service");
-    (poolDecl.methods as unknown[])[0] = {
-      ...poolDecl.methods[0]!,
-      borrows: [true],
-    };
-    const diags = validateModule(ir, sources);
-    assert(
-      diags.some((d) =>
-        d.code === "validation/002" && d.message.includes("borrow parameters")
-      ),
-      JSON.stringify(diags),
-    );
-  }
-
   // Forge 6: readonly layer method calling idempotent capability
   {
     const ir = clone();
@@ -862,28 +842,6 @@ export const testAfterLayer = (): void ~> {
       d.code === "type-mismatch/003" && d.message.includes("field `get`")
     ),
     JSON.stringify(afterLayer.diagnostics),
-  );
-
-  // 2. layer rejects host-interface service with borrow parameters
-  const borrowLayer = check({
-    "effektive.json": JSON.stringify({
-      host: { files: { interface: "./host.effi", module: "./adapter.ts" } },
-    }),
-    "host.effi": `
-export opaque type Handle
-export type Txt = string
-export service Files { read(borrow h: Handle): Txt }
-`,
-    "m.eff": `
-import { Files } from "host:files"
-export const bad: Layer<Files> = layer(Files, { read: (_h) => "ok" })
-`,
-  });
-  assert(
-    borrowLayer.diagnostics.some((d) =>
-      d.code === "type-mismatch/010" && d.message.includes("borrow")
-    ),
-    JSON.stringify(borrowLayer.diagnostics),
   );
 
   // 3. layer acquisition discharges Scope cleanly in checker and validator

@@ -293,12 +293,12 @@ Deno.test("BP2-28.L1: one changed annotation of a lowered IR gives diagnostics o
     }
   }
   assertEquals(sorted(counts), [
-    ["execution", 19],
-    ["failure added", 22],
-    ["failure dropped", 4],
+    ["execution", 17],
+    ["failure added", 24],
+    ["failure dropped", 1],
     ["requirement added", 21],
-    ["requirement dropped", 4],
-    ["type", 26],
+    ["requirement dropped", 5],
+    ["type", 28],
   ]);
 });
 
@@ -453,12 +453,10 @@ Deno.test("BP2-28.L2: a lowered IR with deletions and null values gives an array
       threws.slice(0, 4).join("\n")
     }`,
   );
-  assertEquals(sorted(counts), [
-    ["deleted", 97],
-    ["deleted, valid", 12],
-    ["null", 95],
-    ["null, valid", 6],
-  ]);
+  assertEquals(sorted(counts), [["deleted", 97], ["deleted, valid", 6], [
+    "null",
+    95,
+  ], ["null, valid", 3]]);
 });
 
 Deno.test("BP2-28.L2: a lowered IR with wrong-kind nodes gives an array of diagnostics and no exception", () => {
@@ -472,10 +470,10 @@ Deno.test("BP2-28.L2: a lowered IR with wrong-kind nodes gives an array of diagn
       threws.slice(0, 4).join("\n")
     }`,
   );
-  assertEquals(sorted(counts), [
-    ["wrong kind", 192],
-    ["wrong kind, valid", 17],
-  ]);
+  assertEquals(sorted(counts), [["wrong kind", 192], [
+    "wrong kind, valid",
+    12,
+  ]]);
 });
 
 const SHAPE = "validation/008 : the IR has an unexpected shape: ";
@@ -528,10 +526,10 @@ Deno.test("BP2-28.L2: a null declaration or a service without methods gives one 
       }
     }
   }
-  assertEquals(sorted(counts), [
-    ["null declaration", 72],
-    ["service without methods", 6],
-  ]);
+  assertEquals(sorted(counts), [["null declaration", 69], [
+    "service without methods",
+    6,
+  ]]);
 });
 
 // ------------------------------------------------------------------ L3
@@ -723,10 +721,10 @@ Deno.test("BP2-28.L4: each span of a lowered IR lies within its source text, and
   }
   assertEquals(sorted(counts), [
     ["forged own span", 24],
-    ["forged payload span", 24],
-    ["forged payload span without its text", 24],
-    ["own span", 826],
-    ["payload span", 562],
+    ["forged payload span", 16],
+    ["forged payload span without its text", 16],
+    ["own span", 810],
+    ["payload span", 338],
   ]);
 });
 
@@ -924,7 +922,7 @@ const PRODUCER_EDITS: readonly ProducerEdit[] = [
   },
 ];
 
-const CONSUMERS: readonly string[] = ["host/providers", "m00", "app"];
+const CONSUMERS: readonly string[] = ["m00", "app"];
 
 const L5_SEEDS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 const L5_EDITS = 2;

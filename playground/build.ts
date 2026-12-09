@@ -33,7 +33,6 @@ export const EXAMPLE_FILES: readonly string[] = [
   "pay.eff",
   "users-service.eff",
   "users.eff",
-  "host/providers.effi",
 ];
 
 export interface BuildReport {

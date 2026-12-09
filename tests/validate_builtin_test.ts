@@ -440,17 +440,14 @@ Deno.test("an updateRef call recorded pure with an effectful callback is rejecte
 });
 
 const CHECK_FILES: Record<string, string> = {
-  "effektive.json": JSON.stringify({
-    host: { files: { interface: "./host.effi", module: "./host.ts" } },
-  }),
-  "host.effi": `export opaque type Handle
-export type Text = string
+  "effektive.json": "{}",
+  "files.eff": `export type Text = string
 export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
+  open(): Text
+  read(name: Text): Text
 }
 `,
-  "m.eff": `import { Handle, Text, Files } from "host:files"
+  "m.eff": `import { Text, Files } from "./files.eff"
 type Int = int
 type Box = { count: Int }
 error Failed = { count: Int }
@@ -507,61 +504,16 @@ Deno.test("the unchanged check program validates", () => {
   assertEquals(forgedCheck(() => {}), []);
 });
 
-Deno.test("a service borrow parameter of a named type that is not opaque is rejected", () => {
-  assertEquals(
-    forgedCheck((ir) => {
-      const method = importOf(ir, "host:files").services[0].methods[1];
-      Object.assign(method.type.parameters, [
-        { kind: "named", id: "type:host#Text" },
-      ]);
-    }),
-    [
-      "validation/002 imports[0].services[0].methods[1].borrows[0]: a borrow parameter needs an opaque type",
-    ],
-  );
-});
-
-Deno.test("an opaque type with an alias definition is rejected", () => {
-  assertEquals(
-    forgedCheck((ir) => {
-      Object.assign(importOf(ir, "host:files").types[0], {
-        definition: {
-          kind: "alias",
-          type: { kind: "named", id: "type:host#Text" },
-        },
-      });
-    }),
-    [
-      "validation/002 imports[0].types[0].definition: an opaque type needs an unknown nominal base",
-    ],
-  );
-});
-
 Deno.test("a transparent alias wrapping a primitive body is rejected", () => {
   assertEquals(
     forgedCheck((ir) => {
-      const text = importOf(ir, "host:files").types.find((t) =>
-        t.name === "Text"
-      );
+      const text = importOf(ir, "files").types.find((t) => t.name === "Text");
       Object.assign(text!, {
         definition: { kind: "alias", type: CHECK_STRING },
       });
     }),
     [
-      "validation/002 imports[0].types[1].definition: a transparent alias cannot wrap a body with identity",
-    ],
-  );
-});
-
-Deno.test("an opaque type with a nominal string base is rejected", () => {
-  assertEquals(
-    forgedCheck((ir) => {
-      Object.assign(importOf(ir, "host:files").types[0], {
-        definition: { kind: "nominal", base: CHECK_STRING },
-      });
-    }),
-    [
-      "validation/002 imports[0].types[0].definition: an opaque type needs an unknown nominal base",
+      "validation/002 imports[0].types[0].definition: a transparent alias cannot wrap a body with identity",
     ],
   );
 });
@@ -640,12 +592,14 @@ Deno.test("the builtin filter rejects a callback that does not return a boolean"
 Deno.test("an import payload id that starts with a colon claims this module's identity", () => {
   assertEquals(
     forgedCheck((ir) => {
-      Object.assign(importOf(ir, "host:files").types[1], { id: ":m#Text" });
+      Object.assign(importOf(ir, "files").types[0], { id: ":m#Text" });
     }),
     [
-      "validation/001 imports[0].types[1].id: an import payload cannot claim this module's identity :m#Text",
-      "validation/001 imports[0].services[0].methods[1].type.result: the type type:host#Text is not declared",
-      "validation/001 imports[0].exports[2]: the module host:files exports type:host#Text, which its payload does not declare",
+      "validation/001 imports[0].types[0].id: an import payload cannot claim this module's identity :m#Text",
+      "validation/001 imports[0].services[0].methods[0].type.result: the type type:files#Text is not declared",
+      "validation/001 imports[0].services[0].methods[1].type.parameters[0]: the type type:files#Text is not declared",
+      "validation/001 imports[0].services[0].methods[1].type.result: the type type:files#Text is not declared",
+      "validation/001 imports[0].exports[1]: the module files exports type:files#Text, which its payload does not declare",
     ],
   );
 });
@@ -717,7 +671,7 @@ Deno.test("the builtin filter must return the array type of its input", () => {
 Deno.test("the prelude import with only a service is rejected", () => {
   assertEquals(
     forgedCheck((ir) => {
-      const service = importOf(ir, "host:files").services[0];
+      const service = importOf(ir, "files").services[0];
       Object.assign(importOf(ir, "effektive:prelude").services, [service]);
     }),
     [

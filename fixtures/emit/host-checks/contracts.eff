@@ -6,6 +6,10 @@ export type Row = { id: Text }
 export type Gap = { id: Text }
 export type Entry = Row | Gap
 export error Boom = {}
+export type Token = { id: Text }
+export type Secret = { id: Text }
+// A union alias of this interface tags the records that it lists.
+export type Credential = Token | Secret
 
 export service Clock { now(): Count }
 export service Rows {
@@ -17,3 +21,4 @@ export service Rows {
   total(): Count
 }
 export service Pings { ping(): Text }
+export service Auth { token(): Token }

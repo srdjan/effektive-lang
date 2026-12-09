@@ -48,7 +48,6 @@ Deno.test("categoryOf returns the part of the code before the slash", () => {
   assertEquals(categoryOf("failure-contract/001"), "failure-contract");
   assertEquals(categoryOf("requirement-contract/001"), "requirement-contract");
   assertEquals(categoryOf("execution-mode/001"), "execution-mode");
-  assertEquals(categoryOf("host-boundary/001"), "host-boundary");
 });
 
 Deno.test("makeDiagnostic fills category and severity and keeps related spans only when given", () => {

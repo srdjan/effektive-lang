@@ -15,7 +15,7 @@ import {
 import { treeProblems } from "./helpers.ts";
 
 function parsed(text: string) {
-  const result = parse("t.eff", text, "eff");
+  const result = parse("t.eff", text);
   // Every input prints back exactly and gives a well formed tree.
   assertEquals(printTree(result.tree), text);
   assertEquals(treeProblems(result.tree), []);

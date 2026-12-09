@@ -173,11 +173,10 @@ Deno.test("BP2-27.L1: lowering twice, and a serialize and parse cycle, give equa
       }
     }
   }
-  assertEquals(sorted(counts), [
-    ["accepted program", 13],
-    ["module round trip", 52],
-    ["rejected program", 11],
-  ]);
+  assertEquals(sorted(counts), [["accepted program", 13], [
+    "module round trip",
+    39,
+  ], ["rejected program", 11]]);
 });
 
 // ------------------------------------------------------------------- BP2-27.L2
@@ -296,47 +295,50 @@ const L2_CASES: readonly (L2Case & {
   {
     profile: "unions",
     seed: 1,
-    expected: [["module emitted", 96], ["module not emitted", 7], [
+    expected: [["module emitted", 72], ["module not emitted", 7], [
       "module reused",
-      84,
+      63,
     ], ["step", 8]],
   },
   {
     profile: "config",
     seed: 1,
-    expected: [["configuration error", 4], ["module emitted", 48], ["step", 8]],
+    expected: [["configuration error", 1], ["module emitted", 54], [
+      "module reused",
+      42,
+    ], ["step", 7]],
   },
   {
     profile: "graph",
     seed: 2,
-    expected: [["module emitted", 85], ["module not emitted", 12], [
+    expected: [["module emitted", 58], ["module not emitted", 12], [
       "module reused",
-      71,
+      47,
     ], ["step", 9]],
   },
   {
     profile: "unions",
     seed: 2,
-    expected: [["module emitted", 99], ["module not emitted", 4], [
+    expected: [["module emitted", 75], ["module not emitted", 4], [
       "module reused",
-      84,
+      63,
     ], ["step", 8]],
   },
   {
     profile: "proofs",
     seed: 2,
-    expected: [["module emitted", 52], ["module not emitted", 1], [
+    expected: [["module emitted", 40], ["module not emitted", 1], [
       "module reused",
-      38,
+      29,
     ], ["step", 4]],
   },
   {
     profile: "config",
     seed: 2,
-    expected: [["configuration error", 2], ["module emitted", 72], [
+    expected: [["configuration error", 3], ["module emitted", 36], [
       "module reused",
-      21,
-    ], ["step", 8]],
+      24,
+    ], ["step", 7]],
   },
 ];
 
@@ -665,23 +667,14 @@ const adapted = schemaTransform(
 `;
 
 const PROVIDES_FILES: Files = new Map([
-  [
-    "effektive.json",
-    JSON.stringify({
-      host: { p: { interface: "./host/p.effi", module: "./live.ts" } },
-    }),
-  ],
-  [
-    "host/p.effi",
-    'import { S } from "../s.eff"\nexport provider L provides S\n',
-  ],
+  ["effektive.json", "{}"],
   [
     "s.eff",
     "export service S { a(): Int\n  b(): Int }\nexport error Down = { why: string }\nexport type Int = int\n",
   ],
   [
     "m.eff",
-    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const live: Layer<S> = L\nexport const g = (): Int with S.a ~> S.a()\n',
+    'import { S, Int } from "./s.eff"\nexport const live: Layer<S> = layer(S, { a: () => 1, b: () => 2 })\nexport const g = (): Int with S.a ~> S.a()\n',
   ],
 ]);
 
@@ -782,18 +775,18 @@ Deno.test("BP2-27.L4: set keys are sorted and unique, and a forged set gives the
   }
   assertEquals(sorted(counts), [
     ["first violation: NaN in set", 19],
-    ["first violation: NaN number", 28],
-    ["first violation: infinite number", 23],
-    ["first violation: repeating set", 26],
-    ["first violation: reversed set", 9],
-    ["module", 35],
-    ["one forgery", 57],
+    ["first violation: NaN number", 21],
+    ["first violation: infinite number", 15],
+    ["first violation: repeating set", 25],
+    ["first violation: reversed set", 1],
+    ["module", 27],
+    ["one forgery", 42],
     ["set decodeRequirements", 6],
     ["set encodeRequirements", 6],
-    ["set failures", 827],
-    ["set provides", 30],
-    ["set requirements", 827],
-    ["two forgeries", 48],
+    ["set failures", 747],
+    ["set provides", 2],
+    ["set requirements", 747],
+    ["two forgeries", 39],
   ]);
 });
 
@@ -923,11 +916,11 @@ Deno.test("BP2-27.L5: each expression node has an info entry except resolved cal
   }
   assertEquals(sorted(counts), [
     ["accepted program", 20],
-    ["body", 256],
+    ["body", 242],
     ["call head", 113],
-    ["expression node", 1107],
-    ["info entry on an expression", 994],
-    ["module lowered", 65],
+    ["expression node", 1093],
+    ["info entry on an expression", 980],
+    ["module lowered", 51],
     ["rejected program", 11],
   ]);
 });

@@ -677,7 +677,7 @@
   {
     "file": "scripts/package_vscode_smoke.ts",
     "declaration": "installedEditorSmoke",
-    "offset": 2487,
+    "offset": 1775,
     "text": "!installed.success",
     "operator": "negate-if",
     "class": "slow-only",
@@ -700,15 +700,6 @@
     "operator": "logical",
     "class": "equivalent",
     "reason": "The checker accepts a schemaRecursive callback only when it is an inline arrow whose body is a call of a Schema builtin (guardedSchemaCallback in src/core/check_builtins/schema.ts, else type-mismatch/010). So the chain is defined and has one head, and both operands are false. The guard is false in both forms. The guard exists for type narrowing."
-  },
-  {
-    "file": "src/core/emit/emitted.ts",
-    "declaration": "firstText",
-    "offset": 319,
-    "text": "d.k === \"span\" || d.k === \"mark\"",
-    "operator": "logical",
-    "class": "equivalent",
-    "reason": "The two forms differ only when headOf reads a group or a choice that starts with a span or a mark. The emitter builds call arguments, array literals, and record literals with the bracket text first. The census of 88 fixture modules, 692 sweep conditionals, and probes of member, service call, match, and block lambda alternates print the same text with the mutant. This is tested, not proved."
   },
   {
     "file": "src/core/emit/expr.ts",
@@ -749,7 +740,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1468,
+    "offset": 1362,
     "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"provider\" || sn.kind !== tn.kind",
     "operator": "logical",
     "class": "equivalent",
@@ -758,7 +749,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1468,
+    "offset": 1362,
     "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"provider\"",
     "operator": "logical",
     "class": "equivalent",
@@ -767,7 +758,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1468,
+    "offset": 1362,
     "text": "sn.kind === \"primitive\" || sn.kind === \"literal\"",
     "operator": "logical",
     "class": "equivalent",
@@ -776,7 +767,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1586,
+    "offset": 1480,
     "text": "return false;",
     "operator": "boolean-return",
     "class": "equivalent",

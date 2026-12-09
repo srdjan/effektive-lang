@@ -118,11 +118,11 @@
           },
           "range": {
             "start": {
-              "line": 6,
+              "line": 3,
               "character": 48
             },
             "end": {
-              "line": 6,
+              "line": 3,
               "character": 59
             }
           }
@@ -176,11 +176,11 @@
             "uri": "file:///work/examples/main.eff",
             "range": {
               "start": {
-                "line": 6,
+                "line": 3,
                 "character": 48
               },
               "end": {
-                "line": 6,
+                "line": 3,
                 "character": 59
               }
             }
@@ -211,11 +211,11 @@
         "result": {
           "range": {
             "start": {
-              "line": 6,
+              "line": 3,
               "character": 48
             },
             "end": {
-              "line": 6,
+              "line": 3,
               "character": 59
             }
           },
@@ -254,11 +254,11 @@
                 {
                   "range": {
                     "start": {
-                      "line": 6,
+                      "line": 3,
                       "character": 48
                     },
                     "end": {
-                      "line": 6,
+                      "line": 3,
                       "character": 59
                     }
                   },
@@ -307,11 +307,11 @@
               "textEdit": {
                 "range": {
                   "start": {
-                    "line": 6,
+                    "line": 3,
                     "character": 48
                   },
                   "end": {
-                    "line": 6,
+                    "line": 3,
                     "character": 59
                   }
                 },
@@ -1018,7 +1018,7 @@
         "jsonrpc": "2.0",
         "id": 11,
         "result": {
-          "text": "sha256:24ed75145b807bdda30dba0d4cdb62a31112d5fb7efb8f1b3f62a0913597ca9b (502 characters)",
+          "text": "// Generated from main.eff by the Effektive compiler. Do not edit.\n\nimport { Effect } from \"effect\";\nimport { Name, StoreUnavailable, Users } from \"./users-service.ts\";\nimport { displayName } from \"./users.ts\";\n\nexport const main = (): Effect.Effect<Name, StoreUnavailable, Users> =>\n  displayName(\"u1\");\n//# sourceMappingURL=main.ts.map\n",
           "stale": false
         }
       }
@@ -1034,40 +1034,37 @@
           "revision": 1,
           "rechecked": [
             "collections",
-            "users-service",
-            "host/providers",
             "log",
+            "users-service",
             "users",
             "main",
             "pay"
           ],
           "counts": {
-            "parses": 7,
-            "checks": 7,
+            "parses": 6,
+            "checks": 6,
             "lowerings": 1,
             "emits": 1
           },
           "delta": {
             "interfaceChanged": [
               "collections",
-              "users-service",
-              "host/providers",
               "log",
+              "users-service",
               "users",
               "main",
               "pay"
             ],
             "modeChanged": [
               "collections",
-              "users-service",
-              "host/providers",
               "log",
+              "users-service",
               "users",
               "main",
               "pay"
             ]
           },
-          "typeTableSize": 72,
+          "typeTableSize": 71,
           "memory": {
             "rss": 123456,
             "heapUsed": 78901
@@ -1252,11 +1249,11 @@
             {
               "range": {
                 "start": {
-                  "line": 6,
+                  "line": 3,
                   "character": 60
                 },
                 "end": {
-                  "line": 6,
+                  "line": 3,
                   "character": 61
                 }
               },
@@ -1374,38 +1371,6 @@
         "method": "window/logMessage",
         "params": {
           "type": 4,
-          "message": "wrote users-service.ts"
-        }
-      },
-      {
-        "jsonrpc": "2.0",
-        "method": "window/logMessage",
-        "params": {
-          "type": 4,
-          "message": "wrote users-service.ts.map"
-        }
-      },
-      {
-        "jsonrpc": "2.0",
-        "method": "window/logMessage",
-        "params": {
-          "type": 4,
-          "message": "wrote host/providers.effi.ts"
-        }
-      },
-      {
-        "jsonrpc": "2.0",
-        "method": "window/logMessage",
-        "params": {
-          "type": 4,
-          "message": "wrote host/providers.effi.ts.map"
-        }
-      },
-      {
-        "jsonrpc": "2.0",
-        "method": "window/logMessage",
-        "params": {
-          "type": 4,
           "message": "wrote log.ts"
         }
       },
@@ -1415,6 +1380,22 @@
         "params": {
           "type": 4,
           "message": "wrote log.ts.map"
+        }
+      },
+      {
+        "jsonrpc": "2.0",
+        "method": "window/logMessage",
+        "params": {
+          "type": 4,
+          "message": "wrote users-service.ts"
+        }
+      },
+      {
+        "jsonrpc": "2.0",
+        "method": "window/logMessage",
+        "params": {
+          "type": 4,
+          "message": "wrote users-service.ts.map"
         }
       },
       {

@@ -213,48 +213,19 @@ export const now = (): Int with Clock.now ~> Clock.now()
   }, ["main.eff"]);
 });
 
-const HOST_CONFIG = JSON.stringify({
-  host: { clock: { interface: "./clock.effi", module: "./clock.ts" } },
-});
-const HOST_IMPORT_FILES = {
-  "clock.effi": `
-export type Int = int
-export service Clock { now(): Int }
-export provider ClockLive provides Clock
-`,
-  "domain.eff": `
-import { Int, Clock, ClockLive } from "host:clock"
-export const live: Layer<Clock> = ClockLive
-export const current = (): Int with Clock.now ~> Clock.now()
-`,
-};
-
-Deno.test("host registration enables an otherwise unrestricted domain import", () => {
-  validated({
-    "effektive.json": HOST_CONFIG,
-    ...HOST_IMPORT_FILES,
-  }, ["domain.eff"]);
-  assertEquals(
-    codes({
-      ...CONFIG,
-      ...HOST_IMPORT_FILES,
-    }, ["domain.eff"]),
-    ["module/002"],
-  );
-});
-
 Deno.test("module cycles are separate from dependency direction", () => {
   assertEquals(
     codes({
-      "effektive.json": HOST_CONFIG,
+      ...CONFIG,
       "contracts.eff": `
-import { ClockLive } from "host:clock"
+import { Tick } from "./clock.eff"
 export type Int = int
 export service Clock { now(): Int }
 `,
-      "clock.effi": `
+      "clock.eff": `
 import { Clock } from "./contracts.eff"
-export provider ClockLive provides Clock
+export type Tick = int
+export const probe = (): Tick with Clock.now ~> 1
 `,
     }, ["contracts.eff"]),
     ["module/003"],

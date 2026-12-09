@@ -1,6 +1,6 @@
 // @light-fp adapter
-// The files of a project directory. The CLI reads every `.eff` and `.effi` file
-// under the root, and `effektive.json` at the root. The walk skips directories
+// The files of a project directory. The CLI reads every `.eff` file and every
+// retired `.effi` file under the root, and `effektive.json` at the root. The walk skips directories
 // whose names start with `.` and directories named `node_modules`.
 
 import {
@@ -8,7 +8,8 @@ import {
   compareText,
   CONFIG_FILE,
   generatedSourceOf,
-  isModulePath,
+  isRetiredInterfacePath,
+  isSourcePath,
   joinPath,
   type Result,
 } from "../core/mod.ts";
@@ -25,7 +26,7 @@ export function isWorkspaceInput(path: string): boolean {
   const name = parts[parts.length - 1];
   const directories = parts.slice(0, -1);
   if (directories.some(skippedDirectory)) return false;
-  return isModulePath(name) ||
+  return isSourcePath(name) || isRetiredInterfacePath(name) ||
     (directories.length === 0 && name === CONFIG_FILE);
 }
 

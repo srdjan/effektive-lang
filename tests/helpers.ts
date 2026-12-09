@@ -270,6 +270,11 @@ interface ErrorCase {
   readonly name: string;
   /** Marked files, with paths relative to the project root (or the file name itself). */
   readonly files: readonly FixtureFile[];
+  /**
+   * Expected `source:line code` entries from `markers.txt`, for a diagnostic
+   * whose source cannot hold a marker comment: a removed `.effi` file or `effektive.json`.
+   */
+  readonly extra: readonly string[];
 }
 
 export function listErrorCases(): ErrorCase[] {
@@ -282,16 +287,20 @@ export function listErrorCases(): ErrorCase[] {
         path: f.path.slice(path.length + 1),
         text: f.text,
       }));
-      cases.push({ path, kind: "project", name: entry.name, files });
-    } else if (/\.effi?$/.test(entry.name)) {
+      const extra = listFixtures(path, /^markers\.txt$/).flatMap((f) =>
+        f.text.split("\n").filter((l) => l !== "")
+      );
+      cases.push({ path, kind: "project", name: entry.name, files, extra });
+    } else if (/\.eff$/.test(entry.name)) {
       cases.push({
         path,
         kind: "file",
-        name: entry.name.replace(/\.effi?$/, ""),
+        name: entry.name.replace(/\.eff$/, ""),
         files: [{
           path: entry.name,
           text: Deno.readTextFileSync(new URL(path, FIXTURES)),
         }],
+        extra: [],
       });
     }
   }
@@ -308,12 +317,7 @@ export function diagnosticsOfCase(c: ErrorCase): Diagnostic[] {
   if (c.kind === "file" && c.name.startsWith("syntax-")) {
     const file = c.files[0];
     return [
-      ...parse(
-        file.path,
-        file.text,
-        file.path.endsWith(".effi") ? "effi" : "eff",
-      )
-        .diagnostics,
+      ...parse(file.path, file.text).diagnostics,
     ];
   }
   if (c.kind === "file") {
@@ -323,9 +327,7 @@ export function diagnosticsOfCase(c: ErrorCase): Diagnostic[] {
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return [...checkAnalysis(result.value).diagnostics];
   }
-  const entries = c.files.filter((f) => f.path.endsWith(".eff")).map((f) =>
-    f.path
-  );
+  const entries = c.files.map((f) => f.path);
   const result = analyzeProject(diskHost(), c.path, entries, undefined);
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return [...checkAnalysis(result.value).diagnostics];
@@ -452,9 +454,7 @@ export function emitFilesWithProject(
       `diagnostics: ${project.diagnostics.map((d) => d.code).join(", ")}`,
     );
   }
-  const emitted = emitProject(lowerProject(project), {
-    config: project.analysis.project.config,
-  });
+  const emitted = emitProject(lowerProject(project));
   const result = new Map<string, EmittedModule>();
   for (const [name, module] of emitted) {
     if (!module.ok) throw new Error(JSON.stringify(module.error));
@@ -463,80 +463,18 @@ export function emitFilesWithProject(
   return { project: project.analysis.project, emitted: result };
 }
 
-/** The examples and the companion module of the host interface, emitted in memory. */
+/** The examples, emitted in memory. */
 export function emitExamples(): ReadonlyMap<string, EmittedModule> {
   return emitFiles(exampleFiles(), EXAMPLE_ENTRIES);
 }
 
-/** A host interface with each kind of companion declaration, and a source module that imports it. */
-export const COMPANION_FILES: Record<string, string> = {
-  "effektive.json":
-    '{ "host": { "store": { "interface": "./host.effi", "module": "./host.ts" } } }',
-  "domain.eff": "export type Id = string\nexport type Item = { id: Id }\n",
-  "host.effi": [
-    'import { Item, Id } from "./domain.eff"',
-    "",
-    "export opaque type Conn",
-    "export type Link = Conn",
-    "export type Handle = Id",
-    "type Label = Id",
-    "error Boom = { message: Label }",
-    "type Token = { id: Label, handle: Handle }",
-    "export service Store {",
-    "  open(): Conn",
-    "  fetch(c: Conn, id: Id): Item fails Boom",
-    "  token(): Token",
-    "}",
-    "export provider StoreLive provides Store fails Boom",
-    "",
-  ].join("\n"),
-  "main.eff":
-    'import { StoreLive } from "host:store"\nexport type Main = string\n',
-};
-
 /** The files of a fixture project under `fixtures/`: root-relative path to text. */
 export function projectFiles(dir: string): Record<string, string> {
   const files: Record<string, string> = {};
-  for (const f of listFixtures(dir, /\.(eff|effi|json)$/)) {
+  for (const f of listFixtures(dir, /\.(eff|json)$/)) {
     files[f.path.slice(dir.length + 1)] = f.text;
   }
   return files;
-}
-
-// ------------------------------------------------------------------ host boundary
-
-/** One entry of `fixtures/host-boundary/manifest.json`. */
-interface HostBoundaryFixture {
-  readonly code: string;
-  /** The directory under `fixtures/host-boundary/`. */
-  readonly directory: string;
-  /** The wrong host module in that directory. It replaces `users-live.ts` of the examples. */
-  readonly host: string;
-  readonly mutation: string;
-  readonly expected: {
-    readonly source: string;
-    /** One-based. */
-    readonly line: number;
-    /** One-based, in UTF-16 code units. */
-    readonly column: number;
-    readonly text: string;
-  };
-}
-
-export function hostBoundaryManifest(): readonly HostBoundaryFixture[] {
-  const text = Deno.readTextFileSync(
-    new URL("host-boundary/manifest.json", FIXTURES),
-  );
-  const parsed: unknown = JSON.parse(text);
-  if (
-    typeof parsed !== "object" || parsed === null || !("fixtures" in parsed) ||
-    !Array.isArray(parsed.fixtures)
-  ) {
-    throw new Error(
-      "fixtures/host-boundary/manifest.json has no fixtures list",
-    );
-  }
-  return parsed.fixtures as HostBoundaryFixture[];
 }
 
 /** Check one `m.eff` module and return each diagnostic as `code message`. */
@@ -576,9 +514,7 @@ export function loweredModule(source: string): ModuleIR {
 
 /** Check, lower, validate, and emit one `m.eff` module with no host modules. Returns the emitted text. */
 export function emittedText(source: string): string {
-  const result = emitModule(loweredModule(source), {
-    config: { host: new Map() },
-  });
+  const result = emitModule(loweredModule(source));
   assert(result.ok, JSON.stringify(result));
   return result.value.text;
 }

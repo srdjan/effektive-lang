@@ -7,15 +7,15 @@ import { assertReceipt, runScenario } from "../support/e2e.ts";
 import { runApplication } from "../support/e2e_applications.ts";
 import { withWatch } from "../support/e2e_cli.ts";
 
-Deno.test("cli check reports a repeated field in a host interface type", async () => {
+Deno.test("cli check reports a repeated field in a record type", async () => {
   const receipt = await runScenario(
-    { surface: "cli", name: "duplicate-field-host" },
+    { surface: "cli", name: "duplicate-field-record" },
     async (project) => {
       const step = await project.cli(["check", "."]);
       assertEquals(step.exit, 1);
       assert(
         step.stdout.split("\n").includes(
-          "host.effi:1:29: error declaration/010: the record type already has a field named `a`",
+          "main.eff:1:22: error declaration/010: the record type already has a field named `a`",
         ),
         step.stdout,
       );
@@ -365,22 +365,6 @@ Deno.test("cli build --tsc writes a TypeScript file for each module of the appli
       assertEquals(step.exit, 0);
       assertEquals(Object.keys(step.files).includes("orders.ts"), true);
       assertEquals(Object.keys(step.files).includes("contracts.ts"), true);
-    },
-  );
-  assertReceipt(receipt);
-});
-
-Deno.test("cli build --tsc rejects a host module that does not satisfy its interface", async () => {
-  const receipt = await runScenario(
-    { surface: "cli", name: "build-tsc-rejects-host" },
-    async (project) => {
-      const step = await project.cli(["build", ".", "--tsc"]);
-      assertEquals(step.exit, 1);
-      assertEquals(
-        step.stdout,
-        "main.eff:3:10: error host-boundary/001: The host module \"providers\" does not match its declaration file for UsersLive: TS2375 Type 'Layer<WrongUsers, never, never>' is not assignable to type 'Layer<Users, never, never>' with 'exactOptionalPropertyTypes: true'.\n",
-      );
-      assertEquals(step.stderr, "4 modules, 1 diagnostic, wrote 8 files\n");
     },
   );
   assertReceipt(receipt);

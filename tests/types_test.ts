@@ -114,7 +114,6 @@ Deno.test("forks share interned nodes and preserve builtin references", () => {
 
 Deno.test("forks keep independent definitions after writes to each table", () => {
   const original = fresh();
-  const opaque = "type:m#ForkOpaque" as TypeId;
   const recursive = "type:m#ForkRecursive" as TypeId;
   const read = (table: TypeTable) => ({
     alias: table.aliasOf(USER),
@@ -126,9 +125,6 @@ Deno.test("forks keep independent definitions after writes to each table", () =>
     taggedId: table.taggedIdOf(table.named(ID_B)),
     taggedSealed: table.isSealed(ID_B),
     taggedPredicate: table.predicateOf(ID_B),
-    opaque: table.isOpaque(opaque),
-    opaqueBase: table.identityBaseOf(opaque),
-    opaqueAlias: table.aliasOf(opaque),
     error: table.errorRecordOf(MISSING),
     exceedsDepth: table.exceedsDepth(
       table.named(recursive),
@@ -141,14 +137,11 @@ Deno.test("forks keep independent definitions after writes to each table", () =>
     body: TypeRef,
     sealed: boolean,
     predicate: Predicate | undefined,
-    opaqueDefinition: boolean,
   ) => {
     const record = table.record([field("value", body)]);
     table.defineAlias(USER, body, false);
     table.defineIdentity(ID_A, body, sealed, false, predicate);
     table.defineTagged(ID_B, record, sealed, predicate);
-    if (opaqueDefinition) table.defineOpaque(opaque);
-    else table.defineIdentity(opaque, body, false, false, undefined);
     table.defineError(MISSING, record);
     table.defineAlias(
       recursive,
@@ -165,9 +158,6 @@ Deno.test("forks keep independent definitions after writes to each table", () =>
       taggedId: ID_B,
       taggedSealed: sealed,
       taggedPredicate: predicate,
-      opaque: opaqueDefinition,
-      opaqueBase: opaqueDefinition ? table.unknown : body,
-      opaqueAlias: opaqueDefinition ? undefined : body,
       error: record,
       exceedsDepth: !sealed,
     };
@@ -177,7 +167,7 @@ Deno.test("forks keep independent definitions after writes to each table", () =>
   const inherited = write(original, original.int, true, {
     kind: "constant",
     value: true,
-  }, true);
+  });
   const fork = original.fork();
   const sibling = original.fork();
   assertEquals(read(fork), inherited);
@@ -186,23 +176,23 @@ Deno.test("forks keep independent definitions after writes to each table", () =>
   const originalState = write(original, original.string, false, {
     kind: "constant",
     value: false,
-  }, false);
+  });
   assertEquals(read(fork), inherited);
   assertEquals(read(sibling), inherited);
 
-  const forkState = write(fork, fork.boolean, false, undefined, false);
+  const forkState = write(fork, fork.boolean, false, undefined);
   assertEquals(read(original), originalState);
   assertEquals(read(sibling), inherited);
 
   write(sibling, sibling.unit, true, {
     kind: "not",
     operand: { kind: "constant", value: false },
-  }, false);
+  });
   assertEquals(read(original), originalState);
   assertEquals(read(fork), forkState);
 
   fork.defineAlias(ID_A, fork.number, false);
-  fork.defineOpaque(ID_B);
+  fork.defineAlias(ID_B, fork.number, false);
   assert(!fork.isIdentity(ID_A));
   assertEquals(fork.predicateOf(ID_A), undefined);
   assertEquals(fork.taggedRecordOf(ID_B), undefined);
@@ -255,14 +245,8 @@ Deno.test("each writer replaces the whole earlier definition of a type", () => {
   assertEquals(t.taggedRecordOf(USER), undefined);
   assertEquals(t.identityBaseOf(USER), undefined);
   assert(t.isAssignable(t.int, named));
-  // An opaque type redefined as an identity is no longer opaque.
-  t.defineOpaque(USER);
-  assert(t.isOpaque(USER));
-  assert(!t.isAssignable(t.int, named));
-  assertEquals(t.aliasOf(USER), undefined);
-  assertEquals(t.unfold(named), named);
   t.defineIdentity(USER, t.string, false, false, undefined);
-  assert(!t.isOpaque(USER));
+  assert(!t.isAssignable(t.int, named));
   assertEquals(t.identityBaseOf(USER), t.string);
   assertEquals(t.aliasOf(USER), t.string);
   // An identity redefined as an alias loses its base.
@@ -274,11 +258,6 @@ Deno.test("each writer replaces the whole earlier definition of a type", () => {
   assert(!t.exceedsDepth(named, 2, TypeDepthMemo()));
   t.defineAlias(USER, t.array(t.int), false);
   assert(t.exceedsDepth(named, 2, TypeDepthMemo()));
-  // An opaque redefinition drops the guarded mark and the body.
-  t.defineAlias(USER, t.array(named), true);
-  t.defineOpaque(USER);
-  assert(t.isOpaque(USER));
-  assertEquals(t.aliasOf(USER), undefined);
 });
 
 function field(name: string, type: TypeRef, optional = false) {
@@ -772,11 +751,9 @@ Deno.test("widening leaves invariant positions and parameters as they are", () =
   assert(t.isAssignable(fn(record, a), fn(record, record)));
 });
 
-Deno.test("an opaque type and an error do not widen", () => {
+Deno.test("an error does not widen", () => {
   const t = fresh();
-  t.defineOpaque(ID_A);
   t.defineIdentity(ID_B, t.unknown, false, false, undefined);
-  assert(!t.isAssignable(t.named(ID_A), t.unknown));
   assert(t.isAssignable(t.named(ID_B), t.unknown));
   t.defineError(MISSING, t.record([field("id", t.string)]));
   assert(!t.isAssignable(t.named(MISSING), t.unknown));
@@ -847,9 +824,8 @@ const TAG_A = "type:m#TagA" as TypeId;
 const TAG_B = "type:m#TagB" as TypeId;
 const SEALED = "type:m#Sealed" as TypeId;
 const TREE = "type:m#Tree" as TypeId;
-const OPAQUE = "type:m#Opaque" as TypeId;
 
-Deno.test("load defines opaque, tagged, guarded, and sealed types", () => {
+Deno.test("load defines tagged, guarded, and sealed types", () => {
   const t = fresh();
   const named = (id: TypeId): Type => ({ kind: "named", id });
   const tree = (id: TypeId): Type => ({
@@ -862,14 +838,6 @@ Deno.test("load defines opaque, tagged, guarded, and sealed types", () => {
   });
   loadGraph(t, {
     types: [
-      {
-        id: OPAQUE,
-        opaque: true,
-        definition: {
-          kind: "nominal",
-          base: { kind: "primitive", name: "unknown" },
-        },
-      },
       {
         id: TAG_A,
         definition: {
@@ -907,14 +875,7 @@ Deno.test("load defines opaque, tagged, guarded, and sealed types", () => {
     errors: [],
   });
 
-  assert(t.isOpaque(OPAQUE));
-  assert(t.isIdentity(OPAQUE));
-  assertEquals(t.aliasOf(OPAQUE), undefined);
-  assertEquals(t.identityBaseOf(OPAQUE), t.unknown);
-  assert(!t.isSealed(OPAQUE));
-
   assert(t.isIdentity(TAG_A));
-  assert(!t.isOpaque(TAG_A));
   assertEquals(t.taggedRecordOf(TAG_A), t.aliasOf(TAG_A));
   assertEquals(t.taggedIdOf(t.named(TAG_A)), TAG_A);
   assertEquals(t.identityBaseOf(TAG_A), undefined);
@@ -1372,48 +1333,6 @@ Deno.test("a tagged type is no tag alias, even when its base is a literal", () =
   assertEquals(t.exceedsDepth(t.named(SELF), 3, TypeDepthMemo()), true);
 });
 
-Deno.test("an opaque type is no tag alias, even when its declared base is a literal", () => {
-  const t = fresh();
-  const tagA = "type:m#TagA" as TypeId;
-  const tagB = "type:m#TagB" as TypeId;
-  const named = (id: TypeId): Type => ({ kind: "named", id });
-  loadGraph(t, {
-    types: [
-      {
-        id: tagA,
-        opaque: true,
-        definition: { kind: "nominal", base: literalOf("a") },
-      },
-      {
-        id: tagB,
-        opaque: true,
-        definition: { kind: "nominal", base: literalOf("b") },
-      },
-      {
-        id: SELF,
-        definition: {
-          kind: "alias",
-          type: {
-            kind: "union",
-            members: [
-              {
-                kind: "record",
-                fields: [
-                  irField("kind", named(tagA)),
-                  irField("next", { kind: "array", element: SELF_NAMED }),
-                ],
-              },
-              { kind: "record", fields: [irField("kind", named(tagB))] },
-            ],
-          },
-        },
-      },
-    ],
-    errors: [],
-  });
-  assertEquals(t.exceedsDepth(t.named(SELF), 3, TypeDepthMemo()), true);
-});
-
 Deno.test("loadGraph keeps forged nonboolean nominal flags disabled", () => {
   const table = TypeTable();
   const declaration = {
@@ -1423,10 +1342,8 @@ Deno.test("loadGraph keeps forged nonboolean nominal flags disabled", () => {
       base: { kind: "primitive" as const, name: "int" as const },
     },
   };
-  Object.assign(declaration, { opaque: "true" });
   Object.assign(declaration.definition, { sealed: "true", tagged: "true" });
   loadGraph(table, { types: [declaration], errors: [] });
-  assertEquals(table.isOpaque(USER), false);
   assertEquals(table.isSealed(USER), false);
   assertEquals(table.taggedRecordOf(USER), undefined);
   assertEquals(table.identityBaseOf(USER), table.int);
@@ -1706,10 +1623,8 @@ Deno.test("PRU3-7: subtyping memoization keeps definitive false distinct from de
     module: "m",
     aliases: aliases,
     identities: new Set(),
-    opaqueBases: new Map(),
     taggedRecords: new Map(),
     errors: new Map(),
-    opaque: new Set(),
     sealed: new Set(),
     refined: new Set(),
     predicates: new Map(),

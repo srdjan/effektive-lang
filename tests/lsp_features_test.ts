@@ -39,11 +39,9 @@ import {
 const MAIN = exampleUri("main.eff");
 const USERS = exampleUri("users.eff");
 const USERS_SERVICE = exampleUri("users-service.eff");
-const PROVIDERS = exampleUri("host/providers.effi");
 const MAIN_TEXT = exampleFiles()["main.eff"];
 const USERS_TEXT = exampleFiles()["users.eff"];
 const USERS_SERVICE_TEXT = exampleFiles()["users-service.eff"];
-const PROVIDERS_TEXT = exampleFiles()["host/providers.effi"];
 const MAIN_BROKEN = MAIN_TEXT.replace('displayName("u1")', "displayName(1)");
 const USERS_BROKEN = USERS_TEXT.replace("Users.save(renamed)", "Users.save(1)");
 
@@ -218,30 +216,14 @@ Deno.test("definition goes from main.eff into users.eff", () => {
   });
 });
 
-Deno.test("definition goes into a host interface file", () => {
-  const h = started();
-  h.deliver(
-    didOpen(MAIN, 1, MAIN_TEXT),
-    request(
-      1,
-      "textDocument/definition",
-      position(MAIN, at(MAIN_TEXT, "= UsersLive", 4)),
-    ),
-  );
-  assertEquals(result(h.responses(1)[0]), {
-    uri: PROVIDERS,
-    range: rangeOf(PROVIDERS_TEXT, "UsersLive"),
-  });
-});
-
 Deno.test("definition on a builtin is null", () => {
   const h = started();
   h.deliver(
-    didOpen(MAIN, 1, MAIN_TEXT),
+    didOpen(USERS, 1, USERS_TEXT),
     request(
       1,
       "textDocument/definition",
-      position(MAIN, at(MAIN_TEXT, "Layer<Users>", 2)),
+      position(USERS, at(USERS_TEXT, "fail(", 2)),
     ),
   );
   assertEquals(result(h.responses(1)[0]), null);
@@ -309,29 +291,6 @@ Deno.test("document symbols of a closed file come from the disk text", () => {
   assertEquals(symbolsOf(h, 1).length, 4);
 });
 
-Deno.test("document symbols of a host file that no module imports", () => {
-  const other = exampleUri("host/other.effi");
-  const text =
-    'import { Users } from "../users-service.eff"\nexport provider OtherLive provides Users\n';
-  const h = makeHarness({
-    files: { ...exampleFilesAt(ROOT), [`${ROOT}/host/other.effi`]: text },
-  });
-  h.start();
-  h.deliver(
-    didOpen(other, 1, text),
-    request(1, "textDocument/documentSymbol", { textDocument: { uri: other } }),
-    request(
-      2,
-      "textDocument/hover",
-      position(other, { line: 1, character: 18 }),
-    ),
-  );
-  const symbols = symbolsOf(h, 1);
-  assertEquals(symbols.map((s) => [s.name, s.kind]), [["OtherLive", 13]]);
-  assertEquals(symbols[0].selectionRange, rangeOf(text, "OtherLive"));
-  assertEquals(result(h.responses(2)[0]), null);
-});
-
 Deno.test("document symbols before the first good revision", () => {
   const h = makeHarness({
     files: { ...exampleFilesAt(ROOT), [`${ROOT}/effektive.json`]: "{" },
@@ -345,7 +304,7 @@ Deno.test("document symbols before the first good revision", () => {
       textDocument: { uri: MAIN },
     }),
   );
-  assertEquals(symbolsOf(h, 1).map((s) => s.name), ["live", "main"]);
+  assertEquals(symbolsOf(h, 1).map((s) => s.name), ["main"]);
   assertEquals(result(h.responses(2)[0]), null);
   assertEquals(result(h.responses(3)[0]), null);
 });
@@ -428,7 +387,7 @@ Deno.test("only subscribed modules send generatedChanged, and a configuration er
   h.files.set(`${ROOT}/effektive.json`, "{");
   h.deliver(watched({ uri: uriOf(`${ROOT}/effektive.json`), type: 2 }));
   assertEquals(h.notifications("effektive/generatedChanged"), []);
-  // A file that is neither `.eff` nor `.effi` is never subscribed.
+  // A file that is not an `.eff` file is never subscribed.
   assertEquals(generated(h, 2, exampleUri("notes.txt")), null);
 });
 
@@ -495,24 +454,6 @@ Deno.test("effektive/closeGenerated unsubscribes a generated preview", () => {
   h.clearSent();
   h.deliver(didChangeFull(MAIN, 3, MAIN_TEXT.replace('"u1"', '"u3"')));
   assertEquals(h.notifications("effektive/generatedChanged"), [{ uri: MAIN }]);
-});
-
-Deno.test("generated TypeScript of a host interface file is its companion module", () => {
-  const h = started();
-  h.deliver(didOpen(PROVIDERS, 1, PROVIDERS_TEXT));
-  const fresh = generated(h, 1, PROVIDERS);
-  assert(fresh !== null);
-  assertEquals(fresh.stale, false);
-  assertEquals(
-    fresh.text,
-    Deno.readTextFileSync(
-      new URL("../fixtures/golden/host/providers.effi.ts", import.meta.url),
-    ),
-  );
-  // A host file that never produced output gives null, like an `.eff` file.
-  const broken = exampleUri("host/broken.effi");
-  h.deliver(didOpen(broken, 1, "export provider {"));
-  assertEquals(generated(h, 2, broken), null);
 });
 
 // ---- Save -------------------------------------------------------------------
@@ -609,17 +550,6 @@ Deno.test("didSave of a new module with an error writes no file for it", () => {
   assert(!h.files.has(MAIN_TS) && !h.files.has(`${MAIN_TS}.map`));
 });
 
-Deno.test("didSave of a host interface file runs the round and writes no file for it", () => {
-  const h = started();
-  h.deliver(didOpen(MAIN, 1, MAIN_TEXT), didOpen(PROVIDERS, 1, PROVIDERS_TEXT));
-  h.deliver(save(PROVIDERS));
-  assert(h.files.has(MAIN_TS));
-  assert(!h.files.has(`${ROOT}/host/providers.ts`));
-  const before = new Map(h.files);
-  h.deliver(save(PROVIDERS));
-  assertEquals(h.files, before);
-});
-
 Deno.test("didSave during a configuration error writes nothing and logs type 1", () => {
   const h = started();
   h.deliver(didOpen(MAIN, 1, MAIN_TEXT));
@@ -654,7 +584,6 @@ Deno.test("gap A: a save with an error in users.eff on disk does not write main.
   onDisk(h, "users.eff", USERS_BROKEN);
   h.deliver(didOpen(MAIN, 1, MAIN_TEXT), save(MAIN));
   assert(!h.files.has(MAIN_TS) && !h.files.has(`${ROOT}/users.ts`));
-  assert(h.files.has(`${ROOT}/host/providers.effi.ts`));
   assert(
     typeLogs(h, 3).includes(
       "main is not written: it imports users, which is not written",

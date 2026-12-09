@@ -1,14 +1,13 @@
 [
   {
     "files": {
-      "effektive.json": "{\n  \"host\": {\n    \"providers\": {\n      \"interface\": \"./host/providers.effi\",\n      \"module\": \"./users-live.ts\"\n    }\n  }\n}\n",
+      "effektive.json": "{}\n",
       "collections.eff": "type Name = string\ntype Amount = int\n\ntype User = { name: string, active: boolean }\n\nexport const activeNames = (users: User[]): Name[] =>\n  users\n    |> filter((user) => user.active)\n    |> map((user) => user.name)\n\nexport const total = (amounts: Amount[]): Amount =>\n  amounts |> fold(0, (sum, amount) => sum + amount)\n",
       "log.eff": "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const log = (message: Message): void with Console ~>\n  Console.print(message)\n",
-      "main.eff": "import { displayName } from \"./users.eff\"\nimport { Name, StoreUnavailable, Users } from \"./users-service.eff\"\nimport { UsersLive } from \"host:providers\"\n\nexport const live: Layer<Users> = UsersLive\n\nexport const main = (): Name with Users.find ~> displayName(\"u1\")\n",
+      "main.eff": "import { displayName } from \"./users.eff\"\nimport { Name, Users } from \"./users-service.eff\"\n\nexport const main = (): Name with Users.find ~> displayName(\"u1\")\n",
       "pay.eff": "type Cents = int\ntype ChargeId = string\n\ntype OrderId = string\ntype Order = {\n  id: OrderId,\n  totalCents: int,\n  status: \"pending\" | \"paid\"\n}\n\nerror OrderNotFound = { id: OrderId }\nerror PaymentDeclined = { reason: string }\n\nservice Orders {\n  readonly find(id: OrderId): Option<Order>\n  idempotent save(order: Order): void\n}\n\nservice Payments {\n  idempotent charge(amount: Cents): ChargeId fails PaymentDeclined\n}\n\nconst findOrder = (id: OrderId) ~>\n  match Orders.find(id) {\n    Some(order) => order,\n    None => fail(OrderNotFound({ id: id }))\n  }\n\nconst chargeOrder = (order: Order) ~> {\n  retry(Payments.charge(order.totalCents), { times: 2 })\n  order\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) ~> {\n  Orders.save(order)\n  order\n}\n\nexport const pay = (id: OrderId): Order\n  with Orders | Payments ~>\n  id\n    |> findOrder\n    |> chargeOrder\n    |> markPaid\n    |> saveOrder\n",
       "users-service.eff": "export type UserId = string\nexport type Name = string\n\nexport type User = {\n  id: string,\n  name: string,\n  active: boolean\n}\n\nexport error UserMissing = { id: string }\nexport error StoreUnavailable = { message: string }\n\nexport service Users {\n  readonly find(id: UserId): Option<User> fails StoreUnavailable\n  idempotent save(user: User): void fails StoreUnavailable\n  readonly all(): User[] fails StoreUnavailable\n}\n",
-      "users.eff": "import {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users\n} from \"./users-service.eff\"\n\nexport const getUser = (id: UserId): User with Users.find ~>\n  match Users.find(id) {\n    Some(user) => user,\n    None => fail(UserMissing({ id: id }))\n  }\n\nexport const rename = (id: UserId, name: Name): User with Users.find | Users.save ~> {\n  const user = getUser(id)\n  const renamed = { ...user, name: name }\n  Users.save(renamed)\n  renamed\n}\n\nexport const displayName = (id: UserId): Name with Users.find ~>\n  try {\n    getUser(id).name\n  } catch {\n    UserMissing(error) => \"Guest\"\n  }\n\nexport const activeNames = (): Name[] with Users.all ~>\n  Users.all()\n    |> filter((user) => user.active)\n    |> map((user) => user.name)\n\n",
-      "host/providers.effi": "import { Users } from \"../users-service.eff\"\nexport provider UsersLive provides Users\n"
+      "users.eff": "import {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users\n} from \"./users-service.eff\"\n\nexport const getUser = (id: UserId): User with Users.find ~>\n  match Users.find(id) {\n    Some(user) => user,\n    None => fail(UserMissing({ id: id }))\n  }\n\nexport const rename = (id: UserId, name: Name): User with Users.find | Users.save ~> {\n  const user = getUser(id)\n  const renamed = { ...user, name: name }\n  Users.save(renamed)\n  renamed\n}\n\nexport const displayName = (id: UserId): Name with Users.find ~>\n  try {\n    getUser(id).name\n  } catch {\n    UserMissing(error) => \"Guest\"\n  }\n\nexport const activeNames = (): Name[] with Users.all ~>\n  Users.all()\n    |> filter((user) => user.active)\n    |> map((user) => user.name)\n\n"
     },
     "modules": [
       {
@@ -1327,278 +1326,10 @@
                 "end": 320
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"collections.ts\",\n  \"sources\": [\n    \"collections.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;AAAA;AAAA,oC;;AACA;AAAA,wC;;AAEA;AAAA;AAAA;AAAA;AAAA,oC;;AAEA;AAAA;AAAA;AAAA,mCACE,KADF;AAAA,mCACE,GACK,QAAO,UAAU,WAAjB,CAFP;AAAA,SACE,GAEK,KAAI,UAAU,SAAd,CAHP;AAAA,E;;AAKA;AAAA,qCACE,OADF;AAAA,SACE,GAAW,gBAAQ,iBAAiB,WAAM,MAAN,CAAzB,EAAK,CAAL,CADb;AAAA,E;;\"\n}\n",
         "hash": "7a63e30a642b3b03"
-      },
-      {
-        "name": "host/providers",
-        "ir": {
-          "declarations": [],
-          "exports": [],
-          "format": "light-functional-ir",
-          "imports": [
-            {
-              "bindings": [
-                {
-                  "name": "Users",
-                  "target": "service:users-service#Users"
-                }
-              ],
-              "errors": [
-                {
-                  "fields": [
-                    {
-                      "name": "message",
-                      "optional": false,
-                      "type": {
-                        "kind": "primitive",
-                        "name": "string"
-                      }
-                    }
-                  ],
-                  "id": "error:users-service#StoreUnavailable",
-                  "kind": "error",
-                  "name": "StoreUnavailable",
-                  "span": {
-                    "end": 220,
-                    "source": "users-service.eff",
-                    "start": 169
-                  }
-                },
-                {
-                  "fields": [
-                    {
-                      "name": "id",
-                      "optional": false,
-                      "type": {
-                        "kind": "primitive",
-                        "name": "string"
-                      }
-                    }
-                  ],
-                  "id": "error:users-service#UserMissing",
-                  "kind": "error",
-                  "name": "UserMissing",
-                  "span": {
-                    "end": 168,
-                    "source": "users-service.eff",
-                    "start": 127
-                  }
-                }
-              ],
-              "exports": [
-                "error:users-service#StoreUnavailable",
-                "error:users-service#UserMissing",
-                "service:users-service#Users",
-                "type:users-service#Name",
-                "type:users-service#User",
-                "type:users-service#UserId"
-              ],
-              "module": "users-service",
-              "services": [
-                {
-                  "id": "service:users-service#Users",
-                  "kind": "service",
-                  "methods": [
-                    {
-                      "id": "cap:users-service#Users.find",
-                      "name": "find",
-                      "replayability": "readonly",
-                      "span": {
-                        "end": 309,
-                        "source": "users-service.eff",
-                        "start": 247
-                      },
-                      "type": {
-                        "effects": {
-                          "failures": [
-                            "error:users-service#StoreUnavailable"
-                          ],
-                          "requirements": []
-                        },
-                        "execution": "effect",
-                        "kind": "function",
-                        "parameters": [
-                          {
-                            "id": "type:users-service#UserId",
-                            "kind": "named"
-                          }
-                        ],
-                        "result": {
-                          "element": {
-                            "id": "type:users-service#User",
-                            "kind": "named"
-                          },
-                          "kind": "option"
-                        }
-                      }
-                    },
-                    {
-                      "id": "cap:users-service#Users.save",
-                      "name": "save",
-                      "replayability": "idempotent",
-                      "span": {
-                        "end": 368,
-                        "source": "users-service.eff",
-                        "start": 312
-                      },
-                      "type": {
-                        "effects": {
-                          "failures": [
-                            "error:users-service#StoreUnavailable"
-                          ],
-                          "requirements": []
-                        },
-                        "execution": "effect",
-                        "kind": "function",
-                        "parameters": [
-                          {
-                            "id": "type:users-service#User",
-                            "kind": "named"
-                          }
-                        ],
-                        "result": {
-                          "kind": "primitive",
-                          "name": "unit"
-                        }
-                      }
-                    },
-                    {
-                      "id": "cap:users-service#Users.all",
-                      "name": "all",
-                      "replayability": "readonly",
-                      "span": {
-                        "end": 416,
-                        "source": "users-service.eff",
-                        "start": 371
-                      },
-                      "type": {
-                        "effects": {
-                          "failures": [
-                            "error:users-service#StoreUnavailable"
-                          ],
-                          "requirements": []
-                        },
-                        "execution": "effect",
-                        "kind": "function",
-                        "parameters": [],
-                        "result": {
-                          "element": {
-                            "id": "type:users-service#User",
-                            "kind": "named"
-                          },
-                          "kind": "array"
-                        }
-                      }
-                    }
-                  ],
-                  "name": "Users",
-                  "span": {
-                    "end": 418,
-                    "source": "users-service.eff",
-                    "start": 222
-                  }
-                }
-              ],
-              "types": [
-                {
-                  "definition": {
-                    "base": {
-                      "kind": "primitive",
-                      "name": "string"
-                    },
-                    "kind": "nominal"
-                  },
-                  "id": "type:users-service#Name",
-                  "kind": "type",
-                  "name": "Name",
-                  "span": {
-                    "end": 53,
-                    "source": "users-service.eff",
-                    "start": 28
-                  }
-                },
-                {
-                  "definition": {
-                    "base": {
-                      "fields": [
-                        {
-                          "name": "id",
-                          "optional": false,
-                          "type": {
-                            "kind": "primitive",
-                            "name": "string"
-                          }
-                        },
-                        {
-                          "name": "name",
-                          "optional": false,
-                          "type": {
-                            "kind": "primitive",
-                            "name": "string"
-                          }
-                        },
-                        {
-                          "name": "active",
-                          "optional": false,
-                          "type": {
-                            "kind": "primitive",
-                            "name": "boolean"
-                          }
-                        }
-                      ],
-                      "kind": "record"
-                    },
-                    "kind": "nominal"
-                  },
-                  "id": "type:users-service#User",
-                  "kind": "type",
-                  "name": "User",
-                  "span": {
-                    "end": 125,
-                    "source": "users-service.eff",
-                    "start": 55
-                  }
-                },
-                {
-                  "definition": {
-                    "base": {
-                      "kind": "primitive",
-                      "name": "string"
-                    },
-                    "kind": "nominal"
-                  },
-                  "id": "type:users-service#UserId",
-                  "kind": "type",
-                  "name": "UserId",
-                  "span": {
-                    "end": 27,
-                    "source": "users-service.eff",
-                    "start": 0
-                  }
-                }
-              ],
-              "values": []
-            }
-          ],
-          "module": "host/providers",
-          "sources": [
-            "host/providers.effi"
-          ],
-          "version": 13
-        },
-        "emitted": {
-          "module": "host/providers",
-          "path": "host/providers.effi.ts",
-          "text": "// Generated from host/providers.effi by the Effektive compiler. Do not edit.\n\nexport {};\n//# sourceMappingURL=providers.effi.ts.map\n",
-          "spans": [],
-          "hostAssertions": []
-        },
-        "map": "{\n  \"version\": 3,\n  \"file\": \"providers.effi.ts\",\n  \"sources\": [],\n  \"names\": [],\n  \"mappings\": \";;;;\"\n}\n",
-        "hash": "35817f7262b222fd"
       },
       {
         "name": "log",
@@ -1847,8 +1578,7 @@
                 "end": 233
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"log.ts\",\n  \"sources\": [\n    \"log.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;AAAA;AAAA,0C;;AAEA;AAAA;AAAA;AAAA;AAAA,M;;AAEA;AAAA;AAAA,sB;;AAIA;AAAA;AAAA;AAAA;AAAA,KACE,6BAAc,OAAd,EADF,C;;\"\n}\n",
         "hash": "062d85203e971172"
@@ -1857,60 +1587,6 @@
         "name": "main",
         "ir": {
           "declarations": [
-            {
-              "id": "value:main#live",
-              "kind": "constant",
-              "name": "live",
-              "span": {
-                "end": 197,
-                "source": "main.eff",
-                "start": 154
-              },
-              "type": {
-                "acquisition": {
-                  "effects": {
-                    "failures": [],
-                    "requirements": []
-                  },
-                  "execution": "effect"
-                },
-                "kind": "provider",
-                "provides": [
-                  "cap:users-service#Users.all",
-                  "cap:users-service#Users.find",
-                  "cap:users-service#Users.save"
-                ]
-              },
-              "value": {
-                "effects": {
-                  "failures": [],
-                  "requirements": []
-                },
-                "execution": "pure",
-                "kind": "reference",
-                "span": {
-                  "end": 197,
-                  "source": "main.eff",
-                  "start": 188
-                },
-                "target": "value:host/providers#UsersLive",
-                "type": {
-                  "acquisition": {
-                    "effects": {
-                      "failures": [],
-                      "requirements": []
-                    },
-                    "execution": "effect"
-                  },
-                  "kind": "provider",
-                  "provides": [
-                    "cap:users-service#Users.all",
-                    "cap:users-service#Users.find",
-                    "cap:users-service#Users.save"
-                  ]
-                }
-              }
-            },
             {
               "body": {
                 "arguments": [
@@ -1922,9 +1598,9 @@
                     "execution": "pure",
                     "kind": "literal",
                     "span": {
-                      "end": 263,
+                      "end": 157,
                       "source": "main.eff",
-                      "start": 259
+                      "start": 153
                     },
                     "type": {
                       "kind": "primitive",
@@ -1941,9 +1617,9 @@
                   "execution": "pure",
                   "kind": "reference",
                   "span": {
-                    "end": 258,
+                    "end": 152,
                     "source": "main.eff",
-                    "start": 247
+                    "start": 141
                   },
                   "target": "value:users#displayName",
                   "type": {
@@ -1980,9 +1656,9 @@
                 "execution": "effect",
                 "kind": "call",
                 "span": {
-                  "end": 264,
+                  "end": 158,
                   "source": "main.eff",
-                  "start": 247
+                  "start": 141
                 },
                 "type": {
                   "id": "type:users-service#Name",
@@ -1994,9 +1670,9 @@
               "name": "main",
               "parameters": [],
               "span": {
-                "end": 264,
+                "end": 158,
                 "source": "main.eff",
-                "start": 199
+                "start": 93
               },
               "type": {
                 "effects": {
@@ -2023,7 +1699,6 @@
             }
           ],
           "exports": [
-            "value:main#live",
             "value:main#main"
           ],
           "format": "light-functional-ir",
@@ -2386,10 +2061,6 @@
                   "target": "type:users-service#Name"
                 },
                 {
-                  "name": "StoreUnavailable",
-                  "target": "error:users-service#StoreUnavailable"
-                },
-                {
                   "name": "Users",
                   "target": "service:users-service#Users"
                 }
@@ -2629,227 +2300,6 @@
                 }
               ],
               "values": []
-            },
-            {
-              "bindings": [
-                {
-                  "name": "UsersLive",
-                  "target": "value:host/providers#UsersLive"
-                }
-              ],
-              "errors": [
-                {
-                  "fields": [
-                    {
-                      "name": "message",
-                      "optional": false,
-                      "type": {
-                        "kind": "primitive",
-                        "name": "string"
-                      }
-                    }
-                  ],
-                  "id": "error:users-service#StoreUnavailable",
-                  "kind": "error",
-                  "name": "StoreUnavailable",
-                  "span": {
-                    "end": 220,
-                    "source": "users-service.eff",
-                    "start": 169
-                  }
-                }
-              ],
-              "exports": [
-                "value:host/providers#UsersLive"
-              ],
-              "module": "host:providers",
-              "services": [
-                {
-                  "id": "service:users-service#Users",
-                  "kind": "service",
-                  "methods": [
-                    {
-                      "id": "cap:users-service#Users.find",
-                      "name": "find",
-                      "replayability": "readonly",
-                      "span": {
-                        "end": 309,
-                        "source": "users-service.eff",
-                        "start": 247
-                      },
-                      "type": {
-                        "effects": {
-                          "failures": [
-                            "error:users-service#StoreUnavailable"
-                          ],
-                          "requirements": []
-                        },
-                        "execution": "effect",
-                        "kind": "function",
-                        "parameters": [
-                          {
-                            "id": "type:users-service#UserId",
-                            "kind": "named"
-                          }
-                        ],
-                        "result": {
-                          "element": {
-                            "id": "type:users-service#User",
-                            "kind": "named"
-                          },
-                          "kind": "option"
-                        }
-                      }
-                    },
-                    {
-                      "id": "cap:users-service#Users.save",
-                      "name": "save",
-                      "replayability": "idempotent",
-                      "span": {
-                        "end": 368,
-                        "source": "users-service.eff",
-                        "start": 312
-                      },
-                      "type": {
-                        "effects": {
-                          "failures": [
-                            "error:users-service#StoreUnavailable"
-                          ],
-                          "requirements": []
-                        },
-                        "execution": "effect",
-                        "kind": "function",
-                        "parameters": [
-                          {
-                            "id": "type:users-service#User",
-                            "kind": "named"
-                          }
-                        ],
-                        "result": {
-                          "kind": "primitive",
-                          "name": "unit"
-                        }
-                      }
-                    },
-                    {
-                      "id": "cap:users-service#Users.all",
-                      "name": "all",
-                      "replayability": "readonly",
-                      "span": {
-                        "end": 416,
-                        "source": "users-service.eff",
-                        "start": 371
-                      },
-                      "type": {
-                        "effects": {
-                          "failures": [
-                            "error:users-service#StoreUnavailable"
-                          ],
-                          "requirements": []
-                        },
-                        "execution": "effect",
-                        "kind": "function",
-                        "parameters": [],
-                        "result": {
-                          "element": {
-                            "id": "type:users-service#User",
-                            "kind": "named"
-                          },
-                          "kind": "array"
-                        }
-                      }
-                    }
-                  ],
-                  "name": "Users",
-                  "span": {
-                    "end": 418,
-                    "source": "users-service.eff",
-                    "start": 222
-                  }
-                }
-              ],
-              "types": [
-                {
-                  "definition": {
-                    "base": {
-                      "fields": [
-                        {
-                          "name": "id",
-                          "optional": false,
-                          "type": {
-                            "kind": "primitive",
-                            "name": "string"
-                          }
-                        },
-                        {
-                          "name": "name",
-                          "optional": false,
-                          "type": {
-                            "kind": "primitive",
-                            "name": "string"
-                          }
-                        },
-                        {
-                          "name": "active",
-                          "optional": false,
-                          "type": {
-                            "kind": "primitive",
-                            "name": "boolean"
-                          }
-                        }
-                      ],
-                      "kind": "record"
-                    },
-                    "kind": "nominal"
-                  },
-                  "id": "type:users-service#User",
-                  "kind": "type",
-                  "name": "User",
-                  "span": {
-                    "end": 125,
-                    "source": "users-service.eff",
-                    "start": 55
-                  }
-                },
-                {
-                  "definition": {
-                    "base": {
-                      "kind": "primitive",
-                      "name": "string"
-                    },
-                    "kind": "nominal"
-                  },
-                  "id": "type:users-service#UserId",
-                  "kind": "type",
-                  "name": "UserId",
-                  "span": {
-                    "end": 27,
-                    "source": "users-service.eff",
-                    "start": 0
-                  }
-                }
-              ],
-              "values": [
-                {
-                  "id": "value:host/providers#UsersLive",
-                  "name": "UsersLive",
-                  "type": {
-                    "acquisition": {
-                      "effects": {
-                        "failures": [],
-                        "requirements": []
-                      },
-                      "execution": "effect"
-                    },
-                    "kind": "provider",
-                    "provides": [
-                      "cap:users-service#Users.all",
-                      "cap:users-service#Users.find",
-                      "cap:users-service#Users.save"
-                    ]
-                  }
-                }
-              ]
             }
           ],
           "module": "main",
@@ -2861,76 +2311,48 @@
         "emitted": {
           "module": "main",
           "path": "main.ts",
-          "text": "// Generated from main.eff by the Effektive compiler. Do not edit.\n\nimport { Effect, Layer } from \"effect\";\nimport { Name, StoreUnavailable, Users } from \"./users-service.ts\";\nimport { displayName } from \"./users.ts\";\nimport { UsersLive } from \"./users-live.ts\";\n\nconst UsersLive$host: Layer.Layer<Users> = UsersLive;\n\nexport const main = (): Effect.Effect<Name, StoreUnavailable, Users> =>\n  displayName(\"u1\");\n\nexport const live: Layer.Layer<Users> = UsersLive$host;\n//# sourceMappingURL=main.ts.map\n",
+          "text": "// Generated from main.eff by the Effektive compiler. Do not edit.\n\nimport { Effect } from \"effect\";\nimport { Name, StoreUnavailable, Users } from \"./users-service.ts\";\nimport { displayName } from \"./users.ts\";\n\nexport const main = (): Effect.Effect<Name, StoreUnavailable, Users> =>\n  displayName(\"u1\");\n//# sourceMappingURL=main.ts.map\n",
           "spans": [
             {
-              "start": 393,
-              "end": 404,
+              "start": 286,
+              "end": 297,
               "span": {
                 "source": "main.eff",
-                "start": 247,
-                "end": 258
+                "start": 141,
+                "end": 152
               }
             },
             {
-              "start": 405,
-              "end": 409,
+              "start": 298,
+              "end": 302,
               "span": {
                 "source": "main.eff",
-                "start": 259,
-                "end": 263
+                "start": 153,
+                "end": 157
               }
             },
             {
-              "start": 393,
-              "end": 410,
+              "start": 286,
+              "end": 303,
               "span": {
                 "source": "main.eff",
-                "start": 247,
-                "end": 264
+                "start": 141,
+                "end": 158
               }
             },
             {
-              "start": 319,
-              "end": 411,
+              "start": 212,
+              "end": 304,
               "span": {
                 "source": "main.eff",
-                "start": 199,
-                "end": 264
+                "start": 93,
+                "end": 158
               }
-            },
-            {
-              "start": 453,
-              "end": 467,
-              "span": {
-                "source": "main.eff",
-                "start": 188,
-                "end": 197
-              }
-            },
-            {
-              "start": 413,
-              "end": 468,
-              "span": {
-                "source": "main.eff",
-                "start": 154,
-                "end": 197
-              }
-            }
-          ],
-          "hostAssertions": [
-            {
-              "name": "UsersLive$host",
-              "local": "UsersLive",
-              "exported": "UsersLive",
-              "key": "providers",
-              "start": 264,
-              "end": 317
             }
           ]
         },
-        "map": "{\n  \"version\": 3,\n  \"file\": \"main.ts\",\n  \"sources\": [\n    \"main.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;AAMA;AAAA,EAAgD,YAAY,IAAZ,CAAhD,C;;AAFA,wCAAkC,cAAlC,C;;\"\n}\n",
-        "hash": "4ab0eeadf5b9b4ed"
+        "map": "{\n  \"version\": 3,\n  \"file\": \"main.ts\",\n  \"sources\": [\n    \"main.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;AAGA;AAAA,EAAgD,YAAY,IAAZ,CAAhD,C;;\"\n}\n",
+        "hash": "ca1dfd649b6e695b"
       },
       {
         "name": "pay",
@@ -4788,8 +4210,7 @@
                 "end": 939
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"pay.ts\",\n  \"sources\": [\n    \"pay.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,4C;;AAEA;AAAA,0C;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA,sC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA,qB;;AAKA;AAAA;AAAA,uB;;AAIA;AAAA,EACE;AAAA,+BAAM,kCAAY,EAAZ,EAAN;AAAA,oBAEU,YAAK,yBAAL,CAFV;AAAA,yBACiB,qBADjB;AAAA;AAAA,IADF,C;;AAMA;AAAA,EAAsC;AAAA,IACpC;AAAA,qBAAM,qCAAgB,gBAAhB,EAAN;AAAA;AAAA,KADoC;AAAA,WAEpC,KAFoC;AAAA,IAAtC,C;;AAKA,oCACE,KAAK,KAAL,UAAoB,eAApB,EADF,E;;AAGA;AAAA,EAAoC;AAAA,IAClC,kCAAY,KAAZ,EADkC;AAAA,WAElC,KAFkC;AAAA,IAApC,C;;AAKA;AAAA;AAAA;AAAA;AAAA;AAAA,EAEE;AAAA;AAAA,uBACK,iBADL,GACK,CADL;AAAA,uBAEK,mBAFL,GAEK,CAFL;AAAA,uBAGK,SAHL,GAGK,CAHL;AAAA,WAIK,iBAJL,GAIK,CAJL;AAAA,IAFF,C;;\"\n}\n",
         "hash": "2bd4c683bf8ff4ae"
@@ -6855,8 +6276,7 @@
                 "end": 739
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"users.ts\",\n  \"sources\": [\n    \"users.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;AASA;AAAA;AAAA;AAAA;AAAA;AAAA,EACE;AAAA,+BAAM,iCAAW,EAAX,EAAN;AAAA,oBAEU,YAAK,uBAAL,CAFV;AAAA,wBACgB,oBADhB;AAAA;AAAA,IADF,C;;AAMA;AAAA;AAAA;AAAA;AAAA;AAAA,EAAqF;AAAA,uBACtE,eAAQ,EAAR,CADsE;AAAA,0BAEnE,KAAK,IAAL,QAFmE;AAAA,IAGnF,iCAAW,OAAX,EAHmF;AAAA,WAInF,OAJmF;AAAA,IAArF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EACM;AAAA,WACF,gBAAQ,EAAR,OADE;AAAA,IAAJ;AAAA;AAAA,8CAGwB,uBAHxB;AAAA;AAAA,GADF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EACE;AAAA;AAAA,wCACK,QAAO,UAAU,WAAjB,CADL;AAAA,cAEK,KAAI,UAAU,SAAd,CAFL;AAAA,IADF,C;;\"\n}\n",
         "hash": "47317a0f0fffa6b7"
@@ -7160,8 +6580,7 @@
                 "end": 418
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"users-service.ts\",\n  \"sources\": [\n    \"users-service.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;AAAA;AAAA,wC;;AACA;AAAA,oC;;AAEA;AAAA;AAAA;AAAA;AAAA;AAAA,oC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA,8B;;\"\n}\n",
         "hash": "f202156e79e38c50"
@@ -8790,8 +8209,7 @@
                 "end": 327
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"m.ts\",\n  \"sources\": [\n    \"m.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;AAAA;AAAA,kC;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA,iB;;AACA;AAAA,EAAkD;AAAA,yBAAa,2BAAb;AAAA;AAAA,MAA0B;AAAA,eAAE,iBAAF;AAAA,QAA1B;AAAA;AAAA,MAAiD;AAAA,eAAE,kBAAF;AAAA,QAAjD;AAAA,GAAlD,C;;AACA;AAAA,EAAyC;AAAA,IAAgB,MAAhB;AAAA,IAAwB,iBAAxB;AAAA,GAAzC,C;;AAEA;AAAA;AAAA;AAAA,KAAkE,2BAAa,YAAb,EAA2B,KAA3B,CAAlE,C;;AACA;AAAA,EAA8D,oBAAa,YAAb,EAA2B,KAA3B,CAA9D,C;;AACA;AAAA,EAAsE,YAAX,YAAyB,KAAzB,CAA3D,C;;AAHA,2DAAkC,kBAAlC,C;;\"\n}\n",
         "hash": "a7bef3fe5449eada"
@@ -9021,8 +8439,7 @@
                 "end": 60
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"empty-effect.ts\",\n  \"sources\": [\n    \"empty-effect.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;AAAA;AAAA,kC;;AACA;AAAA,EAAoC,eAAM,uBAAN,CAApC,C;;\"\n}\n",
         "hash": "3bf4dafa6a0d71c2"
@@ -9582,8 +8999,7 @@
                 "end": 272
               }
             }
-          ],
-          "hostAssertions": []
+          ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"tagged.ts\",\n  \"sources\": [\n    \"tagged.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,sC;;AACA;AAAA,sC;;AACA;AAAA,oC;;AACA,kCAAmC,qBAAU,EAAV,GAAnC,C;;AACA;AAAA,EACE;AAAA;AAAA,gBACc,QADd;AAAA;AAAA,gBAEc,QAFd;AAAA,yBAAM,IAAN,CADF,C;;\"\n}\n",
         "hash": "807656f045004c38"

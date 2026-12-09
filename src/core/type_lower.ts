@@ -24,7 +24,6 @@ import { SCHEMA_PRESENCE_FLAGS } from "./type_ir.ts";
 import { isErrorId } from "./ids.ts";
 import {
   functionParts,
-  hasModifier,
   isTypeKind,
   kidsOf,
   kidsOfKind,
@@ -557,7 +556,6 @@ function createTypeLowerer(
       { mode: execution, failures: failures, requirements: requirements },
       parameters.map((p) => p.type),
       result,
-      parameters.map((p) => p.borrow),
       undefined,
     );
   }
@@ -734,7 +732,6 @@ function createTypeLowerer(
         : lowerType(typeNode);
       result[result.length] = {
         name: name,
-        borrow: hasModifier(tree, param, "borrow"),
         id: target?.kind === "local" ? target.id : undefined,
         type: type,
         annotated: typeNode !== undefined,

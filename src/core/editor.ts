@@ -289,8 +289,7 @@ export type EditorSymbolKind =
   | "type"
   | "error"
   | "service"
-  | "method"
-  | "provider";
+  | "method";
 
 export type EditorSymbol = {
   readonly name: string;

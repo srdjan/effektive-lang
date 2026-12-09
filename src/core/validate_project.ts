@@ -31,9 +31,6 @@ import { addFirst, PRELUDE_MODULE } from "./validate/world_table.ts";
 /** The part of a project that the validator reads: its modules. */
 type ProjectModules = Pick<Project, "modules">;
 
-/** The prefix of a host import. It names a host module and has no producer IR. */
-const HOST_PREFIX = "host:";
-
 /** A value that the IR holds: JSON data. */
 type Json = unknown;
 
@@ -131,7 +128,7 @@ function payloadEntries(imp: Import): readonly (readonly [string, Json])[] {
 
 /**
  * The first difference between one import payload and the export of its
- * producer, or undefined when they agree. A host or prelude import and an
+ * producer, or undefined when they agree. A prelude import and an
  * absent producer have no producer IR to compare. The comparison does not call
  * the checker. It compares the IR values, and it ignores spans.
  */
@@ -139,10 +136,9 @@ function importDifference(
   imp: Import,
   producer: ModuleIR | undefined,
 ): string | undefined {
-  if (
-    producer === undefined || imp.module === PRELUDE_MODULE ||
-    imp.module.startsWith(HOST_PREFIX)
-  ) return undefined;
+  if (producer === undefined || imp.module === PRELUDE_MODULE) {
+    return undefined;
+  }
   const exported = setFrom<string>(producer.exports);
   for (const id of imp.exports) {
     if (!exported.has(id)) {

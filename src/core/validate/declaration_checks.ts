@@ -19,14 +19,11 @@ import type {
   TypeDecl,
 } from "../ir.ts";
 import { checkRefinementDeclaration } from "./refinements.ts";
-import { unfold } from "./typing.ts";
 import { type Ctx, flag } from "./world_table.ts";
 import {
   checkDeclaredType,
   checkDeferredFields,
   checkFieldNames,
-  checkFunctionDeclaredType,
-  checkOpaqueFields,
 } from "./type_checks.ts";
 
 const KIND_PREFIX = {
@@ -94,50 +91,6 @@ export function checkServiceDecl(
         m.span,
       );
     }
-    if (m.borrows !== undefined) {
-      if (
-        m.borrows.length !== m.type.parameters.length ||
-        m.borrows.some((borrow) => typeof borrow !== "boolean")
-      ) {
-        ctx = flag(
-          ctx,
-          AREA.types,
-          `${at}.borrows`,
-          "borrow flags must match method parameters",
-          m.span,
-        );
-      }
-      for (const entry of m.borrows.entries()) {
-        const borrow = entry[1];
-        const index = entry[0];
-        if (!borrow) continue;
-        if (!m.span.source.endsWith(".effi")) {
-          ctx = flag(
-            ctx,
-            AREA.types,
-            `${at}.borrows[${index}]`,
-            "a service borrow parameter belongs in a host interface",
-            m.span,
-          );
-        }
-        const parameter = m.type.parameters[index];
-        const unfolded = parameter === undefined
-          ? undefined
-          : unfold(ctx.world.env, parameter);
-        if (
-          unfolded?.kind !== "named" ||
-          !isTrue(ctx.world.types.get(unfolded.id)?.opaque)
-        ) {
-          ctx = flag(
-            ctx,
-            AREA.types,
-            `${at}.borrows[${index}]`,
-            "a borrow parameter needs an opaque type",
-            m.span,
-          );
-        }
-      }
-    }
   }
   return ctx;
 }
@@ -184,47 +137,6 @@ export function checkTypeDecl(
       AREA.types,
       `${path}.definition.tagged`,
       "tagged must be true and belongs only to a nominal definition over a record",
-      d.span,
-    );
-  }
-  if (isTrue(sealed) && d.span.source.endsWith(".effi")) {
-    ctx = flag(
-      ctx,
-      AREA.types,
-      `${path}.definition.sealed`,
-      "a sealed type cannot be declared in a host interface",
-      d.span,
-    );
-  }
-  if (hasProperty(d, "opaque") && !isTrue(d.opaque)) {
-    ctx = flag(
-      ctx,
-      AREA.types,
-      `${path}.opaque`,
-      "opaque must be absent or true",
-      d.span,
-    );
-  }
-  if (isTrue(d.opaque) && !d.span.source.endsWith(".effi")) {
-    ctx = flag(
-      ctx,
-      AREA.types,
-      `${path}.opaque`,
-      "an opaque type belongs in a host interface",
-      d.span,
-    );
-  }
-  if (
-    isTrue(d.opaque) &&
-    (d.definition.kind !== "nominal" ||
-      d.definition.base.kind !== "primitive" ||
-      d.definition.base.name !== "unknown")
-  ) {
-    ctx = flag(
-      ctx,
-      AREA.types,
-      `${path}.definition`,
-      "an opaque type needs an unknown nominal base",
       d.span,
     );
   }
@@ -295,7 +207,6 @@ function checkDeclarationFields(
   }
   ctx = checkFieldNames(ctx, fields, at, span);
   ctx = checkDeferredFields(ctx, fields, at, span);
-  ctx = checkOpaqueFields(ctx, fields, at, span);
   for (const entry of fields.entries()) {
     const f = entry[1];
     const i = entry[0];
@@ -343,8 +254,6 @@ export function checkDeclarationHeaders(ctx: Ctx, ir: ModuleIR): Report {
     else if (d.kind === "error") ctx = checkErrorDecl(ctx, d, path);
     else if (d.kind === "service") {
       ctx = checkServiceDecl(ctx, d, path, seenMethods);
-    } else if (d.kind === "function") {
-      ctx = checkFunctionDeclaredType(ctx, d.type, `${path}.type`, d.span);
     } else {
       ctx = checkDeclaredType(ctx, d.type, `${path}.type`, d.span);
     }

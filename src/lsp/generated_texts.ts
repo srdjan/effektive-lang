@@ -6,7 +6,7 @@
 // exists before the module has a project. The handlers of `features.ts` are
 // stateless. `server.ts` owns one instance.
 
-import { isModulePath, type Revision } from "../core/mod.ts";
+import { isSourcePath, type Revision } from "../core/mod.ts";
 import { stepOutput, type TypeScriptOutputs } from "../core/typescript.ts";
 import {
   DEFAULT_PATH_PLATFORM,
@@ -73,7 +73,7 @@ export class GeneratedTexts {
     found: DocumentRef | undefined,
   ): GeneratedTypeScriptResult | null {
     const path = found?.path ?? uriToPath(uri, this.platform);
-    if (path === undefined || !isModulePath(path)) return null;
+    if (path === undefined || !isSourcePath(path)) return null;
     const key = canonicalUri(uri, this.platform);
     let entry = this.#entries.get(key);
     if (entry === undefined) {

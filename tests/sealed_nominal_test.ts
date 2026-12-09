@@ -12,7 +12,6 @@ import {
   revisionDelta,
   semanticClassifications,
 } from "../src/core/mod.ts";
-import { parse } from "../src/core/parse.ts";
 import { assertValidProject } from "./helpers.ts";
 
 const CONFIG = { "effektive.json": "{}" };
@@ -54,12 +53,8 @@ export type Positive = int
 export const positive = (): Positive => Positive(1)
 `,
   }, ["main.eff"]);
-  const sealedOutput = emitProject(lowerProject(project), {
-    config: project.analysis.project.config,
-  }).get("main");
-  const openOutput = emitProject(lowerProject(open), {
-    config: open.analysis.project.config,
-  }).get("main");
+  const sealedOutput = emitProject(lowerProject(project)).get("main");
+  const openOutput = emitProject(lowerProject(open)).get("main");
   assert(sealedOutput?.ok, JSON.stringify(sealedOutput));
   assert(openOutput?.ok, JSON.stringify(openOutput));
   assertEquals(sealedOutput.value.text, openOutput.value.text);
@@ -249,13 +244,6 @@ export const decoded = (input: Count): Count fails SchemaError ~> schemaDecode(c
 `,
   }, ["main.eff"]);
   assertEquals(project.diagnostics, []);
-});
-
-Deno.test("sealed type is rejected in a host interface file", () => {
-  const result = parse("host.effi", "sealed type Secret = int\n", undefined);
-  assertEquals(result.diagnostics.map((diagnostic) => diagnostic.code), [
-    "syntax/008",
-  ]);
 });
 
 Deno.test("Program resets sealing and changes the interface hash", () => {

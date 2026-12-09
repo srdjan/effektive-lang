@@ -11,8 +11,7 @@ import {
 //
 // A `span` node tags a part of the output with a source span. `render` returns
 // the generated range of each tag. The span table and the source map
-// are built from these ranges. A `mark` node tags a part of the output with a
-// key, for the ranges that have no source span, such as a host assertion.
+// are built from these ranges.
 import type { Span } from "../ir.ts";
 export type Doc = string | readonly Doc[] | {
   readonly k: "line";
@@ -60,14 +59,6 @@ export type Doc = string | readonly Doc[] | {
 } | {
   readonly k: "endspan";
   readonly span: Span;
-  readonly start: number;
-} | {
-  readonly k: "mark";
-  readonly data: HostAssertionData;
-  readonly d: Doc;
-} | {
-  readonly k: "endmark";
-  readonly data: HostAssertionData;
   readonly start: number;
 } | {
   readonly k: "fill";
@@ -139,10 +130,6 @@ export function ifBroke(
 ): Doc {
   const flat = requestedFlat ?? "";
   return { k: "ifbroke", id: id, broken: broken, flat: flat };
-}
-/** Tags the output of `d` with host assertion data. `render` returns its generated range. */
-export function marked(data: HostAssertionData, d: Doc): Doc {
-  return { k: "mark", data: data, d: d };
 }
 export function indent(d: Doc): Doc {
   return { k: "indent", d: d };
@@ -448,31 +435,10 @@ export type SpanRecord = {
   readonly end: number;
   readonly span: Span;
 };
-/**
- * What a host assertion constant says about itself: the data of its mark. The
- * range of the constant comes from `render`.
- */
-export type HostAssertionData = {
-  /** The name of the assertion constant: `UsersLive$host`. */
-  readonly name: string;
-  /** The name that the Effektive source binds in its import: `UsersLive`. */
-  readonly local: string;
-  /** The name that the host module exports. */
-  readonly exported: string;
-  /** The registry key: `providers` for `host:providers`. */
-  readonly key: string;
-};
-type MarkRecord = {
-  readonly data: HostAssertionData;
-  readonly start: number;
-  readonly end: number;
-};
 type Rendered = {
   readonly text: string;
   /** In the order in which the tagged parts close. */
   readonly spans: readonly SpanRecord[];
-  /** In the order in which the marked parts close. */
-  readonly marks: readonly MarkRecord[];
 };
 const INDENT_WIDTH = 2;
 type Mode = "flat" | "break";
@@ -529,7 +495,7 @@ function makeHardCheck(): (doc: Doc) => boolean {
     } else {
       if (doc.k === "line") result = doc.hard;
       if (doc.k === "group") result = doc.brk || check(doc.d);
-      if (doc.k === "indent" || doc.k === "span" || doc.k === "mark") {
+      if (doc.k === "indent" || doc.k === "span") {
         result = check(doc.d);
       }
       if (doc.k === "ifbreak" || doc.k === "ifbroke") {
@@ -578,7 +544,7 @@ export function spansLines(doc: Doc): HardLinePresence {
     } else {
       if (d.k === "line") result = d.hard;
       if (
-        d.k === "group" || d.k === "indent" || d.k === "span" || d.k === "mark"
+        d.k === "group" || d.k === "indent" || d.k === "span"
       ) {
         result = check(d.d);
       }
@@ -610,7 +576,7 @@ export function replaced(doc: Doc, target: Doc, by: Doc): Doc {
       result = d.map(copy);
     } else {
       if (
-        d.k === "group" || d.k === "indent" || d.k === "span" || d.k === "mark"
+        d.k === "group" || d.k === "indent" || d.k === "span"
       ) {
         result = { ...d, d: copy(d.d) };
       }
@@ -642,7 +608,6 @@ export function render(
   const hasHard = makeHardCheck();
   const out: string[] = [];
   const spans: SpanRecord[] = [];
-  const marks: MarkRecord[] = [];
   /** The groups that were laid out in break mode. */
   let broke = emptySet<GroupId>();
   let column = 0;
@@ -695,7 +660,7 @@ export function render(
             };
             continue;
           }
-          if (d.k === "span" || d.k === "mark") {
+          if (d.k === "span") {
             cmds[cmds.length] = child(cmd, d.d);
             continue;
           }
@@ -754,7 +719,7 @@ export function render(
               : child(cmd, d.otherwise);
             continue;
           }
-          if (d.k === "endspan" || d.k === "endmark") {
+          if (d.k === "endspan") {
             continue;
           }
         }
@@ -976,19 +941,6 @@ export function render(
       spans[spans.length] = { start: d.start, end: offset, span: d.span };
       continue;
     }
-    if (d.k === "mark") {
-      stack[stack.length] = child(cmd, {
-        k: "endmark",
-        data: d.data,
-        start: offset,
-      });
-      stack[stack.length] = child(cmd, d.d);
-      continue;
-    }
-    if (d.k === "endmark") {
-      marks[marks.length] = { data: d.data, start: d.start, end: offset };
-      continue;
-    }
   }
-  return { text: out.join(""), spans: spans, marks: marks };
+  return { text: out.join(""), spans: spans };
 }

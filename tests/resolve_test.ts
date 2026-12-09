@@ -78,13 +78,12 @@ function messages(analysis: Analysis): string[] {
   return analysis.diagnostics.map((d) => `${d.code} ${d.message}`);
 }
 
-Deno.test("the six examples and the host interface resolve with no diagnostics", () => {
+Deno.test("the six examples resolve with no diagnostics", () => {
   assertEquals(
     examples.diagnostics.map((d) => `${d.span.source} ${d.code} ${d.message}`),
     [],
   );
-  assertEquals(examples.resolutions.size, 7);
-  assert(examples.resolutions.has("host/providers"));
+  assertEquals(examples.resolutions.size, 6);
 });
 
 Deno.test("every name node of the examples has a target and none is unresolved", () => {
@@ -166,24 +165,6 @@ Deno.test("displayName in main.eff resolves to the imported value", () => {
   assertEquals(
     targetsOf(examples, "main", SyntaxKind.Name, "displayName"),
     ["value:users#displayName"],
-  );
-});
-
-Deno.test("UsersLive in main.eff resolves to the provider of the host interface", () => {
-  assertEquals(
-    targetsOf(examples, "main", SyntaxKind.NameExpr, "UsersLive"),
-    ["value:host/providers#UsersLive"],
-  );
-  const providers = examples.resolutions.get("main")!.namespace.get(
-    "UsersLive",
-  )!;
-  assertEquals(providers.target.kind, "provider");
-});
-
-Deno.test("the interface file resolves Users to the service contract", () => {
-  assertEquals(
-    targetsOf(examples, "host/providers", SyntaxKind.QualifiedName, "Users"),
-    ["service:users-service#Users"],
   );
 });
 
@@ -535,18 +516,6 @@ Deno.test("a builtin used outside a call is rejected, but None is a value", () =
   assertEquals(messages(ok), []);
 });
 
-Deno.test("provides names whole services only", () => {
-  const analysis = analyzeText({
-    "effektive.json":
-      '{"host": {"h": {"interface": "./h.effi", "module": "./h.ts"}}}',
-    "m.eff": 'import { P } from "host:h"\nconst x = (): int => 1\n',
-    "h.effi":
-      'import { S } from "./s.eff"\nexport provider P provides S | S.get\n',
-    "s.eff": "export service S { get(): int }\n",
-  });
-  assertEquals(analysis.diagnostics.map((d) => d.code), ["declaration/003"]);
-});
-
 Deno.test("an unknown name inside a broken declaration still resolves the rest", () => {
   const analysis = single(
     "const a = (): int => nope(\nconst b = (): int => 1\n",
@@ -664,21 +633,6 @@ Deno.test("a service member access without a method name reports only the syntax
   const analysis = analyzeSingleService("const a = First.\n");
   assertEquals(analysisMessages(analysis), [
     "syntax/008 expected a name, found end of line",
-  ]);
-});
-
-Deno.test("provides with a method name checks the method", () => {
-  const analysis = analyzeInMemory({
-    "effektive.json":
-      '{"host": {"h": {"interface": "./h.effi", "module": "./h.ts"}}}',
-    "m.eff": 'import { P } from "host:h"\nconst x = (): int => 1\n',
-    "h.effi":
-      'import { S } from "./s.eff"\nexport provider P provides S | S.nope\n',
-    "s.eff": "export service S { get(): int }\n",
-  });
-  assertEquals(analysisMessages(analysis), [
-    "declaration/003 a provider provides whole services; a method name is not allowed here",
-    "unknown-name/003 service `S` has no method named `nope`",
   ]);
 });
 

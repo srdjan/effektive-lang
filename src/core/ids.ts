@@ -21,7 +21,7 @@ export const SCOPE_NAME = "Scope";
 const SERVICE_PREFIX = "service:";
 const CAPABILITY_PREFIX = "cap:";
 
-/** The prefixes of declaration identities. A provider has a value identity. */
+/** The prefixes of declaration identities. */
 export type DeclarationPrefix = "type" | "error" | "service" | "value";
 export type IdentityText = string;
 export type ModuleName = string;

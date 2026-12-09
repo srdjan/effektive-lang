@@ -174,7 +174,6 @@ export function analyzeArchitectureMatrix(
 
   const rawRows: (MatrixRow & { readonly id: ValueId })[] = [];
   for (const mod of checked.modules.values()) {
-    if (mod.tree.mode === "effi") continue;
     for (const entry of mod.declarations.values.values()) {
       if (entry.kind !== "function" || !entry.exported) continue;
       const solved = mod.solved.get(entry.id);

@@ -333,14 +333,13 @@ function redefineType(
   ir: ModuleIR,
   name: string,
   definition: RecDefinition,
-  opaque = false,
 ): ModuleIR {
   const found = ir.declarations.find((d) => d.name === name);
   assert(found?.kind === "type", name);
   return {
     ...ir,
     declarations: ir.declarations.map((d) =>
-      d === found ? { ...found, definition, ...(opaque ? { opaque } : {}) } : d
+      d === found ? { ...found, definition } : d
     ),
   };
 }
@@ -493,20 +492,6 @@ Deno.test("a cycle through an error is reported at the error", () => {
     recIdentity(recRecord(recField("e", recNamed("error:m#E")))),
   );
   assertEquals(recursionReports(forged), [refersToSelf(0, "error:m#E")]);
-});
-
-Deno.test("an opaque type that holds itself under an array is still a cycle", () => {
-  const seed = lowerRecFiles({ "m.eff": "type H = { n: int }" });
-  assertEquals(recursionReports(seed), []);
-  const body = recRecord(recField("kids", recArray(recNamed("type:m#H"))));
-  assertEquals(
-    recursionReports(redefineType(seed, "H", recIdentity(body))),
-    [],
-  );
-  assertEquals(
-    recursionReports(redefineType(seed, "H", recIdentity(body), true)),
-    [refersToSelf(0, "type:m#H")],
-  );
 });
 
 Deno.test("a cycle among imported types is left to the module that declares it", () => {

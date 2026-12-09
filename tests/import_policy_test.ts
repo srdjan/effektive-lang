@@ -12,7 +12,7 @@ import {
 
 type Files = Readonly<Record<string, string>>;
 
-const CLOCK_INTERFACE = `
+const CLOCK_MODULE = `
 export type Int = int
 export service Clock { now(): Int }
 `;
@@ -24,9 +24,6 @@ function config(
   }[],
 ): string {
   return JSON.stringify({
-    host: {
-      clock: { interface: "./platform/clock.effi", module: "./clock.ts" },
-    },
     ...(imports === undefined ? {} : { imports }),
   });
 }
@@ -50,7 +47,7 @@ Deno.test("import rules allow listed paths and reject direct forbidden edges", (
       { from: "feature/**", allow: ["domain/**", "feature/**"] },
       {
         from: "adapter/*",
-        allow: ["domain/**", "feature/**", "platform/**", "host:*"],
+        allow: ["domain/**", "feature/**", "platform/**"],
       },
     ]),
     "domain/model.eff": "export type Id = int\n",
@@ -59,10 +56,10 @@ Deno.test("import rules allow listed paths and reject direct forbidden edges", (
       "export const read: Id = 1",
       "",
     ].join("\n"),
-    "platform/clock.effi": CLOCK_INTERFACE,
-    "adapter/clock.eff": 'import { Clock } from "host:clock"\n',
+    "platform/clock.eff": CLOCK_MODULE,
+    "adapter/clock.eff": 'import { Clock } from "../platform/clock.eff"\n',
     "domain/bad.eff": [
-      'import { Clock } from "host:clock"',
+      'import { Clock } from "../platform/clock.eff"',
       'import { read } from "../feature/read.eff"',
       "",
     ].join("\n"),
@@ -84,7 +81,7 @@ Deno.test("import rules allow listed paths and reject direct forbidden edges", (
         diagnostic.span.end,
       )
     ),
-    ['"host:clock"', '"../feature/read.eff"'],
+    ['"../platform/clock.eff"', '"../feature/read.eff"'],
   );
 });
 
@@ -92,10 +89,10 @@ Deno.test("the first matching import rule controls the source module", () => {
   const found = diagnostics({
     "effektive.json": config([
       { from: "feature/**", allow: ["domain/**"] },
-      { from: "feature/special", allow: ["host:*"] },
+      { from: "feature/special", allow: ["platform/**"] },
     ]),
-    "platform/clock.effi": CLOCK_INTERFACE,
-    "feature/special.eff": 'import { Clock } from "host:clock"\n',
+    "platform/clock.eff": CLOCK_MODULE,
+    "feature/special.eff": 'import { Clock } from "../platform/clock.eff"\n',
   }, ["feature/special.eff"]);
   assertEquals(found.map((diagnostic) => diagnostic.code), ["module/005"]);
 });
@@ -103,12 +100,13 @@ Deno.test("the first matching import rule controls the source module", () => {
 Deno.test("one star matches one segment and two stars match descendants", () => {
   const found = diagnostics({
     "effektive.json": config([
-      { from: "adapter/*", allow: ["host:*"] },
+      { from: "adapter/*", allow: ["platform/**"] },
       { from: "adapter/**", allow: [] },
     ]),
-    "platform/clock.effi": CLOCK_INTERFACE,
-    "adapter/shallow.eff": 'import { Clock } from "host:clock"\n',
-    "adapter/deep/clock.eff": 'import { Clock } from "host:clock"\n',
+    "platform/clock.eff": CLOCK_MODULE,
+    "adapter/shallow.eff": 'import { Clock } from "../platform/clock.eff"\n',
+    "adapter/deep/clock.eff":
+      'import { Clock } from "../../platform/clock.eff"\n',
   }, ["adapter/shallow.eff", "adapter/deep/clock.eff"]);
   assertEquals(found.map((diagnostic) => diagnostic.code), ["module/005"]);
   assertEquals(found[0].span.source, "adapter/deep/clock.eff");
@@ -139,8 +137,8 @@ Deno.test("allowed cyclic imports keep the module cycle diagnostic", () => {
 
 Deno.test("an absent policy and an unmatched source preserve unrestricted imports", () => {
   const files = {
-    "platform/clock.effi": CLOCK_INTERFACE,
-    "loose/main.eff": 'import { Clock } from "host:clock"\n',
+    "platform/clock.eff": CLOCK_MODULE,
+    "loose/main.eff": 'import { Clock } from "../platform/clock.eff"\n',
   };
   assertEquals(
     diagnostics({ "effektive.json": config(), ...files }, ["loose/main.eff"]),
@@ -166,6 +164,8 @@ Deno.test("import rules reject malformed configuration and glob patterns", () =>
     { imports: [{ from: "domain/***", allow: ["domain/**"] }] },
     { imports: [{ from: "domain//**", allow: ["domain/**"] }] },
     { imports: [{ from: "domain/**", allow: ["host:**"] }] },
+    { imports: [{ from: "domain/**", allow: ["host:clock"] }] },
+    { imports: [{ from: "domain/**", allow: ["host:"] }] },
     { imports: [{ from: "domain/main.eff", allow: ["domain/**"] }] },
   ];
   for (const value of malformed) {
@@ -177,52 +177,6 @@ Deno.test("import rules reject malformed configuration and glob patterns", () =>
     assert(!result.ok, JSON.stringify(value));
     assertEquals(result.error.tag, "invalid-shape");
   }
-});
-
-Deno.test("an exact host label in an allow list admits only that host", () => {
-  const files = {
-    "platform/clock.effi": CLOCK_INTERFACE,
-    "adapter/clock.eff": 'import { Clock } from "host:clock"\n',
-  };
-  assertEquals(
-    diagnostics({
-      "effektive.json": config([{ from: "adapter/**", allow: ["host:clock"] }]),
-      ...files,
-    }, ["adapter/clock.eff"]),
-    [],
-  );
-  assertEquals(
-    diagnostics({
-      "effektive.json": config([{ from: "adapter/**", allow: ["host:other"] }]),
-      ...files,
-    }, ["adapter/clock.eff"]).map((diagnostic) => diagnostic.code),
-    ["module/005"],
-  );
-});
-
-Deno.test("an empty or partial host label in an allow list is malformed", () => {
-  const emptyKey = checkProject(
-    memoryHost({
-      "effektive.json": JSON.stringify({
-        imports: [{ from: "domain/**", allow: ["host:"] }],
-      }),
-    }),
-    "",
-    [],
-  );
-  assert(!emptyKey.ok);
-  assertEquals(emptyKey.error.tag, "invalid-shape");
-  const partialKey = checkProject(
-    memoryHost({
-      "effektive.json": JSON.stringify({
-        imports: [{ from: "domain/**", allow: ["host:cl*"] }],
-      }),
-    }),
-    "",
-    [],
-  );
-  assert(!partialKey.ok);
-  assertEquals(partialKey.error.tag, "invalid-shape");
 });
 
 Deno.test("a configuration edit invalidates cached import diagnostics", () => {
@@ -268,7 +222,6 @@ Deno.test("the language server republishes policy diagnostics after configuratio
       [`${ROOT}/effektive.json`]: allowed,
       [`${ROOT}/domain/model.eff`]: "export type Id = int\n",
       [main]: text,
-      [`${ROOT}/platform/clock.effi`]: CLOCK_INTERFACE,
     },
   });
   harness.start({ writeOnSave: false });
@@ -304,7 +257,6 @@ Deno.test("the language server republishes policy diagnostics after import edits
       ]),
       [main]: clean,
       [`${ROOT}/other.eff`]: "type Int = int\nexport const other: Int = 1\n",
-      [`${ROOT}/platform/clock.effi`]: CLOCK_INTERFACE,
     },
   });
   harness.start({ writeOnSave: false });

@@ -13,7 +13,7 @@ import { withTemporary } from "./emit_slow_helpers.ts";
 
 const INVALID_SCENARIOS = new Set([
   "e2e/cli/arrow-mode-diagnostics",
-  "e2e/cli/duplicate-field-host",
+  "e2e/cli/duplicate-field-record",
   "e2e/cli/check-sorted-diagnostics",
   "e2e/cli/check-fix-writes-arrows",
   "e2e/cli/check-fix-writes-contracts",
@@ -22,7 +22,6 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/contract-origins-and-retry-notes",
   "e2e/cli/written-contracts-scope",
   "e2e/cli/config-error-exit-2",
-  "e2e/cli/build-tsc-rejects-host",
   "e2e/cli/inferred-input-diagnostics",
   "e2e/cli/inferred-contract-selection",
   "e2e/cli/pure-callback-rejects-effect",
@@ -71,7 +70,7 @@ Deno.test("deno fmt keeps the emitted fixture modules", async () => {
       )
       .map(([path]) => path)
       .sort();
-    assertEquals(emitted.size, 99);
+    assertEquals(emitted.size, 94);
     assertEquals(changed, []);
   });
 });

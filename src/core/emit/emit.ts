@@ -5,13 +5,7 @@ import { fieldHelperDeclarations } from "./fields.ts";
 import type { Declaration, ModuleIR, TypeDecl } from "../ir.ts";
 import { trueFlag } from "../util.ts";
 import { caught, isInvariantFailure, type Result, rethrow } from "../source.ts";
-import {
-  fileNameOf,
-  generatedHeader,
-  isInterfacePath,
-  sourceMapPathOf,
-} from "../paths.ts";
-import type { ProjectConfig } from "../project_config.ts";
+import { fileNameOf, generatedHeader, sourceMapPathOf } from "../paths.ts";
 import { bracketed, type Doc, hard, join, render, spanned } from "./doc.ts";
 import {
   constantTypeDoc,
@@ -20,7 +14,7 @@ import {
   orderConstants,
   orderTypeLevel,
 } from "./decls.ts";
-import type { EmittedModule, HostAssertionRecord } from "./emitted_module.ts";
+import type { EmittedModule } from "./emitted_module.ts";
 import {
   type HelperKey,
   type ImportGroup,
@@ -40,10 +34,6 @@ import {
   sortDeclaration,
   unmatchedDeclaration,
 } from "./helper_declarations.ts";
-export type EmitContext = {
-  /** The project configuration, for the paths of host modules. */
-  readonly config: ProjectConfig;
-};
 export type EmitError = {
   readonly tag: "internal";
   readonly module: string;
@@ -69,27 +59,24 @@ function blankSeparated(sections: readonly (readonly Doc[])[]): Doc {
   );
 }
 /**
- * A `nominal` type with an untagged, non-opaque body has its identity in the
+ * A `nominal` type with an untagged body has its identity in the
  * checker only. The emitter reads it as an alias of its base.
  */
 function erased<D extends Declaration | TypeDecl>(d: D): D {
   return d.kind === "type" && d.definition.kind === "nominal" &&
-      !trueFlag(d.definition.tagged) && !trueFlag(d.opaque)
+      !trueFlag(d.definition.tagged)
     ? { ...d, definition: { kind: "alias", type: d.definition.base } }
     : d;
 }
-function build(source: ModuleIR, context: EmitContext): EmittedModule {
+function build(source: ModuleIR): EmittedModule {
   const ir: ModuleIR = {
     ...source,
     imports: source.imports.map((i) => ({ ...i, types: i.types.map(erased) })),
     declarations: source.declarations.map(erased),
   };
-  const scope = ModuleState(ir, context.config);
+  const scope = ModuleState(ir);
   const emitter = DeclarationEmitter(scope);
-  // An opaque type has no value: the host module declares it.
-  const typeLevel = orderTypeLevel(ir).filter((d) =>
-    !(d.kind === "type" && trueFlag(d.opaque))
-  );
+  const typeLevel = orderTypeLevel(ir);
   const functions = ir.declarations.filter((d) => d.kind === "function");
   const constants = orderConstants(ir);
   function printed(
@@ -104,7 +91,6 @@ function build(source: ModuleIR, context: EmitContext): EmittedModule {
   // The service checks come first: their schemas register `$Int` and `$hostCheck`.
   // A call in a function or a constant has already named its check.
   const serviceChecks = emitter.serviceChecks();
-  const hostAssertions = emitter.hostAssertions();
   const helperDeclarations: readonly (readonly [
     HelperKey,
     () => Doc,
@@ -140,46 +126,30 @@ function build(source: ModuleIR, context: EmitContext): EmittedModule {
     ...functionDocs,
     ...constantDocs,
   ];
-  // A companion module without a declaration would not be a module without this line.
-  const moduleMarker: Doc[] =
-    isInterfacePath(scope.source) && declarationDocs.length === 0 &&
-      imports.length === 0
-      ? ["export {};"]
-      : [];
   const doc = blankSeparated([
     [header],
     imports,
     ...helpers,
-    hostAssertions,
     ...declarationDocs.map((d) => [d]),
-    moduleMarker,
   ]);
   const mapName = fileNameOf(sourceMapPathOf(scope.path));
   const rendered = render(
     [doc, hard, `//# sourceMappingURL=${mapName}`, hard],
     undefined,
   );
-  let assertions: HostAssertionRecord[] = rendered.marks.map((mark) => ({
-    ...mark.data,
-    start: mark.start,
-    end: mark.end,
-  }));
-  assertions = assertions.sort((a, b) => a.start - b.start);
   return {
     module: ir.module,
     path: scope.path,
     text: rendered.text,
     spans: rendered.spans,
-    hostAssertions: assertions,
   };
 }
 export function emitModule(
   ir: ModuleIR,
-  context: EmitContext,
 ): Result<EmittedModule, EmitError> {
   return emitFailureAsResult(
     ir.module,
-    () => ({ ok: true, value: build(ir, context) }),
+    () => ({ ok: true, value: build(ir) }),
   );
 }
 /** Returns an emitter invariant failure as an `EmitError` and rethrows other failures. */
@@ -212,7 +182,6 @@ const FLAT_WIDTH = 1000000;
  */
 export function declarationTypeText(
   ir: ModuleIR,
-  context: EmitContext,
   id: DeclarationLookupId,
 ): Result<DeclarationTypeText, EmitError | NoDeclarationType> {
   const declaration = ir.declarations.find((d) => d.id === id);
@@ -220,7 +189,7 @@ export function declarationTypeText(
     return { ok: false, error: { tag: "unavailable" } };
   }
   return emitFailureAsResult(ir.module, () => {
-    const scope = ModuleState(ir, context.config);
+    const scope = ModuleState(ir);
     if (declaration.kind === "function") {
       const doc = functionHeaderDoc(scope, declaration, "always");
       return { ok: true, value: render(doc, FLAT_WIDTH).text };

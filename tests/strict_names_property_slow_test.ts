@@ -100,9 +100,7 @@ function build(programs: readonly Program[]): {
     listing,
   );
   const lowered = assertValidProject(project.value);
-  const emitted = emitProject(lowered, {
-    config: project.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const texts = names.map((n) => {
     const result = emitted.get(n);
     assert(result?.ok, `${n}: ${JSON.stringify(result)}\n${listing}`);

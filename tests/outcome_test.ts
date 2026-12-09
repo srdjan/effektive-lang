@@ -21,7 +21,7 @@ export service Log {
 // ------------------------------------------------------------------ parsing
 
 function shape(text: string): { kinds: string[]; diagnostics: string[] } {
-  const result = parse("t.eff", text, "eff");
+  const result = parse("t.eff", text);
   const kinds: string[] = [];
   walk(result.tree, result.tree.root, (node) => {
     const kind = kindOf(result.tree, node);

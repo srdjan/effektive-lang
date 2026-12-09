@@ -82,21 +82,6 @@ export function hasModifier(
   return isWordToken(tree, children[headIndex(tree, children)], word);
 }
 
-/**
- * True for `opaque type`: the leading word token `opaque` is followed by the
- * word token `type`. After `opaque` without `type`, the parser writes a Missing
- * node and the declaration is not opaque.
- */
-export function isOpaqueTypeDecl(
-  tree: SyntaxTree,
-  decl: NodeId,
-): QueryMatch {
-  const children = childrenOf(tree, decl);
-  const head = headIndex(tree, children);
-  return isWordToken(tree, children[head], "opaque") &&
-    isWordToken(tree, children[head + 1], "type");
-}
-
 /** The text of a Name node, or undefined when the parser did not read an identifier. */
 export function nameTextOf(
   tree: SyntaxTree,

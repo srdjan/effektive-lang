@@ -7,17 +7,12 @@ import {
   lowerProject,
   memoryHost,
 } from "../src/core/frontend.ts";
-import {
-  type EmitContext,
-  emitModule,
-  emitProject,
-} from "../src/core/typescript.ts";
-import type { ModuleIR, Type } from "../src/core/ir.ts";
+import { emitModule, emitProject } from "../src/core/typescript.ts";
+import type { ModuleIR } from "../src/core/ir.ts";
 import { relativeSpecifier } from "../src/core/paths.ts";
 import {
   allExprs,
   assertValidProject,
-  COMPANION_FILES,
   emitExamples,
   emitFiles,
   emittedText,
@@ -433,7 +428,6 @@ Deno.test("each example emits exactly its golden file", () => {
   const emitted = emitExamples();
   assertEquals([...emitted.keys()].sort(), [
     "collections",
-    "host/providers",
     "log",
     "main",
     "pay",
@@ -446,56 +440,14 @@ Deno.test("each example emits exactly its golden file", () => {
     );
     assertEquals(module.text, golden, `golden file ${module.path} differs`);
   }
-  // The companion module of `host/providers.effi` is `host/providers.effi.ts`.
   assertEquals([...emitted.values()].map((module) => module.path).sort(), [
     "collections.ts",
-    "host/providers.effi.ts",
     "log.ts",
     "main.ts",
     "pay.ts",
     "users-service.ts",
     "users.ts",
   ]);
-});
-
-Deno.test("an interface emits a companion module with every declaration exported", () => {
-  const emitted = emitFiles(COMPANION_FILES, ["main.eff"]).get("host");
-  assert(emitted !== undefined, "no companion module for host.effi");
-  assertEquals(emitted.path, "host.effi.ts");
-  const text = emitted.text;
-  assert(
-    text.startsWith(
-      "// Generated from host.effi by the Effektive compiler. Do not edit.\n",
-    ),
-    text,
-  );
-  // The opaque type is a type import from the host module, and has no code here.
-  assertStringIncludes(text, 'import { type Conn } from "./host.ts";');
-  assertStringIncludes(text, 'import { Id, Item } from "./domain.ts";');
-  assert(!/^(?:export )?(?:const|type|class) Conn\b/m.test(text), text);
-  // An alias of the opaque type is a type alias, because the import has no value.
-  assertStringIncludes(text, "export type Link = Conn;");
-  // The provider has no code.
-  assert(!text.includes("StoreLive"), text);
-  // Every declaration is exported, also `Label`, `Boom`, and `Token`. The
-  // record `Token` has no tag, because no union of the interface lists it.
-  for (
-    const form of [
-      "export const Handle =",
-      "export type Handle =",
-      "export const Label =",
-      "export class Boom ",
-      "export const Token =",
-      "export type Token =",
-      "export class Store ",
-    ]
-  ) {
-    assertStringIncludes(text, form);
-  }
-  assert(!/^(?:const|type|class) (?!\$)/m.test(text), text);
-  // The tag of an error keeps the module name of the interface.
-  assertStringIncludes(text, '"host#Boom"');
-  assert(!text.includes("TaggedStruct"), text);
 });
 
 Deno.test("traverse emits exactly its golden file", () => {
@@ -818,16 +770,11 @@ Deno.test("every const in a body carries a type annotation", () => {
   assert(seen >= 10, `only ${seen} body consts were checked`);
 });
 
-Deno.test("a module constant and a host assertion carry a type annotation", () => {
+Deno.test("a module constant carries a type annotation", () => {
   const text = oneModule(
     "export const answer: Int = 21\ntype Int = int\n",
   );
   assertStringIncludes(text, "export const answer: Int = 21;");
-  const main = emitExamples().get("main")?.text ?? "";
-  assertStringIncludes(
-    main,
-    "const UsersLive$host: Layer.Layer<Users> = UsersLive;",
-  );
 });
 
 // ------------------------------------------------------------------ imports
@@ -840,75 +787,17 @@ Deno.test("specifiers are relative to the generated file", () => {
   assertEquals(relativeSpecifier("a.ts", "impl/live.ts"), "./impl/live.ts");
 });
 
-Deno.test("imports and host modules are rewritten relative to a nested module", () => {
-  const emitted = emitFiles({
-    "effektive.json": JSON.stringify({
-      host: { p: { interface: "./host/p.effi", module: "./impl/live.ts" } },
-    }),
-    "host/p.effi":
-      'import { S } from "../s.eff"\nexport provider L provides S\n',
-    "s.eff": "export service S { f(): Int }\nexport type Int = int\n",
-    "sub/m.eff": [
-      'import { S, Int } from "../s.eff"',
-      'import { L } from "host:p"',
-      "export const live: Layer<S> = L",
-      "export const g = (): Int with S.f ~> S.f()",
-      "",
-    ].join("\n"),
-  }, ["s.eff", "sub/m.eff"]);
-  const text = emitted.get("sub/m")?.text ?? "";
-  assertEquals(emitted.get("sub/m")?.path, "sub/m.ts");
-  assertStringIncludes(text, 'from "../s.ts";');
-  assertStringIncludes(text, 'import { L } from "../impl/live.ts";');
-  assertStringIncludes(text, "const L$host: Layer.Layer<S> = L;");
-});
-
 // ------------------------------------------------------------------ host checks
 
-function hostChecksMain(): { text: string; start: number; end: number } {
+function hostChecksMain(): { text: string } {
   const emitted = emitFiles(projectFiles("emit/host-checks"), ["main.eff"])
     .get("main");
   assert(emitted !== undefined, "module main was not emitted");
-  assertEquals(emitted.hostAssertions.map((a) => a.name), [
-    "RowsLive$host",
-    "AuthLive$host",
-  ]);
-  const { start, end } = emitted.hostAssertions[0];
-  return { text: emitted.text, start, end };
+  return { text: emitted.text };
 }
 
-Deno.test("source code imports a host interface data type, error, and service from the companion module", () => {
-  const emitted = emitFiles(projectFiles("emit/host-companion"), ["main.eff"]);
-  const text = emitted.get("main")?.text ?? "";
-  assertStringIncludes(
-    text,
-    'import { Boom, Clock, Count, Text, Tok } from "./h.effi.ts";',
-  );
-  assertStringIncludes(text, 'import { ClockLive } from "./adapter.ts";');
-  // The record `Tok` has no tag, so the literal is a plain object.
-  assertStringIncludes(text, "({ id })");
-  assertStringIncludes(text, 'new Boom({ message: "x" })');
-  assertEquals(text.includes('"./h.ts"'), false);
-});
-
-Deno.test("an opaque type that a module names without importing it comes from the host module", () => {
-  const text = emitFiles({
-    "effektive.json":
-      '{ "host": { "db": { "interface": "./host.effi", "module": "./adapter.ts" } } }',
-    "host.effi":
-      "export opaque type Conn\nexport service Db { open(): Conn }\nexport provider DbLive provides Db\n",
-    "lib.eff":
-      'import { Conn, Db } from "host:db"\nexport const openIt = (): Conn with Db.open ~> Db.open()\n',
-    "main.eff":
-      'import { openIt } from "./lib.eff"\nconst twice = () ~> {\n  const c = openIt()\n  c\n}\n',
-  }, ["main.eff"]).get("main")?.text ?? "";
-  assertStringIncludes(text, "const c: Conn = yield* openIt();");
-  assertStringIncludes(text, 'import { type Conn } from "./adapter.ts";');
-  assertEquals(text.includes("host.effi.ts"), false);
-});
-
 Deno.test("a service call with a data result checks it, with one check constant for each method", () => {
-  const { text, start, end } = hostChecksMain();
+  const { text } = hostChecksMain();
   // The helper and the check constants come once, before the functions.
   assertEquals(text.split("const $hostCheck = ").length - 1, 1);
   for (
@@ -930,13 +819,7 @@ Deno.test("a service call with a data result checks it, with one check constant 
     indexOfOrFail(text, "const Auth$token = ") <
       indexOfOrFail(text, "export const get = "),
   );
-  // The provider import is a plain alias. Each call maps its result through the check.
-  assertEquals(
-    text.slice(start, end),
-    "const RowsLive$host: Layer.Layer<Pings | Rows, Boom, Clock> = RowsLive;",
-  );
-  assertEquals(text.includes("Layer.mergeAll("), false);
-  assertEquals(text.includes("Layer.effect("), false);
+  // Each call maps its result through the check.
   assertStringIncludes(
     text,
     "Effect.map(Rows.use(($s) => $s.get(key, 1)), Rows$get)",
@@ -955,29 +838,6 @@ Deno.test("a service call with a data result checks it, with one check constant 
   // The helper names the method and the issue, and throws a TypeError.
   assertStringIncludes(text, "throw new TypeError(");
   assertStringIncludes(text, "host value of ${label} does not match its type");
-});
-
-Deno.test("a service call whose data type comes from its host interface is checked against the companion module", () => {
-  const { text } = hostChecksMain();
-  assertStringIncludes(
-    text,
-    "const AuthLive$host: Layer.Layer<Auth> = AuthLive;",
-  );
-  assertStringIncludes(
-    text,
-    "Effect.map(Auth.use(($s) => $s.token()), Auth$token)",
-  );
-  assertStringIncludes(text, 'import { Auth, Token } from "./host.effi.ts";');
-  assertStringIncludes(text, 'import { AuthLive, RowsLive } from "./host.ts";');
-});
-
-Deno.test("a provider without data results keeps the plain assertion and emits no helper", () => {
-  const main = emitExamples().get("main")?.text ?? "";
-  assertStringIncludes(
-    main,
-    "const UsersLive$host: Layer.Layer<Users> = UsersLive;",
-  );
-  assertEquals(main.includes("$hostCheck"), false);
 });
 
 Deno.test("the names of the host check helper and constants are fresh names", () => {
@@ -1902,50 +1762,10 @@ Deno.test("emitProject reports a module that did not lower", () => {
     ["m.eff"],
   );
   assert(checked.ok);
-  const emitted = emitProject(lowerProject(checked.value), {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowerProject(checked.value));
   const result = emitted.get("m");
   assert(result !== undefined && !result.ok);
   assertEquals(result.error.tag, "lowering");
-});
-
-Deno.test("emitModule returns an error value for a host module that the project file lacks", () => {
-  const files = {
-    "effektive.json": JSON.stringify({
-      host: { p: { interface: "./host/p.effi", module: "./live.ts" } },
-    }),
-    "host/p.effi":
-      'import { S } from "../s.eff"\nexport provider L provides S\n',
-    "s.eff": "export service S { f(): Int }\ntype Int = int\n",
-    "m.eff":
-      'import { S } from "./s.eff"\nimport { L } from "host:p"\nexport const live: Layer<S> = L\n',
-  };
-  const checked = checkProject(memoryHost(files), "", ["s.eff", "m.eff"]);
-  assert(checked.ok);
-  const lowered = lowerProject(checked.value).get("m");
-  assert(lowered !== undefined && lowered.ok);
-  const result = emitModule(lowered.value, {
-    config: { host: new Map() },
-  });
-  assert(!result.ok);
-  assertEquals(result.error.tag, "internal");
-});
-
-Deno.test("the emitted module lists the range of each host assertion", () => {
-  const main = emitExamples().get("main");
-  assert(main !== undefined);
-  assertEquals(main.hostAssertions.length, 1);
-  const found = main.hostAssertions[0];
-  assertEquals(
-    main.text.slice(found.start, found.end),
-    "const UsersLive$host: Layer.Layer<Users> = UsersLive;",
-  );
-  assertEquals(
-    [found.name, found.local, found.exported, found.key],
-    ["UsersLive$host", "UsersLive", "UsersLive", "providers"],
-  );
-  assertEquals(emitExamples().get("users")?.hostAssertions, []);
 });
 
 Deno.test("a record type that breaks over lines ends its last field with a semicolon", () => {
@@ -2845,13 +2665,8 @@ export const f = (s: Shape): Int =>
   );
 });
 
-const NO_EMIT_CONFIG: EmitContext = { config: { host: new Map() } };
-
-function emittedModuleText(
-  ir: ModuleIR,
-  context: EmitContext = NO_EMIT_CONFIG,
-): string {
-  const result = emitModule(ir, context);
+function emittedModuleText(ir: ModuleIR): string {
+  const result = emitModule(ir);
   assert(result.ok, JSON.stringify(result));
   return result.value.text;
 }
@@ -2885,7 +2700,7 @@ export const a = (): Effect<Int> => defer(1)
   const [defer] = allExprs(ir, "defer");
   Object.assign(defer.job, { type: { kind: "primitive", name: "int" } });
 
-  assertEquals(emitModule(ir, NO_EMIT_CONFIG), {
+  assertEquals(emitModule(ir), {
     ok: false,
     error: {
       tag: "internal",
@@ -2937,7 +2752,7 @@ export const f = (xs: Int[]): Int[] with Probe.keep ~> filter(xs, (n) ~> Probe.k
     name: "int",
   }]);
 
-  assertEquals(emitModule(ir, NO_EMIT_CONFIG), {
+  assertEquals(emitModule(ir), {
     ok: false,
     error: {
       tag: "internal",
@@ -3202,7 +3017,7 @@ export const run = (): Int ~>
   assert(run?.kind === "function" && run.body.kind === "with-resource");
   Object.assign(run.body, { use: run.body.use.body });
 
-  assertEquals(emitModule(ir, NO_EMIT_CONFIG), {
+  assertEquals(emitModule(ir), {
     ok: false,
     error: {
       tag: "internal",
@@ -3210,58 +3025,6 @@ export const run = (): Int ~>
       message: "with-resource requires three closures",
     },
   });
-});
-
-Deno.test("a forged host schema field emits no field adapter", () => {
-  const files = {
-    "effektive.json": JSON.stringify({
-      host: { p: { interface: "./host.effi", module: "./adapter.ts" } },
-    }),
-    "host.effi": [
-      "export type Row = { count: int }",
-      "export type Empty = { reason: string }",
-      "export type Outcome = Row | Empty",
-      "export service Rows { get(): Row }",
-      "export provider RowsLive provides Rows",
-      "",
-    ].join("\n"),
-    "main.eff": [
-      'import { Row, Rows, RowsLive } from "host:p"',
-      "export const live: Layer<Rows> = RowsLive",
-      "export const load = (): Row with Rows.get ~> Rows.get()",
-      "",
-    ].join("\n"),
-  };
-  const checked = checkProject(memoryHost(files), "", ["main.eff"]);
-  assert(checked.ok, JSON.stringify(checked));
-  assertEquals(checked.value.diagnostics, []);
-  const lowered = lowerProject(checked.value).get("main");
-  assert(lowered?.ok, JSON.stringify(lowered));
-  const row = lowered.value.imports.flatMap((imported) => imported.types).find(
-    (declaration) => declaration.name === "Row",
-  );
-  assert(
-    row?.kind === "type" && row.definition.kind === "nominal" &&
-      row.definition.base.kind === "record",
-  );
-  const integer: Type = { kind: "primitive", name: "int" };
-  const schema: Type = {
-    kind: "schema",
-    decoded: integer,
-    encoded: integer,
-    decodeRequirements: [],
-    encodeRequirements: [],
-  };
-  Object.assign(row.definition.base.fields[0], { type: schema });
-
-  const text = emittedModuleText(lowered.value, {
-    config: checked.value.analysis.project.config,
-  });
-  assertStringIncludes(
-    text,
-    'const Rows$get = $hostCheck(Row, "Rows.get");',
-  );
-  assertEquals(text.includes("function $fields"), false);
 });
 
 function emitValidated(source: string): string {
@@ -3272,9 +3035,7 @@ function emitValidated(source: string): string {
   );
   assert(checked.ok, JSON.stringify(checked));
   const lowered = assertValidProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const module = emitted.get("m");
   assert(module !== undefined && module.ok, JSON.stringify(module));
   return module.value.text;
@@ -3288,9 +3049,7 @@ function emitValidatedProject(
   const checked = checkProject(memoryHost(files), "", [entry]);
   assert(checked.ok, JSON.stringify(checked));
   const lowered = assertValidProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const module = emitted.get(moduleName);
   assert(module !== undefined && module.ok, JSON.stringify(module));
   return module.value.text;
@@ -3642,10 +3401,8 @@ export const alreadyEffect = (run: () ~> Int with Clock.tick): Handler => ({ run
 Deno.test("PRU4.2: service calls returning tagged data paired with Instant or Duration emit $hostCheck", () => {
   const output = emitValidatedProject(
     {
-      "effektive.json": JSON.stringify({
-        host: { feed: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": `export type Text = string
+      "effektive.json": "{}",
+      "main.eff": `type Text = string
 export type Ev = { label: Text }
 export type Other = { label: Text }
 export type EventUnion = Ev | Other
@@ -3653,10 +3410,6 @@ export service Feed {
   atInstant(): { ev: Ev, at: Instant }
   withDuration(): { ev: Ev, d: Duration }
 }
-export provider FeedLive provides Feed
-`,
-      "main.eff": `import { Ev, Feed, FeedLive } from "host:feed"
-export const live: Layer<Feed> = FeedLive
 export const getAt = (): { ev: Ev, at: Instant } with Feed.atInstant ~>
   Feed.atInstant()
 export const getDur = (): { ev: Ev, d: Duration } with Feed.withDuration ~>
@@ -3677,23 +3430,17 @@ export const getDur = (): { ev: Ev, d: Duration } with Feed.withDuration ~>
   );
 });
 
-Deno.test("PRU4.3: coalesce optimization skips void | null, unknown | null, and opaque nullable unions", () => {
+Deno.test("PRU4.3: coalesce optimization skips void | null and unknown | null unions", () => {
   const output = emitValidatedProject(
     {
-      "effektive.json": JSON.stringify({
-        host: { h: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": `export opaque type Handle
-`,
-      "main.eff": `import { Handle } from "host:h"
-type Int = int
+      "effektive.json": "{}",
+      "main.eff": `type Int = int
 type Nil = null
 type Unit = void
 type AnyVal = unknown
 type VoidOrNull = void | Nil
 type UnknownOrNull = unknown | Nil
 type UnitOrNull = Unit | Nil
-type HandleOrNull = Handle | Nil
 type IntOrNull = Int | Nil
 type IntOrVoid = Int | void
 type IntOrUnknown = Int | unknown
@@ -3707,8 +3454,6 @@ export const matchUnitNominal = (x: UnitOrNull): IntOrUnit =>
   match x { null => 1, v => v }
 export const matchAnyNominal = (x: AnyVal | Nil): Int | AnyVal =>
   match x { null => 1, v => v }
-export const matchOpaque = (x: HandleOrNull, fallback: Handle): Handle =>
-  match x { null => fallback, v => v }
 export const matchInt = (x: IntOrNull): Int =>
   match x { null => 1, v => v }
 `,
@@ -3721,7 +3466,7 @@ export const matchInt = (x: IntOrNull): Int =>
     output,
     "export const matchInt = (x: IntOrNull): Int => x ?? 1;",
   );
-  assertEquals(output.split("$t0 === null").length - 1, 5, output);
+  assertEquals(output.split("$t0 === null").length - 1, 4, output);
 });
 
 Deno.test("PRU4.4: fieldAdapter deduplicates emitted $fields helpers across decode, encode, and make", () => {
@@ -3786,9 +3531,7 @@ export const keyed = (rows: Rows): Rows => sort(rows, (r) => r.k)
   assert(checked.ok, JSON.stringify(checked));
   assertEquals(checked.value.diagnostics, []);
   const lowered = lowerProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const out = emitted.get("sort");
   assert(out !== undefined && out.ok, JSON.stringify(out));
   const expectedHelper =

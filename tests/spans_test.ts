@@ -5,7 +5,6 @@ import { assert, assertEquals } from "@std/assert";
 import type { EmittedModule } from "../src/core/typescript.ts";
 import {
   buildSpanTable,
-  hostImportSpans,
   mapOffset,
   offsetOfGenerated,
   recordAtOffset,
@@ -37,7 +36,6 @@ function exampleModule(name: string): EmittedModule {
 function tableOf(name: string): SpanTable {
   return buildSpanTable(
     exampleModule(name),
-    hostImportSpans(examples.project).get(name),
   );
 }
 
@@ -82,11 +80,6 @@ Deno.test("a position outside every record is not mapped", () => {
   assertEquals(mapOffset(table, 0), undefined);
   assertEquals(mapOffset(table, offsetOf(main.text, "import {")), undefined);
   assertEquals(mapOffset(table, offsetOf(main.text, "\n\n") + 1), undefined);
-  // The host assertion has no record: the host-boundary mapping handles it.
-  assertEquals(
-    mapOffset(table, offsetOf(main.text, "const UsersLive$host")),
-    undefined,
-  );
   // Past the end of the text.
   assertEquals(mapOffset(table, main.text.length + 5), undefined);
 });
@@ -129,7 +122,7 @@ function bruteForce(module: EmittedModule, offset: number) {
 Deno.test("the innermost record wins at every offset of every example and form", () => {
   const modules = [...examples.emitted.values(), ...forms.emitted.values()];
   for (const module of modules) {
-    const table = buildSpanTable(module, undefined);
+    const table = buildSpanTable(module);
     for (let offset = 0; offset <= module.text.length; offset++) {
       const expected = bruteForce(module, offset);
       const actual = recordAtOffset(table, offset);
@@ -150,7 +143,7 @@ Deno.test("records nest: two records are disjoint or one contains the other", ()
   for (
     const module of [...examples.emitted.values(), ...forms.emitted.values()]
   ) {
-    const records = buildSpanTable(module, undefined).records;
+    const records = buildSpanTable(module).records;
     for (let i = 0; i < records.length; i++) {
       for (let j = i + 1; j < records.length; j++) {
         const a = records[i];
@@ -162,34 +155,6 @@ Deno.test("records nest: two records are disjoint or one contains the other", ()
       }
     }
   }
-});
-
-Deno.test("hostImportSpans names the imported provider in the .eff import", () => {
-  const imports = hostImportSpans(examples.project);
-  assertEquals([...imports.keys()], ["main"]);
-  const span = imports.get("main")?.get("UsersLive");
-  assert(span !== undefined);
-  assertEquals(span.source, "main.eff");
-  assertEquals(spanText(sources["main.eff"], span), "UsersLive");
-});
-
-Deno.test("a host assertion records its generated range and its import span", () => {
-  const main = exampleModule("main");
-  const table = tableOf("main");
-  assertEquals(table.hostAssertions.length, 1);
-  const assertion = table.hostAssertions[0];
-  assertEquals(
-    main.text.slice(assertion.start, assertion.end),
-    "const UsersLive$host: Layer.Layer<Users> = UsersLive;",
-  );
-  assertEquals(assertion.name, "UsersLive$host");
-  assertEquals(assertion.local, "UsersLive");
-  assertEquals(assertion.key, "providers");
-  assertEquals(
-    assertion.importSpan,
-    hostImportSpans(examples.project).get("main")?.get("UsersLive"),
-  );
-  assertEquals(tableOf("users").hostAssertions, []);
 });
 
 Deno.test("generated nested span tables support deep parent lookup", () => {
@@ -206,7 +171,6 @@ Deno.test("generated nested span tables support deep parent lookup", () => {
         span: { source: "deep.eff", start: 0, end: 1 },
       })),
     ],
-    hostAssertions: [],
-  }, undefined);
+  });
   assertEquals(recordAtOffset(table, 1), { start: 0, end: 2, span: outer });
 });

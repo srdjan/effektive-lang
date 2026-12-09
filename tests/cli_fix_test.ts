@@ -119,7 +119,7 @@ Deno.test("check --fix writes no file when nothing needs a fix", async () => {
   const code = await main(["check", ROOT, "--fix"], m.io);
   assertEquals(code, 0, m.err.join(""));
   assertEquals(m.files, before);
-  assertEquals(m.err.join(""), "7 modules, 0 diagnostics\n");
+  assertEquals(m.err.join(""), "6 modules, 0 diagnostics\n");
 });
 
 Deno.test("check --fix keeps an unrelated error and still fixes a function", async () => {
@@ -208,7 +208,7 @@ Deno.test("check --fix writes the omitted with clauses of the users module expor
   assertEquals(r.stdout, "");
   assertEquals(
     r.stderr,
-    "7 modules, 0 diagnostics, fixed 4 functions in 1 file\n",
+    "6 modules, 0 diagnostics, fixed 4 functions in 1 file\n",
   );
   const fixed = r.m.files.get(`${ROOT}/users.eff`) ?? "";
   assert(fixed.includes("(id: UserId): User with Users.find ~>"));

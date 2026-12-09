@@ -25,7 +25,6 @@ Deno.test("emitProject emits a lowered module", () => {
 
   const emitted = emitProject(
     new Map([["main", lowered]]),
-    { config: result.value.analysis.project.config },
   );
   const out = emitted.get("main");
   assert(out?.ok, "the emitted module should succeed");
@@ -42,7 +41,6 @@ Deno.test("emitProject turns a lowering failure into a lowering error", () => {
   };
   const emitted = emitProject(
     new Map([["nope", failure]]),
-    { config: result.value.analysis.project.config },
   );
   const out = emitted.get("nope");
   assert(

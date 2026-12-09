@@ -17,33 +17,12 @@ interface SiteRow {
   readonly invalid: string;
   readonly code: string;
   readonly fragment: string;
-  /** Adds the host module `host:files`, which declares an opaque Handle. */
-  readonly host?: true;
 }
-
-const HOST_FILES: Record<string, string> = {
-  "effektive.json": JSON.stringify({
-    host: { files: { interface: "./host.effi", module: "./host.ts" } },
-  }),
-  "host.effi": `
-export opaque type Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
-  plain(handle: Handle): Text
-  close(borrow handle: Handle): void
-}
-`,
-};
 
 function diagnosticsOf(
   text: string,
-  host: boolean,
 ): { readonly code: string; readonly message: string }[] {
-  const files = host
-    ? { ...HOST_FILES, "main.eff": text }
-    : { "effektive.json": "{}", "main.eff": text };
+  const files = { "effektive.json": "{}", "main.eff": text };
   const result = checkProject(memoryHost(files), "", ["main.eff"]);
   if (!result.ok) throw new Error(JSON.stringify(result));
   return result.value.diagnostics.map((d) => ({
@@ -160,40 +139,17 @@ const ROWS: readonly SiteRow[] = [
     code: "type-mismatch/010",
     fragment: "`forkScoped` needs an Effect value",
   },
-  // ---- resources and borrowed handles
+  // ---- resources
   {
     builtin: "using",
     change: "acquire an int instead of a record of operations",
-    host: true,
     valid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (): Text with Files.open | Files.read | Files.close ~>\n  using (handle = Files.open()) { Files.read(handle) } finally { Files.close(handle) }\n',
+      "type Text = string\nservice Files { open(): { read: () ~> Text, close: () ~> void } }\nconst a = (): Text with Files.open ~>\n  using (handle = Files.open()) { handle.read() } finally { handle.close() }\n",
     invalid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (): Text with Files.close ~>\n  using (handle = 1) { "x" } finally {  }\n',
+      'type Text = string\nconst a = (): Text ~>\n  using (handle = 1) { "x" } finally {  }\n',
     code: "type-mismatch/010",
     fragment:
       "acquisition must return a nonempty record of required operations",
-  },
-  {
-    builtin: "borrow parameter",
-    change: "borrow an int instead of an opaque handle",
-    host: true,
-    valid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)\n',
-    invalid:
-      'import { Handle, Text, Files } from "host:files"\ntype Int = int\nconst a = (borrow n: Int): Text => "x"\n',
-    code: "type-mismatch/010",
-    fragment: "a borrow parameter needs an opaque type",
-  },
-  {
-    builtin: "borrow parameter",
-    change: "return the borrowed handle",
-    host: true,
-    valid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Text with Files.read ~> Files.read(handle)\n',
-    invalid:
-      'import { Handle, Text, Files } from "host:files"\nconst a = (borrow handle: Handle): Handle => handle\n',
-    code: "type-mismatch/010",
-    fragment: "a borrow function must return data only",
   },
   // ---- layers
   {
@@ -434,9 +390,8 @@ const ROWS: readonly SiteRow[] = [
 
 for (const row of ROWS) {
   Deno.test(`${row.builtin}: ${row.change}`, () => {
-    const host = row.host === true;
-    assertEquals(diagnosticsOf(row.valid, host), []);
-    const found = diagnosticsOf(row.invalid, host);
+    assertEquals(diagnosticsOf(row.valid), []);
+    const found = diagnosticsOf(row.invalid);
     assert(
       found.some((d) =>
         d.code === row.code && d.message.includes(row.fragment)
@@ -451,12 +406,10 @@ for (const row of ROWS) {
 Deno.test("None is a value, not a function: a call of None reports type-mismatch/008", () => {
   const valid = diagnosticsOf(
     "type Int = int\nconst a = (o: Option<Int>): Int => match o { Some(x) => x, None => 0 }\nconst none: Option<Int> = None\n",
-    false,
   );
   assertEquals(valid, []);
   const called = diagnosticsOf(
     "type Int = int\nconst none: Option<Int> = None(1)\n",
-    false,
   );
   assertEquals(
     called.filter((d) => d.code === "type-mismatch/008"),
@@ -473,7 +426,6 @@ Deno.test("SchemaError, SchemaIssue and TimeoutError are type names only, so no 
   for (const name of ["SchemaError", "SchemaIssue", "TimeoutError"]) {
     const found = diagnosticsOf(
       `type Int = int\nconst probe = () => ${name}({})\n`,
-      false,
     );
     assertEquals(found, [{
       code: "unknown-name/001",
@@ -485,7 +437,6 @@ Deno.test("SchemaError, SchemaIssue and TimeoutError are type names only, so no 
 Deno.test("a record spread after a field reports the parser and the checker codes in order", () => {
   const found = diagnosticsOf(
     `${INT}const a = (b: { x: Int }) => ({ x: 1, ...b })\n`,
-    false,
   );
   assertEquals(found.map((d) => d.code), ["syntax/014", "type-mismatch/005"]);
 });

@@ -46,7 +46,6 @@ const EDIT_KINDS = [
   "alias",
   "flip",
   "config",
-  "host",
   "span",
   "syntax",
   "type",
@@ -189,20 +188,12 @@ function applySpanEdit(text: string, revision: number): string {
   return `// revision ${revision}\n${text}`;
 }
 
+const IMPORT_POLICY =
+  '{\n  "imports": [{ "from": "**", "allow": ["**"] }]\n}\n';
+
 /** Adds or removes a permissive import policy. */
 function applyConfigImportsEdit(text: string): string {
-  const policy =
-    '  "imports": [{ "from": "**", "allow": ["**", "host:*"] }],\n';
-  return text.includes(policy)
-    ? text.replace(policy, "")
-    : text.replace("{\n", `{\n${policy}`);
-}
-
-/** Adds or removes an unused service from the provider contract. */
-function applyHostSignatureEdit(text: string): string {
-  return text.includes("provides Store | Gate")
-    ? text.replace("provides Store | Gate", "provides Store")
-    : text.replace("provides Store\n", "provides Store | Gate\n");
+  return text === IMPORT_POLICY ? "{}\n" : IMPORT_POLICY;
 }
 
 /**
@@ -275,12 +266,6 @@ class EditSequence {
         return this.edit(kind, main, applyModeFlipEdit);
       case "config":
         return this.edit(kind, "effektive.json", applyConfigImportsEdit);
-      case "host":
-        return this.edit(
-          kind,
-          "host/providers.effi",
-          applyHostSignatureEdit,
-        );
       case "span":
         return this.edit(
           kind,
@@ -465,8 +450,8 @@ function runSequence(seed: number): Tally {
 
 /** Every sequence has the same shape, whatever its seed. */
 const SHAPE = {
-  steps: 23,
-  retained: 23,
+  steps: 21,
+  retained: 21,
   byKind: {
     start: 1,
     body: 2,
@@ -474,7 +459,6 @@ const SHAPE = {
     alias: 2,
     flip: 2,
     config: 2,
-    host: 2,
     span: 2,
     syntax: 2,
     type: 2,
@@ -486,74 +470,74 @@ const SHAPE = {
 const CASES = [
   {
     "seed": 1,
-    "clean": 3,
-    "withDiagnostics": 20,
-    "lowered": 50,
-    "failed": 39,
-    "emitted": 50,
+    "clean": 8,
+    "withDiagnostics": 13,
+    "lowered": 39,
+    "failed": 21,
+    "emitted": 39,
     "categories": ["module", "syntax", "type-mismatch"],
   },
   {
     "seed": 2,
-    "clean": 10,
-    "withDiagnostics": 13,
-    "lowered": 66,
-    "failed": 23,
-    "emitted": 66,
+    "clean": 3,
+    "withDiagnostics": 18,
+    "lowered": 25,
+    "failed": 33,
+    "emitted": 25,
     "categories": ["module", "syntax", "type-mismatch"],
   },
   {
     "seed": 3,
     "clean": 2,
-    "withDiagnostics": 21,
-    "lowered": 48,
-    "failed": 41,
-    "emitted": 48,
+    "withDiagnostics": 19,
+    "lowered": 26,
+    "failed": 34,
+    "emitted": 26,
     "categories": ["module", "syntax", "type-mismatch"],
   },
   {
     "seed": 4,
-    "clean": 10,
-    "withDiagnostics": 13,
-    "lowered": 67,
-    "failed": 17,
-    "emitted": 67,
-    "categories": ["syntax", "type-mismatch"],
+    "clean": 6,
+    "withDiagnostics": 15,
+    "lowered": 28,
+    "failed": 31,
+    "emitted": 28,
+    "categories": ["module", "syntax", "type-mismatch"],
   },
   {
     "seed": 5,
-    "clean": 2,
-    "withDiagnostics": 21,
-    "lowered": 53,
-    "failed": 37,
-    "emitted": 53,
+    "clean": 14,
+    "withDiagnostics": 7,
+    "lowered": 48,
+    "failed": 10,
+    "emitted": 48,
     "categories": ["module", "syntax", "type-mismatch"],
   },
   {
     "seed": 6,
-    "clean": 5,
-    "withDiagnostics": 18,
-    "lowered": 49,
-    "failed": 40,
-    "emitted": 49,
+    "clean": 13,
+    "withDiagnostics": 8,
+    "lowered": 50,
+    "failed": 10,
+    "emitted": 50,
     "categories": ["module", "syntax", "type-mismatch"],
   },
   {
     "seed": 7,
-    "clean": 6,
-    "withDiagnostics": 17,
-    "lowered": 62,
-    "failed": 26,
-    "emitted": 62,
-    "categories": ["syntax", "type-mismatch"],
+    "clean": 10,
+    "withDiagnostics": 11,
+    "lowered": 46,
+    "failed": 15,
+    "emitted": 46,
+    "categories": ["module", "syntax", "type-mismatch"],
   },
   {
     "seed": 8,
-    "clean": 3,
-    "withDiagnostics": 20,
-    "lowered": 55,
-    "failed": 32,
-    "emitted": 55,
+    "clean": 8,
+    "withDiagnostics": 13,
+    "lowered": 45,
+    "failed": 16,
+    "emitted": 45,
     "categories": ["module", "syntax", "type-mismatch"],
   },
 ];

@@ -1,7 +1,15 @@
 // @light-fp adapter
 import { Effect, Layer, Option, Stream } from "effect";
-import { Boom, Clock, Gap, Pings, Row, Rows } from "./contracts.ts";
-import { Auth, Token } from "./host.effi.ts";
+import {
+  Auth,
+  Boom,
+  Clock,
+  Gap,
+  Pings,
+  Row,
+  Rows,
+  Token,
+} from "./contracts.ts";
 
 export const AuthLive = Layer.succeed(Auth)({
   token: () => Effect.succeed(Token.make({ id: "t" })),

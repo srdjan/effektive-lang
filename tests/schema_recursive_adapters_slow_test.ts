@@ -48,7 +48,7 @@ const bad: Schema<Node,OtherWire,Read.parse,Write.print,NodeInput> = node`,
   assert(project.ok, JSON.stringify(project));
   const lowered = assertValidProject(project.value);
   await runStrictTarget(
-    emitProject(lowered, { config: project.value.analysis.project.config }),
+    emitProject(lowered),
     `import { Cause, Deferred, Effect, Exit, Fiber, Layer, Option, Schema, SchemaIssue } from "effect";
 import { tree, encoded, node, nullTree, bridge, requiredBridge, Read, Write, Defaults, makeTree, readTree, writeTree } from "./main.ts";
 import { forest, linkedNode } from "./imported.ts";

@@ -7,9 +7,9 @@
 // The laws test the rows `Identity operators`, `Identity arithmetic`,
 // `Duration arithmetic`, `Instant arithmetic`, `Branch joins`, and `Retry
 // schedules` of `docs/language-rules.md`, and the function rule of
-// `TypeTable.isAssignable` (`src/core/types.ts`): a borrow flag of the target
-// needs the same flag on the source. The laws are tested on the listed seeds.
-// They are not proved.
+// `TypeTable.isAssignable` (`src/core/types.ts`): the parameters and the result
+// of a function type decide its assignment. The laws are tested on the listed
+// seeds. They are not proved.
 
 import { assertEquals } from "@std/assert";
 import {
@@ -434,38 +434,23 @@ Deno.test("swapped if branches give the same joined type and the same diagnostic
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
-    joined: 87,
-    rejected: 105,
+    joined: 84,
+    rejected: 108,
     trivia: 107,
-    validated: 174,
+    validated: 168,
   });
 });
 
 // ----------------------------------------------------------- function types
 
-const HOST_FILES = {
-  "effektive.json": JSON.stringify({
-    host: { h: { interface: "./h.effi", module: "./h.ts" } },
-  }),
-  "h.effi": `export opaque type Handle
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: Handle): Text
-  close(borrow handle: Handle): void
-}
-`,
-};
-
-type Kind = "H" | "I" | "T" | "U" | "K";
+type Kind = "I" | "T" | "U" | "K";
 const KIND_TEXT: Readonly<Record<Kind, string>> = {
-  H: "Handle",
   I: "Int",
   T: "Txt",
   U: "Int | Txt",
   K: "unknown",
 };
-const KINDS: readonly Kind[] = ["H", "I", "T", "U", "K"];
+const KINDS: readonly Kind[] = ["I", "T", "U", "K"];
 const RESULTS: readonly Kind[] = ["I", "T", "U"];
 
 /** A table of the rules: a member fits its union, and no other type changes. */
@@ -474,8 +459,7 @@ function fitsKind(source: Kind, target: Kind): boolean {
     (target === "U" && (source === "I" || source === "T"));
 }
 
-const FUNCTION_HEAD = `import { Handle } from "host:h"
-type Int = int
+const FUNCTION_HEAD = `type Int = int
 type Txt = string
 const takeInt = (n: Int): Int => n
 const makeI = (): Int => 1
@@ -484,34 +468,25 @@ const makeU = (): Int | Txt => 1
 `;
 
 interface FunctionCase {
-  readonly target: readonly { kind: Kind; borrow: boolean }[];
-  readonly arrow: readonly { kind: Kind; borrow: boolean }[];
+  readonly target: readonly Kind[];
+  readonly arrow: readonly Kind[];
   readonly result: Kind;
   readonly targetResult: Kind;
   readonly useFirst: boolean;
   readonly exported: boolean;
 }
 
-function parameterText(
-  parameters: readonly { kind: Kind; borrow: boolean }[],
-): string {
-  return parameters.map((p, index) =>
-    `${p.borrow ? "borrow " : ""}p${index}: ${KIND_TEXT[p.kind]}`
-  ).join(", ");
+function parameterText(parameters: readonly Kind[]): string {
+  return parameters.map((kind, index) => `p${index}: ${KIND_TEXT[kind]}`)
+    .join(", ");
 }
 
 function functionCase(random: Random): FunctionCase {
   const length = 1 + Math.floor(random() * 2);
-  const target = Array.from({ length }, () => {
-    const kind = pickOf(random, KINDS);
-    return { kind, borrow: kind === "H" && random() < 0.7 };
-  });
-  const arrow = target.map((parameter) => {
-    const kind = random() < 0.55 ? parameter.kind : pickOf(random, KINDS);
-    const borrow = kind === "H" &&
-      (parameter.borrow ? random() < 0.7 : random() < 0.4);
-    return { kind, borrow };
-  });
+  const target = Array.from({ length }, () => pickOf(random, KINDS));
+  const arrow = target.map((kind) =>
+    random() < 0.55 ? kind : pickOf(random, KINDS)
+  );
   return {
     target,
     arrow,
@@ -519,31 +494,26 @@ function functionCase(random: Random): FunctionCase {
     targetResult: pickOf(random, RESULTS),
     useFirst: random() < 0.3,
     // An exported function with an `unknown` input needs a `fails` clause.
-    exported: random() < 0.5 && arrow.every((p) => p.kind !== "K"),
+    exported: random() < 0.5 && arrow.every((kind) => kind !== "K"),
   };
 }
 
 /**
- * The oracle: flags, parameters, result, and body of the arrow. At module
+ * The oracle: parameters, result, and body of the arrow. At module
  * level, a written `unknown` parameter marks an inferred input, which the body
  * reads as the type of its use. A local arrow keeps the written `unknown`.
  */
 function expectedFunction(one: FunctionCase, variant: Variant): boolean {
   const local = variant === "local" || variant === "bare";
-  const flags = one.target.every((parameter, index) =>
-    !parameter.borrow || one.arrow[index].borrow
+  const parameters = one.target.every((kind, index) =>
+    fitsKind(kind, one.arrow[index])
   );
-  const parameters = one.target.every((parameter, index) =>
-    fitsKind(parameter.kind, one.arrow[index].kind)
-  );
-  // A local arrow cannot declare a borrow parameter (F3).
-  if (local && one.arrow.some((parameter) => parameter.borrow)) return false;
-  const first = one.arrow[0].kind;
+  const first = one.arrow[0];
   const body = !one.useFirst ||
     ((first === "I" || (!local && first === "K")) && fitsKind("I", one.result));
   // A bare local arrow has no binding type, so only its body can fail.
   if (variant === "bare") return body;
-  return flags && parameters && fitsKind(one.result, one.targetResult) && body;
+  return parameters && fitsKind(one.result, one.targetResult) && body;
 }
 
 function functionProgram(
@@ -592,8 +562,6 @@ Deno.test("a binding accepts an arrow exactly when its function type is assignab
   const counts = {
     accepted: 0,
     rejected: 0,
-    borrowed: 0,
-    localBorrow: 0,
     written: 0,
   };
   for (const seed of SEEDS) {
@@ -602,7 +570,7 @@ Deno.test("a binding accepts an arrow exactly when its function type is assignab
       { length: FUNCTION_CASES_PER_SEED },
       () => functionCase(random),
     );
-    const files: Record<string, string> = { ...HOST_FILES };
+    const files: Record<string, string> = {};
     cases.forEach((one, step) => {
       for (const variant of VARIANTS) {
         files[`${variant}${step}`] = functionProgram(one, variant);
@@ -614,9 +582,7 @@ Deno.test("a binding accepts an arrow exactly when its function type is assignab
       const expected = expectedFunction(one, "inline");
       if (expected) counts.accepted++;
       else counts.rejected++;
-      if (one.target.some((parameter) => parameter.borrow)) counts.borrowed++;
-      if (one.arrow.some((parameter) => parameter.borrow)) counts.localBorrow++;
-      if (one.useFirst && one.arrow[0].kind !== "I") counts.written++;
+      if (one.useFirst && one.arrow[0] !== "I") counts.written++;
       for (const variant of VARIANTS) {
         const name = `${variant}${step}`;
         const expected = expectedFunction(one, variant);
@@ -635,11 +601,9 @@ Deno.test("a binding accepts an arrow exactly when its function type is assignab
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
-    accepted: 18,
-    rejected: 78,
-    borrowed: 28,
-    localBorrow: 15,
-    written: 21,
+    accepted: 24,
+    rejected: 72,
+    written: 20,
   });
 });
 
@@ -697,69 +661,4 @@ Deno.test("an attempt callback is accepted exactly when int is assignable to its
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, { accepted: 35, rejected: 61, hinted: 51 });
-});
-
-// ------------------------------------------------------ opaque alias chains
-
-const CHAIN_STEPS_PER_SEED = 4;
-
-/** `type P1 = Handle`, `type P2 = P1`, and so on, with `prefix` before each line. */
-function aliasChain(name: string, count: number, prefix: string): string {
-  return Array.from(
-    { length: count },
-    (_, index) =>
-      `${prefix}type ${name}${index + 1} = ${
-        index === 0 ? "Handle" : `${name}${index}`
-      }`,
-  ).join("\n");
-}
-
-function chainFiles(host: number, local: number): Record<string, string> {
-  const hostTail = host === 0 ? "Handle" : `A${host}`;
-  const localTail = local === 0 ? "Handle" : `L${local}`;
-  return {
-    ...HOST_FILES,
-    "h.effi": `export opaque type Handle
-${aliasChain("A", host, "export ")}
-export type Text = string
-export service Files {
-  open(): Handle
-  read(borrow handle: ${hostTail}): Text
-  close(borrow handle: ${hostTail}): void
-}
-`,
-    main: `import { Handle, Files, Text } from "host:h"
-${aliasChain("L", local, "")}
-const g = (borrow h: ${localTail}): Text with Files.read ~> Files.read(h)
-export const run = (): Text with Files.open | Files.read | Files.close ~>
-  using (h = Files.open()) { g(h) } finally { Files.close(h) }
-`,
-  };
-}
-
-Deno.test("a borrow parameter over a chain of aliases of an opaque host type is accepted by both oracles", () => {
-  const failures: string[] = [];
-  const counts = { projects: 0, hostChains: 0, localChains: 0 };
-  for (const seed of SEEDS) {
-    const random = makeRandom(seed);
-    for (let step = 0; step < CHAIN_STEPS_PER_SEED; step++) {
-      const host = Math.floor(random() * 5);
-      const local = Math.floor(random() * 4);
-      const files = chainFiles(host, local);
-      const built = build(files);
-      const validator = validate(built).get("main") ?? [];
-      counts.projects++;
-      if (host > 0) counts.hostChains++;
-      if (local > 0) counts.localChains++;
-      if (built.codes("main").length > 0 || validator.length > 0) {
-        failures.push(
-          `seed ${seed} step ${step} host ${host} local ${local}: checker ${
-            built.codes("main").join()
-          }, validator ${validator.map((item) => item.code).join()}`,
-        );
-      }
-    }
-  }
-  assertEquals(failures.length, 0, report(failures));
-  assertEquals(counts, { projects: 32, hostChains: 25, localChains: 25 });
 });

@@ -1,7 +1,6 @@
 import {
   buildSourceMap,
   buildSpanTable,
-  hostImportSpans,
   serializeSourceMap,
   TypeScriptOutputs,
 } from "../src/core/typescript.ts";
@@ -31,10 +30,7 @@ function fromScratch(files: Files): unknown {
   const checked = checkProject(memoryHost(files), "", entries);
   if (!checked.ok) return { config: checked.error };
   const lowered = lowerProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
-  const imports = hostImportSpans(checked.value.analysis.project);
+  const emitted = emitProject(lowered);
   const texts = new Map(Object.entries(files));
   const modules: Record<string, unknown> = {};
   for (const [name, result] of lowered) {
@@ -42,7 +38,7 @@ function fromScratch(files: Files): unknown {
     const ir = result.ok ? serializeModule(result.value) : result;
     const text = out?.ok ? out.value.text : out;
     const map = out?.ok
-      ? buildSourceMap(buildSpanTable(out.value, imports.get(name)), texts)
+      ? buildSourceMap(buildSpanTable(out.value), texts)
       : out;
     modules[name] = {
       ir,
@@ -142,9 +138,8 @@ Deno.test("the first revision checks every module in topological order", () => {
   assertEquals(first.number, 1);
   assertEquals(first.rechecked, [
     "collections",
-    "users-service",
-    "host/providers",
     "log",
+    "users-service",
     "users",
     "main",
     "pay",
@@ -295,10 +290,10 @@ Deno.test("differential: a sequence of edits equals a run from scratch after eac
   assertEquals(added.rechecked, ["extra"]);
   assertEquals(added.diagnostics, []);
 
-  // A removed import: main.eff loses the import of the provider.
+  // A removed import: main.eff loses the import of displayName.
   const mainText = files["main.eff"];
   const noImport = mainText.replace(
-    'import { UsersLive } from "host:providers"\n',
+    'import { displayName } from "./users.eff"\n',
     "",
   );
   assertNotEquals(noImport, mainText);
@@ -341,23 +336,6 @@ Deno.test("differential: a broken project file is an error value, and a fix brin
   );
 });
 
-Deno.test("a host registry change rechecks the importers of the host module", () => {
-  const files = exampleFiles();
-  const session = new Session(files);
-  session.apply(files);
-  const config = JSON.stringify({
-    host: {
-      providers: {
-        interface: "./host/providers.effi",
-        module: "./other/users-live.ts",
-      },
-    },
-  });
-  const second = session.apply({ "effektive.json": config });
-  // The registry is part of every key, so every module checks again.
-  assertEquals(second.rechecked.length, 7);
-});
-
 // ------------------------------------------------------------------ query counts
 
 function updated(program: Program, set: Files = {}): Revision {
@@ -374,10 +352,9 @@ Deno.test("counts: a cold update parses and checks every module and lowers nothi
     lowerings: 0,
   });
   updated(program, exampleFiles());
-  // Six .eff files and the .effi file that main.eff imports.
   assertEquals(program.counts(), {
-    parses: 7,
-    checks: 7,
+    parses: 6,
+    checks: 6,
     lowerings: 0,
   });
 });
@@ -393,8 +370,8 @@ Deno.test("counts: a body edit parses and checks one module, an interface edit c
   assertNotEquals(body, files[USERS]);
   updated(program, { [USERS]: body });
   assertEquals(program.counts(), {
-    parses: 8,
-    checks: 8,
+    parses: 7,
+    checks: 7,
     lowerings: 0,
   });
   const iface = body.replace(
@@ -404,15 +381,15 @@ Deno.test("counts: a body edit parses and checks one module, an interface edit c
   updated(program, { [USERS]: iface });
   // users and main check again.
   assertEquals(program.counts(), {
-    parses: 9,
-    checks: 10,
+    parses: 8,
+    checks: 9,
     lowerings: 0,
   });
   // An update with no change adds nothing.
   updated(program);
   assertEquals(program.counts(), {
-    parses: 9,
-    checks: 10,
+    parses: 8,
+    checks: 9,
     lowerings: 0,
   });
 });

@@ -1,4 +1,4 @@
-// Walks of the expression tree of the IR. The body validator and the borrow
+// Walks of the expression tree of the IR. The body validator and the
 // checks of the families share these walks.
 
 import type { Expr } from "../ir.ts";

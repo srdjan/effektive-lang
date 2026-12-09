@@ -115,7 +115,7 @@ Deno.test({
     const found: string[] = [];
     for (const entry of Deno.readDirSync(EXAMPLES)) {
       if (entry.isFile && entry.name.endsWith(".eff")) found.push(entry.name);
-      if (entry.isDirectory && entry.name !== "host") found.push(entry.name);
+      if (entry.isDirectory) found.push(entry.name);
     }
     assertEquals(found.sort(), UNITS.map((unit) => unit.path).sort());
   },
@@ -223,12 +223,12 @@ function pagePanels(page: string): readonly Panel[] {
   return panels;
 }
 
-const FILE_HEADER = /^\/\/ ([\w./-]+\.effi?)\s*$/;
+const FILE_HEADER = /^\/\/ ([\w./-]+\.eff)\s*$/;
 
 /** Replaces each import statement with blanks of the same length, so line numbers stay. */
 const blankImports = (text: string): string =>
   text.replace(
-    /^imports? [\s\S]*? from "[^"]*"/gm,
+    /^import [\s\S]*? from "[^"]*"/gm,
     (statement) => statement.replace(/[^\n]/g, " "),
   );
 

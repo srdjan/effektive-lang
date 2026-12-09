@@ -16,7 +16,6 @@ type Category =
   | "declaration"
   | "module"
   | "sealed"
-  | "host-boundary"
   | "validation";
 
 export type Severity = "error";
@@ -65,13 +64,6 @@ export const DIAGNOSTIC_CODES = {
   },
   "syntax/011": {
     description: "A pattern is not one of the supported flat forms.",
-  },
-  "syntax/012": {
-    description: "A host interface file contains a const declaration.",
-  },
-  "syntax/013": {
-    description:
-      "A provider declaration appears outside a host interface file.",
   },
   "syntax/014": {
     description:
@@ -242,7 +234,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "declaration/003": {
     description:
-      "A provider declaration names a service method or a non-service in its provides clause.",
+      "A layer type names a service method or a non-service in its provides set.",
   },
   "declaration/004": {
     description:
@@ -277,11 +269,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "declaration/015": {
     description:
-      "A tagged record or an error declaration has a field whose type contains a function or deferred type (Effect, Stream, Sink, RetrySchedule, Ref, Schema, provider, or scope), directly or through an alias. The emitter has no schema for such a type.",
-  },
-  "declaration/016": {
-    description:
-      "A tagged record field or an error field contains an opaque type, directly or through an alias. An opaque type has no schema, so the emitter cannot build one for the declaration.",
+      "A tagged record or an error declaration has a field whose type contains a function or deferred type (Effect, Stream, Sink, RetrySchedule, Ref, Schema, layer, or scope), directly or through an alias. The emitter has no schema for such a type.",
   },
   "declaration/017": {
     description:
@@ -289,7 +277,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "declaration/018": {
     description:
-      "A refinement uses an unsupported predicate, applies to a type without identity, or enters a host interface contract.",
+      "A refinement uses an unsupported predicate or applies to a type without identity.",
   },
   "declaration/020": {
     description:
@@ -301,7 +289,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "module/002": {
     description:
-      "An import names a file or a host module that does not exist, is not registered, or cannot be read.",
+      "An import names a file that does not exist or cannot be read.",
   },
   "module/003": {
     description: "Modules import each other in a cycle.",
@@ -313,6 +301,17 @@ export const DIAGNOSTIC_CODES = {
   "module/005": {
     description:
       "A direct import is not allowed by the first matching project import rule.",
+  },
+  "module/006": {
+    description:
+      "The project holds a `.effi` host interface file. The language removed this file kind.",
+  },
+  "module/007": {
+    description: "An import uses the removed `host:` specifier.",
+  },
+  "module/008": {
+    description:
+      "The project file `effektive.json` has the removed `host` registry key.",
   },
   "sealed/001": {
     description:
@@ -328,10 +327,6 @@ export const DIAGNOSTIC_CODES = {
   "sealed/004": {
     description:
       "A module derives or executes a Schema that produces a foreign sealed type.",
-  },
-  "host-boundary/001": {
-    description:
-      "A host module does not match its declaration file: the TypeScript module that implements a provider disagrees with the provider type that the host interface file declares.",
   },
   "validation/001": {
     description:

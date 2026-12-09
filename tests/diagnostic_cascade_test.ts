@@ -2,11 +2,7 @@
 // at a Schema derivation site. Other data-only checks keep rejecting it.
 
 import { assert, assertEquals } from "@std/assert";
-import {
-  checkProject,
-  describeCode,
-  memoryHost,
-} from "../src/core/frontend.ts";
+import { describeCode } from "../src/core/frontend.ts";
 import { assertDiagnostics, type Expected } from "./schema_diagnostics.ts";
 import { checkModule, diagnosticsOf as formattedDiagsOf } from "./helpers.ts";
 
@@ -163,54 +159,6 @@ const f = () => transduceStream(st, missing)
       `${label}: ${JSON.stringify(diags)}`,
     );
   }
-
-  const projectDiagnostics = (
-    files: Readonly<Record<string, string>>,
-    entries: readonly string[],
-  ): string[] => {
-    const result = checkProject(
-      memoryHost({ "effektive.json": "{}", ...files }),
-      "",
-      entries,
-    );
-    assert(result.ok, JSON.stringify(result));
-    return result.value.diagnostics.map((d) => `${d.code} ${d.message}`);
-  };
-
-  const hostFiles = {
-    "effektive.json": JSON.stringify({
-      host: {
-        files: { interface: "./host/files.effi", module: "./files.ts" },
-      },
-    }),
-    "host/files.effi": `export opaque type Handle
-export type Text = string
-export service Files { read(borrow h: Handle): Text }
-`,
-  };
-  const borrowResult = projectDiagnostics({
-    ...hostFiles,
-    "main.eff": `import { Handle } from "host:files"
-const f = (borrow h: Handle) => missing
-`,
-  }, ["main.eff"]);
-  assertEquals(
-    borrowResult.map((d) => d.split(" ")[0]),
-    ["unknown-name/001"],
-    JSON.stringify(borrowResult),
-  );
-
-  const borrowParam = projectDiagnostics({
-    ...hostFiles,
-    "main.eff": `import { Text } from "host:files"
-const f = (borrow h: MissingHandle): Text => "ok"
-`,
-  }, ["main.eff"]);
-  assertEquals(
-    borrowParam.every((d) => !d.startsWith("type-mismatch/")),
-    true,
-    JSON.stringify(borrowParam),
-  );
 });
 
 Deno.test("PRU3-11: failure-contract/001 description matches inferred export failures and error cascades are suppressed", () => {

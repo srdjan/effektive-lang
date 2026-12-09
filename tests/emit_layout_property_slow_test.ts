@@ -60,9 +60,7 @@ Deno.test("BP2-35.L1: emitted text is a deno fmt fixed point and its mappings st
     );
     assert(checked.ok, `seed ${seed}: ${JSON.stringify(checked)}`);
     const lowered = assertValidProject(checked.value);
-    const emitted = emitProject(lowered, {
-      config: checked.value.analysis.project.config,
-    });
+    const emitted = emitProject(lowered);
     await withTempDir("effektive-layout-", async (dir) => {
       for (const c of cases) {
         const result = emitted.get(c.module);
@@ -107,7 +105,7 @@ Deno.test("BP2-35.L1: emitted text is a deno fmt fixed point and its mappings st
             `${label}: source span ${record.span.start}-${record.span.end} is outside the source`,
           );
         }
-        const table = buildSpanTable(generated, undefined);
+        const table = buildSpanTable(generated);
         for (const identifier of new Set(c.source.match(LONG_IDENTIFIER))) {
           for (
             let offset = generated.text.indexOf(identifier);
@@ -178,5 +176,5 @@ Deno.test("BP2-35.L5: each emitted module of a generated project is a deno fmt f
       });
     });
   }
-  assertEquals(modules, 24);
+  assertEquals(modules, 18);
 });

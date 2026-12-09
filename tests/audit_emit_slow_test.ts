@@ -27,7 +27,7 @@ async function checkTwoModules(library: string, value: string): Promise<void> {
   const lowered = assertValidProject(project.value);
   assertEquals(
     (await runStrictTarget(
-      emitProject(lowered, { config: project.value.analysis.project.config }),
+      emitProject(lowered),
       'import { alive } from "./consumer.ts";\n' +
         "console.log(alive() === undefined);\n",
       "effektive-audit-supporting-exports-",

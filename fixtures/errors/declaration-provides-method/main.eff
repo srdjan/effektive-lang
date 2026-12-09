@@ -1,5 +1,6 @@
-import { Prov } from "host:x"
+import { Users } from "./users.eff"
 
-export const main = (): Int => 1
+// error: declaration/003
+export const use = (live: Layer<Users.find>): Int => 1
 
 type Int = int

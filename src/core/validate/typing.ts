@@ -2,8 +2,8 @@
 // and types", "Execution order and mode", "Retry and providers") and from the
 // lift rule in docs/language-rules.md. This file does not use the checker.
 //
-//   - A transparent alias unfolds structurally. An alias with identity, an opaque
-//     type, and an error are nominal. Two different identities never mix. An
+//   - A transparent alias unfolds structurally. An alias with identity and an
+//     error are nominal. Two different identities never mix. An
 //     identity widens to its body, and an unnamed value fits an identity whose
 //     body it fits. A sealed identity keeps both steps in its own module. A
 //     comparison with `null` needs no sealed authority (`fitsNullComparison`).
@@ -42,8 +42,6 @@ export type TypeEnv = {
   readonly aliases: ReadonlyMap<string, Type>;
   /** Identities of the aliases that have identity by name. */
   readonly identities: ReadonlySet<string>;
-  /** Opaque type identity to the base type. */
-  readonly opaqueBases: ReadonlyMap<string, Type>;
   /** Tagged record identity to its base record type. */
   readonly taggedRecords: ReadonlyMap<
     string,
@@ -51,8 +49,6 @@ export type TypeEnv = {
   >;
   /** Error identity to its fields. */
   readonly errors: ReadonlyMap<string, readonly Field[]>;
-  /** Identities of opaque types. An opaque type does not widen to its base. */
-  readonly opaque: ReadonlySet<string>;
   /** Identities of sealed types. */
   readonly sealed: ReadonlySet<string>;
   /** Identities whose values must satisfy a declared predicate. */
@@ -78,20 +74,18 @@ export function ownsSealed(env: TypeEnv, id: ValidationText): ValidationFlag {
   return !env.sealed.has(id) || id.startsWith(`type:${env.module}#`);
 }
 
-/** The base of an opaque type, or the body of an alias with identity. */
+/** The body of an alias with identity. */
 export function identityBody(
   env: TypeEnv,
   id: ValidationText,
 ): Type | undefined {
-  return env.opaqueBases.get(id) ??
-    (env.identities.has(id) ? env.aliases.get(id) : undefined);
+  return env.identities.has(id) ? env.aliases.get(id) : undefined;
 }
 
-/** The body of a named type: an alias, a tagged record, an opaque base, or error fields. */
+/** The body of a named type: an alias, a tagged record, or error fields. */
 function namedBody(env: TypeEnv, id: string): Type | undefined {
   const fields = env.errors.get(id);
   return env.aliases.get(id) ?? env.taggedRecords.get(id) ??
-    env.opaqueBases.get(id) ??
     (fields === undefined ? undefined : { kind: "record", fields: fields });
 }
 
@@ -110,7 +104,6 @@ function follow(env: TypeEnv, type: Type, stopAtIdentity: boolean): Type {
   let seen = emptySet<string>();
   for (const _index of indices(MAX_DEPTH)) {
     if (current.kind !== "named") return current;
-    if (env.opaque.has(current.id)) return current;
     if (stopAtIdentity && env.identities.has(current.id)) return current;
     if (seen.has(current.id)) return current;
     const alias = env.aliases.get(current.id);
@@ -177,11 +170,9 @@ function dataOnlySeen(
   if (value.kind === "tuple") return value.elements.every(nested);
   if (value.kind === "union") return value.members.every(nested);
   if (value.kind !== "named") return false;
-  if (env.opaque.has(value.id)) return false;
   if (rejects.reserved && isReservedError(value.id)) return false;
   const errorFields = env.errors.get(value.id);
   const base = env.taggedRecords.get(value.id) ??
-    env.opaqueBases.get(value.id) ??
     (errorFields !== undefined
       ? { kind: "record" as const, fields: errorFields }
       : undefined);
@@ -586,10 +577,6 @@ function assignable(
     if (s.parameters.length !== t.parameters.length) {
       return memo.leave(key, depth, frame, false);
     }
-    const sourceBorrows = s.borrows;
-    if (
-      t.borrows?.some((borrow, i) => borrow && !flagAt(sourceBorrows, i))
-    ) return memo.leave(key, depth, frame, false);
     const sourceChecked = s.checked;
     if (
       t.checked?.some((checked, i) => checked && !flagAt(sourceChecked, i))
@@ -811,9 +798,7 @@ export function entrySchemaDerivable(env: TypeEnv, type: Type): ValidationFlag {
   let seen = emptySet<string>();
   function visit(current: Type): boolean {
     if (current.kind === "named") {
-      if (
-        isReservedError(current.id) || env.opaque.has(current.id)
-      ) return false;
+      if (isReservedError(current.id)) return false;
       if (seen.has(current.id)) return true;
       seen = seen.add(current.id);
       const body = namedBody(env, current.id);
@@ -1139,7 +1124,6 @@ function sameAt(
       b.kind !== "function" ||
       a.execution !== b.execution ||
       a.parameters.length !== b.parameters.length ||
-      !sameFlags(a.borrows, b.borrows) ||
       !sameFlags(a.checked, b.checked) ||
       !sameEffects(a.effects, b.effects) ||
       !sameAt(env, a.result, b.result, next, seen, seenKey, memo)
@@ -1286,7 +1270,7 @@ function containsRefinementSeen(
   if (type.kind === "named") {
     if (env.refined?.has(type.id)) return true;
     const fields = env.errors.get(type.id);
-    const body = env.aliases.get(type.id) ?? env.opaqueBases.get(type.id) ??
+    const body = env.aliases.get(type.id) ??
       env.taggedRecords.get(type.id);
     return body !== undefined
       ? containsRefinementSeen(env, body, seen)

@@ -15,8 +15,7 @@ import {
   lowerProject,
   memoryHost,
 } from "../src/core/frontend.ts";
-import { type EmitContext, emitModule } from "../src/core/typescript.ts";
-import type { ProjectConfig } from "../src/core/frontend.ts";
+import { emitModule } from "../src/core/typescript.ts";
 import type { Expr, ModuleIR, Type } from "../src/core/ir.ts";
 import { walkExpr } from "../src/core/emit/walk.ts";
 
@@ -61,10 +60,8 @@ function withoutDiagnostics(checked: CheckedProject): CheckedProject {
   };
 }
 
-const NO_CONFIG: EmitContext = { config: { host: new Map() } };
-
-function emitError(ir: ModuleIR, context: EmitContext = NO_CONFIG) {
-  const result = emitModule(ir, context);
+function emitError(ir: ModuleIR) {
+  const result = emitModule(ir);
   assert(!result.ok, "the emission should fail");
   return result.error;
 }
@@ -299,7 +296,7 @@ const choose = (): ((n: Int) ~> Int fails Stop) fails Stop with Gate.pick ~>
   if (Gate.pick() > 0) { Gate.pick(); pure } else { other }
 `;
   const { ir } = lowerOk(text);
-  const result = emitModule(ir, NO_CONFIG);
+  const result = emitModule(ir);
   assert(result.ok, JSON.stringify(result));
   assert(result.value.text.includes("Effect.succeed(pure("));
   assert(!result.value.text.includes("return pure;"));
@@ -422,99 +419,6 @@ Deno.test("constants that depend on each other give an internal emission error",
   });
 });
 
-const HOST_FILES = {
-  "effektive.json": JSON.stringify({
-    host: { p: { interface: "./host/p.effi", module: "./live.ts" } },
-  }),
-  "host/p.effi": 'import { S } from "../s.eff"\nexport provider L provides S\n',
-  "s.eff": "export service S { f(): Int }\ntype Int = int\n",
-  "m.eff":
-    'import { S } from "./s.eff"\nimport { L } from "host:p"\nexport const live: Layer<S> = L\n',
-};
-
-function hostProject() {
-  const checked = checkProject(memoryHost(HOST_FILES), "", ["s.eff", "m.eff"]);
-  assert(checked.ok);
-  assertEquals(checked.value.diagnostics, []);
-  const lowered = lowerProject(checked.value).get("m");
-  assert(lowered?.ok);
-  return { ir: lowered.value, config: checked.value.analysis.project.config };
-}
-
-Deno.test("a host binding that is not a provider gives an internal emission error", () => {
-  // A host interface file holds only providers: parse.ts rejects a const
-  // (syntax/012). The forged import gives the provider a function type.
-  const { ir, config } = hostProject();
-  assert(emitModule(ir, { config }).ok);
-  const forged = structuredClone(ir);
-  const host = forged.imports.find((i) => i.module.startsWith("host:"));
-  assert(host !== undefined);
-  assertEquals(host.values.length, 1);
-  Object.assign(host.values[0], { type: FUNCTION });
-  assertEquals(emitError(forged, { config }), {
-    tag: "internal",
-    module: "m",
-    message: "the host binding L is not a provider",
-  });
-});
-
-Deno.test("a host module that the project file lacks gives an internal emission error", () => {
-  // project.ts reports it as module/002 when the program is checked.
-  const { ir } = hostProject();
-  assertEquals(emitError(ir, { config: { host: new Map() } }), {
-    tag: "internal",
-    module: "m",
-    message: "the host module host:p is not in the project file",
-  });
-});
-
-Deno.test("a host module path outside the project root gives an internal emission error", () => {
-  // project.ts drops such an entry and reports module/001.
-  const { ir } = hostProject();
-  const config: ProjectConfig = {
-    host: new Map([["p", {
-      interfacePath: "host/p.effi",
-      modulePath: "/live.ts",
-    }]]),
-  };
-  assertEquals(emitError(ir, { config }), {
-    tag: "internal",
-    module: "m",
-    message: "the host module path /live.ts is not valid",
-  });
-});
-
-Deno.test("an opaque host type without a host module for its interface gives an internal emission error", () => {
-  // The module `main` names `Conn` from `lib.eff` without importing it. The
-  // type is opaque, so the emitter looks for the host module of `host.effi`.
-  // The checked project has the entry, and the forged emission context has not.
-  const checked = checkProject(
-    memoryHost({
-      "effektive.json":
-        '{ "host": { "db": { "interface": "./host.effi", "module": "./adapter.ts" } } }',
-      "host.effi":
-        "export opaque type Conn\nexport service Db { open(): Conn }\nexport provider DbLive provides Db\n",
-      "lib.eff":
-        'import { Conn, Db } from "host:db"\nexport const openIt = (): Conn with Db.open ~> Db.open()\n',
-      "main.eff":
-        'import { openIt } from "./lib.eff"\nconst twice = () ~> {\n  const c = openIt()\n  c\n}\n',
-    }),
-    "",
-    ["main.eff"],
-  );
-  assert(checked.ok);
-  assertEquals(checked.value.diagnostics, []);
-  const lowered = lowerProject(checked.value).get("main");
-  assert(lowered?.ok, JSON.stringify(lowered));
-  const config = checked.value.analysis.project.config;
-  assert(emitModule(lowered.value, { config }).ok);
-  assertEquals(emitError(lowered.value, { config: { host: new Map() } }), {
-    tag: "internal",
-    module: "main",
-    message: "the interface host has no host module",
-  });
-});
-
 Deno.test("a Schema of a function type gives an internal emission error", () => {
   // check_declarations.ts and check_expr.ts require data-only Schema types
   // (type-mismatch/010). schemaDoc fails for the descriptor of a constant.
@@ -630,7 +534,7 @@ Deno.test("a source layer wraps a pure method implementation in Effect.succeed",
   // The lowering lifts each pure implementation to an effect function, so a
   // pure method type only reaches the emitter from another IR producer.
   const { ir } = lowerOk(LAYER_SOURCE);
-  const lifted = emitModule(ir, NO_CONFIG);
+  const lifted = emitModule(ir);
   assert(lifted.ok, JSON.stringify(lifted));
   assert(
     lifted.value.text.includes(
@@ -641,7 +545,7 @@ Deno.test("a source layer wraps a pure method implementation in Effect.succeed",
   const method = implementationOf(layer).fields[0].type;
   assert(method.kind === "function");
   Object.assign(method, { execution: "pure" });
-  const result = emitModule(forged, NO_CONFIG);
+  const result = emitModule(forged);
   assert(result.ok, JSON.stringify(result));
   assert(
     result.value.text.includes(
@@ -668,5 +572,5 @@ Deno.test("emitModule converts an internal failure and rethrows a foreign error"
   // A value that is not a ModuleIR makes the code throw a TypeError. The
   // conversion does not catch it.
   const broken = { ...ir, declarations: undefined } as unknown as ModuleIR;
-  assertThrows(() => emitModule(broken, NO_CONFIG), TypeError);
+  assertThrows(() => emitModule(broken), TypeError);
 });

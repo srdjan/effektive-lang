@@ -30,10 +30,8 @@ const ENV: TypeEnv = {
     ["type:m#Alias", { kind: "primitive", name: "string" }],
   ]),
   identities: new Set<string>(),
-  opaqueBases: new Map<string, Type>(),
   taggedRecords: new Map(),
   errors: new Map<string, readonly Field[]>(),
-  opaque: new Set<string>(),
   sealed: new Set<string>(),
 };
 
@@ -382,9 +380,8 @@ Deno.test("null and unit do not fit each other in either direction", () => {
 
 // ------------------------------------------------------------------ nominal
 
-Deno.test("a tagged record fits its record, an opaque type does not widen, and an identity takes an unnamed value", () => {
+Deno.test("a tagged record fits its record, and an identity takes an unnamed value", () => {
   const id: Type = { kind: "named", id: "type:m#Id" };
-  const handle: Type = { kind: "named", id: "type:m#Handle" };
   const account: Type = { kind: "named", id: "type:m#Account" };
   const record: Extract<Type, { kind: "record" }> = {
     kind: "record",
@@ -394,9 +391,7 @@ Deno.test("a tagged record fits its record, an opaque type does not widen, and a
     ...ENV,
     aliases: new Map<string, Type>([["type:m#Id", STRING]]),
     identities: new Set(["type:m#Id"]),
-    opaqueBases: new Map<string, Type>([["type:m#Handle", UNKNOWN]]),
     taggedRecords: new Map([["type:m#Account", record]]),
-    opaque: new Set(["type:m#Handle"]),
   };
   assertEquals(fits(env, id, STRING), true);
   assertEquals(fits(env, STRING, id), true);
@@ -410,7 +405,6 @@ Deno.test("a tagged record fits its record, an opaque type does not widen, and a
     }),
     true,
   );
-  assertEquals(fits(env, handle, UNKNOWN), false);
 });
 
 Deno.test("a union of identities takes no other name, and a literal union still fits one", () => {
@@ -555,7 +549,6 @@ Deno.test("fitsCheckedInput through a named source", () => {
     aliases: new Map<string, Type>([["type:m#Id", STRING]]),
     identities: new Set(["type:m#Id"]),
     sealed: new Set(["type:other#Sealed"]),
-    opaqueBases: new Map<string, Type>([["type:other#Sealed", STRING]]),
   };
   assertEquals(fitsCheckedInput(env, named("type:m#Id"), INT), false);
   assertEquals(fitsCheckedInput(env, named("type:m#Missing"), INT), false);
@@ -666,7 +659,7 @@ Deno.test("fitsCheckedInput accepts an unknown element inside an array, an optio
   }
 });
 
-Deno.test("entrySchemaDerivable rejects the schema, issue, and timeout errors and an opaque type", () => {
+Deno.test("entrySchemaDerivable rejects the schema, issue, and timeout errors", () => {
   const body: readonly Field[] = [
     { name: "code", type: STRING, optional: false },
   ];
@@ -678,8 +671,6 @@ Deno.test("entrySchemaDerivable rejects the schema, issue, and timeout errors an
       ["error:effect/TimeoutError", body],
       [E, body],
     ]),
-    aliases: new Map<string, Type>([["type:m#Opaque", STRING]]),
-    opaque: new Set(["type:m#Opaque"]),
   };
   assertEquals(entrySchemaDerivable(env, named(E)), true);
   assertEquals(
@@ -694,7 +685,6 @@ Deno.test("entrySchemaDerivable rejects the schema, issue, and timeout errors an
     entrySchemaDerivable(env, named("error:effect/TimeoutError")),
     false,
   );
-  assertEquals(entrySchemaDerivable(env, named("type:m#Opaque")), false);
 });
 
 Deno.test("entrySchemaDerivable follows the body of a name, ends on a repeated name, and checks the body", () => {
@@ -980,10 +970,8 @@ function memoBaseEnv(
       ...extraAliases,
     ]),
     identities: new Set<string>(),
-    opaqueBases: new Map<string, Type>(),
     taggedRecords: new Map(),
     errors: new Map<string, readonly Field[]>(),
-    opaque: new Set<string>(),
     sealed: new Set<string>(),
   };
 }

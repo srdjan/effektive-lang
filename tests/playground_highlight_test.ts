@@ -33,11 +33,10 @@ Deno.test("the ten keyword tokens are keywords", () => {
   );
 });
 
-Deno.test("type, error, service, and provider are keywords at the start of a line", () => {
+Deno.test("type, error, and service are keywords at the start of a line", () => {
   assertEquals(slices("type A = { x: int }\n")[0], ["type", "keyword"]);
   assertEquals(slices("error E = { id: string }\n")[0], ["error", "keyword"]);
   assertEquals(slices("service S {\n}\n")[0], ["service", "keyword"]);
-  assertEquals(slices("provider P provides S\n")[0], ["provider", "keyword"]);
   assertEquals(slices("a\n  type"), [["type", "keyword"]]);
   assertEquals(slices("a type"), []);
 });
@@ -79,7 +78,7 @@ Deno.test("pure is an ordinary name and never a keyword", () => {
   );
 });
 
-Deno.test("type, error, service, and provider are keywords after export", () => {
+Deno.test("type, error, and service are keywords after export", () => {
   assertEquals(slices("export type A = int\n").slice(0, 2), [
     ["export", "keyword"],
     ["type", "keyword"],
@@ -89,10 +88,6 @@ Deno.test("type, error, service, and provider are keywords after export", () => 
     "keyword",
   ]);
   assertEquals(slices("export service S {\n}\n")[1], ["service", "keyword"]);
-  assertEquals(slices("export provider P provides S\n")[1], [
-    "provider",
-    "keyword",
-  ]);
 });
 
 Deno.test("error is a name in a pattern, and type elsewhere is a name", () => {
@@ -269,25 +264,12 @@ Deno.test("where highlights only before a refinement lambda suffix", () => {
   }
 });
 
-Deno.test("using, opaque, borrow, and pure positional rules highlight only in keyword positions", () => {
+Deno.test("using and pure positional rules highlight only in keyword positions", () => {
   assertEquals(slices("using (db = open()) { db } finally { close() }")[0], [
     "using",
     "keyword",
   ]);
   assert(!slices("const using = 1").some(([word]) => word === "using"));
-
-  assertEquals(slices("export opaque type Handle\n").slice(0, 3), [
-    ["export", "keyword"],
-    ["opaque", "keyword"],
-    ["type", "keyword"],
-  ]);
-  assert(!slices("const opaque = 1").some(([word]) => word === "opaque"));
-
-  assertEquals(slices("(borrow h: Handle): void => h")[0], [
-    "borrow",
-    "keyword",
-  ]);
-  assert(!slices("const borrow = 1").some(([word]) => word === "borrow"));
 
   assert(
     !slices("pure").some(([word, kind]) =>
@@ -296,53 +278,7 @@ Deno.test("using, opaque, borrow, and pure positional rules highlight only in ke
   );
 });
 
-Deno.test("playground highlighter handles opaque, borrow, and semicolon declarations", () => {
-  assertEquals(slices("opaque type Handle"), [
-    ["opaque", "keyword"],
-    ["type", "keyword"],
-    ["Handle", "type"],
-  ]);
-  assertEquals(slices("export opaque type Handle"), [
-    ["export", "keyword"],
-    ["opaque", "keyword"],
-    ["type", "keyword"],
-    ["Handle", "type"],
-  ]);
-  assertEquals(slices("const opaque = 1"), [
-    ["const", "keyword"],
-    ["=", "operator"],
-    ["1", "number"],
-  ]);
-  assertEquals(slices("opaque = 1"), [
-    ["=", "operator"],
-    ["1", "number"],
-  ]);
-  assertEquals(slices("const x = opaque type"), [
-    ["const", "keyword"],
-    ["=", "operator"],
-  ]);
-
-  assertEquals(slices("(borrow handle: Handle): Text"), [
-    ["borrow", "keyword"],
-    ["Handle", "type"],
-    ["Text", "type"],
-  ]);
-  assertEquals(slices("(borrow/* c */handle: Handle): Text"), [
-    ["borrow", "keyword"],
-    ["/* c */", "comment"],
-    ["Handle", "type"],
-    ["Text", "type"],
-  ]);
-  assertEquals(slices("(borrow: Int): Int => borrow"), [
-    ["Int", "type"],
-    ["Int", "type"],
-    ["=>", "operator"],
-  ]);
-  assertEquals(slices("borrow x = 1"), [
-    ["=", "operator"],
-    ["1", "number"],
-  ]);
-
+Deno.test("playground highlighter handles semicolon declarations", () => {
   assertEquals(slices("type A = int; type B = int"), [
     ["type", "keyword"],
     ["A", "type"],
@@ -353,7 +289,7 @@ Deno.test("playground highlighter handles opaque, borrow, and semicolon declarat
     ["=", "operator"],
     ["int", "type"],
   ]);
-  assertEquals(slices("type A = int; sealed type B = int; opaque type C"), [
+  assertEquals(slices("type A = int; sealed type B = int; type C = int"), [
     ["type", "keyword"],
     ["A", "type"],
     ["=", "operator"],
@@ -363,9 +299,10 @@ Deno.test("playground highlighter handles opaque, borrow, and semicolon declarat
     ["B", "type"],
     ["=", "operator"],
     ["int", "type"],
-    ["opaque", "keyword"],
     ["type", "keyword"],
     ["C", "type"],
+    ["=", "operator"],
+    ["int", "type"],
   ]);
 });
 

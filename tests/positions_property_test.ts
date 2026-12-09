@@ -229,9 +229,8 @@ Deno.test("BP2-25.L1: the emit helpers invert positionOf and refuse a position o
         path: "m.ts",
         text,
         spans: [],
-        hostAssertions: [],
       };
-      const table = buildSpanTable(emitted, undefined);
+      const table = buildSpanTable(emitted);
       const lines = modelLines(text);
       for (let offset = 0; offset <= text.length; offset++) {
         const index = modelLineOf(lines, offset);

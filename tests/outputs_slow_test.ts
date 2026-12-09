@@ -19,7 +19,6 @@ function generated(path: string): GeneratedSource {
     text:
       `// Generated from ${source} by the Effektive compiler. Do not edit.\nexport {};\n`,
     spans: [],
-    hostAssertions: [],
   };
   const map: SourceMapV3 = {
     version: 3,
@@ -32,7 +31,7 @@ function generated(path: string): GeneratedSource {
     generated: () => ({
       kind: "ready",
       emitted,
-      table: buildSpanTable(emitted, undefined),
+      table: buildSpanTable(emitted),
       map,
     }),
   };

@@ -1,2 +1,0 @@
-import { Factory } from "./contracts.eff"
-export provider FactoryLive provides Factory

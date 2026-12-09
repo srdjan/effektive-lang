@@ -1,8 +1,7 @@
 // Validation of the Scope builtins: scoped, forkScoped, the explicit scope operations,
-// and the `using` block. This file also holds the borrow walk of a function parameter.
+// and the `using` block.
 
-import { AREA, type ValidationPath, type ValidationText } from "../report.ts";
-import { isTrue } from "../guards.ts";
+import { AREA, type ValidationPath } from "../report.ts";
 import {
   type ErrorId,
   type Expr,
@@ -300,17 +299,12 @@ export function withResource(
     );
     return c.poison();
   }
-  const acquired = unfold(c.env, a.result);
-  const opaque = acquired.kind === "named" &&
-    isTrue(c.ctx.world.types.get(acquired.id)?.opaque);
-  if (!opaque) {
-    c = checkOperationRecord(
-      c,
-      a.result,
-      `${path}.acquire.type.result`,
-      e.acquire.span,
-    );
-  }
+  c = checkOperationRecord(
+    c,
+    a.result,
+    `${path}.acquire.type.result`,
+    e.acquire.span,
+  );
   if (
     !same(c.env, a.result, u.parameters[0]) ||
     !same(c.env, a.result, r.parameters[0])
@@ -355,9 +349,13 @@ export function withResource(
       e.use.span,
     );
   }
-  const references = opaque ? borrowedReferences : scopedReferences;
-  c = references(c, e.use.body, e.use.parameters[0].id, `${path}.use.body`);
-  c = references(
+  c = scopedReferences(
+    c,
+    e.use.body,
+    e.use.parameters[0].id,
+    `${path}.use.body`,
+  );
+  c = scopedReferences(
     c,
     e.release.body,
     e.release.parameters[0].id,
@@ -374,53 +372,5 @@ export function withResource(
       invocationOf(r),
       EFFECT_ONLY,
     ]),
-  );
-}
-
-export function borrowedReferences(
-  c: ValidatorCore,
-  body: Expr,
-  id: ValidationText,
-  path: ValidationPath,
-): ValidatorCore {
-  return walkExprs(
-    body,
-    c,
-    (current, expr, parent, _grandparent, nested) => {
-      if (expr.kind === "reference" && expr.target === id) {
-        const index = parent?.kind === "perform" || parent?.kind === "call"
-          ? parent.arguments.indexOf(expr)
-          : -1;
-        const method = parent?.kind === "perform"
-          ? current.ctx.world.methods.get(parent.capability)
-          : undefined;
-        const valueType =
-          parent?.kind === "call" && parent.callee.kind === "reference"
-            ? current.ctx.world.values.get(parent.callee.target)
-            : undefined;
-        const functionType = valueType === undefined
-          ? undefined
-          : asFunction(current.env, valueType);
-        const methodBorrows = method?.borrows;
-        const methodBorrow = methodBorrows === undefined
-          ? undefined
-          : methodBorrows[index];
-        const functionBorrows = functionType?.borrows;
-        const functionBorrow = functionBorrows === undefined
-          ? undefined
-          : functionBorrows[index];
-        const borrowed = isTrue(methodBorrow) || isTrue(functionBorrow);
-        if (nested || index < 0 || !borrowed) {
-          current = flagCore(
-            current,
-            AREA.control,
-            path,
-            "borrowed handle may only pass to a borrow-qualified method",
-            expr.span,
-          );
-        }
-      }
-      return current;
-    },
   );
 }

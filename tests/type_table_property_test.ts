@@ -214,16 +214,16 @@ Deno.test("type table: a permuted description interns to the same ref and the sa
     { steps, withUnion, withLists, domains },
     {
       steps: 288,
-      withUnion: 52,
-      withLists: 123,
+      withUnion: 51,
+      withLists: 126,
       domains: {
-        literals: 77,
-        mixed: 7,
+        literals: 71,
+        mixed: 3,
         nominal: 50,
-        nullable: 21,
-        option: 38,
-        tagged: 44,
-        unsupported: 51,
+        nullable: 22,
+        option: 51,
+        tagged: 39,
+        unsupported: 52,
       },
     },
   );
@@ -263,7 +263,7 @@ Deno.test("type table: union is flat, idempotent, commutative, and associative",
       steps = steps + 1;
     }
   }
-  assertEquals({ steps, unionOperands }, { steps: 288, unionOperands: 32 });
+  assertEquals({ steps, unionOperands }, { steps: 288, unionOperands: 34 });
 });
 
 Deno.test("type table: two tables with different earlier interning give equal IR and text", () => {
@@ -340,7 +340,7 @@ Deno.test("type table: a memo warmed by other targets does not change an answer"
       else counts.notFit = counts.notFit + 1;
     }
   }
-  assertEquals(counts, { compared: 264, skipped: 24, fit: 183, notFit: 81 });
+  assertEquals(counts, { compared: 275, fit: 185, notFit: 90, skipped: 13 });
 });
 
 function checkerAnswer(world: World, source: Type, target: Type): boolean {
@@ -432,15 +432,15 @@ Deno.test("type table: the IR round trip and the id walkers agree on generated t
     }
   }
   assertEquals(counts, {
+    deferred: 131,
+    function: 61,
+    named: 150,
+    schema: 61,
     steps: 288,
-    schema: 56,
-    function: 60,
-    deferred: 127,
-    named: 142,
   });
 });
 
-/** The recursive rule of data-only types: unknown, functions, and opaque types are not data. */
+/** The recursive rule of data-only types: unknown and functions are not data. */
 function dataRule(
   definitions: Definitions,
   type: Type,
@@ -458,7 +458,6 @@ function dataRule(
   const visited = new Set([...seen, type.id]);
   const decl = definitions.types.find((entry) => entry.id === type.id);
   if (decl !== undefined) {
-    if (decl.opaque === true) return false;
     const body = decl.definition.kind === "alias"
       ? decl.definition.type
       : decl.definition.base;
@@ -491,16 +490,16 @@ Deno.test("type table: dataOnly follows the rule over the child types", () => {
       counts.steps = counts.steps + 1;
     }
   }
-  assertEquals(counts, { steps: 1152, data: 257, notData: 895 });
+  assertEquals(counts, { data: 237, notData: 915, steps: 1152 });
 });
 
-Deno.test("type table: unfold stops at an opaque type and at a repeat, and dataOnly rejects both", () => {
-  const ends: readonly ChainEnd[] = ["data", "opaque", "cycle"];
-  const counts = { data: 0, opaque: 0, cycle: 0, dataTrue: 0, dataFalse: 0 };
+Deno.test("type table: unfold stops at a repeat, and dataOnly rejects it", () => {
+  const ends: readonly ChainEnd[] = ["data", "cycle"];
+  const counts = { data: 0, cycle: 0, dataTrue: 0, dataFalse: 0 };
   for (const seed of SEEDS) {
     const g = generateWorld(seed).generator;
     for (let step = 0; step < STEPS; step = step + 1) {
-      const end = ends[step % 3];
+      const end = ends[step % 2];
       const chain: AliasChain = generateAliasChain(g, end);
       const env = envOf(chain.definitions);
       const where = `seed ${seed} step ${step} (${end})`;
@@ -520,11 +519,5 @@ Deno.test("type table: unfold stops at an opaque type and at a repeat, and dataO
       }
     }
   }
-  assertEquals(counts, {
-    data: 96,
-    opaque: 96,
-    cycle: 96,
-    dataTrue: 92,
-    dataFalse: 4,
-  });
+  assertEquals(counts, { cycle: 144, data: 144, dataFalse: 12, dataTrue: 132 });
 });

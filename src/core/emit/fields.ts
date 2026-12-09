@@ -5,7 +5,6 @@ import { tokenOfId } from "../ids.ts";
 import type { DeclarationId, Field, Type, TypeDecl } from "../ir.ts";
 import { isClosedUnitId } from "../ir.ts";
 import { childTypes, isDeferredKind } from "../type_kinds.ts";
-import { trueFlag } from "../util.ts";
 import {
   braces,
   bracketed,
@@ -72,7 +71,6 @@ function checkKind(
       return "none";
     }
     if (declaration.kind === "error") return "plain";
-    if (trueFlag(declaration.opaque)) return "none";
     if (taggedFields(declaration) !== undefined) return "tagged";
     return declaration.definition.kind === "alias"
       ? checkKind(scope, declaration.definition.type, seen)

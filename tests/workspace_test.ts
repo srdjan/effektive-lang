@@ -268,12 +268,11 @@ Deno.test("readWorkspace skips a listed file that disappears before its read", (
   assertEquals(read.ok && [...read.value.values()].sort(), ["a", "{}"]);
 });
 
-Deno.test("readTargetInputs leaves out the generated modules of .eff and .effi files", () => {
+Deno.test("readTargetInputs leaves out the generated modules of .eff files", () => {
   const header = (source: string) =>
     `// Generated from ${source} by the Effektive compiler. Do not edit.\n`;
   const m = memoryIo({
     "/p/a.ts": `${header("a.eff")}export {};\n`,
-    "/p/h.effi.ts": `${header("h.effi")}export {};\n`,
     "/p/host.ts": "export const host = 1;\n",
   });
   const result = readTargetInputs(m.io.fs, "/p");

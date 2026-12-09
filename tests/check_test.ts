@@ -215,8 +215,7 @@ Deno.test("the modules are checked in topological order", () => {
   const project = checkExamples();
   const order = [...project.modules.keys()];
   assert(order.indexOf("users-service") < order.indexOf("users"));
-  assert(order.indexOf("users-service") < order.indexOf("host/providers"));
-  assert(order.indexOf("host/providers") < order.indexOf("main"));
+  assert(order.indexOf("users") < order.indexOf("main"));
 });
 
 Deno.test("the type of log equals the type in log.ir.json", () => {
@@ -349,30 +348,6 @@ Deno.test("a pure function with empty sets takes its mode from the map", () => {
   );
   assert(total !== undefined && total.type.kind === "function");
   assertEquals(total.type.execution, "pure");
-});
-
-Deno.test("UsersLive has a provider type that provides every Users method", () => {
-  const project = checkExamples();
-  const value = interfaceOf(project, "host/providers").payload.values[0];
-  assertEquals(value.id, "value:host/providers#UsersLive");
-  assertEquals(value.type, {
-    kind: "provider",
-    provides: [
-      "cap:users-service#Users.all",
-      "cap:users-service#Users.find",
-      "cap:users-service#Users.save",
-    ],
-    acquisition: {
-      execution: "effect",
-      effects: { failures: [], requirements: [] },
-    },
-  });
-  // The interface carries the supporting declarations of users that the
-  // provider reaches (spec: the complete supporting type graph).
-  const payload = interfaceOf(project, "host/providers").payload;
-  assertEquals(names(payload.services), ["Users"]);
-  assertEquals(names(payload.types), ["User", "UserId"]);
-  assertEquals(names(payload.errors), ["StoreUnavailable"]);
 });
 
 Deno.test("the users interface exports functions and carries contract support", () => {

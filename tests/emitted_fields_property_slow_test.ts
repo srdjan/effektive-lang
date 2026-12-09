@@ -9,7 +9,7 @@
 // The checked entry reads one once, in the excess-property check of Effect.
 // L2: unions of records that share a literal field, and unions of tagged
 // records. Decode selects the declared branch for each member value.
-// L3: host provider methods whose result mixes tagged data with `Instant` or
+// L3: host layer methods whose result mixes tagged data with `Instant` or
 // `Duration`. The emitted module accepts a right payload, keeps own optional
 // presence, ignores an undeclared accessor, and rejects a wrong payload.
 //
@@ -385,7 +385,7 @@ function modelHost(random: Random) {
   return { t1, t2, u, cases };
 }
 
-function hostEffi(t1: string, t2: string, u: string): string {
+function hostMain(t1: string, t2: string, u: string): string {
   return `export type Text = string
 export type Ev = { label: Text }
 export type Other = { label: Text }
@@ -394,13 +394,6 @@ export type Meta = { ${t1}?: Text, ${t2}?: Text, ${u}?: unknown }
 export service Feed {
 ${SHAPES.map((s, k) => `  m${k}(mode: Text): ${shapeType(s)}`).join("\n")}
 }
-export provider FeedLive provides Feed
-`;
-}
-
-function hostMain(t1: string, t2: string, u: string): string {
-  return `import { Ev, Feed, FeedLive, Meta, Text } from "host:feed"
-export const live: Layer<Feed> = FeedLive
 ${
     SHAPES.map((s, k) =>
       `const get${k} = (mode: Text): ${
@@ -419,7 +412,7 @@ export const unknown${k} = (mode: Text): Option<unknown> with Feed.m${k} ~> get$
 function hostModule(cases: Record<string, readonly HostCase[]>): string {
   const table = JSON.stringify(cases);
   return `import { Effect, Layer } from "effect";
-import { Ev, Feed } from "./host.effi.ts";
+import { Ev, Feed } from "./main.ts";
 
 interface Spec {
   badTag: boolean;
@@ -560,10 +553,7 @@ console.log(JSON.stringify({ l1, l2, l3 }));
     files: {
       "rec.eff": recText,
       "main.eff": hostMain(host.t1, host.t2, host.u),
-      "host.effi": hostEffi(host.t1, host.t2, host.u),
-      "effektive.json": JSON.stringify({
-        host: { feed: { interface: "./host.effi", module: "./host.ts" } },
-      }),
+      "effektive.json": "{}",
     },
     extra: { "host.ts": hostModule(host.cases) },
     run,

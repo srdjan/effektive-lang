@@ -342,7 +342,6 @@ function InputEngine(
       case SyntaxKind.ErrorDecl:
       case SyntaxKind.ServiceDecl:
       case SyntaxKind.ServiceMethod:
-      case SyntaxKind.ProviderDecl:
       case SyntaxKind.ConstDecl:
       case SyntaxKind.ParamList:
       case SyntaxKind.Param:
@@ -510,7 +509,7 @@ function InputEngine(
     if (target?.kind === "local") {
       return inputEngineTyped(inputEngineLocalTypes.get(target.id));
     }
-    if (target?.kind === "value" || target?.kind === "provider") {
+    if (target?.kind === "value") {
       return inputEngineTyped(inputEngineBenv.values(target.id));
     }
     if (target?.kind === "cap") {

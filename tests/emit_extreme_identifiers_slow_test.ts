@@ -103,9 +103,7 @@ Deno.test("extreme identifiers preserve formatting, execution and source mapping
   );
   assert(checked.ok, JSON.stringify(checked));
   const lowered = assertValidProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const imports = ['import { Effect, Option, Schema } from "effect";'];
   const runs: string[] = [];
   await withTempDir(
@@ -151,7 +149,7 @@ Deno.test("extreme identifiers preserve formatting, execution and source mapping
           : `${alias}.read()`;
         runs.push(call);
         // Verify actual mapped tokens after the new breaks, not only span bounds.
-        const table = buildSpanTable(generated, undefined);
+        const table = buildSpanTable(generated);
         if (c.kind === "member") {
           const field = identifier("field", c.width);
           const offset = generated.text.lastIndexOf(`.${field}`) + 1;

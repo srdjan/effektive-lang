@@ -3,13 +3,10 @@
 // generated. This file imports only types.
 
 import type { ModuleName } from "./ids.ts";
-import type { FileMode } from "./syntax.ts";
 
 export type PathText = string;
 export type OptionalPath = PathText | undefined;
 export type PathMatch = boolean;
-export type HostLabel = string;
-export type HostKey = string;
 export type SourceText = string;
 
 /** Joins a root and a root-relative path. An empty root or "." gives the path itself. */
@@ -42,47 +39,34 @@ export function normalizeRelative(path: PathText): OptionalPath {
 }
 
 const SOURCE_EXTENSION = ".eff";
-const INTERFACE_EXTENSION = ".effi";
+const RETIRED_EXTENSION = ".effi";
 
 export function isSourcePath(path: PathText): PathMatch {
   return path.endsWith(SOURCE_EXTENSION);
 }
 
-export function isInterfacePath(path: PathText): PathMatch {
-  return path.endsWith(INTERFACE_EXTENSION);
+/**
+ * True for a path that ends in `.effi`. The language removed this file kind.
+ * The project loader reports each such file with `module/006`.
+ */
+export function isRetiredInterfacePath(path: PathText): PathMatch {
+  return path.endsWith(RETIRED_EXTENSION);
 }
 
-export function isModulePath(path: PathText): PathMatch {
-  return isSourcePath(path) || isInterfacePath(path);
-}
-
-/** `.effi` files are host interface files. Every other path parses as `.eff`. */
-export function fileModeOf(path: PathText): FileMode {
-  return isInterfacePath(path) ? "effi" : "eff";
-}
-
-/** The module name of a file: its root-relative path without `.eff` or `.effi`. */
+/** The module name of a file: its root-relative path without `.eff`. */
 export function moduleNameOf(path: PathText): ModuleName {
-  if (isInterfacePath(path)) {
-    return path.slice(0, -INTERFACE_EXTENSION.length);
-  }
   if (isSourcePath(path)) return path.slice(0, -SOURCE_EXTENSION.length);
   return path;
 }
 
-/** The generated file of a source path: `x.eff` gives `x.ts`, `x.effi` gives `x.effi.ts`. */
+/** The generated file of a source path: `x.eff` gives `x.ts`. */
 export function generatedPathOf(path: PathText): PathText {
-  return isInterfacePath(path) ? `${path}.ts` : `${moduleNameOf(path)}.ts`;
+  return `${moduleNameOf(path)}.ts`;
 }
 
 /** The source map of a generated file: `x.ts` gives `x.ts.map`. */
 export function sourceMapPathOf(generatedPath: PathText): PathText {
   return `${generatedPath}.map`;
-}
-
-/** The `.eff` and `.effi` paths of a module name, in that order. */
-export function modulePathsOf(module: ModuleName): [string, string] {
-  return [`${module}${SOURCE_EXTENSION}`, `${module}${INTERFACE_EXTENSION}`];
 }
 
 /** The last segment of a path. */
@@ -99,14 +83,9 @@ export function isPreludeModule(module: ModuleName): PathMatch {
 
 const HOST_PREFIX = "host:";
 
-/** True for a host label such as `host:providers`. */
-export function isHostLabel(label: HostLabel): PathMatch {
-  return label.startsWith(HOST_PREFIX);
-}
-
-/** The registry key of a host label: `providers` for `host:providers`. */
-export function hostKeyOf(label: HostLabel): HostKey {
-  return label.slice(HOST_PREFIX.length);
+/** True for an import specifier with the removed `host:` prefix. */
+export function isRetiredHostSpecifier(specifier: PathText): PathMatch {
+  return specifier.startsWith(HOST_PREFIX);
 }
 
 function directoryOf(path: string): string[] {
@@ -145,9 +124,7 @@ const LINE_TERMINATORS: readonly string[] = ["\r", "\u2028", "\u2029"];
  * The source that the first line of `text` names, when that line is exactly a
  * generated header. One trailing `\r` is ignored. Otherwise undefined.
  *
- * The source is a `.eff` or `.effi` path with a nonempty stem and no line
- * terminator. This is the language of the former pattern
- * `^// Generated from (.+\.effi?) by the Effektive compiler\. Do not edit\.$`.
+ * The source is a `.eff` path with a nonempty stem and no line terminator.
  */
 export function generatedSourceOf(text: SourceText): OptionalPath {
   const firstLine = text.split("\n", 1)[0];
@@ -156,10 +133,8 @@ export function generatedSourceOf(text: SourceText): OptionalPath {
     return undefined;
   }
   const source = line.slice(HEADER_PREFIX.length, -HEADER_SUFFIX.length);
-  const extension = isInterfacePath(source)
-    ? INTERFACE_EXTENSION
-    : SOURCE_EXTENSION;
-  const hasStem = isModulePath(source) && source.length > extension.length;
+  const hasStem = isSourcePath(source) &&
+    source.length > SOURCE_EXTENSION.length;
   return hasStem && !LINE_TERMINATORS.some((t) => source.includes(t))
     ? source
     : undefined;

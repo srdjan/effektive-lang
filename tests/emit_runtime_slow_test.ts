@@ -1425,9 +1425,7 @@ export const foldNamed = (): EffFn => fold([effFn], effFn, stepFn)
   assert(checked.ok, JSON.stringify(checked));
   assertEquals(checked.value.diagnostics, []);
   const lowered = lowerProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const output = await runStrictTarget(
     emitted,
     `
@@ -1723,9 +1721,7 @@ export const b21 = (d: Duration, n: Int): Duration => d / n + (n * 1ms)
   assert(checked.ok, JSON.stringify(checked));
   assertEquals(checked.value.diagnostics, []);
   const lowered = lowerProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const mod = emitted.get("main");
   assert(mod !== undefined && mod.ok, JSON.stringify(mod));
   await withTempDir("effektive-review-fmt-", async (dir) => {
@@ -1792,13 +1788,11 @@ console.log(JSON.stringify({ values, ticks }));
   });
 });
 
-Deno.test("PRU4.2: host provider returning { ev: Ev, at: Instant } or { ev: Ev, d: Duration } checks payloads at runtime", async () => {
+Deno.test("PRU4.2: host layer returning { ev: Ev, at: Instant } or { ev: Ev, d: Duration } checks payloads at runtime", async () => {
   const output = await compileStrictTarget(
     {
-      "effektive.json": JSON.stringify({
-        host: { feed: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": `
+      "effektive.json": "{}",
+      "main.eff": `
 export type Text = string
 export type Ev = { label: Text }
 export type Other = { label: Text }
@@ -1807,11 +1801,6 @@ export service Feed {
   atInstant(mode: Text): { ev: Ev, at: Instant }
   withDuration(mode: Text): { ev: Ev, d: Duration }
 }
-export provider FeedLive provides Feed
-`,
-      "main.eff": `
-import { Ev, Feed, FeedLive, Text } from "host:feed"
-export const live: Layer<Feed> = FeedLive
 export const getAt = (mode: Text): { ev: Ev, at: Instant } with Feed.atInstant ~>
   Feed.atInstant(mode)
 export const getDur = (mode: Text): { ev: Ev, d: Duration } with Feed.withDuration ~>
@@ -1821,7 +1810,8 @@ export const getDur = (mode: Text): { ev: Ev, d: Duration } with Feed.withDurati
     ["main.eff"],
     `
 import { Cause, Effect, Exit } from "effect";
-import { getAt, getDur, live } from "./main.ts";
+import { getAt, getDur } from "./main.ts";
+import { FeedLive as live } from "./host.ts";
 
 const goodAt = await Effect.runPromise(getAt("good").pipe(Effect.provide(live)));
 const badTagAt = await Effect.runPromiseExit(getAt("bad-tag").pipe(Effect.provide(live)));
@@ -1847,7 +1837,7 @@ console.log(JSON.stringify({
     {
       "host.ts": `
 import { Effect, Layer } from "effect";
-import { Ev, Feed } from "./host.effi.ts";
+import { Ev, Feed } from "./main.ts";
 
 export const FeedLive = Layer.succeed(Feed)({
   atInstant: (mode) => {
@@ -1880,32 +1870,26 @@ export const FeedLive = Layer.succeed(Feed)({
     },
   );
   assertEquals(JSON.parse(output), {
-    goodAt: { ev: { _tag: "host#Ev", label: "ok" }, at: 1000 },
+    goodAt: { ev: { _tag: "main#Ev", label: "ok" }, at: 1000 },
     badTagAtFailed: true,
     badTagAtHasLabel: true,
     badInstantFailed: true,
     badInstantHasLabel: true,
-    goodDur: { ev: { _tag: "host#Ev", label: "dur" }, d: 250 },
+    goodDur: { ev: { _tag: "main#Ev", label: "dur" }, d: 250 },
     badDurFailed: true,
     badDurHasLabel: true,
   });
 });
 
-Deno.test("PRU4.3: match on void | null, unknown | null, and opaque Handle | null preserves undefined at runtime", async () => {
+Deno.test("PRU4.3: match on void | null and unknown | null preserves undefined at runtime", async () => {
   const output = await compileStrictTarget(
     {
-      "effektive.json": JSON.stringify({
-        host: { h: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-      "host.effi": `export opaque type Handle
-`,
+      "effektive.json": "{}",
       "main.eff": `
-import { Handle } from "host:h"
 type Int = int
 type Nil = null
 type VoidOrNull = void | Nil
 type UnknownOrNull = unknown | Nil
-type HandleOrNull = Handle | Nil
 type IntOrVoid = Int | void
 type IntOrUnknown = Int | unknown
 
@@ -1913,13 +1897,11 @@ export const matchVoid = (x: VoidOrNull): IntOrVoid =>
   match x { null => 1, v => v }
 export const matchUnknown = (x: UnknownOrNull): IntOrUnknown =>
   match x { null => 1, v => v }
-export const matchOpaque = (x: HandleOrNull, fallback: Handle): Handle =>
-  match x { null => fallback, v => v }
 `,
     },
     ["main.eff"],
     `
-import { matchVoid, matchUnknown, matchOpaque } from "./main.ts";
+import { matchVoid, matchUnknown } from "./main.ts";
 
 console.log(JSON.stringify({
   voidUndefIsUndef: matchVoid(undefined) === undefined,
@@ -1927,15 +1909,9 @@ console.log(JSON.stringify({
   unknownUndefIsUndef: matchUnknown(undefined) === undefined,
   unknownNull: matchUnknown(null),
   unknownValue: matchUnknown("keep"),
-  opaqueUndefIsUndef: matchOpaque(undefined, 99) === undefined,
-  opaqueNull: matchOpaque(null, 99),
-  opaqueValue: matchOpaque(42, 99),
 }));
 `,
     "effektive-review-pru4-3-",
-    {
-      "host.ts": `export type Handle = number | undefined;\n`,
-    },
   );
   assertEquals(JSON.parse(output), {
     voidUndefIsUndef: true,
@@ -1943,9 +1919,6 @@ console.log(JSON.stringify({
     unknownUndefIsUndef: true,
     unknownNull: 1,
     unknownValue: "keep",
-    opaqueUndefIsUndef: true,
-    opaqueNull: 99,
-    opaqueValue: 42,
   });
 });
 
@@ -1970,9 +1943,7 @@ export const mk = (): HasToString fails SchemaIssue ~>
   assert(checked.ok, JSON.stringify(checked));
   assertEquals(checked.value.diagnostics, []);
   const lowered = lowerProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const mod = emitted.get("main");
   assert(mod !== undefined && mod.ok, JSON.stringify(mod));
   const adapterHeaders =
@@ -2096,9 +2067,7 @@ export const errorUnionNarrowed2 = (): Int => {
   assert(checked.ok, JSON.stringify(checked));
   assertEquals(checked.value.diagnostics, []);
   const lowered = lowerProject(checked.value);
-  const emitted = emitProject(lowered, {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const mod = emitted.get("main");
   assert(mod !== undefined && mod.ok, JSON.stringify(mod));
   await withTempDir("effektive-review-rec2-fmt-", async (dir) => {

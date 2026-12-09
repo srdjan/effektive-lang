@@ -10,8 +10,6 @@ import type { SchemaPresence } from "./types.ts";
 
 export type NodeId = number;
 
-export type FileMode = "eff" | "effi";
-
 /** Stable numeric syntax kinds stored in compact syntax-tree arrays. */
 export const SyntaxKind = {
   Token: 0,
@@ -24,7 +22,6 @@ export const SyntaxKind = {
   ErrorDecl: 7,
   ServiceDecl: 8,
   ServiceMethod: 9,
-  ProviderDecl: 10,
   ConstDecl: 11,
   ParamList: 12,
   Param: 13,
@@ -213,7 +210,6 @@ export function typeWords(): IterableIterator<SyntaxText> {
 export type SyntaxTree = {
   readonly source: string;
   readonly text: string;
-  readonly mode: FileMode;
   readonly lexed: Lexed;
   readonly root: NodeId;
   /** Number of nodes. */

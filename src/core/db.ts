@@ -69,7 +69,7 @@ import {
   configKey,
   type ProjectConfig,
 } from "./project_config.ts";
-import { isSourcePath, joinPath } from "./paths.ts";
+import { isRetiredInterfacePath, isSourcePath, joinPath } from "./paths.ts";
 import type { ModuleResolution } from "./resolve.ts";
 import { memoryHost, type Result } from "./source.ts";
 import { type TypeReader, TypeTable } from "./types.ts";
@@ -265,8 +265,8 @@ export function Revision(state: RevisionState): Revision {
   }
 
   /**
-   * The module names, imported modules before their importers. Each `.eff` and
-   * `.effi` module has one generated module, so this is also their list.
+   * The module names, imported modules before their importers. Each `.eff`
+   * module has one generated module, so this is also their list.
    */
   function moduleNames(): readonly string[] {
     return [...entries.keys()];
@@ -565,7 +565,9 @@ export function Program(root: ProgramRoot | undefined): Program {
         file[1],
       );
     }
-    const entryPaths = [...files.keys()].filter(isSourcePath).sort(compareText);
+    const entryPaths = [...files.keys()]
+      .filter((path) => isSourcePath(path) || isRetiredInterfacePath(path))
+      .sort(compareText);
     const analyzed = analyzeProject(
       memoryHost(hostFiles),
       programRoot,

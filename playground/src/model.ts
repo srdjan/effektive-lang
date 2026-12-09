@@ -4,7 +4,6 @@
 
 import {
   caught,
-  isInterfacePath,
   lineStarts,
   positionOf,
   type Severity,
@@ -30,7 +29,7 @@ function decode(text: string): string | undefined {
 
 /**
  * The file that a URL hash selects. The hash looks like `#users.eff` or
- * `#host%2Fproviders.effi`. The result is the decoded path when `paths`
+ * `#sub%2Fusers.eff`. The result is the decoded path when `paths`
  * contains it, else `DEFAULT_TAB`. A malformed escape gives `DEFAULT_TAB`.
  */
 export function tabFromHash(
@@ -161,17 +160,13 @@ export function savingLabel(
 
 /**
  * The saving label that the page shows for a file.
- * Stale output belongs to older source, and the companion module of an
- * interface is a check module, not its translation, so neither compares.
+ * Stale output belongs to older source, so it does not compare.
  */
 export function outputSaving(
   state: OutputState,
-  path: SourcePath,
   source: SourceText,
 ): SourceText {
-  return state.tag === "text" && !isInterfacePath(path)
-    ? savingLabel(source, state.text)
-    : "";
+  return state.tag === "text" ? savingLabel(source, state.text) : "";
 }
 
 /** One labelled block of the hover tooltip. `code` is false for a plain message. */

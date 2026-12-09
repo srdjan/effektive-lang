@@ -1,6 +1,6 @@
 // A property test of the emitted runtime helpers. For each seed, one program
 // and one subprocess run seeded cases through `int` and `Duration` arithmetic,
-// the rounding builtins, `at`, `sort`, and a host provider with data results.
+// the rounding builtins, `at`, `sort`, and a host layer with data results.
 //
 // L1: `+`, `-`, `*`, unary minus, `Duration` arithmetic, and the rounding
 // builtins equal a BigInt model near the safe limits. An unsafe result throws
@@ -9,7 +9,7 @@
 // L2: `at` follows the index rule of its helper, `sort` orders numbers with NaN
 // and strings by code unit and keeps equal keys in input order, and a key
 // function reads each element once.
-// L3: a host provider result fits its type exactly when the checked boundary
+// L3: a host layer result fits its type exactly when the checked boundary
 // accepts it, `Schema.is` agrees, and a rejection is a `TypeError` that names
 // the method.
 
@@ -31,9 +31,7 @@ const SEEDS = [3, 17, 31, 59] as const;
 const LIMIT = Number.MAX_SAFE_INTEGER;
 const BIG_LIMIT = BigInt(LIMIT);
 
-const PROGRAM = `import { Entry, Store, StoreLive } from "host:store"
-
-type Int = int
+const PROGRAM = `type Int = int
 type Num = number
 type Text = string
 type Maybe = Int | null
@@ -44,7 +42,16 @@ type NRow = { v: Num, id: Int }
 type NRows = NRow[]
 type SRow = { s: Text, id: Int }
 type SRows = SRow[]
+export type Count = int
+export type Row = { id: Text, n: Count }
+export type Gap = { id: Text }
+export type Entry = Row | Gap
 type Entries = Entry[]
+
+export service Store {
+  get(): Entry
+  list(): Entry[]
+}
 
 export const add = (a: Int, b: Int): Int => a + b
 export const sub = (a: Int, b: Int): Int => a - b
@@ -64,25 +71,12 @@ export const sortNums = (xs: Nums): Nums => sort(xs)
 export const sortTexts = (xs: Texts): Texts => sort(xs)
 export const byNum = (rows: NRows): NRows => sort(rows, (r) => r.v)
 export const byText = (rows: SRows): SRows => sort(rows, (r) => r.s)
-export const live: Layer<Store> = StoreLive
 export const get = (): Entry with Store.get ~> Store.get()
 export const list = (): Entries with Store.list ~> Store.list()
 `;
 
-const HOST_INTERFACE = `export type Text = string
-export type Count = int
-export type Row = { id: Text, n: Count }
-export type Gap = { id: Text }
-export type Entry = Row | Gap
-export service Store {
-  get(): Entry
-  list(): Entry[]
-}
-export provider StoreLive provides Store
-`;
-
 const HOST_MODULE = `import { Effect, Layer } from "effect";
-import { Store } from "./host.effi.ts";
+import { Store } from "./main.ts";
 
 export const state: { get: unknown; list: unknown } = { get: 0, list: [] };
 
@@ -96,7 +90,7 @@ export const StoreLive = Layer.succeed(Store)({
 const script = (plan: unknown): string => `
 import { Cause, Effect, Exit, Option, Schema } from "effect";
 import * as M from "./main.ts";
-import { Entry, Gap, Row } from "./host.effi.ts";
+import { Entry, Gap, Row } from "./main.ts";
 import { state, StoreLive } from "./host.ts";
 
 type Slot = readonly ["s" | "n" | "null", string];
@@ -184,7 +178,7 @@ const makeValue = (spec: Spec): unknown => {
     case "null": return null;
     case "undefined": return undefined;
     case "array": return [];
-    case "text": return "host#Row";
+    case "text": return "main#Row";
     case "object":
       return Object.fromEntries(
         Object.entries(spec.fields).map(([key, value]) => [key, slot(value)]),
@@ -372,13 +366,13 @@ function atCase(random: Random): readonly [(number | null)[], string] {
 }
 
 const TAGS: readonly (Slot | undefined)[] = [
-  ["s", "host#Row"],
-  ["s", "host#Row"],
-  ["s", "host#Row"],
-  ["s", "host#Gap"],
-  ["s", "host#Gap"],
-  ["s", "host#Gap"],
-  ["s", "host#Other"],
+  ["s", "main#Row"],
+  ["s", "main#Row"],
+  ["s", "main#Row"],
+  ["s", "main#Gap"],
+  ["s", "main#Gap"],
+  ["s", "main#Gap"],
+  ["s", "main#Other"],
   ["n", "7"],
   ["null", ""],
   undefined,
@@ -578,9 +572,9 @@ function fitsEntry(spec: Spec): boolean {
   const { _tag, id, n } = spec.fields;
   const idFits = isUnitSlot(id, "s");
   const countFits = isUnitSlot(n, "n") && Number.isSafeInteger(Number(n[1]));
-  return (_tag?.[1] === "host#Row" && _tag[0] === "s" && idFits &&
+  return (_tag?.[1] === "main#Row" && _tag[0] === "s" && idFits &&
     countFits) ||
-    (_tag?.[1] === "host#Gap" && _tag[0] === "s" && idFits);
+    (_tag?.[1] === "main#Gap" && _tag[0] === "s" && idFits);
 }
 
 // ------------------------------------------------------------------ results
@@ -624,14 +618,8 @@ function runOf(seed: number): Promise<Run> {
   if (known !== undefined) return known;
   const plan = planOf(seed);
   const started = withTemporary(async (dir) => {
-    Deno.writeTextFileSync(
-      `${dir}/effektive.json`,
-      JSON.stringify({
-        host: { store: { interface: "./host.effi", module: "./host.ts" } },
-      }),
-    );
+    Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
     Deno.writeTextFileSync(`${dir}/main.eff`, PROGRAM);
-    Deno.writeTextFileSync(`${dir}/host.effi`, HOST_INTERFACE);
     Deno.writeTextFileSync(`${dir}/host.ts`, HOST_MODULE);
     build(dir, ["main.eff"]);
     const outcome = await runScript(dir, script(plan));

@@ -1,12 +1,10 @@
 // Tests for the parser of `deno check` output and the mapping of a
 // TypeScript diagnostic back to the Effektive source. The captured output
-// texts are in fixtures/host-boundary/. They show the real format of
-// `deno check` 2.9.8 for the wrong host module of that fixture.
+// texts below show the format of `deno check` 2.9.8.
 
 import { assert, assertEquals } from "@std/assert";
 import {
   buildSpanTable,
-  hostImportSpans,
   mapTscDiagnostic,
   parseDenoCheck,
   type SpanTable,
@@ -14,30 +12,47 @@ import {
 } from "../src/core/typescript.ts";
 import { lineStarts, positionOf } from "../src/core/frontend.ts";
 import {
-  COMPANION_FILES,
   emitFilesWithProject,
   EXAMPLE_ENTRIES,
   exampleFiles,
-  FIXTURES,
-  hostBoundaryManifest,
   spanText,
 } from "./helpers.ts";
 
 const ROOT = "/work/project";
-const DIRECTORY = "host-boundary/users-live-missing-method/";
 
-function captured(name: string): string {
-  return Deno.readTextFileSync(new URL(`${DIRECTORY}${name}`, FIXTURES));
-}
+const ONE_ERROR = [
+  "Check main.ts",
+  "TS2375 [ERROR]: Type 'Layer<WrongUsers, never, never>' is not assignable to type 'Layer<Users, never, never>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.",
+  "  Type 'Users' is not assignable to type 'WrongUsers'.",
+  "    The types of 'Service.find' are incompatible between these types.",
+  "const UsersLive: Layer.Layer<Users> = WrongLive;",
+  "      ~~~~~~~~~",
+  "    at file:///work/project/main.ts:8:7",
+  "",
+  "error: Type checking failed.",
+  "",
+].join("\n");
+
+const TWO_ERRORS = [
+  ONE_ERROR.split("\nerror: Type checking failed.")[0],
+  "TS2322 [ERROR]: Type 'string' is not assignable to type 'number'.",
+  'export const broken: number = "text";',
+  "             ~~~~~~",
+  "    at file:///work/project/users-live.ts:21:14",
+  "",
+  "Found 2 errors.",
+  "",
+  "error: Type checking failed.",
+  "",
+].join("\n");
 
 const examples = emitFilesWithProject(exampleFiles(), EXAMPLE_ENTRIES);
 const sources = exampleFiles();
 
 function tables(): ReadonlyMap<string, SpanTable> {
-  const imports = hostImportSpans(examples.project);
   const result = new Map<string, SpanTable>();
-  for (const [name, module] of examples.emitted) {
-    result.set(module.path, buildSpanTable(module, imports.get(name)));
+  for (const module of examples.emitted.values()) {
+    result.set(module.path, buildSpanTable(module));
   }
   return result;
 }
@@ -52,8 +67,8 @@ function diagnosticAt(
 
 // ------------------------------------------------------------------ parsing
 
-Deno.test("parseDenoCheck reads the diagnostic of a captured deno check run", () => {
-  const output = parseDenoCheck(captured("deno-check.txt"), ROOT);
+Deno.test("parseDenoCheck reads the diagnostic of a deno check run", () => {
+  const output = parseDenoCheck(ONE_ERROR, ROOT);
   assertEquals(output.other, []);
   assertEquals(output.diagnostics.length, 1);
   const found = output.diagnostics[0];
@@ -69,12 +84,12 @@ Deno.test("parseDenoCheck reads the diagnostic of a captured deno check run", ()
   );
   // The detail holds the rest of the message, the source line, and its underline.
   assert(found.detail.includes("The types of 'Service.find' are incompatible"));
-  assert(found.detail.includes("const UsersLive$host: Layer.Layer<Users>"));
-  assert(found.detail.includes("~~~~~~~~~~~~~~"));
+  assert(found.detail.includes("const UsersLive: Layer.Layer<Users>"));
+  assert(found.detail.includes("~~~~~~~~~"));
 });
 
 Deno.test("parseDenoCheck reads several diagnostics and drops the summary lines", () => {
-  const output = parseDenoCheck(captured("deno-check-two.txt"), ROOT);
+  const output = parseDenoCheck(TWO_ERRORS, ROOT);
   assertEquals(output.other, []);
   assertEquals(
     output.diagnostics.map((d) => [d.file, d.line, d.column, d.code]),
@@ -213,38 +228,6 @@ Deno.test("parseDenoCheck removes the undefined advice from a TS2379 message", (
   );
 });
 
-Deno.test("a diagnostic on a host assertion maps to host-boundary/001 on the import", () => {
-  const output = parseDenoCheck(captured("deno-check.txt"), ROOT);
-  const mapped = mapTscDiagnostic(output.diagnostics[0], tables(), undefined);
-  assert(mapped.tag === "host-boundary", JSON.stringify(mapped));
-  assertEquals(mapped.tsCode, 2375);
-  const diagnostic = mapped.diagnostic;
-  assertEquals(diagnostic.code, "host-boundary/001");
-  assertEquals(diagnostic.category, "host-boundary");
-  assertEquals(diagnostic.severity, "error");
-  assertEquals(diagnostic.span.source, "main.eff");
-  assertEquals(spanText(sources["main.eff"], diagnostic.span), "UsersLive");
-  assert(diagnostic.message.includes("providers"));
-  assert(diagnostic.message.includes("TS2375"));
-});
-
-Deno.test("every position of the host assertion maps to host-boundary/001", () => {
-  const table = tables().get("main.ts");
-  assert(table !== undefined);
-  const text = examples.emitted.get("main")?.text ?? "";
-  const assertion = table.hostAssertions[0];
-  const starts = lineStarts(text);
-  for (let offset = assertion.start; offset < assertion.end; offset++) {
-    const position = positionOf(starts, text, offset);
-    const mapped = mapTscDiagnostic(
-      diagnosticAt("main.ts", position.line, position.column),
-      tables(),
-      undefined,
-    );
-    assertEquals(mapped.tag, "host-boundary", `offset ${offset}`);
-  }
-});
-
 Deno.test("a diagnostic inside a printed node maps to its source span", () => {
   const text = examples.emitted.get("users")?.text ?? "";
   const offset = text.indexOf("new UserMissing");
@@ -252,7 +235,6 @@ Deno.test("a diagnostic inside a printed node maps to its source span", () => {
   const mapped = mapTscDiagnostic(
     diagnosticAt("users.ts", position.line, position.column),
     tables(),
-    undefined,
   );
   assert(mapped.tag === "source", JSON.stringify(mapped));
   assertEquals(mapped.tsCode, 2322);
@@ -262,33 +244,11 @@ Deno.test("a diagnostic inside a printed node maps to its source span", () => {
   );
 });
 
-Deno.test("a diagnostic inside a companion declaration maps to its .effi span", () => {
-  const companion = emitFilesWithProject(COMPANION_FILES, ["main.eff"]);
-  const module = companion.emitted.get("host");
-  assert(module !== undefined);
-  assertEquals(module.path, "host.effi.ts");
-  const table = buildSpanTable(module, undefined);
-  const offset = module.text.indexOf("Schema.Struct");
-  const position = positionOf(lineStarts(module.text), module.text, offset);
-  const mapped = mapTscDiagnostic(
-    diagnosticAt(module.path, position.line, position.column),
-    new Map([[module.path, table]]),
-    undefined,
-  );
-  assert(mapped.tag === "source", JSON.stringify(mapped));
-  assertEquals(mapped.span.source, "host.effi");
-  assertEquals(
-    spanText(COMPANION_FILES["host.effi"], mapped.span),
-    "type Token = { id: Label, handle: Handle }",
-  );
-});
-
 Deno.test("a diagnostic outside every record or in an unknown file keeps its generated position", () => {
   // Line 3 of main.ts is an import of the generated file.
   const inImports = mapTscDiagnostic(
     diagnosticAt("main.ts", 3, 2),
     tables(),
-    undefined,
   );
   assertEquals(inImports, {
     tag: "generated",
@@ -298,75 +258,11 @@ Deno.test("a diagnostic outside every record or in an unknown file keeps its gen
     tsCode: 2322,
     message: "message",
   });
-  const inHost = mapTscDiagnostic(
-    diagnosticAt("users-live.ts", 21, 14),
-    tables(),
-    undefined,
-  );
-  assertEquals(inHost.tag, "generated");
-  const inKnownHost = mapTscDiagnostic(
-    diagnosticAt("users-live.ts", 21, 14),
-    tables(),
-    new Map([["users-live.ts", "providers"]]),
-  );
-  assertEquals(inKnownHost, {
-    tag: "host-module",
-    key: "providers",
-    file: "users-live.ts",
-    line: 21,
-    column: 14,
-    tsCode: 2322,
-    message: "message",
-  });
   const pastEnd = mapTscDiagnostic(
     diagnosticAt("main.ts", 999, 1),
     tables(),
-    undefined,
   );
   assertEquals(pastEnd.tag, "generated");
-});
-
-Deno.test("a host assertion without an import span is not reported as host-boundary", () => {
-  const module = examples.emitted.get("main");
-  assert(module !== undefined);
-  const bare = new Map([["main.ts", buildSpanTable(module, undefined)]]);
-  const assertion = bare.get("main.ts")?.hostAssertions[0];
-  assert(assertion !== undefined);
-  const position = positionOf(
-    lineStarts(module.text),
-    module.text,
-    assertion.start,
-  );
-  const mapped = mapTscDiagnostic(
-    diagnosticAt("main.ts", position.line, position.column),
-    bare,
-    undefined,
-  );
-  assertEquals(mapped.tag, "generated");
-});
-
-Deno.test("the host-boundary manifest names the import span in main.eff", () => {
-  const fixtures = hostBoundaryManifest();
-  assertEquals(fixtures.length, 1);
-  for (const fixture of fixtures) {
-    assertEquals(fixture.code, "host-boundary/001");
-    const host = Deno.statSync(
-      new URL(`host-boundary/${fixture.directory}/${fixture.host}`, FIXTURES),
-    );
-    assert(host.isFile);
-    const span = hostImportSpans(examples.project).get("main")?.get(
-      fixture.expected.text,
-    );
-    assert(span !== undefined);
-    assertEquals(span.source, fixture.expected.source);
-    const text = sources[fixture.expected.source];
-    const position = positionOf(lineStarts(text), text, span.start);
-    assertEquals(
-      [position.line, position.column],
-      [fixture.expected.line, fixture.expected.column],
-    );
-    assertEquals(spanText(text, span), fixture.expected.text);
-  }
 });
 
 Deno.test("H6: parseDenoCheck strips the leading slash on Windows drive file URLs", () => {

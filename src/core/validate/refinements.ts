@@ -1,5 +1,4 @@
 import { AREA, type ValidationPath } from "./report.ts";
-import { isTrue } from "./guards.ts";
 import {
   bigInteger,
   emptyMap,
@@ -320,7 +319,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     const proof = proofs[0];
     const declaration = ctx.world.types.get(target);
     if (
-      declaration === undefined || isTrue(declaration.opaque) ||
+      declaration === undefined ||
       declaration.definition.kind !== "nominal" ||
       declaration.predicate === undefined ||
       !ownsSealed(ctx.world.env, target)
@@ -564,23 +563,12 @@ export function checkRefinementDeclaration(
 ): Ctx {
   const predicate = declaration.predicate;
   if (predicate === undefined) return ctx;
-  if (declaration.span.source.endsWith(".effi")) {
+  if (declaration.definition.kind !== "nominal") {
     ctx = flag(
       ctx,
       AREA.types,
       `${path}.predicate`,
-      "host interfaces must expose unrefined data",
-      declaration.span,
-    );
-  }
-  if (
-    isTrue(declaration.opaque) || declaration.definition.kind !== "nominal"
-  ) {
-    ctx = flag(
-      ctx,
-      AREA.types,
-      `${path}.predicate`,
-      "a predicate belongs only to a non-opaque type with identity",
+      "a predicate belongs only to a type with identity",
       declaration.span,
     );
     return ctx;

@@ -49,15 +49,6 @@ export function layer(
     );
     return c.poison();
   }
-  if (service.methods.some((m) => m.borrows?.some((b) => b))) {
-    c = flagCore(
-      c,
-      AREA.types,
-      path,
-      `layer cannot implement ${service.name} with borrow parameters`,
-      e.span,
-    );
-  }
   const implementation = unfold(c.env, fn.result);
   if (
     implementation.kind !== "record" ||

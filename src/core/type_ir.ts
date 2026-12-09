@@ -24,14 +24,10 @@ function schemaPresence(
   return "required";
 }
 
-function functionOptions(type: Pick<FunctionType, "borrows" | "checked">): {
-  readonly borrows?: readonly boolean[];
+function functionOptions(type: Pick<FunctionType, "checked">): {
   readonly checked?: readonly boolean[];
 } {
-  const borrows = type.borrows === undefined ? {} : { borrows: type.borrows };
-  return type.checked === undefined
-    ? borrows
-    : { ...borrows, checked: type.checked };
+  return type.checked === undefined ? {} : { checked: type.checked };
 }
 
 /** Interns an IR type tree. Unions flatten and sort, records sort. */
@@ -288,7 +284,7 @@ export function functionTypeToIr(table: TypeTable, ref: TypeRef): FunctionType {
 type DefinitionSource = {
   readonly types: readonly Pick<
     TypeDecl,
-    "id" | "opaque" | "predicate" | "definition"
+    "id" | "predicate" | "definition"
   >[];
   readonly errors: readonly {
     readonly id: ErrorId;
@@ -306,9 +302,7 @@ function aliasTypeEntries(
     if (declaration.definition.kind === "alias") {
       return [entry(declaration.id, declaration.definition.type)];
     }
-    if (
-      !trueFlag(declaration.definition.tagged) && !trueFlag(declaration.opaque)
-    ) {
+    if (!trueFlag(declaration.definition.tagged)) {
       return [entry(declaration.id, declaration.definition.base)];
     }
     return [];
@@ -328,7 +322,6 @@ function loadTypeDeclaration(
       guardedRecord(declaration.definition.type, declaration.id, tagOf),
     );
   }
-  if (trueFlag(declaration.opaque)) return table.defineOpaque(declaration.id);
   const body = typeFromIr(table, declaration.definition.base);
   const sealed = trueFlag(declaration.definition.sealed);
   if (trueFlag(declaration.definition.tagged)) {

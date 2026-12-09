@@ -324,19 +324,6 @@ Deno.test("definition of a capability goes to the method of the service", () => 
   assertEquals(found, { source: "m.eff", start: method, end: method + 4 });
 });
 
-Deno.test("definition of a host provider goes into the interface file", () => {
-  const main = FILES["main.eff"];
-  const at = offsetOf(main, "= UsersLive", "= ".length + 2);
-  const found = definitionAt(examples, "main.eff", at);
-  const host = FILES["host/providers.effi"];
-  const name = host.indexOf("UsersLive");
-  assertEquals(found, {
-    source: "host/providers.effi",
-    start: name,
-    end: name + "UsersLive".length,
-  });
-});
-
 Deno.test("definition of a builtin, a field, or nothing is undefined", () => {
   const collections = FILES["collections.eff"];
   assertEquals(
@@ -413,7 +400,7 @@ Deno.test("documentSymbols lists the declarations in source order with their kin
   );
 });
 
-Deno.test("documentSymbols marks a non-arrow const as a constant and a provider as a provider", () => {
+Deno.test("documentSymbols marks a non-arrow const as a constant", () => {
   const text =
     "export const limit: Int = 3\nexport const f = (): Int => limit\n\ntype Int = int\n";
   const symbols = documentSymbols(loadModule(text), "m.eff", text);
@@ -422,13 +409,6 @@ Deno.test("documentSymbols marks a non-arrow const as a constant and a provider 
     ["f", "function"],
     ["Int", "type"],
   ]);
-  const host = FILES["host/providers.effi"];
-  assertEquals(
-    documentSymbols(examples, "host/providers.effi", host).map((
-      s,
-    ) => [s.name, s.kind]),
-    [["UsersLive", "provider"]],
-  );
 });
 
 Deno.test("documentSymbols keeps a declaration with a syntax error when its name parsed", () => {
@@ -446,11 +426,10 @@ Deno.test("documentSymbols keeps a declaration with a syntax error when its name
 });
 
 Deno.test("documentSymbols parses the text of a file that the revision lacks or holds with other text", () => {
-  const host = FILES["host/providers.effi"];
-  // No revision at all: an .effi file that no module imports.
+  // No revision at all: a file that no module imports.
   assertEquals(
-    documentSymbols(undefined, "lonely.effi", host).map((s) => s.name),
-    ["UsersLive"],
+    documentSymbols(undefined, "lonely.eff", USERS_TEXT).map((s) => s.name),
+    documentSymbols(examples, USERS, USERS_TEXT).map((s) => s.name),
   );
   // The revision holds the file with other text: the open text wins.
   const newer = USERS_TEXT +

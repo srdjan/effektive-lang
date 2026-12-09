@@ -5,12 +5,11 @@ import type { ModuleIR } from "./ir.ts";
 import type { LowerError } from "./lower.ts";
 import {
   declarationTypeText,
-  type EmitContext,
   type EmitError,
   emitModule,
 } from "./emit/emit.ts";
 import type { EmittedModule } from "./emit/emitted_module.ts";
-import { buildSpanTable, hostNameSpans, type SpanTable } from "./emit/spans.ts";
+import { buildSpanTable, type SpanTable } from "./emit/spans.ts";
 import {
   buildSourceMap,
   type SourceMapError,
@@ -33,7 +32,6 @@ export type EmitProjectError =
  */
 export function emitProject(
   lowered: ReadonlyMap<string, Result<ModuleIR, LowerError>>,
-  context: EmitContext,
 ): ReadonlyMap<string, Result<EmittedModule, EmitProjectError>> {
   const results = new Map<string, Result<EmittedModule, EmitProjectError>>();
   for (const [name, result] of lowered) {
@@ -44,7 +42,7 @@ export function emitProject(
       });
       continue;
     }
-    results.set(name, emitModule(result.value, context));
+    results.set(name, emitModule(result.value));
   }
   return results;
 }
@@ -90,7 +88,6 @@ export class TypeScriptOutputs {
   }
 
   private emittedFor(
-    revision: Revision,
     name: string,
     found: {
       readonly lowered: Result<ModuleIR, LowerError>;
@@ -100,12 +97,10 @@ export class TypeScriptOutputs {
     const { lowered, output: entry } = found;
     if (entry.emitted === undefined) {
       this.emits++;
-      entry.emitted = lowered.ok
-        ? emitModule(lowered.value, { config: revision.config })
-        : {
-          ok: false,
-          error: { tag: "lowering", module: name, error: lowered.error },
-        };
+      entry.emitted = lowered.ok ? emitModule(lowered.value) : {
+        ok: false,
+        error: { tag: "lowering", module: name, error: lowered.error },
+      };
     }
     return entry.emitted;
   }
@@ -116,11 +111,10 @@ export class TypeScriptOutputs {
   ): Result<EmittedModule, EmitProjectError> | undefined {
     const found = this.entry(revision, name);
     if (found === undefined) return undefined;
-    return this.emittedFor(revision, name, found);
+    return this.emittedFor(name, found);
   }
 
   private spanTableFor(
-    revision: Revision,
     name: string,
     found: {
       readonly lowered: Result<ModuleIR, LowerError>;
@@ -129,10 +123,9 @@ export class TypeScriptOutputs {
   ): Result<SpanTable, EmitProjectError> {
     const entry = found.output;
     if (entry.table === undefined) {
-      const emitted = this.emittedFor(revision, name, found);
-      const names = hostNameSpans(revision.moduleInfo(name)?.links ?? []);
+      const emitted = this.emittedFor(name, found);
       entry.table = emitted.ok
-        ? { ok: true, value: buildSpanTable(emitted.value, names) }
+        ? { ok: true, value: buildSpanTable(emitted.value) }
         : emitted;
     }
     return entry.table;
@@ -144,7 +137,7 @@ export class TypeScriptOutputs {
   ): Result<SpanTable, EmitProjectError> | undefined {
     const found = this.entry(revision, name);
     if (found === undefined) return undefined;
-    return this.spanTableFor(revision, name, found);
+    return this.spanTableFor(name, found);
   }
 
   sourceMap(
@@ -155,7 +148,7 @@ export class TypeScriptOutputs {
     if (found === undefined) return undefined;
     const entry = found.output;
     if (entry.map === undefined) {
-      const table = this.spanTableFor(revision, name, found);
+      const table = this.spanTableFor(name, found);
       entry.map = table.ok
         ? buildSourceMap(table.value, revision.sourceTexts())
         : table;
@@ -221,7 +214,7 @@ function backendOf(
   const lowered = revision.lowered(module);
   if (lowered === undefined || !lowered.ok) return unavailable;
   const ir: ModuleIR = lowered.value;
-  const text = declarationTypeText(ir, { config: revision.config }, id);
+  const text = declarationTypeText(ir, id);
   return text.ok ? { tag: "type", text: text.value } : unavailable;
 }
 
@@ -245,11 +238,9 @@ export function hoverAt(
 }
 
 export { emitModule } from "./emit/emit.ts";
-export type { EmitContext } from "./emit/emit.ts";
 export type { EmittedModule } from "./emit/emitted_module.ts";
 export {
   buildSpanTable,
-  hostImportSpans,
   mapOffset,
   offsetOfGenerated,
   recordAtOffset,
@@ -263,7 +254,6 @@ export {
   type SourceMapV3,
 } from "./emit/sourcemap.ts";
 export {
-  hostModulePaths,
   mapTscDiagnostic,
   parseDenoCheck,
   type TscDiagnostic,

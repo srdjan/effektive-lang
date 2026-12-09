@@ -67,9 +67,7 @@ function emittedTexts(
   const checked = checkProject(memoryHost(files), "", entries);
   assert(checked.ok, JSON.stringify(checked));
   assertEquals(checked.value.diagnostics.map((d) => d.code), []);
-  const emitted = emitProject(lowerProject(checked.value), {
-    config: checked.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowerProject(checked.value));
   return new Map(
     [...emitted].map(([name, result]) => {
       assert(result.ok, `${name}: ${JSON.stringify(result)}`);
@@ -336,9 +334,8 @@ Deno.test("BP2-35.L4: the one-line header equals the emitted header up to white 
     const checked = checkProject(memoryHost(files), "", entries);
     assert(checked.ok, JSON.stringify(checked));
     assertEquals(checked.value.diagnostics.map((d) => d.code), []);
-    const config = checked.value.analysis.project.config;
     const lowered = lowerProject(checked.value);
-    const emitted = emitProject(lowered, { config });
+    const emitted = emitProject(lowered);
     for (const [name, result] of lowered) {
       assert(result.ok, `${name}: ${JSON.stringify(result)}`);
       const module = emitted.get(name);
@@ -350,7 +347,7 @@ Deno.test("BP2-35.L4: the one-line header equals the emitted header up to white 
           continue;
         }
         const label = `seed ${seed}, ${name}.${d.name}`;
-        const header = declarationTypeText(result.value, { config }, d.id);
+        const header = declarationTypeText(result.value, d.id);
         assert(header.ok, `${label}: ${JSON.stringify(header)}`);
         const start = module.value.text.indexOf(`const ${d.name} =`);
         assert(start >= 0, `${label}: no declaration in the emitted text`);

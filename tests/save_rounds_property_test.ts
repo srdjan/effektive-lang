@@ -1,7 +1,7 @@
 // Property tests of the save rounds, the CLI session, and the host I/O.
 //
 // L1: after each step of a generated sequence of module adds, removals,
-// renames, and switches between `.eff` and `.effi`, the files of a `watch` run
+// and renames, the files of a `watch` run
 // on the memory file system equal the files of a one-shot `build` of the tree
 // of that step, and the hand-written files stay.
 // L2: `ownedByRoot` equals a direct search of the ancestors of a module for an
@@ -74,38 +74,21 @@ function relativeFiles(files: ReadonlyMap<string, string>): [string, string][] {
 
 // ------------------------------------------------------------------ L1
 
-type Extension = "eff" | "effi";
-type ModuleSet = ReadonlyMap<string, Extension>;
+type ModuleSet = ReadonlySet<string>;
 
 const POOL: readonly string[] = ["a", "b", "c", "sub/d", "sub/e"];
 
-/**
- * The sources of a module set, the project file that names each `.effi` host,
- * and the module `use`, which imports each `.effi` module. A host interface
- * module is part of a build only when a module imports it.
- */
+/** The sources of a module set: one `.eff` file for each module, and the project file. */
 function sourcesOf(modules: ModuleSet): Map<string, string> {
   const files = new Map<string, string>();
-  const host: Record<string, { interface: string; module: string }> = {};
-  const uses: string[] = [];
-  for (const [name, extension] of modules) {
-    if (extension === "eff") {
-      const index = POOL.indexOf(name);
-      files.set(
-        `${name}.eff`,
-        `type I = int\nexport const v${index}: I = ${index}\n`,
-      );
-    } else {
-      const key = name.replace("/", "_");
-      files.set(`${name}.effi`, `export type T_${key} = string\n`);
-      host[key] = { interface: `./${name}.effi`, module: `./${name}-host.ts` };
-      uses.push(
-        `import { T_${key} } from "host:${key}"\nexport const f_${key} = (x: T_${key}): T_${key} => x\n`,
-      );
-    }
+  for (const name of modules) {
+    const index = POOL.indexOf(name);
+    files.set(
+      `${name}.eff`,
+      `type I = int\nexport const v${index}: I = ${index}\n`,
+    );
   }
-  files.set("use.eff", uses.join(""));
-  files.set("effektive.json", JSON.stringify({ host }));
+  files.set("effektive.json", "{}");
   return files;
 }
 
@@ -128,18 +111,17 @@ function nextStep(
   before: ModuleSet,
   counts: Counts,
 ): ModuleStep {
-  const modules = new Map(before);
+  const modules = new Set(before);
   const labels: string[] = [];
   const edits = randomBetween(random, 1, 2);
   for (let edit = 0; edit < edits; edit++) {
     const present = POOL.filter((name) => modules.has(name));
     const absent = POOL.filter((name) => !modules.has(name));
-    const kind = randomPick(random, ["add", "remove", "rename", "switch"]);
+    const kind = randomPick(random, ["add", "remove", "rename"]);
     if (kind === "add" && absent.length > 0) {
       const name = randomPick(random, absent);
-      const extension = randomPick<Extension>(random, ["eff", "effi"]);
-      modules.set(name, extension);
-      labels.push(`add ${name}.${extension}`);
+      modules.add(name);
+      labels.push(`add ${name}`);
       tally(counts, "add");
     } else if (kind === "remove" && present.length > 0) {
       const name = randomPick(random, present);
@@ -149,16 +131,10 @@ function nextStep(
     } else if (kind === "rename" && present.length > 0 && absent.length > 0) {
       const from = randomPick(random, present);
       const to = randomPick(random, absent);
-      modules.set(to, modules.get(from) ?? "eff");
+      modules.add(to);
       modules.delete(from);
       labels.push(`rename ${from} to ${to}`);
       tally(counts, "rename");
-    } else if (kind === "switch" && present.length > 0) {
-      const name = randomPick(random, present);
-      const next = modules.get(name) === "eff" ? "effi" : "eff";
-      modules.set(name, next);
-      labels.push(`switch ${name} to ${next}`);
-      tally(counts, "switch");
     }
   }
   return { label: labels.join(", "), modules };
@@ -180,15 +156,13 @@ const L1_SEQUENCES = 2;
 const L1_STEPS = 6;
 
 const L1_COUNTS: readonly (readonly [string, number])[] = [
-  ["add", 31],
-  ["c under a hand file", 59],
+  ["add", 42],
+  ["c under a hand file", 53],
   ["compared", 112],
   ["hand files kept", 448],
-  ["remove", 30],
-  ["rename", 32],
-  ["step with an .effi output", 67],
-  ["step with generated outputs", 98],
-  ["switch", 34],
+  ["remove", 44],
+  ["rename", 30],
+  ["step with generated outputs", 94],
 ];
 
 Deno.test("BP2-40.L1: the files of a watch run equal a one-shot build of each step", async () => {
@@ -196,13 +170,8 @@ Deno.test("BP2-40.L1: the files of a watch run equal a one-shot build of each st
   for (const seed of L1_SEEDS) {
     const random = makeRandom(seed);
     for (let sequence = 0; sequence < L1_SEQUENCES; sequence++) {
-      let current: ModuleSet = new Map(
-        POOL.filter(() => randomChance(random, 0.5)).map((
-          name,
-        ): [string, Extension] => [
-          name,
-          randomPick<Extension>(random, ["eff", "effi"]),
-        ]),
+      let current: ModuleSet = new Set(
+        POOL.filter(() => randomChance(random, 0.5)),
       );
       const trees: ModuleStep[] = [{ label: "start", modules: current }];
       for (let step = 0; step < L1_STEPS; step++) {
@@ -219,7 +188,7 @@ Deno.test("BP2-40.L1: the files of a watch run equal a one-shot build of each st
         for (const path of [...m.files.keys()]) {
           const relative = path.slice(ROOT.length + 1);
           if (
-            /\.effi?$|effektive\.json$/.test(relative) && !wanted.has(relative)
+            /\.eff$|effektive\.json$/.test(relative) && !wanted.has(relative)
           ) {
             m.files.delete(path);
           }
@@ -247,11 +216,10 @@ Deno.test("BP2-40.L1: the files of a watch run equal a one-shot build of each st
         const has = (pattern: RegExp): boolean =>
           snapshots[index].some(([path]) => pattern.test(path));
         if (
-          has(/^(use|a|b|c|sub\/[de])\.ts$/) && trees[index].modules.size > 0
+          has(/^(a|b|c|sub\/[de])\.ts$/) && trees[index].modules.size > 0
         ) {
           tally(counts, "step with generated outputs");
         }
-        if (has(/\.effi\.ts$/)) tally(counts, "step with an .effi output");
         if (trees[index].modules.has("c")) tally(counts, "c under a hand file");
       }
     }
@@ -419,21 +387,21 @@ const L3A_PROFILES = ["graph", "unions", "proofs", "config"] as const;
 const L3A_COUNTS: Readonly<
   Record<number, readonly (readonly [string, number])[]>
 > = {
-  1: [["config error", 4], ["repeat sync", 29], ["revision", 25], [
-    "revision with diagnostics",
-    13,
-  ]],
-  2: [["config error", 2], ["repeat sync", 29], ["revision", 27], [
-    "revision with diagnostics",
-    9,
-  ]],
-  3: [["config error", 2], ["repeat sync", 29], ["revision", 27], [
+  1: [["config error", 1], ["repeat sync", 28], ["revision", 27], [
     "revision with diagnostics",
     14,
   ]],
-  4: [["config error", 2], ["repeat sync", 29], ["revision", 27], [
+  2: [["config error", 3], ["repeat sync", 28], ["revision", 25], [
     "revision with diagnostics",
-    12,
+    9,
+  ]],
+  3: [["config error", 3], ["repeat sync", 28], ["revision", 25], [
+    "revision with diagnostics",
+    14,
+  ]],
+  4: [["config error", 1], ["repeat sync", 28], ["revision", 27], [
+    "revision with diagnostics",
+    13,
   ]],
 };
 
@@ -770,7 +738,7 @@ Deno.test("BP2-40.L4: build prints each of a generated count of diagnostics and 
 const EVENT_PATHS: readonly string[] = [
   "a.eff",
   "b.eff",
-  "sub/c.effi",
+  "sub/c.eff",
   "helper.ts",
   "Z.eff",
   "effektive.json",

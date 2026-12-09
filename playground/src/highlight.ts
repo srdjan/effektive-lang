@@ -3,7 +3,7 @@
 // table into one sorted list of ranges. Words and spaces that need no color give
 // no range.
 //
-// The lexer reads `type`, `error`, `service`, `provider`, `fails`,
+// The lexer reads `type`, `error`, `service`, `fails`,
 // `provides`, and `from` as names. This file gives them the keyword kind by
 // position, from the token stream.
 
@@ -208,8 +208,7 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
         ? ""
         : text.slice(lexed.starts[i - 1], lexed.ends[i - 1]);
       const beforePrevious = i < 2 ? undefined : tokenKind(lexed.kinds[i - 2]);
-      const afterTypeModifier =
-        (previousWord === "sealed" || previousWord === "opaque") &&
+      const afterTypeModifier = previousWord === "sealed" &&
         startsDeclarationAfter(beforePrevious);
       if (methodModifiers.has(i)) result = "keyword";
       else if (
@@ -222,12 +221,8 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       ) result = "keyword";
       else if (clause.has(word)) result = "keyword";
       else if (
-        (word === "sealed" || word === "opaque") && startsDeclaration &&
+        word === "sealed" && startsDeclaration &&
         text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "type"
-      ) result = "keyword";
-      else if (
-        word === "borrow" && lexed.kinds[i + 1] === TokenKind.Ident &&
-        lexed.kinds[i + 2] === TokenKind.Colon
       ) result = "keyword";
       else if (
         word === "where" &&

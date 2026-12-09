@@ -4,12 +4,12 @@
 // `generateProject` is a pure function. It returns the text of a valid
 // Effektive project: `effektive.json`, one `base.eff` module, a chain of
 // feature modules `m00.eff`, `m01.eff`, and so on, an `app.eff` module, the
-// host interface file, and the TypeScript host module. The scale parameter is
+// and the TypeScript host entry. The scale parameter is
 // the number of declarations in the feature modules. The same options always
 // give the same text, because a seeded generator makes every random choice.
 //
 // The feature modules use the features of the six examples: types, brands,
-// errors, services, providers through the host module, explicit and inferred
+// errors, services, explicit and inferred
 // contracts, `match`, `try` and `catch`, `retry`, pipelines with
 // `map`, `filter`, and `fold`, records with spread, and options.
 
@@ -47,16 +47,16 @@ export interface EditTarget {
 export interface GeneratedProject {
   readonly declarations: number;
   readonly seed: number;
-  /** The files that the program reads: `effektive.json`, `.eff`, and `.effi` files. */
+  /** The files that the program reads: `effektive.json` and `.eff` files. */
   readonly sources: ReadonlyMap<string, string>;
-  /** The TypeScript host modules, keyed by root-relative path. */
+  /** The TypeScript host entries, keyed by root-relative path. */
   readonly hostModules: ReadonlyMap<string, string>;
   /** The feature module names in import order. */
   readonly featureModules: readonly string[];
   readonly edit: EditTarget;
 }
 
-/** All files of the project: the sources and the host modules. */
+/** All files of the project: the sources and the host entries. */
 export function allFiles(project: GeneratedProject): Map<string, string> {
   return new Map([...project.sources, ...project.hostModules]);
 }
@@ -94,22 +94,9 @@ export type Num = number
 export type Text = string
 `;
 
-const CONFIG = `{
-  "host": {
-    "providers": {
-      "interface": "./host/providers.effi",
-      "module": "./store-live.ts"
-    }
-  }
-}
-`;
+const CONFIG = "{}\n";
 
-const PROVIDERS = `import { Gate, Store } from "../base.eff"
-export provider StoreLive provides Store
-export provider GateLive provides Gate
-`;
-
-const STORE_LIVE = `// Host module for the providers in host/providers.effi.
+const STORE_LIVE = `// Host entry: the layers for the services in base.eff.
 // It keeps no state. Every lookup finds nothing.
 
 import { Effect, Layer, Option } from "effect";
@@ -411,10 +398,7 @@ export function generateProject(options: GenerateOptions): GeneratedProject {
   sources.set(
     "app.eff",
     `import { Id, Int, Item, NotFound, Store, Text } from "./base.eff"
-import { StoreLive } from "host:providers"
 import { get${last}, link${moduleCount - 1} } from "./${last}.eff"
-
-export const live: Layer<Store> = StoreLive
 
 export const main = (raw: Text): Text
   fails NotFound
@@ -424,7 +408,6 @@ export const total = (n: Int): Int => link${moduleCount - 1}(n)
 `,
   );
   sources.set("effektive.json", CONFIG);
-  sources.set("host/providers.effi", PROVIDERS);
 
   const editName = moduleName(editIndex);
   return {
@@ -449,14 +432,14 @@ export function generateSize(size: SizeName, seed = 1): GeneratedProject {
 /**
  * The count of top-level declarations in the feature modules, from the text.
  * A declaration starts at the beginning of a line with `export`, `const`,
- * `type`, `error`, `service`, or `provider`.
+ * `type`, `error`, or `service`.
  */
 export function countDeclarations(project: GeneratedProject): number {
   let count = 0;
   for (const name of project.featureModules) {
     const text = project.sources.get(`${name}.eff`) ?? "";
     for (const line of text.split("\n")) {
-      if (/^(export |const |type |error |service |provider )/.test(line)) {
+      if (/^(export |const |type |error |service )/.test(line)) {
         count++;
       }
     }

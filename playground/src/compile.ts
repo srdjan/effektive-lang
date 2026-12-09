@@ -1,6 +1,6 @@
 // The compile facade of the playground. It keeps one `Program`
 // across edits and turns a revision into plain data for the page: diagnostics
-// per file, generated TypeScript per `.eff` or `.effi` file, and the time of
+// per file, generated TypeScript per `.eff` file, and the time of
 // the update.
 //
 // This file has no DOM code and no Deno API. The clock and the program come in
@@ -59,7 +59,7 @@ export type PlaygroundDiagnostic = {
   readonly message: string;
 };
 
-/** The generated TypeScript of one `.eff` or `.effi` file. */
+/** The generated TypeScript of one `.eff` file. */
 type PlaygroundOutput = {
   readonly text: string;
   /** True when the text comes from an earlier revision, because this one has errors. */
@@ -71,7 +71,7 @@ export type PlaygroundResult = {
   readonly diagnostics: Readonly<
     Record<string, readonly PlaygroundDiagnostic[]>
   >;
-  /** Every `.eff` and `.effi` file, keyed by its source path. `null` means no output ever existed. */
+  /** Every `.eff` file, keyed by its source path. `null` means no output ever existed. */
   readonly outputs: Readonly<Record<string, PlaygroundOutput | null>>;
   /** The time of the update and the emits, from `ports.now`. */
   readonly elapsedMs: number;

@@ -1,12 +1,10 @@
 // @light-fp adapter
-// `--tsc`: run `deno check` over the generated files and the host modules with a
-// generated configuration, then map each error back to the Effektive source.
+// `--tsc`: run `deno check` over the generated files with a generated
+// configuration, then map each error back to the Effektive source.
 
 import {
-  hostModulePaths,
   mapTscDiagnostic,
   parseDenoCheck,
-  type ProjectConfig,
   type SpanTable,
 } from "../core/mod.ts";
 import type { HostIo } from "../host/io.ts";
@@ -38,7 +36,7 @@ export function tscConfig(): string {
   ) + "\n";
 }
 
-/** The lockfile of the generated check: it pins the packages behind the host imports. */
+/** The lockfile of the generated check: it pins the packages that the generated files import. */
 export function tscLock(): string {
   return JSON.stringify(targetLock, null, 2) + "\n";
 }
@@ -60,17 +58,15 @@ export interface TscContext {
 }
 
 /**
- * Runs `deno check` over `generated` (root-relative paths) and over the host
- * modules of the configuration. `tables` maps each generated path to its span table.
+ * Runs `deno check` over `generated` (root-relative paths). `tables` maps each
+ * generated path to its span table.
  */
 export async function runTsc(
   { io, root, textOf }: TscContext,
-  config: ProjectConfig,
   generated: readonly string[],
   tables: ReadonlyMap<string, SpanTable>,
 ): Promise<TscOutcome> {
-  const hosts = hostModulePaths(config);
-  const files = [...new Set([...generated, ...hosts.keys()])];
+  const files = [...new Set(generated)];
   if (files.length === 0) {
     return { lines: [], notes: [], failed: false };
   }
@@ -89,9 +85,7 @@ export async function runTsc(
     };
   }
   const output = parseDenoCheck(run.value.stderr, absolute);
-  const mappings = output.diagnostics.map((d) =>
-    mapTscDiagnostic(d, tables, hosts)
-  );
+  const mappings = output.diagnostics.map((d) => mapTscDiagnostic(d, tables));
   const failed = run.value.code !== 0 || output.diagnostics.length > 0;
   const notes = [...output.other];
   if (failed && output.diagnostics.length === 0 && notes.length === 0) {

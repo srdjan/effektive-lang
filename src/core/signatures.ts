@@ -64,7 +64,6 @@ export type TypeEnv = {
 
 export type ParameterSignature = {
   readonly name: string;
-  readonly borrow: boolean;
   /** The local identity from the resolver. Absent in a function type, where names are labels. */
   readonly id: LocalId | undefined;
   readonly type: Lowered;
@@ -116,19 +115,9 @@ export type ConstantSignature = SignatureBase & {
   readonly type: Lowered | undefined;
 };
 
-export type ProviderSignature = SignatureBase & {
-  readonly kind: "provider";
-  readonly id: ValueId;
-  readonly failures: readonly ErrorId[];
-  readonly requirements: readonly CapabilityId[];
-  /** The provider type: acquisition execution is always `effect`. */
-  readonly type: Lowered;
-};
-
 export type ValueSignature =
   | FunctionSignature
-  | ConstantSignature
-  | ProviderSignature;
+  | ConstantSignature;
 
 export type ModuleDeclarations = {
   readonly module: string;
@@ -260,7 +249,6 @@ export function signatureType(
       contract.value,
       signature.parameters.map((p) => p.type),
       result,
-      signature.parameters.map((p) => p.borrow),
       checkedInputFlags(signature, table),
     ),
   };
@@ -280,7 +268,7 @@ export function solvedSignatureType(
 
 /**
  * The interned function type of a signature with the contract and the result
- * that a body check found. The borrow flags and the checked flags come from the
+ * that a body check found. The checked flags come from the
  * signature, as in `signatureType`.
  */
 export function signatureFunctionRef(
@@ -292,7 +280,6 @@ export function signatureFunctionRef(
   return table.function({
     execution: contract.mode,
     parameters: signature.parameters.map((p) => p.type.ref),
-    borrows: signature.parameters.map((p) => p.borrow),
     checked: checkedInputFlags(signature, table),
     result: result,
     failures: contract.failures,
@@ -306,29 +293,14 @@ export function loweredFunction(
   contract: Pick<Solved, "mode" | "failures" | "requirements">,
   parameters: readonly Lowered[],
   result: Lowered,
-  borrows: InputFlags | undefined,
   checked: InputFlags | undefined,
 ): SignatureType {
   const execution = contract.mode;
   const failureSet = sortedUnique(contract.failures);
   const requirementSet = sortedUnique(contract.requirements);
-  const borrowed = borrows?.some(Boolean) ?? false;
   const validated = checked?.some(Boolean) ?? false;
-  let flags: {
-    readonly borrows?: InputFlags;
-    readonly checked?: InputFlags;
-  };
-  if (
-    borrows !== undefined && checked !== undefined && borrowed && validated
-  ) {
-    flags = { borrows: borrows, checked: checked };
-  } else if (borrows !== undefined && borrowed) {
-    flags = { borrows: borrows };
-  } else if (checked !== undefined && validated) {
-    flags = { checked: checked };
-  } else {
-    flags = {};
-  }
+  const flags: { readonly checked?: InputFlags } =
+    checked !== undefined && validated ? { checked: checked } : {};
   return {
     ref: table.function({
       ...flags,

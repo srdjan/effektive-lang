@@ -9,10 +9,7 @@ Deno.test("generatedSourceOf reads the source of an exact header", () => {
     generatedSourceOf(`${generatedHeader("a/m.eff")}\nexport {};\n`),
     "a/m.eff",
   );
-  assertEquals(
-    generatedSourceOf(generatedHeader("host.effi")),
-    "host.effi",
-  );
+  assertEquals(generatedSourceOf(generatedHeader("host.effi")), undefined);
 });
 
 Deno.test("generatedSourceOf ignores one trailing CR on the first line", () => {
@@ -45,7 +42,6 @@ Deno.test("generatedSourceOf rejects a source without a stem or with a line term
 
 Deno.test("generatedSourceOf reads a one-character stem", () => {
   assertEquals(generatedSourceOf(generatedHeader("..eff")), "..eff");
-  assertEquals(generatedSourceOf(generatedHeader("a.effi")), "a.effi");
 });
 
 Deno.test("relativeSpecifier does not treat the target file name as a shared directory", () => {

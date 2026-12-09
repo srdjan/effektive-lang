@@ -41,9 +41,7 @@ Deno.test("portable publisher passes one KV contract on memory and file-backed S
       );
     }
     for (
-      const module of emitProject(lowered, {
-        config: project.value.analysis.project.config,
-      }).values()
+      const module of emitProject(lowered).values()
     ) {
       assert(module.ok, JSON.stringify(module));
       Deno.writeTextFileSync(`${dir}/${module.value.path}`, module.value.text);

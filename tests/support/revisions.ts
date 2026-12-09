@@ -14,9 +14,6 @@
 // - `edge`: import edges among three modules, added and removed, with cycles.
 //   Only the importing module changes its text.
 // - `proofs`: two modules with refinement proofs near the limit of one module.
-// - `hosts`: the order of the host declarations in `effektive.json`. Two host
-//   keys name the same opaque interface, so the first key selects the
-//   companion import.
 // - `trivia` and `move`: a comment, whitespace, or moved declarations that
 //   change spans and nothing else. The next edit of the file starts from the
 //   text without them.
@@ -51,7 +48,6 @@ export type RevisionKind =
   | "union"
   | "edge"
   | "proofs"
-  | "hosts"
   | "module"
   | "config";
 
@@ -68,8 +64,8 @@ export const REVISION_PROFILES = {
   unions: { union: 6, body: 1 },
   /** Proofs near the limit of one module. */
   proofs: { proofs: 3 },
-  /** Host order, a broken `effektive.json`, and the contract edits. */
-  config: { hosts: 3, config: 2, body: 1, interface: 1 },
+  /** A broken `effektive.json`, and the contract edits. */
+  config: { config: 4, body: 1, interface: 1 },
 } as const satisfies Readonly<Record<string, RevisionSchedule>>;
 
 export type RevisionProfile = keyof typeof REVISION_PROFILES;
@@ -108,23 +104,8 @@ const PROOF_SCRIPT: readonly (readonly [string, number])[] = [
 const PROOF_PREDICATE = "n !== 1 && n !== 2 && n !== 3 && n !== 4 && n !== 5";
 
 const CONFIG_PATH = "effektive.json";
-const HOST_KEYS = ["providers", "a", "b"] as const;
-const HOST_ENTRIES: Readonly<
-  Record<typeof HOST_KEYS[number], { interface: string; module: string }>
-> = {
-  providers: {
-    interface: "./host/providers.effi",
-    module: "./store-live.ts",
-  },
-  a: { interface: "./opaque.effi", module: "./a.ts" },
-  b: { interface: "./opaque.effi", module: "./b.ts" },
-};
+const CONFIG_TEXT = "{}\n";
 const BROKEN_CONFIGS: readonly string[] = ["{", "[]", '{"host": 1}'];
-
-const OPAQUE =
-  "export opaque type Handle\nexport type Box = { value: Handle }\n";
-const HOST_USER =
-  'import { Box } from "host:a"\nexport const keep = (box: Box): Box => box\n';
 
 const ALIAS_BODIES: Readonly<Record<string, string>> = {
   A: "int",
@@ -157,13 +138,6 @@ function shuffled<T>(random: Random, items: readonly T[]): T[] {
 
 function choose<T>(random: Random, items: readonly T[]): T {
   return items[pick(random, items.length)];
-}
-
-function configText(order: readonly string[]): string {
-  const host = Object.fromEntries(
-    order.map((key) => [key, HOST_ENTRIES[key as typeof HOST_KEYS[number]]]),
-  );
-  return `${JSON.stringify({ host }, null, 2)}\n`;
 }
 
 function cycleModule(index: number, edges: Edges): string {
@@ -228,7 +202,6 @@ class Editor {
   readonly files: Map<string, string>;
   private readonly clean: Map<string, string>;
   private edges: Set<string> = new Set(["0>1", "1>2"]);
-  private hostOrder: readonly string[] = [...HOST_KEYS];
   private broken = false;
   private proofsDone = 0;
   private edgeSteps = 0;
@@ -242,9 +215,7 @@ class Editor {
   ) {
     this.files = new Map(project.sources);
     for (const [path, text] of project.hostModules) this.files.set(path, text);
-    this.files.set(CONFIG_PATH, configText(this.hostOrder));
-    this.files.set("opaque.effi", OPAQUE);
-    this.files.set("ho.eff", HOST_USER);
+    this.files.set(CONFIG_PATH, CONFIG_TEXT);
     for (let i = 0; i < CYCLE_MODULES; i++) {
       this.files.set(`c${i}.eff`, cycleModule(i, this.edges));
     }
@@ -348,8 +319,6 @@ class Editor {
         return this.toggleEdge();
       case "proofs":
         return this.proofs();
-      case "hosts":
-        return this.reorderHosts();
       case "module":
         return this.changeModules();
       case "config":
@@ -391,23 +360,11 @@ class Editor {
     return `${name} with ${count} proofs`;
   }
 
-  private reorderHosts(): string {
-    const before = this.hostOrder.join();
-    let order = shuffled(this.random, HOST_KEYS);
-    while (order.join() === before) order = shuffled(this.random, HOST_KEYS);
-    this.hostOrder = order;
-    this.broken = false;
-    this.write(CONFIG_PATH, configText(order));
-    return order.join(" ");
-  }
-
   private toggleConfig(): string {
     this.broken = !this.broken;
     this.write(
       CONFIG_PATH,
-      this.broken
-        ? choose(this.random, BROKEN_CONFIGS)
-        : configText(this.hostOrder),
+      this.broken ? choose(this.random, BROKEN_CONFIGS) : CONFIG_TEXT,
     );
     return this.broken ? "break" : "fix";
   }

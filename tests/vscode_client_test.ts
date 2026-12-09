@@ -77,7 +77,7 @@ Deno.test("package.json contributes the effektive language and grammar", () => {
   const languages = list(field(contributes, "languages"));
   assertEquals(languages.length, 1);
   assertEquals(field(languages[0], "id"), "effektive");
-  assertEquals(field(languages[0], "extensions"), [".eff", ".effi"]);
+  assertEquals(field(languages[0], "extensions"), [".eff"]);
   assertEquals(field(languages[0], "aliases"), ["Effektive"]);
   assertEquals(
     field(languages[0], "configuration"),
@@ -172,7 +172,7 @@ Deno.test("the grammar does not highlight nominal", () => {
   assertEquals(found("const f = (nominal: Int): Int => nominal"), undefined);
 });
 
-Deno.test("the grammar highlights sealed, opaque, and borrow only as modifiers", () => {
+Deno.test("the grammar highlights sealed only as a modifier and leaves opaque and borrow plain", () => {
   const matchers = collectMatches(
     readJson("syntaxes/effektive.tmLanguage.json"),
   ).map((match) => new RegExp(match));
@@ -185,10 +185,9 @@ Deno.test("the grammar highlights sealed, opaque, and borrow only as modifiers",
     "sealed",
   );
   assertEquals(found("const sealed = 1", "sealed"), undefined);
-  assertEquals(found("export opaque type Handle", "opaque"), "opaque");
-  assertEquals(found("opaque type Handle", "opaque"), "opaque");
+  assertEquals(found("export opaque type Handle", "opaque"), undefined);
   assertEquals(found("const opaque = 1", "opaque"), undefined);
-  assertEquals(found("(borrow handle: Handle): Text", "borrow"), "borrow");
+  assertEquals(found("(borrow handle: Handle): Text", "borrow"), undefined);
   assertEquals(found("(borrow: Int): Int => borrow", "borrow"), undefined);
   assertEquals(found("const borrow = 1", "borrow"), undefined);
   assertEquals(found("type Fn = pure (", "pure"), undefined);
@@ -604,14 +603,14 @@ Deno.test("the Show command opens a not-running view when Deno is missing", asyn
   );
 });
 
-Deno.test("the generated view maps .eff to .ts and .effi to .effi.ts", async () => {
+Deno.test("the generated view maps .eff to .ts", async () => {
   const client = await activateClient({}, REQUIRED_DENO_VERSION);
   const show = client.commands.get("effektive.showGeneratedTypeScript");
   assert(show !== undefined, "the command must be registered");
   for (
     const [source, generated] of [
       ["/work/app/users.eff", "/work/app/users.ts"],
-      ["/work/app/host.effi", "/work/app/host.effi.ts"],
+      ["/work/app/log.eff", "/work/app/log.ts"],
     ]
   ) {
     const uri = fakeUri({ scheme: "file", path: source, query: "" });
@@ -632,12 +631,12 @@ Deno.test("the generated view maps .eff to .ts and .effi to .effi.ts", async () 
   assertEquals(client.infos.length, 1);
 });
 
-Deno.test("a generatedChanged notification refreshes the .effi.ts view", async () => {
+Deno.test("a generatedChanged notification refreshes the generated view", async () => {
   const client = await activateClient({}, REQUIRED_DENO_VERSION);
   const changed = client.notifications.get(GENERATED_CHANGED_METHOD);
   assert(changed !== undefined, "the notification must have a handler");
-  changed({ uri: "/work/app/host.effi" });
-  assertEquals(client.fired.map((uri) => uri.path), ["/work/app/host.effi.ts"]);
+  changed({ uri: "/work/app/log.eff" });
+  assertEquals(client.fired.map((uri) => uri.path), ["/work/app/log.ts"]);
 });
 
 Deno.test("a restarted server makes each open generated view fetch again", async () => {
@@ -690,14 +689,14 @@ Deno.test("the virtual URI of the client matches the generated path of the core"
   const changed = notifications.get(GENERATED_CHANGED_METHOD);
   assert(changed !== undefined);
   changed({ uri: "foo/users.eff" });
-  changed({ uri: "foo/host.effi" });
+  changed({ uri: "foo/log.eff" });
   assertEquals(fired.map((uri) => uri.path), [
     generatedPathOf("foo/users.eff"),
-    generatedPathOf("foo/host.effi"),
+    generatedPathOf("foo/log.eff"),
   ]);
   assertEquals(fired.map((uri) => uri.path), [
     "foo/users.ts",
-    "foo/host.effi.ts",
+    "foo/log.ts",
   ]);
 });
 
@@ -812,11 +811,11 @@ Deno.test("deactivate resets client and started state cleanly", async () => {
   );
 });
 
-Deno.test("PRU5: activate registers all three file system watchers in context.subscriptions", async () => {
+Deno.test("PRU5: activate registers both file system watchers in context.subscriptions", async () => {
   const client = await activateClient({}, REQUIRED_DENO_VERSION);
   assertEquals(
     client.watchers.map((w) => w.pattern),
-    ["**/*.eff", "**/*.effi", "**/effektive.json"],
+    ["**/*.eff", "**/effektive.json"],
   );
   for (const watcher of client.watchers) {
     assert(
@@ -924,24 +923,9 @@ function grammarHits(text: string, word: string): number[] {
   return [...offsets].sort((a, b) => a - b);
 }
 
-Deno.test("tmLanguage highlights opaque and borrow modifiers contextually", () => {
-  assertEquals(grammarHits("export opaque type Handle", "opaque"), [7]);
-  assertEquals(grammarHits("opaque type Handle", "opaque"), [0]);
-  assertEquals(grammarHits("const opaque = 1", "opaque"), []);
-  assertEquals(grammarHits("opaque = 1", "opaque"), []);
-
-  assertEquals(grammarHits("read(borrow handle: Handle): Text", "borrow"), [
-    5,
-  ]);
-  assertEquals(
-    grammarHits("const f = (a: Int, borrow h: Handle): Text => a", "borrow"),
-    [19],
-  );
-  assertEquals(
-    grammarHits("const f = (borrow: Int): Int => borrow", "borrow"),
-    [],
-  );
-  assertEquals(grammarHits("const borrow = 1", "borrow"), []);
+Deno.test("tmLanguage leaves opaque and borrow plain", () => {
+  assertEquals(grammarHits("export opaque type Handle", "opaque"), []);
+  assertEquals(grammarHits("read(borrow handle: Handle): Text", "borrow"), []);
 });
 
 Deno.test("tmLanguage highlights from only before a quoted module path", () => {

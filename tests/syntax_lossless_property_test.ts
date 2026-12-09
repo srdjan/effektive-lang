@@ -264,14 +264,14 @@ Deno.test("lex tiles each transformed program with its trivia and tokens", () =>
     }
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { clean: 943, withDiagnostics: 17 });
+  assertEquals(counts, { clean: 758, withDiagnostics: 10 });
   assertEquals(changed, {
-    editTokens: 115,
-    insertNewline: 160,
-    insertTrivia: 160,
-    permuteDeclarations: 123,
+    editTokens: 89,
+    insertNewline: 128,
+    insertTrivia: 128,
+    permuteDeclarations: 105,
     renameLocal: 16,
-    splice: 156,
+    splice: 125,
   });
 });
 
@@ -294,7 +294,7 @@ Deno.test("lex tiles each prefix of a program, also one that ends inside a comme
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(places, { comment: 22, string: 292, elsewhere: 326 });
+  assertEquals(places, { comment: 23, elsewhere: 273, string: 216 });
 });
 
 Deno.test("the printed tree of each transformed or cut program equals the input", () => {
@@ -302,7 +302,7 @@ Deno.test("the printed tree of each transformed or cut program equals the input"
   const counts = { clean: 0, broken: 0 };
   for (const seed of SEEDS) {
     for (const variant of treeCorpus(seed)) {
-      const parsed = parse(variant.path, variant.text, undefined);
+      const parsed = parse(variant.path, variant.text);
       if (printTree(parsed.tree) !== variant.text) {
         problems.push(`${variant.context}: the printed tree differs`);
       }
@@ -310,7 +310,7 @@ Deno.test("the printed tree of each transformed or cut program equals the input"
       else counts.clean++;
     }
   }
-  assertEquals(counts, { clean: 718, broken: 402 });
+  assertEquals(counts, { broken: 305, clean: 591 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -319,14 +319,14 @@ Deno.test("each node span equals the span of its content children, and an empty 
   const stats = { withContent: 0, empty: 0, newlineOutside: 0 };
   for (const seed of SEEDS) {
     for (const variant of treeCorpus(seed)) {
-      const parsed = parse(variant.path, variant.text, undefined);
+      const parsed = parse(variant.path, variant.text);
       const problem = spanProblem(parsed.tree, stats);
       if (problem !== undefined) {
         problems.push(`${variant.context}: ${problem}`);
       }
     }
   }
-  assertEquals(stats, { withContent: 79244, empty: 83, newlineOutside: 871 });
+  assertEquals(stats, { empty: 81, newlineOutside: 792, withContent: 74994 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -346,9 +346,9 @@ Deno.test("two parses of one program give the same tree and diagnostics, with a 
     const all = variants(seed, 1).all;
     all.forEach((variant, index) => {
       const other = all[(index * 7 + 3) % all.length];
-      const first = parse(variant.path, variant.text, undefined);
-      parse(other.path, other.text, undefined);
-      const second = parse(variant.path, variant.text, undefined);
+      const first = parse(variant.path, variant.text);
+      parse(other.path, other.text);
+      const second = parse(variant.path, variant.text);
       if (
         summary(first.tree, first.diagnostics) !==
           summary(second.tree, second.diagnostics)
@@ -360,7 +360,7 @@ Deno.test("two parses of one program give the same tree and diagnostics, with a 
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { clean: 352, broken: 128 });
+  assertEquals(counts, { broken: 90, clean: 294 });
 });
 
 /** The lexer outcome for the generated literals of one seed. */

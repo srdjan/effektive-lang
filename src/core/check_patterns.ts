@@ -566,9 +566,6 @@ function ctorMessage(c: PatternContext, target: Target): string {
     return `\`${targetText(target)}\` cannot be a constructor pattern`;
   }
   const name = namesOf(c.table, [target.id])[0];
-  if (c.table.isOpaque(target.id)) {
-    return `\`${name}\` is an opaque type, not a tagged record; a constructor pattern names a tagged record or an error`;
-  }
   const base = c.table.identityBaseOf(target.id);
   if (base === undefined) {
     return `\`${name}\` is a type alias, not a tagged record; a constructor pattern names a tagged record or an error`;

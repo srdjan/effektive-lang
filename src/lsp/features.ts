@@ -22,7 +22,8 @@ import {
   type EditorSymbolKind,
   hoverAt,
   inlayHintsAt,
-  isModulePath,
+  isRetiredInterfacePath,
+  isSourcePath,
   joinPath,
   lineIndexOf,
   lineStarts,
@@ -206,7 +207,6 @@ const SYMBOL_KINDS: Readonly<Record<EditorSymbolKind, number>> = {
   error: SymbolKind.Class,
   service: SymbolKind.Interface,
   method: SymbolKind.Method,
-  provider: SymbolKind.Variable,
 };
 
 function convertSymbol(
@@ -258,7 +258,7 @@ export function generatedTypeScriptRequest(
 }
 
 /**
- * `textDocument/didSave`. A save of a `.eff` or `.effi`
+ * `textDocument/didSave`. A save of a `.eff` or retired `.effi`
  * document of a known project starts a save round, which brings every output
  * of the project up to date from the disk texts. The round does nothing when
  * `writeOnSave` is false.
@@ -266,7 +266,7 @@ export function generatedTypeScriptRequest(
 export function didSave(params: TextDocumentParams, ctx: ServerContext): void {
   const found = ctx.projects.lookup(params.textDocument.uri);
   if (found === undefined) return;
-  if (!isModulePath(found.path)) return;
+  if (!isSourcePath(found.path) && !isRetiredInterfacePath(found.path)) return;
   ctx.projects.saveRound(found.project);
 }
 

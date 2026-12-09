@@ -1,4 +1,4 @@
-import { emptyMap, emptySet, indices, mapFrom } from "../runtime.ts";
+import { emptyMap, emptySet, indices } from "../runtime.ts";
 // The naming state of one emitted module: the names
 // that the module owns, the names that the emitter generates, the imports that
 // the module must print, and the host registry.
@@ -22,17 +22,10 @@ import {
 import { childTypes, isDeferredKind } from "../type_kinds.ts";
 import {
   generatedPathOf,
-  hostKeyOf,
-  isHostLabel,
-  isInterfacePath,
   isPreludeModule,
-  moduleNameOf,
-  normalizeRelative,
   relativeSpecifier,
 } from "../paths.ts";
-import type { ProjectConfig } from "../project_config.ts";
-import { compareText, trueFlag } from "../util.ts";
-import { isValueId } from "../ids.ts";
+import { compareText } from "../util.ts";
 import { internal } from "./failure.ts";
 import {
   methodOfCapability,
@@ -48,17 +41,6 @@ function compareImportNames(a: string, b: string): number {
   return compareText(a.toLowerCase(), b.toLowerCase()) || compareText(a, b);
 }
 // ------------------------------------------------------------------ the scope
-type HostBinding = {
-  /** The registry key: `providers` for `host:providers`. */
-  readonly key: string;
-  /** The name that the host module exports. */
-  readonly exported: string;
-  /** The name that the Effektive source binds. */
-  readonly local: string;
-  /** The name of the assertion constant: `UsersLive$host`. */
-  readonly hostName: string;
-  readonly specifier: string;
-};
 type ImportedName = {
   readonly local: string;
   readonly typeOnly: boolean;
@@ -166,7 +148,7 @@ export type ExprScope =
   & TypeLookup
   & Pick<
     ModuleState,
-    "locals" | "hostBinding" | "fieldAdapters" | "fieldHelpers"
+    "locals" | "fieldAdapters" | "fieldHelpers"
   >;
 export type ModuleState =
   & EmitNames
@@ -176,7 +158,6 @@ export type ModuleState =
     readonly source: string;
     readonly path: string;
     readonly locals: ReadonlyMap<`local:${string}`, string>;
-    readonly hosts: ReadonlyMap<DeclarationId, HostBinding>;
     readonly fieldHelpers: ReadonlyMap<FieldHelperKey, string>;
     readonly fieldAdapters: () => Iterable<FieldAdapter>;
     readonly serviceChecks: () => Iterable<ServiceCheck>;
@@ -184,13 +165,10 @@ export type ModuleState =
     readonly resetTemporaries: () => ModuleState;
     readonly usesHelper: (key: HelperKey) => boolean;
     readonly isTypeOnly: (id: DeclarationId) => boolean;
-    readonly hostBinding: (id: DeclarationId) => HostBinding | undefined;
     readonly finish: () => ImportGroup[];
   };
-export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
-  const moduleStateConfig = config;
+export function ModuleState(ir: ModuleIR): ModuleState {
   const moduleStateIr = ir;
-  const moduleStateModule = ir.module;
   const moduleStateSource = ir.sources[0] ?? `${ir.module}.eff`;
   const moduleStatePath = generatedPathOf(moduleStateSource);
   let moduleStateTaken = emptySet<string>();
@@ -201,14 +179,8 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     TypeDecl | ErrorDecl | ServiceDecl
   >();
   let moduleStateBound = emptyMap<DeclarationId, string>();
-  let moduleStateUnusedImports = emptySet<DeclarationId>();
   let moduleStateAllocated = emptyMap<DeclarationId, string>();
   let moduleStateForeignImports = emptyMap<
-    string,
-    Map<string, ImportedName>
-  >();
-  let moduleStateHosts = emptyMap<DeclarationId, HostBinding>();
-  let moduleStateHostDeclarations = emptyMap<
     string,
     Map<string, ImportedName>
   >();
@@ -260,24 +232,12 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     if (isPreludeModule(imported.module)) {
       continue;
     }
-    if (isHostLabel(imported.module)) {
-      moduleStateHosts = moduleStateBindHost(
-        imported.module,
-        imported.bindings,
-      );
-      continue;
-    }
     for (const binding of imported.bindings) {
       moduleStateBound = moduleStateBound.set(binding.target, binding.name);
-      // A companion module prints only the imports that its declarations use.
-      if (isInterfacePath(moduleStateSource)) {
-        moduleStateUnusedImports = moduleStateUnusedImports.add(binding.target);
-      } else {
-        moduleStateForeignImports = moduleStateAddImport(
-          binding.target,
-          binding.name,
-        );
-      }
+      moduleStateForeignImports = moduleStateAddImport(
+        binding.target,
+        binding.name,
+      );
     }
   }
   function moduleStateFieldAdapters(): Iterable<FieldAdapter> {
@@ -326,88 +286,6 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
       moduleStateFieldHelpers = moduleStateFieldHelpers.set(key, name);
     }
     return name;
-  }
-  function moduleStateBindHost(
-    label: string,
-    bindings: readonly {
-      readonly name: string;
-      readonly target: DeclarationId;
-    }[],
-  ): Map<DeclarationId, HostBinding> {
-    const key = hostKeyOf(label);
-    const host = moduleStateConfig.host.get(key);
-    if (host === undefined) {
-      return internal(`the host module ${label} is not in the project file`);
-    }
-    const target = normalizeRelative(host.modulePath);
-    if (target === undefined) {
-      return internal(`the host module path ${host.modulePath} is not valid`);
-    }
-    const specifier = relativeSpecifier(moduleStatePath, target);
-    for (const binding of bindings) {
-      if (isValueId(binding.target)) {
-        moduleStateHosts = moduleStateHosts.set(binding.target, {
-          key: key,
-          exported: nameOfId(binding.target),
-          local: binding.name,
-          hostName: moduleStateFresh(`${binding.name}$host`),
-          specifier: specifier,
-        });
-      } else {
-        moduleStateBound = moduleStateBound.set(binding.target, binding.name);
-        const declaration = moduleStateTypeLevelDeclaration(binding.target);
-        if (declaration?.kind === "type" && trueFlag(declaration.opaque)) {
-          let names = moduleStateHostDeclarations.get(specifier) ??
-            emptyMap<string, ImportedName>();
-          names = names.set(nameOfId(binding.target), {
-            local: binding.name,
-            typeOnly: true,
-          });
-          moduleStateHostDeclarations = moduleStateHostDeclarations.set(
-            specifier,
-            names,
-          );
-        } else {
-          // The companion module of the interface owns every other declaration.
-          moduleStateForeignImports = moduleStateAddImport(
-            binding.target,
-            binding.name,
-          );
-        }
-      }
-    }
-    return moduleStateHosts;
-  }
-  function moduleStateImportOpaque(
-    module: string,
-    exported: string,
-    local: string,
-  ): Map<string, Map<string, ImportedName>> {
-    if (!moduleStateIsOpen()) {
-      return internal(
-        `the opaque type ${exported} is imported after the imports are final`,
-      );
-    }
-    for (const host of moduleStateConfig.host.values()) {
-      const iface = normalizeRelative(host.interfacePath);
-      if (iface === undefined || moduleNameOf(iface) !== module) {
-        continue;
-      }
-      const target = normalizeRelative(host.modulePath);
-      if (target === undefined) {
-        break;
-      }
-      const specifier = relativeSpecifier(moduleStatePath, target);
-      let names = moduleStateHostDeclarations.get(specifier) ??
-        emptyMap<string, ImportedName>();
-      names = names.set(exported, { local: local, typeOnly: true });
-      moduleStateHostDeclarations = moduleStateHostDeclarations.set(
-        specifier,
-        names,
-      );
-      return moduleStateHostDeclarations;
-    }
-    return internal(`the interface ${module} has no host module`);
   }
   function moduleStateIsOpen(): boolean {
     return !moduleStateFinished;
@@ -519,10 +397,7 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     moduleStateTypeOnlyMemo = moduleStateTypeOnlyMemo.set(id, false);
     const declaration = moduleStateTypeLevelDeclaration(id);
     let result = false;
-    if (declaration?.kind === "type" && trueFlag(declaration.opaque)) {
-      // The host module declares an opaque type as a type: it has no value.
-      result = true;
-    } else if (
+    if (
       declaration?.kind === "type" && declaration.definition.kind === "alias"
     ) {
       result = moduleStateContainsFunction(declaration.definition.type);
@@ -574,23 +449,10 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     }
     const local = moduleStateLocalDecls.get(id);
     if (local !== undefined) {
-      if (local.kind === "type" && trueFlag(local.opaque)) {
-        moduleStateHostDeclarations = moduleStateImportOpaque(
-          moduleStateModule,
-          local.name,
-          local.name,
-        );
-      }
       return local.name;
     }
     const bound = moduleStateBound.get(id);
     if (bound !== undefined) {
-      if (moduleStateUnusedImports.has(id)) {
-        moduleStateForeignImports = moduleStateAddImport(id, bound);
-        if (!moduleStateUnusedImports.delete(id)) {
-          return internal(`the deferred import ${id} disappeared before use`);
-        }
-      }
       return bound;
     }
     const allocated = moduleStateAllocated.get(id);
@@ -600,20 +462,8 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     const exported = nameOfId(id);
     const name = moduleStateFresh(exported);
     moduleStateAllocated = moduleStateAllocated.set(id, name);
-    const foreign = moduleStateTypeLevelDeclaration(id);
-    if (foreign?.kind === "type" && trueFlag(foreign.opaque)) {
-      moduleStateHostDeclarations = moduleStateImportOpaque(
-        moduleOfId(id),
-        exported,
-        name,
-      );
-    } else {
-      moduleStateForeignImports = moduleStateAddImport(id, name);
-    }
+    moduleStateForeignImports = moduleStateAddImport(id, name);
     return name;
-  }
-  function moduleStateHostBinding(id: DeclarationId): HostBinding | undefined {
-    return moduleStateHosts.get(id);
   }
   function moduleStateAddImport(
     id: DeclarationId,
@@ -639,27 +489,15 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     return [
       ...moduleStateEffectImports(),
       ...moduleStateModuleImports(),
-      ...moduleStateHostImports(),
     ];
   }
   function moduleStateModuleImports(): ImportGroup[] {
     const groups: ImportGroup[] = [];
-    // The companion module path of each host interface module, by module name.
-    let companions = emptyMap<string, string>();
-    for (const host of moduleStateConfig.host.values()) {
-      const path = normalizeRelative(host.interfacePath);
-      if (path !== undefined) {
-        companions = companions.set(moduleNameOf(path), generatedPathOf(path));
-      }
-    }
     for (const moduleEntry of moduleStateForeignImports) {
       const module = moduleEntry[0];
       const names = moduleEntry[1];
       groups[groups.length] = {
-        specifier: relativeSpecifier(
-          moduleStatePath,
-          companions.get(module) ?? `${module}.ts`,
-        ),
+        specifier: relativeSpecifier(moduleStatePath, `${module}.ts`),
         names: [...names].map((nameEntry) => {
           const exported = nameEntry[0];
           const imported = nameEntry[1];
@@ -683,43 +521,10 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
       .sort((a, b) => compareImportNames(a.exported, b.exported));
     return names.length === 0 ? [] : [{ specifier: "effect", names: names }];
   }
-  function moduleStateHostImports(): ImportGroup[] {
-    let bySpecifier = emptyMap<string, Map<string, ImportedName>>();
-    for (const hostEntry of moduleStateHostDeclarations) {
-      const specifier = hostEntry[0];
-      const names = hostEntry[1];
-      bySpecifier = bySpecifier.set(specifier, mapFrom(names));
-    }
-    for (const host of moduleStateHosts.values()) {
-      let names = bySpecifier.get(host.specifier) ??
-        emptyMap<string, ImportedName>();
-      names = names.set(host.exported, { local: host.local, typeOnly: false });
-      bySpecifier = bySpecifier.set(host.specifier, names);
-    }
-    return [...bySpecifier].map((specifierEntry) => {
-      const specifier = specifierEntry[0];
-      const names = specifierEntry[1];
-      return {
-        specifier: specifier,
-        names: [...names].sort((a, b) => compareImportNames(a[0], b[0])).map(
-          (nameEntry) => {
-            const exported = nameEntry[0];
-            const entry = nameEntry[1];
-            return {
-              exported: exported,
-              local: entry.local,
-              typeOnly: entry.typeOnly,
-            };
-          },
-        ),
-      };
-    }).sort((a, b) => compareText(a.specifier, b.specifier));
-  }
   const moduleStateSelf: ModuleState = {
     source: moduleStateSource,
     path: moduleStatePath,
     locals: moduleStateLocals,
-    hosts: moduleStateHosts,
     fieldHelpers: moduleStateFieldHelpers,
     fieldAdapters: moduleStateFieldAdapters,
     fieldAdapter: moduleStateFieldAdapter,
@@ -750,7 +555,6 @@ export function ModuleState(ir: ModuleIR, config: ProjectConfig): ModuleState {
     isTypeOnly: moduleStateIsTypeOnly,
     resolve: moduleStateResolve,
     nameOf: moduleStateNameOf,
-    hostBinding: moduleStateHostBinding,
     finish: moduleStateFinish,
   };
   return moduleStateSelf;

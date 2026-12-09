@@ -106,36 +106,6 @@ Deno.test("a consumer IR is rejected when the producer changed the failures of a
   ]);
 });
 
-Deno.test("an import of a host module is not compared with a producer", () => {
-  const loaded = Program(undefined).update({ set: exampleFiles() });
-  assert(loaded.ok);
-  const revision = loaded.value;
-  const modules = new Map(
-    revision.moduleNames().flatMap((name) => {
-      const found = revision.lowered(name);
-      return found === undefined ? [] : [[name, found] as const];
-    }),
-  );
-  const main = irOf(modules, "main");
-  const hostImport = main.imports.find((item) =>
-    item.module === "host:providers"
-  );
-  assert(hostImport !== undefined);
-  assert(modules.has("host/providers"));
-  const forged: ModuleIR = {
-    ...main,
-    imports: main.imports.map((item) =>
-      item === hostImport ? { ...item, types: [] } : item
-    ),
-  };
-  modules.set("main", { ok: true, value: forged });
-  const found = validateRevision(revision, modules).get("main") ?? [];
-  assertEquals(
-    found.filter((item) => item.code === "validation/009"),
-    [],
-  );
-});
-
 Deno.test("an import whose producer is absent from the call is not compared", () => {
   const old = lowered({
     "lib.eff": libraryOf("int", "Count(0)"),
@@ -324,7 +294,7 @@ Deno.test("a forged import binding name that disagrees with the producer export 
   );
 });
 
-Deno.test("a module under the key of a host or prelude import does not become its producer", () => {
+Deno.test("a module under the key of a prelude import does not become its producer", () => {
   const loaded = Program(undefined).update({ set: exampleFiles() });
   assert(loaded.ok);
   const revision = loaded.value;
@@ -336,7 +306,6 @@ Deno.test("a module under the key of a host or prelude import does not become it
   );
   const decoy = modules.get("collections");
   assert(decoy !== undefined);
-  modules.set("host:providers", decoy);
   modules.set("effektive:prelude", decoy);
   const found = validateRevision(revision, modules);
   assertEquals(

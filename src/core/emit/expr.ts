@@ -2,7 +2,6 @@
 // rules, the control forms, and the parentheses around `yield*`.
 
 import { emptySet, setFrom } from "../runtime.ts";
-import { trueFlag } from "../util.ts";
 import {
   fieldKey,
   needsFieldAdapter,
@@ -1450,10 +1449,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       }
       return name;
     }
-    const host = exprEmitterScope.hostBinding(target);
-    if (host !== undefined) {
-      return host.hostName;
-    }
     if (builtinInstanceName(target) !== undefined) {
       return internal(`the builtin ${target} is not in callee position`);
     }
@@ -2184,9 +2179,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       const declaration = exprEmitterScope.typeLevelDeclaration(type.id);
       if (declaration?.kind !== "type") {
         return false;
-      }
-      if (trueFlag(declaration.opaque)) {
-        return true;
       }
       const next = setFrom(seen).add(type.id);
       return declaration.definition.kind === "alias"

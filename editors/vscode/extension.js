@@ -38,15 +38,11 @@ let activationId = 0;
 
 /**
  * The virtual URI of a source `foo/users.eff` is `effektive-generated:foo/users.ts?<source URI>`.
- * The virtual URI of a host interface `foo/host.effi` is `effektive-generated:foo/host.effi.ts?<source URI>`.
  */
 function virtualUriOf(sourceUri) {
   return vscode.Uri.from({
     scheme: GENERATED_SCHEME,
-    path: sourceUri.path.replace(/\.eff$/, ".ts").replace(
-      /\.effi$/,
-      ".effi.ts",
-    ),
+    path: sourceUri.path.replace(/\.eff$/, ".ts"),
     query: encodeURIComponent(sourceUri.toString()),
   });
 }
@@ -177,10 +173,10 @@ async function showGeneratedTypeScript() {
   if (
     !document || document.languageId !== LANGUAGE_ID ||
     document.uri.scheme !== "file" ||
-    !/\.effi?$/.test(document.uri.path)
+    !document.uri.path.endsWith(".eff")
   ) {
     await vscode.window.showInformationMessage(
-      "Open an Effektive .eff or .effi file to show its generated TypeScript.",
+      "Open an Effektive .eff file to show its generated TypeScript.",
     );
     return;
   }
@@ -235,7 +231,6 @@ async function activate(context) {
   });
   const fileWatchers = [
     vscode.workspace.createFileSystemWatcher("**/*.eff"),
-    vscode.workspace.createFileSystemWatcher("**/*.effi"),
     vscode.workspace.createFileSystemWatcher("**/effektive.json"),
   ];
   client = new LanguageClient(

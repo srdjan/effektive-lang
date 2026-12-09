@@ -87,19 +87,11 @@
       "patterns": [
         {
           "name": "storage.type.declaration.effektive",
-          "match": "\\b(?:type|error|service|provider)\\b"
+          "match": "\\b(?:type|error|service)\\b"
         },
         {
           "name": "storage.modifier.effektive",
           "match": "\\bsealed\\b(?=\\s+type\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*=)"
-        },
-        {
-          "name": "storage.modifier.effektive",
-          "match": "\\bopaque\\b(?=\\s+type\\s+[A-Za-z_$][A-Za-z0-9_$]*)"
-        },
-        {
-          "name": "storage.modifier.effektive",
-          "match": "\\bborrow\\b(?=\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*:)"
         },
         {
           "name": "keyword.other.clause.effektive",

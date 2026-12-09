@@ -257,9 +257,7 @@ Deno.test("BP2-38.L3: checkProject gives equal results for each entry order and 
       const text = files.get(path);
       assert(text !== undefined, path);
       files.set(path, path === "effektive.json" ? edit : text + edit);
-      const entries = [...files.keys()].filter((p) =>
-        p.endsWith(".eff") || p.endsWith(".effi")
-      );
+      const entries = [...files.keys()].filter((p) => p.endsWith(".eff"));
       const label = `seed ${seed} step ${step}: ${name}`;
       const firstResult = checkProject(memoryHost(files), "", entries);
       const first = observed(firstResult);
@@ -284,12 +282,12 @@ Deno.test("BP2-38.L3: checkProject gives equal results for each entry order and 
     }
   }
   assertEquals(tallyOf(counts), {
-    "config: error": 5,
+    "config: error": 6,
     "duplicate: diagnostics": 2,
-    "mismatch: diagnostics": 6,
-    "missing import: diagnostics": 6,
-    "none: clean": 2,
-    "syntax: diagnostics": 3,
+    "mismatch: diagnostics": 1,
+    "missing import: diagnostics": 7,
+    "none: clean": 3,
+    "syntax: diagnostics": 5,
   });
 });
 
@@ -303,7 +301,6 @@ function generated(path: string): GeneratedSource {
     text:
       `// Generated from ${source} by the Effektive compiler. Do not edit.\nexport {};\n`,
     spans: [],
-    hostAssertions: [],
   };
   const map: SourceMapV3 = {
     version: 3,
@@ -316,7 +313,7 @@ function generated(path: string): GeneratedSource {
     generated: () => ({
       kind: "ready",
       emitted,
-      table: buildSpanTable(emitted, undefined),
+      table: buildSpanTable(emitted),
       map,
     }),
   };

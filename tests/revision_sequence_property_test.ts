@@ -50,8 +50,7 @@ type Update = Result<Revision, ConfigError>;
 
 /**
  * The diagnostics, the module names, the lowered text of each module, and the
- * emitted text. The emitted text of a companion module names the first host
- * for an opaque interface, so it depends on the host order.
+ * emitted text.
  */
 function observe(update: Update, outputs: TypeScriptOutputs): Observation {
   if (!update.ok) return { config: update.error };
@@ -169,7 +168,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 9,
       clean: 4,
       withDiagnostics: 5,
-      lowered: 91,
+      lowered: 64,
       failed: 15,
       cycles: 5,
       categories: ["module"],
@@ -182,7 +181,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 9,
       clean: 5,
       withDiagnostics: 4,
-      lowered: 85,
+      lowered: 58,
       failed: 12,
       cycles: 4,
       categories: ["module"],
@@ -195,7 +194,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 9,
       clean: 1,
       withDiagnostics: 8,
-      lowered: 80,
+      lowered: 53,
       failed: 23,
       cycles: 6,
       categories: ["module"],
@@ -208,7 +207,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 9,
       clean: 3,
       withDiagnostics: 6,
-      lowered: 86,
+      lowered: 59,
       failed: 11,
       cycles: 2,
       categories: ["module"],
@@ -221,7 +220,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 9,
       clean: 4,
       withDiagnostics: 5,
-      lowered: 92,
+      lowered: 65,
       failed: 13,
       cycles: 5,
       categories: ["module"],
@@ -234,7 +233,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 9,
       clean: 4,
       withDiagnostics: 5,
-      lowered: 88,
+      lowered: 61,
       failed: 15,
       cycles: 5,
       categories: ["module"],
@@ -247,7 +246,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 8,
       clean: 1,
       withDiagnostics: 7,
-      lowered: 96,
+      lowered: 72,
       failed: 7,
       unionErrors: 7,
       categories: ["type-mismatch"],
@@ -260,7 +259,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 8,
       clean: 4,
       withDiagnostics: 4,
-      lowered: 99,
+      lowered: 75,
       failed: 4,
       unionErrors: 4,
       categories: ["type-mismatch"],
@@ -273,7 +272,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 8,
       clean: 3,
       withDiagnostics: 5,
-      lowered: 98,
+      lowered: 74,
       failed: 5,
       unionErrors: 5,
       categories: ["type-mismatch"],
@@ -286,7 +285,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 8,
       clean: 6,
       withDiagnostics: 2,
-      lowered: 101,
+      lowered: 77,
       failed: 2,
       unionErrors: 2,
       categories: ["type-mismatch"],
@@ -299,7 +298,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 8,
       clean: 3,
       withDiagnostics: 5,
-      lowered: 98,
+      lowered: 74,
       failed: 5,
       unionErrors: 5,
       categories: ["type-mismatch"],
@@ -312,7 +311,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 8,
       clean: 4,
       withDiagnostics: 4,
-      lowered: 99,
+      lowered: 75,
       failed: 4,
       unionErrors: 4,
       categories: ["type-mismatch"],
@@ -325,7 +324,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 4,
       clean: 3,
       withDiagnostics: 1,
-      lowered: 52,
+      lowered: 40,
       failed: 1,
       exhausted: 1,
       categories: ["type-mismatch"],
@@ -338,7 +337,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 4,
       clean: 3,
       withDiagnostics: 1,
-      lowered: 52,
+      lowered: 40,
       failed: 1,
       exhausted: 1,
       categories: ["type-mismatch"],
@@ -351,7 +350,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 4,
       clean: 3,
       withDiagnostics: 1,
-      lowered: 52,
+      lowered: 40,
       failed: 1,
       exhausted: 1,
       categories: ["type-mismatch"],
@@ -364,7 +363,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 4,
       clean: 3,
       withDiagnostics: 1,
-      lowered: 52,
+      lowered: 40,
       failed: 1,
       exhausted: 1,
       categories: ["type-mismatch"],
@@ -377,7 +376,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 4,
       clean: 3,
       withDiagnostics: 1,
-      lowered: 52,
+      lowered: 40,
       failed: 1,
       exhausted: 1,
       categories: ["type-mismatch"],
@@ -390,7 +389,7 @@ const L1_CASES: readonly L1Case[] = [
       steps: 4,
       clean: 3,
       withDiagnostics: 1,
-      lowered: 52,
+      lowered: 40,
       failed: 1,
       exhausted: 1,
       categories: ["type-mismatch"],
@@ -400,21 +399,22 @@ const L1_CASES: readonly L1Case[] = [
     profile: "config",
     seed: 1,
     expected: {
-      steps: 8,
-      configErrors: 4,
-      clean: 4,
-      lowered: 48,
-      categories: [],
+      steps: 7,
+      configErrors: 1,
+      clean: 5,
+      lowered: 54,
+      withDiagnostics: 1,
+      categories: ["module"],
     },
   },
   {
     profile: "config",
     seed: 2,
     expected: {
-      steps: 8,
-      configErrors: 2,
-      clean: 6,
-      lowered: 72,
+      steps: 7,
+      configErrors: 3,
+      clean: 4,
+      lowered: 36,
       categories: [],
     },
   },
@@ -422,10 +422,10 @@ const L1_CASES: readonly L1Case[] = [
     profile: "config",
     seed: 3,
     expected: {
-      steps: 8,
-      configErrors: 2,
-      clean: 6,
-      lowered: 72,
+      steps: 7,
+      configErrors: 3,
+      clean: 4,
+      lowered: 36,
       categories: [],
     },
   },
@@ -433,32 +433,34 @@ const L1_CASES: readonly L1Case[] = [
     profile: "config",
     seed: 5,
     expected: {
-      steps: 8,
-      configErrors: 3,
+      steps: 7,
+      configErrors: 1,
       clean: 5,
-      lowered: 60,
-      categories: [],
+      lowered: 54,
+      withDiagnostics: 1,
+      categories: ["module"],
     },
   },
   {
     profile: "config",
     seed: 8,
     expected: {
-      steps: 8,
-      configErrors: 2,
-      clean: 6,
-      lowered: 72,
-      categories: [],
+      steps: 7,
+      configErrors: 1,
+      clean: 4,
+      lowered: 54,
+      withDiagnostics: 2,
+      categories: ["module"],
     },
   },
   {
     profile: "config",
     seed: 13,
     expected: {
-      steps: 8,
-      configErrors: 4,
-      clean: 4,
-      lowered: 48,
+      steps: 7,
+      configErrors: 2,
+      clean: 5,
+      lowered: 45,
       categories: [],
     },
   },
@@ -487,8 +489,7 @@ type Spec =
 
 type Define =
   | { readonly kind: "alias"; readonly id: TypeId; readonly body: Spec }
-  | { readonly kind: "identity"; readonly id: TypeId; readonly body: Spec }
-  | { readonly kind: "opaque"; readonly id: TypeId };
+  | { readonly kind: "identity"; readonly id: TypeId; readonly body: Spec };
 
 const TYPE_IDS: readonly TypeId[] = [
   "type:m#A",
@@ -532,13 +533,11 @@ function randomSpec(random: Random, depth: number): Spec {
 
 function randomDefine(random: Random): Define {
   const id = TYPE_IDS[pick(random, TYPE_IDS.length)];
-  switch (pick(random, 3)) {
+  switch (pick(random, 2)) {
     case 0:
       return { kind: "alias", id, body: randomSpec(random, 3) };
-    case 1:
-      return { kind: "identity", id, body: randomSpec(random, 3) };
     default:
-      return { kind: "opaque", id };
+      return { kind: "identity", id, body: randomSpec(random, 3) };
   }
 }
 
@@ -568,7 +567,7 @@ function build(table: TypeTable, spec: Spec): TypeRef {
 function define(table: TypeTable, definition: Define): void {
   if (definition.kind === "alias") {
     table.defineAlias(definition.id, build(table, definition.body), false);
-  } else if (definition.kind === "identity") {
+  } else {
     table.defineIdentity(
       definition.id,
       build(table, definition.body),
@@ -576,15 +575,12 @@ function define(table: TypeTable, definition: Define): void {
       false,
       undefined,
     );
-  } else {
-    table.defineOpaque(definition.id);
   }
 }
 
 interface View {
   readonly alias: string | null;
   readonly identity: string | null;
-  readonly opaque: boolean;
 }
 
 /** What a table says about each id, as IR text. Refs differ between tables. */
@@ -594,7 +590,6 @@ function read(table: TypeTable): readonly View[] {
   return TYPE_IDS.map((id) => ({
     alias: ir(table.aliasOf(id)),
     identity: ir(table.identityBaseOf(id)),
-    opaque: table.isOpaque(id),
   }));
 }
 
@@ -656,27 +651,27 @@ interface L2Case {
 const L2_CASES: readonly L2Case[] = [
   {
     seed: 1,
-    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 17 },
+    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 25 },
   },
   {
     seed: 2,
-    expected: { tables: 5, definitions: 36, distinct: 4, aliases: 17 },
+    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 27 },
   },
   {
     seed: 3,
-    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 19 },
+    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 30 },
   },
   {
     seed: 5,
-    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 18 },
+    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 30 },
   },
   {
     seed: 8,
-    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 17 },
+    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 26 },
   },
   {
     seed: 13,
-    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 16 },
+    expected: { tables: 6, definitions: 35, distinct: 5, aliases: 26 },
   },
 ];
 
@@ -780,27 +775,27 @@ interface L3Case {
 const L3_CASES: readonly L3Case[] = [
   {
     seed: 1,
-    expected: { variants: 10, payloads: 5, withSpans: 5, controls: 1 },
+    expected: { variants: 10, payloads: 4, withSpans: 4, controls: 1 },
   },
   {
     seed: 2,
-    expected: { variants: 10, payloads: 5, withSpans: 5, controls: 1 },
+    expected: { variants: 10, payloads: 4, withSpans: 4, controls: 1 },
   },
   {
     seed: 3,
-    expected: { variants: 10, payloads: 5, withSpans: 5, controls: 1 },
+    expected: { variants: 10, payloads: 4, withSpans: 4, controls: 1 },
   },
   {
     seed: 5,
-    expected: { variants: 10, payloads: 5, withSpans: 5, controls: 1 },
+    expected: { variants: 10, payloads: 4, withSpans: 4, controls: 1 },
   },
   {
     seed: 8,
-    expected: { variants: 10, payloads: 5, withSpans: 5, controls: 1 },
+    expected: { variants: 10, payloads: 4, withSpans: 4, controls: 1 },
   },
   {
     seed: 13,
-    expected: { variants: 10, payloads: 5, withSpans: 5, controls: 1 },
+    expected: { variants: 10, payloads: 4, withSpans: 4, controls: 1 },
   },
 ];
 

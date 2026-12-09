@@ -224,18 +224,16 @@ Deno.test("checkTypeIds orders a kind's own check against its children", () => {
   const missing = "the type type:m#Missing is not declared";
   const lines = (type: Type) =>
     alone(module, (ctx) => checkTypeIds(ctx, type, ROOT, SPAN));
-  // A function reports a borrow mismatch first, then its children, then its effects.
+  // A function reports its children first, then its effects.
   assertEquals(
     lines({
       kind: "function",
       execution: "pure",
       parameters: [MISSING],
-      borrows: [true, false],
       result: MISSING,
       effects: { failures: ["error:m#Gone"], requirements: [] },
     }),
     [
-      `validation/001 ${ROOT}: borrow flags must match function parameters`,
       `validation/001 ${ROOT}.parameters[0]: ${missing}`,
       `validation/001 ${ROOT}.result: ${missing}`,
       `validation/001 ${ROOT}.effects.failures[0]: the failure error:m#Gone is not a declared error`,

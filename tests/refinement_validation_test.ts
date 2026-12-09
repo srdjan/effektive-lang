@@ -287,18 +287,7 @@ const value = (): Positive => Positive(1)
   });
   assert(
     messages(transparent, lowered.sources).some((message) =>
-      message.includes("non-opaque type with identity")
-    ),
-  );
-  const opaque = structuredClone(lowered.ir);
-  const opaqueDeclaration = opaque.declarations.find((item): item is TypeDecl =>
-    item.kind === "type"
-  );
-  assert(opaqueDeclaration !== undefined);
-  Object.assign(opaqueDeclaration, { opaque: true });
-  assert(
-    messages(opaque, lowered.sources).some((message) =>
-      message.includes("non-opaque type with identity")
+      message.includes("a predicate belongs only to a type with identity")
     ),
   );
 });
@@ -316,24 +305,6 @@ const value = (): Positive => Positive(1)
   Object.assign(declaration, { predicate: undefined });
   Object.assign(proofExpression(ir), { proofs: [] });
   assertEquals(validateModule(ir, lowered.sources), []);
-});
-Deno.test("independent validation rejects refined host declarations", () => {
-  const lowered = lower("type Positive = int where (n) => n > 0");
-  const ir = structuredClone(lowered.ir);
-  const declaration = ir.declarations.find((item) => item.kind === "type");
-  assert(declaration !== undefined && declaration.kind === "type");
-  Object.assign(declaration, {
-    span: { ...declaration.span, source: "host.effi" },
-  });
-  const sources = new Map([...lowered.sources, [
-    "host.effi",
-    "type Positive = int where (n) => n > 0",
-  ]]);
-  assert(
-    messages(ir, sources).some((message) =>
-      message.includes("host interfaces must expose unrefined data")
-    ),
-  );
 });
 // RBF12: the checker and the validator both keep an `or` fact in canonical
 // form, so a fact with commuted operands survives a branch join.

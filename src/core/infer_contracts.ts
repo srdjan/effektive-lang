@@ -1,4 +1,3 @@
-import { isErrorId } from "./ids.ts";
 import { emptyMap, emptySet } from "./runtime.ts";
 import type { LocalId } from "./ir.ts";
 import type { NodeId } from "./syntax.ts";
@@ -585,10 +584,7 @@ export function InputContractResolver(
       );
     }
     if (sn.kind === "named") {
-      const body =
-        !isErrorId(sn.id) && inputContractResolverTable.isOpaque(sn.id)
-          ? undefined
-          : inputContractResolverTable.nominalBodyOf(sn.id);
+      const body = inputContractResolverTable.nominalBodyOf(sn.id);
       return body !== undefined &&
         inputContractResolverWidensTo(body, tu, depth + 1);
     }

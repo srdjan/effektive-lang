@@ -1,0 +1,21 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.eff": "sha256:4904dc9d21458668b0b3e6c33bf974ee165d3525c386e7b82d91bd01a6ffb4c6"
+  },
+  "scenario": "cli/duplicate-field-record",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 2 diagnostics\n",
+      "stdout": "main.eff:1:22: error declaration/010: the record type already has a field named `a`\nmain.eff:1:14: note: first declared here\nmain.eff:4:39: error type-mismatch/003: the function body has type Two, but Dup is expected\n"
+    }
+  ],
+  "twins": {}
+}

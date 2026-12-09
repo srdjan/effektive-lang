@@ -72,7 +72,7 @@ const matched = (n: Positive): Positive => match (n) { 1 => 1, _ => n - 1 }
 });
 
 function literalNode(text: string) {
-  const parsed = parse("m.eff", text, undefined);
+  const parsed = parse("m.eff", text);
   assertEquals(parsed.diagnostics, []);
   const tree = parsed.tree;
   function find(node: NodeId): NodeId | undefined {

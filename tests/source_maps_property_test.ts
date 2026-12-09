@@ -173,7 +173,7 @@ function assertTable(
   where: string,
   counts: Counts,
 ): void {
-  const table = buildSpanTable(module, undefined);
+  const table = buildSpanTable(module);
   const closed = closingIndex(module.spans);
   const nonEmpty = module.spans.filter((record) => record.end > record.start);
   assertEquals(table.records.length, nonEmpty.length, `${where}: records`);
@@ -234,11 +234,11 @@ Deno.test("BP2-29.L1: the span table of generated programs equals the scans", ()
     }
   }
   assertEquals(sorted(counts), [
-    ["inside offset", 24964],
-    ["nested record", 695],
-    ["outside offset", 9063],
-    ["root record", 220],
-    ["table", 24],
+    ["inside offset", 24634],
+    ["nested record", 689],
+    ["outside offset", 7593],
+    ["root record", 214],
+    ["table", 18],
     ["tied pair", 33],
   ]);
 });
@@ -277,7 +277,6 @@ function nestingFamily(random: () => number, depth: number): EmittedModule {
     path: "family.ts",
     text: "x".repeat(width),
     spans: randomChance(random, 0.5) ? spans : shuffle(random, spans),
-    hostAssertions: [],
   };
 }
 
@@ -323,8 +322,7 @@ Deno.test("BP2-29.L1: a nesting of 20,000 records builds and answers without a t
       path: "deep.ts",
       text: "x".repeat(width),
       spans: strict,
-      hostAssertions: [],
-    }, undefined);
+    });
     for (let i = 0; i < depth; i++) {
       assertEquals(
         strictTable.parents[i],
@@ -362,8 +360,7 @@ Deno.test("BP2-29.L1: a nesting of 20,000 records builds and answers without a t
       path: "deep.ts",
       text: "xy",
       spans: tied,
-      hostAssertions: [],
-    }, undefined);
+    });
     assertEquals(
       [-1, 0, 1, 2].map((offset) => mapOffset(tiedTable, offset)),
       [
@@ -798,12 +795,12 @@ Deno.test("BP2-29.L3: the decoded source map equals mapOffset and has the three 
     }
   }
   assertEquals(sorted(counts), [
-    ["mapped offset", 24887],
-    ["module", 24],
-    ["point merged", 856],
-    ["point with a segment", 1693],
-    ["segment", 1693],
-    ["unmapped offset", 8610],
+    ["mapped offset", 24557],
+    ["module", 18],
+    ["point merged", 808],
+    ["point with a segment", 1669],
+    ["segment", 1669],
+    ["unmapped offset", 7158],
   ]);
 });
 
@@ -812,7 +809,7 @@ Deno.test("BP2-29.L3: a missing source text gives the tagged error", () => {
   const module = program.modules[2];
   assertEquals(buildSourceMap(module.table, new Map()), {
     ok: false,
-    error: { tag: "missing-source", source: "m00.eff" },
+    error: { tag: "missing-source", source: "app.eff" },
   });
 });
 

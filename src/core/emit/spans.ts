@@ -1,4 +1,4 @@
-import { emptyMap, indices } from "../runtime.ts";
+import { indices } from "../runtime.ts";
 // The span table. The emitter records the
 // generated range of every printed node together with the source span of the
 // node. The span table answers one question: which source span does a
@@ -9,18 +9,8 @@ import { emptyMap, indices } from "../runtime.ts";
 // functions in this file are pure and synchronous.
 import type { Span } from "../ir.ts";
 import { lineIndexOf, lineStarts } from "../source.ts";
-import type { ModuleInfo, Project } from "../project.ts";
 import type { SpanRecord } from "./doc.ts";
-import type { EmittedModule, HostAssertionRecord } from "./emitted_module.ts";
-/** A host assertion with the span of the Effektive import that binds the provider. */
-export type HostAssertionEntry = HostAssertionRecord & {
-  /**
-   * The span of the imported name in the `.eff` import declaration, for
-   * example `UsersLive` in `import { UsersLive } from "host:providers"`.
-   * Undefined when the caller supplied no import span for the name.
-   */
-  readonly importSpan: Span | undefined;
-};
+import type { EmittedModule } from "./emitted_module.ts";
 export type SpanTable = {
   /** The generated file, relative to the project root: `users.ts`. */
   readonly path: string;
@@ -35,18 +25,9 @@ export type SpanTable = {
   readonly records: readonly SpanRecord[];
   /** For each record, the index of the smallest record that contains it, or -1. */
   readonly parents: readonly number[];
-  readonly hostAssertions: readonly HostAssertionEntry[];
 };
-/**
- * Builds the span table of one emitted module. `importSpans` maps the name
- * that the `.eff` source binds in a host import to the span of that name. Use
- * `hostImportSpans(project).get(emitted.module)`.
- */
-export function buildSpanTable(
-  emitted: EmittedModule,
-  requestedImportSpans: ReadonlyMap<string, Span> | undefined,
-): SpanTable {
-  const importSpans = requestedImportSpans ?? emptyMap<string, Span>();
+/** Builds the span table of one emitted module. */
+export function buildSpanTable(emitted: EmittedModule): SpanTable {
   // The renderer lists the records in the order in which they close, so of two
   // records with one range the inner record comes first.
   let indexed = emitted.spans
@@ -79,52 +60,12 @@ export function buildSpanTable(
     lineStarts: lineStarts(emitted.text),
     records: records,
     parents: parents,
-    hostAssertions: emitted.hostAssertions.map((assertion) => ({
-      ...assertion,
-      importSpan: importSpans.get(assertion.local),
-    })),
   };
-}
-/**
- * The span of each name that the host imports of one module bind: local name
- * to span. The `.eff` source binds the local name.
- */
-export function hostNameSpans(
-  links: ModuleInfo["links"],
-): ReadonlyMap<string, Span> {
-  let names = emptyMap<string, Span>();
-  for (const link of links) {
-    if (!link.isHost) {
-      continue;
-    }
-    for (const imported of link.entry.names) {
-      names = names.set(imported.name, imported.span);
-    }
-  }
-  return names;
-}
-/**
- * The span of each imported name in the host imports of each module:
- * module name to local name to span. A module with no host name is absent.
- */
-export function hostImportSpans(
-  project: Project,
-): ReadonlyMap<string, ReadonlyMap<string, Span>> {
-  let result = emptyMap<string, ReadonlyMap<string, Span>>();
-  for (const entry of project.modules) {
-    const name = entry[0];
-    const info = entry[1];
-    const names = hostNameSpans(info.links);
-    if (names.size > 0) {
-      result = result.set(name, names);
-    }
-  }
-  return result;
 }
 /**
  * The innermost record that contains the offset, or undefined. A position
  * outside every record is not mapped. The file header, the imports, the
- * helpers, the host assertions, and the blank lines between declarations lie
+ * helpers, and the blank lines between declarations lie
  * outside every record. Every position inside a declaration lies inside the
  * record of that declaration at least, so it maps to the declaration at worst.
  */
@@ -198,13 +139,6 @@ export function offsetOfGenerated(
   }
   const offset = table.lineStarts[line - 1] + column - 1;
   return offset > table.textLength ? undefined : offset;
-}
-/** The host assertion whose generated range contains the offset. */
-export function hostAssertionAtOffset(
-  table: SpanTable,
-  offset: GeneratedOffset,
-): HostAssertionEntry | undefined {
-  return table.hostAssertions.find((a) => offset >= a.start && offset < a.end);
 }
 /** The zero-based line and column of an offset in a text, for source maps. */
 export function zeroBasedPosition(

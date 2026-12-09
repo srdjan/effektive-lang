@@ -1,5 +1,5 @@
 // The declaration level of the checker. It builds the declarations of a module:
-// types, errors, services, providers, and the signatures of module-level consts.
+// types, errors, services, and the signatures of module-level consts.
 // It reports the declaration diagnostics and does not look at expression bodies.
 // The signature model is in signatures.ts, and the type lowering is in
 // type_lower.ts. check_expr.ts checks the bodies, and check_project.ts drives the
@@ -40,7 +40,6 @@ import {
 } from "./syntax.ts";
 import {
   containsDeferredType,
-  containsOpaqueType,
   dataOnly,
   TypeDepthMemo,
   type TypeNode,
@@ -60,14 +59,12 @@ import {
   declarationId,
   type DeclarationPrefix,
   isErrorId,
-  isServiceId,
   isTypeId,
   type ModuleName,
 } from "./ids.ts";
 import {
   functionParts,
   initOf,
-  isOpaqueTypeDecl,
   isTypeKind,
   kidsOf,
   kidsOfKind,
@@ -80,7 +77,6 @@ import {
   loweredFunction,
   type ModuleDeclarations,
   type ParameterSignature,
-  type ProviderSignature,
   type SignatureBase,
   type TypeEnv,
   type TypeGraph,
@@ -106,7 +102,7 @@ type TypeNodeInfo =
     readonly refs: ReadonlySet<string>;
   }
   & ({
-    readonly kind: "alias" | "identity" | "tagged";
+    readonly kind: "alias" | "tagged";
     readonly id: TypeId;
   } | {
     readonly kind: "error";
@@ -188,20 +184,15 @@ function createModuleChecker(
       }
     }
     for (const entry of entries) {
-      if (entry.kind === "provider") {
-        checker = checkProvider(entry);
-      } else if (entry.kind === "const") {
+      if (entry.kind === "const") {
         checker = checkConst(entry);
       }
     }
-    checker = checkHostContracts();
     for (const entry of entries) {
       if (!entry.exported) {
         continue;
       }
-      const prefix = entry.kind === "const" || entry.kind === "provider"
-        ? "value"
-        : entry.kind;
+      const prefix = entry.kind === "const" ? "value" : entry.kind;
       exports[exports.length] = declarationIdOf(prefix, entry.name);
     }
     exports = exports.sort(compareText);
@@ -217,63 +208,6 @@ function createModuleChecker(
       diagnostics: normalizeDiagnostics(sink),
     };
   }
-  function checkHostContracts(): ModuleChecker {
-    if (tree.mode !== "effi") {
-      return checker;
-    }
-    function check(type: Type, span: Span): ModuleChecker {
-      let ids = emptySet<string>();
-      ids = referencedIds(type, ids);
-      for (const id of ids) {
-        if (isTypeId(id) && table.predicateOf(id) !== undefined) {
-          lowerer = lowerer.report(
-            "declaration/018",
-            "host interfaces must expose unrefined data; use a checked source entry",
-            span,
-            undefined,
-          );
-          return checker;
-        }
-        if (isServiceId(id)) {
-          for (
-            const method of env.services.get(id)?.methods ??
-              []
-          ) {
-            ids = referencedIds(method.type, ids);
-          }
-        }
-        const body = table.declaredBodyOf(id);
-        if (body !== undefined) {
-          ids = referencedIds(typeToIr(table, body), ids);
-        }
-      }
-      return checker;
-    }
-    for (const declaration of types) {
-      checker = check(
-        { kind: "named", id: declaration.id },
-        declaration.span,
-      );
-    }
-    for (const declaration of errors) {
-      checker = check(
-        { kind: "record", fields: declaration.fields },
-        declaration.span,
-      );
-    }
-    for (const service of services) {
-      for (const method of service.methods) {
-        checker = check(method.type, method.span);
-      }
-    }
-    for (const signature of values.values()) {
-      if (signature.kind === "provider") {
-        checker = check(signature.type.ir, signature.span);
-      }
-    }
-    return checker;
-  }
-
   /** Checks that primitive type nodes occur only inside type or error declarations. */
   function checkPrimitivePositions(): ModuleChecker {
     return walk(tree, tree.root, (node) => {
@@ -320,102 +254,85 @@ function createModuleChecker(
     const body = kidsOf(tree, entry.node).find((k) =>
       k !== entry.nameNode && kindOf(tree, k) !== SyntaxKind.Error
     );
-    const opaque = isOpaqueTypeDecl(tree, entry.node);
     let definition: TypeDecl["definition"];
-    let kind: "alias" | "identity" = "alias";
-    let literal: LoweredField[] | undefined;
     let record = false;
     let predicate: TypeDecl["predicate"];
     const refinement =
       kidsOfKind(tree, entry.node, SyntaxKind.RefinementClause)[0];
-    if (opaque) {
-      table = table.defineOpaque(id);
-      definition = {
-        kind: "nominal",
-        base: { kind: "primitive", name: "unknown" },
-      };
-      kind = "identity";
+    // A literal record keeps its field spans, for the tag checks.
+    const literal = body !== undefined &&
+        kindOf(tree, body) === SyntaxKind.RecordType
+      ? lowerer.fields(body, false)
+      : undefined;
+    let lowered: Lowered;
+    if (body === undefined) {
+      lowered = lowerer.errorLowered();
+    } else if (literal !== undefined) {
+      lowered = lowerer.recordOf(literal);
     } else {
-      // A literal record keeps its field spans, for the tag checks.
-      literal = body !== undefined &&
-          kindOf(tree, body) === SyntaxKind.RecordType
-        ? lowerer.fields(body, false)
-        : undefined;
-      let lowered: Lowered;
-      if (body === undefined) {
-        lowered = lowerer.errorLowered();
-      } else if (literal !== undefined) {
-        lowered = lowerer.recordOf(literal);
-      } else {
-        lowered = lowerer.lower(body);
-      }
-      if (body !== undefined && hasIdentity(lowered.ref)) {
-        if (refinement !== undefined) {
-          const compiled = predicateFromSource(
-            tree,
-            refinement,
-            table,
-            lowered.ref,
-          );
-          if (compiled.ok) {
-            predicate = compiled.value;
-          } else {
-            lowerer = lowerer.report(
-              "declaration/018",
-              compiled.error.message,
-              compiled.error.span,
-              undefined,
-            );
-          }
-        }
-        table = table.defineIdentity(
-          id,
+      lowered = lowerer.lower(body);
+    }
+    if (body !== undefined && hasIdentity(lowered.ref)) {
+      if (refinement !== undefined) {
+        const compiled = predicateFromSource(
+          tree,
+          refinement,
+          table,
           lowered.ref,
-          entry.sealed,
-          false,
-          predicate,
         );
-        record = lowered.ir.kind === "record";
-        definition = {
-          ...(entry.sealed ? { sealed: true as const } : {}),
-          kind: "nominal",
-          base: lowered.ir,
-        };
-      } else {
-        table = table.defineAlias(
-          id,
-          lowered.ref,
-          false,
-        );
-        if (refinement !== undefined) {
+        if (compiled.ok) {
+          predicate = compiled.value;
+        } else {
           lowerer = lowerer.report(
             "declaration/018",
-            `the transparent alias \`${entry.name}\` cannot have a refinement`,
-            nodeSpan(tree, refinement),
+            compiled.error.message,
+            compiled.error.span,
             undefined,
           );
         }
-        if (
-          entry.sealed && body !== undefined &&
-          table.node(lowered.ref).kind !== "error"
-        ) {
-          lowerer = lowerer.report(
-            "declaration/017",
-            `\`sealed\` needs a type with identity, and the body of \`${entry.name}\` is a union with a non-literal member or a bare name`,
-            entry.nameSpan,
-            undefined,
-          );
-        }
-        definition = { kind: "alias", type: lowered.ir };
       }
+      table = table.defineIdentity(
+        id,
+        lowered.ref,
+        entry.sealed,
+        false,
+        predicate,
+      );
+      record = lowered.ir.kind === "record";
+      definition = {
+        ...(entry.sealed ? { sealed: true as const } : {}),
+        kind: "nominal",
+        base: lowered.ir,
+      };
+    } else {
+      table = table.defineAlias(
+        id,
+        lowered.ref,
+        false,
+      );
+      if (refinement !== undefined) {
+        lowerer = lowerer.report(
+          "declaration/018",
+          `the transparent alias \`${entry.name}\` cannot have a refinement`,
+          nodeSpan(tree, refinement),
+          undefined,
+        );
+      }
+      if (
+        entry.sealed && body !== undefined &&
+        table.node(lowered.ref).kind !== "error"
+      ) {
+        lowerer = lowerer.report(
+          "declaration/017",
+          `\`sealed\` needs a type with identity, and the body of \`${entry.name}\` is a union with a non-literal member or a bare name`,
+          entry.nameSpan,
+          undefined,
+        );
+      }
+      definition = { kind: "alias", type: lowered.ir };
     }
-    let declarationOptions: {
-      readonly predicate?: Predicate;
-      readonly opaque?: true;
-    } = {};
-    if (opaque) {
-      declarationOptions = { opaque: true };
-    } else if (predicate !== undefined) {
+    let declarationOptions: { readonly predicate?: Predicate } = {};
+    if (predicate !== undefined) {
       declarationOptions = { predicate: predicate };
     }
     types[types.length] = {
@@ -445,7 +362,7 @@ function createModuleChecker(
       name: entry.name,
       nameSpan: entry.nameSpan,
       start: entry.span.start,
-      kind: kind,
+      kind: "alias",
       refs: refs,
     };
   }
@@ -791,20 +708,13 @@ function createModuleChecker(
     return checker;
   }
 
-  /** Rejects function, deferred, and opaque types in tagged records and errors. */
+  /** Rejects function and deferred types in tagged records and errors. */
   function checkDeferredFields(): ModuleChecker {
     for (const field of nominalFields) {
       if (containsDeferredType(table, field.ref)) {
         lowerer = lowerer.report(
           "declaration/015",
           `${field.subject} has a function or deferred type, which a tagged record or error declaration cannot hold`,
-          field.span,
-          undefined,
-        );
-      } else if (containsOpaqueType(table, field.ref)) {
-        lowerer = lowerer.report(
-          "declaration/016",
-          `${field.subject} has an opaque type, which has no schema`,
           field.span,
           undefined,
         );
@@ -827,32 +737,6 @@ function createModuleChecker(
       const parameters = paramList === undefined
         ? []
         : lowerer.parameters(paramList);
-      for (const parameter of parameters) {
-        if (parameter.borrow) {
-          if (tree.mode !== "effi") {
-            lowerer = lowerer.report(
-              "type-mismatch/010",
-              "a service borrow parameter belongs in a host interface",
-              parameter.span,
-              undefined,
-            );
-          }
-          const ref = table.node(
-            table.unfold(parameter.type.ref),
-          );
-          if (
-            ref.kind !== "named" || !isTypeId(ref.id) ||
-            !table.isOpaque(ref.id)
-          ) {
-            lowerer = lowerer.report(
-              "type-mismatch/010",
-              "borrow parameters need an opaque type",
-              parameter.span,
-              undefined,
-            );
-          }
-        }
-      }
       const resultNode = parts.find((k) =>
         k !== method.nameNode && k !== paramList && k !== fails
       );
@@ -866,7 +750,6 @@ function createModuleChecker(
         parameters.map((p) => p.type),
         result,
         undefined,
-        undefined,
       );
       const capability: CapabilityId = capabilityId(
         env.module,
@@ -877,11 +760,7 @@ function createModuleChecker(
         capability,
         type.ref,
       );
-      const borrowOption = parameters.some((p) => p.borrow)
-        ? { borrows: parameters.map((p) => p.borrow) }
-        : {};
       const methodDecl: MethodDecl = {
-        ...borrowOption,
         id: capability,
         name: method.name,
         type: type.ir,
@@ -900,43 +779,6 @@ function createModuleChecker(
     };
     services[services.length] = declaration;
     serviceIndex = serviceIndex.set(id, declaration);
-    return checker;
-  }
-  function checkProvider(entry: DeclEntry): ModuleChecker {
-    const id = declarationIdOf("value", entry.name);
-    const parts = kidsOf(tree, entry.node);
-    const provides: CapabilityId[] = [];
-    for (
-      const clause of parts.filter((k) =>
-        kindOf(tree, k) === SyntaxKind.ProvidesClause
-      )
-    ) {
-      for (
-        const qn of kidsOfKind(
-          tree,
-          clause,
-          SyntaxKind.QualifiedName,
-        )
-      ) {
-        for (const capability of lowerer.capabilitiesOf(qn)) {
-          provides[provides.length] = capability;
-        }
-      }
-    }
-    const writtenParts = functionParts(tree, entry.node);
-    const fails = writtenParts.fails;
-    const uses = writtenParts.uses;
-    const failures = lowerer.failures(fails);
-    const requirements = lowerer.requirements(uses);
-    const signature: ProviderSignature = {
-      ...base(entry),
-      kind: "provider",
-      id: id,
-      failures: failures,
-      requirements: requirements,
-      type: lowerer.providerOf(provides, failures, requirements),
-    };
-    values = values.set(id, signature);
     return checker;
   }
   function base(entry: DeclEntry): SignatureBase {
@@ -1159,7 +1001,6 @@ function createModuleChecker(
     const found = table.function({
       execution: fn.ir.execution,
       parameters: parameters.map((p) => p.type.ref),
-      borrows: parameters.map((p) => p.borrow),
       checked: checkedInputFlags(
         { exported: exported, parameters: parameters },
         table,

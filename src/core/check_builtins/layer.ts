@@ -141,16 +141,6 @@ function layerCall(
   const declaration = service === undefined
     ? undefined
     : c.services.get(service);
-  if (
-    declaration !== undefined &&
-    declaration.methods.some((m) => m.borrows?.some((b) => b))
-  ) {
-    c = c.report(
-      "type-mismatch/010",
-      `\`layer\` cannot implement ${declaration.name}: service methods with \`borrow\` parameters are host-interface only`,
-      args[0].node,
-    );
-  }
   const methodRecordType = declaration === undefined
     ? undefined
     : c.table.record(declaration.methods.map((m) => ({
@@ -184,18 +174,13 @@ function layerCall(
       const expectedMethodType = typeFromIr(c.table, method.type);
       let fitExpected = expectedMethodType;
       if (fieldNode?.kind === "function") {
-        const spec = {
+        fitExpected = c.table.function({
           execution: method.type.execution,
           parameters: method.type.parameters.map((p) => typeFromIr(c.table, p)),
           result: typeFromIr(c.table, method.type.result),
           failures: method.type.effects.failures,
           requirements: fieldNode.requirements,
-        };
-        fitExpected = c.table.function(
-          method.type.borrows === undefined
-            ? spec
-            : { ...spec, borrows: method.type.borrows },
-        );
+        });
       }
       if (
         field === undefined || field.optional ||

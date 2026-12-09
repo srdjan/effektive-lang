@@ -2,9 +2,8 @@
 // stage `x |> s(a)` with an effectful left value and the call `s(x, a)` lower
 // to IR with the same effect sets, and the validator accepts both. A prelude
 // name that is direct-only gives one exact diagnostic as a stage, and its call
-// form validates. L2: a `layer(...)` call changes no later checker result,
-// rejects a service with a `borrow` parameter in the checker and the validator,
-// and discharges `Scope` from its acquisition. L3: the architecture matrix
+// form validates. L2: a `layer(...)` call changes no later checker result and
+// discharges `Scope` from its acquisition. L3: the architecture matrix
 // couples two exports that share a mutable capability unless one access set is
 // a strict subset of the other or one export calls the other, and it prints the
 // same text for each render and each module order. A law of tested seeds is not
@@ -38,13 +37,6 @@ function compile(files: Readonly<Record<string, string>>): Compiled {
   const updated = Program("").update({
     set: new Map([["effektive.json", "{}"], ...Object.entries(files)]),
   });
-  if (!updated.ok) throw new Error("the project has no valid configuration");
-  return finish(updated.value);
-}
-
-/** Compiles a project whose configuration is one of its files. */
-function updateFiles(files: Readonly<Record<string, string>>): Compiled {
-  const updated = Program("").update({ set: new Map(Object.entries(files)) });
   if (!updated.ok) throw new Error("the project has no valid configuration");
   return finish(updated.value);
 }
@@ -575,103 +567,6 @@ Deno.test("BP2-20.L2: a preceding layer call does not change a later checker res
   assertEquals(sorted(counts), [
     ["later accepted", 17],
     ["later rejected", 31],
-  ]);
-});
-
-/** A host service in `host.effi` with a layer for it in `m.eff`. */
-type BorrowRow = {
-  /** The method lines of the host service, with `BORROW` for each borrow. */
-  readonly methods: string;
-  readonly fields: string;
-  /** The index of the method that the validator forgery marks as borrowed. */
-  readonly forged: number;
-};
-
-const BORROW_ROWS: readonly BorrowRow[] = [
-  {
-    methods: "  read(BORROWh: Handle): Txt",
-    fields: 'read: (_h) => "ok"',
-    forged: 0,
-  },
-  {
-    methods: "  stat(): Txt\n  read(BORROWh: Handle): Txt",
-    fields: 'stat: () => "ok", read: (_h) => "ok"',
-    forged: 1,
-  },
-  {
-    methods: "  read(BORROWh: Handle): Txt\n  stat(): Txt",
-    fields: 'read: (_h) => "ok", stat: () => "ok"',
-    forged: 0,
-  },
-];
-
-function hostFiles(
-  row: BorrowRow,
-  borrow: boolean,
-): Readonly<Record<string, string>> {
-  return {
-    "effektive.json": JSON.stringify({
-      host: { files: { interface: "./host.effi", module: "./adapter.ts" } },
-    }),
-    "host.effi": `export opaque type Handle
-export type Txt = string
-export service Files {
-${row.methods.replace("BORROW", borrow ? "borrow " : "")}
-}
-`,
-    "m.eff": `import { Files } from "host:files"
-export const impl: Layer<Files> = layer(Files, { ${row.fields} })
-`,
-  };
-}
-
-Deno.test("BP2-20.L2: a layer for a service with a borrow parameter is rejected by the checker and the validator", () => {
-  const counts = new Map<string, number>();
-  for (const seed of SEEDS) {
-    const random = makeRandom(seed);
-    for (let step = 0; step < 4; step++) {
-      const row = pick(random, BORROW_ROWS);
-      const where = `seed ${seed}, step ${step}, ${row.fields}`;
-      const borrowed = updateFiles(hostFiles(row, true));
-      assertEquals(
-        borrowed.messages,
-        [
-          "type-mismatch/010 `layer` cannot implement Files: service methods with `borrow` parameters are host-interface only",
-        ],
-        `${where}: checker`,
-      );
-      tally(counts, "checker rejected");
-      const plain = updateFiles(hostFiles(row, false));
-      const ir = lowerOkIn(plain, `${where}: twin`);
-      const forgedIr: ModuleIR = {
-        ...ir,
-        imports: ir.imports.map((imported) => ({
-          ...imported,
-          services: imported.services.map((service) => ({
-            ...service,
-            methods: service.methods.map((method, index) =>
-              index === row.forged ? { ...method, borrows: [true] } : method
-            ),
-          })),
-        })),
-      };
-      const lowered = new Map(plain.lowered);
-      lowered.set("m", { ok: true, value: forgedIr });
-      assertEquals(
-        validatorMessages(plain.revision, lowered),
-        [
-          "m validation/002 layer cannot implement Files with borrow parameters",
-        ],
-        `${where}: validator`,
-      );
-      tally(counts, "validator rejected");
-      tally(counts, "twin accepted");
-    }
-  }
-  assertEquals(sorted(counts), [
-    ["checker rejected", 32],
-    ["twin accepted", 32],
-    ["validator rejected", 32],
   ]);
 });
 

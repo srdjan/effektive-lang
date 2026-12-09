@@ -285,7 +285,7 @@ const L1_APPLICATION_COUNTS: Readonly<Record<number, number>> = {
 function shapeAndLines(
   files: Files,
 ): { shape: string; lines: readonly string[]; hashes: unknown } {
-  const parsed = parse("m.eff", files["m.eff"], undefined);
+  const parsed = parse("m.eff", files["m.eff"]);
   const revision = revisionOf(files);
   return {
     shape: shapeOf(parsed.tree, parsed.tree.root),
@@ -463,66 +463,66 @@ const L2_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
   1: {
     cases: 25,
     corrupted: 17,
-    withDiagnostics: 10,
-    shifted: 13,
-    comments: 14,
-    hashes: 118,
+    withDiagnostics: 9,
+    shifted: 14,
+    comments: 15,
+    hashes: 89,
   },
   2: {
     cases: 25,
     corrupted: 13,
-    withDiagnostics: 9,
-    shifted: 14,
-    comments: 14,
-    hashes: 121,
+    withDiagnostics: 10,
+    shifted: 12,
+    comments: 13,
+    hashes: 97,
   },
   3: {
     cases: 25,
     corrupted: 8,
     withDiagnostics: 6,
-    shifted: 9,
-    comments: 14,
-    hashes: 118,
+    shifted: 7,
+    comments: 13,
+    hashes: 91,
   },
   4: {
     cases: 25,
     corrupted: 15,
-    withDiagnostics: 9,
-    shifted: 10,
-    comments: 19,
-    hashes: 114,
+    withDiagnostics: 10,
+    shifted: 19,
+    comments: 18,
+    hashes: 97,
   },
   5: {
     cases: 25,
     corrupted: 14,
-    withDiagnostics: 7,
-    shifted: 12,
-    comments: 11,
-    hashes: 127,
+    withDiagnostics: 8,
+    shifted: 7,
+    comments: 13,
+    hashes: 112,
   },
   6: {
     cases: 25,
-    corrupted: 12,
-    withDiagnostics: 9,
-    shifted: 12,
-    comments: 15,
-    hashes: 133,
+    corrupted: 16,
+    withDiagnostics: 7,
+    shifted: 6,
+    comments: 13,
+    hashes: 107,
   },
   7: {
     cases: 25,
     corrupted: 8,
-    withDiagnostics: 6,
-    shifted: 1,
+    withDiagnostics: 7,
+    shifted: 5,
     comments: 16,
-    hashes: 130,
+    hashes: 103,
   },
   8: {
     cases: 25,
-    corrupted: 12,
-    withDiagnostics: 10,
-    shifted: 12,
-    comments: 14,
-    hashes: 121,
+    corrupted: 13,
+    withDiagnostics: 11,
+    shifted: 14,
+    comments: 15,
+    hashes: 102,
   },
 };
 
@@ -561,7 +561,10 @@ for (const seed of SEEDS) {
         return {
           code: item.code,
           source: item.span.source,
-          start: inFile && item.span.start >= at
+          // An empty span moves as one unit and follows the end rule.
+          start: inFile && (item.span.start === item.span.end
+              ? item.span.end > at
+              : item.span.start >= at)
             ? item.span.start + length
             : item.span.start,
           end: inFile && item.span.end > at
@@ -612,56 +615,56 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "renamed": 20,
     "corrupted": 12,
     "withDiagnostics": 6,
-    "interfaces": 140,
+    "interfaces": 120,
   },
   2: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 9,
     "withDiagnostics": 7,
-    "interfaces": 140,
+    "interfaces": 120,
   },
   3: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 10,
     "withDiagnostics": 8,
-    "interfaces": 140,
+    "interfaces": 120,
   },
   4: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 8,
     "withDiagnostics": 6,
-    "interfaces": 140,
+    "interfaces": 120,
   },
   5: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 6,
     "withDiagnostics": 3,
-    "interfaces": 140,
+    "interfaces": 120,
   },
   6: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 12,
     "withDiagnostics": 7,
-    "interfaces": 140,
+    "interfaces": 120,
   },
   7: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 10,
     "withDiagnostics": 6,
-    "interfaces": 140,
+    "interfaces": 120,
   },
   8: {
     "cases": 20,
     "renamed": 20,
     "corrupted": 9,
     "withDiagnostics": 6,
-    "interfaces": 140,
+    "interfaces": 120,
   },
 };
 

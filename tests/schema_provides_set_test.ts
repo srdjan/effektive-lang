@@ -1,4 +1,4 @@
-// `provides` of a provider type is a sorted, unique set like the other effect
+// `provides` of a layer type is a sorted, unique set like the other effect
 // sets, so serialization rejects an unsorted or repeated list.
 
 import { assert, assertEquals } from "@std/assert";
@@ -12,14 +12,11 @@ import {
 import { EXAMPLE_ENTRIES, exampleFiles } from "./helpers.ts";
 
 const FILES: Record<string, string> = {
-  "effektive.json": JSON.stringify({
-    host: { p: { interface: "./host/p.effi", module: "./live.ts" } },
-  }),
-  "host/p.effi": 'import { S } from "../s.eff"\nexport provider L provides S\n',
+  "effektive.json": "{}",
   "s.eff":
     "export service S { a(): Int\n  b(): Int }\nexport error Down = { why: string }\nexport type Int = int\n",
   "m.eff":
-    'import { L } from "host:p"\nimport { S, Int } from "./s.eff"\nexport const live: Layer<S> = L\nexport const g = (): Int with S.a ~> S.a()\n',
+    'import { S, Int } from "./s.eff"\nexport const live: Layer<S> = layer(S, { a: () => 1, b: () => 2 })\nexport const g = (): Int with S.a ~> S.a()\n',
 };
 
 function lowerAll(files: Record<string, string>, entries: readonly string[]) {
@@ -71,14 +68,14 @@ function setAt(root: unknown, path: string, list: readonly string[]): void {
   node[steps[steps.length - 1]] = list;
 }
 
-Deno.test("a provider type must list provides sorted and unique", () => {
+Deno.test("a layer type must list provides sorted and unique", () => {
   const modules = lowerAll(FILES, ["s.eff", "m.eff"]);
   const found: { path: string; key: string; list: string[] }[] = [];
   const module = modules.find((m) => m.module === "m");
   assert(module !== undefined);
   stringLists(module, "$", found);
   const provides = found.filter((f) => f.key === "provides");
-  assertEquals(provides.length, 3);
+  assertEquals(provides.length, 2);
   for (const { path, list } of provides) {
     assertEquals(list.length, 2);
     for (const bad of [[...list].reverse(), [list[0], ...list]]) {

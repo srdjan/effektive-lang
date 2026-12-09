@@ -16,7 +16,6 @@ import { exampleFiles, offsetOf } from "./helpers.ts";
 const FILES = exampleFiles();
 const SOURCE_PATHS = [
   "collections.eff",
-  "host/providers.effi",
   "log.eff",
   "main.eff",
   "pay.eff",
@@ -40,7 +39,7 @@ function okOf(
   return result.value;
 }
 
-Deno.test("the examples compile with no diagnostics and seven outputs, one for the host file", () => {
+Deno.test("the examples compile with no diagnostics and six outputs", () => {
   const { first } = start();
   for (const diagnostics of Object.values(first.diagnostics)) {
     assertEquals(diagnostics, []);
@@ -52,7 +51,6 @@ Deno.test("the examples compile with no diagnostics and seven outputs, one for t
     assertEquals(output.stale, false);
     assert(output.text.includes("Generated from"));
   }
-  assertEquals(first.diagnostics["host/providers.effi"], []);
 });
 
 Deno.test("an update before start sends every file", () => {
@@ -104,21 +102,20 @@ Deno.test("a repair clears the diagnostic and the stale flag", () => {
   assertEquals(result.outputs["users.eff"], first.outputs["users.eff"]);
 });
 
-Deno.test("an edit of the host interface file changes a diagnostic of main.eff", () => {
+Deno.test("an edit of the service module changes a diagnostic of main.eff", () => {
   const { pg } = start();
   const result = okOf(pg.update(
-    "host/providers.effi",
-    'import { Users } from "../users-service.eff"\n',
+    "users-service.eff",
+    FILES["users-service.eff"].replace("export service Users", "service Users"),
   ));
-  assertEquals(result.diagnostics["host/providers.effi"], []);
-  const main = result.diagnostics["main.eff"];
-  assert(main.some((d) => d.code === "unknown-name/002"));
-  const d = main.find((x) => x.code === "unknown-name/002");
+  const d = result.diagnostics["main.eff"].find((x) =>
+    x.code === "unknown-name/002"
+  );
   assert(d !== undefined);
-  assertEquals(FILES["main.eff"].slice(d.from, d.to), "UsersLive");
+  assertEquals(FILES["main.eff"].slice(d.from, d.to), "Users");
   assertEquals(result.outputs["main.eff"]?.stale, true);
   const repaired = okOf(
-    pg.update("host/providers.effi", FILES["host/providers.effi"]),
+    pg.update("users-service.eff", FILES["users-service.eff"]),
   );
   assertEquals(repaired.diagnostics["main.eff"], []);
   assertEquals(repaired.outputs["main.eff"]?.stale, false);

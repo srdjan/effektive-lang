@@ -1,20 +1,19 @@
 // Proves guard conditions of the body validator in src/core/validate/expr.ts.
 // A valid program kills a mutant that rejects valid code. A forged IR kills a
 // mutant that accepts invalid code. Each test covers one guard: tagMayEqual,
-// the sealed update, refinement adoption, the checked entry and borrow
+// the sealed update, refinement adoption, the checked entry
 // parameters, the field read, the reserved errors, and the builtin callbacks.
 
 import { assert, assertEquals } from "@std/assert";
 import {
   type ErrorId,
-  type FunctionDecl,
   type ModuleIR,
   SCHEMA_ERROR_ID,
   SCHEMA_ISSUE_ID,
   type Type,
   type TypeDecl,
 } from "../src/core/ir.ts";
-import { checkProject, lowerProject, memoryHost } from "../src/core/mod.ts";
+import { lowerProject } from "../src/core/mod.ts";
 import { validateModule } from "../src/core/validate/index.ts";
 import { assertValidation } from "./schema_diagnostics.ts";
 import { allExprs, checkModule, forgedModule } from "./helpers.ts";
@@ -226,57 +225,6 @@ Deno.test("source code cannot construct the reserved SchemaIssue", () => {
   assertEquals(forgeConstructedError(SCHEMA_ISSUE_ID), [
     "validation/002 declarations[1].body: reserved target errors cannot be constructed as source errors",
   ]);
-});
-
-const HOST_FILES = {
-  "effektive.json": JSON.stringify({
-    host: { files: { interface: "./host.effi", module: "./host.ts" } },
-  }),
-  "host.effi": `export opaque type Handle
-export service Files { open(): Handle }
-`,
-  "m.eff": `import { Handle } from "host:files"
-type Int = int
-error Boom = {}
-export const peek = (borrow handle: Handle): Int => 1
-`,
-};
-
-/** Lower the host program, apply `change` to the IR, and return the validator output. */
-function forgedHostModule(change: (ir: ModuleIR) => void): string[] {
-  const checked = checkProject(memoryHost(HOST_FILES), "", ["m.eff"]);
-  assert(checked.ok);
-  assertEquals(checked.value.diagnostics, []);
-  const lowered = lowerProject(checked.value).get("m");
-  assert(lowered?.ok);
-  const ir = structuredClone(lowered.value);
-  change(ir);
-  return validateModule(ir, new Map(Object.entries(HOST_FILES))).map((d) =>
-    `${d.code} ${d.message}`
-  );
-}
-
-function peekOf(ir: ModuleIR): FunctionDecl {
-  const found = ir.declarations.find((d) =>
-    d.kind === "function" && d.name === "peek"
-  );
-  assert(found?.kind === "function");
-  return found;
-}
-
-Deno.test("a borrow parameter of a named type that is not opaque is rejected", () => {
-  assertEquals(forgedHostModule(() => {}), []);
-  assertEquals(
-    forgedHostModule((ir) => {
-      const peek = peekOf(ir);
-      const boom: Type = { kind: "named", id: "error:m#Boom" };
-      Object.assign(peek.parameters[0], { type: boom });
-      Object.assign(peek.type.parameters, [boom]);
-    }),
-    [
-      "validation/002 declarations[2].parameters[0]: a borrow parameter needs an opaque type",
-    ],
-  );
 });
 
 const CHECKED_ENTRY = `type Text = string

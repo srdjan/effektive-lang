@@ -98,9 +98,7 @@ async function compileUnvalidated(
   assert(project.ok, JSON.stringify(project));
   assertEquals(project.value.diagnostics, []);
   const lowered = lowerProject(project.value);
-  const emitted = emitProject(lowered, {
-    config: project.value.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   return JSON.parse(
     await runStrictTarget(emitted, run, "effektive-runtime-l1-"),
   );
@@ -615,8 +613,8 @@ const L2_SHAPES: Readonly<Record<string, Shape>> = {
 
 const L2_SEEDS = [7, 23] as const;
 
-const L2_HEAD = `import { Handle } from "host:h"
-type Int = int
+const L2_HEAD = `type Int = int
+type Handle = Int | void
 type Text = string
 type Nil = null
 type HandleAlias = Handle
@@ -694,17 +692,10 @@ ${
 console.log(JSON.stringify(out));
 `;
     const output = await compileStrictTarget(
-      {
-        "effektive.json": JSON.stringify({
-          host: { h: { interface: "./host.effi", module: "./host.ts" } },
-        }),
-        "host.effi": "export opaque type Handle\n",
-        "main.eff": program,
-      },
+      { "effektive.json": "{}", "main.eff": program },
       ["main.eff"],
       script,
       "effektive-runtime-l2-",
-      { "host.ts": "export type Handle = number | undefined;\n" },
     );
     const actual = JSON.parse(output);
     const expected: Record<string, unknown[]> = {};

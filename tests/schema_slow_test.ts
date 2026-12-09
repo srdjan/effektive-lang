@@ -18,7 +18,7 @@ async function compileAndRun(source: string, run: string): Promise<unknown> {
   const lowered = assertValidProject(project);
   return JSON.parse(
     await runStrictTarget(
-      emitProject(lowered, { config: project.analysis.project.config }),
+      emitProject(lowered),
       run,
       "effektive-schema-identity-",
     ),
@@ -29,7 +29,7 @@ Deno.test("schema composition and guarded recursion compile and run with separat
   const project = checked(fixture);
   const lowered = assertValidProject(project);
   await runStrictTarget(
-    emitProject(lowered, { config: project.analysis.project.config }),
+    emitProject(lowered),
     `import { Cause, Effect, Exit, Fiber, Layer, Option, Schema } from "effect";
 import { Read, Write, readErrorMessage, readOrDefault, readTree, tree, writeTree } from "./main.ts";
 

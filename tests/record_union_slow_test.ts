@@ -44,9 +44,7 @@ export const formatted = (x: LongTags): Int => match x { { longDiscriminatorFiel
     )
       .values()
   ) assertEquals(diagnostics, []);
-  const emitted = emitProject(lowered, {
-    config: project.analysis.project.config,
-  });
+  const emitted = emitProject(lowered);
   const main = emitted.get("main");
   assert(main?.ok);
   const formatter = new Deno.Command(Deno.execPath(), {

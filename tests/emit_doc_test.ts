@@ -17,7 +17,6 @@ import {
   indent,
   join,
   line,
-  marked,
   render,
   replaced,
   soft,
@@ -124,14 +123,6 @@ Deno.test("replaced puts the new doc in each branch of ifBreak and ifBroke", () 
   const doc = group([ifBreak(target, "-"), ifBroke(id, target, "-")], true, id);
   assertEquals(render(doc, undefined).text, "oldold");
   assertEquals(render(replaced(doc, target, "new"), undefined).text, "newnew");
-});
-
-Deno.test("mark tags record the generated range of their content", () => {
-  const data = { name: "N$host", local: "N", exported: "n", key: "k" };
-  const doc: Doc = ["a ", marked(data, ["b", hard, "c"]), " d"];
-  const result = render(doc, undefined);
-  assertEquals(result.text, "a b\nc d");
-  assertEquals(result.marks, [{ data, start: 2, end: 5 }]);
 });
 
 // ------------------------------------------------------------------ fill and through (A6c)

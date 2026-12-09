@@ -62,18 +62,10 @@
     {
       "path": "main.eff",
       "kind": "file",
-      "configuration": {
-        "host": {
-          "providers": {
-            "interface": "./host/providers.effi",
-            "module": "./users-live.ts"
-          }
-        }
-      },
+      "configuration": {},
       "companions": [
         "users-service.eff",
         "users.eff",
-        "host/providers.effi",
         "users-live.ts"
       ],
       "diagnostics": []
@@ -202,18 +194,8 @@
         "book-modules"
       ]
     },
-    "configuration": {
-      "host": {
-        "providers": {
-          "interface": "./host/providers.effi",
-          "module": "./users-live.ts"
-        }
-      }
-    },
-    "companions": [
-      "host/providers.effi",
-      "users-live.ts"
-    ],
+    "configuration": {},
+    "companions": [],
     "files": {
       "spec-users": "users-service.eff",
       "spec-users-lookup": "users.eff",
@@ -231,7 +213,7 @@
       "book-retry-safety": "retry-safety.eff"
     },
     "preludes": {
-      "users.eff": "import { Name, StoreUnavailable, User, UserId, UserMissing, Users } from \"./users-service.eff\"\nimport { UsersLive } from \"host:providers\"\n",
+      "users.eff": "import { Name, StoreUnavailable, User, UserId, UserMissing, Users } from \"./users-service.eff\"\n",
       "retry-safety.eff": "export type OrderId = string\nexport type ChargeKey = string\nexport type Cents = int\nexport type Email = string\n\nexport type Order = {\n  id: OrderId,\n  totalCents: Cents,\n  email: Email\n}\n\nexport type Receipt = {\n  id: OrderId,\n  chargedCents: Cents\n}\n\nexport error GatewayUnavailable = { message: string }\n\n"
     },
     "diagnostics": {
@@ -242,7 +224,7 @@
         "pay.eff:36:1: error syntax/009: unexpected `retry`; expected a declaration"
       ],
       "spec-diagnostics": [
-        "users.eff:11:45: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
+        "users.eff:10:45: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
       ]
     }
   }

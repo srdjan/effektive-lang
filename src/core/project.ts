@@ -1,4 +1,4 @@
-// The project: module identity, the host registry, the module graph, import cycles,
+// The project: module identity, the module graph, import cycles,
 // and the topological order. `project_config.ts` reads `effektive.json`. The core
 // reads files only through SourceHost.
 
@@ -14,9 +14,8 @@ import {
   type ImportEntry,
 } from "./declaration_index.ts";
 import {
-  hostKeyOf,
-  isHostLabel,
-  isModulePath,
+  isRetiredHostSpecifier,
+  isRetiredInterfacePath,
   isSourcePath,
   joinPath,
   moduleNameOf,
@@ -25,7 +24,6 @@ import {
 import { parse, type ParseResult } from "./parse.ts";
 import type { ReadError, Result, SourceHost, Span } from "./source.ts";
 import {
-  CONFIG_FILE,
   type ConfigError,
   importAllowed,
   type ProjectConfig,
@@ -41,13 +39,12 @@ type ImportLink = {
   readonly entry: ImportEntry;
   /** The imported module's name, or undefined when the import could not be linked. */
   readonly target: string | undefined;
-  /** The `Import.module` value of the IR: the module name, or the import string for a host import. */
+  /** The `Import.module` value of the IR: the module name. */
   readonly label: string | undefined;
-  readonly isHost: boolean;
 };
 
 export type ModuleInfo = {
-  /** The module name: the root-relative path without `.eff` or `.effi`. */
+  /** The module name: the root-relative path without `.eff`. */
   readonly name: string;
   /** The root-relative path. Diagnostic spans use it as their source. */
   readonly path: string;
@@ -78,16 +75,6 @@ export function planImports(info: ModuleInfo): readonly PlannedImport[] {
     imported: link.label ?? link.entry.specifier ?? "",
     names: link.entry.names.map((name) => name.name),
   }));
-}
-
-type ExportRule = "declared" | "every-declaration";
-
-/**
- * The companion module of a `.effi` file exports every declaration, because the host module
- * needs each one. Any other module exports what it declares as exported.
- */
-export function exportRuleOf(info: ModuleInfo): ExportRule {
-  return info.tree.mode === "effi" ? "every-declaration" : "declared";
 }
 
 export type Project = {
@@ -140,7 +127,7 @@ export type ProjectRoot = string;
 export type ProjectEntries = readonly string[];
 
 export function parseFileFresh(path: FilePath, text: SourceText): ParsedFile {
-  const parsed = parse(path, text, undefined);
+  const parsed = parse(path, text);
   return { parsed: parsed, index: buildIndex(parsed.tree) };
 }
 
@@ -266,10 +253,17 @@ function loadModules(
         emptySpan(raw),
       );
     }
-    if (!isModulePath(path)) {
+    if (isRetiredInterfacePath(path)) {
+      return makeDiagnostic(
+        "module/006",
+        "host interface files are removed: move services, types, and errors into a `.eff` file and host code into TypeScript",
+        emptySpan(path),
+      );
+    }
+    if (!isSourcePath(path)) {
       return makeDiagnostic(
         "module/001",
-        `the entry path \`${path}\` does not end in .eff or .effi`,
+        `the entry path \`${path}\` does not end in .eff`,
         emptySpan(path),
       );
     }
@@ -284,12 +278,19 @@ function loadModules(
       entry: entry,
       target: undefined,
       label: undefined,
-      isHost: false,
     };
     const specifier = entry.specifier;
     const span = entry.specifierSpan;
     if (specifier === undefined || span === undefined) return unlinked;
     const importSpan = span;
+    function retiredHost(): ImportLink {
+      diagnostics[diagnostics.length] = makeDiagnostic(
+        "module/007",
+        "`host:` imports are removed: import the layer in the host entry and supply it with `Effect.provide`",
+        importSpan,
+      );
+      return unlinked;
+    }
     function bad(message: string): ImportLink {
       diagnostics[diagnostics.length] = makeDiagnostic(
         "module/001",
@@ -298,39 +299,11 @@ function loadModules(
       );
       return unlinked;
     }
-    if (isHostLabel(specifier)) {
-      const key = hostKeyOf(specifier);
-      const registered = config.host.get(key);
-      if (registered === undefined) {
-        diagnostics[diagnostics.length] = makeDiagnostic(
-          "module/002",
-          `host module \`${key}\` is not registered in ${CONFIG_FILE}`,
-          span,
-        );
-        return { ...unlinked, isHost: true };
-      }
-      const failure = ensure(registered.interfacePath);
-      if (failure !== undefined) {
-        diagnostics[diagnostics.length] = failureDiagnostic(
-          registered.interfacePath,
-          failure,
-          span,
-        );
-        return { ...unlinked, isHost: true };
-      }
-      const forbidden = forbiddenDiagnostic(config, importer, specifier, span);
-      if (forbidden !== undefined) diagnostics[diagnostics.length] = forbidden;
-      return {
-        entry: entry,
-        target: moduleNameOf(registered.interfacePath),
-        label: specifier,
-        isHost: true,
-      };
+    if (isRetiredHostSpecifier(specifier)) {
+      return retiredHost();
     }
     if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
-      return bad(
-        `import \`${specifier}\` must start with ./ or ../, or use the host: prefix`,
-      );
+      return bad(`import \`${specifier}\` must start with ./ or ../`);
     }
     if (!isSourcePath(specifier)) {
       return bad(`relative import \`${specifier}\` must end in .eff`);
@@ -355,7 +328,7 @@ function loadModules(
     const name = moduleNameOf(resolved);
     const forbidden = forbiddenDiagnostic(config, importer, name, span);
     if (forbidden !== undefined) diagnostics[diagnostics.length] = forbidden;
-    return { entry: entry, target: name, label: name, isHost: false };
+    return { entry: entry, target: name, label: name };
   }
 
   for (const raw of entries) {

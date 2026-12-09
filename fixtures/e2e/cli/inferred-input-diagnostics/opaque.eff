@@ -1,3 +1,0 @@
-import { Conn } from "host:x"
-export const open = (input): Conn => keep(input)
-const keep = (value: Conn): Conn => value
