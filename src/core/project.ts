@@ -94,7 +94,6 @@ export type Project = {
 
 type LoadFailure =
   | { readonly tag: "read"; readonly error: ReadError }
-  | { readonly tag: "conflict"; readonly other: string }
   | { readonly tag: "bad-name" };
 
 /**
@@ -149,13 +148,6 @@ function failureDiagnostic(
   failure: LoadFailure,
   span: Span,
 ): Diagnostic {
-  if (failure.tag === "conflict") {
-    return makeDiagnostic(
-      "module/001",
-      `${path} and ${failure.other} have the same module name`,
-      span,
-    );
-  }
   if (failure.tag === "bad-name") {
     return makeDiagnostic(
       "module/001",
@@ -202,7 +194,6 @@ function loadModules(
 ): LoadedModules {
   let modules = emptyMap<string, ModuleInfo>();
   const diagnostics: Diagnostic[] = [];
-  let pathOfName = emptyMap<string, string>();
   let failures = emptyMap<string, LoadFailure>();
   /** The loaded files in load order. The loop below appends to it. */
   const queue: LoadedFile[] = [];
@@ -219,12 +210,6 @@ function loadModules(
       failures = failures.set(path, failure);
       return failure;
     }
-    const owner = pathOfName.get(name);
-    if (owner !== undefined && owner !== path) {
-      const failure: LoadFailure = { tag: "conflict", other: owner };
-      failures = failures.set(path, failure);
-      return failure;
-    }
     const read = host.readText(joinPath(root, path));
     if (!read.ok) {
       const failure: LoadFailure = { tag: "read", error: read.error };
@@ -232,7 +217,6 @@ function loadModules(
       return failure;
     }
     const parsedFile = parseFile(path, read.value);
-    pathOfName = pathOfName.set(name, path);
     loaded = loaded.add(path);
     queue[queue.length] = {
       path: path,

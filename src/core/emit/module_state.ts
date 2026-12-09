@@ -99,7 +99,6 @@ export type ServiceCheck = {
   readonly capability: CapabilityId;
   readonly name: string;
   readonly type: Type;
-  readonly stream: boolean;
 };
 /** Names for the emitted module. Each member records the name on first use. */
 export interface EmitNames {
@@ -121,10 +120,10 @@ export interface EmitNames {
   serviceParameter(): string;
   fieldHelper(key: FieldHelperKey): string;
   fieldAdapter(type: Type): string;
-  /** The constant that checks the result of one service method. */
+  /** The constant that checks the result of one service method: `type` is the result, or the element of a result stream. */
   serviceCheck(
     capability: CapabilityId,
-    result: { readonly type: Type; readonly stream: boolean },
+    type: Type,
   ): string;
 }
 interface Temporaries {
@@ -261,7 +260,7 @@ export function ModuleState(ir: ModuleIR): ModuleState {
   }
   function moduleStateServiceCheck(
     capability: CapabilityId,
-    result: { readonly type: Type; readonly stream: boolean },
+    type: Type,
   ): string {
     const existing = moduleStateServiceChecks.get(capability);
     if (existing !== undefined) {
@@ -274,8 +273,7 @@ export function ModuleState(ir: ModuleIR): ModuleState {
     moduleStateServiceChecks = moduleStateServiceChecks.set(capability, {
       capability: capability,
       name: name,
-      type: result.type,
-      stream: result.stream,
+      type: type,
     });
     return name;
   }

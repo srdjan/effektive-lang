@@ -2707,7 +2707,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       if (checked === undefined) {
         return use;
       }
-      const check = exprEmitterScope.serviceCheck(e.capability, checked);
+      const check = exprEmitterScope.serviceCheck(e.capability, checked.type);
       const effect = exprEmitterScope.effect("Effect");
       if (!checked.stream) {
         return plainEmitted(
