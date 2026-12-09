@@ -27,7 +27,7 @@ Use the compiler to remove dedicated duplicate entry points. Use existing layout
 | OWD1 (enforcement) | Retire equivalent entry points, or keep all and teach a preferred form. | Retire duplicates that have a migration with the same observable behavior. Canonicalize layout in examples. |
 | OWD2 (calls and fallback) | Use direct calls and exhaustive matching, or keep pipelines and `??`. | Use direct calls. Use an exhaustive `match` for value fallback. Use `if` for Boolean decisions. |
 | OWD3 (record tags) | Declare a record's tag at its definition, or infer tags from union aliases. | Use `tagged type` and preserve each current tag string. Reject legacy unions that would silently lose inferred tags. |
-| OWD4 (service permissions) | Require a service header for live foreign requirements, or let ordinary imports authorize them. | Require the existing service header. Keep written bounds where programmers intend to detect drift. An import does not authorize a foreign operation. The `with` clause of each export authorizes the operations that the export uses, so the check is per export. A module has no service header and infers no export clause (amended by the services plan, SH6; decision SHD1). |
+| OWD4 (service permissions) | Put the requirement bound on each export or on the module. | The completed services plan (SH3 and SHD1) puts the bound on each export. Ordinary imports bind names. Each export states its active requirements in `with`. Local and private functions can infer their requirements. |
 | OWD5 (compatibility) | Migrate in independent commits, or add a compatibility language mode. | Maintain one grammar per commit. Provide specific diagnostics and safe edits. Get approval for each unavoidable observable change before accepting it. |
 
 The target preserves existing behavior after migration. A source incompatibility is expected when a grammar or builtin entry point retires. A changed wire value, failure, effect order, or service guarantee requires a separate decision.
@@ -207,19 +207,33 @@ The compiler now reports `type-mismatch/015` at valid `fail`, `all`, `run`, `sco
 
 If a retired pipe expression reaches lowering, lowering returns an internal error. The checker keeps the stages' effect sets for contract diagnostics. The validator still accepts generated bindings in existing version 13 IR. The comparison found identical IR, TypeScript, source maps, and interface hashes for 87 accepted modules in a census of 59 fixture projects.
 
-**Next migration.** Review the remaining contract spellings in OW4 (contracts and imports). Check each proposed change against the completed services and host boundary plan.
-
 ### OW4. Contracts and imports
 
 **Files.** `src/core/resolve.ts`, `src/core/service_bounds.ts`, `src/core/requirement_provenance.ts`, `src/core/check_project.ts`, `src/core/type_lower.ts`, `src/core/infer_inputs.ts`, `src/core/editor_actions.ts`, `src/cli/main.ts`, and the CLI and LSP scenario files.
 
-**Superseded in part.** On 2026-12-08 the owner approved the services and host boundary plan (prefix SH, completed, in git history). Its unit SH3 removed service headers, and each export states its services in `with`. Do not implement the header rules in this paragraph. The contract spellings below stay in OW4.
+**Service and host baseline.** The completed services plan is in git history at `91c9407d^`. SH3 (ordinary service imports) closed each export's active requirements. An omitted export `with` means an empty set. SH4 (host wiring) moved provision to the host entry. A source layer can implement a service. The host entry supplies the layer to the job.
 
-Apply the module service bound even when it has no headers. The bound includes local services and imported service headers. Preserve exempt input-only and transferred requirements, reserved capabilities, and service requirements that a provider discharges. Migrate each real consumer with the checker-derived requirement set. Split mixed imports and retain ordinary type bindings. Update the diagnostic text for a module without headers. A safe fix adds the known service header and retains the ordinary bindings that the module needs.
+The export's `with` bound covers calls through imported services and private helpers. The compiler can fix missing methods or `Scope` when it can name them. A deferred input or result carries its own requirements. Running that value adds its requirements to the caller. Architecture rules continue to inspect produced deferred values.
 
-Spell a written requirement with individual methods. Expand aliases to individual error identities in failure rows and type slots. Keep an explicit bound where a caller depends on drift detection. Use omission for inference. Migrate explicit `unknown` in inferable source parameters only where it selects the same inference rule. Keep `unknown` in raw data and host contracts where needed. Preserve exported requirement inference when adding a header to a module.
+**Whole-service requirements.** A service name in a requirement list expands to every declared method. Adding a method widens that list even when the function body stays the same. The equivalent rewrite lists every method in the original service. A sole empty-service entry becomes `never`. Keep `Scope` in requirements and whole-service names in the first `Layer<P, E, R>` slot for provision.
 
-Verify rejection of an ordinary import used to authorize a live foreign operation. Verify that transferring a foreign capability and providing it locally still pass. Adding a method must not widen a written bound. Compare inferred entry validation, published contracts, and architecture matrix results. Check transitive service calls, produced deferred values, and active provider acquisition requirements.
+The census at `9da6f83e` found 21 entries in nine compiler fixture files and one in the website examples. The compiler entries include 12 arrow clauses and nine Layer acquisition entries. A comparison of all 22 rewrites covered 26 modules in six fixture projects. It preserved emitted TypeScript, interface hashes, effect sets, diagnostic codes and messages, and architecture results. The independent validator also gave the same results. A separate scan found 38 candidates in 12 TypeScript test files, including parser and editor recovery cases.
+
+**Failure aliases.** The tested alias and explicit error forms gave identical TypeScript, interface hashes, and typed catch results. This covered function and service rows and the failure slots of `Effect`, `Stream`, `Sink`, and `Layer`. Adding an error to the alias widened its consumer's row. The explicit row stayed fixed. Two portable publisher failure rows can expand `PublishFailure` to its seven public errors. [Portable publisher contracts](../../fixtures/applications/portable-publisher/grants.eff)
+
+Only expand a failure alias when each error identity has a visible and unambiguous source name. An imported alias can include a private error. A direct import of that error gives `unknown-name/002`. Two imported aliases can also include different errors called `Busy`. Importing both identities under that name gives `declaration/001`. General retirement needs a compatibility decision for these cases.
+
+Preserve aliases used as data types. `RetrySchedule` and catch arms already require a directly named error.
+
+**Input annotations.** On a module-level arrow with no function type on its binding, omission and explicit `unknown` select the same body inference. An omitted parameter can inherit a type from a function annotation on the binding. A written `unknown` on a nested or inline arrow keeps its raw type. The census found 38 exported parameters with explicit `unknown` in compiler fixtures and nine in the website's source examples. Each stayed raw and fed an explicit `schemaDecode` call. Restrict any retirement to parameters where omission preserves checked entry validation.
+
+**Written bounds and defaults.** An omitted `fails` clause infers failures. A written `fails never` rejects a newly introduced failure. A private function infers its omitted `with` clause, while `with never` closes it. An export closes either form. Keep written bounds where a caller depends on detecting a change in the body.
+
+Use the contextual type for inline callback parameters where the body has the same type. Omit a private result annotation when the body already produces that type. Keep the annotation when it supplies a refinement or another expected type. The tested private rewrite preserved the exported contract and removed the generated private return annotation. Omitting a refined result annotation caused `type-mismatch/013` at its caller.
+
+Omit trailing defaults in type arguments. The strict probes matched interface hashes and generated TypeScript for `Effect`, `Stream`, `Sink`, `Layer`, and three Schema forms. Keep interior placeholders for later slots. Removing the empty decode requirement from an encode-only `Schema` moves the requirement to decoding. A Sink's nonempty leftover type also changes its interface.
+
+**Next migration.** Retire whole-service entries in requirement positions. Use the resolver to distinguish Layer provision and `Scope`. Check the CLI diagnostic and editor action, including an empty service. Keep the deliberate parser and editor recovery cases. Verify that a new service method leaves the rewritten bound fixed.
 
 ### OW5. Explicit tagging
 
@@ -299,9 +313,9 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF03 (rejected outcomes) | Retain | OW8 (public reference and closure). Use return data for inspection and `fail` to leave the normal path with a typed error. Verify both channels. |
 | OWF04 (input validation) | Retain | OW7 (Schema and validation). Use inferred entry validation, wire decode, or a static refinement proof according to the boundary. |
 | OWF05 (input recovery boundary) | Retain | OW7 (Schema and validation). An explicit decode can fail inside a `try`. An entry check runs before the body. Check both. |
-| OWF06 (service dependencies) | Retire | OW4 (contracts and imports). Use a header for a live foreign requirement. Preserve ordinary imports that carry type or input-only references. Superseded by services plan unit SH3. |
-| OWF07 (function contracts) | Retain | OW4 (contracts and imports). Infer an open row. Write a row to impose an upper bound. Check rejection when the body grows beyond it. |
-| OWF08 (whole-service requirements) | Retire | OW4 (contracts and imports). Enumerate methods in `with`. Compare the old set and verify later method additions leave the written set fixed. |
+| OWF06 (service dependencies) | Retire | Completed by SH3 (ordinary service imports). An export's `with` clause sets the active bound. A deferred parameter keeps its own requirements. |
+| OWF07 (function contracts) | Retain | OW4 (contracts and imports). Infer an omitted `fails` clause or an omitted private `with` clause. An omitted export `with` closes the set. Keep written bounds to detect changes. |
+| OWF08 (whole-service requirements) | Retire | OW4 (contracts and imports). Enumerate the original methods in requirement lists. Keep bare `Scope` and whole-service names in Layer provision. Verify that later method additions leave the written requirement set fixed. |
 | OWF09 (provider location) | Retain | OW8 (public reference and closure). Use source Layers for source composition and registered providers for imported drivers. Document host-owned execution. Verify their boundaries. |
 | OWF10 (Layer composition) | Retain | OW6 (effect and collection APIs). Merge independent layers. Check lifetime and output capabilities. Source defines and exports layers, and `mergeLayers` merges them. Layer composition happens in the host entry with `Layer.provide`, `Layer.provideMerge`, and `Effect.provide`. Source has no `provide` (amended by the services plan, SH6; unit SH4). |
 | OWF11 (cleanup) | Retain | OW8 (public reference and closure). Use `using` for a borrowed resource, `try ... finally` for protected work, and `scoped` for a scope lifetime. Verify when cleanup runs. |
@@ -325,10 +339,10 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF29 (final match arm) | Canonicalize | OW8 (public reference and closure). Name the last case in an exhaustive known set. Use `_` for an intentional catch-all. Verify later variants require review in the first case. |
 | OWF30 (negation) | Canonicalize | OW8 (public reference and closure). Teach unary negation for negating. Keep arbitrary subtraction and comparison. Check accepted operand classes. |
 | OWF31 (contextual construction) | Retire | OW5 (explicit tagging). Use explicit construction for tagged variants. Keep ordinary literal assignability to an untagged identity. Check wire and refinement behavior. |
-| OWF32 (inferred parameter) | Retire | OW4 (contracts and imports). Omit an annotation when it selects checked inference. Verify the same accepted raw input. |
+| OWF32 (inferred parameter) | Retire | OW4 (contracts and imports). Omit `unknown` where omission selects the same checked inference. Preserve explicit raw annotations and the effect of function binding types. |
 | OWF33 (callback annotation) | Canonicalize | OW4 (contracts and imports). Use context for inline callbacks. State the contract on named arrows when they declare a signature. Check mismatches. |
 | OWF34 (local result annotation) | Canonicalize | OW4 (contracts and imports). Infer a local result when it supplies no information or bound. Keep required annotations. |
-| OWF35 (failure set alias) | Retire | OW4 (contracts and imports). Write error identities in failure rows. Preserve data aliases. Verify identical error sets. |
+| OWF35 (failure set alias) | Retire | OW4 (contracts and imports). Write error identities where each name is visible and unambiguous. General retirement needs a decision for private errors and colliding names. Preserve data aliases. |
 | OWF36 (transparent aliases) | Canonicalize | OW8 (public reference and closure). Name a reusable contract. Inline an anonymous shape when it has no reusable role. Verify aliases carry no identity. |
 | OWF37 (empty type channels) | Canonicalize | OW4 (contracts and imports). Omit trailing defaults. Keep interior placeholders for a later slot. Compare interface types. |
 | OWF38 (set member order) | Canonicalize | OW8 (public reference and closure). Use canonical set order in the compiler output and examples. Verify ordered Schema execution keeps its separate rule. |

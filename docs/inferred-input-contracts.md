@@ -1,7 +1,9 @@
 # Inferred input contracts
 
-Omitted parameter types and explicit `unknown` have equal behavior.
-The compiler infers requirements from the function body, independently of callers.
+On a module-level arrow with no function type on its binding, omission and explicit `unknown` both select input inference.
+Prefer omission when a parameter needs inference. The compiler uses the body to infer its type.
+
+A function type on the binding can supply an omitted parameter type. A nested arrow can infer an omitted type from context or its body. A written `unknown` on a nested arrow keeps the raw type.
 
 ```effektive
 export type Positive = int where (n) => n > 0
@@ -22,8 +24,6 @@ Conflicting requirements report both uses. Operators alone do not select numeric
 Unconstrained parameters remain `unknown`.
 Recursive inferred parameters and unresolved callback elements need concrete annotations.
 A declaration without a body defaults omitted parameter types to `unknown`.
-Host interfaces cannot declare refinements or expose types whose reachable contracts contain refinements.
-This rule includes imported types, errors, deferred results, callbacks, and services supplied by host layers.
 Host adapters return unrefined data to checked source entries.
 
 An annotated local arrow retains callable evidence for an inferred argument.
@@ -51,10 +51,11 @@ Parentheses, local aliases, and record fields retain partial callable evidence.
 Invocation arguments cannot invent a callback signature.
 
 Local functions use inferred contracts statically and generate no entry checks.
-Exported results remain explicit. An export closes its service set unless the module has service headers (which bound inferred requirements), and the compiler infers its failure set.
+An export states its result type. An omitted export `with` clause means an empty set of active requirements. An omitted `fails` clause infers the failures.
+A private function infers its omitted `with` clause. Deferred inputs and results keep their own requirements.
 An exported function with an inferred input and no `fails` clause infers `SchemaError`.
 A written `fails` clause on such a function must list `SchemaError`.
-Opaque types, deferred types, and foreign sealed types need concrete annotations or a source-owned decoder.
+Deferred types and foreign sealed types need concrete annotations or a source-owned decoder.
 
 Unknown components can enter checked parameters. Known components must remain statically compatible.
 Known invalid literals and incompatible identities remain compile errors.
@@ -94,7 +95,7 @@ Historical refinement measurement notes in git history record the selected query
 ## Compiler and editor contracts
 
 IR version 13 (as versions 6 to 12 before it) carries predicates, finalized parameter types, checked flags, entry validation, and proof certificates.
-Generated pipeline bindings carry `generated: true`. These captures add no source assumptions to certificates.
+Existing IR can contain pipeline bindings with `generated: true`. The validator excludes these captures from the source assumptions in certificates.
 The validator still checks each capture initializer against its binding contract.
 The validator independently reconstructs obligations and checks Boolean splits and contradiction witnesses.
 The validator also checks entry validation against body parameter contracts.
