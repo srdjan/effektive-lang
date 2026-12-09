@@ -717,7 +717,7 @@ service S {
 }
 const inc = (n: Int): Int => n + 1
 export const f = (): Int[] fails E with S.all ~> S.all() |> map(inc)
-export const g = (n: Int): Int with S.one ~> n |> S.one |> inc
+export const g = (n: Int): Int with S.one ~> n |> S.one |> div(1)
 export const k = (): Int fails F ~> F({ x: 1 }) |> fail
 type Int = int
 `,
@@ -746,10 +746,9 @@ Deno.test("a stage with an effectful left value validates locally", () => {
       "  mk(): Effect<Int>",
       "  n(): Int",
       "}",
-      "const plus = (x: Int, y: Int): Int => x + y",
       "export const f = (): Int with S.mk ~> S.mk() |> run",
       "export const g = (): Int with S.mk ~> run(S.mk())",
-      "export const h = (): Int with S.mk | S.n ~> S.mk() |> run |> plus(S.n())",
+      "export const h = (): Int with S.mk | S.n ~> S.mk() |> run |> div(S.n())",
       "type Int = int",
       "",
     ].join("\n"),

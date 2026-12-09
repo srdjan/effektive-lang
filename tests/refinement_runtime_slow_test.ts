@@ -40,7 +40,7 @@ export const intermediate = (p: Positive): Positive => (p + 9007199254740991) - 
 export const read = (input): Positive fails SchemaError ~> amount(input.amount)
 export const readPair = (input): Pair fails SchemaError ~> input
 export const readWindow = (input): Window fails SchemaError ~> window(input)
-export const piped = (): Positive => 1 |> amount
+export const piped = (): Positive => 1 |> Positive
 export const made = (): Row => ({ value: 1 })
 export const optional = (input): Option<Positive> fails SchemaError ~> Some(input)
 const takeOption = (value: Option<Positive>): Option<Positive> => value

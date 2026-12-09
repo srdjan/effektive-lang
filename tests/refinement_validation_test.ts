@@ -78,16 +78,16 @@ Deno.test("pipeline captures establish refinements before their stages", () => {
 type Positive = int where (n) => n > 0
 const take = (value: Positive): Positive => value
 const constructed = (): Positive => 1 |> Positive
-const passed = (): Positive => 1 |> take
+const passed = (): Positive => take(1)
 const same = (value: Positive): Positive => Positive(value)
 type Int = int
 type Valid = int where (n) => true
 const pass = (value: Int) => 1
 const takeValid = (value: Valid): Valid => value
-const chained = (): Valid => 1 |> pass |> takeValid
-const result = (): Valid => 1 |> pass
+const chained = (): Valid => { const value: Valid = pass(1); takeValid(value) }
+const result = (): Valid => pass(1)
 const choose = (first: Positive, second: Positive): Positive => second
-const argumentProof = (value: Positive): Positive => value |> choose(Positive(value + 1))
+const argumentProof = (value: Positive): Positive => choose(value, Positive(value + 1))
 type Box = { value: Positive }
 const fieldRead = (box: Box): Positive => { const value = box.value; value + 1 }
 const sourceName = (): Positive => { const $p0: Positive = 1; $p0 + 1 }

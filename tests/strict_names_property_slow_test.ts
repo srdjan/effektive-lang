@@ -860,9 +860,9 @@ const SHAPES: readonly Shape[] = [
   {
     id: "pipeline",
     effect: false,
-    extra: "const add = (a: Int, b: Int): Int => a + b\n",
+    extra: "",
     body: (v) =>
-      `{ const t = 5\n  const u = t |> add(${v})\n  u |> add(${v}) }`,
+      `{ const t = 5\n  const u = t + ${v} |> Int\n  u + ${v} |> Int }`,
     expected: (v) => 5 + 2 * v,
   },
   {

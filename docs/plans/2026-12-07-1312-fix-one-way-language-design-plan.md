@@ -131,7 +131,9 @@ An untyped callback literal and an error record literal each failed as pipeline 
 
 Pipeline lowering marks its temporary as `generated: true` in the serialized intermediate representation. An explicit source binding omits that marker. Compare interface hashes, effect sets, and runtime results, and record the difference in source locations and binding metadata.
 
-**Next migration.** Start with valid ordinary function stages. Verify chained calls, comment placement, and inferred entry contracts before rejecting those stages. Handle qualified calls, constructors, and builtin stages in separate checks.
+**Ordinary function stages.** The compiler reports `type-mismatch/015` at a stage that would otherwise call an ordinary function. The CLI scenario covers imported functions, local functions, callbacks, and a function that shadows a builtin. It also checks the diagnostic in a mixed chain and preserves the existing errors for an unresolved name and a wrong argument.
+
+**Next migration.** Verify the manual rewrite for qualified service stages before retiring those stages. Compare the order of operand evaluation, service lookup, and later arguments. Then handle constructors and builtin stages in separate checks.
 
 ### OW4. Contracts and imports
 

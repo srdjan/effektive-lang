@@ -783,9 +783,9 @@ Deno.test("BP2-27.L4: set keys are sorted and unique, and a forged set gives the
     ["one forgery", 42],
     ["set decodeRequirements", 6],
     ["set encodeRequirements", 6],
-    ["set failures", 746],
+    ["set failures", 740],
     ["set provides", 2],
-    ["set requirements", 746],
+    ["set requirements", 740],
     ["two forgeries", 39],
   ]);
 });

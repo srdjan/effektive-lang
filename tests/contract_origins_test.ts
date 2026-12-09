@@ -203,9 +203,9 @@ Deno.test("M8: a pipeline gives the left value and the stage their own errors", 
   assertEquals(
     one(
       `const left = (): Int fails BookMissing ~> fail(BookMissing({ id: "x" }))
-const stage = (n: Int): Int fails Boom ~> fail(Boom({ id: "y" }))
-const m8 = (): Int fails StoreDown ~>
-  left() |> stage()
+service Stage { next(n: Int): Int fails Boom }
+const m8 = (): Int fails StoreDown with Stage.next ~>
+  left() |> Stage.next()
 `,
     ),
     [{

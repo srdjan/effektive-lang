@@ -64,7 +64,7 @@ const boom = (): Int fails Boom ~> fail(Boom({ code: 1 }))
 const inferred = () ~> boom()
 const failing = (): Int fails Boom ~> scoped(boom())
 const inc = (n: Int): Int => n + 1
-const piped = (a: Int): Int => a |> inc
+const piped = (a: Int): Int => a |> Int
 const useHandle = (): Text with Files.open ~>
   using (handle = Files.open()) { handle.read() } finally { handle.close() }
 const useRecord = (): Int ~> using (ops = ({ get: () => 1 })) { ops.get() } finally {  }

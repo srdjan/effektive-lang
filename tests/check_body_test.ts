@@ -1838,7 +1838,7 @@ Deno.test("a pipeline evaluates the left value once and passes it first", () => 
   const project = checkText(`
 service S { all(): Int[] }
 const add = (a: Int, b: Int): Int => a + b
-const f = (): Int => 1 |> add(2)
+const f = (): Int => 4 |> div(2)
 const g = (): Int[] with S.all ~> S.all() |> map((n) => n + 1)
 const h = (x: Int): Int => x |> add
 type Int = int

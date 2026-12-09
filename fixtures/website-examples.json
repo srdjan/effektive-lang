@@ -217,9 +217,7 @@
       "retry-safety.eff": "export type OrderId = string\nexport type ChargeKey = string\nexport type Cents = int\nexport type Email = string\n\nexport type Order = {\n  id: OrderId,\n  totalCents: Cents,\n  email: Email\n}\n\nexport type Receipt = {\n  id: OrderId,\n  chargedCents: Cents\n}\n\nexport error GatewayUnavailable = { message: string }\n\n"
     },
     "diagnostics": {
-      "spec-pipe": [
-        "main.eff:1:1: error syntax/009: unexpected `value`; expected a declaration"
-      ],
+      "spec-pipe": [],
       "spec-deferred": [
         "pay.eff:36:1: error syntax/009: unexpected `retry`; expected a declaration"
       ],

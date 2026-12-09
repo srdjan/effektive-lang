@@ -1625,6 +1625,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const left = pipe.left;
     const stage = pipe.stage;
     if (left === undefined) return errorInfo(node);
+    const diagnosticsBefore = sink.length;
+    const errorsBefore = errorCount;
     const leftInfo = expr(left, undefined);
     if (stage === undefined) return errorInfo(node);
     const stagePart = stageParts(tree, stage);
@@ -1649,6 +1651,17 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const q = target === undefined
       ? unresolvedCall(stage, args)
       : invoke(stage, qualified, target, args, expected);
+    if (
+      (target?.kind === "local" || target?.kind === "value") &&
+      !isError(leftInfo.type) && !isError(q.type) &&
+      sink.length === diagnosticsBefore && errorCount === errorsBefore
+    ) {
+      checker = report(
+        "type-mismatch/015",
+        "write a direct call for this function stage",
+        qualified,
+      );
+    }
     if (quiet) return finish(node, q.type, q);
     bodyBuilder = bodyBuilder.recordStageSet(stage, {
       failures: q.failures,

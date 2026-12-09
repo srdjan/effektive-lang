@@ -221,14 +221,12 @@ const TEMPLATES: readonly Template[] = [
     |> filter((it) => it.qty > ${pick(rng, 1, 99)})
     |> map((it) => it.name)`,
   ],
-  // A pipeline of function stages.
+  // A pure transformation of the result of an effectful call.
   ({ n, names }) => [
     `export const flow${n} = (id: Id): Item
   fails NotFound
   with Store.find ~>
-  id
-    |> ${names.get}
-    |> ${names.touch}`,
+  ${names.touch}(${names.get}(id))`,
   ],
   // A block with bindings and a service call that returns void.
   ({ n, names }) => [

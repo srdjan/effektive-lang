@@ -277,10 +277,9 @@ Deno.test("a pure pipeline in collections binds its base value", () => {
 
 Deno.test("a pipeline binding skips a $p name that the source uses", () => {
   const ir = lowerText(
-    "const add = (a: Int, b: Int): Int => a + b\n" +
-      "export const p = (y: Int): Int => {\n" +
+    "export const p = (y: Int): Int => {\n" +
       "  const $p1 = 10\n" +
-      "  y |> add($p1)\n" +
+      "  y |> div($p1)\n" +
       "}\n" +
       "type Int = int\n",
   );
@@ -334,10 +333,9 @@ service A {
 service B {
   twice(x: Int): Int
 }
-const id = (x: Int): Int => x
 const viaPerform = (): Int with A.num | B.twice ~> A.num() |> B.twice
 const viaFail = (): Int fails Boom with A.boom ~> A.boom() |> fail
-const viaCall = (): Int with A.num ~> A.num() |> id
+const viaCall = (): Int with A.num ~> A.num() |> div(1)
 type Int = int
 `);
   const stage = (name: string) => {

@@ -1,0 +1,5 @@
+type Int = int
+const step = (value: Int): Int => value + 1
+
+// error: type-mismatch/015
+const retired = () => 1 |> step

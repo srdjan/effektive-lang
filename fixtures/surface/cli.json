@@ -2120,6 +2120,23 @@
       }
     ]
   },
+  "errors-type-mismatch-ordinary-function-stage": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "type-mismatch-ordinary-function-stage.eff:5:28: error type-mismatch/015: write a direct call for this function stage\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-type-mismatch-prelude-argument": {
     "args": [
       "check",

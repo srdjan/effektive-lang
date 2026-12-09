@@ -234,8 +234,8 @@ Deno.test("BP2-29.L1: the span table of generated programs equals the scans", ()
     }
   }
   assertEquals(sorted(counts), [
-    ["inside offset", 24634],
-    ["nested record", 689],
+    ["inside offset", 24270],
+    ["nested record", 675],
     ["outside offset", 7593],
     ["root record", 214],
     ["table", 18],
@@ -795,11 +795,11 @@ Deno.test("BP2-29.L3: the decoded source map equals mapOffset and has the three 
     }
   }
   assertEquals(sorted(counts), [
-    ["mapped offset", 24557],
+    ["mapped offset", 24401],
     ["module", 18],
     ["point merged", 808],
-    ["point with a segment", 1669],
-    ["segment", 1669],
+    ["point with a segment", 1651],
+    ["segment", 1651],
     ["unmapped offset", 7158],
   ]);
 });

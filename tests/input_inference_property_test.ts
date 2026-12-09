@@ -1,10 +1,11 @@
 // Property tests for input inference across call shapes. Three laws:
-// the pipe form `x |> f(a)` and the call form `f(x, a)` infer the same input
-// types and give the same diagnostics; an annotated callback binding, a direct
-// callback parameter, a local arrow, and a local record field infer the same
-// input type for a call argument; and a callback chain with omitted
-// annotations gives the same inferred types and diagnostics for each order of
-// its declarations, and keeps its interface hash when another module calls it.
+// a retired ordinary function stage and its direct call infer the same input
+// types while only the stage gives its retirement diagnostic; an annotated
+// callback binding, a direct callback parameter, a local arrow, and a local
+// record field infer the same input type for a call argument; and a callback
+// chain with omitted annotations gives the same inferred types and diagnostics
+// for each order of its declarations, and keeps its interface hash when another
+// module calls it.
 // A law of tested seeds is not a proof.
 
 import { assert, assertEquals } from "@std/assert";
@@ -128,6 +129,9 @@ const CALLBACK_UNKNOWN = [
   "type-mismatch/008 a value of type unknown is not a function",
   "type-mismatch/011 the parameter `cb` needs a type annotation because its callback type cannot be inferred",
 ];
+const RETIRED_FUNCTION_STAGE = [
+  "type-mismatch/015 write a direct call for this function stage",
+];
 const PIPE_INTO_ERROR = [
   "type-mismatch/010 the error `Issue` needs a record literal such as Issue({ field: value })",
 ];
@@ -149,7 +153,7 @@ function functionShape(random: Random): Shape {
           : `target(${[left.expr, ...extras.args].join(", ")})`
       }\n`,
     parameters: [`input: ${left.type}`, ...extras.params].join(", "),
-    pipeDiagnostics: [],
+    pipeDiagnostics: RETIRED_FUNCTION_STAGE,
     callDiagnostics: [],
   };
 }
@@ -187,7 +191,7 @@ function callbackShape(random: Random): Shape {
     parameters: resolved
       ? [`cb: Cb`, `input: ${left.type}`, ...extras.params].join(", ")
       : "cb: unknown, ",
-    pipeDiagnostics: resolved ? [] : CALLBACK_UNKNOWN,
+    pipeDiagnostics: resolved ? RETIRED_FUNCTION_STAGE : CALLBACK_UNKNOWN,
     callDiagnostics: resolved ? [] : CALLBACK_UNKNOWN,
   };
 }
@@ -212,7 +216,7 @@ function errorShape(random: Random): Shape {
   };
 }
 
-Deno.test("BP2-18.L1: the pipe form and the call form infer the same inputs", () => {
+Deno.test("BP2-18.L1: a retired function stage and its direct call infer the same inputs", () => {
   const counts: Counts = new Map();
   for (const seed of SEEDS) {
     const random = makeRandom(seed);
@@ -523,8 +527,8 @@ Deno.test("BP2-18.L3: a caller in another module does not change the callee inte
     }
   }
   assertEquals(sorted(counts), [
-    ["resolved callers, accepted", 29],
-    ["resolved callers, rejected", 45],
+    ["resolved callers, accepted", 8],
+    ["resolved callers, rejected", 66],
     ["resolved no callers, accepted", 1],
     ["unresolved callers, accepted", 1],
     ["unresolved callers, rejected", 19],

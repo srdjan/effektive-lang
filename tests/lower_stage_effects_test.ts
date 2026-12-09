@@ -101,14 +101,13 @@ Deno.test("schema builtins reject a pipeline stage, so the lowering arm for them
   assertEquals(lowered.error.tag, "diagnostics");
 });
 
-Deno.test("a call stage adds the invocation of the function value", () => {
+Deno.test("a builtin call stage adds the effects of its arguments", () => {
   const { stage } = lowerProbe(`type Int = int
 error Stop = {}
 service Cfg { limit(): Int }
 service Jobs { next(): Int fails Stop }
 const makeValue = (): Int with Cfg.limit ~> Cfg.limit()
-const step = (n: Int): Int fails Stop with Jobs.next ~> Jobs.next()
-const probe = () ~> makeValue() |> step
+const probe = () ~> makeValue() |> div(Jobs.next())
 `);
   assertEquals(stage.kind, "call");
   assertEquals(stage.execution, "effect");

@@ -701,7 +701,7 @@ export service Allowed { publish(job: Effect<Int, never, Users.read>): void }
       ["updateRef(target, (previous) => job)", "~>"],
       ["updateRef(target, callbacks.make)", "~>"],
       ["accept(job)", "=>"],
-      ["job |> accept", "=>"],
+      ["{ const forwarded = job; accept(forwarded) }", "=>"],
       ["Allowed.publish(job)", "with Allowed.publish ~>"],
       ["job |> Allowed.publish", "with Allowed.publish ~>"],
     ]

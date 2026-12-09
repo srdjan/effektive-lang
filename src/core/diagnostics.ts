@@ -152,6 +152,9 @@ export const DIAGNOSTIC_CODES = {
     description:
       "Uses of one inferred input require conflicting types or identities.",
   },
+  "type-mismatch/015": {
+    description: "A pipeline stage calls an ordinary function.",
+  },
   "failure-contract/001": {
     description:
       "The body of a function with a closed `fails` set can fail with errors that the set does not list. A written `fails` clause or a binding type annotation closes the failure set; an omitted clause on an export is inferred.",

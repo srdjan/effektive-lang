@@ -318,6 +318,58 @@ Deno.test("cli requires an if and rejects invalid Boolean conditions at run time
   assertReceipt(receipt);
 });
 
+Deno.test("cli requires direct calls for ordinary function stages", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "ordinary-function-direct-call" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      await project.edit(
+        "legacy.eff",
+        'import { Int, step } from "./shared.eff"\n' +
+          "type Fn = (value: Int) => Int\n" +
+          "const imported = () => 1 |> step\n" +
+          "const use = (callback: Fn) => 1 |> callback\n" +
+          "const nested = () => {\n" +
+          "  const local = (value: Int): Int => value\n" +
+          "  1 |> local\n" +
+          "}\n" +
+          "const text = (value: Int): Int => value\n" +
+          "const shadowed = () => 1 |> text\n" +
+          "const chained = () => 1 |> Int |> step |> trunc\n",
+      );
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
+      const message =
+        "error type-mismatch/015: write a direct call for this function stage\n";
+      assertEquals(
+        legacy.stdout,
+        "legacy.eff:3:29: " + message +
+          "legacy.eff:4:36: " + message +
+          "legacy.eff:7:8: " + message +
+          "legacy.eff:10:29: " + message +
+          "legacy.eff:11:35: " + message,
+      );
+
+      await project.edit(
+        "legacy.eff",
+        'import { step } from "./shared.eff"\n' +
+          'const badArgument = () => "x" |> step\n' +
+          "const missing = () => 1 |> absent\n",
+      );
+      const invalid = await project.cli(["check", "."]);
+      assertEquals(invalid.exit, 1, invalid.stdout + invalid.stderr);
+      assertEquals(
+        invalid.stdout,
+        "legacy.eff:2:27: error type-mismatch/003: argument 1 has type string, but Int is expected\n" +
+          "legacy.eff:3:28: error unknown-name/001: unknown name `absent`\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check lists the diagnostics of every module in path and line order", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "check-sorted-diagnostics" },

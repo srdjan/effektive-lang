@@ -569,7 +569,7 @@ const chained = (higher, callback, value): Int ~> {
   assertValidProject(project);
 });
 
-Deno.test("resolves a deferred inferred callback in a pipe stage as in a call", () => {
+Deno.test("resolves a deferred inferred callback before rejecting its pipe stage", () => {
   const project = checkText(`
 type Int = int
 type Fn = (value: Int) ~> Int
@@ -583,10 +583,9 @@ const staged = (callback, value, extra): Int ~> {
   value |> callback(extra)
 }
 `);
-  assertEquals(project.diagnostics, []);
+  assertEquals(codes(project), ["type-mismatch/015", "type-mismatch/015"]);
   assertEquals(parameterTypes(project, "m", "piped"), ["Fn", "Int"]);
   assertEquals(parameterTypes(project, "m", "staged"), ["Pair", "Int", "Int"]);
-  assertValidProject(project);
 });
 
 Deno.test("infers an input from the record argument of an error constructor", () => {
@@ -684,12 +683,12 @@ const explicit = (input: unknown): Int ~> { const fn: Fn = input; input(1) }
   assertValidProject(project);
 });
 
-Deno.test("infers through pipelines and expected record fields", () => {
+Deno.test("infers through direct calls and expected record fields", () => {
   const project = checkText(`
 type Text = string
 type Box = { value: Text }
 const consume = (value: Text): Text => value
-const piped = (input): Text => input |> consume
+const piped = (input): Text => consume(input)
 const boxed = (value): Box => ({ value: value })
 `);
   assertEquals(codes(project), []);
@@ -1133,7 +1132,10 @@ const durViaDemand = (d, n): Duration => {
   d * n
 }
 const durViaCall = (x, n): Duration => toDur(x) * n
-const durViaPipe = (x, n): Duration => (x |> toDur) * n
+const durViaBoundCall = (x, n): Duration => {
+  const duration = toDur(x)
+  duration * n
+}
 const durViaBinary = (n): Duration => (1s + 2s) * n
 const durViaInstantDiff = (t1: Instant, t2: Instant, n): Duration =>
   (t1 - t2) * n
@@ -1179,7 +1181,7 @@ export const refinedSub = (a, b): Pos ~> if (a > b) { a - b } else { Pos(1) }
     "int",
   ]);
   assertEquals(parameterTypes(project, "m", "durViaCall"), ["Int", "int"]);
-  assertEquals(parameterTypes(project, "m", "durViaPipe"), ["Int", "int"]);
+  assertEquals(parameterTypes(project, "m", "durViaBoundCall"), ["Int", "int"]);
   assertEquals(parameterTypes(project, "m", "durViaBinary"), ["int"]);
   assertEquals(parameterTypes(project, "m", "durViaInstantDiff"), [
     "Instant",
@@ -1602,8 +1604,18 @@ const RECOVERY_ROWS: readonly (readonly [string, readonly string[]])[] = [
   ["x as Int", ["syntax/008", "syntax/008"]],
   ["x * (1 + )", ["syntax/008", "syntax/008"]],
   ["x + (1 |> )", ["syntax/008", "syntax/008"]],
-  ["x + (1 |> id)", ["type-mismatch/007", "type-mismatch/007"]],
-  ["x + (1 |> id())", ["type-mismatch/007", "type-mismatch/007"]],
+  ["x + (1 |> id)", [
+    "type-mismatch/007",
+    "type-mismatch/015",
+    "type-mismatch/007",
+    "type-mismatch/015",
+  ]],
+  ["x + (1 |> id())", [
+    "type-mismatch/007",
+    "type-mismatch/015",
+    "type-mismatch/007",
+    "type-mismatch/015",
+  ]],
   ["x + (x.)", ["syntax/008", "syntax/008"]],
   ["x + (id)()", [
     "type-mismatch/007",
