@@ -1651,17 +1651,18 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const q = target === undefined
       ? unresolvedCall(stage, args)
       : invoke(stage, qualified, target, args, expected);
+    const kind = target?.kind;
     if (
-      (target?.kind === "local" || target?.kind === "value" ||
-        target?.kind === "cap") &&
+      (kind === "local" || kind === "value" || kind === "cap" ||
+        kind === "type") &&
       !isError(leftInfo.type) && !isError(q.type) &&
       sink.length === diagnosticsBefore && errorCount === errorsBefore
     ) {
+      const callKind = kind === "cap" ? "service" : "function";
+      const stageKind = kind === "type" ? "constructor" : callKind;
       checker = report(
         "type-mismatch/015",
-        target.kind === "cap"
-          ? "write a direct call for this service stage"
-          : "write a direct call for this function stage",
+        `write a direct call for this ${stageKind} stage`,
         qualified,
       );
     }

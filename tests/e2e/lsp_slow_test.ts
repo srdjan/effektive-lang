@@ -100,9 +100,13 @@ const direct = (order: Order): void with Orders.save ~> Orders.save(order)
 const staged = (order: Order): void with Orders.save ~>
   order |>
     Orders.save()
+const stagedCopy = (order: Order): Order =>
+  order |> Order
+const directCopy = (order: Order): Order =>
+  Order(order)
 `;
 
-Deno.test("the editor does not offer a service method as a pipeline stage", async () => {
+Deno.test("the editor offers service methods and identity constructors in direct calls", async () => {
   const receipt = await runScenario(
     {
       surface: "lsp",
@@ -123,6 +127,15 @@ Deno.test("the editor does not offer a service method as a pipeline stage", asyn
           range: {
             start: { line: 9, character: 4 },
             end: { line: 9, character: 15 },
+          },
+          severity: 1,
+          source: "effektive",
+        }, {
+          code: "type-mismatch/015",
+          message: "write a direct call for this constructor stage",
+          range: {
+            start: { line: 11, character: 11 },
+            end: { line: 11, character: 16 },
           },
           severity: 1,
           source: "effektive",
@@ -173,6 +186,27 @@ Deno.test("the editor does not offer a service method as a pipeline stage", asyn
             character: 11,
           }),
           { isIncomplete: false, items: [] },
+        );
+        assertEquals(
+          await editor.completion("main.eff", { line: 11, character: 16 }),
+          { isIncomplete: false, items: [] },
+        );
+        assertEquals(
+          await editor.completion("main.eff", { line: 13, character: 7 }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "Order",
+              kind: 7,
+              textEdit: {
+                range: {
+                  start: { line: 13, character: 2 },
+                  end: { line: 13, character: 7 },
+                },
+                newText: "Order",
+              },
+            }],
+          },
         );
       }),
   );

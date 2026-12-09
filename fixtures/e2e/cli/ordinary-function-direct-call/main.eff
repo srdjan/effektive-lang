@@ -7,7 +7,7 @@ service Store { read(value: Int): Int }
 
 export const direct = (callback: Fn): Int => callback(step(1))
 export const builtin = (): Text => step(1) |> text
-export const identity = (): Int => 1 |> Int
+export const identity = (): Int => Int(1)
 export const serviceCall = (): Int with Store.read ~> {
   const value = step(1)
   Store.read(value)

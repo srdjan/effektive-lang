@@ -154,7 +154,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "type-mismatch/015": {
     description:
-      "A pipeline stage calls an ordinary function or a service method.",
+      "A pipeline stage calls an ordinary function, service method, or identity constructor.",
   },
   "failure-contract/001": {
     description:

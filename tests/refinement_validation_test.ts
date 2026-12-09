@@ -77,7 +77,7 @@ Deno.test("pipeline captures establish refinements before their stages", () => {
   const lowered = lower(`
 type Positive = int where (n) => n > 0
 const take = (value: Positive): Positive => value
-const constructed = (): Positive => 1 |> Positive
+const constructed = (): Option<Positive> => 1 |> Some
 const passed = (): Positive => take(1)
 const same = (value: Positive): Positive => Positive(value)
 type Int = int

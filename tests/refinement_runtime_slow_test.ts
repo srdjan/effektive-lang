@@ -40,7 +40,7 @@ export const intermediate = (p: Positive): Positive => (p + 9007199254740991) - 
 export const read = (input): Positive fails SchemaError ~> amount(input.amount)
 export const readPair = (input): Pair fails SchemaError ~> input
 export const readWindow = (input): Window fails SchemaError ~> window(input)
-export const piped = (): Positive => 1 |> Positive
+export const constructed = (): Positive => Positive(1)
 export const made = (): Row => ({ value: 1 })
 export const optional = (input): Option<Positive> fails SchemaError ~> Some(input)
 const takeOption = (value: Option<Positive>): Option<Positive> => value
@@ -52,8 +52,8 @@ export const pipeOption = (raw: unknown): Option<Positive> fails SchemaError ~> 
     ["main.eff"],
     `
 import { Effect, Exit, Option, Schema } from "effect";
-import { read, readWindow, readPair, intermediate, Positive, piped, made, Row, optional, wrapOption, pipeOption } from "./main.ts";
-if (piped() !== 1) throw new Error("pipeline changed its value");
+import { read, readWindow, readPair, intermediate, Positive, constructed, made, Row, optional, wrapOption, pipeOption } from "./main.ts";
+if (constructed() !== 1) throw new Error("refined constructor changed its value");
 if (!Schema.is(Row)(made())) throw new Error("implicit tagged construction failed");
 const some = await Effect.runPromise(optional(1));
 if (!Option.isSome(some) || some.value !== 1) throw new Error("Some validation failed");

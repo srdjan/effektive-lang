@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An identity constructor in a pipeline gives `type-mismatch/015` if the stage passes the call checks. Write `Target(value)`. If the constructor changes the operand's inferred type, bind the operand at its original position before you call the constructor.
+
 - A service method in a pipeline gives `type-mismatch/015`. Bind the pipeline input at its original evaluation point. Then pass the binding as the first argument of a direct service call.
 
 - A pipeline into an ordinary function gives `type-mismatch/015`. Write a direct call and pass the pipeline input as its first argument.

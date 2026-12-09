@@ -337,7 +337,7 @@ Deno.test("cli requires direct calls for ordinary function stages", async () => 
           "}\n" +
           "const text = (value: Int): Int => value\n" +
           "const shadowed = () => 1 |> text\n" +
-          "const chained = () => 1 |> Int |> step |> trunc\n",
+          "const chained = () => 1 |> floor |> step |> trunc\n",
       );
       const legacy = await project.cli(["check", "."]);
       assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
@@ -349,7 +349,7 @@ Deno.test("cli requires direct calls for ordinary function stages", async () => 
           "legacy.eff:4:36: " + message +
           "legacy.eff:7:8: " + message +
           "legacy.eff:10:29: " + message +
-          "legacy.eff:11:35: " + message,
+          "legacy.eff:11:37: " + message,
       );
 
       await project.edit(
@@ -603,13 +603,10 @@ Deno.test("cli constructor migration preserves refinement proofs and wire tags",
       assertEquals(run.exit, 0, run.stderr);
       assertEquals(run.lines, [{
         stored: { _tag: "m#Stored", id: "p1" },
-        piped: { _tag: "m#Pin", id: "p1" },
         called: { _tag: "m#Pin", id: "p1" },
         bound: { _tag: "m#Pin", id: "p1" },
-        pipedWire: { _tag: "m#Pin", id: "p1" },
         calledWire: { _tag: "m#Pin", id: "p1" },
         boundWire: { _tag: "m#Pin", id: "p1" },
-        pipedProof: [2, 1],
         calledProof: [2, 1],
         boundProof: [2, 1],
         contextual: [],
@@ -617,14 +614,37 @@ Deno.test("cli constructor migration preserves refinement proofs and wire tags",
 
       await project.edit(
         "legacy.eff",
-        'import { Queue } from "./m.eff"\n' +
-          "const empty = (): Queue => [] |> Queue\n",
+        'import { Pin, Positive, Stored } from "./m.eff"\n' +
+          "const tagged = (stored: Stored): Pin => stored |> Pin\n" +
+          "const untagged = (): Positive => 1 |> Positive()\n",
       );
-      const untyped = await project.cli(["check", "."]);
-      assertEquals(untyped.exit, 1, untyped.stdout + untyped.stderr);
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
+      const message =
+        "error type-mismatch/015: write a direct call for this constructor stage\n";
       assertEquals(
-        untyped.stdout,
-        "legacy.eff:2:28: error type-mismatch/012: an empty list needs an expected array or tuple type\n",
+        legacy.stdout,
+        "legacy.eff:2:51: " + message + "legacy.eff:3:39: " + message,
+      );
+
+      await project.edit(
+        "legacy.eff",
+        'import { Entity, Id, Positive, Queue, Secret, Stored } from "./m.eff"\n' +
+          "const empty = (): Queue => [] |> Queue\n" +
+          "const wrongType = () => false |> Id\n" +
+          "const wrongArity = () => 1 |> Positive(2)\n" +
+          'const foreign = () => "s" |> Secret\n' +
+          "const alias = (stored: Stored) => stored |> Entity\n",
+      );
+      const invalid = await project.cli(["check", "."]);
+      assertEquals(invalid.exit, 1, invalid.stdout + invalid.stderr);
+      assertEquals(
+        invalid.stdout,
+        "legacy.eff:2:28: error type-mismatch/012: an empty list needs an expected array or tuple type\n" +
+          "legacy.eff:3:25: error type-mismatch/003: the value of Id has type boolean, but string is expected\n" +
+          "legacy.eff:4:31: error type-mismatch/004: the type with identity `Positive` takes one argument, but 2 are given\n" +
+          "legacy.eff:5:30: error sealed/001: only the declaring module can construct the sealed type `Secret`\n" +
+          "legacy.eff:6:45: error type-mismatch/010: `Entity` has no identity; only a type with identity is a constructor\n",
       );
     },
   );

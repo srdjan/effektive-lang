@@ -147,7 +147,7 @@ The [editor scenario](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.
 
 **Identity constructor stages.** For `operand |> Target`, use `Target(operand)` when the constructor's expected type leaves the operand unchanged. To preserve the operand's original type context, bind it before the call at the same evaluation point. Use a fresh name in the same branch or job. Then call `Target(value)`.
 
-The [CLI scenario](../../fixtures/e2e/cli/identity-constructor-migration/receipt.json) compares the pipeline, the inline call, and the call with a binding. All three retag `Stored` as `Pin`, encode `m#Pin`, and accept the same guarded refinement. The call with a binding uses a `Positive` annotation. In the literal probe, all three forms have the same exported interface hash. The compiler emits the pipeline temporary as `Positive` and an unannotated local as `number`. When the proof is available at the binding, an explicit `Positive` annotation keeps the refined type of the temporary.
+The CLI scenario at `1765db20` compares the pipeline, the inline call, and the call with a binding. All three retag `Stored` as `Pin`, encode `m#Pin`, and accept the same guarded refinement. The call with a binding uses a `Positive` annotation. In the literal probe, all three forms have the same exported interface hash. The compiler emits the pipeline temporary as `Positive` and an unannotated local as `number`. When the proof is available at the binding, an explicit `Positive` annotation keeps the refined type of the temporary.
 
 The direct call checks its argument against the base type of the identity. A pipeline checks the operand before it knows the stage's expected type. For `type MaybeInt = Option<Int>`, both `None |> MaybeInt` and `MaybeInt(None)` pass and have the same exported interface hash. The pipeline infers `None` as `Option<never>`. The inline call infers `Option<Int>`. Binding `None` before the call keeps `Option<never>`.
 
@@ -155,7 +155,9 @@ The direct call checks its argument against the base type of the identity. A pip
 
 Both forms enforce module ownership for sealed types. A transparent alias has no constructor. Error constructors already require a direct call with a record literal.
 
-**Next migration.** Retire identity constructor stages. Keep builtin stages for separate checks.
+The [current CLI scenario](../../fixtures/e2e/cli/identity-constructor-migration/receipt.json) verifies direct calls and reports `type-mismatch/015` at valid tagged and untagged constructor stages. Invalid stages keep their existing errors. The [editor scenario](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.json) verifies that a constructor appears in completion for a direct call and is absent after the pipeline operator.
+
+**Next migration.** Verify direct calls for pure builtin stages before retiring them. Compare argument evaluation, inferred types, and refinement proofs. Check suspending builtin stages separately.
 
 ### OW4. Contracts and imports
 

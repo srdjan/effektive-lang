@@ -43,7 +43,10 @@ export const plain = (user: User): { id: UserId, name: Text, nick?: Text } =>
 
 export const twin = (user: User): Twin => Twin(user)
 
-export const piped = (): Pin => ({ id: UserId("p1") }) |> Pin
+export const piped = (): Pin => {
+  const fields = { id: UserId("p1") }
+  Pin(fields)
+}
 
 export const reject = (user: User): Rejected =>
   Rejected({ user: user, reason: "no" })

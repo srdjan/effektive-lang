@@ -487,15 +487,13 @@ const make = (input): User => User(input)
   assertEquals(parameterTypes(project, "m", "make"), ["{ name: Text }"]);
 });
 
-Deno.test("infers a refined input from a call and from a pipe into the refined type", () => {
+Deno.test("infers a refined input from a call to the refined type", () => {
   const project = checkText(`
 type Positive = int where (n) => n > 0
 const called = (input): Positive => Positive(input)
-const piped = (input): Positive => input |> Positive
 `);
   assertEquals(codes(project), []);
   assertEquals(parameterTypes(project, "m", "called"), ["Positive"]);
-  assertEquals(parameterTypes(project, "m", "piped"), ["Positive"]);
 });
 
 Deno.test("does not select an input type from an operator alone", () => {
@@ -1378,7 +1376,7 @@ export const floatLit = (x): Num ~> x + 1.5
 export const addFromDur = (d: Duration, t): Instant ~> d + t
 export const subDurBoth = (a: Duration, b): Duration ~> a - b
 export const mulPosCall = (x, d: Duration): Duration ~> d * Pos(x)
-export const mulPosPipe = (x, d: Duration): Duration ~> d * (x |> Pos)
+export const mulPosPipe = (x, d: Duration): Duration ~> d * (Pos(x) |> trunc)
 export const fieldKnownDur = (box: { d: Duration }, n): Duration ~> box.d * n
 export const fieldOriginDur = (box, n): Duration ~> {
   useDur(box.d)

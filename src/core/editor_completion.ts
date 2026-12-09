@@ -444,5 +444,10 @@ export function completionsAt(
     context,
     declarationStart,
   );
-  return site.filter([...values.values()]);
+  const candidates = [...values.values()];
+  return site.filter(
+    previousKind === TokenKind.PipeGt
+      ? candidates.filter((completion) => completion.kind !== "type")
+      : candidates,
+  );
 }

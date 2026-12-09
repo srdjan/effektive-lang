@@ -2,8 +2,8 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:3c7f7c5b12370fe63256d5bf2c85d22f187cdc35ee7483654e9f6b4c61c4ce1d",
-    "main.mts": "sha256:d7130b4b71c2a1976e610521f05486f22de1732b7c13b4664135225ac2a0282d"
+    "m.eff": "sha256:a6adc4f917433273038b34c4f038968c8dc028b56363a5f47a953843646074b8",
+    "main.mts": "sha256:a3a9e17df14cfa47a4a1d7f7ecbfa7d45e312fd1131ea8ec945a72f48174158d"
   },
   "scenario": "cli/identity-constructor-migration",
   "steps": [
@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "m.ts": "sha256:0e83d7fd819ed0b219775fc3384f07898814fc16f4d04976e57505cfd2299fc8",
-        "m.ts.map": "sha256:48edacca411789d6546c2cb2a2faeb5f98ce54a742cf9d1b033ff7bfc8775755"
+        "m.ts": "sha256:321f9dbc4a50a7ecce98f8b3c4d1d32a5626e00afd4624fb31c6baeaa27a8cf0",
+        "m.ts.map": "sha256:78fcb0c4c393f1bf61b5b81b7ee96c11b3ccf25b570f75b3e85b26261efa5ff9"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,12 +29,12 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"stored\":{\"_tag\":\"m#Stored\",\"id\":\"p1\"},\"piped\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"called\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"bound\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"pipedWire\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"calledWire\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"boundWire\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"pipedProof\":[2,1],\"calledProof\":[2,1],\"boundProof\":[2,1],\"contextual\":[]}\n"
+      "stdout": "{\"stored\":{\"_tag\":\"m#Stored\",\"id\":\"p1\"},\"called\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"bound\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"calledWire\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"boundWire\":{\"_tag\":\"m#Pin\",\"id\":\"p1\"},\"calledProof\":[2,1],\"boundProof\":[2,1],\"contextual\":[]}\n"
     },
     {
       "kind": "edit",
       "path": "legacy.eff",
-      "sha256": "sha256:b0e96c0227c6c80bf6e0b38f61a0ee5ae18b284aef1d621eaa8783606e089b23"
+      "sha256": "sha256:92632c37afb37cdbace0dee308292fa122581cd790ca84d457a3673e71671f76"
     },
     {
       "argv": [
@@ -44,8 +44,24 @@
       "exit": 1,
       "files": {},
       "kind": "cli",
-      "stderr": "2 modules, 1 diagnostic\n",
-      "stdout": "legacy.eff:2:28: error type-mismatch/012: an empty list needs an expected array or tuple type\n"
+      "stderr": "2 modules, 2 diagnostics\n",
+      "stdout": "legacy.eff:2:51: error type-mismatch/015: write a direct call for this constructor stage\nlegacy.eff:3:39: error type-mismatch/015: write a direct call for this constructor stage\n"
+    },
+    {
+      "kind": "edit",
+      "path": "legacy.eff",
+      "sha256": "sha256:ae7ac5437dc8b5a9dfb16783dc0c6f601b017161421c73e565e6f454aa0ad33b"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 5 diagnostics\n",
+      "stdout": "legacy.eff:2:28: error type-mismatch/012: an empty list needs an expected array or tuple type\nlegacy.eff:3:25: error type-mismatch/003: the value of Id has type boolean, but string is expected\nlegacy.eff:4:31: error type-mismatch/004: the type with identity `Positive` takes one argument, but 2 are given\nlegacy.eff:5:30: error sealed/001: only the declaring module can construct the sealed type `Secret`\nlegacy.eff:6:45: error type-mismatch/010: `Entity` has no identity; only a type with identity is a constructor\n"
     }
   ],
   "twins": {}

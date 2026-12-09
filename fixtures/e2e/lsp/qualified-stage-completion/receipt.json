@@ -104,7 +104,7 @@
       "params": {
         "textDocument": {
           "languageId": "effektive",
-          "text": "type Order = { id: string }\n\nservice Orders {\n  idempotent save(order: Order): void\n}\n\nconst direct = (order: Order): void with Orders.save ~> Orders.save(order)\nconst staged = (order: Order): void with Orders.save ~>\n  order |>\n    Orders.save()\n",
+          "text": "type Order = { id: string }\n\nservice Orders {\n  idempotent save(order: Order): void\n}\n\nconst direct = (order: Order): void with Orders.save ~> Orders.save(order)\nconst staged = (order: Order): void with Orders.save ~>\n  order |>\n    Orders.save()\nconst stagedCopy = (order: Order): Order =>\n  order |> Order\nconst directCopy = (order: Order): Order =>\n  Order(order)\n",
           "uri": "file://<root>/main.eff",
           "version": 1
         }
@@ -128,6 +128,22 @@
               "start": {
                 "character": 4,
                 "line": 9
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          },
+          {
+            "code": "type-mismatch/015",
+            "message": "write a direct call for this constructor stage",
+            "range": {
+              "end": {
+                "character": 16,
+                "line": 11
+              },
+              "start": {
+                "character": 11,
+                "line": 11
               }
             },
             "severity": 1,
@@ -260,12 +276,84 @@
       "id": 5,
       "jsonrpc": "2.0",
       "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 16,
+          "line": 11
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": []
+      }
+    },
+    {
+      "direction": "send",
+      "id": 6,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 7,
+          "line": 13
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 6,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 7,
+            "label": "Order",
+            "textEdit": {
+              "newText": "Order",
+              "range": {
+                "end": {
+                  "character": 7,
+                  "line": 13
+                },
+                "start": {
+                  "character": 2,
+                  "line": 13
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "id": 7,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
       "method": "shutdown"
     },
     {
       "answers": "shutdown",
       "direction": "receive",
-      "id": 5,
+      "id": 7,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "result": null

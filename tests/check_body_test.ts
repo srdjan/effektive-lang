@@ -2330,12 +2330,12 @@ type Int = int
   assertEquals(fn(project, "m", "inc").mode, "pure");
 });
 
-Deno.test("a service call with extra arguments and a brand stage are performs and constructions", () => {
+Deno.test("a service call with extra arguments and a brand call are performs and constructions", () => {
   const project = checkText(`
 type Id = string
 service S { put(a: Int, b: Int): void }
 const f = (n: Int): void with S.put ~> S.put(n, 2)
-const g = (s: Text): Id => s |> Id
+const g = (s: Text): Id => Id(s)
 type Int = int
 type Text = string
 `);
@@ -2437,7 +2437,6 @@ const nick = (u: User): Option<Text> => u.nick
 const rename = (u: User): User => ({ ...u, name: "Bo" })
 const base = (u: User): { id: UserId, name: Text, nick?: Text } => u
 const twin = (u: User): Twin => Twin(u)
-const piped = (u: User): Twin => u |> Twin
 const marker = (): Marker => Marker({})
 `);
   assertEquals(messages(project), []);

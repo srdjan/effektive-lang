@@ -533,10 +533,10 @@ Deno.test("a data type emits a TaggedStruct, a make call, and a copy without the
   assertStringIncludes(text, "({ ...user, name })");
   // A data value in an error needs no adapter.
   assertStringIncludes(text, "{ user: User, reason: Text }");
-  // A piped record literal reaches the constructor through a temporary, so it gets the copy too.
+  // A record in a local binding also gets the copy.
   assertStringIncludes(
     text,
-    "return Pin.make($untagged<{ readonly id: UserId }>($p1));",
+    "return Pin.make($untagged<{ readonly id: UserId }>(fields));",
   );
   // A non-literal argument of `make` gets the copy that leaves the tag out. A
   // record literal written in the call does not.
