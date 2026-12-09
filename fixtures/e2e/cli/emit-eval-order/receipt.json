@@ -2,8 +2,8 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:b4abaa205d265df60a228d323e7e82d75f12d4235a1d0e8a0c4040c1475ed860",
-    "main.ts": "sha256:e9f6c6e00afd2d017b03f453a7d815c7b3bcf07ee71e1f6a5528269aa930e248"
+    "m.eff": "sha256:0c557b129ba16ff78c433d5ea043bc4717db5d9752a3ff29414ab282b2dd41f7",
+    "main.ts": "sha256:295846bf0d8d78f9152913b5f0db2536923beaf913b60654a1abdbc5fa2fb3e0"
   },
   "scenario": "cli/emit-eval-order",
   "steps": [
@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "m.ts": "sha256:2364e5305f172d29944195925401fea35790717b82e9ed1bf81032a807a5b637",
-        "m.ts.map": "sha256:d896ffec945880c766a0a172bd5a07c5f9cdabc85dbfa97515e375217f3ce260"
+        "m.ts": "sha256:5aa8e6f76d7b92b5052c507bfe84e2fe6c71d005ed6f1f5db9cb471fd2f575af",
+        "m.ts.map": "sha256:56b80f4857c7ad1ad500b5d597988ccc97bff2b9c7c8db8b94831baf07b2ec63"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,7 +29,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[],\"boundService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"boundFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"boundDefect\":\"division by zero\",\"inlinedDefect\":\"Service not found: m#Output\"}\n"
+      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[],\"foldPiped\":{\"value\":6,\"events\":[\"read\",\"init\",\"step\"]},\"foldInlined\":{\"value\":6,\"events\":[\"init\",\"step\",\"read\"]},\"foldBound\":{\"value\":6,\"events\":[\"read\",\"init\",\"step\"]},\"boundService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"boundFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"boundDefect\":\"division by zero\",\"inlinedDefect\":\"Service not found: m#Output\"}\n"
     },
     {
       "kind": "edit",

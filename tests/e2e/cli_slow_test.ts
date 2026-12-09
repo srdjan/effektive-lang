@@ -533,7 +533,7 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
   assertReceipt(receipt);
 });
 
-Deno.test("cli requires direct service calls and preserves their evaluation order", async () => {
+Deno.test("cli checks service calls and the evaluation order of pipeline rewrites", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "emit-eval-order" },
     async (project) => {
@@ -546,6 +546,9 @@ Deno.test("cli requires direct service calls and preserves their evaluation orde
         foldLog: [],
         filterOrder: "division by zero",
         filterLog: [],
+        foldPiped: { value: 6, events: ["read", "init", "step"] },
+        foldInlined: { value: 6, events: ["init", "step", "read"] },
+        foldBound: { value: 6, events: ["read", "init", "step"] },
         boundService: { value: 9, events: ["left", "argument", "stage"] },
         boundFailure: { value: "m#Rejected", events: ["left"] },
         boundDefect: "division by zero",

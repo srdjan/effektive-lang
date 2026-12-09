@@ -3,7 +3,10 @@ import {
   boundDefect,
   boundService,
   filterOrder,
+  foldBound,
+  foldInlined,
   foldOrder,
+  foldPiped,
   inlinedDefect,
   Input,
   Output,
@@ -40,6 +43,24 @@ async function effectCallDefect<A, E>(
 
 const foldLog: string[] = [];
 const filterLog: string[] = [];
+
+function pureFoldOrder(fold: typeof foldPiped) {
+  const events: string[] = [];
+  const bag = {
+    get xs(): readonly number[] {
+      events.push("read");
+      return [2, 3];
+    },
+  };
+  const value = fold(bag, () => {
+    events.push("init");
+    return 1;
+  }, () => {
+    events.push("step");
+    return (acc, x) => acc + x;
+  });
+  return { value, events };
+}
 
 async function serviceOrder(reject: boolean) {
   const events: string[] = [];
@@ -87,6 +108,9 @@ const result = {
   foldLog,
   filterOrder: await effectCallDefect(() => filterOrder(), filterLog),
   filterLog,
+  foldPiped: pureFoldOrder(foldPiped),
+  foldInlined: pureFoldOrder(foldInlined),
+  foldBound: pureFoldOrder(foldBound),
   boundService: await serviceOrder(false),
   boundFailure: await serviceOrder(true),
   boundDefect: await missingServiceDefect(boundDefect),

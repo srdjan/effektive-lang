@@ -34,6 +34,22 @@ export const foldOrder = (): Int with S.log ~>
 export const filterOrder = (): Int[] with S.log ~>
   filter(makeList(), makePred())
 
+type Bag = { xs: Int[] }
+type Init = () => Int
+type PureStep = (acc: Int, x: Int) => Int
+type GetStep = () => PureStep
+
+export const foldPiped = (bag: Bag, init: Init, step: GetStep): Int =>
+  bag.xs |> fold(init(), step())
+
+export const foldInlined = (bag: Bag, init: Init, step: GetStep): Int =>
+  fold(bag.xs, init(), step())
+
+export const foldBound = (bag: Bag, init: Init, step: GetStep): Int => {
+  const xs = bag.xs
+  fold(xs, init(), step())
+}
+
 export error Rejected = {}
 
 export service Input {

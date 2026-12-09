@@ -157,7 +157,27 @@ Both forms enforce module ownership for sealed types. A transparent alias has no
 
 The [current CLI scenario](../../fixtures/e2e/cli/identity-constructor-migration/receipt.json) verifies direct calls and reports `type-mismatch/015` at valid tagged and untagged constructor stages. Invalid stages keep their existing errors. The [editor scenario](../../fixtures/e2e/lsp/qualified-stage-completion/receipt.json) verifies that a constructor appears in completion for a direct call and is absent after the pipeline operator.
 
-**Next migration.** Verify direct calls for pure builtin stages before retiring them. Compare argument evaluation, inferred types, and refinement proofs. Check suspending builtin stages separately.
+**Pure builtin stages.** At `adda71e1`, the CLI built the pipeline, inline call, and call with a binding with `--tsc`. The runtime probes matched for `div`, `trunc`, `floor`, `round`, `ceil`, `text`, `len`, `at`, `sort`, `Some`, and `retrySchedule`. They also matched for pure array `map`, `filter`, and `fold` with the sample inputs.
+
+All forms of `div` ran the service operands from left to right. A typed failure in the first operand skipped the second. In separate `div` and `at` probes, each Effect run read a host getter before calling a service for the second argument. Each retry schedule stopped after three attempts and returned the same typed failure.
+
+The checker probes kept the exported interface hashes for the tested literal and annotated input cases. A direct rounding call can type an integer literal as `number`. `Some(None)` can type the operand as `Option<Int>` under a nested option, where the pipeline types it as `Option<never>`. A local binding keeps the original operand type. `Some([])` can also check an empty list that lacks the expected type as a pipeline operand.
+
+An untyped binding can lose input evidence from `Some`. For this checked entry, the pipeline and `Some({ n: x })` infer `x: Positive` and have interface hash `f2318dd47f223cef`.
+
+```effektive
+export type Positive = int where (n) => n > 0
+export const probe = (x): Option<{ n: Positive }> fails SchemaError ~>
+  ({ n: x }) |> Some
+```
+
+With `const value = { n: x }`, the call `Some(value)` reports `type-mismatch/003` and the input type is `unknown`. With `const value: { n: Positive } = { n: x }`, it checks and restores the original interface hash. In the guarded field probe, the pipeline, inline call, and binding with a `Positive` annotation kept the same refinement result.
+
+The [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json) records an ordering difference in a pure `fold`. `bag.xs |> fold(init(), step())` reads the host getter before it calls `init()` and `step()`. `fold(bag.xs, init(), step())` reads the getter last. Binding `bag.xs` at the pipeline position preserves the event order. All three return `6`. The emitter can move a field read after argument evaluation when it emits temporary bindings for both later arguments.
+
+**Traversal boundary.** `map`, `filter`, and `fold` can also run effects. In the effectful `filter` probe, the pipeline and call with a binding waited until Effect ran before reading the input and constructing the callback. The inline call evaluated both when it built the Effect. In the concurrent `map` probe, both evaluations repeated on each run of the pipeline and call with a binding. The inline call evaluated each once. Preserve that timing when you migrate those forms.
+
+**Next migration.** Retire the builtin stages that always use a pure operator. Keep `map`, `filter`, and `fold` together for the checks on evaluation and suspension. Check the remaining effectful stages separately.
 
 ### OW4. Contracts and imports
 
