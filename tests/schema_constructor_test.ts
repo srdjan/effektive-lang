@@ -95,7 +95,7 @@ Deno.test("type-side construction rejects encoded or partial inputs, descriptors
       "const bad = schemaMake",
       [
         "unknown-name/004",
-        "can only be called or used as a pipeline stage",
+        "can only be called",
         "schemaMake",
       ],
     ],

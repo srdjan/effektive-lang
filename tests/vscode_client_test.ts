@@ -158,6 +158,16 @@ Deno.test("the grammar names the scope and every lexer keyword", () => {
       `the grammar must match the whole token "${token}"`,
     );
   }
+  const operators = field(field(grammar, "repository"), "operators");
+  const pipe = list(field(operators, "patterns")).find((pattern) => {
+    const match = field(pattern, "match");
+    return typeof match === "string" &&
+      new RegExp(match).exec("|>")?.index === 0;
+  });
+  assertEquals(pipe, {
+    name: "invalid.illegal.pipeline.effektive",
+    match: "\\|>",
+  });
 });
 
 Deno.test("the grammar does not highlight nominal", () => {

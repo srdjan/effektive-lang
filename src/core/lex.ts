@@ -175,7 +175,6 @@ const OPERATOR_KIND_VALUES: readonly TokenKind[] = [
   TokenKind.AmpAmp,
   TokenKind.PipePipe,
   TokenKind.Pipe,
-  TokenKind.PipeGt,
   TokenKind.Plus,
   TokenKind.Minus,
   TokenKind.Star,

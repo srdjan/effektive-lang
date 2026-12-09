@@ -495,7 +495,7 @@ const KIND_CLASSES: readonly (readonly [
   ["AmpAmp", "&&", "operator"],
   ["PipePipe", "||", "operator"],
   ["Pipe", "|", "operator"],
-  ["PipeGt", "|>", "operator"],
+  ["PipeGt", "|>", "none"],
   ["Plus", "+", "operator"],
   ["Minus", "-", "operator"],
   ["Star", "*", "operator"],
@@ -561,8 +561,8 @@ Deno.test("BP2-24.L3: the editor and the playground give each token kind the sam
     keyword: 13,
     string: 1,
     number: 1,
-    operator: 21,
-    none: 15,
+    operator: 20,
+    none: 16,
   });
 });
 

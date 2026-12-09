@@ -109,6 +109,8 @@ const directBuiltin = () => round(4)
 const stagedTraversal = () => [4] |> map((n) => n)
 const stagedEffect = () ~> ({}) |> all
 const directEffect = () ~> all({})
+const keep = (order: Order, _other: Order): Order => order
+const stagedFunction = (order: Order): Order => order |> keep(order)
 `;
 
 Deno.test("the editor offers retired stages in direct calls", async () => {
@@ -168,6 +170,15 @@ Deno.test("the editor offers retired stages in direct calls", async () => {
           range: {
             start: { line: 17, character: 35 },
             end: { line: 17, character: 38 },
+          },
+          severity: 1,
+          source: "effektive",
+        }, {
+          code: "type-mismatch/015",
+          message: "write a direct call for this function stage",
+          range: {
+            start: { line: 20, character: 57 },
+            end: { line: 20, character: 61 },
           },
           severity: 1,
           source: "effektive",
@@ -268,6 +279,39 @@ Deno.test("the editor offers retired stages in direct calls", async () => {
         assertEquals(
           await editor.completion("main.eff", { line: 17, character: 38 }),
           { isIncomplete: false, items: [] },
+        );
+        assertEquals(
+          await editor.completion("main.eff", { line: 20, character: 59 }),
+          { isIncomplete: false, items: [] },
+        );
+        assertEquals(
+          await editor.completion("main.eff", { line: 20, character: 57 }),
+          { isIncomplete: false, items: [] },
+        );
+        assertEquals(
+          await editor.completion("main.eff", { line: 20, character: 64 }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "order",
+              kind: 6,
+              textEdit: {
+                range: {
+                  start: { line: 20, character: 62 },
+                  end: { line: 20, character: 67 },
+                },
+                newText: "order",
+              },
+            }],
+          },
+        );
+        assertEquals(
+          await editor.hover("main.eff", { line: 17, character: 36 }),
+          null,
+        );
+        assertEquals(
+          await editor.hover("main.eff", { line: 17, character: 33 }),
+          null,
         );
         assertEquals(
           await editor.completion("main.eff", { line: 18, character: 30 }),

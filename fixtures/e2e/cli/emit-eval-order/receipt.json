@@ -50,7 +50,7 @@
     {
       "kind": "edit",
       "path": "legacy.eff",
-      "sha256": "sha256:54b7fb370272840eeb0e0ddd0b6392cc0ac6197ff02a89033b955a453dad298d"
+      "sha256": "sha256:53e7abe79b5c11c3a30df83cbffe874db587a712c130e40ec79ca11174f0bfc0"
     },
     {
       "argv": [
@@ -60,8 +60,8 @@
       "exit": 1,
       "files": {},
       "kind": "cli",
-      "stderr": "2 modules, 4 diagnostics\n",
-      "stdout": "legacy.eff:2:46: error type-mismatch/003: argument 1 has type int, but Bool is expected\nlegacy.eff:3:59: error type-mismatch/004: the function takes 1 argument, but 2 are given\nlegacy.eff:4:34: error unknown-name/003: service `Input` has no method named `missing`\nlegacy.eff:5:22: error type-mismatch/008: the service method `Input.read` can only be called\n"
+      "stderr": "2 modules, 6 diagnostics\n",
+      "stdout": "legacy.eff:2:46: error type-mismatch/003: argument 1 has type int, but Bool is expected\nlegacy.eff:3:59: error type-mismatch/004: the function takes 1 argument, but 2 are given\nlegacy.eff:4:34: error unknown-name/003: service `Input` has no method named `missing`\nlegacy.eff:5:22: error type-mismatch/008: the service method `Input.read` can only be called\nlegacy.eff:6:23: error unknown-name/004: the builtin `schemaDecode` can only be called\nlegacy.eff:7:32: error syntax/008: write a direct call in place of this pipeline\n"
     },
     {
       "kind": "edit",

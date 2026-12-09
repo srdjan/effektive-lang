@@ -111,7 +111,7 @@ Deno.test("null defaults reject nullable wrapped channels, descriptors, bad call
       "const bad = schemaDefaultKey",
       [
         "unknown-name/004",
-        "can only be called or used as a pipeline stage",
+        "can only be called",
         "schemaDefaultKey",
       ],
     ],

@@ -811,13 +811,10 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       if (position === "callee" || optionRole(found.name) === "none") {
         return resolverSet(node, { kind: "builtin", name: found.name });
       }
-      const stage = isRetiredPreludeStage(found.name)
-        ? ""
-        : " or used as a pipeline stage";
       return resolverWrongKind(
         node,
         name,
-        `the builtin \`${name}\` can only be called${stage}`,
+        `the builtin \`${name}\` can only be called`,
       );
     }
     const target = found.binding.target;

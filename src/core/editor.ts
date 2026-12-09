@@ -22,7 +22,13 @@ import {
 } from "./editor_index.ts";
 import { parseFileFresh } from "./project.ts";
 import type { Span } from "./source.ts";
-import { type NodeId, nodeSpan, type SyntaxTree } from "./syntax.ts";
+import {
+  kindOf,
+  type NodeId,
+  nodeSpan,
+  SyntaxKind,
+  type SyntaxTree,
+} from "./syntax.ts";
 import { effectText, showType } from "./type_show.ts";
 
 type Range = {
@@ -223,6 +229,10 @@ function hoverPass(
   );
   if (found === undefined) return undefined;
   const node = found.node;
+  const kind = kindOf(module.tree, node);
+  if (kind === SyntaxKind.PipeExpr || kind === SyntaxKind.PipeStage) {
+    return undefined;
+  }
   const info = found.info;
   return {
     span: nodeSpan(module.tree, node),

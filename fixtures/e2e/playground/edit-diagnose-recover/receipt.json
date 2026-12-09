@@ -47,6 +47,11 @@
       "text": "collections.eff:2:45 type-mismatch/015 write a direct call for the builtin `map`"
     },
     {
+      "action": "count operator marks for the retired pipe",
+      "kind": "browser",
+      "text": "0"
+    },
+    {
       "action": "write a direct traversal call",
       "kind": "browser",
       "text": "// Generated from collections.eff by the Effektive compiler. Do not edit.\n\n\nimport { Schema } from \"effect\";\n\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\n\nexport const Int = $Int;\nexport type Int = typeof Int.Type;\n\n\nexport const selected = (): ReadonlyArray<Int> => [1].map((n) => n);\n//# sourceMappingURL=collections.ts.map\n\n"

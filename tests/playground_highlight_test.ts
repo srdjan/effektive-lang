@@ -158,9 +158,8 @@ Deno.test("line and block comments are comments", () => {
   ]);
 });
 
-Deno.test("operators include the pipe and the arrow", () => {
+Deno.test("the highlighter treats the arrow as an operator and the retired pipe as plain text", () => {
   assertEquals(slices("a |> b => c"), [
-    ["|>", "operator"],
     ["=>", "operator"],
   ]);
   assertEquals(slices("a === b !== c <= d && e || f | g - h * i / j % k !l"), [

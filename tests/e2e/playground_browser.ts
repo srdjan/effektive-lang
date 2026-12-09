@@ -126,6 +126,15 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           action: "write a traversal stage",
           text: retired,
         });
+        const pipeOperators = await page.locator("#source-pane .pg-operator", {
+          hasText: /^\|>$/,
+        }).count();
+        assertEquals(pipeOperators, 0);
+        project.record({
+          kind: "browser",
+          action: "count operator marks for the retired pipe",
+          text: String(pipeOperators),
+        });
         await replaceSource(
           page,
           "type Int = int\nexport const selected = (): Int[] => map([1], (n) => n)\n",

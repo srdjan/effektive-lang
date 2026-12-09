@@ -1217,6 +1217,7 @@ function createParser(
   function parserParseExprInner(): Parser {
     const cp = parserCheckpoint();
     owner = parserParseFallback();
+    // Recognize old stages so the checker can report their migration diagnostics.
     let links = 0;
     for (const _kind of parserKinds) {
       if (parserLa() !== TokenKind.PipeGt) break;
@@ -1230,7 +1231,12 @@ function createParser(
         owner = parserParseQualifiedName();
         if (parserKind() === TokenKind.LParen) owner = parserParseArgList();
       } else {
-        owner = parserMissing("a pipeline stage");
+        owner = parserProblem(
+          "syntax/008",
+          "write a direct call in place of this pipeline",
+          true,
+        );
+        owner = parserAppendMissing();
       }
       owner = parserEnd(SyntaxKind.PipeStage);
       owner = parserWrap(cp, SyntaxKind.PipeExpr);

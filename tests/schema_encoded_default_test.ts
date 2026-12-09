@@ -103,7 +103,7 @@ Deno.test("encoded defaults reject decoded callbacks and invalid construction bo
       "const bad = schemaDefaultKey",
       [
         "unknown-name/004",
-        "can only be called or used as a pipeline stage",
+        "can only be called",
         "schemaDefaultKey",
       ],
     ],

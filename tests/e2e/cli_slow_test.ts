@@ -631,7 +631,9 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
           "const wrongType = (): Int with Input.read ~> 1 |> Input.read\n" +
           "const wrongArity = (v: Bool): Int with Input.read ~> v |> Input.read(false)\n" +
           "const missing = () => 1 |> Input.missing\n" +
-          "const member = () => Input.read\n",
+          "const member = () => Input.read\n" +
+          "const builtin = () => schemaDecode\n" +
+          "const missingStage = () => 1 |>",
       );
       const invalid = await project.cli(["check", "."]);
       assertEquals(invalid.exit, 1, invalid.stdout + invalid.stderr);
@@ -640,7 +642,9 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
         "legacy.eff:2:46: error type-mismatch/003: argument 1 has type int, but Bool is expected\n" +
           "legacy.eff:3:59: error type-mismatch/004: the function takes 1 argument, but 2 are given\n" +
           "legacy.eff:4:34: error unknown-name/003: service `Input` has no method named `missing`\n" +
-          "legacy.eff:5:22: error type-mismatch/008: the service method `Input.read` can only be called\n",
+          "legacy.eff:5:22: error type-mismatch/008: the service method `Input.read` can only be called\n" +
+          "legacy.eff:6:23: error unknown-name/004: the builtin `schemaDecode` can only be called\n" +
+          "legacy.eff:7:32: error syntax/008: write a direct call in place of this pipeline\n",
       );
 
       await project.edit(

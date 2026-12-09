@@ -20,7 +20,6 @@ import { isTypeKind, kidsOf, nameTextOf } from "./syntax_queries.ts";
 import {
   BUILTIN_TYPE_NAMES,
   EFFECT_ERROR_IDS,
-  isRetiredPreludeStage,
   PRELUDE_NAMES,
 } from "./resolve.ts";
 import type { Span } from "./source.ts";
@@ -228,12 +227,14 @@ function memberCompletions(
   const baseEnd = baseToken >= 0
     ? lexed.ends[baseToken]
     : lexed.starts[previousToken];
+  const beforeBase = baseToken >= 0
+    ? previousTokenOf(tree, lexed.starts[baseToken])
+    : -1;
+  if (beforeBase >= 0 && lexed.kinds[beforeBase] === TokenKind.PipeGt) {
+    return [];
+  }
   const baseOccurrence = occurrenceAt(revision, path, baseEnd);
   if (baseOccurrence?.target.kind === "service") {
-    const beforeBase = previousTokenOf(tree, lexed.starts[baseToken]);
-    if (beforeBase >= 0 && lexed.kinds[beforeBase] === TokenKind.PipeGt) {
-      return [];
-    }
     // The resolver's namespace contains imported service declarations too.
     const binding = revision.resolution(site.module)?.namespace.get(
       text.slice(baseOccurrence.span.start, baseOccurrence.span.end),
@@ -420,6 +421,7 @@ export function completionsAt(
   const previousKind = previousToken >= 0
     ? tree.lexed.kinds[previousToken]
     : undefined;
+  if (previousKind === TokenKind.PipeGt) return [];
   let bindingNode = containingNode(tree, offset);
   for (const _step of indices(tree.count)) {
     if (
@@ -445,12 +447,5 @@ export function completionsAt(
     context,
     declarationStart,
   );
-  const candidates = [...values.values()];
-  return site.filter(
-    previousKind === TokenKind.PipeGt
-      ? candidates.filter((completion) =>
-        completion.kind !== "type" && !isRetiredPreludeStage(completion.label)
-      )
-      : candidates,
-  );
+  return site.filter([...values.values()]);
 }
