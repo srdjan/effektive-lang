@@ -11,7 +11,15 @@ const files = Object.fromEntries(
   ) => [name, Deno.readTextFileSync(new URL(name, base))]),
 );
 const failures = ["InputFailure", "TransformFailure", "OutputFailure"];
-const services = ["Input", "Transform", "Output"];
+const methods = [
+  "Input.open",
+  "Input.next",
+  "Input.close",
+  "Output.open",
+  "Output.write",
+  "Output.close",
+  "Transform.apply",
+];
 function checked(source = files["processor.eff"]) {
   const result = checkProject(
     memoryHost({ ...files, "processor.eff": source }),
@@ -29,17 +37,12 @@ Deno.test("stream processor rejects erased exported failure, service and result 
   const source = files["processor.eff"];
   const start = source.indexOf("export const runProcessor");
   const prefix = source.slice(0, start);
-  // The service headers bound the requirements, so a written `with` clause is
-  // an optional checked bound. Each case below changes that written bound.
-  const exported = source.slice(start).replace(
-    "(): void ~>",
-    "(): void\n  with " + services.join(" | ") + " ~>",
-  );
+  const exported = source.slice(start);
   for (const failure of failures) {
     const erased = exported.replace(
-      "with " + services.join(" | "),
+      "with " + methods.join(" | "),
       "fails " + failures.filter((name) => name !== failure).join(" | ") +
-        "\n  with " + services.join(" | "),
+        "\n  with " + methods.join(" | "),
     );
     assert(
       checked(prefix + erased).diagnostics.some((d) =>
@@ -48,16 +51,16 @@ Deno.test("stream processor rejects erased exported failure, service and result 
       failure,
     );
   }
-  for (const service of services) {
+  for (const method of methods) {
     const erased = exported.replace(
-      "with " + services.join(" | "),
-      "with " + services.filter((name) => name !== service).join(" | "),
+      "with " + methods.join(" | "),
+      "with " + methods.filter((name) => name !== method).join(" | "),
     );
     assert(
       checked(prefix + erased).diagnostics.some((d) =>
         d.code === "requirement-contract/001"
       ),
-      service,
+      method,
     );
   }
   assert(
@@ -67,17 +70,15 @@ Deno.test("stream processor rejects erased exported failure, service and result 
   );
 });
 
-Deno.test("stream processor rejects a service that no imports header bounds", () => {
+Deno.test("stream processor rejects an export without a with clause", () => {
   const source = files["processor.eff"].replace(
-    'imports Output from "./contracts.eff"\n',
-    'import { Output } from "./contracts.eff"\n',
+    "\n  with " + methods.join(" | ") + " ~>",
+    " ~>",
   );
   assertEquals(
     checked(source).diagnostics.map((d) => `${d.code} ${d.message}`),
     [
-      "requirement-contract/002 `process` requires undeclared service methods Output.write",
-      "requirement-contract/002 `withOutput` requires undeclared service methods Output.close, Output.open, Output.write",
-      "requirement-contract/002 `runProcessor` requires undeclared service methods Output.close, Output.open, Output.write",
+      "requirement-contract/001 the body requires Input.close, Input.next, Input.open, Output.close, Output.open, Output.write, Transform.apply, which the `with` clause does not list",
     ],
   );
 });

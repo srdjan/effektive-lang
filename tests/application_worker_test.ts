@@ -28,18 +28,15 @@ Deno.test("scheduled worker composes retry, repetition and resource lifetimes in
 });
 
 Deno.test("scheduled worker contracts reject lost channels", () => {
-  // The service headers bound the requirements, so a written `with` clause is
-  // an optional checked bound. Each case below changes that written bound.
-  const bounded = files["worker.eff"].replace(
-    "(input: unknown): Report ~> {",
-    "(input: unknown): Report\n  with Jobs | Clock ~> {",
-  );
+  const bounded = files["worker.eff"];
+  const clause = "with Jobs.open | Jobs.execute | Jobs.close | Clock.wait";
   const cases: readonly (readonly [string, string, readonly Expected[]])[] = [
     [
       "lost JobFailure",
       bounded.replace(
-        "(input: unknown): Report\n  with Jobs | Clock ~> {",
-        "(input: unknown): Report\n  fails SchemaError | InvalidPolicy\n  with Jobs | Clock ~> {",
+        "(input: unknown): Report " + clause,
+        "(input: unknown): Report\n  fails SchemaError | InvalidPolicy\n  " +
+          clause,
       ),
       [[
         "failure-contract/001",
@@ -49,8 +46,8 @@ Deno.test("scheduled worker contracts reject lost channels", () => {
     [
       "lost Clock.wait",
       bounded.replace(
-        "with Jobs | Clock ~> {",
-        "with Jobs ~> {",
+        clause,
+        "with Jobs.open | Jobs.execute | Jobs.close",
       ),
       [[
         "requirement-contract/001",
@@ -80,16 +77,15 @@ Deno.test("scheduled worker contracts reject lost channels", () => {
   }
 });
 
-Deno.test("scheduled worker rejects a service that no imports header bounds", () => {
+Deno.test("scheduled worker rejects an export without a with clause", () => {
   const source = files["worker.eff"].replace(
-    'imports Clock from "./contracts.eff"\n',
-    'import { Clock } from "./contracts.eff"\n',
+    " with Jobs.open | Jobs.execute | Jobs.close | Clock.wait ~> {",
+    " ~> {",
   );
   assertEquals(
     checked(source).diagnostics.map((d) => `${d.code} ${d.message}`),
     [
-      "requirement-contract/002 `cycle` requires undeclared service methods Clock.wait",
-      "requirement-contract/002 `runWorker` requires undeclared service methods Clock.wait",
+      "requirement-contract/001 the body requires Clock.wait, Jobs.close, Jobs.execute, Jobs.open, which the `with` clause does not list",
     ],
   );
 });

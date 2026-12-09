@@ -1,13 +1,12 @@
-imports InventoryPort from "./ports.eff"
-imports QuoteRepoPort from "./ports.eff"
-imports AuditPort from "./ports.eff"
 import { calcSubtotal, LineItem, PersistenceError, Quote } from "./domain.eff"
+import { AuditPort, InventoryPort, QuoteRepoPort } from "./ports.eff"
 
 const persistenceRetry: RetrySchedule<PersistenceError> =
   retrySchedule((_err, attempt) =>
     if (attempt <= 2) { Some(attempt * 5ms) } else { None })
 
-export const createQuote = (items: LineItem[]): Quote ~> {
+export const createQuote = (items: LineItem[]): Quote
+  with InventoryPort.reserve | QuoteRepoPort.save | AuditPort.logQuote | Scope ~> {
   map(
     items,
     (item) ~> InventoryPort.reserve(item.sku, item.qty),
@@ -22,5 +21,6 @@ export const createQuote = (items: LineItem[]): Quote ~> {
   { quoteId: quoteId, total: total }
 }
 
-export const submitQuote = (input: unknown): Quote ~>
+export const submitQuote = (input: unknown): Quote
+  with InventoryPort.reserve | QuoteRepoPort.save | AuditPort.logQuote | Scope ~>
   createQuote(schemaDecode(input))

@@ -6,7 +6,7 @@ import { assertValidProject } from "./helpers.ts";
 const fixtures = [
   {
     directory: "service-workflow",
-    sources: ["effektive.json", "contracts.eff", "host.effi", "workflow.eff"],
+    sources: ["effektive.json", "contracts.eff", "workflow.eff"],
     entry: "workflow.eff",
     methods: {
       "Catalog.price": "readonly",

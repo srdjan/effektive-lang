@@ -93,7 +93,7 @@ const APPLICATIONS: readonly Application[] = [
     name:
       "service workflow application passes strict registered host and transaction gates",
     directory: "service-workflow",
-    sources: ["effektive.json", "contracts.eff", "host.effi", "workflow.eff"],
+    sources: ["effektive.json", "contracts.eff", "workflow.eff"],
     entry: "workflow.eff",
     prefix: "effektive-application-service-",
     hostFiles: ["adapter.ts", "driver.ts", "runtime_test.ts", "main.ts"],

@@ -11,8 +11,17 @@ import {
 } from "./platform.ts";
 import type { ArticleJson } from "./storage.ts";
 import type { Platform } from "./platform.ts";
+import type { ArticleStore, Clock, Lexical } from "./ports.ts";
+import { applicationLive } from "./publisher.ts";
 
-export type PublisherRequirements = Platform | TextRules | Time | ArticleJson;
+export type PublisherRequirements =
+  | Platform
+  | TextRules
+  | Time
+  | ArticleJson
+  | ArticleStore
+  | Clock
+  | Lexical;
 
 export interface RunnerOptions {
   readonly memory?: MemoryPlatform;
@@ -26,7 +35,7 @@ export function makeRunner(options: RunnerOptions = {}) {
     isBlank: (value) => Effect.succeed(value.trim() === ""),
     isWellFormed: (value) => Effect.succeed(value.isWellFormed()),
   };
-  const dependencies = Layer.mergeAll(
+  const platform = Layer.mergeAll(
     options.platformLayer ?? memory.layer,
     ArticleJsonLive,
     Layer.succeed(TextRules)({
@@ -48,6 +57,8 @@ export function makeRunner(options: RunnerOptions = {}) {
         }),
     }),
   );
+  // The composition root: source adapters over host drivers.
+  const dependencies = Layer.provideMerge(applicationLive, platform);
   return {
     memory,
     layer: dependencies,

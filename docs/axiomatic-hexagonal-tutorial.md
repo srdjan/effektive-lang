@@ -171,11 +171,10 @@ Look closely at the port declarations:
 In Effektive, `using` expresses deterministic acquisition, use, and cleanup directly in source, and `layer(...)` builds an Effect `Layer` adapter whose method implementations can capture upstream services and have their `readonly`/`idempotent` contracts verified against the ports they call. Create `$quote_dir/storage.eff`:
 
 ```eff
-imports DbPool from "./ports.eff"
 import { Cents, QuoteId } from "./domain.eff"
-import { QuoteRepoPort } from "./ports.eff"
+import { DbPool, QuoteRepoPort } from "./ports.eff"
 
-export const saveWithPool = (total: Cents): QuoteId ~>
+export const saveWithPool = (total: Cents): QuoteId with DbPool.acquire ~>
   using (conn = DbPool.acquire()) {
     conn.insertQuote(total)
   } finally {
@@ -186,11 +185,6 @@ export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
   layer(QuoteRepoPort, {
     save: (total) ~> saveWithPool(total),
   })
-
-export const wireQuoteRepo = (
-  pool: Layer<DbPool>,
-): Layer<QuoteRepoPort> =>
-  pool |> provide(QuoteRepoFromPool)
 ```
 
 Here:
@@ -205,16 +199,15 @@ Here:
 Now write the functional core / orchestration module in `$quote_dir/quote.eff`:
 
 ```eff
-imports InventoryPort from "./ports.eff"
-imports QuoteRepoPort from "./ports.eff"
-imports AuditPort from "./ports.eff"
 import { calcSubtotal, LineItem, PersistenceError, Quote } from "./domain.eff"
+import { AuditPort, InventoryPort, QuoteRepoPort } from "./ports.eff"
 
 const persistenceRetry: RetrySchedule<PersistenceError> =
   retrySchedule((_err, attempt) =>
     if (attempt <= 2) { Some(attempt * 5ms) } else { None })
 
-export const createQuote = (items: LineItem[]): Quote ~> {
+export const createQuote = (items: LineItem[]): Quote
+  with InventoryPort.reserve | QuoteRepoPort.save | AuditPort.logQuote | Scope ~> {
   map(
     items,
     (item) ~> InventoryPort.reserve(item.sku, item.qty),
@@ -229,7 +222,8 @@ export const createQuote = (items: LineItem[]): Quote ~> {
   { quoteId: quoteId, total: total }
 }
 
-export const submitQuote = (input: unknown): Quote ~>
+export const submitQuote = (input: unknown): Quote
+  with InventoryPort.reserve | QuoteRepoPort.save | AuditPort.logQuote | Scope ~>
   createQuote(schemaDecode(input))
 ```
 
@@ -251,13 +245,12 @@ deno task effektive check "$quote_dir" --matrix
 The compiler verifies all contracts and architecture rules, then outputs the checked-contract FR x DP matrix for exported functions:
 
 ```text
-Axiomatic Design Matrix (decoupled): 5 exports, 5 dependencies
-FR                     Mode    ports#DbPool  Scope  ports#AuditPort  ports#InventoryPort  ports#QuoteRepoPort
-domain#calcSubtotal    pure    .             .      .                .                    .
-storage#wireQuoteRepo  pure    .             .      .                .                    .
-storage#saveWithPool   effect  I             .      .                .                    .
-quote#createQuote      effect  .             S      W                W                    I
-quote#submitQuote      effect  .             S      W                W                    I
+Axiomatic Design Matrix (decoupled): 4 exports, 5 dependencies
+FR                    Mode    ports#DbPool  Scope  ports#AuditPort  ports#InventoryPort  ports#QuoteRepoPort
+domain#calcSubtotal   pure    .             .      .                .                    .
+storage#saveWithPool  effect  I             .      .                .                    .
+quote#createQuote     effect  .             S      W                W                    I
+quote#submitQuote     effect  .             S      W                W                    I
 legend: R=readonly  I=idempotent  W=write  S=Scope  .=none
 4 modules, 0 diagnostics
 ```
@@ -268,19 +261,13 @@ Now verify that the compiler rejects architectural, replay, and purity violation
 
 ### Experiment A: Break the Independence Axiom
 
-Suppose someone tries to bypass the `QuoteRepoPort` abstraction inside `quote.eff` by importing `saveWithPool` from `./storage.eff` and calling `saveWithPool(total)` instead of `retry(QuoteRepoPort.save(total), ...)`. Running `deno task effektive check "$quote_dir"` fails at compile time across all three defense lines—the `imports` boundary (`module/005`), the `imports` service header (`requirement-contract/002`), and the `forbidServices` rule in `effektive.json` (`requirement-contract/004`):
+Suppose someone tries to bypass the `QuoteRepoPort` abstraction inside `quote.eff` by importing `saveWithPool` from `./storage.eff` and calling `saveWithPool(total)` instead of `retry(QuoteRepoPort.save(total), ...)`. Running `deno task effektive check "$quote_dir"` fails at compile time on the `imports` boundary (`module/005`) and on the `with` clause (`requirement-contract/001`). After a `with` clause lists `DbPool.acquire`, the `forbidServices` rule in `effektive.json` also reports `requirement-contract/004`:
 
 ```text
-quote.eff:5:30: error module/005: module `quote` cannot import `storage` under the project import rules
-quote.eff:11:14: error requirement-contract/002: `createQuote` requires undeclared service methods DbPool.acquire
-quote.eff:18:19: note: requires `DbPool.acquire` here
-quote.eff:11:14: error requirement-contract/004: `createQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
-quote.eff:18:19: note: requires `DbPool.acquire` here
-quote.eff:23:14: error requirement-contract/002: `submitQuote` requires undeclared service methods DbPool.acquire
-quote.eff:24:3: note: requires `DbPool.acquire` here
-quote.eff:23:14: error requirement-contract/004: `submitQuote` requires `DbPool.acquire`, which the `architecture` rule for `quote` forbids
-quote.eff:24:3: note: requires `DbPool.acquire` here
-4 modules, 5 diagnostics
+quote.eff:2:30: error module/005: module `quote` cannot import `storage` under the project import rules
+quote.eff:10:83: error requirement-contract/001: the body requires DbPool.acquire, which the `with` clause does not list
+quote.eff:17:19: note: requires `DbPool.acquire` here
+4 modules, 2 diagnostics
 ```
 
 Restore `quote.eff` before the next check.
@@ -290,8 +277,8 @@ Restore `quote.eff` before the next check.
 Suppose someone wraps the unannotated `InventoryPort.reserve(item.sku, item.qty)` call inside `retry(InventoryPort.reserve(item.sku, item.qty), { times: 2 })`. Running `deno task effektive check "$quote_dir"` rejects the replay:
 
 ```text
-quote.eff:13:15: error requirement-contract/003: `retry` cannot replay InventoryPort.reserve, which is not declared `readonly` or `idempotent`
-quote.eff:13:21: note: requires `InventoryPort.reserve` here
+quote.eff:12:15: error requirement-contract/003: `retry` cannot replay InventoryPort.reserve, which is not declared `readonly` or `idempotent`
+quote.eff:12:21: note: requires `InventoryPort.reserve` here
 4 modules, 1 diagnostic
 ```
 
@@ -314,8 +301,8 @@ Remove both declarations from `domain.eff` before continuing.
 Suppose someone removes `idempotent` from `DbPool.acquire()` in `ports.eff`. Even though `storage.eff` was untouched, running `deno task effektive check "$quote_dir"` rejects `QuoteRepoFromPool` because `QuoteRepoPort.save` promises `idempotent` replayability while calling non-idempotent `DbPool.acquire`:
 
 ```text
-storage.eff:14:11: error requirement-contract/003: `layer` method QuoteRepoPort.save is declared `idempotent` and cannot call DbPool.acquire, which is not declared `readonly` or `idempotent`
-storage.eff:14:22: note: requires `DbPool.acquire` here
+storage.eff:13:11: error requirement-contract/003: `layer` method QuoteRepoPort.save is declared `idempotent` and cannot call DbPool.acquire, which is not declared `readonly` or `idempotent`
+storage.eff:13:22: note: requires `DbPool.acquire` here
 4 modules, 1 diagnostic
 ```
 
@@ -374,7 +361,7 @@ import {
 } from "./domain.ts";
 import { AuditPort, DbPool, InventoryPort, QuoteRepoPort } from "./ports.ts";
 import { createQuote, submitQuote } from "./quote.ts";
-import { wireQuoteRepo } from "./storage.ts";
+import { QuoteRepoFromPool } from "./storage.ts";
 
 const poolEvents: string[] = [];
 const auditLog: string[] = [];
@@ -409,7 +396,7 @@ const DbPoolLive = Layer.succeed(DbPool)({
     }),
 });
 
-const QuoteRepoLive = wireQuoteRepo(DbPoolLive);
+const QuoteRepoLive = Layer.provide(QuoteRepoFromPool, DbPoolLive);
 ```
 
 Next, define `InventoryLive` (making `"sku-slow"` suspend until interrupted and `"sku-missing"` fail deterministically once `"sku-slow"` has started), `AuditLive`, and run the four runtime scenarios inside `Effect.scoped`:

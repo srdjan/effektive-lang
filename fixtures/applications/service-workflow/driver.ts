@@ -7,7 +7,7 @@ import {
   SqlError,
 } from "effect/sql/SqlError";
 import type { Backend } from "./adapter.ts";
-import { Runtime } from "./host.effi.ts";
+import { Runtime } from "./adapter.ts";
 import {
   Catalog,
   CatalogFailure,

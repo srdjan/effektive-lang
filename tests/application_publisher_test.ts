@@ -7,6 +7,15 @@ const base = new URL(
   import.meta.url,
 );
 
+const methods = [
+  "ArticleStore.load",
+  "ArticleStore.publish",
+  "Clock.now",
+  "Lexical.isBlank",
+  "Lexical.isWellFormed",
+];
+const clause = `  with ${methods.join(" | ")} ~>`;
+
 function sources(): Record<string, string> {
   return Object.fromEntries(
     [...Deno.readDirSync(base)]
@@ -67,9 +76,9 @@ Deno.test("portable publisher rejects erased failures, services, and result cont
     'import { MissingArticle, PublishConflict } from "./feature.eff"',
   ].join("\n") + "\n" +
     original.replaceAll(
-      "  with Platform | ArticleJson | TextRules | Time ~>",
+      clause,
       `  fails ${members.join(" | ")} | PlatformUnavailable\n` +
-        "  with Platform | ArticleJson | TextRules | Time ~>",
+        clause,
     );
   const without = (kind: "fails" | "with", name: string) =>
     expanded.replaceAll(
@@ -102,25 +111,19 @@ Deno.test("portable publisher rejects erased failures, services, and result cont
       "StorageUnavailable",
       "StorageUncertain",
       "PublishConflict",
-      "PlatformUnavailable",
     ]
   ) rejected(without("fails", failure), "failure-contract");
   rejected(
     original.replaceAll(
-      "  with Platform | ArticleJson | TextRules | Time ~>",
+      clause,
       "  fails PlatformUnavailable\n" +
-        "  with Platform | ArticleJson | TextRules | Time ~>",
+        clause,
     ),
     "failure-contract",
   );
   for (
-    const capability of [
-      "Platform",
-      "ArticleJson",
-      "TextRules",
-      "Time",
-    ]
-  ) rejected(without("with", capability), "requirement-contract");
+    const method of methods
+  ) rejected(without("with", method), "requirement-contract");
   rejected(
     original.replace("(rawId: Text): PublishReceipt", "(rawId: Text): Text"),
     "type-mismatch",

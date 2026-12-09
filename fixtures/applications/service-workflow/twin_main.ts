@@ -11,7 +11,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { Cause, Effect, Exit, Layer, Option, Schema } from "effect";
 import { Catalog } from "./contracts.ts";
-import { Runtime } from "./host.effi.ts";
+import { Runtime, StoreLive } from "./adapter.ts";
 import { makeDriver } from "./driver.ts";
 import { makeIntegrationDriver } from "./integration_driver.ts";
 import {
@@ -87,7 +87,11 @@ async function runOnSqlite(): Promise<Outcome> {
         ).pipe(Effect.provide(price)),
       )
       : await Effect.runPromiseExit(
-        submit(request).pipe(Effect.provide(Layer.merge(runtime, price))),
+        submit(request).pipe(
+          Effect.provide(
+            Layer.provideMerge(StoreLive, Layer.merge(runtime, price)),
+          ),
+        ),
       );
     // Reopen the file independently of the driver.
     const reopened = new DatabaseSync(databasePath);
@@ -119,7 +123,9 @@ async function runInMemory(): Promise<Outcome> {
         ),
     });
     const exit = await Effect.runPromiseExit(
-      submit(request).pipe(Effect.provide(driver.layer)),
+      submit(request).pipe(
+        Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+      ),
     );
     print({ twin: "catalog", events: catalog.events });
     print({ twin: "store", events: driver.events });

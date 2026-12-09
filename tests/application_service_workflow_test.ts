@@ -6,7 +6,7 @@ const base = new URL(
   import.meta.url,
 );
 const files = Object.fromEntries(
-  ["effektive.json", "contracts.eff", "host.effi", "workflow.eff"].map((
+  ["effektive.json", "contracts.eff", "workflow.eff"].map((
     name,
   ) => [name, Deno.readTextFileSync(new URL(name, base))]),
 );
@@ -19,17 +19,12 @@ function checked(source = files["workflow.eff"]) {
   assert(result.ok, JSON.stringify(result));
   return result.value;
 }
-Deno.test("service workflow validates and retains provider requirements while discharging Store", () => {
+Deno.test("service workflow validates and requires Catalog.price and Store.save", () => {
   const project = checked();
   assertValidProject(project);
 });
 Deno.test("service workflow rejects erased result, failure and retained service contracts", () => {
-  // The service headers bound the requirements, so a written `with` clause is
-  // an optional checked bound. Each case below changes that written bound.
-  const bounded = files["workflow.eff"].replace(
-    "(input: unknown): Receipt ~>",
-    "(input: unknown): Receipt\n  with Catalog | Runtime ~>",
-  );
+  const bounded = files["workflow.eff"];
   for (
     const [error, remaining] of [
       ["SchemaError", "InvalidOrder | CatalogFailure | StoreFailure"],
@@ -39,8 +34,8 @@ Deno.test("service workflow rejects erased result, failure and retained service 
     ]
   ) {
     const source = bounded.replace(
-      "with Catalog | Runtime",
-      "fails " + remaining + "\n  with Catalog | Runtime",
+      "Receipt with Catalog.price | Store.save",
+      "Receipt\n  fails " + remaining + "\n  with Catalog.price | Store.save",
     );
     assert(
       checked(source).diagnostics.some((d) =>
@@ -49,17 +44,16 @@ Deno.test("service workflow rejects erased result, failure and retained service 
       error,
     );
   }
-  for (const service of ["Catalog", "Runtime"]) {
+  for (const method of ["Catalog.price", "Store.save"]) {
     const source = bounded.replace(
-      "with Catalog | Runtime",
-      "with " +
-        (service === "Catalog" ? "Runtime" : "Catalog"),
+      "with Catalog.price | Store.save",
+      "with " + (method === "Catalog.price" ? "Store.save" : "Catalog.price"),
     );
     assert(
       checked(source).diagnostics.some((d) =>
         d.code === "requirement-contract/001"
       ),
-      service,
+      method,
     );
   }
   assert(
@@ -72,15 +66,15 @@ Deno.test("service workflow rejects erased result, failure and retained service 
   );
 });
 
-Deno.test("service workflow rejects a service that no imports header bounds", () => {
+Deno.test("service workflow rejects an export without a with clause", () => {
   const source = files["workflow.eff"].replace(
-    'imports Runtime from "host:store"\n',
-    'import { Runtime } from "host:store"\n',
+    "Receipt with Catalog.price | Store.save ~>",
+    "Receipt ~>",
   );
   assertEquals(
     checked(source).diagnostics.map((d) => `${d.code} ${d.message}`),
     [
-      "requirement-contract/002 `submit` requires undeclared service methods Runtime.database",
+      "requirement-contract/001 the body requires Catalog.price, Store.save, which the `with` clause does not list",
     ],
   );
 });

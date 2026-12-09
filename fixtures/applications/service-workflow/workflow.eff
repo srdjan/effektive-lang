@@ -1,13 +1,10 @@
-imports Catalog from "./contracts.eff"
-imports Runtime from "host:store"
-import { Request, Receipt, InvalidOrder, CatalogFailure, StoreFailure, Store } from "./contracts.eff"
-import { StoreLive } from "host:store"
+import { Request, Receipt, InvalidOrder, CatalogFailure, StoreFailure, Catalog, Store } from "./contracts.eff"
 
 const storageRetry: RetrySchedule<StoreFailure> =
   retrySchedule((error, attempt) =>
     if (error.kind === "Transient" && attempt <= 2) { Some(attempt * 5ms) } else { None })
 
-export const submit = (input: unknown): Receipt ~> {
+export const submit = (input: unknown): Receipt with Catalog.price | Store.save ~> {
     const request: Request = schemaDecode(input)
     if (request.sku === "" || request.quantity < 1 || request.quantity > 100) {
       fail(InvalidOrder({ reason: "request" }))
@@ -17,7 +14,7 @@ export const submit = (input: unknown): Receipt ~> {
         fail(InvalidOrder({ reason: "price" }))
       } else {
         const order = { sku: request.sku, quantity: request.quantity, total: unitPrice * request.quantity }
-        provide(StoreLive, retry(Store.save(order), { schedule: storageRetry }))
+        retry(Store.save(order), { schedule: storageRetry })
       }
     }
   }

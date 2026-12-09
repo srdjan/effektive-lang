@@ -1,6 +1,16 @@
 import { DatabaseSync } from "node:sqlite";
 import { assert, assertEquals } from "@std/assert";
-import { Cause, Deferred, Effect, Exit, Fiber, Option, Schema } from "effect";
+import {
+  Cause,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Schema,
+} from "effect";
+import { StoreLive } from "./adapter.ts";
 import { CatalogFailure, InvalidOrder, StoreFailure } from "./contracts.ts";
 import { makeIntegrationDriver } from "./integration_driver.ts";
 import { submit } from "./workflow.ts";
@@ -77,7 +87,11 @@ Deno.test("HTTP/SQLite workflow persists bound values and closes the leased conn
     const input = { sku: "book' ; -- / ?", quantity: 2 };
     const expected = { ...input, total: 24 };
     assertEquals(
-      await run(submit(input).pipe(Effect.provide(driver.layer))),
+      await run(
+        submit(input).pipe(
+          Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+        ),
+      ),
       expected,
     );
     assertEquals(fixture.rows(), [expected]);
@@ -101,7 +115,9 @@ Deno.test("HTTP/SQLite invalid schema and domain input performs no external call
     for (const input of [{}, { sku: "book", quantity: 1.5 }]) {
       const error = failure(
         await run(Effect.exit(
-          submit(input).pipe(Effect.provide(driver.layer)),
+          submit(input).pipe(
+            Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+          ),
         )),
       );
       assert(error instanceof Schema.SchemaError);
@@ -111,7 +127,9 @@ Deno.test("HTTP/SQLite invalid schema and domain input performs no external call
     ) {
       const error = failure(
         await run(Effect.exit(
-          submit(input).pipe(Effect.provide(driver.layer)),
+          submit(input).pipe(
+            Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+          ),
         )),
       );
       assert(error instanceof InvalidOrder);
@@ -142,7 +160,9 @@ Deno.test("HTTP/SQLite rejects malformed, non-success and invalid catalog respon
       const driver = makeIntegrationDriver(fixture);
       const error = failure(
         await run(Effect.exit(
-          submit(request).pipe(Effect.provide(driver.layer)),
+          submit(request).pipe(
+            Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+          ),
         )),
       );
       assert(
@@ -164,7 +184,9 @@ Deno.test("HTTP/SQLite permanent CHECK failure rolls back without retry and clos
     const driver = makeIntegrationDriver(fixture);
     const error = failure(
       await run(Effect.exit(
-        submit(request).pipe(Effect.provide(driver.layer)),
+        submit(request).pipe(
+          Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+        ),
       )),
     );
     assert(error instanceof StoreFailure);
@@ -190,7 +212,9 @@ Deno.test("HTTP/SQLite invalid returned row rolls back an actual inserted row", 
     });
     const error = failure(
       await run(Effect.exit(
-        submit(request).pipe(Effect.provide(driver.layer)),
+        submit(request).pipe(
+          Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+        ),
       )),
     );
     assert(error instanceof StoreFailure);
@@ -211,7 +235,9 @@ Deno.test("HTTP/SQLite cancellation aborts a known pending catalog request witho
     try {
       await run(Effect.gen(function* () {
         const fiber = yield* Effect.forkChild(
-          submit(request).pipe(Effect.provide(driver.layer)),
+          submit(request).pipe(
+            Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+          ),
         );
         yield* Effect.promise(() => entered.promise);
         yield* Fiber.interrupt(fiber);
@@ -249,7 +275,9 @@ Deno.test("HTTP/SQLite cancellation after a real INSERT awaits rollback and conn
     });
     await run(Effect.gen(function* () {
       const fiber = yield* Effect.forkChild(
-        submit(request).pipe(Effect.provide(driver.layer)),
+        submit(request).pipe(
+          Effect.provide(Layer.provideMerge(StoreLive, driver.layer)),
+        ),
       );
       yield* Deferred.await(inserted);
       assertEquals(driver.active.size, 1);

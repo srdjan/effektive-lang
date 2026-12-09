@@ -1,6 +1,6 @@
 import { PlatformUnavailable, Platform, TextRules, Time } from "./platform.eff"
 import { Text } from "./domain.eff"
-import { Clock, Lexical } from "./ports.eff"
+import { ArticleStore, Clock, Lexical } from "./ports.eff"
 import { ArticleJson, articleStoreLive } from "./storage.eff"
 import { PublishReceipt, PublishFailure, publishArticleFeature, publishAllFeature } from "./feature.eff"
 
@@ -17,12 +17,13 @@ const lexicalLive = layer(Lexical, {
   }
 })
 
-const applicationLive = mergeLayers(articleStoreLive, clockLive, lexicalLive)
+export const applicationLive: Layer<ArticleStore | Clock | Lexical, PlatformUnavailable, Platform | ArticleJson | TextRules | Time> =
+  mergeLayers(articleStoreLive, clockLive, lexicalLive)
 
 export const publishArticle = (rawId: Text): PublishReceipt
-  with Platform | ArticleJson | TextRules | Time ~>
-  provide(applicationLive, publishArticleFeature(rawId))
+  with ArticleStore.load | ArticleStore.publish | Clock.now | Lexical.isBlank | Lexical.isWellFormed ~>
+  publishArticleFeature(rawId)
 
 export const publishAll = (rawIds: Text[]): PublishReceipt[]
-  with Platform | ArticleJson | TextRules | Time ~>
-  provide(applicationLive, publishAllFeature(rawIds))
+  with ArticleStore.load | ArticleStore.publish | Clock.now | Lexical.isBlank | Lexical.isWellFormed ~>
+  publishAllFeature(rawIds)

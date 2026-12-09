@@ -2,19 +2,18 @@
   "inputs": {
     ".gitignore": "sha256:cdd2d88cbecf6269ed713debf8d49da4d536b1af49cf69f906ea5b9c72ae87ef",
     "README.md": "sha256:93f4cde5d7dbf75e46a8b53592e73909804ca5e67f7d4d783e895f4e0bbd463f",
-    "adapter.ts": "sha256:a6859a0c67e64abc44f193bd61ec4ed469a79eff10b73d3477d37e6ff69ceb5a",
+    "adapter.ts": "sha256:256f5350958c032b6926567911017367022fa881a442e886b7524a2e4a514f19",
     "contracts.eff": "sha256:906999b2bb76fc713ba07a24fd443f1b9e63d87e35c258267ea7b4631c1acb83",
     "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
-    "driver.ts": "sha256:00b37f825379f7b9d0980c49620e449d222754b944f6da5b4e398b349dbfdb24",
-    "effektive.json": "sha256:4618307b93cf15736acead85e0cd9f6c0db2670d9bee6b1bc43a5de6723e6750",
-    "host.effi": "sha256:8add72134fc1cd2dc4c71df6d031831ac881e514a9840af574e161dc85c37510",
-    "integration_driver.ts": "sha256:cc18bc35549a391320ac6651d0775750eb499ce38e4ead4e8f642bcfc68d970f",
-    "integration_runtime_test.ts": "sha256:5b0ae0ce373032de236fb2c99de406a3b2b6cc6761af4581ff38d43765e51497",
-    "main.ts": "sha256:bc576e95b10ffc886d5e0c07fcd050f75011c976c0c2d72b018f463e21f001dc",
-    "runtime_test.ts": "sha256:28f92066547ae86b121192092814ed870d2af430e9ae9c962d7c3a6466b1b08e",
-    "twin_main.ts": "sha256:87d2d1f1767350f4ee6b4f4aad25ed3d4dec865af8bfc12a28deaac8dff938de",
+    "driver.ts": "sha256:9801e3baf4db5b2e7ee320e88686e8fbe72077f7a3bcfc3325225cfdeef818f3",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "integration_driver.ts": "sha256:d29504d90eb0b37b7a0d48a2d3d27ce48104e5af918088e23114d56d95cec00c",
+    "integration_runtime_test.ts": "sha256:f3979ff2087a230c2d33457e62b540129a4fe4c33111a0b86ae544661882aeba",
+    "main.ts": "sha256:0caf9491b540512056891ecfc7c1c54f98ef35237426a06ab720e937433f744b",
+    "runtime_test.ts": "sha256:58c2954ed77de412a1685f41503f74091dba1cdf2d6075714b23de0a2b13b2de",
+    "twin_main.ts": "sha256:2fd2d92e024d3c6852144cf4eba404183f3534af0cd25921f730dbf68ce42c8a",
     "twins.ts": "sha256:ccbe4dabc073f7a4f7670c158702668b0ad3e8ab01b43fcf9a7a6f74bbfd1dde",
-    "workflow.eff": "sha256:fb633d174fcdba15b97ffeb7aeec638b369ff7d18b3148113560c9892a30475d"
+    "workflow.eff": "sha256:417c51db173c1f29f0625015d1d9b8ead1886384ac2a706e32c5ef11187f006f"
   },
   "scenario": "applications/service-workflow-commit-fails-after-effect",
   "steps": [
@@ -28,13 +27,11 @@
       "files": {
         "contracts.ts": "sha256:1c1a2d8b73d8575b0aaac7b40b09ebbd00090c3ece09a00b7aa6ec986df37150",
         "contracts.ts.map": "sha256:7bc0237c1ce9d49fdf090c2847df4b787da0e872f59a2ea44e9b576824bbd1a9",
-        "host.effi.ts": "sha256:84cbc949f6ad25f260a957618352522dd243e7588b4c1b9d2101c13021715152",
-        "host.effi.ts.map": "sha256:5c8a1dc4a17d3056b3956ec590df33148230f4dac4298b0d2561a8a02f397734",
-        "workflow.ts": "sha256:6cc43b38b42dcf8669471a1dfc463c8d6c4b616dd6ad34d7905b14768b585ab0",
-        "workflow.ts.map": "sha256:202b34e49cc770efec57e4b6156596f4de1dec0ecb442bbbc125302da503395e"
+        "workflow.ts": "sha256:3f1d383ff3a5a0845bbe0e797c120200dfc30e1a01675ebe36febf998d12fdf7",
+        "workflow.ts.map": "sha256:380e3d35eab11698589bf8c352ca609752a1b8459bc92605628af4f5e66c11ae"
       },
       "kind": "cli",
-      "stderr": "3 modules, 0 diagnostics, wrote 6 files\n",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
       "stdout": ""
     },
     {
