@@ -286,7 +286,7 @@ The owner chose (a) for each decision. Unit SH3 below replaces the service heade
 
 Sources migrate first, while the old forms still exist, so each step keeps the gate green. The turn budget is a limit on delegation, not an estimate.
 
-Progress on 2026-12-08: SH1 is complete (`0c0982c9`). SH2 is complete for the five programs other than `fixtures/examples/` (`3be1ea7b`). Fifteen test files and three golden files use `fixtures/examples/` as the reference `.effi` project. So SH3, SH4, and SH5 each migrate `fixtures/examples/` for the form that they delete. The sibling site compiles its own copies of the programs, so SH3, SH4, and SH5 each land with their site edits. Each of these units has a compiler dispatch and a migration dispatch, because the removed forms occur in many inline test sources: `provide(` on 358 lines in 53 files, `.effi` on 409 lines in 104 files, and `borrow` on 239 lines in 40 files.
+Progress on 2026-12-08: SH1 is complete (`0c0982c9`). SH2 is complete for the five programs other than `fixtures/examples/` (`3be1ea7b`). Fifteen test files and three golden files use `fixtures/examples/` as the reference `.effi` project. So SH3, SH4, and SH5 each migrate `fixtures/examples/` for the form that they delete. The sibling site compiles its own copies of the programs, so SH3, SH4, and SH5 each land with their site edits. SH3 is complete (`62a6a358`, site `3afd8b6`). Source-level `provide(` occurs on 83 lines in 31 test files and 20 lines in 10 `.eff` fixtures. For SH5, `.effi` paths occur on 403 lines in 100 files, `provider` declarations on 55 lines, `opaque type` on 76 lines, and the `borrow` keyword on 75 lines.
 
 | Unit | Model | Files | Acceptance check | Turn budget |
 | --- | --- | --- | --- | --- |
