@@ -85,20 +85,18 @@ Each row gives the state of one area, with one link to its rule.
 | Emitted layout | `tests/emit_slow_test.ts` checks that `deno fmt` keeps the emitted forms, refined types, checked entries, and sensitive-field helpers unchanged, as design record D12 requires. A long type argument of `Option.some<...>(...)` (PH23) and a binding name longer than the line (PH24) now lay out like `deno fmt`. A binding value breaks before `.some<` when only `Option` fits beside the `=` (F67), like `deno fmt`. A tuple type argument that fits with its `=` stays on one line (F68), like `deno fmt`. A result type that is a function type with parameters or a long record (N2 of the 2026-11-10 completeness review) is now a fixed point of `deno fmt` in 516 generated cases, with names of 5 to 90 characters. A scan on 2026-11-29 found that `deno fmt` changes 27 of 80 emitted fixture modules. Findings F34 to F68 in the 2026-11-28 property batches plan (in git history) record these shapes. F34, F35, F36, F37, F38, F39, F40, F41, F42, F43, F44, F45, F46, F47, F48, F49, F50, F51, F52, F54, F55, F56, F57, F58, F59, F60, F61, F62, F63, F64, F65, F66, F67, and F68 are fixed. `deno fmt` now keeps each of the 88 emitted fixture modules unchanged. | [architecture.md](architecture.md#decision-record) |
 
 The table gives the measured cost of service call checks on emitted code, with an in-memory host. The
-machine was an Apple M5 Max with 18 logical cores, Deno 2.9.8, and Effect 4.1.2. Other processes loaded the
-machine during both runs: the load averages were 49.07, 56.61, and 43.63 before run 1, and 46.24, 55.75, and
-43.48 before run 2. Each cell gives run 1 and run 2. Each run is one `deno bench` pass. The cost in an
-application with real I/O is not measured. The last row comes from an earlier run on an Apple M4 Pro with Deno
-2.9.8 and Effect 4.0.5. A third run at a load average of 57 gave means three to four times higher, with single iterations up to 100 ms.
-The numbers need a rerun on a quiet machine.
+machine was an Apple M5 Max with 18 logical cores, Deno 2.9.8, and Effect 4.1.2. The load averages were
+5.21, 10.04, and 19.02 before run 1, and 4.96, 9.91, and 18.92 before run 2. Each cell gives run 1 and
+run 2. Each run is one `deno bench` pass. The cost in an application with real I/O is not measured. The
+last row comes from an earlier run on an Apple M4 Pro with Deno 2.9.8 and Effect 4.0.5.
 
-| Case                              | Without check    | With check         | Added cost                              |
-| --------------------------------- | ---------------- | ------------------ | --------------------------------------- |
-| One call, one data result         | 1.7 us, 1.8 us   | 1.9 us, 1.9 us     | 0.2 us, 0.1 us                          |
-| 100 calls                         | 20.1 us, 20.6 us | 36.6 us, 38.4 us   | about 0.17 us and 0.18 us for each call |
-| One call, one array of 100 values | 1.7 us, 1.7 us   | 18.1 us, 15.9 us   | 16.4 us, 14.2 us                        |
-| One call, a stream of 1000 values | 20.2 us, 18.1 us | 180.6 us, 181.8 us | about 0.16 us for each element          |
-| The extra arm test of one `match` | -                | -                  | about 0.27 ns                           |
+| Case                              | Without check    | With check       | Added cost                                |
+| --------------------------------- | ---------------- | ---------------- | ----------------------------------------- |
+| One call, one data result         | 0.79 us, 0.78 us | 0.83 us, 0.83 us | 0.04 us, 0.05 us                          |
+| 100 calls                         | 9.5 us, 9.5 us   | 16.4 us, 16.5 us | about 0.069 us and 0.070 us for each call |
+| One call, one array of 100 values | 0.76 us, 0.78 us | 8.0 us, 7.9 us   | 7.2 us, 7.1 us                            |
+| One call, a stream of 1000 values | 8.5 us, 8.7 us   | 89.7 us, 86.2 us | about 0.08 us for each element            |
+| The extra arm test of one `match` | -                | -                | about 0.27 ns                             |
 
 ## Remaining and deferred gaps
 
