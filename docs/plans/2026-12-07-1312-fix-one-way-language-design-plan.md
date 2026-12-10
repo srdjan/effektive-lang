@@ -337,6 +337,18 @@ A key that called `round(x)` before returning `x` raised `RangeError("int overfl
 
 The compiler reference and website specification now describe when to use natural order, when to use a key, and the limits of replacement. [Compiler reference](../language-rules.md#lexer-and-parser)
 
+**Log levels.** Omit `level: "info"` from a builtin `log` call. When the call has only a message, use `log(message)`. When it has structured fields, keep the fields record. Use a level option for a severity other than `info`.
+
+At compiler `119b7fa9`, the scan of 238 tracked `.eff` files found one plain builtin call in an architecture error fixture. At site `4d264d1`, the scan of 30 tracked `.eff` files found zero builtin calls. The embedded Effektive examples contain one plain call. The scanned source has zero explicit `info` options. [Architecture fixture](../../fixtures/errors/requirement-contract-architecture/domain.eff)
+
+The checker defaults the level to `info`. Both spellings emit `Effect.logWithLevel("Info")`. The emitter adds `Effect.annotateLogs` when the call has a fields record. The type probe matched the exported interfaces and emitted TypeScript for the tested pairs, including empty fields. An empty options record and a named level constant both gave `type-mismatch/010`. [Checker](../../src/core/check_builtins/effect.ts) [Emitter](../../src/core/emit/families/effect.ts)
+
+The logger received `Info` with an ambient level of `Error`. A `Warn` minimum suppressed both `Info` forms after they evaluated their message and fields. The explicit `Warn` case passed the filter. Both forms returned `void` when their inputs succeeded.
+
+Both forms evaluated the message before the fields and evaluated the fields in source order. A message failure skipped the fields. A failure in the first field skipped the second field and the log entry. The fields overrode matching ambient annotations for one entry. The next entry received the original host annotations. [Logging runtime tests](../../tests/log_builtin_slow_test.ts)
+
+Teach the message and fields-only forms in both references. Explain that the outer options record needs at least one key.
+
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
@@ -442,7 +454,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF48 (identity sort key) | Canonicalize | OW6 (effect and collection APIs). Use `sort(xs)` for natural order on ordinary arrays. Use a key for a projection or computation. |
 | OWF49 (map and filter via fold) | Canonicalize | OW8 (public reference and closure). Teach `map` and `filter` for per-element work and `fold` for reduction. Keep general callbacks legal. |
 | OWF50 (record update or rebuild) | Canonicalize | OW8 (public reference and closure). Use spread for updates and a literal for new records. Check identity and absent fields. |
-| OWF51 (default log level) | Canonicalize | OW6 (effect and collection APIs). Omit an explicit default level when equivalent. Preserve structured fields. |
+| OWF51 (default log level) | Canonicalize | OW6 (effect and collection APIs). Omit `level: "info"`. Keep structured fields and omit the options record when no fields remain. |
 | OWF52 (Schema runner arity) | Retire | OW7 (Schema and validation). Migrate the one-argument form to an explicit type-derived Schema and a two-argument runner. |
 | OWF53 (derivation or composition) | Canonicalize | OW7 (Schema and validation). Derive identity shapes. Compose directional or transformed shapes. Compare the simple identity witness. |
 | OWF54 (Schema rejection) | Retain | OW7 (Schema and validation). Return `None` for standard rejection. Fail with `SchemaIssue` for authored detail. Verify the exact issue. |
