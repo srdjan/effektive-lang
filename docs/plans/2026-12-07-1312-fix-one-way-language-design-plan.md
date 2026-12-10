@@ -309,7 +309,21 @@ The `while` probe returned the second success when the predicate became false. A
 
 The compiler reference and website specification now teach the selection rule and the order of the predicate and count checks. [Compiler reference](../language-rules.md#error-handling-and-retry)
 
-Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
+**Layer merging.** Use a flat `mergeLayers` call for independent Layers with the default grouping. Keep explicit grouping when cleanup depends on it. Supply acquisition dependencies in the host with `Layer.provide` or `Layer.provideMerge`.
+
+At compiler `eea29737`, the scan of 238 tracked `.eff` files found one call. The portable publisher already uses a flat merge of three disjoint outputs. At site `6408d33`, the scan of 30 tracked `.eff` files found zero calls. The specification describes the variadic form in prose. [Portable publisher](../../fixtures/applications/portable-publisher/publisher.eff)
+
+The compiler nests binary merges from the left. `mergeLayers(a, b, c)` and `mergeLayers(mergeLayers(a, b), c)` emit `Layer.merge(Layer.merge(a, b), c)`. Right nesting keeps `Layer.merge(a, Layer.merge(b, c))`. All three evaluated their factories in the order A, B, C. A failure in factory B skipped factory C and all acquisitions. [Lowering](../../src/core/lower.ts) [Emission](../../src/core/emit/calls.ts)
+
+The three groupings kept the same exported interface in the type probe. Each rejected a duplicate service. Merging a layer that needs `A.a` with a layer that provides A kept `A.a` as a requirement. [Checker](../../src/core/check_builtins/layer.ts)
+
+All three forms acquired one instance when their consumers shared the same dependency Layer. They acquired three instances when the consumers used separate Layers. The tested consumer interruption released all three services and then the shared dependency.
+
+The failure probe made B fail after A acquired and C started. The flat and left-nested forms released A before interrupting C. The right-nested form interrupted C before releasing A. All three reported `BuildFailed` from B. Effect 4.1.2 opens child scopes for every merge and closes a failed merge's scope before it reports the failure.
+
+Teach the left grouping rule and the cleanup distinction in both references.
+
+Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
 
@@ -410,7 +424,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF44 (retry and repeat predicates) | Retired | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
 | OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed literal limits. Use a schedule for a computed limit, a delay, or a rule that uses the attempt number. |
 | OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` to run one job again. Use a block for distinct steps. Compare termination, cleanup, and the effect contract. |
-| OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use flat merges for independent layers. Check sharing and evaluation before flattening. |
+| OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use a flat call for the equivalent left grouping. Keep a grouping when failure cleanup depends on it. |
 | OWF48 (identity sort key) | Canonicalize | OW6 (effect and collection APIs). Use `sort(xs)` for natural order. Use a key function for a projection. Check order and equal keys. |
 | OWF49 (map and filter via fold) | Canonicalize | OW8 (public reference and closure). Teach `map` and `filter` for per-element work and `fold` for reduction. Keep general callbacks legal. |
 | OWF50 (record update or rebuild) | Canonicalize | OW8 (public reference and closure). Use spread for updates and a literal for new records. Check identity and absent fields. |
