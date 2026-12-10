@@ -363,7 +363,21 @@ Constructing the stored job with `defer` read no input. The first run read argum
 
 The compiler reference, website specification, and mini-book now distinguish a direct call from `run` on an Effect value. The references also describe when arguments evaluate. [Compiler reference](../language-rules.md#effect-values)
 
-Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
+**Control job operands.** Write the job expression directly in `retry`, `repeat`, `timeout`, or `uninterruptible`. To execute a stored `Effect` in one of these calls, use `run(job)` as the operand. These calls suspend the expression. A bare `Effect` can therefore become the result of that expression.
+
+`all`, `race`, `scoped`, and `forkScoped` can execute an existing `Effect` directly in a job slot. An ordinary function parameter with type `Effect` requires an Effect value. Use `defer(expr)` to supply a computation to that parameter. [Control checker](../../src/core/check_builtins/effect.ts) [Collection checker](../../src/core/check_builtins/collections.ts) [Scope checker](../../src/core/check_builtins/scope.ts)
+
+At compiler `78901e5f`, the scan of 238 tracked `.eff` files found 22 accepted calls to the four scalar controls and three rejection witnesses. All 22 accepted calls use inline jobs. At site `f568feb`, the 30 tracked `.eff` files contain seven inline jobs. The 75 embedded Effektive panels contain 12 executable inline jobs and one rejection comment. [Compiler fixture](../../fixtures/emit/effectful-operands/main.eff)
+
+The inline and `run(stored)` timeout probes kept the same exported contract. Both runtime calls read the limit before the job's arguments. A limit failure prevented the job from starting. When the job failed, both forms propagated that failure. The bare stored timeout returned the same `Effect` value and its trace contained only the limit read. `all` executed the stored value directly and matched the inline result.
+
+The inline and `run(stored)` repeat probes evaluated the job twice in the same order. A factory inside the repeated job built two Effects. When the caller prepared the job before `repeat`, the factory ran once and the returned Effect ran twice. A bare factory call inside `repeat` built twice and returned an Effect. Its trace contained only the factory calls.
+
+With a 5 ms timeout, the factory inside `run` was interrupted at 5 ms. The same factory finished at 10 ms when the caller prepared it first. The caller then read the limit and ran the job successfully under the timeout. A factory failure reached the caller in both forms. Preparing the factory first made that failure occur before the limit read.
+
+The checker rejected a factory without a replayability declaration inside `retry`. Binding its returned Effect first and retrying `run(job)` passed. Keep factory construction at the intended point when changing forms. [Retry checks](../../tests/emit_effectful_operands_slow_test.ts)
+
+Teach when a control needs `run(job)` and when it accepts a stored Effect directly. Explain how moving a factory changes when its work runs.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
 
@@ -459,7 +473,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF39 (equal literal spellings) | Canonicalize | OW8 (public reference and closure). Use simple decimals and a readable exact duration unit in examples. Keep equivalent lexical spellings and duplicate-arm checks. |
 | OWF40 (formatting) | Canonicalize | OW8 (public reference and closure). Follow existing formatting rules. Keep structural newlines and grouping. |
 | OWF41 (immediate effect) | Canonicalize | OW6 (effect and collection APIs). Call an effectful operation directly for immediate execution. Use `run` for an Effect value. Preserve when arguments evaluate. |
-| OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use implicit suspension for inline jobs. Keep stored computations and verify when arguments run. |
+| OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use inline expressions in scalar controls and `run(job)` for stored Effects. Keep factory evaluation at the intended point. |
 | OWF43 (race overload) | Retired | OW6 (effect and collection APIs). Use one array in source. Keep version 13 IR support for existing payloads. |
 | OWF44 (retry and repeat predicates) | Retired | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
 | OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed literal limits. Use a schedule for a computed limit, a delay, or a rule that uses the attempt number. |
