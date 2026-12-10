@@ -166,6 +166,24 @@ Deno.test("a times-only record keeps the retry kind and every other record lower
 
 const forged = (change: (ir: ModuleIR) => void) => forgedModule(SOURCE, change);
 
+Deno.test("the validator rejects a retry job that takes an argument", () => {
+  const source = `type Int = int
+type InputJob = (value: Int) => Int
+const prepare = (): InputJob => (value: Int): Int => value
+export const execute = (): Int ~> retry(Int(1), { times: 1 })
+`;
+  assertEquals(
+    forgedModule(source, (ir) => {
+      const [job] = allExprs(ir, "closure");
+      const [retry] = allExprs(ir, "retry");
+      Object.assign(retry, { job });
+    }),
+    [
+      "validation/006 declarations[3].body.job: retry needs a function that takes no arguments, but the job takes 1",
+    ],
+  );
+});
+
 function options(ir: ModuleIR): Extract<Expr, { kind: "record" }> {
   const e = allExprs(ir, "retry-with-schedule")[0].options;
   assert(e.kind === "record");
