@@ -349,6 +349,20 @@ Both forms evaluated the message before the fields and evaluated the fields in s
 
 The compiler reference and website specification now teach the plain and fields-only forms. They explain when the call needs an options record and when the runtime filters entries. [Compiler reference](../language-rules.md#error-handling-and-retry)
 
+**Direct calls and deferred values.** Call an effectful function directly to execute its body at that point. Use `defer(expr)` to store a computation for later execution. Use `run(value)` when the expression gives the caller an `Effect` value.
+
+At compiler `9262b893`, the scan of 238 tracked `.eff` files found ten direct builtin `run` calls. Nine use stored or passed Effect values. The other call is `run(defer(1))` in an IR fixture. At site `02296ff`, the 30 tracked `.eff` files have zero builtin `run` calls. One embedded example runs an Effect parameter. [IR fixture](../../fixtures/ir/empty-effect.eff)
+
+The type probe gave the direct call, the immediate deferred call, and the stored deferred call the same exported interface. The deferred forms add `Effect.suspend` in TypeScript. The checker rejected `run(Counter.next())` because the call returns an `Int`. `run(defer(1))` has effect mode. Replacing that body with `1` requires a pure arrow and changes the interface. [Checker](../../src/core/check_builtins/effect.ts) [Emitter](../../src/core/emit/families/effect.ts)
+
+The direct call and `run(defer(Operations.apply(Inputs.next())))` matched the result and argument order in the runtime probe. An argument failure prevented the operation in both forms. Both forms ran cleanup before they reported an operation failure or interruption.
+
+Constructing the stored job with `defer` read no input. The first run read argument 1 and returned 10. The second read argument 2 and returned 20. A binding before `defer` read the argument once, and both runs returned 10.
+
+`run` evaluated the factory before it executed the returned job. A factory failure prevented the returned job from starting. The factory and job each contributed failures and requirements to the call.
+
+Teach the choice in both references. Clarify that `run(value)` in the mini-book takes an Effect value.
+
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
@@ -444,7 +458,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF38 (set member order) | Canonicalize | OW8 (public reference and closure). Use canonical set order in the compiler output and examples. Verify ordered Schema execution keeps its separate rule. |
 | OWF39 (equal literal spellings) | Canonicalize | OW8 (public reference and closure). Use simple decimals and a readable exact duration unit in examples. Keep equivalent lexical spellings and duplicate-arm checks. |
 | OWF40 (formatting) | Canonicalize | OW8 (public reference and closure). Follow existing formatting rules. Keep structural newlines and grouping. |
-| OWF41 (immediate effect) | Canonicalize | OW6 (effect and collection APIs). Call the effectful operation directly. Keep `run` for deferred values. Verify the timing of both. |
+| OWF41 (immediate effect) | Canonicalize | OW6 (effect and collection APIs). Call an effectful operation directly for immediate execution. Use `run` for an Effect value. Preserve when arguments evaluate. |
 | OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use implicit suspension for inline jobs. Keep stored computations and verify when arguments run. |
 | OWF43 (race overload) | Retired | OW6 (effect and collection APIs). Use one array in source. Keep version 13 IR support for existing payloads. |
 | OWF44 (retry and repeat predicates) | Retired | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
