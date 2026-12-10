@@ -361,7 +361,7 @@ Constructing the stored job with `defer` read no input. The first run read argum
 
 `run` evaluated the factory before it executed the returned job. A factory failure prevented the returned job from starting. The factory and job each contributed failures and requirements to the call.
 
-Teach the choice in both references. Clarify that `run(value)` in the mini-book takes an Effect value.
+The compiler reference, website specification, and mini-book now distinguish a direct call from `run` on an Effect value. The references also describe when arguments evaluate. [Compiler reference](../language-rules.md#effect-values)
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
