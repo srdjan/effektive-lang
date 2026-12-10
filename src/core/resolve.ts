@@ -1058,6 +1058,16 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     }
     const service = resolverServiceRef(names[0], context === "stage");
     let whole: Target | undefined = service?.target;
+    if (context === "with" && names.length === 1 && service !== undefined) {
+      resolverSelf = resolverReport(
+        "requirement-contract/005",
+        `write the required methods of service \`${
+          nodeText(resolverTree, qn)
+        }\``,
+        resolverSpan(qn),
+        undefined,
+      );
+    }
     if (names.length >= 2) {
       if (context === "provides") {
         resolverSelf = resolverReport(

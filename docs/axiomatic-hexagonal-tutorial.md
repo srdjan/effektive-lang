@@ -181,7 +181,7 @@ export const saveWithPool = (total: Cents): QuoteId with DbPool.acquire ~>
     conn.close()
   }
 
-export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
+export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool.acquire> =
   layer(QuoteRepoPort, {
     save: (total) ~> saveWithPool(total),
   })
@@ -191,7 +191,7 @@ Here:
 
 - The `with DbPool.acquire` clause of `saveWithPool` (together with `effektive.json`'s `allowServices` and `forbidScope`) restricts `storage.eff` to infrastructure pool acquisition alone with no leaked `Scope`.
 - `conn` cannot escape the `using` block by return, closure capture, or service call; once `DbPool.acquire()` succeeds, `conn.close()` runs deterministically on success, `PersistenceError`, defect, or interruption, and `using` brackets its resource via `Effect.acquireUseRelease` without introducing a `Scope` requirement.
-- `QuoteRepoFromPool` implements `QuoteRepoPort.save` directly via `layer(QuoteRepoPort, { ... })` with no wrapper `() ~>` thunk: parameter `total` is inferred as `Cents`, `DbPool` is automatically captured via `Effect.context` into `Layer<QuoteRepoPort, never, DbPool>`, and the compiler verifies that `QuoteRepoPort.save` (declared `idempotent`) only requires `idempotent` or `readonly` service capabilities (`DbPool.acquire`; handle methods such as `conn.insertQuote` are outside service-capability replayability checks and stay the adapter's responsibility).
+- `QuoteRepoFromPool` implements `QuoteRepoPort.save` directly via `layer(QuoteRepoPort, { ... })` with no wrapper `() ~>` thunk: parameter `total` is inferred as `Cents`, `DbPool` is automatically captured via `Effect.context` into `Layer<QuoteRepoPort, never, DbPool.acquire>`, and the compiler verifies that `QuoteRepoPort.save` (declared `idempotent`) only requires `idempotent` or `readonly` service capabilities (`DbPool.acquire`; handle methods such as `conn.insertQuote` are outside service-capability replayability checks and stay the adapter's responsibility).
 - `storage.eff` does not compose `QuoteRepoFromPool` with a pool layer. The host entry does, in Step 7, with Effect's `Layer.provide(QuoteRepoFromPool, DbPoolLive)`.
 
 ## Step 4: Decoupled use case and structured concurrency (`quote.eff`)

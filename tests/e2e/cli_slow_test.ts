@@ -803,6 +803,66 @@ Deno.test("cli check --fix and build --tsc support reserved Scope in with and Ef
       );
       const build = await project.cli(["build", ".", "--tsc"]);
       assertEquals(build.exit, 0, build.stdout + build.stderr);
+      const declarations = `type Count = int
+service Store {
+  read(): Count
+  write(): void
+}
+service Empty {}
+`;
+      await project.edit(
+        "methods.eff",
+        declarations +
+          `export type Pending = Effect<Count, never, Store | Scope>
+export const inspect = (layerValue: Layer<Store, never, Empty | Store | Scope>): void => {}
+export const load = (): Count with Store ~> Store.read()
+export const quiet = (): Count with Empty => 1
+`,
+      );
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
+      assertEquals(
+        legacy.stdout,
+        "methods.eff:7:44: error requirement-contract/005: write the required methods of service `Store`\n" +
+          "methods.eff:8:57: error requirement-contract/005: write the required methods of service `Empty`\n" +
+          "methods.eff:8:65: error requirement-contract/005: write the required methods of service `Store`\n" +
+          "methods.eff:9:36: error requirement-contract/005: write the required methods of service `Store`\n" +
+          "methods.eff:10:37: error requirement-contract/005: write the required methods of service `Empty`\n",
+      );
+      const expanded = await project.cli(["check", "--fix", "."]);
+      assertEquals(expanded.exit, 0, expanded.stdout + expanded.stderr);
+      assertEquals(
+        expanded.stderr,
+        "3 modules, 0 diagnostics, fixed 4 locations in 1 file\n",
+      );
+      const fixedText = declarations +
+        `export type Pending = Effect<Count, never, Store.read | Store.write | Scope>
+export const inspect = (layerValue: Layer<Store, never, Store.read | Store.write | Scope>): void => {}
+export const load = (): Count with Store.read | Store.write ~> Store.read()
+export const quiet = (): Count with never => 1
+`;
+      assertEquals(
+        Deno.readTextFileSync(`${project.root}/methods.eff`),
+        fixedText,
+      );
+      const repeated = await project.cli(["check", "--fix", "."]);
+      assertEquals(repeated.exit, 0, repeated.stdout + repeated.stderr);
+      assertEquals(repeated.files, {});
+      const strict = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(strict.exit, 0, strict.stdout + strict.stderr);
+
+      await project.edit(
+        "methods.eff",
+        fixedText.replace("  write(): void", "  write(): void\n  reset(): void")
+          .replace("~> Store.read()", "~> { Store.reset(); Store.read() }"),
+      );
+      const drift = await project.cli(["check", "."]);
+      assertEquals(drift.exit, 1);
+      assertEquals(
+        drift.stdout,
+        "methods.eff:10:64: error requirement-contract/001: the body requires Store.reset, which the `with` clause does not list\n" +
+          "methods.eff:10:66: note: requires `Store.reset` here\n",
+      );
     },
   );
   assertReceipt(receipt);

@@ -183,6 +183,10 @@ export const DIAGNOSTIC_CODES = {
     description:
       "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, forbidden Scope, or written contracts).",
   },
+  "requirement-contract/005": {
+    description:
+      "A requirement list names a whole service. List its methods explicitly to keep the requirement set fixed when the service changes.",
+  },
   "execution-mode/001": {
     description:
       "A callback of `sort`, `retrySchedule`, or `schemaRecursive` is not pure, or has failures or requirements.",

@@ -856,7 +856,7 @@ Deno.test("field reads and block bindings are recorded", () => {
 const USERS_BROKEN = `${exampleFiles()["users.eff"]}
 export const broken = (id: UserId): User
   fails StoreUnavailable
-  with Users ~> getUser(id)
+  with Users.find ~> getUser(id)
 `;
 
 Deno.test("the invalid example of the spec gives exactly one failure-contract diagnostic", () => {

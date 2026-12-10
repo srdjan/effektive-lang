@@ -53,7 +53,7 @@ export service Repo {
     "m.eff": `
 import { Int, Pool, Reader, Repo } from "./ports.eff"
 export const saveWithPool = (n: Int): Int with Pool.query ~> Pool.query(n)
-export const RepoLive: Layer<Repo, never, Pool | Reader> =
+export const RepoLive: Layer<Repo, never, Pool.query | Reader.read> =
   layer(Repo, {
     save: (n) ~> saveWithPool(n),
     peek: () ~> Reader.read(),
@@ -133,7 +133,7 @@ export const BadSelf: Layer<IdemTarget> =
   const idemRev = check({
     "effektive.json": "{}\n",
     "m.eff": `${baseHeader}
-export const BadIdem: Layer<IdemTarget, never, Unannotated> =
+export const BadIdem: Layer<IdemTarget, never, Unannotated.mutate> =
   layer(IdemTarget, {
     save: (n) ~> Unannotated.mutate(n),
   })
@@ -155,7 +155,7 @@ export const BadIdem: Layer<IdemTarget, never, Unannotated> =
   const readonlyRev = check({
     "effektive.json": "{}\n",
     "m.eff": `${baseHeader}
-export const BadRead: Layer<ReadTarget, never, BothPool> =
+export const BadRead: Layer<ReadTarget, never, BothPool.write> =
   layer(ReadTarget, {
     get: () ~> BothPool.write(1),
   })
@@ -185,7 +185,7 @@ export service Repo { idempotent save(n: Int): Int }
     "m.eff": `
 import { Int, Pool, Repo } from "./ports.eff"
 export const saveFn = (n: Int): Int with Pool.query ~> Pool.query(n)
-export const RepoByRef: Layer<Repo, never, Pool> =
+export const RepoByRef: Layer<Repo, never, Pool.query> =
   layer(Repo, { save: saveFn })
 `,
   });
@@ -206,7 +206,7 @@ export service Repo {
   idempotent save(n: Int): Int
 }
 export const PoolLive: Layer<Pool> = layer(Pool, { query: (n) => n })
-export const RepoFromPool: Layer<Repo, never, Pool> =
+export const RepoFromPool: Layer<Repo, never, Pool.query> =
   layer(Repo, { save: (n) ~> Pool.query(n) })
 `,
   };
@@ -377,7 +377,7 @@ export service DbPool {
 export service AuditPort {
   ping(): void
 }
-export const disallowedCall = (): void with AuditPort ~> AuditPort.ping()
+export const disallowedCall = (): void with AuditPort.ping ~> AuditPort.ping()
 `,
     "domain.eff": `
 import { Int, E, AllowedPort } from "./ports.eff"
@@ -506,7 +506,7 @@ export service B {
 `,
     "domain.eff": `
 import { A, B } from "./ports.eff"
-export const leaked: Layer<B, never, A> =
+export const leaked: Layer<B, never, A.get> =
   layer(B, { put: (x) ~> A.get() + x })
 `,
   });
@@ -639,8 +639,8 @@ export service S2 {
 export service S3 {
   write3(): Int
 }
-export const frA = (): Int with S1 | S2 ~> S1.write1() + S2.write2()
-export const frB = (): Int with S1 | S3 ~> S1.write1() + S3.write3()
+export const frA = (): Int with S1.write1 | S2.write2 ~> S1.write1() + S2.write2()
+export const frB = (): Int with S1.write1 | S3.write3 ~> S1.write1() + S3.write3()
 `,
   });
   const m2 = coupled.architectureMatrix();
@@ -665,8 +665,8 @@ export service S1 {
 export service S2 {
   step2(): Int
 }
-export const base = (): Int with S1 ~> S1.step1()
-export const top = (): Int with S1 | S2 ~> S1.step1() + S2.step2()
+export const base = (): Int with S1.step1 ~> S1.step1()
+export const top = (): Int with S1.step1 | S2.step2 ~> S1.step1() + S2.step2()
 `,
   });
   const m3 = decoupled.architectureMatrix();
@@ -716,8 +716,8 @@ export const f3 = (): Int with Config.read | Config.touch | Config.mutate ~>
     "m.eff": `
 export type Int = int
 export service Config { readonly read(): Int }
-export const f1 = (): Int with Config ~> Config.read()
-export const f2 = (): Int with Config ~> Config.read()
+export const f1 = (): Int with Config.read ~> Config.read()
+export const f2 = (): Int with Config.read ~> Config.read()
 `,
   });
   assertEquals(
@@ -780,8 +780,8 @@ export const ok = (): Num with S.op ~> S.op()
 export type Int = int
 export service S1 { w1(): Int }
 export service S2 { w2(): Int }
-export const f1 = (): Int with S1 | S2 ~> S1.w1() + S2.w2()
-export const f2 = (): Int with S1 | S2 ~> S1.w1() + S2.w2()
+export const f1 = (): Int with S1.w1 | S2.w2 ~> S1.w1() + S2.w2()
+export const f2 = (): Int with S1.w1 | S2.w2 ~> S1.w1() + S2.w2()
 `,
   }).architectureMatrix();
   assertEquals(equalMutable.classification, "coupled");
@@ -814,8 +814,8 @@ export const right = (): Int with A.w | B.r | C.w ~> A.w() + B.r() + C.w()
     "m.eff": `
 export type Int = int
 export service S { w(): Int }
-export const inner = (): Int with S ~> S.w()
-export const outer = (): Int with S ~> inner()
+export const inner = (): Int with S.w ~> S.w()
+export const outer = (): Int with S.w ~> inner()
 `,
   }).architectureMatrix();
   assertEquals(delegated.classification, "decoupled");

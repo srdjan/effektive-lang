@@ -146,14 +146,18 @@ export const get = (id: Id): Id with Users.find ~> Users.find(id)
   );
 });
 
-Deno.test("with Orders in pay.eff resolves to the service", () => {
+Deno.test("the with clause in pay.eff resolves to service methods", () => {
   assertEquals(
-    targetsOf(examples, "pay", SyntaxKind.QualifiedName, "Orders"),
-    ["service:pay#Orders"],
+    targetsOf(examples, "pay", SyntaxKind.QualifiedName, "Orders.find"),
+    ["cap:pay#Orders.find"],
   );
   assertEquals(
-    targetsOf(examples, "pay", SyntaxKind.QualifiedName, "Payments"),
-    ["service:pay#Payments"],
+    targetsOf(examples, "pay", SyntaxKind.QualifiedName, "Orders.save"),
+    ["cap:pay#Orders.save"],
+  );
+  assertEquals(
+    targetsOf(examples, "pay", SyntaxKind.QualifiedName, "Payments.charge"),
+    ["cap:pay#Payments.charge"],
   );
 });
 

@@ -1,0 +1,4 @@
+service Store { read(): void }
+
+// error: requirement-contract/005
+export const read = (): void with Store ~> Store.read()

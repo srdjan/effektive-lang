@@ -193,10 +193,10 @@ Deno.test("parse and each syntax query never throw, and hasProblem follows the s
   assertEquals(counts, {
     clean: 208,
     broken: 176,
-    diagnosticOnly: 44,
+    diagnosticOnly: 45,
     missing: 112,
-    error: 62,
-    nodes: 68354,
+    error: 60,
+    nodes: 68589,
   });
 });
 

@@ -36,6 +36,79 @@
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
       "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "methods.eff",
+      "sha256": "sha256:0bd56a0b23629c23cb61f8f015ae4b907f2fac973571d10a980cc65e072c7ccd"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "3 modules, 5 diagnostics\n",
+      "stdout": "methods.eff:7:44: error requirement-contract/005: write the required methods of service `Store`\nmethods.eff:8:57: error requirement-contract/005: write the required methods of service `Empty`\nmethods.eff:8:65: error requirement-contract/005: write the required methods of service `Store`\nmethods.eff:9:36: error requirement-contract/005: write the required methods of service `Store`\nmethods.eff:10:37: error requirement-contract/005: write the required methods of service `Empty`\n"
+    },
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "methods.eff": "sha256:6d2d8534a5a8b8cd5f733b38b93554299515b98db30beb528e09835fe57b918b"
+      },
+      "kind": "cli",
+      "stderr": "3 modules, 0 diagnostics, fixed 4 locations in 1 file\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "3 modules, 0 diagnostics\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "methods.ts": "sha256:e60b553f1f82e511c1a3ecdc7b3fa62c4651a78cd91db409f0b54f5d4154ee26",
+        "methods.ts.map": "sha256:93a0cd18325eb30023b1fba2ab2e1e0cb4f0d17ad858731253b061aca2f032e7"
+      },
+      "kind": "cli",
+      "stderr": "3 modules, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "methods.eff",
+      "sha256": "sha256:121403de91896ab6305d1b8b4aa083927fea728eabc400cfbf6a97f02c6fbc86"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "3 modules, 1 diagnostic\n",
+      "stdout": "methods.eff:10:64: error requirement-contract/001: the body requires Store.reset, which the `with` clause does not list\nmethods.eff:10:66: note: requires `Store.reset` here\n"
     }
   ],
   "twins": {}

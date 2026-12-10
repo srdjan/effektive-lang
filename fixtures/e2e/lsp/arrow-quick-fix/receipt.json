@@ -575,7 +575,391 @@
     },
     {
       "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Count = int\nservice Store {\n  read(): Count\n  write(): void\n}\nexport const load = (): Count with Store ~> Store.read()\nexport type Live = Layer<Store>\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 7
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "requirement-contract/005",
+            "message": "write the required methods of service `Store`",
+            "range": {
+              "end": {
+                "character": 40,
+                "line": 5
+              },
+              "start": {
+                "character": 35,
+                "line": 5
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 7
+      }
+    },
+    {
+      "direction": "send",
       "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/codeAction",
+      "params": {
+        "context": {
+          "diagnostics": []
+        },
+        "range": {
+          "end": {
+            "character": 40,
+            "line": 5
+          },
+          "start": {
+            "character": 35,
+            "line": 5
+          }
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/codeAction",
+      "direction": "receive",
+      "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": [
+        {
+          "diagnostics": [
+            {
+              "code": "requirement-contract/005",
+              "message": "write the required methods of service `Store`",
+              "range": {
+                "end": {
+                  "character": 40,
+                  "line": 5
+                },
+                "start": {
+                  "character": 35,
+                  "line": 5
+                }
+              },
+              "severity": 1,
+              "source": "effektive"
+            }
+          ],
+          "edit": {
+            "documentChanges": [
+              {
+                "edits": [
+                  {
+                    "newText": "Store.read | Store.write",
+                    "range": {
+                      "end": {
+                        "character": 40,
+                        "line": 5
+                      },
+                      "start": {
+                        "character": 35,
+                        "line": 5
+                      }
+                    }
+                  }
+                ],
+                "textDocument": {
+                  "uri": "file://<root>/main.eff",
+                  "version": 7
+                }
+              }
+            ]
+          },
+          "kind": "quickfix",
+          "title": "Write explicit service methods"
+        }
+      ]
+    },
+    {
+      "direction": "send",
+      "id": 6,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 38,
+          "line": 5
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 6,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 2,
+            "label": "Store.read",
+            "textEdit": {
+              "newText": "Store.read",
+              "range": {
+                "end": {
+                  "character": 40,
+                  "line": 5
+                },
+                "start": {
+                  "character": 35,
+                  "line": 5
+                }
+              }
+            }
+          },
+          {
+            "kind": 2,
+            "label": "Store.write",
+            "textEdit": {
+              "newText": "Store.write",
+              "range": {
+                "end": {
+                  "character": 40,
+                  "line": 5
+                },
+                "start": {
+                  "character": 35,
+                  "line": 5
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "id": 7,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 28,
+          "line": 6
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 7,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 8,
+            "label": "Store",
+            "textEdit": {
+              "newText": "Store",
+              "range": {
+                "end": {
+                  "character": 30,
+                  "line": 6
+                },
+                "start": {
+                  "character": 25,
+                  "line": 6
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Count = int\nservice Store {\n  read(): Count\n  write(): void\n}\nexport const load = (): Count with Store.read | Store.write ~> Store.read()\nexport type Live = Layer<Store>\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 8
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [],
+        "uri": "file://<root>/main.eff",
+        "version": 8
+      }
+    },
+    {
+      "direction": "send",
+      "id": 8,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 38,
+          "line": 5
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 8,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 8,
+            "label": "Store",
+            "textEdit": {
+              "newText": "Store",
+              "range": {
+                "end": {
+                  "character": 40,
+                  "line": 5
+                },
+                "start": {
+                  "character": 35,
+                  "line": 5
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Count = int\nservice Store {\n  read(): Count\n  write(): void\n}\nexport const load = (): Count with Store /* acquired together */ | Scope ~> Store.read()\nexport type Live = Layer<Store>\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 9
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "requirement-contract/005",
+            "message": "write the required methods of service `Store`",
+            "range": {
+              "end": {
+                "character": 40,
+                "line": 5
+              },
+              "start": {
+                "character": 35,
+                "line": 5
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 9
+      }
+    },
+    {
+      "direction": "send",
+      "id": 9,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/codeAction",
+      "params": {
+        "context": {
+          "diagnostics": []
+        },
+        "range": {
+          "end": {
+            "character": 40,
+            "line": 5
+          },
+          "start": {
+            "character": 35,
+            "line": 5
+          }
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/codeAction",
+      "direction": "receive",
+      "id": 9,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": []
+    },
+    {
+      "direction": "send",
+      "id": 10,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "shutdown"
@@ -583,7 +967,7 @@
     {
       "answers": "shutdown",
       "direction": "receive",
-      "id": 5,
+      "id": 10,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "result": null

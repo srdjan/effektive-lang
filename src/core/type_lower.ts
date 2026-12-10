@@ -795,6 +795,7 @@ function createTypeLowerer(
     }
     const ids: CapabilityId[] = [];
     for (const qn of kidsOfKind(tree, clause, SyntaxKind.QualifiedName)) {
+      // Keep the old bound for recovery after the resolver rejects a bare service.
       for (const capability of capabilitiesOf(qn)) {
         ids[ids.length] = capability;
       }

@@ -542,6 +542,108 @@ Deno.test("the editor offers quick fixes for arrows and a shorthand record field
           6,
         );
         assertEquals((explicit as { diagnostics: unknown[] }).diagnostics, []);
+
+        const service = `type Count = int
+service Store {
+  read(): Count
+  write(): void
+}
+export const load = (): Count with Store ~> Store.read()
+export type Live = Layer<Store>
+`;
+        const legacy = await editor.change("main.eff", service, 7);
+        const requirementRange = {
+          start: { line: 5, character: 35 },
+          end: { line: 5, character: 40 },
+        };
+        const requirementDiagnostic = {
+          range: requirementRange,
+          severity: 1,
+          code: "requirement-contract/005",
+          source: "effektive",
+          message: "write the required methods of service `Store`",
+        };
+        assertEquals((legacy as { diagnostics: unknown[] }).diagnostics, [
+          requirementDiagnostic,
+        ]);
+        assertEquals(await editor.codeActions("main.eff", requirementRange), [{
+          title: "Write explicit service methods",
+          kind: "quickfix",
+          diagnostics: [requirementDiagnostic],
+          edit: {
+            documentChanges: [{
+              textDocument: { uri: "file://<root>/main.eff", version: 7 },
+              edits: [{
+                range: requirementRange,
+                newText: "Store.read | Store.write",
+              }],
+            }],
+          },
+        }]);
+        assertEquals(
+          await editor.completion("main.eff", { line: 5, character: 38 }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "Store.read",
+              kind: 2,
+              textEdit: { range: requirementRange, newText: "Store.read" },
+            }, {
+              label: "Store.write",
+              kind: 2,
+              textEdit: { range: requirementRange, newText: "Store.write" },
+            }],
+          },
+        );
+        assertEquals(
+          await editor.completion("main.eff", { line: 6, character: 28 }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "Store",
+              kind: 8,
+              textEdit: {
+                range: {
+                  start: { line: 6, character: 25 },
+                  end: { line: 6, character: 30 },
+                },
+                newText: "Store",
+              },
+            }],
+          },
+        );
+        const repaired = await editor.change(
+          "main.eff",
+          service.replace("with Store", "with Store.read | Store.write"),
+          8,
+        );
+        assertEquals((repaired as { diagnostics: unknown[] }).diagnostics, []);
+        assertEquals(
+          await editor.completion("main.eff", { line: 5, character: 38 }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "Store",
+              kind: 8,
+              textEdit: { range: requirementRange, newText: "Store" },
+            }],
+          },
+        );
+        const commented = await editor.change(
+          "main.eff",
+          service.replace(
+            "with Store",
+            "with Store /* acquired together */ | Scope",
+          ),
+          9,
+        );
+        assertEquals((commented as { diagnostics: unknown[] }).diagnostics, [
+          requirementDiagnostic,
+        ]);
+        assertEquals(
+          await editor.codeActions("main.eff", requirementRange),
+          [],
+        );
       }),
   );
   assertReceipt(receipt);

@@ -1584,7 +1584,7 @@ Deno.test("F13: a declaration of a wrong kind gives diagnostics at the module sp
       "validation/001 log.eff:0 declarations[0].id: expected the identity undefinedlog#undefined, recorded undefined",
       "validation/008 log.eff:0 declarations: the IR has an unexpected shape: Cannot read properties of undefined (reading 'kind')",
       "validation/001 log.eff:169 declarations[3].parameters[0].type: the type type:log#Message is not declared",
-      "validation/001 log.eff:225 declarations[3].body.arguments[0].type: the type type:log#Message is not declared",
+      "validation/001 log.eff:231 declarations[3].body.arguments[0].type: the type type:log#Message is not declared",
     ],
   );
 });

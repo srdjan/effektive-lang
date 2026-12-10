@@ -261,7 +261,7 @@ function fixContracts(first: Revision): FixOutcome {
     const inputs = revision.inputs();
     const edits: SourceEdit[] = [];
     const touched: string[] = [];
-    let repairsSyntax = false;
+    let repairsLocations = false;
     const sorted = [...inputs].sort(([a], [b]) => compareText(a, b));
     for (const [path, text] of sorted) {
       // An arrow edit comes first: an insertion at the arrow start must land before the new arrow.
@@ -274,15 +274,16 @@ function fixContracts(first: Revision): FixOutcome {
       if (applySourceEdits(text, own) === text) continue;
       edits.push(...own);
       for (const action of actions) touched.push(action.function);
-      repairsSyntax ||= repairs.some((a) =>
-        a.diagnostic.code.startsWith("syntax/")
+      repairsLocations ||= repairs.some((a) =>
+        a.diagnostic.code.startsWith("syntax/") ||
+        a.diagnostic.code === "requirement-contract/005"
       );
     }
     if (touched.length === 0) break;
     const updated = reviseWithEdits(revision, edits);
     if (!updated.ok) break;
     for (const id of touched) locations.add(id);
-    if (repairsSyntax) unit = "location";
+    if (repairsLocations) unit = "location";
     revision = updated.value;
   }
   const texts = new Map<string, string>();

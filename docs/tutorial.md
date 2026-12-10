@@ -139,7 +139,7 @@ An import grants no service operation. The `with` clause of each export authoriz
 Add a function that gives a default title when the book is missing:
 
 ```eff
-export const titleOf = (id: BookId): Title with Shelf ~>
+export const titleOf = (id: BookId): Title with Shelf.all | Shelf.find | Shelf.save ~>
   try {
     findBook(id).title
   } catch {
@@ -245,14 +245,14 @@ The name `ledger` is visible only in the use block and in the `finally` block. T
 Last, add the exported function:
 
 ```eff
-export const checkout = (id: BookId): Book with Shelf | Ledger ~> {
+export const checkout = (id: BookId): Book with Shelf.all | Shelf.find | Shelf.save | Ledger.close | Ledger.open | Ledger.write ~> {
   const book = lend(id)
   record(book)
   book
 }
 ```
 
-`with Ledger` lists all operations of `Ledger`. The failure set of `checkout` comes from `lend` and `record`. To list only some operations, write them one at a time, as in `Shelf.find | Shelf.save`.
+Each method in `with` is part of the export's written requirement bound. The compiler infers the failure set of `checkout` from `lend` and `record`.
 
 ## Step 9: build the project
 

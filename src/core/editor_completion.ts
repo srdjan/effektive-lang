@@ -45,11 +45,16 @@ type Completion = {
     | "keyword";
   readonly span: Span;
 };
-function containingNode(tree: SyntaxTree, offset: number): NodeId {
+function containingNode(
+  tree: SyntaxTree,
+  offset: number,
+  includeEnd: boolean,
+): NodeId {
   let best = tree.root;
   for (const n of indices(tree.count)) {
     if (
-      tree.starts[n] <= offset && offset <= tree.ends[n] &&
+      tree.starts[n] <= offset &&
+      (offset < tree.ends[n] || includeEnd && offset === tree.ends[n]) &&
       tree.ends[n] - tree.starts[n] <= tree.ends[best] - tree.starts[best]
     ) {
       best = n;
@@ -94,6 +99,7 @@ type Site = {
   readonly module: string;
   readonly tree: SyntaxTree;
   readonly start: number;
+  readonly end: number;
   readonly make: (label: string, kind: Completion["kind"]) => Completion;
   /** Keeps the labels that start with the typed prefix, sorted. */
   readonly filter: (values: readonly Completion[]) => Completion[];
@@ -154,6 +160,7 @@ function siteAt(
     module: module,
     tree: tree,
     start: start,
+    end: end,
     make: (label, kind) => ({ label: label, kind: kind, span: span }),
     filter: (values) =>
       values.filter((v) => v.label.startsWith(prefix)).sort((a, b) =>
@@ -278,16 +285,17 @@ function startsDeclaration(tree: SyntaxTree, start: number): boolean {
     (beforeOnLine.length === 1 &&
       lexed.kinds[beforeOnLine[0]] === TokenKind.KwExport);
 }
-type NameContext = "value" | "type" | "fails" | "with";
+type NameContext = "value" | "type" | "fails" | "with" | "service";
 /** The syntax context of the word, and whether a declaration encloses it. */
 function nameContextAt(
   tree: SyntaxTree,
   start: number,
+  includeEnd: boolean,
 ): {
   readonly context: NameContext;
   readonly insideDeclaration: boolean;
 } {
-  let node = containingNode(tree, start);
+  let node = containingNode(tree, start, includeEnd);
   let context: NameContext = "value";
   let insideDeclaration = false;
   for (const _step of indices(tree.count)) {
@@ -305,7 +313,7 @@ function nameContextAt(
       break;
     }
     if (kind === SyntaxKind.WithClause || kind === SyntaxKind.ProvidesClause) {
-      context = "with";
+      context = kind === SyntaxKind.WithClause ? "with" : "service";
       break;
     }
     if (isTypeKind(kind)) {
@@ -334,7 +342,14 @@ function namespaceCompletions(
     if (context === "fails" && kind !== "error") {
       continue;
     }
-    if (context === "with" && kind !== "service") {
+    if ((context === "with" || context === "service") && kind !== "service") {
+      continue;
+    }
+    if (context === "with") {
+      for (const method of binding.service?.entry.methodList ?? []) {
+        const qualified = `${name}.${method.name}`;
+        values = values.set(qualified, make(qualified, "method"));
+      }
       continue;
     }
     if (context === "value" && kind === "service") {
@@ -422,7 +437,7 @@ export function completionsAt(
     ? tree.lexed.kinds[previousToken]
     : undefined;
   if (previousKind === TokenKind.PipeGt) return [];
-  let bindingNode = containingNode(tree, offset);
+  let bindingNode = containingNode(tree, offset, true);
   for (const _step of indices(tree.count)) {
     if (
       bindingNode < 0 || kindOf(tree, bindingNode) === SyntaxKind.RecordBinding
@@ -437,8 +452,28 @@ export function completionsAt(
   if (previousKind === TokenKind.Dot) {
     return memberCompletions(site, previousToken);
   }
-  const nameContext = nameContextAt(tree, site.start);
-  const context = nameContext.context;
+  // At an adjacent separator, prefer the requirement or provision slot to its opener.
+  const insideSlot = previousToken >= 0 &&
+      tree.lexed.ends[previousToken] === site.start &&
+      (previousKind === TokenKind.Lt || previousKind === TokenKind.Comma ||
+        previousKind === TokenKind.Pipe)
+    ? nameContextAt(tree, site.start, false)
+    : undefined;
+  const nameContext =
+    insideSlot?.context === "with" || insideSlot?.context === "service"
+      ? insideSlot
+      : nameContextAt(tree, site.start, true);
+  const syntaxContext = previousKind === TokenKind.KwWith
+    ? "with"
+    : nameContext.context;
+  const afterWord = syntaxContext === "with"
+    ? tree.lexed.starts.findIndex((start) => start >= site.end)
+    : -1;
+  // Replacing a qualifier leaves its existing method suffix in place.
+  const context =
+    afterWord >= 0 && tree.lexed.kinds[afterWord] === TokenKind.Dot
+      ? "service"
+      : syntaxContext;
   const declarationStart = startsDeclaration(tree, site.start) &&
     !nameContext.insideDeclaration;
   const values = addContextNames(

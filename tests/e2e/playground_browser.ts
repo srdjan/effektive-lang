@@ -14,10 +14,10 @@ import {
 
 // The fixed source renames the export `log` to `note`, so its output differs
 // from the output of the original example.
-const EFFECT_ARROW_SOURCE =
+const FIXED_SOURCE =
   "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console.print ~>\n  Console.print(message)\n";
 
-const FIXED_SOURCE =
+const LEGACY_REQUIREMENT_SOURCE =
   "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console ~>\n  Console.print(message)\n";
 
 Deno.test("playground shows a diagnostic for a bad edit and recovers when the edit is fixed", async () => {
@@ -64,6 +64,21 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           )}`,
         });
 
+        await replaceSource(page, LEGACY_REQUIREMENT_SOURCE);
+        await page.locator("#problems", {
+          hasText: "write the required methods of service",
+        }).waitFor();
+        const requirement = await visibleText(page, "#problems");
+        assertEquals(
+          requirement,
+          "log.eff:9:51 requirement-contract/005 write the required methods of service `Console`",
+        );
+        project.record({
+          kind: "browser",
+          action: "enter a whole-service requirement",
+          text: requirement,
+        });
+
         await replaceSource(page, FIXED_SOURCE);
         await page.locator("#problems-region").waitFor({ state: "hidden" });
         await page.locator("#stale-banner").waitFor({ state: "hidden" });
@@ -93,13 +108,12 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           "Contract\nnote(message: Message) ~> void fails ConsoleUnavailable with Console.print\nBackend type\n(message: Message): Effect.Effect<void, ConsoleUnavailable, Console>",
         );
 
-        await replaceSource(page, EFFECT_ARROW_SOURCE);
         await page.locator("#problems-region").waitFor({ state: "hidden" });
         const arrow = page.locator("#source-pane .pg-effect-arrow");
         await arrow.waitFor({ state: "visible" });
         project.record({
           kind: "browser",
-          action: "write the effect arrow and read its highlighted token",
+          action: "read the effect arrow in the repaired source",
           text: await arrow.innerText(),
         });
         assertEquals(await arrow.innerText(), "~>");

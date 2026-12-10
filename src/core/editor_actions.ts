@@ -1,13 +1,22 @@
-// Contract edits come from checked body effect sets, never diagnostic prose.
+// Contract edits come from checked effects and resolved names.
 import type { EditorOffset, EditorPath } from "./editor.ts";
-import type { NodeId, SyntaxTree } from "./syntax.ts";
-import { setFrom } from "./runtime.ts";
+import {
+  hasProblem,
+  kindOf,
+  type NodeId,
+  nodeText,
+  SyntaxKind,
+  type SyntaxTree,
+} from "./syntax.ts";
+import { emptySet, setFrom } from "./runtime.ts";
+import { TriviaKind } from "./lex.ts";
 import { isSourcePath } from "./paths.ts";
 import type { FunctionBody } from "./check_project.ts";
 import type { Revision } from "./db.ts";
 import { diagnosticDelta } from "./diagnostic_delta.ts";
 import type { Diagnostic } from "./diagnostics.ts";
-import type { SourceEdit } from "./source.ts";
+import type { SourceEdit, Span } from "./source.ts";
+import type { ModuleResolution } from "./resolve.ts";
 import { reviseWithEdits } from "./editor_rename.ts";
 import { clauseText, effectName } from "./contract_names.ts";
 import {
@@ -16,7 +25,7 @@ import {
   RELIABLE_CODES,
   resultEndOf,
 } from "./editor_hints.ts";
-import { functionParts } from "./syntax_queries.ts";
+import { functionParts, kidsOfKind } from "./syntax_queries.ts";
 type CallerGapsAllowed = boolean;
 type ContractAction = {
   readonly title: string;
@@ -194,12 +203,66 @@ export function arrowActionsAt(
   endInput: EditorOffset | undefined,
 ): readonly DiagnosticAction[] {
   return repairActionsAt(revision, path, start, endInput).filter((action) =>
-    action.diagnostic.code !== "syntax/018" &&
-    action.diagnostic.code !== "syntax/021"
+    action.diagnostic.code === "syntax/017" ||
+    arrowFixFor(action.diagnostic.code) !== undefined
   );
 }
 
-/** The safe source edits for arrow and record diagnostics. */
+/** Expand a complete requirement list without replacing comments. */
+function explicitRequirementEdit(
+  tree: SyntaxTree,
+  resolution: ModuleResolution,
+  span: Span,
+): SourceEdit | undefined {
+  const name = [...resolution.targets.keys()].find((node) =>
+    kindOf(tree, node) === SyntaxKind.QualifiedName &&
+    tree.starts[node] === span.start && tree.ends[node] === span.end
+  );
+  if (name === undefined) return undefined;
+  const clause = tree.parents[name];
+  if (
+    kindOf(tree, clause) !== SyntaxKind.WithClause || hasProblem(tree, clause)
+  ) {
+    return undefined;
+  }
+  const entries = kidsOfKind(tree, clause, SyntaxKind.QualifiedName);
+  const range = {
+    source: span.source,
+    start: tree.starts[entries[0]],
+    end: tree.ends[entries[entries.length - 1]],
+  };
+  const trivia = tree.lexed.trivia;
+  if (
+    trivia.starts.some((start, i) =>
+      range.start <= start && start < range.end &&
+      trivia.kinds[i] !== TriviaKind.Whitespace
+    )
+  ) return undefined;
+
+  const methods: string[] = [];
+  for (const entry of entries) {
+    const text = nodeText(tree, entry);
+    if (text === "never") continue;
+    const target = resolution.targets.get(entry);
+    if (target?.kind === "cap") {
+      methods[methods.length] = text;
+    } else if (target?.kind === "service") {
+      const service = resolution.namespace.get(text)?.service;
+      if (service === undefined) return undefined;
+      for (const method of service.entry.methodList) {
+        methods[methods.length] = `${text}.${method.name}`;
+      }
+    } else {
+      return undefined;
+    }
+  }
+  return {
+    span: range,
+    text: methods.length === 0 ? "never" : [...setFrom(methods)].join(" | "),
+  };
+}
+
+/** The safe source edits for structural diagnostics. */
 export function repairActionsAt(
   revision: Revision,
   path: EditorPath,
@@ -212,14 +275,30 @@ export function repairActionsAt(
     return [];
   }
   const tree = module.tree;
+  const resolution = revision.resolution(module.module);
+  let repairedLists = emptySet<number>();
   const diagnostics = [
     ...module.diagnostics,
+    ...(resolution?.diagnostics ?? []),
     ...(revision.moduleInfoAt(path)?.parseDiagnostics ?? []),
   ];
   return diagnostics.flatMap((diagnostic): DiagnosticAction[] => {
     const span = diagnostic.span;
     if (span.source !== path || span.end < start || end < span.start) {
       return [];
+    }
+    if (
+      diagnostic.code === "requirement-contract/005" && resolution !== undefined
+    ) {
+      const edit = explicitRequirementEdit(tree, resolution, span);
+      if (edit === undefined || repairedLists.has(edit.span.start)) return [];
+      repairedLists = repairedLists.add(edit.span.start);
+      return [{
+        title: "Write explicit service methods",
+        function: `${path}:${edit.span.start}`,
+        edits: [edit],
+        diagnostic: diagnostic,
+      }];
     }
     if (diagnostic.code === "syntax/017" || diagnostic.code === "syntax/018") {
       const name = tree.text.slice(span.start, span.end);

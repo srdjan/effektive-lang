@@ -51,9 +51,9 @@ const publishWithStore = (id: ArticleId) ~>
   }
 
 export const publishArticleFeature = (rawId: Text): PublishReceipt
-  with Lexical | Clock | ArticleStore ~>
+  with Lexical.isBlank | Lexical.isWellFormed | Clock.now | ArticleStore.load | ArticleStore.publish ~>
   publishWithStore(checkedId(rawId))
 
 export const publishAllFeature = (rawIds: Text[]): PublishReceipt[]
-  with Lexical | Clock | ArticleStore ~>
+  with Lexical.isBlank | Lexical.isWellFormed | Clock.now | ArticleStore.load | ArticleStore.publish ~>
   map(rawIds, (rawId) ~> publishWithStore(checkedId(rawId)), { concurrency: 1 })

@@ -8,7 +8,7 @@ export const saveWithPool = (total: Cents): QuoteId with DbPool.acquire ~>
     conn.close()
   }
 
-export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool> =
+export const QuoteRepoFromPool: Layer<QuoteRepoPort, never, DbPool.acquire> =
   layer(QuoteRepoPort, {
     save: (total) ~> saveWithPool(total),
   })

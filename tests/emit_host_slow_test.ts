@@ -525,7 +525,7 @@ Deno.test("a service call checks the result of any layer that Effect.provide sup
       `${dir}/main.eff`,
       [
         'import { Text, Entry, Rows } from "./contracts.eff"',
-        "export const get = (key: Text): Entry with Rows ~> Rows.get(key)",
+        "export const get = (key: Text): Entry with Rows.get ~> Rows.get(key)",
         "",
       ].join("\n"),
     );

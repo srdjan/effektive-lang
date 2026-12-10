@@ -639,7 +639,7 @@ Deno.test("inlay hints: a diagnostic at the first offset of the function hides i
   );
 });
 
-Deno.test("completion after a with keyword offers services and no values", () => {
+Deno.test("completion after a with keyword offers service methods and no values", () => {
   const text =
     "type Int = int\nservice Clock { now(): Int }\nconst other = (): Int => 1\nexport const f = (): Int with Cl ~> Clock.now()\n";
   const loaded = Program("").update({
@@ -650,7 +650,7 @@ Deno.test("completion after a with keyword offers services and no values", () =>
     completionsAt(loaded.value, "m.eff", text.indexOf("Cl ~>") + 2).map((c) =>
       c.label
     ),
-    ["Clock"],
+    ["Clock.now"],
   );
 });
 

@@ -369,17 +369,22 @@ Deno.test("the users interface exports functions and carries contract support", 
   ]);
 });
 
-Deno.test("a whole service name in uses expands to all its methods", () => {
+Deno.test("a whole service name in with reports the required method syntax", () => {
   const project = checkText(`
 service Store {
   get(id: Text): Text
   put(id: Text, value: Text): void
 }
-export const run = (id: Text): Text with Store => Store.get(id)
+export const run = (id: Text): Text with Store ~> Store.get(id)
 type Text = string
 `);
-  const run = signatureOf(project, "m", "value:m#run");
-  assertEquals(run.requirements, ["cap:m#Store.get", "cap:m#Store.put"]);
+  assertEquals(
+    project.diagnostics.map((d) => [d.code, d.message]),
+    [[
+      "requirement-contract/005",
+      "write the required methods of service `Store`",
+    ]],
+  );
 });
 
 Deno.test("methods of a service have effect functions with failures and no requirements", () => {
@@ -870,7 +875,7 @@ export const show = (name: Name, wrapper: Wrapper): Name => name
   assert(fresh.aliasOf("type:a#Wrapper") !== undefined);
 });
 
-Deno.test("a service from another module expands through its interface", () => {
+Deno.test("service methods from another module resolve through its interface", () => {
   const files = {
     "effektive.json": "{}",
     "a.eff": `
@@ -882,7 +887,7 @@ type Text = string
 `,
     "b.eff": `
 import { Store } from "./a.eff"
-export const copy = (id: Text): Text with Store => Store.get(id)
+export const copy = (id: Text): Text with Store.get | Store.put ~> Store.get(id)
 type Text = string
 `,
   };

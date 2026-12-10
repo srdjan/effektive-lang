@@ -77,7 +77,7 @@
       {
         "kind": "write",
         "path": "/proj/pay.ts.map",
-        "sha256": "7b43342bd4f4d42cc24e13a96b79866056edf01bd1bd1f7735ad08b49e92f09f"
+        "sha256": "e677e249b39818fc16be109972775d2384486bbcc34aa032e526a84e098e4a8e"
       },
       {
         "kind": "stderr",
@@ -1274,6 +1274,23 @@
       {
         "kind": "stdout",
         "text": "requirement-contract-retry-unscoped-scope.eff:4:11: note: requires `Scope` here\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-requirement-contract-whole-service": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "requirement-contract-whole-service.eff:4:35: error requirement-contract/005: write the required methods of service `Store`\n"
       },
       {
         "kind": "stderr",

@@ -159,7 +159,7 @@ const TEMPLATES: readonly Template[] = [
   },
   {
     label: "with short",
-    head: "(n: Int): Int with Clock",
+    head: "(n: Int): Int with Clock.now",
     tail: "{ Clock.now()\n  Log.write(n) }",
     before: ["requirement-contract/001"],
     contract: "Add missing with entries",
@@ -214,7 +214,7 @@ const TEMPLATES: readonly Template[] = [
   },
   {
     label: "write fails before with",
-    head: "(n: Int): Int with Clock",
+    head: "(n: Int): Int with Clock.now",
     tail: "{ Clock.now()\n  fail(Stop({})) }",
     before: [],
     contract: null,

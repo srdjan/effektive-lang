@@ -215,7 +215,7 @@ If a retired pipe expression reaches lowering, lowering returns an internal erro
 
 The export's `with` bound covers calls through imported services and private helpers. The compiler can fix missing methods or `Scope` when it can name them. A deferred input or result carries its own requirements. Running that value adds its requirements to the caller. Architecture rules continue to inspect produced deferred values.
 
-**Whole-service requirements.** A service name in a requirement list expands to every declared method. Adding a method widens that list even when the function body stays the same. The equivalent rewrite lists every method in the original service. A sole empty-service entry becomes `never`. Keep `Scope` in requirements and whole-service names in the first `Layer<P, E, R>` slot for provision.
+**Whole-service requirements.** At the audit baseline, a service name in a requirement list expanded to every declared method. Adding a method widened the list even when the function body stayed the same. The rewrite lists every method in the original service. A sole empty-service entry becomes `never`. `Scope` names the reserved requirement. The first `Layer<P, E, R>` slot takes whole services for provision.
 
 The census at `9da6f83e` found 21 entries in nine compiler fixture files and one in the website examples. The compiler entries include 12 arrow clauses and nine Layer acquisition entries. A comparison of all 22 rewrites covered 26 modules in six fixture projects. It preserved emitted TypeScript, interface hashes, effect sets, diagnostic codes and messages, and architecture results. The independent validator also gave the same results. A separate scan found 38 candidates in 12 TypeScript test files, including parser and editor recovery cases.
 
@@ -233,7 +233,9 @@ Use the contextual type for inline callback parameters where the body has the sa
 
 Omit trailing defaults in type arguments. The strict probes matched interface hashes and generated TypeScript for `Effect`, `Stream`, `Sink`, `Layer`, and three Schema forms. Keep interior placeholders for later slots. Removing the empty decode requirement from an encode-only `Schema` moves the requirement to decoding. A Sink's nonempty leftover type also changes its interface.
 
-**Next migration.** Retire whole-service entries in requirement positions. Use the resolver to distinguish Layer provision and `Scope`. Check the CLI diagnostic and editor action, including an empty service. Keep the deliberate parser and editor recovery cases. Verify that a new service method leaves the rewritten bound fixed.
+The compiler now reports `requirement-contract/005` for a whole service in a requirement list. The CLI and editor can expand a complete list whose entries resolve. A list with comments requires a manual edit. The CLI receipt checks that a later method still needs its own requirement entry. The editor offers qualified methods for requirements and whole services for provision. [CLI receipt](../../fixtures/e2e/cli/written-contracts-scope/receipt.json)
+
+**Next migration.** Require omission where explicit `unknown` selects the same checked entry inference. Preserve raw decoder inputs and the types supplied by function bindings.
 
 ### OW5. Explicit tagging
 

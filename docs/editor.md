@@ -63,6 +63,8 @@ read the arrow, and the two arrows have the same width. So the edit changes no
 mode and adds no diagnostic. The action carries its diagnostic. A nested arrow
 and a module-level function get the same action.
 
+The whole-service requirement fix lists every current method of the old service. If the list is empty after expansion, the fix writes `never`. The action requires a complete list with resolved names. Comments inside the list require a manual edit.
+
 A second action writes the inferred failure set of a function as a `fails`
 clause, such as `fails StoreUnavailable | UserMissing`. The action is offered
 when the cursor is in the header of a module-level function that has a written

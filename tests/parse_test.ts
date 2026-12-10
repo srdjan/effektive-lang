@@ -969,7 +969,7 @@ type TupleHolder = [
 ]
 export const f = (
   s: Stream
-    <Int, Boom, Svc>,
+    <Int, Boom, Svc.ping>,
 ): Int => 1
 `;
   assertEquals(diagnosticsOf(insideContainers), []);

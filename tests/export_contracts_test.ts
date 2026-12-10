@@ -162,7 +162,7 @@ Deno.test("the inlay hint of an export stands at the end of the result type, bef
   const text = `type Text = string
 error E = { m: string }
 export service Users { find(id: Text): Text fails E }
-export const f = (id: Text): Text with Users ~> Users.find(id)
+export const f = (id: Text): Text with Users.find ~> Users.find(id)
 `;
   const revision = load({ "m.eff": text });
   assertEquals(codesOf(revision), []);
@@ -171,7 +171,7 @@ export const f = (id: Text): Text with Users ~> Users.find(id)
     end: text.length,
   });
   assertEquals(hints, [{
-    position: text.indexOf(" with Users"),
+    position: text.indexOf(" with Users.find"),
     label: " fails E",
   }]);
 });

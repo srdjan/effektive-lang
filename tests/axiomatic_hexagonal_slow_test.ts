@@ -89,7 +89,7 @@ export service Repo {
 }
 export const PoolLive: Layer<Pool> = layer(Pool, { query: (n) => n * 2 })
 export const ClockLive: Layer<ClockPort> = layer(ClockPort, { offset: () => 10 })
-export const RepoLive: Layer<Repo, never, Pool | ClockPort> =
+export const RepoLive: Layer<Repo, never, Pool.query | ClockPort.offset> =
   layer(Repo, {
     save: (n) ~> Pool.query(n) + ClockPort.offset(),
     tag: () ~> ClockPort.offset(),

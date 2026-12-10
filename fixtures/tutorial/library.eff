@@ -30,7 +30,7 @@ export const findBook = (id: BookId): Book with Shelf.find ~>
     None => fail(BookMissing({ id: id }))
   }
 
-export const titleOf = (id: BookId): Title with Shelf ~>
+export const titleOf = (id: BookId): Title with Shelf.all | Shelf.find | Shelf.save ~>
   try {
     findBook(id).title
   } catch {

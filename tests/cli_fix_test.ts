@@ -47,13 +47,13 @@ Deno.test("check --fix adds a missing failure to a written fails clause", async 
   const r = await run(["check", ROOT, "--fix"], {
     ...CONFIG,
     "a.eff": SERVICE + "export error Other = { id: Id }\n" +
-      "export const load = (id: Id): Id fails Other with Store ~> Store.find(id)\n",
+      "export const load = (id: Id): Id fails Other with Store.find ~> Store.find(id)\n",
   });
   assertEquals(r.code, 0, r.stderr);
   assertEquals(
     r.m.files.get(`${ROOT}/a.eff`),
     SERVICE + "export error Other = { id: Id }\n" +
-      "export const load = (id: Id): Id fails Other | Missing with Store ~> Store.find(id)\n",
+      "export const load = (id: Id): Id fails Other | Missing with Store.find ~> Store.find(id)\n",
   );
 });
 

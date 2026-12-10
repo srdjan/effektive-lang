@@ -704,7 +704,7 @@ const forward = (input: unknown): Positive fails SchemaError ~> entry(input)
 const direct = (raw: unknown): Positive fails SchemaError ~> entry({ amount: raw })
 const invalid = (raw: unknown): Positive fails SchemaError ~> entry({ amount: 0 })
 service Host { raw(): unknown }
-const hidden = (): Positive fails SchemaError with Host ~> entry({ amount: Positive(Host.raw()) })
+const hidden = (): Positive fails SchemaError with Host.raw ~> entry({ amount: Positive(Host.raw()) })
 `);
   assertEquals(parameterTypes(project, "m", "forward"), ["unknown"]);
   assertEquals(parameterTypes(project, "m", "direct"), ["unknown"]);
