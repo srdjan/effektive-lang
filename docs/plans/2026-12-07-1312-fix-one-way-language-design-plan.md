@@ -271,7 +271,17 @@ Effect 4.1.2 routes both forms through `raceAll`. Seven runtime probes matched r
 
 The compiler now reports `type-mismatch/004` for two source arguments and shows `race([left, right])`. The CLI scenario checks ordered initialization, a typed initialization failure before job start, and loser cleanup before return. A nonempty array literal without spreads emits a direct `Effect.raceAll` call. Both computed and literal empty arrays cause a `RangeError` defect. A version 13 payload from the previous compiler still validates and emits identical TypeScript. [CLI scenario](../../tests/e2e/cli_slow_test.ts) [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
 
-Use `while` for retry and repeat predicates. With both old keys present, `until` runs only after a true `while`. Preserve that order and its conditional effects. Check type and effect inference for a combined callback. Bind predicate factories once before wrapping them. Preserve their evaluation order with the schedule and other options.
+Use `while` for retry and repeat predicates. Invert a lone `until` as `!stop(value)`. Combine two predicates as `keep(value) && !stop(value)`. Use `~>` when either call runs effects. Keep inline predicates in context. An extracted `retry` predicate needs the job failure type in its parameter annotation. An extracted `repeat` predicate needs the job success type.
+
+**Predicate comparison.** At compiler `50699170`, the census found 16 authored `until` options across seven files. Ten use `retry` and six use `repeat`. The static sites include one callback factory and three calls that use both predicates. Generated test cases also use `until`. Site revision `9896fcc` describes the option in prose and has no source example that uses it.
+
+The runtime probes matched attempt counts, callback events, results, and failure causes. The type probes kept the tested interface hashes, failure sets, and service requirements. An extracted unannotated predicate lost its inferred input type when it read a field. A `RetrySchedule` still checks the job's failure type. Failures from predicates still enter the enclosing contract.
+
+Effect 4.1.2 steps the schedule before either predicate. A false `while` skips `until`. The count limit runs after both predicates continue. The `times: 0` probe ran one job and invoked both predicates on its result. The test clock recorded attempts at 0, 10, 20, and 30 ms. Schedule exhaustion stopped the predicates on that step.
+
+Bind predicate factories once in the original option order and scope. Keep schedule construction in that order. A deferred call builds its options on each run of the deferred value. The probes preserved setup failures before the first job. Moving factory calls inside the callback repeated them and let a job run before a setup failure. In `retry`, the checker also rejects a factory without replay permission when the predicate invokes it.
+
+**Predicate acceptance.** Retire `until` in source options for `retry` and `repeat`. Report `type-mismatch/010` at the field and show the `while` rewrite. Preserve the old input context when checking a rejected field. The prototype gave one diagnostic per field with that context. Removing the context also produced unknown-type errors in valid predicate bodies. Ordinary `until` names and record fields stay valid. The version 13 validator and emitter retain legacy options. Verify exact order, typed failures, delays, and the two source diagnostics in a CLI scenario.
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
 
@@ -371,7 +381,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF41 (immediate effect) | Canonicalize | OW6 (effect and collection APIs). Call the effectful operation directly. Keep `run` for deferred values. Verify the timing of both. |
 | OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use implicit suspension for inline jobs. Keep stored computations and verify when arguments run. |
 | OWF43 (race overload) | Retired | OW6 (effect and collection APIs). Use one array in source. Keep version 13 IR support for existing payloads. |
-| OWF44 (retry predicates) | Retire | OW6 (effect and collection APIs). Use `while`. Preserve the old combined predicate order and short circuit effects. |
+| OWF44 (retry and repeat predicates) | Retire | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
 | OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed counts and schedules for delays or failure-specific policy. Assert attempts and virtual time. |
 | OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` for one repeated job and blocks for distinct steps. Verify termination behavior. |
 | OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use flat merges for independent layers. Check sharing and evaluation before flattening. |
