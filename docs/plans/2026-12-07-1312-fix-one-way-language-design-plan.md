@@ -385,7 +385,17 @@ Verify exact race results, failures and defects, loser finalizers, and the empty
 
 **Files.** `src/core/check_builtins/schema.ts`, `src/core/emit/families/schema.ts`, `src/core/infer_inputs.ts`, `docs/inferred-input-contracts.md`, and the CLI and service workflow scenarios.
 
-Keep the two-argument `schemaDecode` and `schemaEncode` forms. Move a contextual identity Schema to a named, typed binding such as `const codec: Schema<User> = schema()`. Put a decoder of sealed data in its owning module. Allow a foreign caller to encode with the owner Schema where the sealed rule permits it. Keep argument and validation order.
+Keep the two-argument `schemaDecode` and `schemaEncode` forms. Use a named identity Schema with the same type as the shorthand. For example, `const codec: Schema<User> = schema()` supplies a Schema for `User`. Put a decoder of sealed data in its owning module. A foreign caller can encode sealed data with the owner Schema. Keep argument and validation order.
+
+**Schema runner comparison.** One-argument `schemaDecode` derives its Schema from the expected result type. One-argument `schemaEncode` derives its Schema from the checked argument type. The surrounding result can supply a hint when the checker checks that argument. Both calls lower to the same runner as an explicit call with an identity Schema. A bare `schema()` in the first argument gives `type-mismatch/010`. [Runner checker](../../src/core/check_builtins/schema.ts) [Runner lowering](../../src/core/lower.ts)
+
+At compiler `f167f278`, 238 tracked `.eff` files contained six one-argument runner calls. At site `12001a8`, 30 tracked `.eff` files contained the six mirrored calls. All seven runner calls in the 75 embedded Effektive panels used two arguments. Scratch copies replaced the six compiler calls across four projects. Both variants passed strict builds and kept the interface hashes of all ten modules.
+
+The runtime probes matched records, recursive tagged data, and exact `SchemaError` issues with the corresponding identity Schemas. Both forms discarded extra wire fields. An omitted optional field stayed absent. Both `try` expressions caught the same refinement issue and propagated the input's typed failure. A host input that failed the `Age` refinement exposed the choice of Schema. Using the nullable result type for the Schema changed the issue from `Composite` to `AnyOf`.
+
+An explicit transformation Schema can change the wire type and require different services for decode and encode. A service that selects the Schema runs before the input expression. When Schema selection failed, the probe did not read the input.
+
+A caller can currently decode to an unsealed private type when a public function supplies that type as context. The contextual call passed a strict build. A consumer binding that imported the private type failed with `unknown-name/002`. An exported identity Schema and an owner-side decoder each preserved the observed result and failure. If a caller cannot name this private type, the owner must supply a Schema or decoder for the explicit form.
 
 Land the runner change independently once the arrow baseline settles. Run the tagged union and directional capability checks on the revised tag and service rules.
 
@@ -483,7 +493,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF49 (map and filter via fold) | Canonicalize | OW8 (public reference and closure). Teach `map` and `filter` for per-element work and `fold` for reduction. Keep general callbacks legal. |
 | OWF50 (record update or rebuild) | Canonicalize | OW8 (public reference and closure). Use spread for updates and a literal for new records. Check identity and absent fields. |
 | OWF51 (default log level) | Canonicalize | OW6 (effect and collection APIs). Omit `level: "info"`. Keep structured fields and omit the options record when no fields remain. |
-| OWF52 (Schema runner arity) | Retire | OW7 (Schema and validation). Migrate the one-argument form to an explicit type-derived Schema and a two-argument runner. |
+| OWF52 (Schema runner arity) | Retire | OW7 (Schema and validation). Use an explicit identity Schema for the same checked type. A private contextual type can require a Schema or decoder from its owner. |
 | OWF53 (derivation or composition) | Canonicalize | OW7 (Schema and validation). Derive identity shapes. Compose directional or transformed shapes. Compare the simple identity witness. |
 | OWF54 (Schema rejection) | Retain | OW7 (Schema and validation). Return `None` for standard rejection. Fail with `SchemaIssue` for authored detail. Verify the exact issue. |
 | OWF55 (factory and defaults) | Canonicalize | OW7 (Schema and validation). Use constructor defaults for make input and wire defaults for decode. Keep factories for application decisions. |
