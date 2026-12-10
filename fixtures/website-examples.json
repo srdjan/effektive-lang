@@ -202,6 +202,7 @@
       "spec-recovery": "users.eff",
       "spec-example-users": "users.eff",
       "spec-diagnostics": "users.eff",
+      "spec-deferred": "deferred-check.eff",
       "spec-main": "main.eff",
       "users-declarations": "users-service.eff",
       "users-lookup": "users.eff",
@@ -213,14 +214,12 @@
       "book-retry-safety": "retry-safety.eff"
     },
     "preludes": {
+      "deferred-check.eff": "import { OrderId } from \"./payment-services.eff\"\nimport { pay } from \"./pay.eff\"\n\nconst checkDeferred = (id: OrderId) ~>\n  ",
       "users.eff": "import { Name, StoreUnavailable, User, UserId, UserMissing, Users } from \"./users-service.eff\"\n",
       "retry-safety.eff": "export type OrderId = string\nexport type ChargeKey = string\nexport type Cents = int\nexport type Email = string\n\nexport type Order = {\n  id: OrderId,\n  totalCents: Cents,\n  email: Email\n}\n\nexport type Receipt = {\n  id: OrderId,\n  chargedCents: Cents\n}\n\nexport error GatewayUnavailable = { message: string }\n\n"
     },
     "diagnostics": {
       "spec-pipe": [],
-      "spec-deferred": [
-        "pay.eff:36:1: error syntax/009: unexpected `retry`; expected a declaration"
-      ],
       "spec-diagnostics": [
         "users.eff:10:45: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
       ]
