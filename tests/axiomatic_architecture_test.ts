@@ -859,7 +859,7 @@ export const bg: Layer<Bg, never, Note.write> = layer(Bg, {
   });
   assertEquals(scopedLayer.diagnostics, []);
 
-  // 4. retry rejects unannotated capability and Scope inside while/until callbacks
+  // 4. retry rejects unannotated capability and Scope inside while callbacks
   const retryPredicates = check({
     "effektive.json": "{}\n",
     "m.eff": `
@@ -870,7 +870,7 @@ export service S { readonly read(): Int fails E; unsafe(e: E): Bool }
 export const w = (): Int fails E with S.read | S.unsafe ~>
   retry(S.read(), { while: (e) ~> S.unsafe(e) })
 export const u = (): Int fails E with S.read | Scope ~>
-  retry(S.read(), { until: (_e) ~> { forkScoped(1); true } })
+  retry(S.read(), { while: (_e) ~> { forkScoped(1); !true } })
 `,
   });
   const retryCodes = retryPredicates.diagnostics.filter((d) =>

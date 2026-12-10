@@ -13,8 +13,8 @@ export const times = (): Int fails Stop with Jobs.next ~>
   repeat(Jobs.next(), { times: 2 })
 export const whileSmall = (): Int fails Stop with Jobs.next ~>
   repeat(Jobs.next(), { while: (n) => n < 3 })
-export const untilBig = (): Int fails Stop with Jobs.next ~>
-  repeat(Jobs.next(), { until: (n) => n >= 4 })
+export const whileNotBig = (): Int fails Stop with Jobs.next ~>
+  repeat(Jobs.next(), { while: (n) => !(n >= 4) })
 export const forever = (): never fails Stop with Jobs.next ~>
   repeat(Jobs.next())
 export const limited = (): never fails TimeoutError | Stop with Jobs.next ~>
@@ -65,20 +65,20 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("while and until stop on a success value", async () => {
+Deno.test("while stops on a success value", async () => {
   const result = await compileAndRun(
     SOURCE,
     `${HARNESS}
 console.log(JSON.stringify({
   whileSmall: await run(M.whileSmall()),
-  untilBig: await run(M.untilBig()),
+  whileNotBig: await run(M.whileNotBig()),
 }));
 `,
   );
   assertEquals(result, {
     // while runs the job again only while the last value is below 3.
     whileSmall: { runs: 3, outcome: { ok: 3 } },
-    untilBig: { runs: 4, outcome: { ok: 4 } },
+    whileNotBig: { runs: 4, outcome: { ok: 4 } },
   });
 });
 

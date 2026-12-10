@@ -42,7 +42,6 @@ Deno.test("each retry option is accepted alone", () => {
       "{ times: 3 }",
       "{ schedule: retrySchedule(" + POLICY + ") }",
       "{ while: (e) => true }",
-      "{ until: (e) => false }",
       "{ while: (e: Stop) => true }",
     ]
   ) assertEquals(retryWith(options), [], options);
@@ -52,18 +51,18 @@ Deno.test("retry options combine", () => {
   assertEquals(
     retryWith(
       "{ times: 2, schedule: retrySchedule(" + POLICY +
-        "), until: (e) => false, while: (e) => true }",
+        "), while: (e) => true && !false }",
     ),
     [],
   );
 });
 
-Deno.test("the callbacks of while and until take the job failure union and return boolean", () => {
+Deno.test("the callback of while takes the job failure union and returns boolean", () => {
   assertEquals(retryWith("{ while: (e: Other) => true }"), [
     "type-mismatch/003 parameter 1 of the callback has type Other, but the collection supplies Stop",
   ]);
-  assertEquals(retryWith("{ until: (e) => 1 }"), [
-    "type-mismatch/003 the retry `until` result has type int, but boolean is expected",
+  assertEquals(retryWith("{ while: (e) => 1 }"), [
+    "type-mismatch/003 the retry `while` result has type int, but boolean is expected",
   ]);
   assertEquals(retryWith("{ while: (a, b) => true }"), [
     "type-mismatch/004 the callback of `retry` takes 1 parameter, but the function takes 2",
@@ -97,16 +96,16 @@ export const a = ${SIG} ~> ${RETRY}{ schedule: s })\n`;
 
 Deno.test("an unknown key, a duplicate key, and an empty record are diagnostics", () => {
   assertEquals(retryWith("{ count: 1 }"), [
-    "type-mismatch/010 `retry` has no option `count`; the options are times, schedule, while, until",
+    "type-mismatch/010 `retry` has no option `count`; the options are times, schedule, while",
   ]);
   assertEquals(retryWith("{ times: 1, times: 2 }"), [
     "type-mismatch/010 `retry` option `times` appears twice",
   ]);
   assertEquals(retryWith("{ }"), [
-    "type-mismatch/010 `retry` needs at least one of `times`, `schedule`, `while`, or `until`",
+    "type-mismatch/010 `retry` needs at least one of `times`, `schedule`, or `while`",
   ]);
   assertEquals(retryWith("3"), [
-    "type-mismatch/010 `retry` needs an options record with `times`, `schedule`, `while`, or `until`",
+    "type-mismatch/010 `retry` needs an options record with `times`, `schedule`, or `while`",
   ]);
 });
 
@@ -114,7 +113,7 @@ Deno.test("times stays a nonnegative safe integer literal in a combined record",
   for (const times of ["1.5", "0 - 1", "n"]) {
     assertEquals(
       retryWith(
-        `{ times: ${times}, until: (e) => true }`,
+        `{ times: ${times}, while: (e) => !false }`,
         "(n: Int): Int fails Stop with Jobs.next",
       ),
       [
@@ -146,7 +145,7 @@ Deno.test("while is a record label but not a name", () => {
 // ------------------------------------------------------------------ lowering
 
 const SOURCE = `${HEAD}export const times = ${SIG} ~> ${RETRY}{ times: 3 })
-export const both = ${SIG} ~> ${RETRY}{ times: 3, until: (e) => false })
+export const both = ${SIG} ~> ${RETRY}{ times: 3, while: (e) => !false })
 const policy: RetrySchedule<Stop> = retrySchedule(${POLICY})
 export const sched = ${SIG} ~> ${RETRY}{ schedule: policy })
 export const gated = ${SIG} ~> ${RETRY}{ schedule: policy })
@@ -160,7 +159,7 @@ Deno.test("a times-only record keeps the retry kind and every other record lower
   assertEquals(allExprs(ir, "retry-with-schedule").length, 3);
   const [both] = allExprs(ir, "retry-with-schedule");
   assert(both.options.kind === "record");
-  assertEquals(both.options.fields.map((f) => f.name), ["times", "until"]);
+  assertEquals(both.options.fields.map((f) => f.name), ["times", "while"]);
 });
 
 // ------------------------------------------------------------------ validator
@@ -173,7 +172,7 @@ function options(ir: ModuleIR): Extract<Expr, { kind: "record" }> {
   return e;
 }
 
-const REC = "{ times: int, until: (error:m#Stop) => boolean [pure] }";
+const REC = "{ times: int, while: (error:m#Stop) => boolean [pure] }";
 const OPTS = "declarations[8].body.options";
 
 const FORGES: readonly (readonly [
@@ -192,13 +191,13 @@ const FORGES: readonly (readonly [
     (options(ir).fields[1] as { name: string }).name = "times";
   }, [
     `validation/002 ${OPTS}.fields[1]: the field times appears twice`,
-    `validation/002 ${OPTS}: the construction is missing the required fields [until]`,
+    `validation/002 ${OPTS}: the construction is missing the required fields [while]`,
     `validation/006 ${OPTS}.fields[1]: retry option times appears twice`,
   ]],
   ["an empty retry options record", (ir) => {
     (options(ir) as { fields: unknown }).fields = [];
   }, [
-    `validation/002 ${OPTS}: the construction is missing the required fields [times, until]`,
+    `validation/002 ${OPTS}: the construction is missing the required fields [times, while]`,
     `validation/006 ${OPTS}: retry needs at least one option`,
   ]],
   ["a negative times option", (ir) => {
@@ -206,19 +205,29 @@ const FORGES: readonly (readonly [
   }, [
     `validation/006 ${OPTS}.fields[0].value: retry needs a finite nonnegative safe integer literal for times`,
   ]],
-  ["a while option that is not a function", (ir) => {
-    const fields = options(ir).fields as { name: string; value: Expr }[];
-    fields[1] = { name: "while", value: fields[0].value };
+  ["a version 13 until option that is not a function", (ir) => {
+    const record = options(ir);
+    const fields = record.fields as { name: string; value: Expr }[];
+    fields[1] = { name: "until", value: fields[0].value };
+    assert(record.type.kind === "record");
+    const typeFields = record.type.fields as {
+      name: string;
+      type: Expr["type"];
+      optional: boolean;
+    }[];
+    typeFields[1] = {
+      name: "until",
+      type: fields[0].value.type,
+      optional: false,
+    };
   }, [
-    `validation/002 ${OPTS}.fields[1]: the record type ${REC} has no field while`,
-    `validation/002 ${OPTS}: the construction is missing the required fields [until]`,
-    `validation/006 ${OPTS}.fields[1]: retry while needs a one-parameter function`,
+    `validation/006 ${OPTS}.fields[1]: retry until needs a one-parameter function`,
   ]],
   ["a schedule option that is not a schedule", (ir) => {
     (options(ir).fields[1] as { name: string }).name = "schedule";
   }, [
     `validation/002 ${OPTS}.fields[1]: the record type ${REC} has no field schedule`,
-    `validation/002 ${OPTS}: the construction is missing the required fields [until]`,
+    `validation/002 ${OPTS}: the construction is missing the required fields [while]`,
     `validation/006 ${OPTS}.fields[1]: retry needs a retry schedule in schedule`,
   ]],
   ["retry options that are not a record", (ir) => {
@@ -251,6 +260,16 @@ for (const [name, change, expected] of FORGES) {
     assertEquals(forged(change), expected);
   });
 }
+
+Deno.test("the validator accepts a version 13 retry record with until", () => {
+  const found = forged((ir) => {
+    const record = options(ir);
+    (record.fields[1] as { name: string }).name = "until";
+    assert(record.type.kind === "record");
+    (record.type.fields[1] as { name: string }).name = "until";
+  });
+  assertEquals(found, []);
+});
 
 Deno.test("B10: retrySchedule checks the attempt parameter contravariantly", () => {
   const head = `type Int = int

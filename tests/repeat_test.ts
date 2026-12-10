@@ -57,18 +57,18 @@ Deno.test("each repeat option is accepted alone", () => {
     const options of [
       "{ times: 3 }",
       "{ while: (n) => true }",
-      "{ until: (n: Int) => false }",
-      "{ times: 2, until: (n) => n > 1, while: (n) => true }",
+      "{ while: (n: Int) => !false }",
+      "{ times: 2, while: (n) => true && !(n > 1) }",
     ]
   ) assertEquals(repeatWith(options), [], options);
 });
 
-Deno.test("while and until receive the job success type", () => {
+Deno.test("while receives the job success type", () => {
   assertEquals(repeatWith("{ while: (n: Text) => true }"), [
     "type-mismatch/003 parameter 1 of the callback has type Text, but the collection supplies Int",
   ]);
-  assertEquals(repeatWith("{ until: (n) => n }"), [
-    "type-mismatch/003 the repeat `until` result has type Int, but boolean is expected",
+  assertEquals(repeatWith("{ while: (n) => n }"), [
+    "type-mismatch/003 the repeat `while` result has type Int, but boolean is expected",
   ]);
   assertEquals(repeatWith("{ while: (a, b) => true }"), [
     "type-mismatch/004 the callback of `repeat` takes 1 parameter, but the function takes 2",
@@ -97,29 +97,29 @@ Deno.test("schedule is no option of repeat", () => {
 export const a = ${SIG} ~> ${REPEAT}{ schedule: r })\n`,
     ),
     [
-      "type-mismatch/010 `repeat` has no option `schedule`; the options are times, while, until",
+      "type-mismatch/010 `repeat` has no option `schedule`; the options are times, while",
     ],
   );
   assertEquals(repeatWith("{ schedule: 3 }"), [
-    "type-mismatch/010 `repeat` has no option `schedule`; the options are times, while, until",
+    "type-mismatch/010 `repeat` has no option `schedule`; the options are times, while",
   ]);
   assertEquals(repeatWith("{ times: 2, schedule: 3 }"), [
-    "type-mismatch/010 `repeat` has no option `schedule`; the options are times, while, until",
+    "type-mismatch/010 `repeat` has no option `schedule`; the options are times, while",
   ]);
 });
 
 Deno.test("an unknown key, a duplicate key, and an empty record are diagnostics", () => {
   assertEquals(repeatWith("{ count: 1 }"), [
-    "type-mismatch/010 `repeat` has no option `count`; the options are times, while, until",
+    "type-mismatch/010 `repeat` has no option `count`; the options are times, while",
   ]);
   assertEquals(repeatWith("{ times: 1, times: 2 }"), [
     "type-mismatch/010 `repeat` option `times` appears twice",
   ]);
   assertEquals(repeatWith("{ }"), [
-    "type-mismatch/010 `repeat` needs at least one of `times`, `while`, or `until`",
+    "type-mismatch/010 `repeat` needs at least one of `times` or `while`",
   ]);
   assertEquals(repeatWith("3"), [
-    "type-mismatch/010 `repeat` needs an options record with `times`, `while`, or `until`",
+    "type-mismatch/010 `repeat` needs an options record with `times` or `while`",
   ]);
   assertEquals(repeatWith("{ times: 0 - 1 }"), [
     "type-mismatch/010 `repeat` needs `times` to be a finite nonnegative safe integer literal",
@@ -158,7 +158,7 @@ Deno.test("repeat checks its argument count", () => {
 
 const SOURCE =
   `${HEAD}export const forever = (): never fails Stop with Jobs.next ~> repeat(Jobs.next())
-export const limited = ${SIG} ~> ${REPEAT}{ times: 2, until: (n) => n > 2 })
+export const limited = ${SIG} ~> ${REPEAT}{ times: 2, while: (n) => !(n > 2) })
 export const policy: RetrySchedule<Stop> = retrySchedule((e: Stop, n: Int): Option<Duration> => None)
 `;
 
@@ -169,7 +169,7 @@ Deno.test("repeat lowers to the repeat kind with null or record options", () => 
   const [forever, limited] = allExprs(ir, "repeat");
   assertEquals(forever.options, null);
   assert(limited.options?.kind === "record");
-  assertEquals(limited.options.fields.map((f) => f.name), ["times", "until"]);
+  assertEquals(limited.options.fields.map((f) => f.name), ["times", "while"]);
 });
 
 // ------------------------------------------------------------------ validator
@@ -223,6 +223,16 @@ Deno.test("the validator rejects a schedule option in a repeat record", () => {
     ),
     found.join("\n"),
   );
+});
+
+Deno.test("the validator accepts a version 13 repeat record with until", () => {
+  const found = forged((ir) => {
+    const record = limitedOptions(ir);
+    (record.fields[1] as { name: string }).name = "until";
+    assert(record.type.kind === "record");
+    (record.type.fields[1] as { name: string }).name = "until";
+  });
+  assertEquals(found, []);
 });
 
 Deno.test("the validator rejects a repeat job that is not a function", () => {

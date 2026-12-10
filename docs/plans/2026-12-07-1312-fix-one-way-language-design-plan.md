@@ -283,6 +283,8 @@ Bind predicate factories once in the original option order and scope. Keep sched
 
 **Predicate acceptance.** Retire `until` in source options for `retry` and `repeat`. Report `type-mismatch/010` at the field and show the `while` rewrite. Preserve the old input context when checking a rejected field. The prototype gave one diagnostic per field with that context. Removing the context also produced unknown-type errors in valid predicate bodies. Ordinary `until` names and record fields stay valid. The version 13 validator and emitter retain legacy options. Verify exact order, typed failures, delays, and the two source diagnostics in a CLI scenario.
 
+The compiler now rejects `until` in `retry` and `repeat` options. The CLI scenario checks both field diagnostics and an ordinary `until` name and field. Its runtime receipt records factory order, virtual retry times, typed failures, and repeat short circuiting. Actual version 13 payloads from the previous compiler validate, serialize, and emit identical TypeScript. [CLI scenario](../../tests/e2e/cli_predicate_options_slow_test.ts) [CLI receipt](../../fixtures/e2e/cli/predicate-options/receipt.json)
+
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
@@ -381,7 +383,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF41 (immediate effect) | Canonicalize | OW6 (effect and collection APIs). Call the effectful operation directly. Keep `run` for deferred values. Verify the timing of both. |
 | OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use implicit suspension for inline jobs. Keep stored computations and verify when arguments run. |
 | OWF43 (race overload) | Retired | OW6 (effect and collection APIs). Use one array in source. Keep version 13 IR support for existing payloads. |
-| OWF44 (retry and repeat predicates) | Retire | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
+| OWF44 (retry and repeat predicates) | Retired | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
 | OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed counts and schedules for delays or failure-specific policy. Assert attempts and virtual time. |
 | OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` for one repeated job and blocks for distinct steps. Verify termination behavior. |
 | OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use flat merges for independent layers. Check sharing and evaluation before flattening. |

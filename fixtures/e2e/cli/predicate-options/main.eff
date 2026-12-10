@@ -1,0 +1,46 @@
+export type Count = int
+export type Bool = boolean
+export type Label = string
+
+export type NamedValue = { until: Count }
+export error JobFailed = { attempt: Count }
+export error SetupFailed = { label: Label }
+export error PredicateFailed = { label: Label, value: Count }
+
+export service Jobs {
+  readonly attempt(): Count fails JobFailed
+  next(): Count
+}
+
+type RetryPredicate = (error: JobFailed) ~> Bool fails PredicateFailed
+type RepeatPredicate = (value: Count) ~> Bool fails PredicateFailed
+
+export service Build {
+  retryStop(): RetryPredicate fails SetupFailed
+  schedule(): RetrySchedule<JobFailed> fails SetupFailed
+  retryKeep(): RetryPredicate fails SetupFailed
+  repeatStop(): RepeatPredicate fails SetupFailed
+  repeatKeep(): RepeatPredicate fails SetupFailed
+}
+
+export const retryRun = (): Count fails JobFailed | SetupFailed | PredicateFailed with Jobs.attempt | Build.retryStop | Build.schedule | Build.retryKeep ~> {
+  const stop = Build.retryStop()
+  const policy = Build.schedule()
+  const keep = Build.retryKeep()
+  retry(Jobs.attempt(), {
+    schedule: policy,
+    while: (error) ~> keep(error) && !stop(error),
+    times: 3,
+  })
+}
+
+export const repeatRun = (): Count fails SetupFailed | PredicateFailed with Jobs.next | Build.repeatStop | Build.repeatKeep ~> {
+  const stop = Build.repeatStop()
+  const keep = Build.repeatKeep()
+  repeat(Jobs.next(), {
+    while: (value) ~> keep(value) && !stop(value),
+    times: 3,
+  })
+}
+
+export const until = (): Count => ({ until: 7 }).until

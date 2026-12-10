@@ -58,7 +58,7 @@ export const ok = (count: Ref<Int>): Int fails TimeoutError with Store.read | St
       1
     })
     timeout(Store.read() + child, 5ms)
-  }, { times: 2, while: (_e) => true, until: (_e) => false, schedule: policy })
+  }, { times: 2, while: (_e) => true && !false, schedule: policy })
 `;
   assertEquals(validatedDiagnostics(source), []);
 });
@@ -118,7 +118,7 @@ export const s = (): Int fails E with Payments.charge ~>
 export const w = (): Int fails E with Payments.charge ~>
   retry(Payments.charge(), { while: (_e: E) => true })
 export const u = (): Int fails E with Payments.charge ~>
-  retry(Payments.charge(), { until: (_e: E) => true })
+  retry(Payments.charge(), { while: (_e: E) => !true })
 `;
   assertEquals(
     singleDiagnostics(scheduleForms).map((d) => d.code),

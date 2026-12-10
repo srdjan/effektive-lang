@@ -234,13 +234,14 @@ function retryCall(
 
 /** The option keys of each call. Only `retry` takes a `schedule`. */
 const OPTION_KEYS: Readonly<Record<"retry" | "repeat", readonly string[]>> = {
-  retry: ["times", "schedule", "while", "until"],
-  repeat: ["times", "while", "until"],
+  retry: ["times", "schedule", "while"],
+  repeat: ["times", "while"],
 };
 
-/** The option keys of a call as source text, for example "`times`, `while`, or `until`". */
+/** The option keys of a call as source text. */
 function keyList(call: "retry" | "repeat"): string {
   const keys = OPTION_KEYS[call].map((key) => `\`${key}\``);
+  if (keys.length === 2) return keys.join(" or ");
   return `${keys.slice(0, -1).join(", ")}, or ${keys[keys.length - 1]}`;
 }
 
@@ -268,7 +269,7 @@ type OptionsSpec = {
     readonly label: string;
     readonly type: TypeRef;
   }[];
-  /** The one type that `while` and `until` receive. */
+  /** The one type that the predicate receives. */
   readonly element: TypeRef;
 };
 
@@ -341,11 +342,15 @@ function optionRecord(
     const name = parsed.name;
     const info = frame.check(name, parsed.value);
     if (!frame.keys.includes(name)) {
+      const message =
+        name === "until" && (call === "retry" || call === "repeat")
+          ? `replace the \`until\` option of \`${call}\` with \`while\` using \`!stop(value)\`. With both predicates, use \`keep(value) && !stop(value)\``
+          : `\`${call}\` has no option \`${name}\`; the options are ${
+            frame.keys.join(", ")
+          }`;
       c = c.report(
         "type-mismatch/010",
-        `\`${call}\` has no option \`${name}\`; the options are ${
-          frame.keys.join(", ")
-        }`,
+        message,
         parsed.label,
       );
     } else if (seen.has(name)) {
@@ -364,9 +369,8 @@ function optionRecord(
 }
 
 /**
- * Checks a general options record of `retry` or `repeat`: each key is `times`,
- * `while`, or `until`, at most once. A `retry` record also takes `schedule`. The result carries the effects
- * that the callbacks add to the call.
+ * Checks the options and carries the predicate's effects into the call.
+ * Only `retry` takes a `schedule` option.
  */
 function callOptions(
   c: EffectContext,
@@ -381,6 +385,7 @@ function callOptions(
     keyText: keyList(call),
     check: (name, value) => {
       const valueArg: Arg = { node: value };
+      // Preserve the old input context for a rejected `until` predicate.
       if (name === "while" || name === "until") {
         const checked = c.callback(
           call,

@@ -1,5 +1,5 @@
 // Laws BP2-21.L1 to L4 over builtin callbacks and sinks. L1: a generated
-// `retry` with `while` and `until` callbacks that call service methods is
+// `retry` with direct and negated predicates that call service methods is
 // accepted exactly when each called method is `readonly` or `idempotent`, and
 // the effects of the call include each callback failure and requirement; an
 // effectful non-literal `times` option reaches the result effects of the call.
@@ -145,14 +145,14 @@ const METHODS: readonly Method[] = [
   { name: "plF", replayable: false, fails: true },
 ];
 
-/** The option keys of a generated `retry`, in source order. */
-const OPTION_KEYS: readonly (readonly string[])[] = [
-  ["while"],
-  ["until"],
-  ["while", "until"],
-  ["times", "while"],
-  ["times", "until"],
-  ["times", "while", "until"],
+/** The predicate roles of a generated `retry`, with an optional times limit. */
+const OPTION_ROLES: readonly (readonly string[])[] = [
+  ["keep"],
+  ["stop"],
+  ["keep", "stop"],
+  ["times", "keep"],
+  ["times", "stop"],
+  ["times", "keep", "stop"],
 ];
 
 type Callback = { readonly key: string; readonly methods: readonly Method[] };
@@ -165,16 +165,26 @@ function drawCallback(random: Random, key: string): Callback {
   };
 }
 
-const callbackText = (callback: Callback): string => {
+const callbackBody = (callback: Callback): string => {
   const calls = callback.methods.map((m) => `Gate.${m.name}(e)`);
-  const body = calls.length === 1 ? calls[0] : `{ ${calls.join("; ")} }`;
-  return `${callback.key}: (e) ~> ${body}`;
+  return calls.length === 1 ? calls[0] : `{ ${calls.join("; ")} }`;
 };
 
+/** The one while option that preserves direct and negated predicate roles. */
+function whileOption(callbacks: readonly Callback[]): string {
+  const keep = callbacks.find((callback) => callback.key === "keep");
+  const stop = callbacks.find((callback) => callback.key === "stop");
+  if (keep === undefined) return `while: (e) ~> !(${callbackBody(stop!)})`;
+  if (stop === undefined) return `while: (e) ~> ${callbackBody(keep)}`;
+  return `while: (e) ~> (${callbackBody(keep)}) && !(${callbackBody(stop)})`;
+}
+
 /** The diagnostic of a callback that calls a method that cannot replay. */
-function replayMessage(callback: Callback): readonly string[] {
+function replayMessage(callbacks: readonly Callback[]): readonly string[] {
   const names = unique(
-    callback.methods.filter((m) => !m.replayable).map((m) => `Gate.${m.name}`),
+    callbacks.flatMap((callback) => callback.methods).filter((m) =>
+      !m.replayable
+    ).map((m) => `Gate.${m.name}`),
   );
   if (names.length === 0) return [];
   const verb = names.length === 1 ? "is" : "are";
@@ -211,20 +221,19 @@ function sweepRetry(
   for (const seed of seeds) {
     const random = makeRandom(seed);
     for (let step = 0; step < cases; step++) {
-      const keys = pick(random, OPTION_KEYS);
-      const callbacks = keys.filter((key) => key !== "times").map((key) =>
-        drawCallback(random, key)
+      const roles = pick(random, OPTION_ROLES);
+      const callbacks = roles.filter((role) => role !== "times").map((role) =>
+        drawCallback(random, role)
       );
-      const options = keys.map((key) =>
-        key === "times"
-          ? "times: 2"
-          : callbackText(callbacks.find((cb) => cb.key === key)!)
-      ).join(", ");
+      const options = [
+        ...(roles.includes("times") ? ["times: 2"] : []),
+        whileOption(callbacks),
+      ].join(", ");
       const source =
         `${RETRY_HEAD}const probe = () ~> retry(Jobs.next(), { ${options} })\n`;
       const where = `seed ${seed}, step ${step}, options ${options}`;
       const compiled = compile(source);
-      const expected = callbacks.flatMap(replayMessage);
+      const expected = replayMessage(callbacks);
       if (expected.length > 0) {
         assertEquals(compiled.messages, expected, `${where}: rejected`);
         tally(counts, "rejected");
@@ -257,16 +266,11 @@ function sweepRetry(
         validateModule(forged, new Map([["m.eff", source]])).map((d) =>
           d.message
         ),
-        keys.flatMap((key, field) =>
-          callbacks.some((cb) =>
-              cb.key === key &&
-              cb.methods.some((m) => m.name === forgedMethod.name)
-            )
-            ? [
-              `declarations[${at}].body.options.fields[${field}]: retry cannot replay cap:m#Gate.${forgedMethod.name}, which is not declared readonly or idempotent`,
-            ]
-            : []
-        ),
+        [
+          `declarations[${at}].body.options.fields[${
+            roles.includes("times") ? 1 : 0
+          }]: retry cannot replay cap:m#Gate.${forgedMethod.name}, which is not declared readonly or idempotent`,
+        ],
         `${where}: forged method ${forgedMethod.name}`,
       );
       if (called.some((m) => m.fails)) tally(counts, "callback failure");
@@ -307,7 +311,7 @@ const TIMES_ROWS: readonly {
     messages: [LIMIT, BAD_TIMES_WITH],
   },
   {
-    options: "times: Fl.boom(), until: (e) => false",
+    options: "times: Fl.boom(), while: (e) => !false",
     messages: [OTHER, BOOM, BAD_TIMES_WITH],
   },
 ];

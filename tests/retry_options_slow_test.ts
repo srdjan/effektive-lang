@@ -17,8 +17,8 @@ export const timesWhile = (): Int fails Stop with Jobs.next ~>
   retry(Jobs.next(), { times: 2, while: (e) => true })
 export const whileFalse = (): Int fails Stop with Jobs.next ~>
   retry(Jobs.next(), { times: 5, while: (e) => false })
-export const untilGate = (): Int fails Stop | Other with Jobs.next | Gate.allow ~>
-  retry(Jobs.next(), { until: (e) ~> Gate.allow(e) })
+export const whileGateClosed = (): Int fails Stop | Other with Jobs.next | Gate.allow ~>
+  retry(Jobs.next(), { while: (e) ~> !Gate.allow(e) })
 export const recurring = (): Int fails Stop with Jobs.next ~>
   retry(Jobs.next(), { schedule: limited })
 export const timesOnly = (): Int fails Stop with Jobs.next ~>
@@ -89,12 +89,12 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("until with an effectful callback stops when it returns true and adds its failures", async () => {
+Deno.test("an effectful while callback stops when it returns false and adds its failures", async () => {
   const result = await compileAndRun(
     SOURCE,
     `${HARNESS}
-const stops = await run(M.untilGate(), 10, (n) => n >= 3);
-const recovers = await run(M.untilGate(), 1);
+const stops = await run(M.whileGateClosed(), 10, (n) => n >= 3);
+const recovers = await run(M.whileGateClosed(), 1);
 console.log(JSON.stringify({
   stops: [stops.attempts, outcome(stops.exit)],
   recovers: [recovers.attempts, outcome(recovers.exit)],

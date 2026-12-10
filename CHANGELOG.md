@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `retry` and `repeat` use `while` as the predicate option. The compiler reports `type-mismatch/010` for an `until` option. Invert a lone stop predicate with `!stop(value)`. With both predicates, use `keep(value) && !stop(value)`. Use `~>` for an effectful predicate. Bind callback factories in their original order. Ordinary `until` names and record fields remain valid. The version 13 IR validator and emitter still accept the legacy option.
+
 - The `race` builtin accepts one array. Write `race([left, right])` for two jobs. A literal without spreads suspends expressions that produce ordinary values. The version 13 IR validator and emitter still accept the `race` node.
 
 - Declare generated record tags with `tagged type`. Each tag uses `<module>#<Name>`, independent of union membership. `declaration/022` names the records that need explicit tags in a legacy union.

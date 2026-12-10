@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "effect": "npm:effect@4.1.2",
+    "effect/testing": "npm:effect@4.1.2/testing"
+  },
+  "compilerOptions": {
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true
+  }
+}

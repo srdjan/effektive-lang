@@ -991,10 +991,12 @@ const POSITIONS: readonly Position3[] = [
   },
   {
     name: "repeat",
-    label: "until option",
+    label: "negated stop predicate",
     result: "Int",
-    operand: "mkUntil()",
-    body: (o, d) => `repeat(${d.a}, { until: ${o} })`,
+    operand: "mkStop()",
+    body: (o, d) =>
+      `{ const stop: (n: Int) => Bool = ${o}
+  repeat(${d.a}, { while: (n: Int) => !stop(n) }) }`,
     expected: (d) => d.a,
   },
   {
@@ -1134,7 +1136,7 @@ const mkRef = (): Ref<Int> ~> { sleep(1ms)
   makeRef(${d.a}) }
 const mkWhile = (): (e: E) => Bool ~> { sleep(1ms)
   (e: E) => false }
-const mkUntil = (): (n: Int) => Bool ~> { sleep(1ms)
+const mkStop = (): (n: Int) => Bool ~> { sleep(1ms)
   (n: Int) => true }
 const mkLayer = (): Layer<Clock> ~> { sleep(1ms)
   layer(Clock, { now: () => ${d.a} }) }
