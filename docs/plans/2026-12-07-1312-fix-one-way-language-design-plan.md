@@ -335,7 +335,7 @@ The six ordinary array cases returned fresh arrays with equal contents and left 
 
 A key that called `round(x)` before returning `x` raised `RangeError("int overflow")` for `[1e30]`. The natural form returned `[1e30]`. A host array with iterator values `[9, 1]` and indexed values `[3, 2]` sorted to `[1, 9]` by iteration and `[2, 3]` by key. Apply the identity key rule to ordinary arrays and to callbacks that only return their parameter.
 
-Teach the natural order and key selection rule in both references.
+The compiler reference and website specification now describe when to use natural order, when to use a key, and the limits of replacement. [Compiler reference](../language-rules.md#lexer-and-parser)
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
