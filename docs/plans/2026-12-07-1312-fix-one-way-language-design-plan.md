@@ -321,7 +321,7 @@ All three forms acquired one instance when their consumers shared the same depen
 
 The failure probe made B fail after A acquired and C started. The flat and left-nested forms released A before interrupting C. The right-nested form interrupted C before releasing A. All three reported `BuildFailed` from B. Effect 4.1.2 opens child scopes for every merge and closes a failed merge's scope before it reports the failure.
 
-Teach the left grouping rule and the cleanup distinction in both references.
+The compiler reference and website specification now describe the left grouping, cleanup order, and acquisition requirements. [Compiler reference](../language-rules.md#expressions-modes-and-contracts)
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
