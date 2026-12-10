@@ -2308,7 +2308,7 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("DD2 runtime: 1-arg schemaDecode/schemaEncode and 3-layer mergeLayers pass strict check and execute", async () => {
+Deno.test("DD2 runtime: explicit schemaDecode/schemaEncode and 3-layer mergeLayers pass strict check and execute", async () => {
   const output = await compileStrictTarget(
     {
       "main.eff": `
@@ -2317,8 +2317,9 @@ export type Text = string
 export type Pos = int where (n) => n > 0
 export type User = { name: Text, age: Pos }
 
-export const parseUser = (raw: unknown): User fails SchemaError ~> schemaDecode(raw)
-export const encodeUser = (u: User): User fails SchemaError ~> schemaEncode(u)
+const userSchema: Schema<User> = schema()
+export const parseUser = (raw: unknown): User fails SchemaError ~> schemaDecode(userSchema, raw)
+export const encodeUser = (u: User): User fails SchemaError ~> schemaEncode(userSchema, u)
 
 export service S1 { v1(): Int }
 export service S2 { v2(): Int }

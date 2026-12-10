@@ -1,0 +1,10 @@
+export type Text = string
+export type User = { name: Text }
+
+const userSchema: Schema<User> = schema()
+
+export const decodeUser = (raw: unknown): User fails SchemaError ~>
+  schemaDecode(userSchema, raw)
+
+export const encodeUser = (user: User): User fails SchemaError ~>
+  schemaEncode(userSchema, user)

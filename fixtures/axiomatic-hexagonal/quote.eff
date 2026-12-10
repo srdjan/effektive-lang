@@ -23,4 +23,6 @@ export const createQuote = (items: LineItem[]): Quote
 
 export const submitQuote = (input: unknown): Quote
   with InventoryPort.reserve | QuoteRepoPort.save | AuditPort.logQuote | Scope ~>
-  createQuote(schemaDecode(input))
+  createQuote(schemaDecode(itemsSchema, input))
+
+const itemsSchema: Schema<LineItem[]> = schema()

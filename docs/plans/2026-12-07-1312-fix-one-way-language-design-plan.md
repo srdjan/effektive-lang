@@ -395,9 +395,9 @@ The runtime probes matched records, recursive tagged data, and exact `SchemaErro
 
 An explicit transformation Schema can change the wire type and require different services for decode and encode. A service that selects the Schema runs before the input expression. When Schema selection failed, the probe did not read the input.
 
-A caller can currently decode to an unsealed private type when a public function supplies that type as context. The contextual call passed a strict build. A consumer binding that imported the private type failed with `unknown-name/002`. An exported identity Schema and an owner-side decoder each preserved the observed result and failure. If a caller cannot name this private type, the owner must supply a Schema or decoder for the explicit form.
+Before retirement, a caller could decode to an unsealed private type through the expected type of a public function parameter. The contextual call passed a strict build. A consumer binding that imported the private type failed with `unknown-name/002`. An exported identity Schema and an owner-side decoder each preserved the observed result and failure. If a caller cannot name this private type, the owner supplies a Schema or decoder for the explicit form.
 
-Land the runner change independently once the arrow baseline settles. Run the tagged union and directional capability checks on the revised tag and service rules.
+**Runner retirement.** The CLI reports `type-mismatch/004` for both one-argument calls. The grammar retains the two-argument runners. All six calls in the four compiler projects and the six mirrored calls use named identity Schemas. The 13 application and three CLI receipts change only source and generated file hashes. [CLI receipt](../../fixtures/e2e/cli/schema-runner-arity/receipt.json) [Migration guide](../migration.md#schema-runners)
 
 **Derivation and composition.** At compiler `57e4077f`, `schema()` and `schemaStruct` with fields in declaration order matched all ten cases for `Item`. They returned the same values from decode, encode, and make. Both discarded extra wire fields. Both left omitted optional fields absent and rejected explicit `undefined`. They returned the same validation issues. [Schema emission](../../src/core/emit/families/schema.ts)
 
@@ -501,7 +501,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF49 (map and filter via fold) | Canonicalize | OW8 (public reference and closure). Teach `map` and `filter` for per-element work and `fold` for reduction. Keep general callbacks legal. |
 | OWF50 (record update or rebuild) | Canonicalize | OW8 (public reference and closure). Use spread for updates and a literal for new records. Check identity and absent fields. |
 | OWF51 (default log level) | Canonicalize | OW6 (effect and collection APIs). Omit `level: "info"`. Keep structured fields and omit the options record when no fields remain. |
-| OWF52 (Schema runner arity) | Retire | OW7 (Schema and validation). Use an explicit identity Schema for the same checked type. A private contextual type can require a Schema or decoder from its owner. |
+| OWF52 (Schema runner arity) | Retired | OW7 (Schema and validation). Both runners require two arguments. A private type can require a Schema or decoder from its owner. |
 | OWF53 (derivation or composition) | Canonicalize | OW7 (Schema and validation). Derive an identity Schema when it preserves the runtime behavior. Keep composition for distinct transformations, directional rules, or observable field order. |
 | OWF54 (Schema rejection) | Retain | OW7 (Schema and validation). Return `None` for standard rejection. Fail with `SchemaIssue` for authored detail. Verify the exact issue. |
 | OWF55 (factory and defaults) | Canonicalize | OW7 (Schema and validation). Use constructor defaults for make input and wire defaults for decode. Keep factories for application decisions. |

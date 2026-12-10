@@ -805,6 +805,43 @@ Deno.test("cli constructor migration preserves refinement proofs and wire tags",
   assertReceipt(receipt);
 });
 
+Deno.test("cli requires explicit identity schemas for schema runners", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "schema-runner-arity" },
+    async (project) => {
+      const build = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      assertEquals(
+        build.stderr,
+        "1 module, 0 diagnostics, wrote 2 files\n",
+      );
+      const run = await runApplication(project, "main.mts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        decoded: { name: "Ada" },
+        encoded: { name: "Ada" },
+      }]);
+
+      await project.edit(
+        "legacy.eff",
+        `import { User } from "./m.eff"
+export const decodeLegacy = (raw: unknown): User fails SchemaError ~> schemaDecode(raw)
+export const encodeLegacy = (user: User): User fails SchemaError ~> schemaEncode(user)
+`,
+      );
+      const legacy = await project.cli(["check", "."]);
+      assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
+      assertEquals(
+        legacy.stdout,
+        "legacy.eff:2:71: error type-mismatch/004: `schemaDecode` takes 2 arguments, but 1 is given\n" +
+          "legacy.eff:3:69: error type-mismatch/004: `schemaEncode` takes 2 arguments, but 1 is given\n",
+      );
+      assertEquals(legacy.stderr, "2 modules, 2 diagnostics\n");
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check --fix and build --tsc support reserved Scope in with and Effect requirement clauses under writtenContracts", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "written-contracts-scope" },

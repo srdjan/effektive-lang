@@ -11,7 +11,7 @@
     "runtime_test.ts": "sha256:9e186be2e98cf8d2ed126bb7eff9e800518ae8c68cbbb7005b6cd5e0d3ab24cd",
     "twin_main.ts": "sha256:525118149815300cdb0a4f9b843cb41bdfb1efc85f8018c059a7710dc4644d26",
     "twins.ts": "sha256:286bed1789d014e5dfa8603c01bfa8d0798d64e1925f85c74fd7ac128fec1fba",
-    "worker.eff": "sha256:ae3395696201e00469116c694eea809d06e1604227f40544db60208d3eed0ca9"
+    "worker.eff": "sha256:fbd33df98608fc51bf4d421eb88c7e34849f6c373867272f022d994915c04911"
   },
   "scenario": "applications/scheduled-worker-open-fails-before-effect",
   "steps": [
@@ -25,8 +25,8 @@
       "files": {
         "contracts.ts": "sha256:5c1ff27d16688db198dbdf8d4b4a4b338df71fe1c052be2c3bceaca8ad2d48f1",
         "contracts.ts.map": "sha256:7beeb3ae57a4485a954e881410b8cc48689d3339e57a799d97feb62dc5ab66d7",
-        "worker.ts": "sha256:b44c3d5daaeb30ded5037689afeb786e899eeb86a3177c13e813df451e029f95",
-        "worker.ts.map": "sha256:e2c0c9140643bc555c316a6137a68dfb7fe6d146abdff1d757c5fd93ba0009f3"
+        "worker.ts": "sha256:805adec2291115815146176aa0d7dbea935a9ba928e56dc9f8e354d0b35c211e",
+        "worker.ts.map": "sha256:09efeb7494a96b10b40448cee997c84fedc6ae31d16325d90d8c1e1de4fa8423"
       },
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",

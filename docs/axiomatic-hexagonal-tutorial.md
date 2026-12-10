@@ -224,7 +224,9 @@ export const createQuote = (items: LineItem[]): Quote
 
 export const submitQuote = (input: unknown): Quote
   with InventoryPort.reserve | QuoteRepoPort.save | AuditPort.logQuote | Scope ~>
-  createQuote(schemaDecode(input))
+  createQuote(schemaDecode(itemsSchema, input))
+
+const itemsSchema: Schema<LineItem[]> = schema()
 ```
 
 Four architectural guarantees come straight out of this module:
@@ -232,7 +234,7 @@ Four architectural guarantees come straight out of this module:
 1. **Bounded dependency matrix (`with`).** The `with` clause of each export names only `InventoryPort.reserve`, `QuoteRepoPort.save`, `AuditPort.logQuote`, and `Scope`. Notice what is absent: `DbPool`. An import grants no operation, so the clauses keep `createQuote` and `submitQuote` decoupled from storage implementation details.
 2. **Structured concurrency (`map` + `forkScoped`).** `map(..., { concurrency: "unbounded" })` reserves all line items concurrently and cancels sibling fibers immediately if any item fails with `OutOfStockError`. Then thunkless `forkScoped(AuditPort.logQuote(quoteId))` binds the audit task to the caller's `Scope` instead of leaking an untracked daemon fiber (note that `Effect.forkDaemon` in an unguarded TS snippet actually detaches from the parent scope!).
 3. **Checked retry safety (`retry` + `idempotent`).** Thunkless `retry(QuoteRepoPort.save(total), ...)` retries `QuoteRepoPort.save(total)` on `PersistenceError` up to two retries (`5ms`, then `10ms`) because `QuoteRepoPort.save` is marked `idempotent`.
-4. **Contextual decoding and inferred contract closure (`schemaDecode`).** Single-argument `schemaDecode(input)` infers `Schema<LineItem[]>` directly from `createQuote`'s parameter without a separate `schema()` binding. Neither exported function writes `fails`, so the compiler infers that `createQuote` fails with `OutOfStockError | PersistenceError`. Each export writes its `with` clause, and `submitQuote` also adds `SchemaError` at the untrusted `unknown` boundary.
+4. **Explicit decoding and inferred failures.** `itemsSchema` derives a Schema from `LineItem[]`. `schemaDecode(itemsSchema, input)` checks the raw input before `createQuote` runs. The compiler infers `OutOfStockError | PersistenceError` for `createQuote`. It adds `SchemaError` to the failures of `submitQuote`. Each export writes its service requirements in `with`.
 
 ## Step 5: Prove the axioms and design matrix at compile time
 

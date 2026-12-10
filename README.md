@@ -109,6 +109,7 @@ TypeScript.
 | [Tutorial](docs/tutorial.md)                                           | Build and run an application.                                                            |
 | [Axiomatic + Hexagonal tutorial](docs/axiomatic-hexagonal-tutorial.md) | Combine Axiomatic Design, Hexagonal Ports, Scoped Resources, and Structured Concurrency. |
 | [Language rules](docs/language-rules.md)                               | Learn the implemented syntax and contracts.                                              |
+| [Migration guide](docs/migration.md)                                   | Update source to the current language forms.                                             |
 | [Tool reference](docs/api.md)                                          | Use the command-line tool, editor, and playground.                                       |
 | [Architecture](docs/architecture.md)                                   | Follow the compiler pipeline and independent validation.                                 |
 | [Development guide](docs/development.md)                               | Find the check commands, release steps, and fixture conventions.                         |

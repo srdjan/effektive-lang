@@ -314,14 +314,13 @@ const OTHER: readonly (readonly [string, readonly string[]])[] = [
     "type-mismatch/004 `schemaConstructorDefault` takes 2 arguments, but 1 is given",
   ]],
   ["schemaDecode", [
-    "type-mismatch/010 `schemaDecode` requires direct call syntax",
-    "type-mismatch/010 `schemaDecode` with one argument needs an expected target type",
+    "type-mismatch/004 `schemaDecode` takes 2 arguments, but 1 is given",
   ]],
   ["schemaDefaultKey", [
     "type-mismatch/004 `schemaDefaultKey` takes 2 arguments, but 1 is given",
   ]],
   ["schemaEncode", [
-    "type-mismatch/010 `schemaEncode` requires direct call syntax",
+    "type-mismatch/004 `schemaEncode` takes 2 arguments, but 1 is given",
   ]],
   ["schemaMake", [
     "type-mismatch/004 `schemaMake` takes 2 arguments, but 1 is given",

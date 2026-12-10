@@ -13,7 +13,7 @@
     "runtime_test.ts": "sha256:58c2954ed77de412a1685f41503f74091dba1cdf2d6075714b23de0a2b13b2de",
     "twin_main.ts": "sha256:2fd2d92e024d3c6852144cf4eba404183f3534af0cd25921f730dbf68ce42c8a",
     "twins.ts": "sha256:ccbe4dabc073f7a4f7670c158702668b0ad3e8ab01b43fcf9a7a6f74bbfd1dde",
-    "workflow.eff": "sha256:417c51db173c1f29f0625015d1d9b8ead1886384ac2a706e32c5ef11187f006f"
+    "workflow.eff": "sha256:a60372a517ad1e8c301c24e7a56554a963dc89db947331da17a2b5f4245882d0"
   },
   "scenario": "applications/service-workflow-store-conformance",
   "steps": [
@@ -27,8 +27,8 @@
       "files": {
         "contracts.ts": "sha256:1c1a2d8b73d8575b0aaac7b40b09ebbd00090c3ece09a00b7aa6ec986df37150",
         "contracts.ts.map": "sha256:7bc0237c1ce9d49fdf090c2847df4b787da0e872f59a2ea44e9b576824bbd1a9",
-        "workflow.ts": "sha256:3f1d383ff3a5a0845bbe0e797c120200dfc30e1a01675ebe36febf998d12fdf7",
-        "workflow.ts.map": "sha256:380e3d35eab11698589bf8c352ca609752a1b8459bc92605628af4f5e66c11ae"
+        "workflow.ts": "sha256:f91139527f3c9e6db497a00129344697893cf87ae2ec7abf376951ab27a1ab8b",
+        "workflow.ts.map": "sha256:8750d32aacc79da40dbc277e5eebac4641f0ef73e40e4c53405a3b003956bc13"
       },
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",

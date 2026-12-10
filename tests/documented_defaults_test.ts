@@ -132,87 +132,40 @@ export const bad = (flag: Bool): Pos fails Bad ~> if (flag) { fail(Bad({})) }
   );
 });
 
-Deno.test("DD2: 1-arg schemaDecode and schemaEncode use identity schema and enforce dataOnly & sealed", () => {
+Deno.test("DD2: schemaDecode and schemaEncode use explicit schemas and enforce sealed decode ownership", () => {
   validateOk({
     "effektive.json": "{}\n",
-    "domain.eff": `
-export type Int = int
-export type Pos = int where (n) => n > 0
-export type Text = string
-export type User = { name: Text, age: Pos }
+    "owner.eff": `
 export sealed type Secret = { token: Text }
+export type Text = string
 export const secretSchema: Schema<Secret> = schema()
-
-export const parseUser = (raw: unknown): User fails SchemaError ~> schemaDecode(raw)
-export const encodeUser = (u: User): User fails SchemaError ~> schemaEncode(u)
-export const encodePos = (p: Pos): Pos fails SchemaError ~> schemaEncode(p)
-export const decodeSecret = (raw: unknown): Secret fails SchemaError ~> schemaDecode(raw)
-export const encodeSecret = (s: Secret): Secret fails SchemaError ~> schemaEncode(s)
+export const encodeSecret = (secret: Secret): Secret fails SchemaError ~>
+  schemaEncode(secretSchema, secret)
 `,
     "consumer.eff": `
-import { Secret, encodeSecret, secretSchema } from "./domain.eff"
-export const twoArgEncode = (s: Secret): Secret fails SchemaError ~> schemaEncode(secretSchema, s)
-export const viaHelper = (s: Secret): Secret fails SchemaError ~> encodeSecret(s)
+import { Secret, encodeSecret, secretSchema } from "./owner.eff"
+export const viaSchema = (secret: Secret): Secret fails SchemaError ~>
+  schemaEncode(secretSchema, secret)
+export const viaOwner = (secret: Secret): Secret fails SchemaError ~>
+  encodeSecret(secret)
 `,
   });
 
-  // Missing expected target type on 1-arg schemaDecode
-  const missingExpected = check({
-    "effektive.json": "{}\n",
-    "m.eff": `
-const bad = (raw: unknown) ~> schemaDecode(raw)
-`,
-  });
-  assertEquals(
-    missingExpected.diagnostics.map((d) => d.code),
-    ["type-mismatch/010"],
-    JSON.stringify(missingExpected.diagnostics),
-  );
-
-  // Non-dataOnly expected type on 1-arg schemaDecode and value on 1-arg schemaEncode
-  const nonDataDecode = check({
-    "effektive.json": "{}\n",
-    "m.eff": `
-export type Int = int
-export type Fn = (x: Int) ~> Int
-export const bad = (raw: unknown): Fn fails SchemaError ~> schemaDecode(raw)
-`,
-  });
-  assertEquals(
-    nonDataDecode.diagnostics.map((d) => d.code),
-    ["type-mismatch/010"],
-    JSON.stringify(nonDataDecode.diagnostics),
-  );
-
-  const nonDataEncode = check({
-    "effektive.json": "{}\n",
-    "m.eff": `
-export type Int = int
-export type Fn = (x: Int) ~> Int
-export const bad = (f: Fn): Fn fails SchemaError ~> schemaEncode(f)
-`,
-  });
-  assertEquals(
-    nonDataEncode.diagnostics.map((d) => d.code),
-    ["type-mismatch/010"],
-    JSON.stringify(nonDataEncode.diagnostics),
-  );
-
-  // Foreign sealed type rejected by 1-arg schemaDecode and 1-arg schemaEncode
   const foreignSealed = check({
     "effektive.json": "{}\n",
     "owner.eff": `
 export sealed type Secret = { token: string }
+export const secretSchema: Schema<Secret> = schema()
 `,
     "consumer.eff": `
-import { Secret } from "./owner.eff"
-export const badDecode = (raw: unknown): Secret fails SchemaError ~> schemaDecode(raw)
-export const badEncode = (s: Secret): Secret fails SchemaError ~> schemaEncode(s)
+import { Secret, secretSchema } from "./owner.eff"
+export const badDecode = (raw: unknown): Secret fails SchemaError ~>
+  schemaDecode(secretSchema, raw)
 `,
   });
   assertEquals(
     foreignSealed.diagnostics.map((d) => d.code),
-    ["sealed/004", "sealed/004"],
+    ["sealed/004"],
     JSON.stringify(foreignSealed.diagnostics),
   );
 });

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `schemaDecode` and `schemaEncode` take an explicit Schema and a value. One argument gives `type-mismatch/004`. Bind an identity Schema for the same checked type. For a private type, use a Schema or decoder from the owning module. [Migration guide](docs/migration.md#schema-runners)
+
 - `retry` and `repeat` use `while` as the predicate option. The compiler reports `type-mismatch/010` for an `until` option. Invert a lone stop predicate with `!stop(value)`. With both predicates, use `keep(value) && !stop(value)`. Use `~>` for an effectful predicate. Bind callback factories in their original order. Ordinary `until` names and record fields remain valid. The version 13 IR validator and emitter still accept the legacy option.
 
 - The `race` builtin accepts one array. Write `race([left, right])` for two jobs. A literal without spreads suspends expressions that produce ordinary values. The version 13 IR validator and emitter still accept the `race` node.

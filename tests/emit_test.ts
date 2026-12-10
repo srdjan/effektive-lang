@@ -4880,19 +4880,19 @@ Deno.test("an unfold state parameter that ends at column 80 before its comma bre
 
 /** A function that binds a decoded array of a record type with the name `name`. */
 const decodedBinding = (name: string): string =>
-  `type Int = int\nexport type ${name} = { k: Int }\nconst take = (xs: ${name}[]): Int => 1\nexport const go = (input: unknown): Int ~> {\n  const v: ${name}[] = schemaDecode(input)\n  take(v)\n}\n`;
+  `type Int = int\nexport type ${name} = { k: Int }\nconst valuesSchema: Schema<${name}[]> = schema()\nconst take = (xs: ${name}[]): Int => 1\nexport const go = (input: unknown): Int ~> {\n  const v: ${name}[] = schemaDecode(valuesSchema, input)\n  take(v)\n}\n`;
 
 Deno.test("a binding of a schema decode keeps yield* beside the equals sign and breaks the arguments when the line through the open parenthesis fits, like deno fmt (F40)", () => {
   assertStringIncludes(
     oneModule(decodedBinding("Llll")),
-    "    const v: ReadonlyArray<Llll> = yield* Schema.decodeUnknownEffect(\n      Schema.toType(Schema.Array(Llll)),\n    )(input);\n",
+    "    const v: ReadonlyArray<Llll> = yield* Schema.decodeUnknownEffect(\n      valuesSchema,\n    )(input);\n",
   );
 });
 
-Deno.test("a binding of a schema decode breaks before the dot when the line through the open parenthesis does not fit, like deno fmt (F40)", () => {
+Deno.test("a binding of a schema decode breaks before the dot and keeps its short call together, like deno fmt (F40)", () => {
   assertStringIncludes(
     oneModule(decodedBinding("Llllllllllllllll")),
-    "    const v: ReadonlyArray<Llllllllllllllll> = yield* Schema\n      .decodeUnknownEffect(\n        Schema.toType(Schema.Array(Llllllllllllllll)),\n      )(input);\n",
+    "    const v: ReadonlyArray<Llllllllllllllll> = yield* Schema\n      .decodeUnknownEffect(valuesSchema)(input);\n",
   );
 });
 

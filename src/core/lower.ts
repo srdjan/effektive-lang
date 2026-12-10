@@ -1185,36 +1185,6 @@ function BodyLowerer(
     arg: ArgumentAt,
     annotation: Annotation,
   ): Expr {
-    if ((fact.op === "decode" || fact.op === "encode") && args.length === 1) {
-      const schema: Expr = {
-        kind: "schema",
-        op: "identity",
-        arguments: [],
-        type: {
-          kind: "schema",
-          decoded: annotation.type,
-          encoded: annotation.type,
-          decodeRequirements: [],
-          encodeRequirements: [],
-        },
-        execution: "pure",
-        effects: EMPTY_EFFECTS,
-        span: annotation.span,
-      };
-      return fact.op === "decode"
-        ? {
-          ...annotation,
-          kind: "schema-decode",
-          schema: schema,
-          input: arg(0),
-        }
-        : {
-          ...annotation,
-          kind: "schema-encode",
-          schema: schema,
-          input: arg(0),
-        };
-    }
     if (fact.op === "decode") {
       return {
         ...annotation,

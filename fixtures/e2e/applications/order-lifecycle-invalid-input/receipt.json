@@ -7,7 +7,7 @@
     "e2e_main.ts": "sha256:79e2399accd39cbfd4fd780c8e6b4b215761f830729f3559fa8a23bbdc2affa2",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "main.ts": "sha256:26192dd57a627a5a728da48f7d9b12d8197853345557597390dd289adc15c085",
-    "orders.eff": "sha256:8313a1042ea2c4cbd17b56192f89bafc51aaed6cf68ff9eb9a4a82244c6292e0",
+    "orders.eff": "sha256:00c82611d693e3c485135e05d6ab64820587f204adb68ddc1ecc8c42d3a960aa",
     "runtime_test.ts": "sha256:114d94563785412374be6e88fe5511cc64323c4a81255d80d42e965f824f4781"
   },
   "scenario": "applications/order-lifecycle-invalid-input",
@@ -22,8 +22,8 @@
       "files": {
         "contracts.ts": "sha256:ad2f2f8ee62b45678f6c5aa312a6be79f7cc46d228e7f168c0c5e3ffdc94db96",
         "contracts.ts.map": "sha256:4c4908ee2c50371c8b0d86b703e1a4b0c2c43e022afdf90c1e1aba5df28c36f1",
-        "orders.ts": "sha256:c460f23379c25e55c1e000253877818f8014aa6cf9d2fed58acbc3fd3e2e4836",
-        "orders.ts.map": "sha256:d81dd6029f04ad4697f54db13f90640eb5a80424d409c2a35e892d853a3263d2"
+        "orders.ts": "sha256:f55b774bead8da43d2f3fc8ef623a020b58569f2ddbcab274dee6d3980eba449",
+        "orders.ts.map": "sha256:37e8538a6b829b16012bfdea8f3810fd37341fc57492c94ced13081ed98d676f"
       },
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",

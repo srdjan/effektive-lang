@@ -9,7 +9,7 @@ import {
   recordFieldParts,
   unparen,
 } from "../syntax_queries.ts";
-import { combine, type EffectSet, PURE_EFFECTS } from "../effect_set.ts";
+import { combine, PURE_EFFECTS } from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import { dataOnly, type TypeNode, type TypeRef } from "../types.ts";
 import { emptyMap, emptySet, setFrom } from "../runtime.ts";
@@ -990,64 +990,6 @@ function schemaOperationCall(
   const node = call.node;
   const op = call.op;
   const args = call.args;
-  if (args.length === 1 && (op === "decode" || op === "encode")) {
-    const effect: EffectSet = {
-      failures: [SCHEMA_ERROR_ID],
-      requirements: [],
-      mode: "effect",
-    };
-    if (op === "decode") {
-      const input = c.argInfo(args[0], undefined);
-      const expected = call.expected;
-      if (expected === undefined) {
-        c = c.report(
-          "type-mismatch/010",
-          "`schemaDecode` with one argument needs an expected target type",
-          node,
-        );
-        return c.finish(node, c.table.error, combine([input, effect]));
-      }
-      if (c.isError(expected)) {
-        return c.finish(node, c.table.error, combine([input, effect]));
-      }
-      if (!dataOnly(c.table, expected, "value", true)) {
-        c = c.report(
-          "type-mismatch/010",
-          "Schema data must be compiler-derived",
-          node,
-        );
-        return c.finish(node, c.table.error, combine([input, effect]));
-      }
-      if (c.table.containsForeignSealed(c.module, expected)) {
-        c = c.report(
-          "sealed/004",
-          "only the declaring module can run schemaDecode for a sealed type",
-          node,
-        );
-      }
-      return c.finish(node, expected, combine([input, effect]));
-    }
-    const input = c.argInfo(args[0], call.expected);
-    if (c.isError(input.type)) {
-      return c.finish(node, c.table.error, combine([input, effect]));
-    }
-    if (!dataOnly(c.table, input.type, "value", true)) {
-      c = c.report(
-        "type-mismatch/010",
-        "Schema data must be compiler-derived",
-        node,
-      );
-      return c.finish(node, c.table.error, combine([input, effect]));
-    }
-    if (c.table.containsForeignSealed(c.module, input.type)) {
-      c = c.report(
-        "sealed/004",
-        "only the declaring module can derive a Schema that decodes to a sealed type",
-        node,
-      );
-    }
-    return c.finish(node, input.type, combine([input, effect]));
-  }
   const initial = firstSchema(c, call);
   const first = initial.first;
   const schema = initial.schema;
@@ -1461,12 +1403,6 @@ function schemaRow<Name extends SchemaBuiltinName>(): BuiltinRow<
   const prologue: SharedPrologue<Name, SchemaContext> = {
     arity: (name, args) => {
       const builtin: SchemaBuiltin = SCHEMA_BUILTINS[name];
-      if (
-        (name === "schemaDecode" || name === "schemaEncode") &&
-        args.length === 1
-      ) {
-        return 1;
-      }
       return builtin.acceptsOptions && args.length === 3 ? 3 : builtin.arity;
     },
     bail: "pure",

@@ -1,0 +1,52 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:c3cb84cb5507f9d4e1ae3190f54df69e3032f11921e07b19dbb1a92937a8695d",
+    "main.mts": "sha256:a4c4c53b5d834f3a45a51b2a8326e4bcfda8ea5b3b9f6dee9d487254fb7f1c0a"
+  },
+  "scenario": "cli/schema-runner-arity",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "m.ts": "sha256:85b262a43f2343d36089b2d267b26848575a1c1786445db7fcf367868a92f20b",
+        "m.ts.map": "sha256:67efa6f0ecb1a9d62fd36d6c616646a8b45481854a67260ff5d90d970ea8db96"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.mts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"decoded\":{\"name\":\"Ada\"},\"encoded\":{\"name\":\"Ada\"}}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "legacy.eff",
+      "sha256": "sha256:a34259b479087368a4065c91a81c0156eb43d7cdbf73517b7bd3a5bb7e41e594"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 2 diagnostics\n",
+      "stdout": "legacy.eff:2:71: error type-mismatch/004: `schemaDecode` takes 2 arguments, but 1 is given\nlegacy.eff:3:69: error type-mismatch/004: `schemaEncode` takes 2 arguments, but 1 is given\n"
+    }
+  ],
+  "twins": {}
+}
