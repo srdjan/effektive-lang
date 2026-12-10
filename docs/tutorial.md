@@ -101,6 +101,7 @@ export const inStock = (books: Book[]): Title[] => {
 The arrow `=>` marks a pure function. The body of `inStock` runs no effect, so its arrow is `=>`. The compiler infers the mode of each body and checks the arrow that you write.
 
 `filter` takes the collection first and a callback that tests each book second. `map` takes that filtered collection and a callback that returns each title.
+Use `fold` when the function combines the elements into one result.
 
 `filter`, `map`, and `fold` accept pure or effectful callbacks. An effectful callback uses the arrow `~>`. The call runs the callback once per element, in input order by default. The first typed failure stops the call. The enclosing function takes the failures and services of the callback.
 

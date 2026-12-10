@@ -105,13 +105,17 @@ The before and after guard modules emitted identical TypeScript. The runtime sce
 
 The comparison found equal interface hashes in 29 module records. Both revisions gave the same results, effect order, and checked-entry failure. The CLI scenario also checks that `void` reaches the present arm of a nullable union.
 
-**Boolean branching.** The compiler emits exact literal tests for an exhaustive Boolean `match`. The last test leads to a documented `TypeError` on an invalid host value. Plain `if` uses a JavaScript condition. When a scalar service returned `1`, the `match` defect reached `catch { Defect(...) ... }`. The `if` called the true branch service. Both forms rejected that input with `SchemaError` when a checked entry decoded it first.
+**Boolean branching.** Before OWD6, an exhaustive Boolean `match` emitted exact literal tests. The last test led to a `TypeError` on an invalid host value. Plain `if` used a JavaScript condition. When a scalar service returned `1`, the `match` defect reached `catch { Defect(...) ... }`. The `if` called the true branch service. Both forms rejected that input with `SchemaError` when a checked entry decoded it first.
 
 In the probe, a `true` arm followed by `_` had the same result and service events as `if (flag === true)` on all seven inputs. The checker accepts a `match` on a nullable Boolean or a foreign sealed Boolean. It rejects either value as a plain `if` condition. A singleton domain also has its own coverage rule.
 
 **Decision OWD6 (invalid Boolean host values).** The language owner approved making `if` raise a `TypeError` for an invalid Boolean condition. This changes how existing `if` expressions handle those host values. Each migrated match must preserve its defect, evaluation order, and skipped branch calls. Ordinary exhaustive pairs use `if`. Matching remains available for distinct literal domains and wildcard behavior.
 
 The CLI scenario verifies that `pattern/005` rejects both arm orders. The old match and new `if` produced the same runtime results and interface hash. The comparison covers a catchable defect, a single subject read, skipped branch calls, and the wildcard default expressed with strict equality.
+
+**Expression bodies and short circuit.** A direct numeric expression and its one-expression block both returned 5. A direct and grouped record expression both returned the same `Pair`. The empty block returned `void`, and `({})` returned an empty record. A block with two effects kept both evaluations in order. [Grammar reference](../language-rules.md#lexer-and-parser)
+
+With valid Boolean inputs, `&&` and `||` matched equivalent `if` forms. Each skipped or ran the right expression as required. An unchecked host Boolean could use JavaScript truthiness in the operators. `if` raised a `TypeError` before either branch for that input. The references preserve this boundary.
 
 ### OW3. Direct calls
 
@@ -221,7 +225,9 @@ The census at `9da6f83e` found 21 entries in nine compiler fixture files and one
 
 **Failure aliases.** The tested alias and explicit error forms gave identical TypeScript, interface hashes, and typed catch results. This covered function and service rows and the failure slots of `Effect`, `Stream`, `Sink`, and `Layer`. Adding an error to the alias widened its consumer's row. The explicit row stayed fixed. Two portable publisher failure rows can expand `PublishFailure` to its seven public errors. [Portable publisher contracts](../../fixtures/applications/portable-publisher/grants.eff)
 
-Only expand a failure alias when each error identity has a visible and unambiguous source name. An imported alias can include a private error. A direct import of that error gives `unknown-name/002`. Two imported aliases can also include different errors called `Busy`. Importing both identities under that name gives `declaration/001`. General retirement needs a compatibility decision for these cases.
+Only expand a failure alias when each error identity has a visible and unambiguous source name. An imported alias can include a private error. A direct import of that error gives `unknown-name/002`. Two imported aliases can also include different errors called `Busy`. Importing both identities under that name gives `declaration/001`.
+
+Keep named failure sets for shared contracts that follow their alias and for private members. Use explicit error names for a fixed row when each identity is visible. These contracts remain distinct. [Failure set rule](../language-rules.md#expressions-modes-and-contracts)
 
 Preserve aliases used as data types. `RetrySchedule` and catch arms already require a directly named error.
 
@@ -407,15 +413,31 @@ Use `schema()` for an identity Schema when derivation preserves the runtime beha
 
 The compiler reference and website specification document this choice. Both describe how field order and transformations affect Schemas with the same type. [Compiler reference](../language-rules.md#schema-composition)
 
+**Schema rejection.** In a nested field, `None` produced the fixed `InvalidValue` at `code`. An authored issue preserved its message and nested `code.policy` path. An authored copy of the generic issue matched the `None` result. The tested untagged unions attempted the next branch after either rejection. Exhausting both branches kept both issues. Defects and interruption stopped fallback, and interruption ran the active callback cleanup. `None` in `schemaOptionalTransform` omitted the field in both directions. [Rejection rule](../language-rules.md#schema-composition)
+
+**Default selection.** The omitted make input returned 17 without a wire service. A missing wire key returned 41 after the wire default and its decoder ran. The source factory could choose 29 or delegate to the constructor default. Invalid present input bypassed the corresponding default and kept its failure channel. [Constructor rules](../language-rules.md#type-side-constructor-schemamake)
+
+**Default options.** In the text field probe, implicit and explicit `on: "missing"` and `encodingStrategy: "passthrough"` matched. A missing key defaulted. A present value passed through, and present `undefined` failed. A null value defaulted only in the tested null mode. `encodingStrategy: "omit"` omitted the encoded field with either spelling of the missing option. [Options rule](../language-rules.md#default-options-and-encoding-strategy)
+
+**Adapter order.** With the tested encoded wire default, both orders kept `SchemaEncodedOptionalConstructorDefault`. Make produced 4, decode produced 8, and encode omitted the field after the wrapped encoder ran. The two orders kept the same failure messages, paths, and callback events. Optional transform and bridge adapters can select a target default, and the Option adapter can reset it. The references teach the constructor-inside-wire order where both orders preserve the behavior. [Adapter rule](../language-rules.md#adapter-order-rule)
+
 Use a generated entry check for inferred source input. Use an explicit Schema runner to decode wire values and choose where failures can be caught. Keep constructor defaults and wire defaults independent. Use one documented adapter order when both orders have the same presence and default rules.
 
 Test extra input fields, a wire decode inside `try`, distinct make and wire defaults, and effectful callbacks. Compare exact failures, issues, decoded and encoded data, and directional service requirements.
+
+**Rejection and input recovery.** Returned rejection data let the caller inspect `blocked` and continue to its next step. A typed `Rejected` failure skipped that step. An invalid checked input failed with `SchemaError` at `amount` before any body event. An explicit two-argument decode caught the same invalid input inside `try`, returned 9, and reached the next step. Both valid input paths returned 5. [Inferred input validation](../inferred-input-contracts.md)
 
 ### OW8. Public reference and closure
 
 **Files.** `docs/language-rules.md`, `docs/tutorial.md`, `docs/status.md`, `CONCEPTS.md`, `CHANGELOG.md`, `fixtures/website-examples.json`, `tests/website_examples_slow_test.ts`, and the sibling specification and examples.
 
 Teach the canonical forms in the reference, tutorial, playground, and editor. Describe the contract that warrants each retained form. Validate all embedded and standalone examples against the same compiler revision.
+
+**Traversal and record selection.** `map` and its fold equivalent returned `[30, 10, 40, 20]`. `filter` and its fold equivalent returned `[4, 2]`. A combined fold moved a projection effect before a later predicate failure. The reference teaches each traversal by its purpose and preserves combined folds. [Traversal rule](../language-rules.md#collections-and-traversal)
+
+Spread and rebuild matched when the optional field was absent. With the field present, only the update kept it. The tagged examples kept `main#Tagged` in both forms. The spread preserved the base and the rebuild constructed the expected tagged type. [Update rule](../language-rules.md#expressions-modes-and-contracts)
+
+**Match arms and literal spelling.** Adding `Held` gave `pattern/001` in the match with named arms. The wildcard match stayed valid. The probes returned 1.5 for `1.5` and `15e-1`, and 5000 milliseconds for `5s` and `5000ms`. Unary `-` and `0 - e` have the same IR for supported operands. A `Duration` uses `0ms - d`. [Unary tests](../../tests/check_unary_test.ts) [Duration tests](../../tests/duration_literal_test.ts)
 
 Check the three gate applications and both additional witnesses. Review changes in wire data, errors, cancellation, cleanup, and service acquisition. A difference requires an explanation and an accepted disposition before the unit lands. Record evidence for all ledger entries. Put source migrations in the changelog and migration guide.
 
@@ -458,7 +480,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF06 (service dependencies) | Retire | Completed by SH3 (ordinary service imports). An export's `with` clause sets the active bound. A deferred parameter keeps its own requirements. |
 | OWF07 (function contracts) | Retain | OW4 (contracts and imports). Infer an omitted `fails` clause or an omitted private `with` clause. An omitted export `with` closes the set. Keep written bounds to detect changes. |
 | OWF08 (whole-service requirements) | Retire | OW4 (contracts and imports). Enumerate the original methods in requirement lists. Keep bare `Scope` and whole-service names in Layer provision. Verify that later method additions leave the written requirement set fixed. |
-| OWF09 (provider location) | Retain | OW8 (public reference and closure). Use source Layers for source composition and registered providers for imported drivers. Document host-owned execution. Verify their boundaries. |
+| OWF09 (provider location) | Retain | OW8 (public reference and closure). Use source Layers for source composition and TypeScript host layers for imported drivers. The host entry supplies each layer. |
 | OWF10 (Layer composition) | Retain | OW6 (effect and collection APIs). Merge independent layers. Check lifetime and output capabilities. Source defines and exports layers, and `mergeLayers` merges them. Layer composition happens in the host entry with `Layer.provide`, `Layer.provideMerge`, and `Effect.provide`. Source has no `provide` (amended by the services plan, SH6; unit SH4). |
 | OWF11 (cleanup) | Retain | OW8 (public reference and closure). Use `using` for a borrowed resource, `try ... finally` for protected work, and `scoped` for a scope lifetime. Verify when cleanup runs. |
 | OWF12 (reference update) | Retain | OW6 (effect and collection APIs). Use `updateRef` for atomic change. Keep `getRef` and `setRef` for independent actions. Test concurrent writes. |
@@ -484,7 +506,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF32 (inferred parameter) | Retire | OW4 (contracts and imports). Omit `unknown` where omission selects the same checked inference. Preserve explicit raw annotations and the effect of function binding types. |
 | OWF33 (callback annotation) | Canonicalize | OW4 (contracts and imports). Use context for inline callbacks. State the contract on named arrows when they declare a signature. Check mismatches. |
 | OWF34 (local result annotation) | Canonicalize | OW4 (contracts and imports). Infer a local result when it supplies no information or bound. Keep required annotations. |
-| OWF35 (failure set alias) | Retire | OW4 (contracts and imports). Write error identities where each name is visible and unambiguous. General retirement needs a decision for private errors and colliding names. Preserve data aliases. |
+| OWF35 (failure set alias) | Retain | OW4 (contracts and imports). Name a shared failure set that can follow its alias or contain private members. Write individual identities for a fixed row. |
 | OWF36 (transparent aliases) | Canonicalize | OW8 (public reference and closure). Name a reusable contract. Inline an anonymous shape when it has no reusable role. Verify aliases carry no identity. |
 | OWF37 (empty type channels) | Canonicalize | OW4 (contracts and imports). Omit trailing defaults. Keep interior placeholders for a later slot. Compare interface types. |
 | OWF38 (set member order) | Canonicalize | OW8 (public reference and closure). Use canonical set order in the compiler output and examples. Verify ordered Schema execution keeps its separate rule. |
@@ -507,3 +529,24 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF55 (factory and defaults) | Canonicalize | OW7 (Schema and validation). Use constructor defaults for make input and wire defaults for decode. Keep factories for application decisions. |
 | OWF56 (default Schema options) | Canonicalize | OW7 (Schema and validation). Omit explicit default option keys. Verify missing, present, and null values. |
 | OWF57 (adapter order) | Canonicalize | OW7 (Schema and validation). Put the constructor adapter inside the wire adapter when both orders have the same semantics. Verify each default fires at its own boundary. |
+
+### Closure evidence
+
+| Findings | Evidence |
+| --- | --- |
+| OWF01, OWF31 | The [constructor migration receipt](../../fixtures/e2e/cli/identity-constructor-migration/receipt.json) checks refinement and wire tags. |
+| OWF02, OWF03 | [Option tests](../../tests/concise_source_test.ts) and [nullable match tests](../../tests/check_nullable_binding_test.ts) cover absence. The [rejection comparison](#ow7-schema-and-validation) records returned data and typed failure. |
+| OWF04, OWF05 | The [inferred entry scenario](../../tests/e2e/cli_inferred_entry_slow_test.ts) checks entry validation. The [recovery comparison](#ow7-schema-and-validation) records pre-body rejection and in-body recovery. |
+| OWF06–OWF08 | The [services plan and checked contracts](#ow4-contracts-and-imports) record ordinary imports, explicit bounds, and method expansion. |
+| OWF09, OWF10, OWF47 | The [concurrency suite](../../tests/emit_concurrency_slow_test.ts) checks host provision. The [Layer comparison](#ow6-effect-and-collection-apis) records acquisition, cleanup, and grouping. |
+| OWF11–OWF14 | The [concurrency suite](../../tests/emit_concurrency_slow_test.ts) checks cleanup and atomic updates. The [stream processor scenarios](../../tests/e2e/applications_stream_processor_slow_test.ts) check ordered batches and cleanup. The [reference](../language-rules.md#collections-and-traversal) gives the collection and schedule choices. |
+| OWF15–OWF17 | The [constructor tests](../../tests/schema_constructor_test.ts) and [adapter tests](../../tests/schema_adapter_source_test.ts) cover make input, optional descriptors, and Schema unions. The [Schema runtime suite](../../tests/schema_slow_test.ts) checks directional effects and cleanup. |
+| OWF18–OWF20 | The CLI receipts check [arrows](../../fixtures/e2e/cli/arrow-mode-diagnostics/receipt.json), [evaluation order](../../fixtures/e2e/cli/emit-eval-order/receipt.json), and [parenthesized parameters](../../fixtures/e2e/cli/parenthesized-arrow-parameters/receipt.json). |
+| OWF21–OWF28 | The [expression comparisons](#ow2-expression-syntax) record the accepted forms, removed syntax, and effect order. |
+| OWF29, OWF30, OWF39 | The [match and literal comparisons](#ow8-public-reference-and-closure) record the new-variant check and equal literal values. The [unary tests](../../tests/check_unary_test.ts) check accepted operands and emitted equivalence. |
+| OWF32–OWF35, OWF37 | The [contract comparisons](#ow4-contracts-and-imports) record input inference, written bounds, alias authority, and type argument defaults. |
+| OWF36, OWF38 | The [alias resolution tests](../../tests/emit_alias_resolution_test.ts) distinguish transparent aliases from identities. The [Schema set tests](../../tests/schema_set_serialization_test.ts) and [IR list census](../../tests/schema_provides_set_test.ts) distinguish ordered lists from sets. |
+| OWF40 | The [emitter tests](../../tests/emit_test.ts) compare exact formatting. The [language reference](../language-rules.md#lexer-and-parser) records the source syntax and structural line rules. |
+| OWF41–OWF46, OWF48, OWF51 | The [effect and collection comparisons](#ow6-effect-and-collection-apis) record the runner rules, race arity, predicate retirement, and canonical options. |
+| OWF49, OWF50 | The [traversal and record comparisons](#ow8-public-reference-and-closure) record matching results, effect timing, tags, and optional field presence. |
+| OWF52–OWF57 | The [Schema comparisons and retirement](#ow7-schema-and-validation) record the arity receipt, identity behavior, issues, and default boundaries. |

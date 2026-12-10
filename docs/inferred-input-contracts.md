@@ -20,6 +20,8 @@ The exported function accepts raw input and validates that contract when its Eff
 Application code needs no schema value or decoding call.
 The compiler adds `SchemaError` to the inferred failure set of `submit`.
 
+A checked inferred entry runs validation before the function body. For recovery in the body, use an explicit `schemaDecode(codec, input)` inside `try`.
+
 Known call parameters, constructors, local annotations, expected function types, and explicit results supply requirements.
 Required paths form nested closed records. Simple constant aliases retain their input paths.
 Local inference keeps each written binding annotation while its initializer collects input requirements.

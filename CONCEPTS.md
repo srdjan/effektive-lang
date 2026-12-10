@@ -68,11 +68,9 @@ The one table that lists every prelude operation, with a flag that tells whether
 
 The prelude name type and the name sets all derive from this table. The checker keeps one family row for each prelude name except the option constructors `Some` and `None`. A row holds a prologue and a handler. A name without a row is a compile error. A row may state that the handler tests its own argument count.
 
-### Stage set
+### Stage set in diagnostics
 
-The effect set that one pipeline stage adds by itself, without the effects of its left value.
-
-A quiet value is pure and has no failure and no requirement. When the left value is not quiet, the checker checks the stage with a quiet value of the same type in its place. Lowering moves the left value into its own binding and copies the stage set onto the stage call. Lowering never derives a stage set, so each stage rule has one owner. So a stage handler must not read the effect sets or the mode of its left value.
+The checker retains the effect set of a retired pipeline stage to report migration diagnostics. The set contains the effects that the stage introduces. A quiet value is pure and has no failure or requirement. The checker uses a quiet value of the same type to check the stage independently of the left operand. Valid source uses direct calls.
 
 ## Type identity
 
