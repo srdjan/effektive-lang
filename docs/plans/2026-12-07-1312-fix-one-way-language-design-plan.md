@@ -323,6 +323,20 @@ The failure probe made B fail after A acquired and C started. The flat and left-
 
 The compiler reference and website specification now describe the left grouping, cleanup order, and acquisition requirements. [Compiler reference](../language-rules.md#expressions-modes-and-contracts)
 
+**Sort keys.** Use `sort(xs)` for the natural order of orderable elements. Use a pure key function to order by a field or a computed value.
+
+At compiler `0106e7e7`, the scan of 238 tracked `.eff` files found eight natural sorts and three projections. All eleven are in the sorting fixture. At site `47de6cc`, the scan of 30 tracked `.eff` files found zero calls. The embedded site examples have two natural sorts and one projection. These source sets have zero literal identity keys. [Sort fixture](../../fixtures/emit/core-data/sort.eff)
+
+The emitted helper uses the same comparator for both forms. The natural form copies the array through iteration. The keyed form computes and saves one key per element before it sorts the pairs. The helper returns the sorted elements. [Sort helper](../../src/core/emit/helper_declarations.ts)
+
+The type probe found the same exported interfaces for `int`, `number`, `string`, and identities over `int` and `string`. Both forms rejected mixed number and string elements and an untyped empty literal. A record projection succeeded when its key type was orderable. [Sort checker](../../src/core/check_builtins/collections.ts)
+
+The six ordinary array cases returned fresh arrays with equal contents and left their inputs unchanged. Both forms kept the input order of signed zeros and placed NaN values last. A record projection also kept input order for equal zero keys and equal NaN keys. [Stable sort test](../../tests/sort_property_slow_test.ts)
+
+A key that called `round(x)` before returning `x` raised `RangeError("int overflow")` for `[1e30]`. The natural form returned `[1e30]`. A host array with iterator values `[9, 1]` and indexed values `[3, 2]` sorted to `[1, 9]` by iteration and `[2, 3]` by key. Apply the identity key rule to ordinary arrays and to callbacks that only return their parameter.
+
+Teach the natural order and key selection rule in both references.
+
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
@@ -425,7 +439,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed literal limits. Use a schedule for a computed limit, a delay, or a rule that uses the attempt number. |
 | OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` to run one job again. Use a block for distinct steps. Compare termination, cleanup, and the effect contract. |
 | OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use a flat call for the equivalent left grouping. Keep a grouping when failure cleanup depends on it. |
-| OWF48 (identity sort key) | Canonicalize | OW6 (effect and collection APIs). Use `sort(xs)` for natural order. Use a key function for a projection. Check order and equal keys. |
+| OWF48 (identity sort key) | Canonicalize | OW6 (effect and collection APIs). Use `sort(xs)` for natural order on ordinary arrays. Use a key for a projection or computation. |
 | OWF49 (map and filter via fold) | Canonicalize | OW8 (public reference and closure). Teach `map` and `filter` for per-element work and `fold` for reduction. Keep general callbacks legal. |
 | OWF50 (record update or rebuild) | Canonicalize | OW8 (public reference and closure). Use spread for updates and a literal for new records. Check identity and absent fields. |
 | OWF51 (default log level) | Canonicalize | OW6 (effect and collection APIs). Omit an explicit default level when equivalent. Preserve structured fields. |
