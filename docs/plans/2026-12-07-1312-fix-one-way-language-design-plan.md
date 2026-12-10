@@ -377,7 +377,7 @@ With a 5 ms timeout, the factory inside `run` was interrupted at 5 ms. The same 
 
 The checker rejected a factory without a replayability declaration inside `retry`. Binding its returned Effect first and retrying `run(job)` passed. Keep factory construction at the intended point when changing forms. [Retry checks](../../tests/emit_effectful_operands_slow_test.ts)
 
-Teach when a control needs `run(job)` and when it accepts a stored Effect directly. Explain how moving a factory changes when its work runs.
+The compiler reference and website specification now explain which controls execute a stored Effect directly. They describe how moving a factory changes timeout, retry, and repeat behavior. [Compiler reference](../language-rules.md#error-handling-and-retry)
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
 
