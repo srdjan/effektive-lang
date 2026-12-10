@@ -399,6 +399,12 @@ A caller can currently decode to an unsealed private type when a public function
 
 Land the runner change independently once the arrow baseline settles. Run the tagged union and directional capability checks on the revised tag and service rules.
 
+**Derivation and composition.** At compiler `57e4077f`, `schema()` and `schemaStruct` with fields in declaration order matched all ten cases for `Item`. They returned the same values from decode, encode, and make. Both discarded extra wire fields. Both left omitted optional fields absent and rejected explicit `undefined`. They returned the same validation issues. [Schema emission](../../src/core/emit/families/schema.ts)
+
+All four tested Schema forms kept the same exported contract and interface hash. Reordering the fields changed the key order in decoded and encoded records. With both fields invalid, the first issue changed from `["sku"]` to `["quantity"]`. A composed field transformation decoded `"legacy"` as `"current"` and reversed the mapping on encode.
+
+Use `schema()` for an identity Schema when derivation preserves the runtime behavior. Keep composition for a field transformation, a directional requirement, or a field order that callers observe.
+
 Use a generated entry check for inferred source input. Use an explicit Schema runner to decode wire values and choose where failures can be caught. Keep constructor defaults and wire defaults independent. Use one documented adapter order when both orders have the same presence and default rules.
 
 Test extra input fields, a wire decode inside `try`, distinct make and wire defaults, and effectful callbacks. Compare exact failures, issues, decoded and encoded data, and directional service requirements.
@@ -494,7 +500,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF50 (record update or rebuild) | Canonicalize | OW8 (public reference and closure). Use spread for updates and a literal for new records. Check identity and absent fields. |
 | OWF51 (default log level) | Canonicalize | OW6 (effect and collection APIs). Omit `level: "info"`. Keep structured fields and omit the options record when no fields remain. |
 | OWF52 (Schema runner arity) | Retire | OW7 (Schema and validation). Use an explicit identity Schema for the same checked type. A private contextual type can require a Schema or decoder from its owner. |
-| OWF53 (derivation or composition) | Canonicalize | OW7 (Schema and validation). Derive identity shapes. Compose directional or transformed shapes. Compare the simple identity witness. |
+| OWF53 (derivation or composition) | Canonicalize | OW7 (Schema and validation). Derive an identity Schema when it preserves the runtime behavior. Keep composition for distinct transformations, directional rules, or observable field order. |
 | OWF54 (Schema rejection) | Retain | OW7 (Schema and validation). Return `None` for standard rejection. Fail with `SchemaIssue` for authored detail. Verify the exact issue. |
 | OWF55 (factory and defaults) | Canonicalize | OW7 (Schema and validation). Use constructor defaults for make input and wire defaults for decode. Keep factories for application decisions. |
 | OWF56 (default Schema options) | Canonicalize | OW7 (Schema and validation). Omit explicit default option keys. Verify missing, present, and null values. |
