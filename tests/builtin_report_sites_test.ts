@@ -273,8 +273,8 @@ const ROWS: readonly SiteRow[] = [
   {
     builtin: "race",
     change: "make the second job return a text",
-    valid: `${INT}const probe = () ~> race(1, 2)\n`,
-    invalid: `${INT}const probe = () ~> race(1, "a")\n`,
+    valid: `${INT}const probe = () ~> race([1, 2])\n`,
+    invalid: `${INT}const probe = () ~> race([1, "a"])\n`,
     code: "type-mismatch/010",
     fragment: "`race` needs compatible success types",
   },

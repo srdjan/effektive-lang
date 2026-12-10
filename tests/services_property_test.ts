@@ -239,9 +239,9 @@ const DIRECT: readonly StageRow[] = [
   { name: "makeRef", value: INT, pipe: "makeRef", call: "makeRef(lead())" },
   {
     name: "race",
-    value: "defer(Cfg.limit())",
-    pipe: "race(defer(Cfg.limit()))",
-    call: "race(lead(), defer(Cfg.limit()))",
+    value: "[defer(Cfg.limit())]",
+    pipe: "race",
+    call: "race(lead())",
   },
   {
     name: "repeat",

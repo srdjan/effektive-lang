@@ -17,13 +17,13 @@ export const open = (): Int fails TimeoutError with Log.seen ~>
  Log.seen("done")
  1 }, 10ms)
 export const raced = (): Int with Log.seen ~>
-  race(
+  race([
     uninterruptible({ sleep(40ms)
  Log.seen("loser-done")
  1 }),
     { sleep(5ms)
  2 }
-  )
+  ])
 `;
 
 const PRELUDE = `import { Effect, Layer } from "effect";

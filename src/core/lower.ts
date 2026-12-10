@@ -226,7 +226,6 @@ type SpecialKind =
   | "record-binding"
   | "scoped"
   | "fork-scoped"
-  | "race"
   | "race-all";
 /** The fact kinds whose node moves positional arguments into named fields. */
 type PositionalKind = Exclude<FactKind, SpecialKind>;
@@ -803,49 +802,6 @@ function BodyLowerer(
       arguments: [firstArg, ...restArgs],
     };
   }
-  function bodyLowererInvokeRace(
-    node: NodeId,
-    argNodes: readonly NodeId[],
-  ): Expr {
-    const annotation = bodyLowererAnnotation(node);
-    const leftNode = bodyLowererRequired(argNodes[0], "argument 1", node);
-    const rightNode = bodyLowererRequired(argNodes[1], "argument 2", node);
-    const left = bodyLowererEnsureEffect(
-      bodyLowererExpr(leftNode),
-      leftNode,
-      annotation.type,
-    );
-    const right = bodyLowererEnsureEffect(
-      bodyLowererExpr(rightNode),
-      rightNode,
-      annotation.type,
-    );
-    const outerSet = combine([setOf(left), setOf(right)]);
-    const innerSet = combine([
-      bodyLowererEffectDataSet(left, leftNode),
-      bodyLowererEffectDataSet(right, rightNode),
-    ]);
-    const innerRace: Expr = {
-      kind: "race",
-      left: left,
-      right: right,
-      type: {
-        kind: "effect",
-        result: annotation.type,
-        effects: {
-          failures: innerSet.failures,
-          requirements: innerSet.requirements,
-        },
-      },
-      execution: outerSet.mode,
-      effects: {
-        failures: outerSet.failures,
-        requirements: outerSet.requirements,
-      },
-      span: annotation.span,
-    };
-    return { ...annotation, kind: "run", value: innerRace };
-  }
   function bodyLowererInvokeRaceAll(
     node: NodeId,
     argNodes: readonly NodeId[],
@@ -938,9 +894,6 @@ function BodyLowerer(
     }
     if (fact.kind === "merge-layers") {
       return bodyLowererInvokeMergeLayers(node, argumentNodes);
-    }
-    if (fact.kind === "race") {
-      return bodyLowererInvokeRace(node, argumentNodes);
     }
     if (fact.kind === "race-all") {
       return bodyLowererInvokeRaceAll(node, argumentNodes);

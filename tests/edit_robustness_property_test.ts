@@ -222,7 +222,7 @@ const INT = "export type Int = int\n";
 /** `X` stands for the unresolved name. Each template has one use of `X`. */
 const BUILTIN_TEMPLATES: readonly string[] = [
   "const a = all(X)",
-  "const probe = () => race(X, 2)",
+  "const probe = () => race([X, 2])",
   "const a = at(X, 0)",
   "const a = retrySchedule(X)",
   "const probe = (s: Stream<Int>) => transduceStream(s, X)",

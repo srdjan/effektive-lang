@@ -858,7 +858,7 @@ const POSITIONS: readonly Position3[] = [
     label: "job",
     result: "Int",
     operand: "mkInt()",
-    body: (o) => `race(${o}, ${o})`,
+    body: (o) => `race([${o}, ${o}])`,
     expected: (d) => d.a,
   },
   {

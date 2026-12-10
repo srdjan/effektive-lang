@@ -51,34 +51,6 @@ Deno.test("race over an array suspends inline expressions and rejects non-arrays
   );
 });
 
-Deno.test("race takes an array or two tasks and nothing else", () => {
-  const message =
-    "type-mismatch/004 `race` takes an array of tasks or two tasks";
-  assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int ~> race()\n`),
-    [
-      message,
-    ],
-  );
-  assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int ~> race(1, 2, 3)\n`),
-    [message],
-  );
-});
-
-Deno.test("race of two tasks returns the winning result directly", () => {
-  assertEquals(
-    diagnosticsOf(
-      `${HEAD}export const a = (): Int ~> race(1, 2)\n`,
-    ),
-    [],
-  );
-  assertEquals(
-    diagnosticsOf(`${HEAD}export const a = (): Int ~> race(1, "x")\n`),
-    ["type-mismatch/010 `race` needs compatible success types"],
-  );
-});
-
 // ------------------------------------------------------------------ validator
 
 const SOURCE = `${HEAD}export const a = (): Int ~> race([defer(1)])\n`;

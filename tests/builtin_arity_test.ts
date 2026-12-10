@@ -95,10 +95,11 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("transduceStream", 2),
   ...fixed("runStream", 2),
   ...fixed("bufferStream", 2),
-  ...[0, 3].map((count) => ({
+  ...[0, 2].map((count) => ({
     builtin: "race",
     call: `race(${args(count)})`,
-    message: "`race` takes an array of tasks or two tasks",
+    message:
+      "`race` takes one array of jobs. Use `race([left, right])` for two jobs",
   })),
   ...fixed("makeRef", 1),
   ...fixed("getRef", 1),

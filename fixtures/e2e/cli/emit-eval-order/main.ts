@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Layer, Stream } from "effect";
+import { Cause, Deferred, Effect, Exit, Layer, Stream } from "effect";
 import {
   AttemptFault,
   boundDefect,
@@ -16,6 +16,8 @@ import {
   mapBound,
   mapInlined,
   Output,
+  RaceJobs,
+  raceOrder,
   Rejected,
   runBound,
   runInlined,
@@ -202,6 +204,42 @@ async function missingServiceDefect(
   return Exit.isFailure(exit) ? defectMessage(exit.cause) : "no-defect";
 }
 
+async function raceEvents(reject: boolean) {
+  const events: string[] = [];
+  const leftStarted = Deferred.makeUnsafe<void>();
+  const jobs = Layer.succeed(RaceJobs)({
+    left: () =>
+      Effect.sync(() => {
+        events.push("init:left");
+        return Effect.gen(function* () {
+          events.push("run:left");
+          yield* Deferred.succeed(leftStarted, undefined);
+          return yield* Effect.never;
+        }).pipe(Effect.ensuring(Effect.sync(() => {
+          events.push("close:left");
+        })));
+      }),
+    right: () =>
+      Effect.suspend(() => {
+        events.push("init:right");
+        if (reject) return Effect.fail(Rejected.make({}));
+        return Effect.succeed(Effect.gen(function* () {
+          yield* Deferred.await(leftStarted);
+          events.push("run:right");
+          return 7;
+        }));
+      }),
+  });
+  const exit = await Effect.runPromiseExit(
+    raceOrder().pipe(Effect.provide(jobs)),
+  );
+  const value = Exit.isSuccess(exit)
+    ? exit.value
+    : exit.cause.reasons.find(Cause.isFailReason)?.error._tag ??
+      defectMessage(exit.cause);
+  return { value, events };
+}
+
 const result = {
   foldOrder: await effectCallDefect(() => foldOrder(), foldLog),
   foldLog,
@@ -224,5 +262,7 @@ const result = {
   runBound: await runReuse(runBound),
   failInlined: await failReuse(failInlined),
   failBound: await failReuse(failBound),
+  raceOrder: await raceEvents(false),
+  raceRejected: await raceEvents(true),
 };
 console.log(JSON.stringify(result));

@@ -201,7 +201,7 @@ Deno.test("foreign sealed widening fails through aliases and nested variance", (
 
 Deno.test("generic result joins cannot widen a foreign sealed type type", () => {
   const project = consumer(
-    "const bad = (value: Positive) ~> race(defer(() => value), defer(() => 1))",
+    "const bad = (value: Positive) ~> race([defer(() => value), defer(() => 1)])",
   );
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
     "type-mismatch/010",

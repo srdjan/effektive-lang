@@ -53,8 +53,14 @@ export function effectStructural(
   }
   if (e.kind === "race-all") {
     const effect = c.scope.effect("Effect");
+    if (e.jobs.kind === "array" && e.jobs.elements.length > 0) {
+      return plainEmitted([
+        `${effect}.raceAll`,
+        callArguments([kid(e.jobs, undefined)]),
+      ]);
+    }
     const jobs = c.scope.temp();
-    // The array is evaluated at the call, like the operands of `race(left, right)`.
+    // Evaluate the array once before the empty check.
     return plainEmitted([
       `((${jobs}) => ${jobs}.length === 0 ? ${effect}.die(new RangeError("race of no jobs")) : ${effect}.raceAll(${jobs}))(`,
       free(kid(e.jobs, undefined)),

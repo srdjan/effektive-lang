@@ -399,10 +399,9 @@ export const allInline = (): {
   }
 }
 
-export const raceDirectTwo = (): Int fails Boom with Store.read ~> race(Store.read(), 9)
 export const raceDirectArr = (): Int fails Boom with Store.read ~> race([Store.read(), 9])
-export const raceDeferred = (): Effect<Int, Boom, Store.read> => defer(race(Store.read(), 9))
-export const raceAlias = (eff: ReadEff): Int fails Boom with Store.read ~> race(eff, 11)
+export const raceDeferred = (): Effect<Int, Boom, Store.read> => defer(race([Store.read(), 9]))
+export const raceAlias = (eff: ReadEff): Int fails Boom with Store.read ~> race([eff, 11])
 `,
   });
 });
@@ -434,7 +433,7 @@ import { Files } from "./files.eff"
 
 const badUsingDefer = () ~> using (h = Files.open()) { defer(h.use()) } finally { h.close() }
 const badUsingShorthandAll = () ~> using (h = Files.open()) { all({ h: h }) } finally { h.close() }
-const badUsingRace = () ~> using (h = Files.open()) { scoped(forkScoped(race(h.use(), 1))) } finally { h.close() }
+const badUsingRace = () ~> using (h = Files.open()) { scoped(forkScoped(race([h.use(), 1]))) } finally { h.close() }
 `,
   });
   assertEquals(
@@ -459,7 +458,7 @@ export const t = () ~> 1 |> timeout(5ms)
 export const p = () ~> 1 |> repeat({ times: 1 })
 export const u = () ~> 1 |> uninterruptible
 export const l = () => S |> layer({ read: () => 1 })
-export const c = () ~> 1 |> race(2)
+export const c = () ~> [1, 2] |> race
 `,
   });
   assertEquals(
@@ -510,10 +509,10 @@ export const useTagged = (a: TaggedA, u: Tagged): [Tagged[], Tagged[]] ~> [tagge
 export const retryZero = (): Int ~> retry(1, { times: 0 })
 export const repeatZero = (): Int ~> repeat(1, { times: 0 })
 export const repeatBare = (): never ~> repeat(1)
-const raceLitPlain = () ~> race("x", "y")
+const raceLitPlain = () ~> race(["x", "y"])
 export const racePlain = (): Text ~> raceLitPlain()
-export const raceLitCtx = (m: TagXY): TagXY ~> race("x", m)
-export const raceCtx = (): Cents ~> race(1, 2)
+export const raceLitCtx = (m: TagXY): TagXY ~> race(["x", m])
+export const raceCtx = (): Cents ~> race([1, 2])
 export const forkedActive = (): void with Audit.ping ~> scoped(forkScoped(makeJob()))
 export const forkedPureActive = (): void with Audit.ping ~> scoped(forkScoped(makePureJob()))
 `,
@@ -528,7 +527,7 @@ const dupRec = () ~> all({ a: 1, a: 2 })
 export const dupEff = (): { a: Int } ~> all({ a: defer(1), a: defer("x") })
 export const badRec = (): { a: Cents } ~> all({ b: 1 })
 export const badTupLen = (): [Int, Int, Int] ~> all([1, 2])
-const badRace = () ~> race(1, "a")
+const badRace = () ~> race([1, "a"])
 `,
   });
   assertEquals(

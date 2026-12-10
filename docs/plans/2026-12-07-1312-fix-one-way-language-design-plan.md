@@ -269,6 +269,8 @@ Effect 4.1.2 routes both forms through `raceAll`. Seven runtime probes matched r
 
 **Race acceptance.** Reject the two-argument source form and point to the inline array. Extend the CLI scenario for evaluation order with the source rejection and a strict build of the array form. Check the ordered initialization and cleanup in the runtime witness. Update the site example and keep the older IR validation coverage.
 
+The compiler now reports `type-mismatch/004` for two source arguments and shows `race([left, right])`. The CLI scenario checks ordered initialization, a typed initialization failure before job start, and loser cleanup before return. A nonempty array literal without spreads emits a direct `Effect.raceAll` call. Both computed and literal empty arrays cause a `RangeError` defect. A version 13 payload from the previous compiler still validates and emits identical TypeScript. [CLI scenario](../../tests/e2e/cli_slow_test.ts) [CLI receipt](../../fixtures/e2e/cli/emit-eval-order/receipt.json)
+
 Use `while` for retry and repeat predicates. With both old keys present, `until` runs only after a true `while`. Preserve that order and its conditional effects. Check type and effect inference for a combined callback. Bind predicate factories once before wrapping them. Preserve their evaluation order with the schedule and other options.
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
@@ -368,7 +370,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF40 (formatting) | Canonicalize | OW8 (public reference and closure). Follow existing formatting rules. Keep structural newlines and grouping. |
 | OWF41 (immediate effect) | Canonicalize | OW6 (effect and collection APIs). Call the effectful operation directly. Keep `run` for deferred values. Verify the timing of both. |
 | OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use implicit suspension for inline jobs. Keep stored computations and verify when arguments run. |
-| OWF43 (race overload) | Retire | OW6 (effect and collection APIs). Use array form. Verify equal type acceptance and observable race outcomes for two jobs. |
+| OWF43 (race overload) | Retired | OW6 (effect and collection APIs). Use one array in source. Keep version 13 IR support for existing payloads. |
 | OWF44 (retry predicates) | Retire | OW6 (effect and collection APIs). Use `while`. Preserve the old combined predicate order and short circuit effects. |
 | OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed counts and schedules for delays or failure-specific policy. Assert attempts and virtual time. |
 | OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` for one repeated job and blocks for distinct steps. Verify termination behavior. |

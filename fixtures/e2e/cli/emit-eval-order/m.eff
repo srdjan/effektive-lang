@@ -124,3 +124,11 @@ export const failBound = (box: FaultBox): void fails AttemptFault ~> {
   const error = box.error
   fail(error)
 }
+
+export service RaceJobs {
+  left(): Effect<Int>
+  right(): Effect<Int> fails Rejected
+}
+
+export const raceOrder = (): Int fails Rejected with RaceJobs.left | RaceJobs.right ~>
+  race([RaceJobs.left(), RaceJobs.right()])

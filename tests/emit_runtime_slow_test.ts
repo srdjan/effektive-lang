@@ -2456,7 +2456,7 @@ export const runDd4 = (): {
   })
   const allRec = all({ a: Store.next(), b: 2 })
   const allArr = all([Store.next(), 3])
-  const raced = race(Store.next(), 99)
+  const raced = race([Store.next(), 99])
   { retried: retried, timed: timed, scopedSum: scopedSum, allRec: allRec, allArr: allArr, raced: raced }
 }
 `,

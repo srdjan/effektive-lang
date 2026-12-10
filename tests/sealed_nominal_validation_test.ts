@@ -91,7 +91,7 @@ Deno.test("validator rejects forged sealed authority operations", () => {
     "export const bad = (value: Positive): Positive => value + value",
     "type Wrapper = Positive\nexport const bad = (value: Positive): Positive => { const wrapped: Wrapper = value\n wrapped + wrapped }",
     "export const bad = (value: Positive): Int => Int(value)",
-    "const bad = (value: Positive) ~> race(defer(() => value), defer(() => 1))",
+    "const bad = (value: Positive) ~> race([defer(() => value), defer(() => 1)])",
     "export const bad: Schema<Positive> = schema()",
     "export const bad: Schema<Positive[]> = schemaArray(positiveSchema)",
     "export const bad = (input: Input): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)",

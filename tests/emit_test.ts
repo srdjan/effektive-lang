@@ -8,7 +8,7 @@ import {
   memoryHost,
 } from "../src/core/frontend.ts";
 import { emitModule, emitProject } from "../src/core/typescript.ts";
-import type { ModuleIR } from "../src/core/ir.ts";
+import type { Expr, ModuleIR } from "../src/core/ir.ts";
 import { relativeSpecifier } from "../src/core/paths.ts";
 import {
   allExprs,
@@ -333,13 +333,13 @@ const mapped = map(source, (n) ~> Worker.work(n), { concurrency: 2 })
   assertStringIncludes(output, "{ concurrency: 2 }");
 });
 
-Deno.test("a source race emits Effect.race", () => {
+Deno.test("a source race emits Effect.raceAll", () => {
   const output = oneModule(`
 type Int = int
 export const choose = (): Int ~>
-  race(1, 2)
+  race([1, 2])
 `);
-  assertStringIncludes(output, "Effect.race(");
+  assertStringIncludes(output, "Effect.raceAll(");
   assertStringIncludes(output, "Effect.suspend(");
 });
 
@@ -4753,11 +4753,28 @@ Deno.test("a binding of a builtin call keeps yield* beside the equals sign and b
   );
 });
 
-Deno.test("a binding of a race breaks before the dot when the line through the module name fits and the open parenthesis does not, like deno fmt (F40)", () => {
+Deno.test("a legacy race IR binding keeps the binary Effect.race output", () => {
+  const ir = loweredModule(
+    "type Int = int\nexport const one = (aaaa: Int, bbbb: Int): Int ~> {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv = race([aaaa, bbbb])\n  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n}\n",
+  );
+  const one = ir.declarations.find((declaration) => declaration.name === "one");
+  assert(one?.kind === "function" && one.body.kind === "block");
+  const binding = one.body.steps[0];
+  assert(
+    binding?.kind === "bind" && binding.value.kind === "run" &&
+      binding.value.value.kind === "race-all",
+  );
+  const { jobs, ...raceAll } = binding.value.value;
+  assert(jobs.kind === "array" && jobs.elements.length === 2);
+  const legacyRace: Extract<Expr, { kind: "race" }> = {
+    ...raceAll,
+    kind: "race",
+    left: jobs.elements[0],
+    right: jobs.elements[1],
+  };
+  (binding.value as unknown as { value: Expr }).value = legacyRace;
   assertStringIncludes(
-    oneModule(
-      "type Int = int\nexport const one = (aaaa: Int, bbbb: Int): Int ~> {\n  const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv = race(aaaa, bbbb)\n  vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv\n}\n",
-    ),
+    emittedModuleText(ir),
     "    const vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: Int = yield* Effect\n      .race(\n        Effect.suspend(() => Effect.succeed(aaaa)),\n        Effect.suspend(() => Effect.succeed(bbbb)),\n      );\n",
   );
 });

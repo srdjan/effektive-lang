@@ -896,76 +896,34 @@ function raceListInput(
 function raceCall(
   c: EffectContext,
   node: NodeId,
-  args: readonly Arg[],
+  arg: Arg,
   expected: TypeRef | undefined,
 ): NodeInfo {
-  if (args.length === 1) {
-    const inlineList = raceListInput(c, args[0], expected);
-    if (inlineList !== undefined) {
-      return c.finish(
-        node,
-        inlineList.result,
-        combine([
-          inlineList.listInfo,
-          {
-            failures: inlineList.failures,
-            requirements: inlineList.requirements,
-            mode: "effect",
-          },
-        ]),
-      );
-    }
-    const left = c.argInfo(args[0], undefined);
-    const member = effectArrayMember(c, left, args[0].node);
+  const inlineList = raceListInput(c, arg, expected);
+  if (inlineList !== undefined) {
     return c.finish(
       node,
-      member === undefined ? c.table.error : member.result,
+      inlineList.result,
       combine([
-        left,
-        member === undefined ? EFFECT_ONLY : {
-          failures: member.failures,
-          requirements: member.requirements,
+        inlineList.listInfo,
+        {
+          failures: inlineList.failures,
+          requirements: inlineList.requirements,
           mode: "effect",
         },
       ]),
     );
   }
-  const left = c.suspendNonEffect(args[0].node, expected);
-  const right = c.suspendNonEffect(args[1].node, expected);
-  const aNode = c.table.node(c.table.unfold(left.type));
-  const bNode = c.table.node(c.table.unfold(right.type));
-  const aIsEffect = aNode.kind === "effect";
-  const bIsEffect = bNode.kind === "effect";
-  let aResult = aIsEffect ? aNode.result : left.type;
-  if (!aIsEffect && expected === undefined) {
-    aResult = c.widen(aResult);
-  }
-  let bResult = bIsEffect ? bNode.result : right.type;
-  if (!bIsEffect && expected === undefined) {
-    bResult = c.widen(bResult);
-  }
-  const aFailures = aIsEffect ? aNode.failures : left.failures;
-  const bFailures = bIsEffect ? bNode.failures : right.failures;
-  const aRequirements = aIsEffect ? aNode.requirements : left.requirements;
-  const bRequirements = bIsEffect ? bNode.requirements : right.requirements;
-  const aFitsB = c.assignable(aResult, bResult);
-  const bFitsA = c.assignable(bResult, aResult);
-  if (!aFitsB && !bFitsA && !c.isError(aResult) && !c.isError(bResult)) {
-    c = c.report(
-      "type-mismatch/010",
-      "`race` needs compatible success types",
-      node,
-    );
-  }
+  const jobs = c.argInfo(arg, undefined);
+  const member = effectArrayMember(c, jobs, arg.node);
   return c.finish(
     node,
-    aFitsB ? bResult : aResult,
+    member === undefined ? c.table.error : member.result,
     combine([
-      aIsEffect ? left : PURE_EFFECTS,
-      bIsEffect ? right : PURE_EFFECTS,
-      {
-        failures: [...aFailures, ...bFailures],
-        requirements: [...aRequirements, ...bRequirements],
+      jobs,
+      member === undefined ? EFFECT_ONLY : {
+        failures: member.failures,
+        requirements: member.requirements,
         mode: "effect",
       },
     ]),
@@ -1064,15 +1022,15 @@ export function effectRows(): Pick<
     },
     race: {
       prologue: {
-        arity: (_name, args) => args.length === 1 ? 1 : 2,
+        arity: 1,
         bail: "effect",
         pipeline: "direct",
-        usage: "`race` takes an array of tasks or two tasks",
-        fact: (_c, _name, args) =>
-          args.length === 1 ? { kind: "race-all" } : { kind: "race" },
+        usage:
+          "`race` takes one array of jobs. Use `race([left, right])` for two jobs",
+        fact: () => ({ kind: "race-all" }),
       },
       handle: (c, node, _name, args, expected) =>
-        raceCall(c, node, args, expected),
+        raceCall(c, node, args[0], expected),
     },
   };
 }

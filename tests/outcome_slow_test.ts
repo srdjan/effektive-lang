@@ -38,9 +38,9 @@ export const interrupted = (): Int fails TimeoutError with Log.seen | Log.defect
   timeout(try { sleep(5s)
  1 } finally (o) { settle(o) }, 20ms)
 export const raced = (): Int with Log.seen | Log.defect ~>
-  race(try { sleep(5s)
+  race([try { sleep(5s)
  1 } finally (o) { settle(o) }, { sleep(30ms)
- 2 })
+ 2 }])
 export const onlyFinally = (): Int with Log.seen ~>
   try { 5 } finally { Log.seen("plain", 1) }
 export const handled = (): Int with Log.next | Log.seen | Log.defect ~>

@@ -119,7 +119,6 @@ export type NodeFact =
   | { readonly kind: "transduce-stream" }
   | { readonly kind: "run-stream" }
   | { readonly kind: "buffer-stream"; readonly capacity: number | undefined }
-  | { readonly kind: "race" }
   | { readonly kind: "race-all" }
   | { readonly kind: "make-ref" | "get-ref" | "set-ref" | "update-ref" }
   | { readonly kind: "layer"; readonly service: ServiceId | undefined }

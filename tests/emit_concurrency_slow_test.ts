@@ -401,7 +401,7 @@ Deno.test("a source race interrupts its losing fiber and waits for cleanup", asy
         "  fast(): Int",
         "}",
         "export const main = (): Int with Source.slow | Source.fast ~>",
-        "  race(Source.slow(), Source.fast())",
+        "  race([Source.slow(), Source.fast()])",
         "type Int = int",
         "",
       ].join("\n"),

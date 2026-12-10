@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The `race` builtin accepts one array. Write `race([left, right])` for two jobs. A literal without spreads suspends expressions that produce ordinary values. The version 13 IR validator and emitter still accept the `race` node.
+
 - Declare generated record tags with `tagged type`. Each tag uses `<module>#<Name>`, independent of union membership. `declaration/022` names the records that need explicit tags in a legacy union.
 
 - Omit `unknown` when the compiler infers the same checked entry input without the annotation. `type-mismatch/016` identifies the annotation. The editor and `check --fix` remove it when the edit preserves comments.

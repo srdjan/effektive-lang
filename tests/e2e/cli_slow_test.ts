@@ -604,6 +604,20 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
           second: 2,
           reads: 2,
         },
+        raceOrder: {
+          value: 7,
+          events: [
+            "init:left",
+            "init:right",
+            "run:left",
+            "run:right",
+            "close:left",
+          ],
+        },
+        raceRejected: {
+          value: "m#Rejected",
+          events: ["init:left", "init:right"],
+        },
       }]);
 
       await project.edit(
@@ -612,7 +626,8 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
           "const bare = (v: Bool): Int with Input.read ~> v |> Input.read\n" +
           "const empty = (v: Bool): Int with Input.read ~> v |> Input.read()\n" +
           "const args = (v: Bool): Int with Input.read | Input.extra | Output.choose ~>\n" +
-          "  Input.read(v) |> Output.choose(Input.extra())\n",
+          "  Input.read(v) |> Output.choose(Input.extra())\n" +
+          "const legacyRace = (): Int ~> race(1, 2)\n",
       );
       const legacy = await project.cli(["check", "."]);
       assertEquals(legacy.exit, 1, legacy.stdout + legacy.stderr);
@@ -622,7 +637,8 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
         legacy.stdout,
         "legacy.eff:2:53: " + message +
           "legacy.eff:3:54: " + message +
-          "legacy.eff:5:20: " + message,
+          "legacy.eff:5:20: " + message +
+          "legacy.eff:6:31: error type-mismatch/004: `race` takes one array of jobs. Use `race([left, right])` for two jobs\n",
       );
 
       await project.edit(

@@ -82,7 +82,7 @@ service Log { write(): void }
 const timed = (): Int fails TimeoutError ~> timeout(1, 5ms)
 const retryPolicy = retrySchedule((e: Boom, attempt: Int): Option<Duration> => Some(1ms))
 const ran = (): Int ~> run(defer(1))
-const raced = () ~> race(defer(1), defer(2))
+const raced = () ~> race([defer(1), defer(2)])
 const clockLive = layer(Clock, { now: () => 1 })
 const logLive = layer(Log, { write: () => {} })
 const needy = layer(Clock, {
@@ -212,6 +212,21 @@ function find<K extends Expr["kind"]>(
   visit(root);
   assert(found !== undefined, kind);
   return found;
+}
+
+/** Converts the accepted array source into the legacy two-job IR node. */
+function legacyRace(ir: ForgedIR): Mutable<Extract<Expr, { kind: "race" }>> {
+  const run = find(fn(ir, "raced").body, "run");
+  const { jobs, ...current } = find(run.value, "race-all");
+  assert(jobs.kind === "array" && jobs.elements.length === 2);
+  const legacy: Extract<Expr, { kind: "race" }> = {
+    ...current,
+    kind: "race",
+    left: jobs.elements[0],
+    right: jobs.elements[1],
+  };
+  run.value = illegal(legacy);
+  return legacy as Mutable<Extract<Expr, { kind: "race" }>>;
 }
 
 function filesImport(ir: ForgedIR): ForgedIR["imports"][number] {
@@ -655,7 +670,7 @@ const ROWS: readonly Row[] = [
     name: "race of a value that is not an Effect",
     program: "effects",
     change: (ir) => {
-      find(fn(ir, "raced").body, "race").left = intLiteral(ir, "one");
+      legacyRace(ir).left = intLiteral(ir, "one");
     },
     expected: [
       "validation/002 declarations[8].body.value: race needs two Effect values",
@@ -711,7 +726,7 @@ const ROWS: readonly Row[] = [
     name: "a race of Effects with unrelated success types",
     program: "effects",
     change: (ir) => {
-      const right = find(find(fn(ir, "raced").body, "race").right, "defer");
+      const right = find(legacyRace(ir).right, "defer");
       const job = find(right, "closure");
       Object.assign(job.body, { type: STRING, value: illegal("s") });
       closureType(job).result = STRING;

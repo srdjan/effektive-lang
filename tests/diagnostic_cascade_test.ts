@@ -116,8 +116,8 @@ Deno.test("B22: unresolved arguments do not cascade type-mismatch diagnostics in
     ["all record member", `const f = () ~> all({ a: missing })\n`],
     ["all array member", `const f = () ~> all([missing])\n`],
     ["at array", `const f = () => at(missing, 0)\n`],
-    ["race left", `const f = () ~> race(missing, 1)\n`],
-    ["race right", `const f = () ~> race(1, missing)\n`],
+    ["race left", `const f = () ~> race([missing, 1])\n`],
+    ["race right", `const f = () ~> race([1, missing])\n`],
     [
       "mergeLayers left",
       `type Int = int

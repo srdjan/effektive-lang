@@ -216,11 +216,12 @@ type Int = int
   assert(codesOf(wrong, lowered.sources).includes("validation/006"));
 });
 
-Deno.test("race validates its result and deferred effect channels", () => {
+Deno.test("a legacy race node validates its result and deferred effect channels", () => {
   const lowered = lowerText(`
 error Stop = {}
 service Source { next(): Int fails Stop }
-const choice = (): Int fails Stop with Source.next ~> race(defer(Source.next()), defer(2))
+const fallback = (): Int => 2
+const choice = (): Int fails Stop with Source.next ~> race([defer(Source.next()), defer(fallback())])
 type Int = int
 `);
   assertEquals(codesOf(lowered.ir, lowered.sources), []);
@@ -228,9 +229,19 @@ type Int = int
   const choice = wrong.declarations.find((d) => d.name === "choice");
   assert(
     choice?.kind === "function" && choice.body.kind === "run" &&
-      choice.body.value.kind === "race",
+      choice.body.value.kind === "race-all",
   );
-  (choice.body.value.type as unknown as { effects: { failures: string[] } })
+  const { jobs, ...raceAll } = choice.body.value;
+  assert(jobs.kind === "array" && jobs.elements.length === 2);
+  const legacyRace: Extract<Expr, { kind: "race" }> = {
+    ...raceAll,
+    kind: "race",
+    left: jobs.elements[0],
+    right: jobs.elements[1],
+  };
+  (choice.body as unknown as { value: Expr }).value = legacyRace;
+  assertEquals(codesOf(wrong, lowered.sources), []);
+  (legacyRace.type as unknown as { effects: { failures: string[] } })
     .effects
     .failures = [];
   assert(codesOf(wrong, lowered.sources).includes("validation/002"));
