@@ -23,13 +23,13 @@ type InlayHint = {
 type IgnoredCodes = readonly string[];
 
 /**
- * Architecture and arrow diagnostics come from complete inferred sets and
- * modes, so they keep the editor features.
+ * These diagnostics use finalized contracts, so they keep editor features.
  */
 export const RELIABLE_CODES: IgnoredCodes = [
   "requirement-contract/004",
   "execution-mode/006",
   "execution-mode/007",
+  "type-mismatch/016",
 ];
 type DiagnosticFound = boolean;
 

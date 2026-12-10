@@ -1,0 +1,5 @@
+type Count = int
+const read = (n: Count): Count => n
+
+// error: type-mismatch/016
+export const readInput = (input: unknown): Count ~> read(input.amount)

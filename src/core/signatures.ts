@@ -71,6 +71,8 @@ export type ParameterSignature = {
   readonly annotated: boolean;
   /** True when the source omits the annotation or explicitly writes `unknown`. */
   readonly inferred: boolean;
+  /** The written annotation when omission supplies the same `unknown` type. */
+  readonly omittableUnknown?: Span;
   /** Covers the name and its annotation. */
   readonly span: Span;
 };

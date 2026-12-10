@@ -12,19 +12,19 @@ service Raw { next(): unknown }
 export const pair = (first, second): Count fails SchemaError ~> { consume(first.amount); consume(second.amount) }
 export const gather = (): Count fails SchemaError with Raw.next ~> pair(Raw.next(), Raw.next())
 export const readAny = (input): unknown fails SchemaError ~> input.field
-export const explicit = (input: unknown): Count fails SchemaError ~> consume(input.amount)
+export const bound: (input: unknown) ~> Count fails SchemaError = (input) ~> consume(input.amount)
 `,
     },
     ["main.eff"],
     `
 import { Effect, Exit } from "effect";
-import { read, explicit, readAny, pair, gather, Raw } from "./main.ts";
+import { read, bound, readAny, pair, gather, Raw } from "./main.ts";
 let accesses = 0;
 const input = { get amount() { accesses++; return 3; } };
 const deferred = read(input);
 if (accesses !== 0) throw new Error("entry validated eagerly");
 if (await Effect.runPromise(deferred) !== 3) throw new Error("valid input");
-for (const entry of [read, explicit]) {
+for (const entry of [read, bound]) {
   for (const raw of [{}, { amount: "bad" }, { amount: 3, extra: true }]) {
     const exit = await Effect.runPromiseExit(entry(raw));
     if (!Exit.isFailure(exit)) throw new Error("invalid input passed");

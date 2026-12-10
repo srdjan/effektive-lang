@@ -1940,6 +1940,23 @@
       }
     ]
   },
+  "errors-type-mismatch-checked-unknown": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "type-mismatch-checked-unknown.eff:5:32: error type-mismatch/016: omit the `unknown` annotation for this checked entry input\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-type-mismatch-field-read": {
     "args": [
       "check",

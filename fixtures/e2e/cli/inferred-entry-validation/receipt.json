@@ -8,6 +8,48 @@
   "scenario": "cli/inferred-entry-validation",
   "steps": [
     {
+      "kind": "edit",
+      "path": "m.eff",
+      "sha256": "sha256:abb0ad9957aad16bdeabf05660a734388da7140980d393778135508edb7cd04a"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 3 diagnostics\n",
+      "stdout": "m.eff:5:29: error type-mismatch/016: omit the `unknown` annotation for this checked entry input\nm.eff:7:30: error type-mismatch/016: omit the `unknown` annotation for this checked entry input\nm.eff:7:45: error type-mismatch/016: omit the `unknown` annotation for this checked entry input\n"
+    },
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "m.eff": "sha256:381fca5966ee01e208d151c85909b0374ba862bfcaea92f32060f8bd6c9c4833"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, fixed 3 locations in 1 file\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\n",
+      "stdout": ""
+    },
+    {
       "argv": [
         "build",
         ".",
@@ -30,6 +72,40 @@
       "files": {},
       "kind": "app",
       "stdout": "{\"valid\":{\"ok\":5},\"missing\":{\"failure\":\"SchemaError\",\"message\":\"Missing key\\n  at [\\\"amount\\\"]\"},\"extra\":{\"failure\":\"SchemaError\",\"message\":\"Expected no excess property\\n  at [\\\"tip\\\"]\"},\"text\":{\"failure\":\"SchemaError\",\"message\":\"Expected number\\n  at [\\\"amount\\\"]\"},\"zero\":{\"failure\":\"SchemaError\",\"message\":\"expected Positive\\n  at [\\\"amount\\\"]\"},\"bothInvalid\":{\"failure\":\"SchemaError\",\"message\":\"expected Positive\\n  at [\\\"amount\\\"]\"},\"secondInvalid\":{\"failure\":\"SchemaError\",\"message\":\"expected Positive\\n  at [\\\"limit\\\"]\"},\"bothValid\":{\"ok\":1}}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "m.eff",
+      "sha256": "sha256:6c704319766796bfc797afd1a6b9a02b1e7287ae01f1edb62b8eac041dbed78e"
+    },
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "m.eff": "sha256:cec77bd59bd0110ec5eb12950b8cd6ed5c63fa916c4af5c9083e81a687bae205"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, fixed 3 locations in 1 file\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "m.ts": "sha256:36f44901ea26a3fa3d78ef66b9c3a2c69684f807c6182dadeaccb0831f85f225",
+        "m.ts.map": "sha256:61934f4589c42755c66beaebf4d1fd77f7c7f6ffeb26d7c797b0cbc55caeeea9"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
     }
   ],
   "twins": {}

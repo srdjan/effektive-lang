@@ -416,6 +416,18 @@ const ARROW_TEXT = Deno.readTextFileSync(
   new URL("../../fixtures/e2e/lsp/arrow-quick-fix/main.eff", import.meta.url),
 );
 const ARROW_FIXED_TEXT = ARROW_TEXT.replace("=> Orders", "~> Orders");
+const CHECKED_UNKNOWN_TEXT = `type Count = int
+const read = (n: Count): Count => n
+export const entry = (input: unknown): Count fails SchemaError ~> read(input.amount)
+`;
+const CHECKED_UNKNOWN_COMMENT_TEXT = `type Count = int
+const read = (n: Count): Count => n
+export const entry = (input: /* keep */ unknown): Count fails SchemaError ~> read(input.amount)
+`;
+const CHECKED_INFERRED_TEXT = `type Count = int
+const read = (n: Count): Count => n
+export const entry = (input): Count fails SchemaError ~> read(input.amount)
+`;
 
 Deno.test("the editor offers quick fixes for arrows and a shorthand record field", async () => {
   const receipt = await runScenario(
@@ -644,6 +656,76 @@ export type Live = Layer<Store>
           await editor.codeActions("main.eff", requirementRange),
           [],
         );
+
+        const checkedUnknown = await editor.change(
+          "main.eff",
+          CHECKED_UNKNOWN_TEXT,
+          10,
+        );
+        const annotationRange = {
+          start: { line: 2, character: 27 },
+          end: { line: 2, character: 36 },
+        };
+        const annotationDiagnostic = {
+          range: annotationRange,
+          severity: 1,
+          code: "type-mismatch/016",
+          source: "effektive",
+          message: "omit the `unknown` annotation for this checked entry input",
+        };
+        assertEquals(
+          (checkedUnknown as { diagnostics: unknown[] }).diagnostics,
+          [annotationDiagnostic],
+        );
+        assertEquals(
+          await editor.codeActions("main.eff", annotationRange),
+          [{
+            title: "Omit the `unknown` annotation",
+            kind: "quickfix",
+            diagnostics: [annotationDiagnostic],
+            edit: {
+              documentChanges: [{
+                textDocument: {
+                  uri: "file://<root>/main.eff",
+                  version: 10,
+                },
+                edits: [{ range: annotationRange, newText: "" }],
+              }],
+            },
+          }],
+        );
+
+        const commentedUnknown = await editor.change(
+          "main.eff",
+          CHECKED_UNKNOWN_COMMENT_TEXT,
+          11,
+        );
+        const commentedAnnotationRange = {
+          start: { line: 2, character: 27 },
+          end: { line: 2, character: 47 },
+        };
+        const commentedAnnotationDiagnostic = {
+          range: commentedAnnotationRange,
+          severity: 1,
+          code: "type-mismatch/016",
+          source: "effektive",
+          message: "omit the `unknown` annotation for this checked entry input",
+        };
+        assertEquals(
+          (commentedUnknown as { diagnostics: unknown[] }).diagnostics,
+          [commentedAnnotationDiagnostic],
+        );
+        assertEquals(
+          await editor.codeActions("main.eff", commentedAnnotationRange),
+          [],
+        );
+
+        const inferred = await editor.change(
+          "main.eff",
+          CHECKED_INFERRED_TEXT,
+          12,
+        );
+        assertEquals((inferred as { diagnostics: unknown[] }).diagnostics, []);
       }),
   );
   assertReceipt(receipt);

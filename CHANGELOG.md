@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Omit `unknown` when the compiler infers the same checked entry input without the annotation. `type-mismatch/016` identifies the annotation. The editor and `check --fix` remove it when the edit preserves comments.
+
 - Requirement lists use explicit methods such as `Store.read`. A bare service gives `requirement-contract/005`. The editor fix and `check --fix` list each current method. The Layer provision slot still takes whole services, and `Scope` names the reserved capability.
 
 - The `fail`, `all`, `run`, `scoped`, and `forkScoped` builtins require direct calls. The compiler reports `type-mismatch/015` at each valid stage name. Bind the operand at its original position when an inline call would change when it runs. Keep any tuple type annotation for `all`.

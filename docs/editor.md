@@ -65,6 +65,9 @@ and a module-level function get the same action.
 
 The whole-service requirement fix lists every current method of the old service. If the list is empty after expansion, the fix writes `never`. The action requires a complete list with resolved names. Comments inside the list require a manual edit.
 
+The checked entry fix removes `unknown` when omission gives the same validation.
+Comments inside the annotation require a manual edit.
+
 A second action writes the inferred failure set of a function as a `fails`
 clause, such as `fails StoreUnavailable | UserMissing`. The action is offered
 when the cursor is in the header of a module-level function that has a written

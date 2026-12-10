@@ -1,9 +1,13 @@
 # Inferred input contracts
 
-On a module-level arrow with no function type on its binding, omission and explicit `unknown` both select input inference.
-Prefer omission when a parameter needs inference. The compiler uses the body to infer its type.
+An omitted parameter type can come from a function binding or from the body.
+On a module-level arrow, a written `unknown` can also start body inference.
+If an export checks that input on entry and omission starts from the same type, omit the annotation.
+`type-mismatch/016` identifies the annotation to remove.
+The editor and `check --fix` remove the annotation when the edit preserves comments.
 
-A function type on the binding can supply an omitted parameter type. A nested arrow can infer an omitted type from context or its body. A written `unknown` on a nested arrow keeps the raw type.
+A raw decoder input can use `unknown`. A nested arrow can infer an omitted type from context or its body.
+A written `unknown` on a nested arrow keeps the raw type.
 
 ```effektive
 export type Positive = int where (n) => n > 0
@@ -105,7 +109,7 @@ Compiler APIs remain synchronous.
 
 Hover, parameter hints, and signature help show inferred body requirements.
 Signature help identifies raw checked input as `unknown -> Contract`.
-Failure quick fixes retain omitted or `unknown` parameter syntax and its entry checks.
+Failure quick fixes preserve entry checks. The annotation fix removes `unknown` when omission gives the same checked entry contract.
 
 The validator cannot detect consistent contract erasure without a separate trusted contract source.
 Mutation tests record that limit. Retained host aliases can mutate values after validation.

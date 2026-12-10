@@ -276,7 +276,8 @@ function fixContracts(first: Revision): FixOutcome {
       for (const action of actions) touched.push(action.function);
       repairsLocations ||= repairs.some((a) =>
         a.diagnostic.code.startsWith("syntax/") ||
-        a.diagnostic.code === "requirement-contract/005"
+        a.diagnostic.code === "requirement-contract/005" ||
+        a.diagnostic.code === "type-mismatch/016"
       );
     }
     if (touched.length === 0) break;

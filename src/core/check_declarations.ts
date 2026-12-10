@@ -848,9 +848,20 @@ function createModuleChecker(
       ? bindingFunction
       : undefined;
     const parameters: ParameterSignature[] = written.map((p, i) => {
-      if (p.annotated || bindingFn === undefined) {
-        return p;
+      if (p.annotated) {
+        return entry.exported && p.inferred &&
+            (bindingFn === undefined ||
+              bindingFn.node.parameters[i] === table.unknown)
+          ? {
+            ...p,
+            omittableUnknown: {
+              ...p.span,
+              start: p.span.start + p.name.length,
+            },
+          }
+          : p;
       }
+      if (bindingFn === undefined) return p;
       return {
         ...p,
         type: {

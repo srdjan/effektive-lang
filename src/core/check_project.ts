@@ -19,6 +19,7 @@ import type { Analysis } from "./analyze.ts";
 import type { ModuleResolution } from "./resolve.ts";
 import { analyzeProject } from "./analyze.ts";
 import {
+  checkedInputFlags,
   type ConstantSignature,
   type FunctionSignature,
   isPendingMode,
@@ -39,7 +40,11 @@ import {
 import { inferFunctionInputs, withInferredInputs } from "./infer_inputs.ts";
 import type { BodyEnv, ProofBudget } from "./body_env.ts";
 import { newProofBudget } from "./check_refinements.ts";
-import { type Diagnostic, normalizeDiagnostics } from "./diagnostics.ts";
+import {
+  type Diagnostic,
+  makeDiagnostic,
+  normalizeDiagnostics,
+} from "./diagnostics.ts";
 import { type ModuleName, serviceOfCapability } from "./ids.ts";
 import { architectureRuleDiagnostics } from "./service_bounds.ts";
 import { isCycle, stronglyConnectedComponents } from "./graph.ts";
@@ -68,7 +73,7 @@ import {
 import type { Result, SourceHost } from "./source.ts";
 import type { NodeId, SyntaxTree } from "./syntax.ts";
 import type { BodyTable } from "./tables.ts";
-import { type TypeRef, TypeTable } from "./types.ts";
+import { dataOnly, type TypeRef, TypeTable } from "./types.ts";
 import { functionTypeFromIr, typeFromIr } from "./type_ir.ts";
 type EntryPaths = readonly string[];
 export type FunctionBody = Omit<FunctionRun, "diagnostics"> & {
@@ -674,18 +679,24 @@ export function checkModuleStep(
     ...bodies.diagnostics,
     ...archDiagnostics,
   ];
+  const existing = [
+    ...info.parseDiagnostics,
+    ...resolution.diagnostics,
+    ...checkedDiagnostics,
+  ];
   const arrows = arrowDiagnostics({
     tree: info.tree,
     types: declarations.env.table,
     functions: bodies.functions.values(),
     constants: bodies.constants.values(),
-    existing: [
-      ...info.parseDiagnostics,
-      ...resolution.diagnostics,
-      ...checkedDiagnostics,
-    ],
+    existing: existing,
     broken: (valueName) => info.index.byName.get(valueName)?.broken ?? false,
   });
+  const inputs = inputAnnotationDiagnostics(
+    bodies.functions.values(),
+    declarations.env.table,
+    [...existing, ...arrows],
+  );
   return withInterface(
     {
       module: name,
@@ -695,11 +706,47 @@ export function checkModuleStep(
       functions: bodies.functions,
       constants: bodies.constants,
       solved: bodies.solved,
-      diagnostics: normalizeDiagnostics([...checkedDiagnostics, ...arrows]),
+      diagnostics: normalizeDiagnostics([
+        ...checkedDiagnostics,
+        ...arrows,
+        ...inputs,
+      ]),
     },
     graph,
     buildInterface(declarations, bodies.solved, seen.graphs, graph),
   );
+}
+
+/** Require omission only when an otherwise valid function generates the entry check. */
+function inputAnnotationDiagnostics(
+  functions: Iterable<FunctionBody>,
+  table: TypeTable,
+  existing: readonly Diagnostic[],
+): Diagnostic[] {
+  return [...functions].flatMap((fn) => {
+    const signature = fn.signature;
+    if (
+      !signature.parameters.some((parameter) =>
+        parameter.omittableUnknown !== undefined
+      ) ||
+      existing.some((diagnostic) =>
+        diagnostic.span.source === signature.span.source &&
+        diagnostic.span.start >= signature.span.start &&
+        diagnostic.span.end <= signature.span.end
+      )
+    ) return [];
+    const checked = checkedInputFlags(signature, table);
+    return signature.parameters.flatMap((parameter, index) =>
+      checked[index] && parameter.omittableUnknown !== undefined &&
+        dataOnly(table, parameter.type.ref, "entry", false)
+        ? [makeDiagnostic(
+          "type-mismatch/016",
+          "omit the `unknown` annotation for this checked entry input",
+          parameter.omittableUnknown,
+        )]
+        : []
+    );
+  });
 }
 /** What the cache policy decides for one module. */
 export type ModuleDecision =

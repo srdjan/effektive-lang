@@ -225,7 +225,7 @@ Only expand a failure alias when each error identity has a visible and unambiguo
 
 Preserve aliases used as data types. `RetrySchedule` and catch arms already require a directly named error.
 
-**Input annotations.** On a module-level arrow with no function type on its binding, omission and explicit `unknown` select the same body inference. An omitted parameter can inherit a type from a function annotation on the binding. A written `unknown` on a nested or inline arrow keeps its raw type. The census found 38 exported parameters with explicit `unknown` in compiler fixtures and nine in the website's source examples. Each stayed raw and fed an explicit `schemaDecode` call. Restrict any retirement to parameters where omission preserves checked entry validation.
+**Input annotations.** A written `unknown` on a module-level arrow can select body inference. An omitted parameter can inherit a type from its function binding. A written `unknown` on a nested arrow keeps its raw type. The census found 38 exported parameters with explicit `unknown` in compiler fixtures and nine in the website examples. Each stays raw and feeds an explicit `schemaDecode` call.
 
 **Written bounds and defaults.** An omitted `fails` clause infers failures. A written `fails never` rejects a newly introduced failure. A private function infers its omitted `with` clause, while `with never` closes it. An export closes either form. Keep written bounds where a caller depends on detecting a change in the body.
 
@@ -235,7 +235,9 @@ Omit trailing defaults in type arguments. The strict probes matched interface ha
 
 The compiler now reports `requirement-contract/005` for a whole service in a requirement list. The CLI and editor can expand a complete list whose entries resolve. A list with comments requires a manual edit. The CLI receipt checks that a later method still needs its own requirement entry. The editor offers qualified methods for requirements and whole services for provision. [CLI receipt](../../fixtures/e2e/cli/written-contracts-scope/receipt.json)
 
-**Next migration.** Require omission where explicit `unknown` selects the same checked entry inference. Preserve raw decoder inputs and the types supplied by function bindings.
+The compiler reports `type-mismatch/016` after inference gives an exported input a checked entry contract. It reports when omission starts from the same `unknown` type. This includes a function binding that supplies `unknown`. The CLI and editor remove the annotation when the edit preserves comments. The CLI verifies the migrated source, the strict build, and validation order. [CLI receipt](../../fixtures/e2e/cli/inferred-entry-validation/receipt.json)
+
+**Next migration.** Compare the wire tags of implicit and explicit record declarations before retiring union-driven tagging.
 
 ### OW5. Explicit tagging
 

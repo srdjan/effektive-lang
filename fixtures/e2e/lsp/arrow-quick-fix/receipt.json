@@ -959,7 +959,239 @@
     },
     {
       "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Count = int\nconst read = (n: Count): Count => n\nexport const entry = (input: unknown): Count fails SchemaError ~> read(input.amount)\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 10
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "type-mismatch/016",
+            "message": "omit the `unknown` annotation for this checked entry input",
+            "range": {
+              "end": {
+                "character": 36,
+                "line": 2
+              },
+              "start": {
+                "character": 27,
+                "line": 2
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 10
+      }
+    },
+    {
+      "direction": "send",
       "id": 10,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/codeAction",
+      "params": {
+        "context": {
+          "diagnostics": []
+        },
+        "range": {
+          "end": {
+            "character": 36,
+            "line": 2
+          },
+          "start": {
+            "character": 27,
+            "line": 2
+          }
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/codeAction",
+      "direction": "receive",
+      "id": 10,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": [
+        {
+          "diagnostics": [
+            {
+              "code": "type-mismatch/016",
+              "message": "omit the `unknown` annotation for this checked entry input",
+              "range": {
+                "end": {
+                  "character": 36,
+                  "line": 2
+                },
+                "start": {
+                  "character": 27,
+                  "line": 2
+                }
+              },
+              "severity": 1,
+              "source": "effektive"
+            }
+          ],
+          "edit": {
+            "documentChanges": [
+              {
+                "edits": [
+                  {
+                    "newText": "",
+                    "range": {
+                      "end": {
+                        "character": 36,
+                        "line": 2
+                      },
+                      "start": {
+                        "character": 27,
+                        "line": 2
+                      }
+                    }
+                  }
+                ],
+                "textDocument": {
+                  "uri": "file://<root>/main.eff",
+                  "version": 10
+                }
+              }
+            ]
+          },
+          "kind": "quickfix",
+          "title": "Omit the `unknown` annotation"
+        }
+      ]
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Count = int\nconst read = (n: Count): Count => n\nexport const entry = (input: /* keep */ unknown): Count fails SchemaError ~> read(input.amount)\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 11
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "type-mismatch/016",
+            "message": "omit the `unknown` annotation for this checked entry input",
+            "range": {
+              "end": {
+                "character": 47,
+                "line": 2
+              },
+              "start": {
+                "character": 27,
+                "line": 2
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 11
+      }
+    },
+    {
+      "direction": "send",
+      "id": 11,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/codeAction",
+      "params": {
+        "context": {
+          "diagnostics": []
+        },
+        "range": {
+          "end": {
+            "character": 47,
+            "line": 2
+          },
+          "start": {
+            "character": 27,
+            "line": 2
+          }
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/codeAction",
+      "direction": "receive",
+      "id": 11,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": []
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Count = int\nconst read = (n: Count): Count => n\nexport const entry = (input): Count fails SchemaError ~> read(input.amount)\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/main.eff",
+          "version": 12
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [],
+        "uri": "file://<root>/main.eff",
+        "version": 12
+      }
+    },
+    {
+      "direction": "send",
+      "id": 12,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "method": "shutdown"
@@ -967,7 +1199,7 @@
     {
       "answers": "shutdown",
       "direction": "receive",
-      "id": 10,
+      "id": 12,
       "jsonrpc": "2.0",
       "kind": "lsp",
       "result": null

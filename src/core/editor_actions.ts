@@ -68,8 +68,8 @@ const IGNORED_BODY_CODES: readonly string[] = [
 ];
 /**
  * Missing fails/with only, for written clauses of inline contracts with reliable bodies.
- * An action adds no diagnostic. With `allowCallerGaps`, it may add contract diagnostics:
- * a closed caller can miss the entries that the action gives to its callee.
+ * An action can uncover an independent spelling diagnostic. With `allowCallerGaps`,
+ * it may expose a missing entry in a closed caller's contract.
  */
 export function contractActionsAt(
   revision: Revision,
@@ -172,9 +172,10 @@ export function contractActionsAt(
       checked.value.diagnostics,
       merged,
     );
-    // A contract error hides the arrow check of its function. An arrow
-    // diagnostic that appears here was already true, and its own action repairs it.
-    const added = delta.added.filter((d) => arrowFixFor(d.code) === undefined);
+    // A contract error hides spelling checks. Their own actions repair those findings.
+    const added = delta.added.filter((d) =>
+      arrowFixFor(d.code) === undefined && d.code !== "type-mismatch/016"
+    );
     const harmful = allowCallerGaps
       ? added.some((d) => !CONTRACT_CODES.includes(d.code))
       : added.length > 0;
@@ -208,6 +209,14 @@ export function arrowActionsAt(
   );
 }
 
+function hasCommentIn(tree: SyntaxTree, range: Span): boolean {
+  const trivia = tree.lexed.trivia;
+  return trivia.starts.some((start, i) =>
+    range.start <= start && start < range.end &&
+    trivia.kinds[i] !== TriviaKind.Whitespace
+  );
+}
+
 /** Expand a complete requirement list without replacing comments. */
 function explicitRequirementEdit(
   tree: SyntaxTree,
@@ -231,13 +240,7 @@ function explicitRequirementEdit(
     start: tree.starts[entries[0]],
     end: tree.ends[entries[entries.length - 1]],
   };
-  const trivia = tree.lexed.trivia;
-  if (
-    trivia.starts.some((start, i) =>
-      range.start <= start && start < range.end &&
-      trivia.kinds[i] !== TriviaKind.Whitespace
-    )
-  ) return undefined;
+  if (hasCommentIn(tree, range)) return undefined;
 
   const methods: string[] = [];
   for (const entry of entries) {
@@ -286,6 +289,14 @@ export function repairActionsAt(
     const span = diagnostic.span;
     if (span.source !== path || span.end < start || end < span.start) {
       return [];
+    }
+    if (diagnostic.code === "type-mismatch/016" && !hasCommentIn(tree, span)) {
+      return [{
+        title: "Omit the `unknown` annotation",
+        function: `${path}:${span.start}`,
+        edits: [{ span: span, text: "" }],
+        diagnostic: diagnostic,
+      }];
     }
     if (
       diagnostic.code === "requirement-contract/005" && resolution !== undefined

@@ -19,7 +19,9 @@ Deno.test("editor queries show finalized inferred input contracts", () => {
     set: { "effektive.json": "{}", "m.eff": source },
   });
   assert(loaded.ok);
-  assertEquals(loaded.value.diagnostics, []);
+  assertEquals(loaded.value.diagnostics.map((d) => d.code), [
+    "type-mismatch/016",
+  ]);
   for (const name of ["local", "omitted", "explicit"]) {
     assert(
       sourceHoverAt(loaded.value, "m.eff", source.indexOf(name))?.contract
@@ -52,41 +54,37 @@ Deno.test("editor queries show finalized inferred input contracts", () => {
 });
 
 Deno.test("contract actions preserve inferred checked entry parameters", () => {
-  for (const parameter of ["input", "input: unknown"]) {
-    const text = `type Text = string
+  const text = `type Text = string
 error Other = {}
 const consume = (value: Text): Text => value
-export const entry = (${parameter}): Text fails Other ~> consume(input.name)
+export const entry = (input): Text fails Other ~> consume(input.name)
 `;
-    const loaded = Program(undefined).update({
-      set: { "effektive.json": "{}", "m.eff": text },
-    });
-    assert(loaded.ok);
-    const action = contractActionsAt(
-      loaded.value,
-      "m.eff",
-      text.indexOf("entry"),
-      undefined,
-      undefined,
-    )[0];
-    assert(action !== undefined);
-    const changed = applySourceEdits(text, action.edits);
-    assert(
-      changed.includes(`(${parameter}): Text fails Other | SchemaError`),
-    );
+  const loaded = Program(undefined).update({
+    set: { "effektive.json": "{}", "m.eff": text },
+  });
+  assert(loaded.ok);
+  const action = contractActionsAt(
+    loaded.value,
+    "m.eff",
+    text.indexOf("entry"),
+    undefined,
+    undefined,
+  )[0];
+  assert(action !== undefined);
+  const changed = applySourceEdits(text, action.edits);
+  assert(changed.includes("(input): Text fails Other | SchemaError"));
 
-    const checked = Program(undefined).update({
-      set: { "effektive.json": "{}", "m.eff": changed },
-    });
-    assert(checked.ok);
-    assertEquals(checked.value.diagnostics, []);
-    const lowered = checked.value.lowered("m");
-    assert(lowered?.ok);
-    const entry = lowered.value.declarations.find((declaration) =>
-      declaration.kind === "function" && declaration.name === "entry"
-    );
-    assert(entry?.kind === "function");
-    assertEquals(entry.type.checked, [true]);
-    assertEquals(entry.entryValidation, [entry.parameters[0].id]);
-  }
+  const checked = Program(undefined).update({
+    set: { "effektive.json": "{}", "m.eff": changed },
+  });
+  assert(checked.ok);
+  assertEquals(checked.value.diagnostics, []);
+  const lowered = checked.value.lowered("m");
+  assert(lowered?.ok);
+  const entry = lowered.value.declarations.find((declaration) =>
+    declaration.kind === "function" && declaration.name === "entry"
+  );
+  assert(entry?.kind === "function");
+  assertEquals(entry.type.checked, [true]);
+  assertEquals(entry.entryValidation, [entry.parameters[0].id]);
 });

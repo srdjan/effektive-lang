@@ -156,6 +156,10 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A pipeline stage calls an ordinary function, service method, identity constructor, or builtin with a retired stage.",
   },
+  "type-mismatch/016": {
+    description:
+      "A checked entry input writes `unknown` where omission gives the same validation.",
+  },
   "failure-contract/001": {
     description:
       "The body of a function with a closed `fails` set can fail with errors that the set does not list. A written `fails` clause or a binding type annotation closes the failure set; an omitted clause on an export is inferred.",
