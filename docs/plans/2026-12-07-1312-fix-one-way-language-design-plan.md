@@ -259,7 +259,15 @@ The accepted fixture census found one contextual tagged literal in `fixtures/ir/
 
 **Files.** `src/core/check_builtins/effect.ts`, `src/core/check_builtins/collections.ts`, `src/core/check_builtins/layer.ts`, `src/core/lower.ts`, `src/core/emit/families/effect.ts`, and the worker and workflow end-to-end scenarios.
 
-Use `race([a, b])` for two jobs. Effect 4.1.2 routes two-job races into its array operation. The compiler has separate paths for result joins and operands. Compare their accepted types, including different aliases that accept each other. Preserve current public IR compatibility or record the versioned migration before changing it.
+Use `race([a, b])` for two jobs. Preserve operand order and suspension when editing calls. Keep the array's current type selection. When an inferred result name must stay stable, write a result annotation at the existing boundary. Retain the public `race` IR node, its validator rules, and its TypeScript output for version 13 payloads.
+
+**Race comparison.** At compiler `e807d75f`, 237 tracked compiler `.eff` files and 30 tracked site `.eff` files have no two-argument calls. The census found 27 explicit calls in 16 TypeScript test files and one site code example. Two additional test cases already reject the pipeline form.
+
+When the result types accept each other, the two-argument form infers the right type. The inline array infers the left type. For `Alias = Shape`, a strict build accepted both forms and an array with a written `Alias` result. This annotation restored the inferred signature shown by the editor on the original function. The rewritten module kept its interface hash. An array variable or a parenthesized array needs explicit Effect values for jobs.
+
+Effect 4.1.2 routes both forms through `raceAll`. Seven runtime probes matched results, failure causes, defects, cleanup, and parent interruption. The initialization probe matched service call order and showed that an initialization failure prevents the jobs from starting. Both forms gave the same diagnostic when a forked job captured a borrowed handle.
+
+**Race acceptance.** Reject the two-argument source form and point to the inline array. Extend the CLI scenario for evaluation order with the source rejection and a strict build of the array form. Check the ordered initialization and cleanup in the runtime witness. Update the site example and keep the older IR validation coverage.
 
 Use `while` for retry and repeat predicates. With both old keys present, `until` runs only after a true `while`. Preserve that order and its conditional effects. Check type and effect inference for a combined callback. Bind predicate factories once before wrapping them. Preserve their evaluation order with the schedule and other options.
 
