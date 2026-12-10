@@ -297,6 +297,18 @@ The schedule runs its step before the `times` cap. A negative schedule delay sti
 
 The compiler reference and the website specification now explain when to choose each option. The specification links from Retry schedules to Retry and layers. [Compiler reference](../language-rules.md#expressions-modes-and-contracts)
 
+**Repeat and blocks.** Use `repeat` when the same job can run more than once. For one run without a predicate, call an effectful function directly. Use a block for distinct steps. Pass the block to `repeat` when each run needs those steps.
+
+At compiler `20c02b25`, the scan of 238 tracked `.eff` files found four direct `repeat` calls. All four are in synthetic fixtures. At site `09337f5`, the scan of 30 tracked `.eff` files found zero calls. The specification has one embedded call. The application and tutorial scan found zero blocks with repeated identical job calls. The scheduled worker recurs over a changing job key and report, with a configured wait between jobs. [Worker](../../fixtures/applications/scheduled-worker/worker.eff)
+
+The strict build accepted `repeat(job, { times: 2 })` and a block with three job calls. Both ran three calls with cleanup in the same order and returned 30. A typed failure, defect, or interruption during the second call stopped both forms after its cleanup. `times: 0` matched one direct effectful call. Repeating a block with two distinct steps ran both steps twice in order.
+
+The counted form and the written-out block kept the same exported interface in the type probe. The compiler requires a literal for `times`. Replacing `repeat(1, { times: 0 })` with `1` required a pure arrow and changed the interface. Keep the existing effect contract when choosing a form.
+
+The `while` probe returned the second success when the predicate became false. An effectful predicate still ran at `times: 0`, and its typed failure reached the caller. The predicate adds its failures and service requirements to the call. With no options, `repeat(job)` has result type `never`. The unbounded runtime probe stopped on interruption and ran the active job's cleanup.
+
+Teach the selection rule in both references. The website already shows one repeated job and one block with distinct steps.
+
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
@@ -397,7 +409,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF43 (race overload) | Retired | OW6 (effect and collection APIs). Use one array in source. Keep version 13 IR support for existing payloads. |
 | OWF44 (retry and repeat predicates) | Retired | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
 | OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed literal limits. Use a schedule for a computed limit, a delay, or a rule that uses the attempt number. |
-| OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` for one repeated job and blocks for distinct steps. Verify termination behavior. |
+| OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` to run one job again. Use a block for distinct steps. Compare termination, cleanup, and the effect contract. |
 | OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use flat merges for independent layers. Check sharing and evaluation before flattening. |
 | OWF48 (identity sort key) | Canonicalize | OW6 (effect and collection APIs). Use `sort(xs)` for natural order. Use a key function for a projection. Check order and equal keys. |
 | OWF49 (map and filter via fold) | Canonicalize | OW8 (public reference and closure). Teach `map` and `filter` for per-element work and `fold` for reduction. Keep general callbacks legal. |
