@@ -27,6 +27,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/pure-callback-rejects-effect",
   "e2e/cli/parenthesized-arrow-parameters/legacy",
   "e2e/cli/explicit-record-fields/legacy",
+  "e2e/cli/explicit-record-tags",
   "e2e/lsp/arrow-quick-fix",
 ]);
 

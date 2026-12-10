@@ -1,0 +1,5 @@
+type Count = int
+type Item = { value: Count }
+type Other = { reason: Count }
+type ItemAlias = Item
+export type Choice = ItemAlias | Other

@@ -796,6 +796,10 @@ function createParser(
       if (word === "type") {
         kind = SyntaxKind.TypeDecl;
         owner = parserParseTypeBody();
+      } else if (word === "tagged") {
+        kind = SyntaxKind.TypeDecl;
+        owner = parserTok();
+        owner = parserParseTypeBody();
       } else if (word === "sealed") {
         kind = SyntaxKind.TypeDecl;
         owner = parserParseSealedTypeBody();
@@ -875,6 +879,7 @@ function createParser(
 
   function parserParseSealedTypeBody(): Parser {
     owner = parserTok();
+    if (parserIsWordAt(parserPos, "tagged")) owner = parserTok();
     if (parserKind() === TokenKind.Ident && parserIsWordAt(parserPos, "type")) {
       owner = parserParseTypeBody();
     } else {

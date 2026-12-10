@@ -202,7 +202,7 @@ export const OPERATOR_KINDS: OperatorKinds = { has: hasOperatorKind };
  * roles it needs from this table.
  *
  * - `declaration`: names the declaration form (`type`, `error`, `service`).
- * - `modifier`: marks the declaration or the type that follows (`sealed`).
+ * - `modifier`: marks a type declaration (`sealed`, `tagged`).
  * - `method-modifier`: marks a service method replayability contract (`readonly`, `idempotent`).
  * - `clause`: starts a clause of a header (`fails`, `provides`).
  * - `positional`: a keyword only in one syntactic position (`where`, `using`).
@@ -213,6 +213,7 @@ const CONTEXTUAL_ROLES = {
   error: "declaration",
   service: "declaration",
   sealed: "modifier",
+  tagged: "modifier",
   readonly: "method-modifier",
   idempotent: "method-modifier",
   fails: "clause",
@@ -258,9 +259,9 @@ export function isDeclarationStartWord(
   if (length < 4 || length > 8) {
     return false;
   }
-  return DECLARATION_START_WORDS.includes(
-    lexed.text.slice(lexed.starts[index], lexed.ends[index]),
-  );
+  const word = lexed.text.slice(lexed.starts[index], lexed.ends[index]);
+  return DECLARATION_START_WORDS.includes(word) ||
+    word === "tagged" && isWord(lexed, index + 1, "type");
 }
 
 /**

@@ -540,7 +540,8 @@ Deno.test("BP2-12.L3: recursive groups solve the same modes and sets in each dec
 // Finding F8: two alias paths back to one union made `flattenUnion` double its
 // work at each level, so the check ran for minutes and then threw.
 Deno.test("BP2-12: a union alias with two alias paths back to itself gives declaration/007", () => {
-  const source = "type R1 = { v: int }\ntype A0 = R1 | A1 | A0\ntype A1 = A0\n";
+  const source =
+    "tagged type R1 = { v: int }\ntype A0 = R1 | A1 | A0\ntype A1 = A0\n";
   const checked = checkProject(
     memoryHost({ "effektive.json": "{}", "m.eff": source }),
     "",

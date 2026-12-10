@@ -483,8 +483,8 @@ export type TagX = "x"
 export type TagXY = "x" | "y"
 export type Box = { a: Cents, b: Int }
 export type TagBox = { a: TagX, b: Int }
-export type TaggedA = { tag: "a", n: Int }
-export type TaggedB = { tag: "b", n: Int }
+export tagged type TaggedA = { tag: "a", n: Int }
+export tagged type TaggedB = { tag: "b", n: Int }
 export type Tagged = TaggedA | TaggedB
 export service Audit { ping(): void }
 

@@ -12,9 +12,9 @@ import { TARGET_COMPILER_OPTIONS, TARGET_IMPORTS } from "../src/cli/tsc.ts";
 
 const SOURCE = [
   "type Text = string",
-  "export type Circle = { radius: Text }",
-  "export type Square = { side: Text }",
-  "export type Triangle = { base: Text }",
+  "export tagged type Circle = { radius: Text }",
+  "export tagged type Square = { side: Text }",
+  "export tagged type Triangle = { base: Text }",
   "export type Shape = Circle | Square | Triangle",
   "export const describe = (s: Shape): Text =>",
   "  match s {",

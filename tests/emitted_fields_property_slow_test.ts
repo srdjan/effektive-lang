@@ -289,7 +289,7 @@ function modelUnions(random: Random): {
     const ordered = randomChance(random, 0.7) ? head : head.reverse();
     const body = `${top}?: Text, n${j}: { ${inner}?: Text }`;
     members.push(`{ ${ordered.join(", ")}, ${body} }`);
-    tagged.push(`export type T${j} = { ${body} }`);
+    tagged.push(`export tagged type T${j} = { ${body} }`);
     const base: Obj = [[shared, literal], [disc, `k${j}`]];
     const open: Obj = [[top, "x"], [`n${j}`, [[inner, "y"]]]];
     const closed: Obj = [[`n${j}`, []]];
@@ -387,8 +387,8 @@ function modelHost(random: Random) {
 
 function hostMain(t1: string, t2: string, u: string): string {
   return `export type Text = string
-export type Ev = { label: Text }
-export type Other = { label: Text }
+export tagged type Ev = { label: Text }
+export tagged type Other = { label: Text }
 export type EventUnion = Ev | Other
 export type Meta = { ${t1}?: Text, ${t2}?: Text, ${u}?: unknown }
 export service Feed {

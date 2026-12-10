@@ -228,7 +228,7 @@ Deno.test("the validator accepts guarded recursion only for distinct literal tag
 
 Deno.test("a record with an optional self field is a guarded recursion", () => {
   const text =
-    `type Node = { value: int, next?: Node }\ntype Leaf = { x: int }\ntype Shape = Node | Leaf`;
+    `tagged type Node = { value: int, next?: Node }\ntagged type Leaf = { x: int }\ntype Shape = Node | Leaf`;
   const checked = checkModule(text);
   assert(lowerProject(checked).get("m") !== undefined, text);
   assertEquals(
@@ -359,12 +359,12 @@ const TAG_SEED = `type A = "a"
 type B = "b"
 type T = { tag: A, next: T[] } | { tag: B }`;
 
-const LEAF_SEED = `type Leaf = { v: int }
-type Node = { left: Tree }
+const LEAF_SEED = `tagged type Leaf = { v: int }
+tagged type Node = { left: Tree }
 type Tree = Node | Leaf`;
 
-const OPTIONAL_SEED = `type Node = { left?: Tree }
-type Other = { right?: Tree }
+const OPTIONAL_SEED = `tagged type Node = { left?: Tree }
+tagged type Other = { right?: Tree }
 type Tree = Node | Other`;
 
 Deno.test("a guarded tagged union passes, and an option beside the guard makes it recur", () => {
@@ -416,8 +416,8 @@ Deno.test("a union member that is no name and no mention of the group is a base 
 
 Deno.test("optional fields and plain fields guard a union of records that all reach the group", () => {
   const ir = lowerRecFiles({
-    "m.eff": `type Node = { next?: Tree, v: int }
-type Other = { next?: Tree }
+    "m.eff": `tagged type Node = { next?: Tree, v: int }
+tagged type Other = { next?: Tree }
 type Tree = Node | Other`,
   });
   assertEquals(recursionReports(ir), []);
@@ -464,8 +464,8 @@ Deno.test("a required edge at depth 1536 closes the cycle, and one at 1537 does 
 
 Deno.test("a guarded edge at depth 1536 still joins the data group", () => {
   const seed = lowerRecFiles({
-    "m.eff": `type Leaf = { v: int }
-type Node = { left: A }
+    "m.eff": `tagged type Leaf = { v: int }
+tagged type Node = { left: A }
 type A = Node[]
 type Tree = Node | Leaf`,
   });
@@ -530,8 +530,8 @@ Deno.test("a type that holds itself in two fields gives one report", () => {
 
 Deno.test("PRU3-5: recursive tagged data group with unknown field is rejected by checker", () => {
   const diags = diagnosticsOf(`
-type Leaf = { value: int }
-type Branch = { children: Tree[], raw: unknown }
+tagged type Leaf = { value: int }
+tagged type Branch = { children: Tree[], raw: unknown }
 type Tree = Leaf | Branch
 `);
   assert(

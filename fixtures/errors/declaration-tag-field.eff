@@ -1,9 +1,9 @@
 // error: declaration/009
-type Broken = { _tag: string, name: string }
+tagged type Broken = { _tag: string, name: string }
 
-type Other = { name: string }
+tagged type Other = { name: string }
 
-// A union alias of the module tags each record that it lists.
+// Both records use explicit tags because the union alias lists them.
 type Both = Broken | Other
 
 // A record that no union lists has no tag, so it can have a field named `_tag`.

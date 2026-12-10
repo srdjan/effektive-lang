@@ -4,9 +4,9 @@ type Record = { kind: "c", radius: Text }
 
 type Id = Text
 
-type Circle = { radius: Text }
+tagged type Circle = { radius: Text }
 
-type Square = { side: Text }
+tagged type Square = { side: Text }
 
 type Shape = Circle | Square
 

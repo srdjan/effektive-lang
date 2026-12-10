@@ -333,8 +333,8 @@ Deno.test("a closed-unit position never accepts an unnamed int", () => {
 const BRANCH_HEAD = `type Int = int
 type Text = string
 type Bool = boolean
-type Left = { tag: "l", v: Int }
-type Right = { tag: "r", v: Int }
+tagged type Left = { tag: "l", v: Int }
+tagged type Right = { tag: "r", v: Int }
 type Choice = Left | Right
 error E1 = {}
 error E2 = {}

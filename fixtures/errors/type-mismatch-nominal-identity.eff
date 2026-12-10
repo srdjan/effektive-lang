@@ -6,11 +6,11 @@ type Text = string
 
 type Flag = boolean
 
-type User = { id: UserId, name: Text, nick?: Text }
+tagged type User = { id: UserId, name: Text, nick?: Text }
 
-type Twin = { id: UserId, name: Text, nick?: Text }
+tagged type Twin = { id: UserId, name: Text, nick?: Text }
 
-// A union alias of the module tags the records that it lists.
+// Both records use explicit tags because the union alias lists them.
 type Account = User | Twin
 
 const make = (): User => User({ id: UserId("u1"), name: "Ann" })

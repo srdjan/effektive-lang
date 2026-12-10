@@ -2416,10 +2416,10 @@ const owned = (user: User): User => ({ ...user, owner: "x" })
 const DATA_TYPES = `
 type UserId = string
 type Text = string
-type User = { id: UserId, name: Text, nick?: Text }
-type Twin = { id: UserId, name: Text, nick?: Text }
-type Marker = {}
-type Dog = { id: UserId, name: Text, nick?: Text }
+tagged type User = { id: UserId, name: Text, nick?: Text }
+tagged type Twin = { id: UserId, name: Text, nick?: Text }
+tagged type Marker = {}
+tagged type Dog = { id: UserId, name: Text, nick?: Text }
 type Pets = User | Twin | Marker | Dog
 const user = (): User => User({ id: UserId("u"), name: "Ann" })
 `;
@@ -2522,7 +2522,7 @@ const wrong = (o: Other): Twin => Twin(o)
   assertEquals(project.diagnostics[0].message.includes("Twin"), true);
 });
 
-Deno.test("a union alias tags the records that it lists only when every member qualifies", () => {
+Deno.test("a union alias reports each local record that needs an explicit tag", () => {
   const project = checkText(`
 type Text = string
 type A = { id: Text }
@@ -2537,12 +2537,16 @@ type Nested = Wide | Broken
 type Wide = AB | D
 type Inline = { pair: E | A }
 `);
-  assertEquals(messages(project), []);
+  assertEquals(messages(project), [
+    "declaration/022 write `tagged type` on `A`, `B`",
+    "declaration/022 write `tagged type` on `A`, `B`, `D`",
+    "declaration/022 write `tagged type` on `A`, `B`, `D`",
+  ]);
   const tagged = (name: string) =>
     project.table.taggedRecordOf(`type:m#${name}`) !== undefined;
   assertEquals(
     ["A", "B", "C", "D", "E"].map(tagged),
-    [true, true, false, true, false],
+    [false, false, false, false, false],
   );
 });
 
@@ -2555,8 +2559,8 @@ const wrong = (): Marker => Marker()
 
 Deno.test("a data field named _tag is rejected, as it is in an error", () => {
   const project = checkText(`
-type Tagged = { _tag: string }
-type Other = { name: string }
+tagged type Tagged = { _tag: string }
+tagged type Other = { name: string }
 type Both = Tagged | Other
 type Free = { _tag: string }
 error Failed = { _tag: string }
@@ -2583,10 +2587,10 @@ const RECURSIVE_DATA = `
 type Text = string
 type Count = int
 type Tree = { label: Text, children: Tree[] }
-type Forest = { first: Option<Node> }
-type Node = { rest: Forest }
-type Cons = { head: Count, tail: List }
-type Nil = {}
+tagged type Forest = { first: Option<Node> }
+tagged type Node = { rest: Forest }
+tagged type Cons = { head: Count, tail: List }
+tagged type Nil = {}
 type List = Cons | Nil
 type Linked = Forest | Node
 `;
@@ -2632,9 +2636,9 @@ type Pong = Ping
 
 const NAME_MATCH = `
 type Text = string
-type Circle = { radius: Text }
-type Square = { side: Text }
-type Dot = {}
+tagged type Circle = { radius: Text }
+tagged type Square = { side: Text }
+tagged type Dot = {}
 error Broken = { reason: Text }
 type Shape = Circle | Square
 type Everything = Shape | Dot
@@ -2671,7 +2675,7 @@ const either = (value: Circle | Broken | Dot): Text =>
   );
 });
 
-Deno.test("a union of another module does not tag a record, so a name pattern over it has no tag", () => {
+Deno.test("an untagged record of another module has no constructor pattern", () => {
   const project = checkFiles({
     "effektive.json": "{}",
     "records.eff": `export type Text = string
@@ -2700,12 +2704,12 @@ Deno.test("a tagged record of another module counts as a tagged member of a unio
   const project = checkFiles({
     "effektive.json": "{}",
     "records.eff": `export type Text = string
-export type Circle = { radius: Text }
-export type Square = { side: Text }
+export tagged type Circle = { radius: Text }
+export tagged type Square = { side: Text }
 export type Shape = Circle | Square
 `,
     "main.eff": `import { Text, Circle, Shape } from "./records.eff"
-type Dot = { label: Text }
+tagged type Dot = { label: Text }
 type Figure = Circle | Dot
 export const describe = (figure: Figure): Text =>
   match figure {
@@ -2850,10 +2854,10 @@ Deno.test("a data or error field cannot hold a function type at any depth", () =
   const project = checkText(`
 type Count = int
 type Step = (n: Count) => Count
-type Direct = { run: Step }
+tagged type Direct = { run: Step }
 error Failed = { run: Step }
-type Nested = { a: Option<Step>, b: Step[], c: [Count, Step], d: { e: Step } }
-type Aliased = { steps: Later }
+tagged type Nested = { a: Option<Step>, b: Step[], c: [Count, Step], d: { e: Step } }
+tagged type Aliased = { steps: Later }
 type Later = Step[]
 type Tagged = Direct | Nested | Aliased
 `);
@@ -2863,8 +2867,8 @@ type Tagged = Direct | Nested | Aliased
 Deno.test("a data or error field that names another data type with a function field is not reported twice", () => {
   const project = checkText(`
 type Count = int
-type Inner = { run: (n: Count) => Count }
-type Outer = { inner: Inner }
+tagged type Inner = { run: (n: Count) => Count }
+tagged type Outer = { inner: Inner }
 error Wrap = { inner: Inner }
 type Tagged = Inner | Outer
 `);
@@ -5054,9 +5058,9 @@ const SHAPES = `
 type Text = string
 type Bool = boolean
 type Int = int
-type Circle = { radius: Text }
-type Square = { side: Text }
-type Triangle = { base: Text }
+tagged type Circle = { radius: Text }
+tagged type Square = { side: Text }
+tagged type Triangle = { base: Text }
 type Shapes = Circle | Square | Triangle
 error Broken = { reason: Text }
 `;

@@ -4,14 +4,14 @@ export type ArticleId = string
 export type Revision = int
 export type NonBlankText = string
 
-export type Draft = {
+export tagged type Draft = {
   id: ArticleId,
   revision: Revision,
   title: Text,
   body: Text
 }
 
-export type Published = {
+export tagged type Published = {
   id: ArticleId,
   revision: Revision,
   title: NonBlankText,
@@ -20,17 +20,17 @@ export type Published = {
 }
 
 export type Article = Draft | Published
-export type ReadyDraft = {
+export tagged type ReadyDraft = {
   id: ArticleId,
   revision: Revision,
   title: NonBlankText,
   body: NonBlankText
 }
-export type InvalidDraft = {
+export tagged type InvalidDraft = {
   field: "revision" | "title" | "body",
   reason: Text
 }
-export type ExhaustedDraft = { id: ArticleId }
+export tagged type ExhaustedDraft = { id: ArticleId }
 export type DraftAssessment = InvalidDraft | ExhaustedDraft | ReadyDraft
 export type PublishPlan = { expectedRevision: Revision, next: Published }
 

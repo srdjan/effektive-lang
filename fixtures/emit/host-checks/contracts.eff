@@ -2,13 +2,13 @@
 // checks a data result when the layer returns it.
 export type Text = string
 export type Count = int
-export type Row = { id: Text }
-export type Gap = { id: Text }
+export tagged type Row = { id: Text }
+export tagged type Gap = { id: Text }
 export type Entry = Row | Gap
 export error Boom = {}
-export type Token = { id: Text }
-export type Secret = { id: Text }
-// A union alias of this interface tags the records that it lists.
+export tagged type Token = { id: Text }
+export tagged type Secret = { id: Text }
+// These records use explicit tags because the union alias lists them.
 export type Credential = Token | Secret
 
 export service Clock { now(): Count }

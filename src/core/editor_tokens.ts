@@ -50,10 +50,13 @@ type SemanticClassification = {
   readonly modifiers: readonly (typeof SEMANTIC_TOKEN_MODIFIERS)[number][];
 };
 
-/** Starts of `readonly`/`idempotent` modifiers on service methods. */
-function methodModifierStarts(index: FileIndex): ReadonlySet<number> {
+/** Starts of contextual modifiers that the declaration index confirms. */
+function contextualModifierStarts(index: FileIndex): ReadonlySet<number> {
   const starts: number[] = [];
   for (const entry of index.decls) {
+    if (entry.taggedSpan !== undefined) {
+      starts[starts.length] = entry.taggedSpan.start;
+    }
     for (const method of entry.methodList) {
       if (method.modifierSpan !== undefined) {
         starts[starts.length] = method.modifierSpan.start;
@@ -133,9 +136,9 @@ export function semanticClassifications(
     : undefined;
   const moduleInfo = matching?.moduleInfoAt(path);
   const fileIndex = moduleInfo?.index ?? parsed?.index;
-  const methodModifiers = fileIndex === undefined
+  const contextualModifiers = fileIndex === undefined
     ? emptySet<number>()
-    : methodModifierStarts(fileIndex);
+    : contextualModifierStarts(fileIndex);
   const occurrences = matching === undefined
     ? []
     : matching.symbolIndex().byPath.get(path) ?? [];
@@ -169,12 +172,13 @@ export function semanticClassifications(
     if (kind === TokenKind.Number) return "number";
     if (
       kind === TokenKind.Ident &&
-      (methodModifiers.has(span.start) ||
+      (contextualModifiers.has(span.start) ||
         isFromKeyword(word, tokenKind(lexed.kinds[i + 1])))
     ) return "keyword";
     if (
       isKeywordKind(kind) ||
-      kind === TokenKind.Ident && contextualKeywords.has(word)
+      kind === TokenKind.Ident && word !== "tagged" &&
+        contextualKeywords.has(word)
     ) return "keyword";
     if (kind === TokenKind.Ident) return "variable";
     if (kind !== undefined && OPERATOR_KINDS.has(kind)) return "operator";

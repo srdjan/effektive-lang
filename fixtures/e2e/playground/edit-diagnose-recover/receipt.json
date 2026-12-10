@@ -34,7 +34,7 @@
     {
       "action": "fix the source and read the output pane",
       "kind": "browser",
-      "text": "// Generated from log.eff by the Effektive compiler. Do not edit.\n\n\nimport { Context, Effect, Schema } from \"effect\";\n\n\nexport const Message = Schema.String;\nexport type Message = typeof Message.Type;\n\n\nexport class ConsoleUnavailable\n  extends Schema.TaggedError<ConsoleUnavailable>()(\n    \"log#ConsoleUnavailable\",\n    { message: Schema.String },\n  ) {}\n\n\nexport class Console extends Context.Service<Console, {\n  readonly print: (a: Message) => Effect.Effect<void, ConsoleUnavailable>;\n}>()(\"log#Console\") {}\n\n\nexport const note = (message: Message): Effect.Effect<\n  void,\n  ConsoleUnavailable,\n  Console\n> => Console.use(($s) => $s.print(message));\n//# sourceMappingURL=log.ts.map\n\n"
+      "text": "// Generated from log.eff by the Effektive compiler. Do not edit.\n\n\nimport { Context, Effect, Schema } from \"effect\";\n\n\nexport const Message = Schema.String;\nexport type Message = typeof Message.Type;\n\n\nexport const Notice = Schema.TaggedStruct(\"log#Notice\", { message: Message });\nexport type Notice = typeof Notice.Type;\n\n\nexport class ConsoleUnavailable\n  extends Schema.TaggedError<ConsoleUnavailable>()(\n    \"log#ConsoleUnavailable\",\n    { message: Schema.String },\n  ) {}\n\n\nexport class Console extends Context.Service<Console, {\n  readonly print: (a: Message) => Effect.Effect<void, ConsoleUnavailable>;\n}>()(\"log#Console\") {}\n\n\nexport const tagged = (message: Message): Notice => Notice.make({ message });\n\n\nexport const note = (message: Message): Effect.Effect<\n  void,\n  ConsoleUnavailable,\n  Console\n> => Console.use(($s) => $s.print(message));\n//# sourceMappingURL=log.ts.map\n\n"
     },
     {
       "action": "hover the name note in the source",
@@ -45,6 +45,11 @@
       "action": "read the effect arrow in the repaired source",
       "kind": "browser",
       "text": "~>"
+    },
+    {
+      "action": "read combined tagged type modifiers",
+      "kind": "browser",
+      "text": "export sealed tagged type\nexport const tagged = (message: Message): Notice => Notice({ message: message })"
     },
     {
       "action": "write a traversal stage",

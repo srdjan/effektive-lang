@@ -1,22 +1,22 @@
 type UserId = string
 type Text = string
 
-export type User = { id: UserId, name: Text, nick?: Text }
+export tagged type User = { id: UserId, name: Text, nick?: Text }
 
-type Twin = { id: UserId, name: Text, nick?: Text }
+tagged type Twin = { id: UserId, name: Text, nick?: Text }
 
-export type Marker = {}
+export tagged type Marker = {}
 
 export error Rejected = { user: User, reason: Text }
 
-type Pin = { id: UserId }
+tagged type Pin = { id: UserId }
 
-// A union alias of the module tags the records that it lists.
+// These records use explicit tags because the union alias lists them.
 type Records = User | Twin | Marker | Pin
 
-export type Circle = { radius: Text }
+export tagged type Circle = { radius: Text }
 
-export type Square = { side: Text }
+export tagged type Square = { side: Text }
 
 export type Shape = Circle | Square
 

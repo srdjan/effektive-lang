@@ -1,6 +1,6 @@
 export type Id = string
-export type Pin = { id: Id }
-export type Stored = { id: Id }
+export tagged type Pin = { id: Id }
+export tagged type Stored = { id: Id }
 export type Entity = Pin | Stored
 export type Box = { n: int }
 export type Positive = int where (n) => n > 0

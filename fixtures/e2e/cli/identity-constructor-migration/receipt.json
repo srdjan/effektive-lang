@@ -2,7 +2,7 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:a6adc4f917433273038b34c4f038968c8dc028b56363a5f47a953843646074b8",
+    "m.eff": "sha256:1ddc9a25edf89b12dc832d303324c1e5ba16840554af03fe7bff9a15546f0ac8",
     "main.mts": "sha256:a3a9e17df14cfa47a4a1d7f7ecbfa7d45e312fd1131ea8ec945a72f48174158d"
   },
   "scenario": "cli/identity-constructor-migration",

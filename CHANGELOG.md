@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Declare generated record tags with `tagged type`. Each tag uses `<module>#<Name>`, independent of union membership. `declaration/022` names the records that need explicit tags in a legacy union.
+
 - Omit `unknown` when the compiler infers the same checked entry input without the annotation. `type-mismatch/016` identifies the annotation. The editor and `check --fix` remove it when the edit preserves comments.
 
 - Requirement lists use explicit methods such as `Store.read`. A bare service gives `requirement-contract/005`. The editor fix and `check --fix` list each current method. The Layer provision slot still takes whole services, and `Scope` names the reserved capability.

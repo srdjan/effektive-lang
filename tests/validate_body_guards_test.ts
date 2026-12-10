@@ -377,8 +377,8 @@ const SCHEMA_FAMILY_SOURCE = `type Text = string
 type Int = int
 type Nil = null
 type Nullable = Text | Nil
-type Short = { name: Text }
-type Long = { name: Text, score: Int }
+tagged type Short = { name: Text }
+tagged type Long = { name: Text, score: Int }
 type Shape = Short | Long
 type Tree = { score: Int, children: Tree[] }
 type TreeInput = { score?: Int, children?: TreeInput[] }

@@ -4,21 +4,21 @@ type Text = string
 
 type Flag = boolean
 
-export type User = {
+export tagged type User = {
   id: UserId,
   name: Text,
   active: Flag,
   nickname?: Text
 }
 
-type Dog = {
+tagged type Dog = {
   id: UserId,
   name: Text,
   active: Flag,
   nickname?: Text
 }
 
-// A union alias of the module tags the records that it lists.
+// Both records use explicit tags because the union alias lists them.
 type Pets = User | Dog
 
 export const make = (): User =>

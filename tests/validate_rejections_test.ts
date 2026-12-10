@@ -1100,8 +1100,8 @@ type Text = string
 type Flag = boolean
 type Mode = "a" | "b"
 type MaybeInt = Int | null
-type Circle = { r: Int }
-type Square = { s: Int }
+tagged type Circle = { r: Int }
+tagged type Square = { s: Int }
 type Shape = Circle | Square
 type Tagged = { kind: "a", tag: "x", v: Int } | { kind: "b", tag: "y", v: Int }
 type OpenTagged = { kind: Text, v: Int } | { kind: "a", v: Int }
@@ -1890,8 +1890,8 @@ Deno.test("recursion_checks: rejects untagged nominal mutual cycles and non-data
     },
   ];
   for (const badBody of nonDataBodies) {
-    const { ir } = lowerSource(`type Leaf = { v: int }
-type Node = { left: Box }
+    const { ir } = lowerSource(`tagged type Leaf = { v: int }
+tagged type Node = { left: Box }
 type Box = Node[]
 type Tree = Node | Leaf
 `);

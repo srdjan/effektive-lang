@@ -501,7 +501,7 @@ Deno.test("a tagged record keeps the field order of its declaration", () => {
   const emitted = emitFiles({
     "effektive.json": "{}",
     "m.eff":
-      "type A = { zeta: string, alpha: int }\ntype B = { zeta: string, alpha: int }\nexport type Both = A | B\n",
+      "tagged type A = { zeta: string, alpha: int }\ntagged type B = { zeta: string, alpha: int }\nexport type Both = A | B\n",
   }, ["m.eff"]).get("m");
   assert(emitted !== undefined);
   for (const name of ["A", "B"]) {
@@ -569,8 +569,8 @@ Deno.test("a match over data and error types tests the tag of each arm and throw
 Deno.test("a record literal at a tagged record emits make, and a spread update emits none", () => {
   const text = oneModule(`
 type Cents = int
-type Fixed = { amount: Cents }
-type Times = { factor: Cents }
+tagged type Fixed = { amount: Cents }
+tagged type Times = { factor: Cents }
 export type Rule = Fixed | Times
 export const fixed: Fixed = { amount: 50 }
 export const rule: Rule = Times({ factor: 2 })
@@ -599,8 +599,8 @@ export const wrapped = (): Plain => Plain({ amount: 2 })
 Deno.test("a match whose last arm is _ keeps the else branch and needs no helper", () => {
   const text = oneModule(`
 type Text = string
-export type Circle = { radius: Text }
-export type Square = { side: Text }
+export tagged type Circle = { radius: Text }
+export tagged type Square = { side: Text }
 export type Shape = Circle | Square
 export const radius = (shape: Shape): Text =>
   match shape {
@@ -615,8 +615,8 @@ export const radius = (shape: Shape): Text =>
 Deno.test("the helper name of a failed match is a fresh name", () => {
   const text = oneModule(`
 type Text = string
-export type Circle = { radius: Text }
-export type Square = { side: Text }
+export tagged type Circle = { radius: Text }
+export tagged type Square = { side: Text }
 export type Shape = Circle | Square
 export const $unmatched = (shape: Shape): Text =>
   match shape {
@@ -646,8 +646,8 @@ Deno.test("a literal result in a generated function is as const", () => {
 Deno.test("a data type with field names from Object.prototype keeps them valid", () => {
   const output = oneModule(`
 type Text = string
-export type Odd = { constructor: Text, __proto__: Text, toString?: Text }
-export type Other = { n: Text }
+export tagged type Odd = { constructor: Text, __proto__: Text, toString?: Text }
+export tagged type Other = { n: Text }
 export type Odds = Odd | Other
 export const make = (): Odd => Odd({ constructor: "c", __proto__: "p" })
 export const ts = (o: Odd): Option<Text> => o.toString
@@ -3372,8 +3372,8 @@ Deno.test("PRU4.2: service calls returning tagged data paired with Instant or Du
     {
       "effektive.json": "{}",
       "main.eff": `type Text = string
-export type Ev = { label: Text }
-export type Other = { label: Text }
+export tagged type Ev = { label: Text }
+export tagged type Other = { label: Text }
 export type EventUnion = Ev | Other
 export service Feed {
   atInstant(): { ev: Ev, at: Instant }
@@ -4221,7 +4221,7 @@ Deno.test("a single requirement that does not fit in broken type arguments has n
 Deno.test("a recursive union alias that ends at column 81 takes one line for each member like deno fmt (F37)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Node = { next: Tree }\ntype Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node\n",
+      "type Int = int\ntagged type Aaaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntagged type Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntagged type Node = { next: Tree }\ntype Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node\n",
     ),
     "type Tree =\n  | Aaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n  | Node;\ntype TreeEncoded =\n  | Schema.Codec.Encoded<typeof Aaaaaaaaaaaaaaaaaaaaaaaaaaaa>\n  | Schema.Codec.Encoded<typeof Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb>\n  | NodeEncoded;\n",
   );
@@ -4230,7 +4230,7 @@ Deno.test("a recursive union alias that ends at column 81 takes one line for eac
 Deno.test("a recursive union alias that ends at column 80 stays on one line (F37)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\ntype Aaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntype Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntype Node = { next: Tree }\ntype Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node\n",
+      "type Int = int\ntagged type Aaaaaaaaaaaaaaaaaaaaaaaaaaa = { n: Int }\ntagged type Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb = { n: Int }\ntagged type Node = { next: Tree }\ntype Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node\n",
     ),
     "type Tree = Aaaaaaaaaaaaaaaaaaaaaaaaaaa | Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb | Node;\ntype TreeEncoded =\n  | Schema.Codec.Encoded<typeof Aaaaaaaaaaaaaaaaaaaaaaaaaaa>\n",
   );

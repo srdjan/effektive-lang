@@ -1,5 +1,5 @@
 error Missing = { id: Text }
-type Name = { text: Text }
+tagged type Name = { text: Text }
 type Mixed = Missing | Name
 type Nested = Mixed | Missing
 

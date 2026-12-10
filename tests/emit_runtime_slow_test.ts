@@ -66,9 +66,9 @@ console.log(JSON.stringify({
 const WIDENED_RECORDS = [
   "type Int = int",
   "type Text = string",
-  "type A = { x: Int }",
-  "type B = { x: Int }",
-  "type C = { inner: { x: Int }, label: Text }",
+  "tagged type A = { x: Int }",
+  "tagged type B = { x: Int }",
+  "tagged type C = { inner: { x: Int }, label: Text }",
   "type Variants = A | B | C",
   "const fieldsSchema: Schema<{ x: Int }> = schema()",
   "export const make = (x: Int): A => A({ x: x })",
@@ -445,9 +445,9 @@ Deno.test("a data value with a missing optional prototype-named field nests in a
       dir,
       [
         "type Text = string",
-        "export type Tok = { label: Text, toString?: Text }",
+        "export tagged type Tok = { label: Text, toString?: Text }",
         "export type Toks = Tok[]",
-        "export type Box = { tok: Tok, all: Toks, maybe: Option<Tok> }",
+        "export tagged type Box = { tok: Tok, all: Toks, maybe: Option<Tok> }",
         "type Records = Tok | Box",
         "export const tok = (l: Text): Tok => Tok({ label: l })",
         'export const box = (): Box => Box({ tok: tok("a"), all: [tok("b")], maybe: Some(tok("c")) })',
@@ -480,10 +480,10 @@ Deno.test("a widened record value with a nested optional prototype-named field l
       dir,
       [
         "type Text = string",
-        "export type Tok = { label: Text, toString?: Text }",
+        "export tagged type Tok = { label: Text, toString?: Text }",
         "export type Toks = Tok[]",
-        "export type Box = { tok: Tok, all: Toks, maybe: Option<Tok> }",
-        "export type Boxed = { tok: Tok, all: Toks, maybe: Option<Tok> }",
+        "export tagged type Box = { tok: Tok, all: Toks, maybe: Option<Tok> }",
+        "export tagged type Boxed = { tok: Tok, all: Toks, maybe: Option<Tok> }",
         "type Records = Tok | Box | Boxed",
         "export const tok = (l: Text): Tok => Tok({ label: l })",
         'export const box = (): Box => Box({ tok: tok("a"), all: [tok("b")], maybe: Some(tok("c")) })',
@@ -1803,8 +1803,8 @@ Deno.test("PRU4.2: host layer returning { ev: Ev, at: Instant } or { ev: Ev, d: 
       "effektive.json": "{}",
       "main.eff": `
 export type Text = string
-export type Ev = { label: Text }
-export type Other = { label: Text }
+export tagged type Ev = { label: Text }
+export tagged type Other = { label: Text }
 export type EventUnion = Ev | Other
 export service Feed {
   atInstant(mode: Text): { ev: Ev, at: Instant }
@@ -2011,8 +2011,8 @@ Deno.test("REC2-2: selector match on narrowed block constants of nominal, tagged
   const source = `
 type Int = int
 type Text = string
-export type A = { n: Int }
-export type B = { s: Text }
+export tagged type A = { n: Int }
+export tagged type B = { s: Text }
 export type AB = A | B
 export type TagA = { kind: "a", n: Int }
 export type TagB = { kind: "b", s: Text }

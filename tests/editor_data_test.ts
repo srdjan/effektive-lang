@@ -18,8 +18,8 @@ import {
 } from "../src/core/mod.ts";
 
 const TEXT = `type Text = string
-export type Circle = { radius: Text }
-export type Square = { side: Text }
+export tagged type Circle = { radius: Text }
+export tagged type Square = { side: Text }
 export error Broken = { reason: Text }
 export type Shape = Circle | Square
 export const make = (): Shape => Circle({ radius: "r" })

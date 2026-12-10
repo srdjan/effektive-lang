@@ -108,7 +108,7 @@ type TypeNodeInfo =
     readonly kind: "error";
     readonly id: ErrorId;
   });
-/** A record declaration that waits for tag inference. */
+/** A record declaration before tags and recursive definitions are checked. */
 type RecordIdentity = {
   readonly entry: DeclEntry;
   readonly id: TypeId;
@@ -167,9 +167,10 @@ function createModuleChecker(
         infos[infos.length] = checkError(entry);
       }
     }
-    // A union alias may list a record that a later declaration defines, so the
-    // table must hold every definition first.
-    checker = inferTags(infos);
+    for (const record of recordIdentities) {
+      if (record.entry.taggedSpan !== undefined) checker = tagRecord(record);
+    }
+    checker = reportMissingTags(infos);
     const guarded = checkCycles(infos);
     checker = checkDepths(infos, guarded);
     checker = checkDeferredFields();
@@ -320,6 +321,7 @@ function createModuleChecker(
       }
       if (
         entry.sealed && body !== undefined &&
+        entry.taggedSpan === undefined &&
         table.node(lowered.ref).kind !== "error"
       ) {
         lowerer = lowerer.report(
@@ -356,13 +358,23 @@ function createModuleChecker(
         literal: literal,
         span: nodeSpan(tree, body ?? entry.node),
       };
+    } else if (
+      entry.taggedSpan !== undefined && !entry.broken &&
+      table.node(lowered.ref).kind !== "error"
+    ) {
+      lowerer = lowerer.report(
+        "declaration/021",
+        "`tagged type` requires a record identity",
+        entry.taggedSpan,
+        undefined,
+      );
     }
     return {
       id: id,
       name: entry.name,
       nameSpan: entry.nameSpan,
       start: entry.span.start,
-      kind: "alias",
+      kind: record && entry.taggedSpan !== undefined ? "tagged" : "alias",
       refs: refs,
     };
   }
@@ -379,10 +391,13 @@ function createModuleChecker(
     return true;
   }
 
-  /** Adds tags to local record identities that a valid transparent union lists. */
-  function inferTags(infos: TypeNodeInfo[]): ModuleChecker {
+  /** Report unmarked records where the old union rule would have given them tags. */
+  function reportMissingTags(infos: readonly TypeNodeInfo[]): ModuleChecker {
+    const unmarked = recordIdentities.filter((record) =>
+      record.entry.taggedSpan === undefined
+    );
+    if (unmarked.length === 0) return checker;
     const local = setFrom(recordIdentities.map((r) => r.id));
-    let tagged = emptySet<TypeId>();
     for (const info of infos) {
       if (info.kind !== "alias" || table.isIdentity(info.id)) {
         continue;
@@ -406,19 +421,21 @@ function createModuleChecker(
       if (!ok) {
         continue;
       }
-      for (const n of members) {
-        if (n.kind === "named" && isTypeId(n.id) && local.has(n.id)) {
-          tagged = tagged.add(n.id);
-        }
+      const required = unmarked.filter((record) =>
+        members.some((member) =>
+          member.kind === "named" && member.id === record.id
+        )
+      );
+      if (required.length > 0) {
+        lowerer = lowerer.report(
+          "declaration/022",
+          `write \`tagged type\` on ${
+            required.map((record) => `\`${record.entry.name}\``).join(", ")
+          }`,
+          info.nameSpan,
+          undefined,
+        );
       }
-    }
-    for (const record of recordIdentities) {
-      if (!tagged.has(record.id)) {
-        continue;
-      }
-      const at = infos.findIndex((info) => info.id === record.id);
-      infos[at] = { ...infos[at], kind: "tagged", id: record.id };
-      checker = tagRecord(record);
     }
     return checker;
   }

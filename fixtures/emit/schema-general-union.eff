@@ -1,8 +1,8 @@
 type Text = string
 type Int = int
 type Scalar = Text | Int
-type Short = { name: Text }
-type Long = { name: Text, score: Int }
+tagged type Short = { name: Text }
+tagged type Long = { name: Text, score: Int }
 type Shape = Short | Long
 
 service Check { accept(value: Text): Text fails SchemaIssue }

@@ -1,6 +1,6 @@
-type A = { kind: "a", nickname?: string }
-type B = { kind: "b", nickname: string }
-type C = { kind: "c", nickname?: string }
+tagged type A = { kind: "a", nickname?: string }
+tagged type B = { kind: "b", nickname: string }
+tagged type C = { kind: "c", nickname?: string }
 type AB = A | B
 type ABC = AB | C
 type U = { kind: "u", nickname?: string }

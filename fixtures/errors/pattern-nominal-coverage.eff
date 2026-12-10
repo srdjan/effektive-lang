@@ -1,8 +1,8 @@
 type Text = string
 
-type Circle = { radius: Text }
+tagged type Circle = { radius: Text }
 
-type Square = { side: Text }
+tagged type Square = { side: Text }
 
 error Broken = { reason: Text }
 

@@ -3,13 +3,13 @@ type Count = int
 
 export type Tree = { label: Text, children: Tree[] }
 
-export type Forest = { first: Option<Node> }
+export tagged type Forest = { first: Option<Node> }
 
-export type Node = { rest: Forest }
+export tagged type Node = { rest: Forest }
 
-export type Cons = { head: Count, tail: List }
+export tagged type Cons = { head: Count, tail: List }
 
-export type Nil = {}
+export tagged type Nil = {}
 
 export type List = Cons | Nil
 

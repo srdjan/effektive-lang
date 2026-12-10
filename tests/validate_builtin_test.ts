@@ -449,7 +449,7 @@ export service Files {
 `,
   "m.eff": `import { Text, Files } from "./files.eff"
 type Int = int
-type Box = { count: Int }
+tagged type Box = { count: Int }
 error Failed = { count: Int }
 type Boxed = Box | Failed
 type Jobs = [Effect<Int>, Effect<Int>]

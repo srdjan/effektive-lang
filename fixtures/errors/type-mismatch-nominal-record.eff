@@ -1,10 +1,10 @@
 type UserId = string
 
-type User = { id: UserId, name: string, active: boolean }
+tagged type User = { id: UserId, name: string, active: boolean }
 
-type Dog = { id: UserId, name: string, active: boolean }
+tagged type Dog = { id: UserId, name: string, active: boolean }
 
-// A union alias of the module tags the records that it lists.
+// Both records use explicit tags because the union alias lists them.
 type Pet = User | Dog
 
 const activate = (user: User): User => ({ ...user, active: true })

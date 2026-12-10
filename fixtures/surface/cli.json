@@ -276,6 +276,23 @@
       }
     ]
   },
+  "errors-declaration-explicit-tags-required": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "declaration-explicit-tags-required.eff:6:6: error declaration/022: write `tagged type` on `First`, `Second`\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-declaration-exported-const-annotation": {
     "args": [
       "check",
@@ -327,7 +344,7 @@
     "events": [
       {
         "kind": "stdout",
-        "text": "declaration-function-field.eff:8:22: error declaration/015: the field `run` has a function or deferred type, which a tagged record or error declaration cannot hold\n"
+        "text": "declaration-function-field.eff:8:29: error declaration/015: the field `run` has a function or deferred type, which a tagged record or error declaration cannot hold\n"
       },
       {
         "kind": "stdout",
@@ -351,7 +368,7 @@
       },
       {
         "kind": "stdout",
-        "text": "declaration-function-field.eff:25:30: error declaration/015: the field `steps` has a function or deferred type, which a tagged record or error declaration cannot hold\n"
+        "text": "declaration-function-field.eff:25:37: error declaration/015: the field `steps` has a function or deferred type, which a tagged record or error declaration cannot hold\n"
       },
       {
         "kind": "stdout",
@@ -458,23 +475,23 @@
       },
       {
         "kind": "stdout",
-        "text": "declaration-recursive-nominal.eff:30:6: error declaration/007: the type `Loop` is defined in terms of itself\n"
+        "text": "declaration-recursive-nominal.eff:30:13: error declaration/007: the type `Loop` is defined in terms of itself\n"
       },
       {
         "kind": "stdout",
-        "text": "declaration-recursive-nominal.eff:33:6: error declaration/007: recursive type definition: Ping -> Pong -> Ping\n"
+        "text": "declaration-recursive-nominal.eff:33:13: error declaration/007: recursive type definition: Ping -> Pong -> Ping\n"
       },
       {
         "kind": "stdout",
-        "text": "declaration-recursive-nominal.eff:35:6: note: also part of the cycle\n"
+        "text": "declaration-recursive-nominal.eff:35:13: note: also part of the cycle\n"
       },
       {
         "kind": "stdout",
-        "text": "declaration-recursive-nominal.eff:39:6: error declaration/007: recursive type definition: Left -> Right -> Left\n"
+        "text": "declaration-recursive-nominal.eff:39:13: error declaration/007: recursive type definition: Left -> Right -> Left\n"
       },
       {
         "kind": "stdout",
-        "text": "declaration-recursive-nominal.eff:41:6: note: also part of the cycle\n"
+        "text": "declaration-recursive-nominal.eff:41:13: note: also part of the cycle\n"
       },
       {
         "kind": "stdout",
@@ -594,7 +611,24 @@
     "events": [
       {
         "kind": "stdout",
-        "text": "declaration-tag-field.eff:2:17: error declaration/009: the field name `_tag` is reserved for generated tags\n"
+        "text": "declaration-tag-field.eff:2:24: error declaration/009: the field name `_tag` is reserved for generated tags\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-declaration-tagged-nonrecord": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "declaration-tagged-nonrecord.eff:2:1: error declaration/021: `tagged type` requires a record identity\n"
       },
       {
         "kind": "stderr",

@@ -263,8 +263,8 @@ type Node = { next?: Node }
 export const s: NodeSchema = schema()
 `);
 
-  loweredModule(`type Empty = {}
-type Cons = { next: Option<Node> }
+  loweredModule(`tagged type Empty = {}
+tagged type Cons = { next: Option<Node> }
 type Node = Empty | Cons
 type NodeSchema = Schema<Node>
 export const s: NodeSchema = schema()
@@ -272,8 +272,8 @@ export const s: NodeSchema = schema()
 
   loweredModule(`type NodeSchema = Schema<Node>
 type Node = Empty | Cons
-type Empty = {}
-type Cons = { next: Option<Node> }
+tagged type Empty = {}
+tagged type Cons = { next: Option<Node> }
 export const s: NodeSchema = schema()
 `);
 });
@@ -284,8 +284,8 @@ type Text = string
 type Alias = Int
 type Alias2 = Int
 type Z = Int
-type Left = { a: Int }
-type Right = { b: Text }
+tagged type Left = { a: Int }
+tagged type Right = { b: Text }
 type Choice = Left | Right
 type Expr = { tag: "lit", value: int } | { tag: "neg", inner: Expr }
 type ExprAlias = Expr

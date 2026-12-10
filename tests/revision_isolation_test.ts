@@ -14,7 +14,7 @@ import { validateRevision } from "./validate_helpers.ts";
 type Files = Record<string, string>;
 
 const original =
-  "type N = int\ntype A = { n: N }\ntype B = { b: N }\ntype U = A | B\nexport const f = (x: N): A => ({ n: x })\n";
+  "type N = int\ntagged type A = { n: N }\ntagged type B = { b: N }\ntype U = A | B\nexport const f = (x: N): A => ({ n: x })\n";
 const changed = original.replace("n: N", "changed: N").replace(
   "n: x",
   "changed: x",
@@ -110,7 +110,7 @@ Deno.test("warm original output retains cache objects after definition changes",
 
 Deno.test("retained imports keep alias and tagged definitions after edits and removal", () => {
   const dependency =
-    "export type N = int\nexport type A = { n: N }\ntype B = { b: N }\ntype U = A | B\n";
+    "export type N = int\nexport tagged type A = { n: N }\ntagged type B = { b: N }\ntype U = A | B\n";
   const main =
     'import { N, A } from "./dep.eff"\nexport const f = (x: N): A => ({ n: x })\n';
   const files = { "dep.eff": dependency, "main.eff": main };
@@ -232,7 +232,7 @@ Deno.test("retained function aliases keep original signature help", () => {
 
 Deno.test("retained semantic classifications keep original tagged membership", () => {
   const text =
-    "type N = int\nexport type Choice = { value: N }\ntype Other = { other: N }\ntype U = Choice | Other\nexport const pass = (value: Choice): Choice => value\n";
+    "type N = int\nexport tagged type Choice = { value: N }\ntagged type Other = { other: N }\ntype U = Choice | Other\nexport const pass = (value: Choice): Choice => value\n";
   const program = Program(undefined);
   const first = update(program, { "effektive.json": "{}", "main.eff": text });
   const nextText = text.replace("{ value: N }", "N");

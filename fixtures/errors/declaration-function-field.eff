@@ -5,12 +5,12 @@ type Step = (n: Count) ~> Count
 type Steps = Step[]
 
 // error: declaration/015
-type Direct = { run: (n: Count) ~> Count }
+tagged type Direct = { run: (n: Count) ~> Count }
 
 // error: declaration/015
 error Failed = { run: (n: Count) ~> Count }
 
-type Wrapped = {
+tagged type Wrapped = {
   // error: declaration/015
   maybe: Option<Step>,
   // error: declaration/015
@@ -22,7 +22,7 @@ type Wrapped = {
 }
 
 // error: declaration/015
-type ThroughAlias = { steps: Steps }
+tagged type ThroughAlias = { steps: Steps }
 
 // The alias that the field names comes later in the file.
 // error: declaration/015
@@ -30,7 +30,7 @@ error Late = { later: LaterSteps }
 
 type LaterSteps = Step[]
 
-type Deferred = {
+tagged type Deferred = {
   // error: declaration/015
   job: Effect<Count>,
   // error: declaration/015
@@ -39,9 +39,9 @@ type Deferred = {
   items: Stream<Count>
 }
 
-type Fine = { count: Count, direct: Direct, raw: unknown }
+tagged type Fine = { count: Count, direct: Direct, raw: unknown }
 
 error FineToo = { count: Count }
 
-// A union alias of the module tags each record that it lists.
+// Each record uses an explicit tag because the union alias lists it.
 type Tagged = Direct | Wrapped | ThroughAlias | Deferred | Fine

@@ -29,8 +29,8 @@ Deno.test("inference keeps a shared field requirement on an explicit union", () 
       "m.eff": `
 type Int = int
 type Flag = boolean
-type Left = { value: Int, left: Flag }
-type Right = { value: Int, right: Flag }
+tagged type Left = { value: Int, left: Flag }
+tagged type Right = { value: Int, right: Flag }
 type Input = Left | Right
 const requireInput = (value: Input): Int => value.value
 const read = (input): Int => { const ignored = requireInput(input); input.value }
@@ -565,7 +565,7 @@ Deno.test("V3: tagged record aliasing and nominal constructors agree in checker 
 type Num = number
 type Pos = int where (n) => n > 0
 type Gt5 = int where (n) => n > 5
-type Row = { value: int } where (row) => row.value > 0
+tagged type Row = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = Row | Stop
 

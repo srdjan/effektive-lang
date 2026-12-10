@@ -15,7 +15,7 @@ import {
 // The fixed source renames the export `log` to `note`, so its output differs
 // from the output of the original example.
 const FIXED_SOURCE =
-  "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console.print ~>\n  Console.print(message)\n";
+  "type Message = string\n\nexport sealed tagged type Notice = { message: Message }\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const tagged = (message: Message): Notice => Notice({ message: message })\n\nexport const note = (message: Message): void with Console.print ~>\n  Console.print(message)\n";
 
 const LEGACY_REQUIREMENT_SOURCE =
   "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const note = (message: Message): void with Console ~>\n  Console.print(message)\n";
@@ -121,6 +121,37 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           await page.locator("#source-pane .pg-effect-arrow").count(),
           1,
         );
+
+        const taggedDeclaration = page.locator("#source-pane .cm-line", {
+          hasText: /^export sealed tagged type Notice/,
+        });
+        const taggedBinding = page.locator("#source-pane .cm-line", {
+          hasText: /^export const tagged/,
+        });
+        const taggedKeywords = await taggedDeclaration.locator(".pg-keyword")
+          .allInnerTexts();
+        const bindingKeywords = await taggedBinding.locator(".pg-keyword")
+          .allInnerTexts();
+        assertEquals(
+          taggedKeywords,
+          ["export", "sealed", "tagged", "type"],
+        );
+        assertEquals(
+          bindingKeywords,
+          ["export", "const"],
+        );
+        assertEquals(
+          await page.locator("#source-pane .pg-keyword", {
+            hasText: /^tagged$/,
+          }).count(),
+          1,
+        );
+        project.record({
+          kind: "browser",
+          action: "read combined tagged type modifiers",
+          text: `${taggedKeywords.join(" ")}\n${await taggedBinding
+            .innerText()}`,
+        });
 
         await page.locator('[role=tab][data-path="collections.eff"]').click();
         await page.locator("#problems-region").waitFor({ state: "hidden" });

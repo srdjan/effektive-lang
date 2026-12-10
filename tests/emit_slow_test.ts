@@ -156,11 +156,11 @@ Deno.test("refined types, checked entries, and sensitive-field helpers are a fix
 export type Sym = int where (n) => n >= -5 && n <= 5
 export type Outer = int where (n) => n <= 0 || n >= 10
 export type Pair = string where (s) => len(s) === 2
-export type Tiny = { n: int } where (t) => t.n > 0
-export type Medium = { a: int, b: int } where (m) => m.a > 0 && m.b > 0
-export type Window = { name: string, low: int, high: int } where (w) =>
+export tagged type Tiny = { n: int } where (t) => t.n > 0
+export tagged type Medium = { a: int, b: int } where (m) => m.a > 0 && m.b > 0
+export tagged type Window = { name: string, low: int, high: int } where (w) =>
   len(w.name) > 0 && w.high - w.low >= 1
-export type Wide = {
+export tagged type Wide = {
   veryLongFieldNameOne: int,
   veryLongFieldNameTwo: int,
   alpha: int,

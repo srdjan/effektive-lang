@@ -475,8 +475,8 @@ function unionMatch(form: "nominal" | "tagged" | "errors"): Maker {
     const n = randomBetween(random, 1, 9);
     const word = randomPick(random, ["", "ab", "xyz", "hello"]);
     const types = {
-      nominal: `export type A = { n: Int }
-export type B = { s: Text }
+      nominal: `export tagged type A = { n: Int }
+export tagged type B = { s: Text }
 export type U = A | B\n`,
       tagged:
         `export type U = { kind: "a", n: Int } | { kind: "b", s: Text }\n`,

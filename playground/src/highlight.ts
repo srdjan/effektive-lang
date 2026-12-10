@@ -208,8 +208,18 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
         ? ""
         : text.slice(lexed.starts[i - 1], lexed.ends[i - 1]);
       const beforePrevious = i < 2 ? undefined : tokenKind(lexed.kinds[i - 2]);
+      const beforePreviousWord = i < 2
+        ? ""
+        : text.slice(lexed.starts[i - 2], lexed.ends[i - 2]);
+      const beforeBeforePrevious = i < 3
+        ? undefined
+        : tokenKind(lexed.kinds[i - 3]);
       const afterTypeModifier = previousWord === "sealed" &&
         startsDeclarationAfter(beforePrevious);
+      const afterTaggedModifier = previousWord === "tagged" &&
+        (startsDeclarationAfter(beforePrevious) ||
+          beforePreviousWord === "sealed" &&
+            startsDeclarationAfter(beforeBeforePrevious));
       if (methodModifiers.has(i)) result = "keyword";
       else if (
         word === "using" && lexed.kinds[i + 1] === TokenKind.LParen &&
@@ -222,6 +232,15 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       else if (clause.has(word)) result = "keyword";
       else if (
         word === "sealed" && startsDeclaration &&
+        (text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "type" ||
+          text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "tagged" &&
+            text.slice(lexed.starts[i + 2], lexed.ends[i + 2]) === "type")
+      ) result = "keyword";
+      else if (
+        word === "tagged" &&
+        (startsDeclaration ||
+          previousWord === "sealed" &&
+            startsDeclarationAfter(beforePrevious)) &&
         text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "type"
       ) result = "keyword";
       else if (
@@ -230,7 +249,8 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       ) result = "keyword";
       else if (
         declaration.has(word) &&
-        (startsDeclaration || (word === "type" && afterTypeModifier))
+        (startsDeclaration ||
+          word === "type" && (afterTypeModifier || afterTaggedModifier))
       ) {
         result = "keyword";
       } else if (PRELUDE_NAMES.has(word)) result = "builtin";

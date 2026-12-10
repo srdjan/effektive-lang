@@ -1,0 +1,2 @@
+// error: declaration/021
+tagged type Count = int

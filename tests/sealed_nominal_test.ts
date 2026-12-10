@@ -350,10 +350,10 @@ export const keep = (value: Positive): Positive => value
   );
 });
 
-Deno.test("a sealed record that a union tags and that declares _tag reports declaration/009 and stays sealed", () => {
+Deno.test("a sealed tagged record that declares _tag reports declaration/009 and stays sealed", () => {
   const library = `
-export sealed type Broken = { _tag: string, name: string }
-export type Other = { name: string }
+export sealed tagged type Broken = { _tag: string, name: string }
+export tagged type Other = { name: string }
 export type Both = Broken | Other
 `;
   const owner = checked({ "lib.eff": library }, ["lib.eff"]);

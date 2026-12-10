@@ -179,13 +179,13 @@ const OPTIONAL: Template = {
 
 /** A match over a tagged union prints the unmatched fallback. */
 const SHAPES =
-  "export type Circle = { radius: Text }\nexport type Square = { side: Text }\nexport type Shape = Circle | Square\n";
+  "export tagged type Circle = { radius: Text }\nexport tagged type Square = { side: Text }\nexport type Shape = Circle | Square\n";
 const SHAPE_MATCH = "match s { Circle(c) => c.radius, Square(q) => V }";
 const TAGGED: Template = {
   id: "tagged",
   source: {
     type:
-      `${PRELUDE}export type N = { radius: Text }\nexport type Square = { side: Text }\nexport type Shape = N | Square\nexport const f = (s: Shape): Text =>\n  match s { N(c) => c.radius, Square(q) => q.side }\n`,
+      `${PRELUDE}export tagged type N = { radius: Text }\nexport tagged type Square = { side: Text }\nexport type Shape = N | Square\nexport const f = (s: Shape): Text =>\n  match s { N(c) => c.radius, Square(q) => q.side }\n`,
     param:
       `${PRELUDE}${SHAPES}export const f = (s: Shape, N: Text): Text =>\n  ${
         SHAPE_MATCH.replace("V", "N")

@@ -6,7 +6,7 @@ import {
   reverseIndices,
   setFrom,
 } from "./runtime.ts";
-import { isIdentPart, TokenKind, TriviaKind } from "./lex.ts";
+import { isIdentPart, isWord, TokenKind, TriviaKind } from "./lex.ts";
 import type { Revision } from "./db.ts";
 import { SCOPE_NAME } from "./ids.ts";
 import {
@@ -396,6 +396,9 @@ function addContextNames(
     if (declarationStart && !values.has("sealed")) {
       values = values.set("sealed", make("sealed", "keyword"));
     }
+    if (declarationStart) {
+      values = values.set("tagged", make("tagged", "keyword"));
+    }
   } else if (context === "type") {
     for (
       const name of [
@@ -476,11 +479,35 @@ export function completionsAt(
       : syntaxContext;
   const declarationStart = startsDeclaration(tree, site.start) &&
     !nameContext.insideDeclaration;
-  const values = addContextNames(
+  let values = addContextNames(
     site,
     namespaceCompletions(site, context),
     context,
     declarationStart,
   );
+  const lexed = tree.lexed;
+  const next = previousToken + 1;
+  if (
+    context === "value" && previousToken >= 0 &&
+    !(lexed.kinds[next] === TokenKind.Newline &&
+      lexed.ends[next] <= site.start)
+  ) {
+    const previousStart = lexed.starts[previousToken];
+    const beforePrevious = previousToken - 1;
+    if (
+      isWord(lexed, previousToken, "sealed") &&
+      startsDeclaration(tree, previousStart)
+    ) {
+      values = values.set("tagged", site.make("tagged", "keyword"));
+    }
+    if (
+      isWord(lexed, previousToken, "tagged") &&
+      (startsDeclaration(tree, previousStart) ||
+        isWord(lexed, beforePrevious, "sealed") &&
+          startsDeclaration(tree, lexed.starts[beforePrevious]))
+    ) {
+      values = values.set("type", site.make("type", "keyword"));
+    }
+  }
   return site.filter([...values.values()]);
 }

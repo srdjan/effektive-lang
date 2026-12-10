@@ -55,8 +55,8 @@ Deno.test("a refined constructor infers its direct input contract", () => {
 type Positive = int where (n) => n > 0
 type Int = int
 type Window = { low: Int, high: Int } where (w) => w.high - w.low >= 1
-type Created = { value: Int }
-type Deleted = { value: Int }
+tagged type Created = { value: Int }
+tagged type Deleted = { value: Int }
 type Event = Created | Deleted
 const relational = (input): Window => Window({ low: input, high: input + 1 })
 const tagged = (input): Created => Created(input)

@@ -43,8 +43,8 @@ type NRows = NRow[]
 type SRow = { s: Text, id: Int }
 type SRows = SRow[]
 export type Count = int
-export type Row = { id: Text, n: Count }
-export type Gap = { id: Text }
+export tagged type Row = { id: Text, n: Count }
+export tagged type Gap = { id: Text }
 export type Entry = Row | Gap
 type Entries = Entry[]
 

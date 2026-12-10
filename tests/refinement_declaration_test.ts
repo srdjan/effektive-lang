@@ -143,9 +143,9 @@ Deno.test("type tables preserve predicates and reject unproved adoption", () => 
   assertEquals(loaded.predicateOf(id), predicate);
 });
 
-Deno.test("tag inference preserves a record refinement", () => {
+Deno.test("an explicit tag preserves a record refinement", () => {
   const checked = checkDeclarations(`
-type PositiveRow = { value: int } where (row) => row.value > 0
+tagged type PositiveRow = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = PositiveRow | Stop
 `);

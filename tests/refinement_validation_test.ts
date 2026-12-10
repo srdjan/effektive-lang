@@ -97,9 +97,9 @@ const sourceName = (): Positive => { const $p0: Positive = 1; $p0 + 1 }
     [],
   );
 });
-Deno.test("implicit tagged records carry their construction proof", () => {
+Deno.test("explicit tagged records carry their construction proof", () => {
   const lowered = lower(`
-type Row = { value: int } where (row) => row.value > 0
+tagged type Row = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = Row | Stop
 const made = (): Row => ({ value: 1 })
@@ -114,7 +114,7 @@ Deno.test("raw record variables cannot bypass a refined tag constructor", () => 
     memoryHost({
       "effektive.json": "{}",
       "m.eff": `
-type Row = { value: int } where (row) => row.value > 0
+tagged type Row = { value: int } where (row) => row.value > 0
 error Stop = {}
 type Domain = Row | Stop
 const bad = (): Row => { const raw = { value: 1 }; raw }

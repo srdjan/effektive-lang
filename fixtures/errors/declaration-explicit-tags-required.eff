@@ -1,0 +1,6 @@
+type Count = int
+type First = { value: Count }
+type Second = { reason: Count }
+
+// error: declaration/022
+type Choice = First | Second

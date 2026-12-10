@@ -1683,7 +1683,7 @@ export function recursionSource(nodes: readonly RecursionNode[]): string {
   return nodes.map(({ name, body }) => {
     if (body.kind === "record") {
       const fields = ["v: int", ...body.fields.map(recursionFieldText)];
-      return `type ${name} = { ${fields.join(", ")} }`;
+      return `tagged type ${name} = { ${fields.join(", ")} }`;
     }
     if (body.kind === "union") {
       return `type ${name} = ${body.members.join(" | ")}`;
@@ -1701,7 +1701,7 @@ export function recursionSource(nodes: readonly RecursionNode[]): string {
 export function recursionSeedSource(nodes: readonly RecursionNode[]): string {
   return nodes.map(({ name, body }) =>
     body.kind === "record"
-      ? `type ${name} = { v: int }`
+      ? `tagged type ${name} = { v: int }`
       : name === "All"
       ? `type All = ${
         body.kind === "union" ? body.members.join(" | ") : "Leaf"

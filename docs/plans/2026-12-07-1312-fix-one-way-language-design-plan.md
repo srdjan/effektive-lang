@@ -241,7 +241,7 @@ The compiler reports `type-mismatch/016` after inference gives an exported input
 
 **Files.** `src/core/lex.ts`, `src/core/parse.ts`, `src/core/declaration_index.ts`, and `src/core/check_declarations.ts`. Update editor completions, semantic tokens, and playground highlighting. Migrate fixtures, embedded test programs, and the sibling website.
 
-Use one declaration order, `[export] [sealed] tagged type`. Keep `tagged` as an ordinary identifier outside that modifier position. Require a record identity. Mark the declarations that the old checker tagged. Migrate declarations and remove automatic tagging in one unit.
+Require explicit tags at their declarations. Use one declaration order, `[export] [sealed] tagged type`. Keep `tagged` as an ordinary identifier outside that modifier position. Require a record identity. Update the repository and website declarations in the same unit that retires automatic tagging. The diagnostic identifies the declarations that need a modifier.
 
 Apply explicit tags before checking recursion and deferred fields. Use the existing `tagged: true` field in the typed intermediate representation. Preserve the wire tag `<module>#<Name>`, the Schema, the exported identity, and sealed authority. Use the old union rule to diagnose missing tags on local records. Only the record declaration sets its tag. Plain wire unions can use inline records with a written discriminator.
 
@@ -253,7 +253,7 @@ The strict order lifecycle builds and runtime comparisons preserved `contracts#S
 
 The accepted fixture census found one contextual tagged literal in `fixtures/ir/tagged.eff`. Its explicit `Fixed(...)` rewrite emitted identical TypeScript. A separate probe also preserved the inferred checked input and its refinement when a literal became an explicit constructor call.
 
-**Acceptance.** A CLI scenario checks that a legacy union fails before emission and names the records to mark. A plain inline union keeps its written discriminator. An explicit tagged declaration keeps its wire value when a union adds or removes it. Cover cross-module constructor patterns, a tag without a union, and guarded recursion. Check the diagnostics for reserved `_tag` fields and direct unguarded recursion. [Order lifecycle scenarios](../../tests/e2e/applications_order_lifecycle_slow_test.ts)
+**Acceptance.** A CLI scenario checks that a legacy union fails before emission and names the records to mark. A plain inline union keeps its written discriminator. An explicit tagged declaration keeps its wire value when a union adds or removes it. Cover cross-module constructor patterns, a tag without a union, and guarded recursion. Check the diagnostics for reserved `_tag` fields and direct unguarded recursion. [Explicit record tags scenario](../../tests/e2e/cli_explicit_tags_slow_test.ts) [Order lifecycle scenarios](../../tests/e2e/applications_order_lifecycle_slow_test.ts)
 
 ### OW6. Effect and collection APIs
 

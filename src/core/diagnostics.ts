@@ -295,6 +295,13 @@ export const DIAGNOSTIC_CODES = {
     description:
       "An empty else branch is written when the then branch returns void or never.",
   },
+  "declaration/021": {
+    description: "A `tagged type` declaration needs a record identity.",
+  },
+  "declaration/022": {
+    description:
+      "A union lists local record identities that need explicit `tagged type` declarations.",
+  },
   "module/001": {
     description:
       "A module reference is not valid: the import specifier or a project file entry breaks the module rules, or two files share one module name.",

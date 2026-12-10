@@ -2,7 +2,7 @@
   "inputs": {
     ".gitignore": "sha256:67dfbccb509c39f0add1d6102d19ceef27f6532a29452cb6ee82c812a4b73106",
     "README.md": "sha256:83dc7f21f23e7d20c72c2ce9b01d2666603605e21726f51d520e76b604e8ef42",
-    "contracts.eff": "sha256:157912150b76dcb20de61c09eb83ddf7755e57d2fd604ca510d0bd8a560358cb",
+    "contracts.eff": "sha256:1070ab64f51e8d47dcc0313440f2b91fd7f6b03c6d4f8bbdfd6778d67d2dae5d",
     "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
     "e2e_main.ts": "sha256:79e2399accd39cbfd4fd780c8e6b4b215761f830729f3559fa8a23bbdc2affa2",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",

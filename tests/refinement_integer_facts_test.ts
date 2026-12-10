@@ -65,8 +65,8 @@ const bad = (input: Input): Positive =>
     `
 type Float = number
 type Flag = boolean
-type Left = { value: Float, left: Flag }
-type Right = { value: Float, right: Flag }
+tagged type Left = { value: Float, left: Flag }
+tagged type Right = { value: Float, right: Flag }
 type Input = Left | Right
 type Positive = int where (n) => n > 0
 const bad = (input: Input): Positive =>
@@ -91,8 +91,8 @@ type IntAlias = int
 type Text = string
 type Flag = boolean
 type Input = { inner: { value: IntAlias } }
-type Left = { value: IntAlias, left: Flag }
-type Right = { value: IntAlias, right: Flag }
+tagged type Left = { value: IntAlias, left: Flag }
+tagged type Right = { value: IntAlias, right: Flag }
 type UnionInput = Left | Right
 type Positive = int where (n) => n > 0
 type ValidText = string where (text) => len(text) >= 0

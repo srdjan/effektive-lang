@@ -36,8 +36,9 @@ export type DeclEntry = {
   readonly name: string;
   readonly kind: DeclKind;
   readonly exported: boolean;
-  /** True only for a `sealed type` declaration. */
+  /** True when a type declaration writes `sealed`. */
   readonly sealed: boolean;
+  readonly taggedSpan?: Span;
   readonly node: NodeId;
   readonly nameNode: NodeId;
   readonly nameSpan: Span;
@@ -156,6 +157,12 @@ function indexDecl(
   const children = childrenOf(tree, decl);
   const exported = tokenKindOf(tree, children[0]) === TokenKind.KwExport;
   const sealed = kind === "type" && hasModifier(tree, decl, "sealed");
+  const tagged = kind === "type"
+    ? children.find((child) =>
+      tokenKindOf(tree, child) === TokenKind.Ident &&
+      nodeText(tree, child) === "tagged"
+    )
+    : undefined;
   const span = nodeSpan(tree, decl);
   const methodList = kind === "service" ? indexMethods(tree, decl) : [];
   let methods = emptyMap<string, MethodEntry>();
@@ -165,6 +172,7 @@ function indexDecl(
     }
   }
   return {
+    ...(tagged === undefined ? {} : { taggedSpan: nodeSpan(tree, tagged) }),
     name: name,
     kind: kind,
     exported: exported,

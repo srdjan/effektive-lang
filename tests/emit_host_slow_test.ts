@@ -346,8 +346,8 @@ Deno.test("a host check accepts a data value with a missing optional prototype-n
       "effektive.json": "{}",
       "contracts.eff": [
         "export type Text = string",
-        "export type Tok = { label: Text, toString?: Text }",
-        "export type Other = { label: Text }",
+        "export tagged type Tok = { label: Text, toString?: Text }",
+        "export tagged type Other = { label: Text }",
         "export type Records = Tok | Other",
         "export service Auth { token(): Tok }",
         "",
@@ -514,8 +514,8 @@ Deno.test("a service call checks the result of any layer that Effect.provide sup
       `${dir}/contracts.eff`,
       [
         "export type Text = string",
-        "export type Row = { id: Text }",
-        "export type Gap = { id: Text }",
+        "export tagged type Row = { id: Text }",
+        "export tagged type Gap = { id: Text }",
         "export type Entry = Row | Gap",
         "export service Rows { get(key: Text): Entry }",
         "",

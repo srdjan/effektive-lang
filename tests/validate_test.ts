@@ -1792,8 +1792,8 @@ type Text = string
 const DATA_SOURCE = `
 type UserId = string
 type Text = string
-type User = { id: UserId, name: Text, nick?: Text }
-type Twin = { id: UserId, name: Text }
+tagged type User = { id: UserId, name: Text, nick?: Text }
+tagged type Twin = { id: UserId, name: Text }
 error Failed = { reason: Text }
 type Pets = User | Twin
 const userSchema: Schema<User> = schema()
@@ -1903,8 +1903,8 @@ Deno.test("data: a data type validates and each forged rule is rejected", () => 
 
 const NAME_MATCH_SOURCE = `
 type Text = string
-type Circle = { radius: Text }
-type Square = { side: Text }
+tagged type Circle = { radius: Text }
+tagged type Square = { side: Text }
 error Broken = { reason: Text }
 type Id = Text
 type Shape = Circle | Square
@@ -1986,7 +1986,7 @@ Deno.test("data: a data or error field cannot hold a function or deferred type",
   const lowered = lowerText(`
 type Count = int
 type Step = (n: Count) ~> Count
-type Box = { count: Count }
+tagged type Box = { count: Count }
 error Failed = { count: Count }
 type Boxed = Box | Failed
 `);
@@ -2073,10 +2073,10 @@ Deno.test("data: recursive data types validate and an unguarded cycle is rejecte
 type Text = string
 type Count = int
 type Tree = { label: Text, children: Tree[] }
-type Forest = { first: Option<Node> }
-type Node = { rest: Forest }
-type Cons = { head: Count, tail: List }
-type Nil = {}
+tagged type Forest = { first: Option<Node> }
+tagged type Node = { rest: Forest }
+tagged type Cons = { head: Count, tail: List }
+tagged type Nil = {}
 type List = Cons | Nil
 type Linked = Forest | Node
 `);
