@@ -307,7 +307,7 @@ The counted form and the written-out block kept the same exported interface in t
 
 The `while` probe returned the second success when the predicate became false. An effectful predicate still ran at `times: 0`, and its typed failure reached the caller. The predicate adds its failures and service requirements to the call. With no options, `repeat(job)` has result type `never`. The unbounded runtime probe stopped on interruption and ran the active job's cleanup.
 
-Teach the selection rule in both references. The website already shows one repeated job and one block with distinct steps.
+The compiler reference and website specification now teach the selection rule and the order of the predicate and count checks. [Compiler reference](../language-rules.md#error-handling-and-retry)
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
 
