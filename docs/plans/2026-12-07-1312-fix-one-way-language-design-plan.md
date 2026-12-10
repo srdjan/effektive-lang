@@ -405,6 +405,8 @@ All four tested Schema forms kept the same exported contract and interface hash.
 
 Use `schema()` for an identity Schema when derivation preserves the runtime behavior. Keep composition for a field transformation, a directional requirement, or a field order that callers observe.
 
+The compiler reference and website specification document this choice. Both describe how field order and transformations affect Schemas with the same type. [Compiler reference](../language-rules.md#schema-composition)
+
 Use a generated entry check for inferred source input. Use an explicit Schema runner to decode wire values and choose where failures can be caught. Keep constructor defaults and wire defaults independent. Use one documented adapter order when both orders have the same presence and default rules.
 
 Test extra input fields, a wire decode inside `try`, distinct make and wire defaults, and effectful callbacks. Compare exact failures, issues, decoded and encoded data, and directional service requirements.
