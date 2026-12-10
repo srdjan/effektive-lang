@@ -347,7 +347,7 @@ The logger received `Info` with an ambient level of `Error`. A `Warn` minimum su
 
 Both forms evaluated the message before the fields and evaluated the fields in source order. A message failure skipped the fields. A failure in the first field skipped the second field and the log entry. The fields overrode matching ambient annotations for one entry. The next entry received the original host annotations. [Logging runtime tests](../../tests/log_builtin_slow_test.ts)
 
-Teach the message and fields-only forms in both references. Explain that the outer options record needs at least one key.
+The compiler reference and website specification now teach the plain and fields-only forms. They explain when the call needs an options record and when the runtime filters entries. [Compiler reference](../language-rules.md#error-handling-and-retry)
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation.
 
