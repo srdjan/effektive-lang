@@ -285,6 +285,16 @@ Bind predicate factories once in the original option order and scope. Keep sched
 
 The compiler now rejects `until` in `retry` and `repeat` options. The CLI scenario checks both field diagnostics and an ordinary `until` name and field. Its runtime receipt records factory order, virtual retry times, typed failures, and repeat short circuiting. Actual version 13 payloads from the previous compiler validate, serialize, and emit identical TypeScript. [CLI scenario](../../tests/e2e/cli_predicate_options_slow_test.ts) [CLI receipt](../../fixtures/e2e/cli/predicate-options/receipt.json)
 
+**Retry limits.** Use `times` for a fixed literal retry limit. Use `while` for a predicate on the latest failure. Use a schedule for a computed limit, a delay, or a rule that uses the attempt number. Use `times` with a schedule when the schedule also needs a fixed cap.
+
+At compiler `52f7ca05`, the three application schedules all add delays or use failure data. At site revision `f1c8b89`, no application or website example supplies a schedule only to count retries. Fixed zero-delay schedules occur in compiler tests that check schedule-specific behavior.
+
+The probe with `times: 2` matched a schedule that returns `Some(0ms)` for `attempt <= 2` and `None` afterward. Both ran three attempts at virtual time 0 and propagated the third failure. A schedule with `attempt < 2` ran twice. A delayed schedule ran at 0, 10, and 30 ms. An error policy stopped on a permanent second failure before it reached the count limit.
+
+The checker accepts a nonnegative safe integer literal for `times`. A local constant or computed value gives a diagnostic. A `times` call accepts a job with multiple declared failure types. Source `RetrySchedule<E>` requires one named error declaration, including when a service supplies the schedule. The tested single-error forms kept the same exported interface.
+
+The schedule runs its step before the `times` cap. A negative schedule delay still produced a `RangeError` defect with `times: 0`. An active schedule factory failed before the first job, even with a zero count. A successful first job in the step probe gave no schedule defect. Teach the selection rule in the public references and keep the schedules used by the application gates.
+
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
 
 Verify exact race results, failures and defects, loser finalizers, and the empty-array defect. Compare job initialization, deferred channels, and borrowed-value restrictions. Use the test clock for retry counts and delays. Verify callback order, reference updates, and log fields in focused scenarios. Keep the application cancellation checks.
@@ -384,7 +394,7 @@ The audit order fixes the identifiers. Retire means the compiler removes the for
 | OWF42 (control job operand) | Canonicalize | OW6 (effect and collection APIs). Use implicit suspension for inline jobs. Keep stored computations and verify when arguments run. |
 | OWF43 (race overload) | Retired | OW6 (effect and collection APIs). Use one array in source. Keep version 13 IR support for existing payloads. |
 | OWF44 (retry and repeat predicates) | Retired | OW6 (effect and collection APIs). Use `while`. Preserve factory order, short circuit effects, and version 13 IR support. |
-| OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed counts and schedules for delays or failure-specific policy. Assert attempts and virtual time. |
+| OWF45 (retry limit) | Canonicalize | OW6 (effect and collection APIs). Use `times` for fixed literal limits. Use a schedule for a computed limit, a delay, or a rule that uses the attempt number. |
 | OWF46 (repeat or sequence) | Canonicalize | OW6 (effect and collection APIs). Use `repeat` for one repeated job and blocks for distinct steps. Verify termination behavior. |
 | OWF47 (nested Layer merge) | Canonicalize | OW6 (effect and collection APIs). Use flat merges for independent layers. Check sharing and evaluation before flattening. |
 | OWF48 (identity sort key) | Canonicalize | OW6 (effect and collection APIs). Use `sort(xs)` for natural order. Use a key function for a projection. Check order and equal keys. |
