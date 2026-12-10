@@ -237,17 +237,23 @@ The compiler now reports `requirement-contract/005` for a whole service in a req
 
 The compiler reports `type-mismatch/016` after inference gives an exported input a checked entry contract. It reports when omission starts from the same `unknown` type. This includes a function binding that supplies `unknown`. The CLI and editor remove the annotation when the edit preserves comments. The CLI verifies the migrated source, the strict build, and validation order. [CLI receipt](../../fixtures/e2e/cli/inferred-entry-validation/receipt.json)
 
-**Next migration.** Compare the wire tags of implicit and explicit record declarations before retiring union-driven tagging.
-
 ### OW5. Explicit tagging
 
-**Files.** `src/core/parse.ts`, `src/core/check_declarations.ts`, `src/core/check_patterns.ts`, `src/core/type_lower.ts`, `src/core/interface.ts`, `src/core/emit/decls.ts`, and `tests/e2e/applications_order_lifecycle_slow_test.ts`.
+**Files.** `src/core/lex.ts`, `src/core/parse.ts`, `src/core/declaration_index.ts`, and `src/core/check_declarations.ts`. Update editor completions, semantic tokens, and playground highlighting. Migrate fixtures, embedded test programs, and the sibling website.
 
-Use one declaration order, `[export] [sealed] tagged type`, where the existing file rules permit those modifiers. Require a record identity. Enumerate the actual tagged identities with the old checker. Mark their original declarations before removing union-driven tagging. Migrate declarations and remove automatic tagging in one unit.
+Use one declaration order, `[export] [sealed] tagged type`. Keep `tagged` as an ordinary identifier outside that modifier position. Require a record identity. Mark the declarations that the old checker tagged. Migrate declarations and remove automatic tagging in one unit.
 
-Preserve the existing `<module>#<Name>` wire tag, Schema, exported identity, sealed authority, and recursive guard. Use the existing `tagged: true` field in the typed intermediate representation. Migrate each contextually constructed tagged literal to its explicit constructor. Preserve contextual typing of each field. Cover `.effi` companion declarations where legal. Plain wire unions can use inline records with a written discriminator. If a legacy union would have added an implicit tag, reject the union and identify each declaration to mark. Reuse the current tag selection rule for this diagnostic. It must never set a tag.
+Apply explicit tags before checking recursion and deferred fields. Use the existing `tagged: true` field in the typed intermediate representation. Preserve the wire tag `<module>#<Name>`, the Schema, the exported identity, and sealed authority. Use the old union rule to diagnose missing tags on local records. Only the record declaration sets its tag. Plain wire unions can use inline records with a written discriminator.
 
-In a CLI scenario, an ambiguous legacy union fails before emission and names the required edits. A plain inline union keeps its written discriminator. An explicit tagged declaration keeps its old wire value when a union adds or removes it. Cover a cross-module constructor match, a tag without a union, and guarded recursion. Reject reserved `_tag` fields in tagged records and direct unguarded recursion.
+**Baseline and comparison.** At compiler `6846a567`, the census found 45 implicit tags across 13 accepted fixture files. The website at `0ab9927` has 19 declarations that depend on implicit tags. This includes nine declarations in its copy of the order lifecycle project. The prototype preserved TypeScript, tagged identities, and interface hashes in 141 module comparisons from 103 accepted fixture entries. The independent validator found no errors in either set.
+
+The strict order lifecycle builds and runtime comparisons preserved `contracts#Shipped`, the round trip, and rejection of invalid input. The portable publisher's success and key-value cases matched on the twin and SQLite. The storage fault case matched on the twin. The prototype also matched the TypeScript for six website panels and the published order lifecycle project.
+
+**Construction compatibility.** Keep contextual construction during the declaration migration. A strict build accepts a bare record literal whose expected type is a public alias of a private tagged record. In the two-module probe, `Published` aliases the private `Item`, and the compiler emits `Item.make(...)` for the consumer. A source import of `Item` gives `unknown-name/002`. Calling `Published` gives `type-mismatch/010` because the alias has no constructor. Retiring contextual construction needs a decision for this case.
+
+The accepted fixture census found one contextual tagged literal in `fixtures/ir/tagged.eff`. Its explicit `Fixed(...)` rewrite emitted identical TypeScript. A separate probe also preserved the inferred checked input and its refinement when a literal became an explicit constructor call.
+
+**Acceptance.** A CLI scenario checks that a legacy union fails before emission and names the records to mark. A plain inline union keeps its written discriminator. An explicit tagged declaration keeps its wire value when a union adds or removes it. Cover cross-module constructor patterns, a tag without a union, and guarded recursion. Check the diagnostics for reserved `_tag` fields and direct unguarded recursion. [Order lifecycle scenarios](../../tests/e2e/applications_order_lifecycle_slow_test.ts)
 
 ### OW6. Effect and collection APIs
 
