@@ -293,7 +293,9 @@ The probe with `times: 2` matched a schedule that returns `Some(0ms)` for `attem
 
 The checker accepts a nonnegative safe integer literal for `times`. A local constant or computed value gives a diagnostic. A `times` call accepts a job with multiple declared failure types. Source `RetrySchedule<E>` requires one named error declaration, including when a service supplies the schedule. The tested single-error forms kept the same exported interface.
 
-The schedule runs its step before the `times` cap. A negative schedule delay still produced a `RangeError` defect with `times: 0`. An active schedule factory failed before the first job, even with a zero count. A successful first job in the step probe gave no schedule defect. Teach the selection rule in the public references and keep the schedules used by the application gates.
+The schedule runs its step before the `times` cap. A negative schedule delay still produced a `RangeError` defect with `times: 0`. An active schedule factory failed before the first job, even with a zero count. A successful first job in the step probe gave no schedule defect.
+
+The compiler reference and the website specification now explain when to choose each option. The specification links from Retry schedules to Retry and layers. [Compiler reference](../language-rules.md#expressions-modes-and-contracts)
 
 Use inline jobs in implicitly suspended slots where behavior agrees. Keep stored Effect inputs where they carry a first-class computation. Use flat merges for independent Layers and `provide` for Layer dependencies. Keep acquisition, sharing, and cleanup boundaries.
 
