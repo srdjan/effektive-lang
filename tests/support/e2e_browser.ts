@@ -105,6 +105,101 @@ export function visibleText(page: Page, selector: string): Promise<string> {
   return page.locator(selector).innerText();
 }
 
+// Runs in the page, which the Deno type check cannot see, so it is a string.
+function collectVisibleLines(paneSelector: string): string {
+  return `(() => {
+    const pane = document.querySelector(${JSON.stringify(paneSelector)});
+    if (pane === null) return null;
+    const scroller = pane.querySelector(".cm-scroller");
+    const content = pane.querySelector(".cm-content");
+    const gutter = pane.querySelector(".cm-lineNumbers");
+    if (scroller === null || content === null || gutter === null) return null;
+    const gutters = Array.from(gutter.querySelectorAll(".cm-gutterElement"))
+      .filter((el) => getComputedStyle(el).visibility !== "hidden" && /^\\d+$/.test(el.textContent?.trim() ?? ""))
+      .map((el) => ({ n: Number(el.textContent.trim()), top: el.getBoundingClientRect().top }));
+    const lines = Array.from(content.querySelectorAll(".cm-line"))
+      .map((el) => ({ text: el.innerText.replace(/\\n$/, ""), top: el.getBoundingClientRect().top }));
+    const pairs = [];
+    for (const g of gutters) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const l of lines) {
+        const d = Math.abs(l.top - g.top);
+        if (d < bestDist) { bestDist = d; best = l; }
+      }
+      if (best !== null && bestDist <= 3) pairs.push([g.n, best.text]);
+    }
+    return {
+      pairs,
+      scrollTop: scroller.scrollTop,
+      clientHeight: scroller.clientHeight,
+      scrollHeight: scroller.scrollHeight,
+    };
+  })()`;
+}
+
+/**
+ * The full rendered text of a CodeMirror pane (`paneSelector`, such as
+ * `#output-pane`), scrolling from top to bottom so virtualized lines render
+ * in the DOM and pairing each visible `.cm-line` with its gutter line number.
+ */
+export async function editorText(
+  page: Page,
+  paneSelector: string,
+): Promise<string> {
+  await page.locator(`${paneSelector} .cm-content`).waitFor({
+    state: "visible",
+  });
+  const byNumber = new Map<number, string>();
+  await page.evaluate(
+    `(() => { const s = document.querySelector(${
+      JSON.stringify(paneSelector)
+    } + " .cm-scroller"); if (s) s.scrollTop = 0; })()`,
+  );
+  for (let step = 0; step < 64; step++) {
+    await page.evaluate(
+      "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))",
+    );
+    const snap = await page.evaluate(collectVisibleLines(paneSelector)) as
+      | null
+      | {
+        readonly pairs: readonly (readonly [number, string])[];
+        readonly scrollTop: number;
+        readonly clientHeight: number;
+        readonly scrollHeight: number;
+      };
+    if (snap === null) {
+      throw new Error(`${paneSelector} has no mounted CodeMirror editor`);
+    }
+    for (const [n, text] of snap.pairs) {
+      byNumber.set(n, text);
+    }
+    if (snap.scrollTop + snap.clientHeight >= snap.scrollHeight - 1) break;
+    const nextTop = snap.scrollTop +
+      Math.max(100, Math.floor(snap.clientHeight * 0.7));
+    await page.evaluate(
+      `(() => { const s = document.querySelector(${
+        JSON.stringify(paneSelector)
+      } + " .cm-scroller"); if (s) s.scrollTop = ${nextTop}; })()`,
+    );
+  }
+  await page.evaluate(
+    `(() => { const s = document.querySelector(${
+      JSON.stringify(paneSelector)
+    } + " .cm-scroller"); if (s) s.scrollTop = 0; })()`,
+  );
+  const maxLine = Math.max(0, ...byNumber.keys());
+  const out: string[] = [];
+  for (let n = 1; n <= maxLine; n++) {
+    const line = byNumber.get(n);
+    if (line === undefined) {
+      throw new Error(`${paneSelector} missed line ${n} while scrolling`);
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 /**
  * Replaces the whole text of the source editor, as a user does with select all
  * and paste. The compile runs on the edit, so the page then shows its result.

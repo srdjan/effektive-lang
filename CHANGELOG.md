@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-11
+
 - Confined `null` to Schema wire codecs and bumped the IR wire version to 14: source `null` in expressions, types, and patterns now reports `syntax/020`, nullable binding arms are retired (only `None` is a valid bare-name pattern), and IR `{ kind: "null" }` and `{ kind: "bind" }` nodes are removed. Domain absence standardizes on `Option<T>`, while the new `schemaNullable(Schema<D, E, RD, RE>) : Schema<Option<D>, unknown, RD, RE>` builtin emits Effect 4's `Schema.OptionFromNullOr(...)` and `schemaNullToMissingKey` / `schemaDefaultKey(..., { on: "null" })` produce wire `unknown` encoded types.
 
 - Enabled sound structural `===` and `!==` on compatible `dataOnly` composite values (records, tagged records, `Option`, tuples, arrays, and user errors), emitting Effect 4's `Equal.equals` / `!Equal.equals` while keeping compile-time rejection (`type-mismatch/007`) of functions, effects, `unknown`, `void`, closed-unit mixing, distinct nominal identities, and tagged/plain record mixing, with full independent IR validator parity.

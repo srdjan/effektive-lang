@@ -6,6 +6,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
 import {
+  editorText,
   hoverText,
   replaceSource,
   visibleText,
@@ -58,10 +59,7 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
         project.record({
           kind: "browser",
           action: "read the output pane after the bad edit",
-          text: `${stale}\n${await visibleText(
-            page,
-            "#output-pane .cm-content",
-          )}`,
+          text: `${stale}\n${await editorText(page, "#output-pane")}`,
         });
 
         await replaceSource(page, LEGACY_REQUIREMENT_SOURCE);
@@ -82,7 +80,7 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
         await replaceSource(page, FIXED_SOURCE);
         await page.locator("#problems-region").waitFor({ state: "hidden" });
         await page.locator("#stale-banner").waitFor({ state: "hidden" });
-        const recovered = await visibleText(page, "#output-pane .cm-content");
+        const recovered = await editorText(page, "#output-pane");
         project.record({
           kind: "browser",
           action: "fix the source and read the output pane",
@@ -185,7 +183,7 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
           "type Int = int\nexport const selected = (): Int[] => map([1], (n) => n)\n",
         );
         await page.locator("#problems-region").waitFor({ state: "hidden" });
-        const direct = await visibleText(page, "#output-pane .cm-content");
+        const direct = await editorText(page, "#output-pane");
         assert(direct.includes("[1].map("), direct);
         project.record({
           kind: "browser",
