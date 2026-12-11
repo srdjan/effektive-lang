@@ -397,8 +397,8 @@ Deno.test("a source race interrupts its losing fiber and waits for cleanup", asy
       dir,
       [
         "export service Source {",
-        "  slow(): Int",
-        "  fast(): Int",
+        "  readonly slow(): Int",
+        "  readonly fast(): Int",
         "}",
         "export const main = (): Int with Source.slow | Source.fast ~>",
         "  race([Source.slow(), Source.fast()])",

@@ -1837,3 +1837,89 @@ Deno.test("cli preserves identity on string+, blocks identity-erased adoption, a
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli proves race/concurrency safety, relational len, non-negative retrySchedule, and ambient Clock/Random diffs", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "concurrency-and-refinement-proofs" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      const emitted = Deno.readTextFileSync(`${project.root}/app.ts`);
+      assert(emitted.includes("const $schedule ="), emitted);
+      assert(!emitted.includes("negative retry delay"), emitted);
+      const schedStart = emitted.indexOf("const $schedule =");
+      const schedEnd = emitted.indexOf(";\n\n", schedStart);
+      assert(
+        !emitted.slice(schedStart, schedEnd).includes("RangeError"),
+        emitted.slice(schedStart, schedEnd),
+      );
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        retried: 99,
+        reads: 2,
+        racedIsValid: true,
+        mappedInList: true,
+        prepended: [1, 2, 3],
+        filtered: [2, 5],
+        summed: 10,
+        combined: 30,
+      }]);
+
+      // Reject unsafe race, concurrent setRef, and negative retrySchedule delay
+      await project.edit(
+        "bad.eff",
+        'import { Int, Transient } from "./app.eff"\n' +
+          "service UnsafeWriter { write(): Int }\n" +
+          "export const badRaceSvc = (): Int with UnsafeWriter.write ~>\n" +
+          "  race([UnsafeWriter.write(), 2])\n" +
+          "export const badRaceRef = (r: Ref<Int>): Int ~>\n" +
+          "  race([{ setRef(r, 1); 1 }, 2])\n" +
+          "export const badAllRef = (r: Ref<Int>): [Int, Int] ~>\n" +
+          "  all([{ setRef(r, 1); 1 }, 2], { concurrency: 2 })\n" +
+          "export const badMapRef = (xs: Int[], r: Ref<Int>): Int[] ~>\n" +
+          '  map(xs, (x) ~> { setRef(r, x); x }, { concurrency: "unbounded" })\n' +
+          "export const badSched = (): RetrySchedule<Transient> =>\n" +
+          "  retrySchedule((e: Transient, attempt: Int) => Some(0ms - 1ms))\n",
+      );
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assert(
+        bad.stdout.includes("requirement-contract/003") &&
+          bad.stdout.includes("type-mismatch/013"),
+        bad.stdout,
+      );
+      await project.remove("bad.eff");
+
+      // Ambient Clock/Random additions classify as MAJOR in `effektive diff`
+      const snap = await project.cli(["interface", "."]);
+      assertEquals(snap.exit, 0, snap.stdout + snap.stderr);
+      await project.edit("baseline.json", snap.stdout);
+
+      const currentApp = Deno.readTextFileSync(`${project.root}/app.eff`);
+      await project.edit(
+        "app.eff",
+        currentApp.replace(
+          "export const allConcurrent = (): Int ~> {\n",
+          "export const allConcurrent = (): Int ~> {\n  const _t = now()\n  const _n = randomInt(0, 5)\n",
+        ),
+      );
+      const diff = await project.cli([
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(diff.exit, 1, diff.stdout + diff.stderr);
+      assert(
+        diff.stdout.includes("Contract diff: MAJOR") &&
+          diff.stdout.includes("added ambient Clock dependency") &&
+          diff.stdout.includes("added ambient Random dependency"),
+        diff.stdout,
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

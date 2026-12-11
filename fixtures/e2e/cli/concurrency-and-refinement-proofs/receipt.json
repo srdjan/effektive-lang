@@ -1,0 +1,91 @@
+{
+  "inputs": {
+    "app.eff": "sha256:49a2f9b27172987890531524703ac65091e7707cfd4b593ed45ce8c3dde1735f",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:3ffad2b229ccfee770134f49e2419e3ae55a8e631f310d19fe2a1496eacc5d3a"
+  },
+  "scenario": "cli/concurrency-and-refinement-proofs",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "app.ts": "sha256:ea5453ffdde1cfda72c1d37f5385ceae41fdc9bb7e6c9855e89b0391c7b1f18a",
+        "app.ts.map": "sha256:769615c06990100642a57d25153635287196a11371001031096276cd4b06b198"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"retried\":99,\"reads\":2,\"racedIsValid\":true,\"mappedInList\":true,\"prepended\":[1,2,3],\"filtered\":[2,5],\"summed\":10,\"combined\":30}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "bad.eff",
+      "sha256": "sha256:32980645c49f3e421e8ebe940ca958b84554e32cd4f89ba792d406fe922bd2e4"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 5 diagnostics\n",
+      "stdout": "bad.eff:4:3: error requirement-contract/003: `race` cannot cancel UnsafeWriter.write, which is not declared `readonly` or `idempotent`\nbad.eff:4:9: note: requires `UnsafeWriter.write` here\nbad.eff:6:3: error requirement-contract/003: `race` cannot write an outer `Ref`; create the `Ref` inside the raced branch or move the write outside `race`\nbad.eff:6:11: note: writes an outer `Ref` here\nbad.eff:8:3: error requirement-contract/003: concurrent `all` cannot use `setRef` on an outer `Ref`; use atomic `updateRef` or create the `Ref` inside the branch\nbad.eff:8:10: note: uses `setRef` on an outer `Ref` here; use atomic `updateRef` instead\nbad.eff:10:3: error requirement-contract/003: concurrent `map` cannot use `setRef` on an outer `Ref`; use atomic `updateRef` or create the `Ref` inside the callback\nbad.eff:10:20: note: uses `setRef` on an outer `Ref` here; use atomic `updateRef` instead\nbad.eff:12:54: error type-mismatch/013: the retry delay does not satisfy the required refinement NonNegDuration\n"
+    },
+    {
+      "kind": "edit",
+      "path": "bad.eff",
+      "sha256": "deleted"
+    },
+    {
+      "argv": [
+        "interface",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"modules\": {\n    \"app\": {\n      \"hash\": \"010c5f27b069302b\",\n      \"payload\": {\n        \"errors\": [\n          {\n            \"fields\": [\n              {\n                \"name\": \"attempt\",\n                \"optional\": false,\n                \"type\": {\n                  \"id\": \"type:app#Int\",\n                  \"kind\": \"named\"\n                }\n              }\n            ],\n            \"id\": \"error:app#Transient\",\n            \"kind\": \"error\",\n            \"name\": \"Transient\"\n          }\n        ],\n        \"exports\": [\n          \"error:app#Transient\",\n          \"service:app#Cache\",\n          \"type:app#Delay\",\n          \"type:app#Int\",\n          \"type:app#Max5\",\n          \"type:app#NonEmpty\",\n          \"value:app#allConcurrent\",\n          \"value:app#backoffSchedule\",\n          \"value:app#filterMax5\",\n          \"value:app#fnSchedule\",\n          \"value:app#prependNonEmpty\",\n          \"value:app#raceMapped\",\n          \"value:app#raceSafe\",\n          \"value:app#retriedRead\",\n          \"value:app#sumConcurrent\"\n        ],\n        \"services\": [\n          {\n            \"id\": \"service:app#Cache\",\n            \"kind\": \"service\",\n            \"methods\": [\n              {\n                \"id\": \"cap:app#Cache.read\",\n                \"name\": \"read\",\n                \"replayability\": \"readonly\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [\n                      \"error:app#Transient\"\n                    ],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [],\n                  \"result\": {\n                    \"id\": \"type:app#Int\",\n                    \"kind\": \"named\"\n                  }\n                }\n              },\n              {\n                \"id\": \"cap:app#Cache.warm\",\n                \"name\": \"warm\",\n                \"replayability\": \"idempotent\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [\n                    {\n                      \"id\": \"type:app#Int\",\n                      \"kind\": \"named\"\n                    }\n                  ],\n                  \"result\": {\n                    \"id\": \"type:app#Int\",\n                    \"kind\": \"named\"\n                  }\n                }\n              }\n            ],\n            \"name\": \"Cache\"\n          }\n        ],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"id\": \"type:effect/Duration\",\n                \"kind\": \"named\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:app#Delay\",\n            \"kind\": \"type\",\n            \"name\": \"Delay\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"0\",\n              \"right\": {\n                \"kind\": \"input\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"int\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:app#Int\",\n            \"kind\": \"type\",\n            \"name\": \"Int\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"element\": {\n                  \"id\": \"type:app#Int\",\n                  \"kind\": \"named\"\n                },\n                \"kind\": \"array\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:app#Max5\",\n            \"kind\": \"type\",\n            \"name\": \"Max5\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"length\",\n                \"path\": [],\n                \"unit\": \"utf16\"\n              },\n              \"maximum\": \"5\",\n              \"right\": {\n                \"kind\": \"zero\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"element\": {\n                  \"id\": \"type:app#Int\",\n                  \"kind\": \"named\"\n                },\n                \"kind\": \"array\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:app#NonEmpty\",\n            \"kind\": \"type\",\n            \"name\": \"NonEmpty\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"-1\",\n              \"right\": {\n                \"kind\": \"length\",\n                \"path\": [],\n                \"unit\": \"utf16\"\n              }\n            }\n          }\n        ],\n        \"values\": [\n          {\n            \"id\": \"value:app#allConcurrent\",\n            \"name\": \"allConcurrent\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [],\n              \"result\": {\n                \"id\": \"type:app#Int\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#backoffSchedule\",\n            \"name\": \"backoffSchedule\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [],\n              \"result\": {\n                \"error\": {\n                  \"id\": \"error:app#Transient\",\n                  \"kind\": \"named\"\n                },\n                \"kind\": \"retry-schedule\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#filterMax5\",\n            \"name\": \"filterMax5\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:app#Max5\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:app#Max5\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#fnSchedule\",\n            \"name\": \"fnSchedule\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [],\n              \"result\": {\n                \"error\": {\n                  \"id\": \"error:app#Transient\",\n                  \"kind\": \"named\"\n                },\n                \"kind\": \"retry-schedule\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#prependNonEmpty\",\n            \"name\": \"prependNonEmpty\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"element\": {\n                    \"id\": \"type:app#Int\",\n                    \"kind\": \"named\"\n                  },\n                  \"kind\": \"array\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:app#NonEmpty\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#raceMapped\",\n            \"name\": \"raceMapped\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:app#NonEmpty\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:app#Int\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#raceSafe\",\n            \"name\": \"raceSafe\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [\n                  \"error:app#Transient\"\n                ],\n                \"requirements\": [\n                  \"cap:app#Cache.read\",\n                  \"cap:app#Cache.warm\"\n                ]\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [],\n              \"result\": {\n                \"id\": \"type:app#Int\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"ambient\": {\n              \"clock\": true\n            },\n            \"id\": \"value:app#retriedRead\",\n            \"name\": \"retriedRead\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [\n                  \"error:app#Transient\"\n                ],\n                \"requirements\": [\n                  \"cap:app#Cache.read\"\n                ]\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [],\n              \"result\": {\n                \"id\": \"type:app#Int\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#sumConcurrent\",\n            \"name\": \"sumConcurrent\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"element\": {\n                    \"id\": \"type:app#Int\",\n                    \"kind\": \"named\"\n                  },\n                  \"kind\": \"array\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:app#Int\",\n                \"kind\": \"named\"\n              }\n            }\n          }\n        ]\n      }\n    }\n  },\n  \"version\": 1\n}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "baseline.json",
+      "sha256": "sha256:0877e26b85b336f12fb2647c05102d0ffc0a29e4cc018346e3a9cb8d4e13f141"
+    },
+    {
+      "kind": "edit",
+      "path": "app.eff",
+      "sha256": "sha256:6ed7f72a943972b5109d4c38b052eaedf2767204ef2abf5e84957ef162a17e4f"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (2 breaking, 0 compatible)\n\nmodule app:\n  MAJOR  value allConcurrent: added ambient Clock dependency\n  MAJOR  value allConcurrent: added ambient Random dependency\n"
+    }
+  ],
+  "twins": {}
+}

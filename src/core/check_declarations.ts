@@ -8,20 +8,21 @@ import { emptyMap, emptySet, setFrom } from "./runtime.ts";
 import type { ModuleResolution } from "./resolve.ts";
 import { type Diagnostic, normalizeDiagnostics } from "./diagnostics.ts";
 import type { DeclEntry } from "./declaration_index.ts";
-import type {
-  CapabilityId,
-  DeclarationId,
-  ErrorDecl,
-  ErrorId,
-  FunctionType,
-  MethodDecl,
-  ServiceDecl,
-  ServiceId,
-  Type,
-  TypeDecl,
-  TypeId,
-  ValueId,
-  WrittenParts,
+import {
+  type CapabilityId,
+  type DeclarationId,
+  type ErrorDecl,
+  type ErrorId,
+  type FunctionType,
+  isClosedUnitId,
+  type MethodDecl,
+  type ServiceDecl,
+  type ServiceId,
+  type Type,
+  type TypeDecl,
+  type TypeId,
+  type ValueId,
+  type WrittenParts,
 } from "./ir.ts";
 import { isCycle, stronglyConnectedComponents } from "./graph.ts";
 import { flattenIdentityMembers } from "./patterns.ts";
@@ -273,7 +274,9 @@ function createModuleChecker(
     } else {
       lowered = lowerer.lower(body);
     }
-    if (body !== undefined && hasIdentity(lowered.ref)) {
+    const refinedClosedUnit = refinement !== undefined &&
+      isClosedUnitBody(lowered.ref);
+    if (body !== undefined && (hasIdentity(lowered.ref) || refinedClosedUnit)) {
       if (refinement !== undefined) {
         const compiled = predicateFromSource(
           tree,
@@ -389,6 +392,12 @@ function createModuleChecker(
       return node.members.every((m) => table.node(m).kind === "literal");
     }
     return true;
+  }
+
+  /** Returns true when the type body is a bare closed unit (`Duration` or `Instant`). */
+  function isClosedUnitBody(body: TypeRef): boolean {
+    const node = table.node(body);
+    return node.kind === "named" && isClosedUnitId(node.id);
   }
 
   /** Report unmarked records where the old union rule would have given them tags. */

@@ -113,6 +113,7 @@ export type RefinementValidator = {
   ) => RefinementValidator;
   readonly clearDerivedFacts: () => RefinementValidator;
   readonly condition: (expression: Expr) => Predicate | undefined;
+  readonly thenCondition: (expression: Expr) => Predicate | undefined;
   readonly literalMatch: (
     subject: Expr,
     value: string | number | boolean,
@@ -140,6 +141,11 @@ export type RefinementValidator = {
     operator: "<" | "<=" | "===" | "!==" | ">=" | ">",
     right: Expr,
     target: TypeId,
+    path: string,
+  ) => RefinementValidator;
+  readonly retryScheduleDelay: (
+    step: Expr,
+    fnResult: Type,
     path: string,
   ) => RefinementValidator;
   readonly audit: (
@@ -259,6 +265,28 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       : compare(left, expression.operator, right);
   }
 
+  function thenCondition(expression: Expr): Predicate | undefined {
+    if (expression.kind === "binary") {
+      if (expression.operator === "&&") {
+        const left = thenCondition(expression.left);
+        const right = thenCondition(expression.right);
+        if (left !== undefined && right !== undefined) {
+          return canonicalAnd([left, right]);
+        }
+        return left ?? right;
+      }
+      if (expression.operator === "||") {
+        const left = thenCondition(expression.left);
+        const right = thenCondition(expression.right);
+        if (left !== undefined && right !== undefined) {
+          return canonicalPredicate({ kind: "or", operands: [left, right] });
+        }
+        return undefined;
+      }
+    }
+    return condition(expression);
+  }
+
   function literalMatch(
     subject: Expr,
     value: string | number | boolean,
@@ -284,9 +312,13 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     const refined = refinedTarget(target);
     if (refined === undefined) return "not-required";
     const found = unfoldTransparent(ctx.world.env, source);
-    if (found.kind === "named") return "not-required";
     const base = identityBody(ctx.world.env, refined.id);
-    if (base === undefined || !fits(ctx.world.env, found, base)) {
+    if (base === undefined) return "not-required";
+    const baseUnfolded = unfoldTransparent(ctx.world.env, base);
+    const adoptsBase = found.kind !== "named" ||
+      (isClosedUnitId(found.id) &&
+        baseUnfolded.kind === "named" && baseUnfolded.id === found.id);
+    if (!adoptsBase || !fits(ctx.world.env, found, base)) {
       return "not-required";
     }
     ctx = checkProof(expression, refined.id, refined.predicate, path);
@@ -321,12 +353,155 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       ctx = verifyGoalProof(expression, target, directGoal, [], path);
       return validator;
     }
-    const inputFacts = inputTypeAssumptions(ctx, expression.type);
+    if (target === NON_NEG_DURATION_ID) {
+      const reduced = nonNegReduction(expression);
+      if (reduced !== undefined) {
+        ctx = verifyGoalProof(expression, target, reduced, [], path);
+        return validator;
+      }
+    }
+    const inputFacts = [
+      ...inputTypeAssumptions(ctx, expression.type),
+      ...exprInputFacts(expression),
+    ];
     if (inputFacts.length === 0) {
       ctx = verifyGoalProof(expression, target, undefined, [], path);
       return validator;
     }
     ctx = verifyGoalProof(expression, target, predicate, inputFacts, path);
+    return validator;
+  }
+
+  function builtinTypePredicate(
+    expression: Expr,
+    elementType: Type,
+    target: TypeId,
+    predicate: Predicate,
+    path: string,
+  ): Ctx {
+    const inputFacts = inputTypeAssumptions(ctx, elementType);
+    if (inputFacts.length === 0) {
+      return verifyGoalProof(expression, target, undefined, [], path);
+    }
+    return verifyGoalProof(expression, target, predicate, inputFacts, path);
+  }
+
+  function verifyOptionDelayReturn(expression: Expr, path: string): Ctx {
+    if (expression.kind === "none") return ctx;
+    if (expression.kind === "some") {
+      validator = builtinPredicate(
+        expression.value,
+        NON_NEG_DURATION_ID,
+        NON_NEG_DURATION_PREDICATE,
+        `${path}.value`,
+      );
+      return ctx;
+    }
+    if (expression.kind === "if") {
+      const thenFact = thenCondition(expression.condition);
+      const condFact = condition(expression.condition);
+      const thenSnap = snapshot();
+      validator = addBranch(thenFact);
+      ctx = verifyOptionDelayReturn(expression.then, `${path}.then`);
+      validator = restore(thenSnap);
+      const elseSnap = snapshot();
+      validator = addBranch(
+        condFact === undefined
+          ? undefined
+          : canonicalPredicate({ kind: "not", operand: condFact }),
+      );
+      ctx = verifyOptionDelayReturn(expression.else, `${path}.else`);
+      validator = restore(elseSnap);
+      return ctx;
+    }
+    if (expression.kind === "block") {
+      const snap = snapshot();
+      for (const step of expression.steps) {
+        if (step.kind === "bind") {
+          validator = addLocal(step.binding, step.value);
+        }
+      }
+      ctx = verifyOptionDelayReturn(expression.result, `${path}.result`);
+      validator = restore(snap);
+      return ctx;
+    }
+    if (expression.kind === "match") {
+      const excluded: Predicate[] = [];
+      for (const entry of expression.arms.entries()) {
+        const index = entry[0];
+        const arm = entry[1];
+        const snap = snapshot();
+        for (const prev of excluded) validator = addBranch(prev);
+        const pat = arm.pattern;
+        if (pat.kind === "literal" || pat.kind === "duration") {
+          const matched = literalMatch(
+            expression.subject,
+            pat.kind === "literal" ? pat.value : pat.millis,
+          );
+          validator = addBranch(matched);
+          if (matched !== undefined) {
+            excluded[excluded.length] = canonicalPredicate({
+              kind: "not",
+              operand: matched,
+            });
+          }
+        } else if (
+          pat.kind === "some" || pat.kind === "error" || pat.kind === "nominal"
+        ) {
+          validator = addLocal(pat.binding, undefined);
+        } else if (pat.kind === "tag" && pat.binding !== null) {
+          validator = addLocal(pat.binding, undefined);
+        }
+        ctx = verifyOptionDelayReturn(arm.body, `${path}.arms[${index}].body`);
+        validator = restore(snap);
+      }
+      return ctx;
+    }
+    const option = unfold(ctx.world.env, expression.type);
+    if (option.kind !== "option") return ctx;
+    const el = unfold(ctx.world.env, option.element);
+    if (el.kind === "primitive" && el.name === "never") return ctx;
+    return builtinTypePredicate(
+      expression,
+      option.element,
+      NON_NEG_DURATION_ID,
+      NON_NEG_DURATION_PREDICATE,
+      path,
+    );
+  }
+
+  function retryScheduleDelay(
+    step: Expr,
+    fnResult: Type,
+    path: string,
+  ): RefinementValidator {
+    if (step.kind === "closure" && step.parameters.length === 2) {
+      const snap = snapshot();
+      validator = addLocal(step.parameters[0], undefined);
+      validator = addLocal(step.parameters[1], undefined);
+      const attemptBound = compare(
+        constantLinear(1n),
+        "<=",
+        linearForPath([step.parameters[1].id], false),
+      );
+      validator = addBranch(attemptBound);
+      ctx = verifyOptionDelayReturn(step.body, `${path}.body`);
+      validator = restore(snap);
+      return validator;
+    }
+    const option = unfold(ctx.world.env, fnResult);
+    if (option.kind !== "option") return validator;
+    const el = unfold(ctx.world.env, option.element);
+    if (el.kind === "primitive" && el.name === "never") {
+      return validator;
+    }
+    ctx = builtinTypePredicate(
+      step,
+      option.element,
+      NON_NEG_DURATION_ID,
+      NON_NEG_DURATION_PREDICATE,
+      path,
+    );
     return validator;
   }
 
@@ -421,7 +596,14 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       predicate,
       (term) => linearAt(expression, termPath(term), term.kind === "length"),
     );
-    return verifyOneProof(expression, proofs[0], goal, [], path);
+    if (goal !== undefined) {
+      return verifyOneProof(expression, proofs[0], goal, [], path);
+    }
+    const inputFacts = exprInputFacts(expression);
+    if (inputFacts.length === 0) {
+      return verifyOneProof(expression, proofs[0], undefined, [], path);
+    }
+    return verifyOneProof(expression, proofs[0], predicate, inputFacts, path);
   }
 
   function markConsumed(
@@ -532,12 +714,179 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     const result: Predicate[] = [];
     for (const path of proofPaths(ctx, type)) {
       const right = linearAt(init, path.path, path.length);
-      if (right === undefined) continue;
+      if (right === undefined) {
+        if (path.path.length === 0) {
+          const left = linearForPath([id], path.length);
+          for (const bound of exprBounds(init, left, path.length)) {
+            result[result.length] = bound;
+          }
+        }
+        continue;
+      }
       const left = linearForPath([id, ...path.path], path.length);
       const equal = compare(left, "===", right);
       if (equal !== undefined) result[result.length] = equal;
     }
     return result;
+  }
+
+  function builtinCallOf(
+    expression: Expr,
+  ): { readonly call: string; readonly args: readonly Expr[] } | undefined {
+    if (expression.kind !== "call" || expression.callee.kind !== "reference") {
+      return undefined;
+    }
+    const call = ctx.world.builtinInfo.get(expression.callee.target)?.call;
+    return call === undefined
+      ? undefined
+      : { call: call, args: expression.arguments };
+  }
+
+  function exprBounds(
+    expression: Expr,
+    target: Linear,
+    length: boolean,
+  ): Predicate[] {
+    if (
+      expression.kind === "nominal" && !isClosedUnitId(expression.nominal)
+    ) {
+      return exprBounds(expression.value, target, length);
+    }
+    const call = builtinCallOf(expression);
+    const zero = zeroLinear();
+    if (!length) {
+      if (call?.call === "len" && call.args.length === 1) {
+        const innerBounds = exprBounds(call.args[0], target, true);
+        if (innerBounds.length > 0) return innerBounds;
+        const lower = compare(zero, "<=", target);
+        return lower === undefined ? [] : [lower];
+      }
+      if (expression.kind === "binary" && expression.operator === "*") {
+        const leftLin = linear(expression.left);
+        const rightLin = linear(expression.right);
+        let factor: bigint | undefined;
+        let other: Linear | undefined;
+        if (leftLin !== undefined && leftLin.terms.size === 0) {
+          factor = leftLin.offset;
+          other = rightLin;
+        } else if (rightLin !== undefined && rightLin.terms.size === 0) {
+          factor = rightLin.offset;
+          other = leftLin;
+        }
+        if (factor === 0n) {
+          const eq = compare(target, "===", zero);
+          return eq === undefined ? [] : [eq];
+        }
+        if (factor !== undefined && factor > 0n && other !== undefined) {
+          const geTarget = compare(zero, "<=", target);
+          const ltOther = compare(other, "<", zero);
+          const ltTarget = compare(target, "<", zero);
+          const geOther = compare(zero, "<=", other);
+          const out: Predicate[] = [];
+          if (ltOther !== undefined && geTarget !== undefined) {
+            out[out.length] = canonicalPredicate({
+              kind: "or",
+              operands: [ltOther, geTarget],
+            });
+          }
+          if (geOther !== undefined && ltTarget !== undefined) {
+            out[out.length] = canonicalPredicate({
+              kind: "or",
+              operands: [geOther, ltTarget],
+            });
+          }
+          return out;
+        }
+      }
+      return [];
+    }
+    if (
+      (call?.call === "map" || call?.call === "traverse" ||
+        call?.call === "sort") &&
+      call.args.length >= 1
+    ) {
+      return exprBounds(call.args[0], target, true);
+    }
+    if (call?.call === "filter" && call.args.length >= 1) {
+      const out: Predicate[] = [];
+      const lower = compare(zero, "<=", target);
+      if (lower !== undefined) out[out.length] = lower;
+      const xsLen = linearAt(call.args[0], [], true);
+      if (xsLen !== undefined) {
+        const upper = compare(target, "<=", xsLen);
+        if (upper !== undefined) out[out.length] = upper;
+      }
+      return out;
+    }
+    if (call?.call === "concat") {
+      let constLen = 0;
+      for (const arg of call.args) {
+        if (arg.kind === "array") constLen = constLen + arg.elements.length;
+      }
+      if (constLen > 0) {
+        const lower = compare(
+          constantLinear(bigInteger(constLen.toString())),
+          "<=",
+          target,
+        );
+        return lower === undefined ? [] : [lower];
+      }
+    }
+    return [];
+  }
+
+  function exprInputFacts(expression: Expr): Predicate[] {
+    return [
+      ...exprBounds(expression, linearForInput(false), false),
+      ...exprBounds(expression, linearForInput(true), true),
+    ];
+  }
+
+  function nonNegReduction(expression: Expr): Predicate | undefined {
+    if (
+      expression.kind === "nominal" &&
+      (expression.nominal === DURATION_ID ||
+        !isClosedUnitId(expression.nominal)) &&
+      integerType(ctx, expression.type)
+    ) {
+      return nonNegReduction(expression.value);
+    }
+    const lin = linear(expression);
+    if (lin !== undefined) return compare(zeroLinear(), "<=", lin);
+    if (expression.kind !== "binary") return undefined;
+    if (expression.operator === "*") {
+      const leftLin = linear(expression.left);
+      const rightLin = linear(expression.right);
+      if (
+        leftLin !== undefined && leftLin.terms.size === 0 &&
+        leftLin.offset >= 0n
+      ) {
+        return leftLin.offset === 0n
+          ? { kind: "constant", value: true }
+          : nonNegReduction(expression.right);
+      }
+      if (
+        rightLin !== undefined && rightLin.terms.size === 0 &&
+        rightLin.offset >= 0n
+      ) {
+        return rightLin.offset === 0n
+          ? { kind: "constant", value: true }
+          : nonNegReduction(expression.left);
+      }
+      const l = nonNegReduction(expression.left);
+      const r = nonNegReduction(expression.right);
+      return l !== undefined && r !== undefined
+        ? canonicalAnd([l, r])
+        : undefined;
+    }
+    if (expression.operator === "+") {
+      const l = nonNegReduction(expression.left);
+      const r = nonNegReduction(expression.right);
+      return l !== undefined && r !== undefined
+        ? canonicalAnd([l, r])
+        : undefined;
+    }
+    return undefined;
   }
 
   function linearAt(
@@ -580,6 +929,42 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
         return constantLinear(
           bigInteger(expression.elements.length.toString()),
         );
+      }
+      const call = builtinCallOf(expression);
+      if (call?.call === "concat") {
+        let constLen = 0;
+        let dynArg: Expr | undefined;
+        let multiple = false;
+        for (const arg of call.args) {
+          if (arg.kind === "array") {
+            constLen = constLen + arg.elements.length;
+          } else if (dynArg === undefined) {
+            dynArg = arg;
+          } else {
+            multiple = true;
+          }
+        }
+        if (!multiple) {
+          if (dynArg === undefined) {
+            return constantLinear(bigInteger(constLen.toString()));
+          }
+          const dynLen = linearAt(dynArg, [], true);
+          if (dynLen !== undefined) {
+            return addLinear(
+              dynLen,
+              constantLinear(bigInteger(constLen.toString())),
+              1n,
+            );
+          }
+        }
+        return undefined;
+      }
+      if (
+        (call?.call === "map" || call?.call === "traverse" ||
+          call?.call === "sort") &&
+        call.args.length >= 1
+      ) {
+        return linearAt(call.args[0], [], true);
       }
       const base = pathOf(expression);
       return base === undefined ? undefined : linearForPath(base, true);
@@ -688,11 +1073,13 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     addBranch: addBranch,
     clearDerivedFacts: clearDerivedFacts,
     condition: condition,
+    thenCondition: thenCondition,
     literalMatch: literalMatch,
     adoption: adoption,
     retain: retain,
     builtinPredicate: builtinPredicate,
     builtinComparison: builtinComparison,
+    retryScheduleDelay: retryScheduleDelay,
     audit: audit,
   };
   return validator;
@@ -964,6 +1351,16 @@ function proofPathsAt(
 
 function termPath(term: Term): readonly string[] {
   return term.kind === "field" || term.kind === "length" ? term.path : [];
+}
+
+function linearForInput(length: boolean): Linear {
+  const term: Term = length
+    ? { kind: "length", path: [], unit: "utf16" }
+    : { kind: "input" };
+  return {
+    terms: mapFrom([[JSON.stringify(term), { term: term, coefficient: 1n }]]),
+    offset: 0n,
+  };
 }
 
 function linearForPath(path: readonly string[], length: boolean): Linear {

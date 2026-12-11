@@ -1530,27 +1530,48 @@ export function isBooleanLike(env: TypeEnv, type: Type): ValidationFlag {
   return fits(env, type, BOOLEAN) && !isNever(type);
 }
 
-/** True when the type, after transparent aliases, is `Duration`. */
+/** True when the type, after transparent aliases, is `Duration` or a refined `Duration`. */
 export function isDurationType(env: TypeEnv, type: Type): ValidationFlag {
   const unfolded = unfoldTransparent(env, type);
-  return unfolded.kind === "named" && unfolded.id === DURATION_ID;
+  if (unfolded.kind !== "named") return false;
+  if (unfolded.id === DURATION_ID) return true;
+  const base = identityBody(env, unfolded.id);
+  if (base === undefined) return false;
+  const baseUnfolded = unfoldTransparent(env, base);
+  return baseUnfolded.kind === "named" && baseUnfolded.id === DURATION_ID;
+}
+
+/** The closed unit class in `cls` or its nominal base chain, if any. */
+function closedUnitOfClass(
+  env: TypeEnv,
+  cls: string | undefined,
+): string | undefined {
+  if (cls === undefined) return undefined;
+  return classChain(env, cls).find((entry) =>
+    entry.startsWith(IDENTITY_CLASS) &&
+    isClosedUnitId(entry.slice(IDENTITY_CLASS.length))
+  );
 }
 
 /** A closed unit type compares only with a value of the same closed unit type. */
 export function closedUnitsDiffer(
+  env: TypeEnv,
   l: ValidationText | undefined,
   r: ValidationText | undefined,
 ): ValidationFlag {
-  function closed(cls: string | undefined): boolean {
-    return cls !== undefined && cls.startsWith(IDENTITY_CLASS) &&
-      isClosedUnitId(cls.slice(IDENTITY_CLASS.length));
-  }
-  return (closed(l) || closed(r)) && l !== r;
+  const lu = closedUnitOfClass(env, l);
+  const ru = closedUnitOfClass(env, r);
+  return (lu !== undefined || ru !== undefined) && lu !== ru;
 }
 
 export function isInstantType(env: TypeEnv, type: Type): ValidationFlag {
   const unfolded = unfoldTransparent(env, type);
-  return unfolded.kind === "named" && unfolded.id === INSTANT_ID;
+  if (unfolded.kind !== "named") return false;
+  if (unfolded.id === INSTANT_ID) return true;
+  const base = identityBody(env, unfolded.id);
+  if (base === undefined) return false;
+  const baseUnfolded = unfoldTransparent(env, base);
+  return baseUnfolded.kind === "named" && baseUnfolded.id === INSTANT_ID;
 }
 
 /**

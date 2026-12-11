@@ -89,26 +89,33 @@ Deno.test("a spread in the list of schemaUnion is type-mismatch/003", () => {
   );
 });
 
-Deno.test("a literal with a spread has no proven length", () => {
+Deno.test("a spread with fixed elements proves NonEmpty while a bare spread does not", () => {
   assertEquals(
     diagnosticsOf(
       `${TYPES}export const f = (ys: Ints): NonEmpty => [1, ...ys]\nconst v: NonEmpty = [1, ...[2]]\n`,
     ),
+    [],
+  );
+  assertEquals(
+    diagnosticsOf(
+      `${TYPES}export const g = (ys: Ints): NonEmpty => [...ys]\n`,
+    ),
     [
       "type-mismatch/013 the function body does not prove the required refinement NonEmpty",
-      "type-mismatch/013 the constant does not prove the required refinement NonEmpty",
     ],
   );
   assertEquals(body("", "[1, 2]", "NonEmpty"), []);
 });
 
-Deno.test("a literal with a spread does not prove a refined argument or field", () => {
+Deno.test("a spread with fixed elements proves a refined argument and field while bare spread rejects", () => {
   assertEquals(
     diagnosticsOf(
       `${TYPES}type Box = { items: NonEmpty }
 const take = (xs: NonEmpty): Int => 1
 export const viaArg = (ys: Ints): Int => take([1, ...ys])
 export const viaField = (ys: Ints): Box => ({ items: [1, ...ys] })
+export const badArg = (ys: Ints): Int => take([...ys])
+export const badField = (ys: Ints): Box => ({ items: [...ys] })
 `,
     ),
     [

@@ -378,8 +378,8 @@ const BINDING_ROWS: readonly Row[] = [
   },
   {
     label: "B17 refined list rejected",
-    form: "(xs): NonEmpty => [...xs, 1]",
-    plain: "(xs: Ints): NonEmpty => [...xs, 1]",
+    form: "(xs): NonEmpty => [...xs]",
+    plain: "(xs: Ints): NonEmpty => [...xs]",
     params: "Int[]",
     plainParams: "Ints",
     formDiagnostics: [

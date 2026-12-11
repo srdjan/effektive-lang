@@ -29,11 +29,12 @@ Deno.test("a retry job suspends directly while an effectful while option binds f
   );
 });
 
-const SCHEDULE = `error E = { code: Int }
-const stepNone = (error: E, attempt: Int): Option<Duration> => None
-const makeStep = (n: Int): (error: E, attempt: Int) => Option<Duration> =>
+const SCHEDULE = `type Delay = Duration where (d) => d >= 0ms
+error E = { code: Int }
+const stepNone = (error: E, attempt: Int): Option<Delay> => None
+const makeStep = (n: Int): (error: E, attempt: Int) => Option<Delay> =>
   (error: E, attempt: Int) => None
-const makeStepE = (): (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
+const makeStepE = (): (error: E, attempt: Int) => Option<Delay> ~> { sleep(1ms)
   (error: E, attempt: Int) => None }
 `;
 
@@ -84,7 +85,7 @@ Deno.test("a computed pure retrySchedule step runs once, as the argument of the 
   );
 });
 
-Deno.test("the schedule helper applies the step on each attempt and checks the delay", () => {
+Deno.test("the schedule helper applies the step on each attempt without a runtime delay guard", () => {
   const output = emit(
     HEAD + SCHEDULE +
       `export const main = (): RetrySchedule<E> => retrySchedule(stepNone)\n`,
@@ -98,7 +99,6 @@ Deno.test("the schedule helper applies the step on each attempt and checks the d
       "    Effect.succeed((meta: Schedule.InputMetadata<E>) => {\n" +
       "      const delay = step(meta.input, meta.attempt);\n" +
       "      if (Option.isNone(delay)) return Cause.done(meta.attempt);\n" +
-      '      if (delay.value < 0) throw new RangeError("negative retry delay");\n' +
       "      return Effect.succeed([meta.attempt, Duration.millis(delay.value)]);\n" +
       "    }),\n" +
       "  );\n",
@@ -112,8 +112,9 @@ Deno.test("the schedule helper applies the step on each attempt and checks the d
 Deno.test("a retry schedule type that does not fit breaks its type arguments", () => {
   const output = emit(
     `type Int = int
+type Delay = Duration where (d) => d >= 0ms
 error RetryableUpstreamGatewayTimeoutFailure = { code: Int }
-const stepNone = (error: RetryableUpstreamGatewayTimeoutFailure, attempt: Int): Option<Duration> => None
+const stepNone = (error: RetryableUpstreamGatewayTimeoutFailure, attempt: Int): Option<Delay> => None
 export const run = (attempt: Int): Int => {
   if (attempt > 0) {
     const policy = retrySchedule(stepNone)

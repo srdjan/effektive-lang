@@ -1,0 +1,51 @@
+export type Int = int
+export type NonEmpty = Int[] where (xs) => len(xs) >= 1
+export type Max5 = Int[] where (xs) => len(xs) <= 5
+export type Delay = Duration where (d) => d >= 0ms
+
+export error Transient = { attempt: Int }
+
+export service Cache {
+  readonly read(): Int fails Transient
+  idempotent warm(n: Int): Int
+}
+
+const stepFn = (e: Transient, attempt: Int): Option<Delay> =>
+  if (attempt <= 2) { Some(1ms) } else { None }
+
+export const backoffSchedule = (): RetrySchedule<Transient> =>
+  retrySchedule((e: Transient, attempt: Int) =>
+    if (attempt <= 2) { Some(attempt * 1ms) } else { None }
+  )
+
+export const fnSchedule = (): RetrySchedule<Transient> => retrySchedule(stepFn)
+
+export const retriedRead = (): Int fails Transient with Cache.read ~>
+  retry(Cache.read(), { schedule: backoffSchedule() })
+
+export const raceSafe = (): Int fails Transient with Cache.read | Cache.warm ~>
+  race([Cache.read(), Cache.warm(42)])
+
+export const raceMapped = (xs: NonEmpty): Int ~> race(map(xs, (x) => defer(x)))
+
+export const prependNonEmpty = (xs: Int[]): NonEmpty => [1, ...xs]
+
+export const filterMax5 = (xs: Max5): Max5 => filter(xs, (x) => x > 0)
+
+export const sumConcurrent = (xs: Int[]): Int ~> {
+  const total = makeRef(0)
+  map(xs, (x) ~> updateRef(total, (n) => n + x), { concurrency: 2 })
+  getRef(total)
+}
+
+export const allConcurrent = (): Int ~> {
+  const total = makeRef(0)
+  all(
+    [
+      updateRef(total, (n) => n + 10),
+      updateRef(total, (n) => n + 20),
+    ],
+    { concurrency: 2 },
+  )
+  getRef(total)
+}

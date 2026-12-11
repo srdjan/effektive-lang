@@ -36,6 +36,11 @@ export type ValidatorCore = {
     target: TypeId,
     path: string,
   ): Report;
+  proveRetryScheduleDelay(
+    step: Expr,
+    fnResult: Type,
+    path: string,
+  ): Report;
   check(e: Expr, path: string): Out;
   isolateRefinements<T>(run: () => T): T;
   poison(): Comp;

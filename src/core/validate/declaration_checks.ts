@@ -9,14 +9,15 @@ import {
 } from "./report.ts";
 import { isTrue } from "./guards.ts";
 import { emptySet, hasProperty, setFrom } from "../runtime.ts";
-import type {
-  ErrorDecl,
-  Field,
-  ModuleIR,
-  ServiceDecl,
-  Span,
-  Type,
-  TypeDecl,
+import {
+  type ErrorDecl,
+  type Field,
+  isClosedUnitId,
+  type ModuleIR,
+  type ServiceDecl,
+  type Span,
+  type Type,
+  type TypeDecl,
 } from "../ir.ts";
 import { checkRefinementDeclaration } from "./refinements.ts";
 import { type Ctx, flag } from "./world_table.ts";
@@ -155,7 +156,9 @@ export function checkTypeDecl(
   if (
     d.definition.kind === "nominal" &&
     (isTrue(sealed) || d.predicate !== undefined) &&
-    !hasIdentity(d.definition.base)
+    !hasIdentity(d.definition.base) &&
+    !(d.predicate !== undefined && d.definition.base.kind === "named" &&
+      isClosedUnitId(d.definition.base.id))
   ) {
     ctx = flag(
       ctx,

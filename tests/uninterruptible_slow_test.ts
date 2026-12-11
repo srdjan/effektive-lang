@@ -7,7 +7,7 @@ import { compileAndRun } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
 type Name = string
-export service Log { seen(name: Name): void }
+export service Log { idempotent seen(name: Name): void }
 export const guarded = (): Int fails TimeoutError with Log.seen ~>
   timeout(uninterruptible({ sleep(40ms)
  Log.seen("done")

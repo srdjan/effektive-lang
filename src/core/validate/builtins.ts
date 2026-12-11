@@ -171,3 +171,16 @@ export function isConcurrencyOption(options: Expr | undefined): ValidationFlag {
       (typeof value.value === "number" && Number.isSafeInteger(value.value) &&
         value.value > 0));
 }
+
+export function isParallelConcurrencyOption(
+  options: Expr | undefined,
+): ValidationFlag {
+  const field = options?.kind === "record" && options.fields.length === 1
+    ? options.fields[0]
+    : undefined;
+  const value = field?.value;
+  return field?.name === "concurrency" && value?.kind === "literal" &&
+    (value.value === "unbounded" ||
+      (typeof value.value === "number" && Number.isSafeInteger(value.value) &&
+        value.value > 1));
+}

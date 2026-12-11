@@ -7,7 +7,7 @@ import { diagnosticsOf, forgedModule } from "./helpers.ts";
 
 const HEAD = `type Int = int
 export error Stop = {}
-export service Jobs { next(): Int fails Stop }
+export service Jobs { readonly next(): Int fails Stop }
 `;
 
 Deno.test("race over an array has the success, failures and requirements of its jobs", () => {

@@ -3,10 +3,11 @@
 // replayability without I/O so both the CLI and library consumers can detect
 // contract drift and breaking changes.
 
+import type { AmbientUsage } from "./ambient_effects.ts";
 import type { CheckedProject } from "./check_project.ts";
 import { canonicalJson, canonicalJsonIndented } from "./content_id.ts";
 import { shortName } from "./ids.ts";
-import type { InterfacePayload } from "./interface.ts";
+import { fnv1a64, type InterfacePayload } from "./interface.ts";
 import type {
   CapabilityId,
   DeclarationId,
@@ -37,10 +38,15 @@ export type ContractMethodDecl = Omit<MethodDecl, "span">;
 export type ContractServiceDecl = Omit<ServiceDecl, "span" | "methods"> & {
   readonly methods: readonly ContractMethodDecl[];
 };
+export type ContractAmbient = {
+  readonly clock?: true;
+  readonly random?: true;
+};
 export type ContractValueDecl = {
   readonly id: ValueId;
   readonly name: string;
   readonly type: Type;
+  readonly ambient?: ContractAmbient;
 };
 export type ContractPayload = {
   readonly exports: readonly DeclarationId[];
@@ -111,10 +117,26 @@ function stripServiceDecl(d: ServiceDecl): ContractServiceDecl {
   };
 }
 
-function stripInterfacePayload(payload: InterfacePayload): ContractPayload {
+function ambientOf(
+  usage: AmbientUsage | undefined,
+): ContractAmbient | undefined {
+  const clock = usage !== undefined && usage.clock.length > 0;
+  const random = usage !== undefined && usage.random.length > 0;
+  if (!clock && !random) return undefined;
+  if (clock && random) return { clock: true, random: true };
+  return clock ? { clock: true } : { random: true };
+}
+
+function stripInterfacePayload(
+  payload: InterfacePayload,
+  ambient: ReadonlyMap<ValueId, AmbientUsage>,
+): ContractPayload {
   return {
     exports: payload.exports,
-    values: payload.values,
+    values: payload.values.map((v): ContractValueDecl => {
+      const flags = ambientOf(ambient.get(v.id));
+      return flags === undefined ? v : { ...v, ambient: flags };
+    }),
     types: payload.types.map(stripTypeDecl),
     errors: payload.errors.map(stripErrorDecl),
     services: payload.services.map(stripServiceDecl),
@@ -130,9 +152,16 @@ export function buildProjectInterface(
   for (const name of names) {
     const mod = checked.modules.get(name);
     if (mod === undefined || !mod.interface.ok) continue;
+    const payload = stripInterfacePayload(
+      mod.interface.value.payload,
+      mod.ambient,
+    );
+    const hasAmbient = payload.values.some((v) => v.ambient !== undefined);
     modules[name] = {
-      hash: mod.interface.value.hash,
-      payload: stripInterfacePayload(mod.interface.value.payload),
+      hash: hasAmbient
+        ? fnv1a64(canonicalJson(payload))
+        : mod.interface.value.hash,
+      payload: payload,
     };
   }
   return { version: INTERFACE_SNAPSHOT_VERSION, modules: modules };
@@ -148,12 +177,30 @@ function isStringArray(value: unknown): value is readonly string[] {
     value.every((item) => typeof item === "string");
 }
 
+function isContractAmbient(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isRecord(value)) return false;
+  for (const key of Object.keys(value)) {
+    const entry = value[key];
+    if (
+      (key !== "clock" && key !== "random") ||
+      typeof entry !== "boolean" || !entry
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function isContractModule(value: unknown): value is ModuleContract {
   if (!isRecord(value) || typeof value.hash !== "string") return false;
   const payload = value.payload;
   if (!isRecord(payload)) return false;
   return isStringArray(payload.exports) &&
     Array.isArray(payload.values) &&
+    payload.values.every((entry) =>
+      isRecord(entry) && isContractAmbient(entry.ambient)
+    ) &&
     Array.isArray(payload.types) &&
     Array.isArray(payload.errors) &&
     Array.isArray(payload.services);
@@ -758,6 +805,44 @@ function diffModule(
           summary: narrowed
             ? "narrowed constant type"
             : "changed type incompatibly",
+        };
+      }
+      const beforeClock = Boolean(bv.ambient?.clock);
+      const afterClock = Boolean(av.ambient?.clock);
+      if (!beforeClock && afterClock) {
+        changes[changes.length] = {
+          module: module,
+          level: "major",
+          kind: "value",
+          name: name,
+          summary: "added ambient Clock dependency",
+        };
+      } else if (beforeClock && !afterClock) {
+        changes[changes.length] = {
+          module: module,
+          level: "minor",
+          kind: "value",
+          name: name,
+          summary: "removed ambient Clock dependency",
+        };
+      }
+      const beforeRandom = Boolean(bv.ambient?.random);
+      const afterRandom = Boolean(av.ambient?.random);
+      if (!beforeRandom && afterRandom) {
+        changes[changes.length] = {
+          module: module,
+          level: "major",
+          kind: "value",
+          name: name,
+          summary: "added ambient Random dependency",
+        };
+      } else if (beforeRandom && !afterRandom) {
+        changes[changes.length] = {
+          module: module,
+          level: "minor",
+          kind: "value",
+          name: name,
+          summary: "removed ambient Random dependency",
         };
       }
     }

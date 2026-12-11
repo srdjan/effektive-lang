@@ -1118,6 +1118,7 @@ const HEAD3 = (d: Draws): string =>
 type PosInt = int where (n) => n > 0
 type Bool = boolean
 type Text = string
+type Delay = Duration where (d) => d >= 0ms
 error E = { code: Int }
 export service Clock { now(): Int }
 export service Other { val(): Int }
@@ -1146,7 +1147,7 @@ const mkStop = (): (n: Int) => Bool ~> { sleep(1ms)
   (n: Int) => true }
 const mkLayer = (): Layer<Clock> ~> { sleep(1ms)
   layer(Clock, { now: () => ${d.a} }) }
-const mkStep = (): (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
+const mkStep = (): (error: E, attempt: Int) => Option<Delay> ~> { sleep(1ms)
   (error: E, attempt: Int) => None }
 const mkEffect = (): Effect<Int> ~> { sleep(1ms)
   defer({ ${d.a} }) }

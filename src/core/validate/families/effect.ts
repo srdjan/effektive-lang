@@ -68,17 +68,18 @@ function builtinPrefixOf(expr: Expr): string | undefined {
   return slash < 0 ? undefined : rest.slice(0, slash);
 }
 
-function hasOuterRefWrite(
+export function hasOuterRefWrite(
   expr: Expr,
   localRefs: ReadonlySet<string>,
+  setOnly: boolean,
 ): boolean {
   function checkClosure(
     candidate: Expr,
     refs: ReadonlySet<string>,
   ): boolean {
     return candidate.kind === "closure"
-      ? hasOuterRefWrite(candidate.body, refs)
-      : hasOuterRefWrite(candidate, refs);
+      ? hasOuterRefWrite(candidate.body, refs, setOnly)
+      : hasOuterRefWrite(candidate, refs, setOnly);
   }
 
   function checkDeferred(
@@ -87,7 +88,7 @@ function hasOuterRefWrite(
   ): boolean {
     return candidate.kind === "defer"
       ? checkClosure(candidate.job, refs)
-      : hasOuterRefWrite(candidate, refs);
+      : hasOuterRefWrite(candidate, refs, setOnly);
   }
 
   if (
@@ -97,44 +98,54 @@ function hasOuterRefWrite(
     return false;
   }
   if (expr.kind === "set-ref") {
-    return hasOuterRefWrite(expr.ref, localRefs) ||
-      hasOuterRefWrite(expr.value, localRefs) ||
+    return hasOuterRefWrite(expr.ref, localRefs, setOnly) ||
+      hasOuterRefWrite(expr.value, localRefs, setOnly) ||
       !isLocalRefExpr(expr.ref, localRefs);
   }
   if (expr.kind === "update-ref") {
-    return hasOuterRefWrite(expr.ref, localRefs) ||
-      !isLocalRefExpr(expr.ref, localRefs) ||
+    return hasOuterRefWrite(expr.ref, localRefs, setOnly) ||
+      (!setOnly && !isLocalRefExpr(expr.ref, localRefs)) ||
       checkClosure(expr.transform, localRefs);
   }
   if (expr.kind === "block") {
     let current = localRefs;
     for (const step of expr.steps) {
-      if (hasOuterRefWrite(step.value, current)) return true;
+      if (hasOuterRefWrite(step.value, current, setOnly)) return true;
       if (step.kind === "bind" && isLocalRefExpr(step.value, current)) {
         current = setFrom(current).add(step.binding.id);
       }
     }
-    return hasOuterRefWrite(expr.result, current);
+    return hasOuterRefWrite(expr.result, current, setOnly);
   }
   if (expr.kind === "run" || expr.kind === "scoped") {
     return checkDeferred(expr.value, localRefs);
   }
   if (expr.kind === "fork-scoped") return checkDeferred(expr.job, localRefs);
+  if (expr.kind === "race") {
+    return checkDeferred(expr.left, localRefs) ||
+      checkDeferred(expr.right, localRefs);
+  }
+  if (expr.kind === "race-all") {
+    return expr.jobs.kind === "array"
+      ? expr.jobs.elements.some((el) => checkDeferred(el, localRefs))
+      : hasOuterRefWrite(expr.jobs, localRefs, setOnly);
+  }
   if (expr.kind === "with-resource") {
-    return hasOuterRefWrite(expr.acquire.body, localRefs) ||
-      hasOuterRefWrite(expr.use.body, localRefs) ||
-      hasOuterRefWrite(expr.release.body, localRefs);
+    return hasOuterRefWrite(expr.acquire.body, localRefs, setOnly) ||
+      hasOuterRefWrite(expr.use.body, localRefs, setOnly) ||
+      hasOuterRefWrite(expr.release.body, localRefs, setOnly);
   }
   if (expr.kind === "ensure") {
-    return hasOuterRefWrite(expr.body, localRefs) ||
-      hasOuterRefWrite(expr.finalizer.body, localRefs);
+    return hasOuterRefWrite(expr.body, localRefs, setOnly) ||
+      hasOuterRefWrite(expr.finalizer.body, localRefs, setOnly);
   }
   if (
     expr.kind === "retry" || expr.kind === "uninterruptible" ||
     expr.kind === "timeout"
   ) {
     return checkClosure(expr.job, localRefs) ||
-      (expr.kind === "timeout" && hasOuterRefWrite(expr.durationMs, localRefs));
+      (expr.kind === "timeout" &&
+        hasOuterRefWrite(expr.durationMs, localRefs, setOnly));
   }
   if (expr.kind === "retry-with-schedule" || expr.kind === "repeat") {
     if (checkClosure(expr.job, localRefs)) return true;
@@ -143,21 +154,26 @@ function hasOuterRefWrite(
       options.fields.some((field) =>
         field.name === "while" || field.name === "until"
           ? checkClosure(field.value, localRefs)
-          : hasOuterRefWrite(field.value, localRefs)
+          : hasOuterRefWrite(field.value, localRefs, setOnly)
       );
   }
   if (expr.kind === "call") {
     const builtin = builtinPrefixOf(expr.callee);
-    if (builtin === "map" || builtin === "filter" || builtin === "fold") {
+    if (
+      builtin === "map" || builtin === "traverse" ||
+      builtin === "filter" || builtin === "fold"
+    ) {
       const callbackIndex = builtin === "fold" ? 2 : 1;
       return expr.arguments.some((arg, index) =>
         index === callbackIndex
           ? checkClosure(arg, localRefs)
-          : hasOuterRefWrite(arg, localRefs)
+          : hasOuterRefWrite(arg, localRefs, setOnly)
       );
     }
   }
-  return exprChildren(expr).some((child) => hasOuterRefWrite(child, localRefs));
+  return exprChildren(expr).some((child) =>
+    hasOuterRefWrite(child, localRefs, setOnly)
+  );
 }
 
 function checkRetrySafety(
@@ -194,13 +210,63 @@ function checkRetrySafety(
     }
   }
   if (
-    expr.kind === "closure" && hasOuterRefWrite(expr.body, emptySet<string>())
+    expr.kind === "closure" &&
+    hasOuterRefWrite(expr.body, emptySet<string>(), false)
   ) {
     c = flagCore(
       c,
       AREA.contracts,
       path,
       "retry cannot write an outer Ref",
+      span,
+    );
+  }
+  return c;
+}
+
+function checkRaceSafety(
+  c: ValidatorCore,
+  requirements: readonly string[],
+  branches: readonly Expr[],
+  path: ValidationPath,
+  span: Span,
+): ValidatorCore {
+  for (const cap of requirements) {
+    if (cap === SCOPE_CAPABILITY) {
+      c = flagCore(
+        c,
+        AREA.contracts,
+        path,
+        "race cannot run unscoped Scope",
+        span,
+      );
+      continue;
+    }
+    const method = c.ctx.world.methods.get(cap);
+    if (
+      method === undefined ||
+      (method.replayability !== "readonly" &&
+        method.replayability !== "idempotent")
+    ) {
+      c = flagCore(
+        c,
+        AREA.contracts,
+        path,
+        `race cannot cancel ${cap}, which is not declared readonly or idempotent`,
+        span,
+      );
+    }
+  }
+  const hasRefWrite = branches.some((branch) =>
+    branch.kind === "defer" && branch.job.kind === "closure" &&
+    hasOuterRefWrite(branch.job.body, emptySet<string>(), false)
+  );
+  if (hasRefWrite) {
+    c = flagCore(
+      c,
+      AREA.contracts,
+      path,
+      "race cannot write an outer Ref",
       span,
     );
   }
@@ -476,6 +542,15 @@ export function retrySchedule(
       "retry schedule callback must be pure",
       e.step.span,
     );
+  }
+  if (fits(c.env, fn.result, { kind: "option", element: DURATION })) {
+    c = {
+      ...c,
+      ctx: {
+        ...c.ctx,
+        report: c.proveRetryScheduleDelay(e.step, fn.result, `${path}.step`),
+      },
+    };
   }
   return derivedResult(
     { kind: "retry-schedule", error: fn.parameters[0] },
@@ -760,10 +835,18 @@ export function race(
       e.span,
     );
   }
+  const combined = unionEffects([a.effects, b.effects]);
+  c = checkRaceSafety(
+    c,
+    combined.requirements,
+    [e.left, e.right],
+    path,
+    e.span,
+  );
   return derivedResult({
     kind: "effect",
     result: aFitsB ? b.result : a.result,
-    effects: unionEffects([a.effects, b.effects]),
+    effects: combined,
   }, combine([left, right]));
 }
 
@@ -797,6 +880,13 @@ export function raceAll(
       ),
     },
   };
+  c = checkRaceSafety(
+    c,
+    job.effects.requirements,
+    e.jobs.kind === "array" ? e.jobs.elements : [],
+    `${path}.jobs`,
+    e.span,
+  );
   return derivedResult(
     { kind: "effect", result: job.result, effects: job.effects },
     combine([jobs]),

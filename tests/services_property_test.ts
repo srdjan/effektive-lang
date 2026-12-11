@@ -82,6 +82,7 @@ const below = (random: () => number, bound: number): number =>
 /** The module head of each stage program. Each prefix method is readonly. */
 const HEAD = `export type Int = int
 export type Text = string
+type Delay = Duration where (d) => d >= 0ms
 error Stop = {}
 error Boom = { n: Int }
 service Cfg {
@@ -212,7 +213,7 @@ const RETIRED: readonly StageRow[] = [
   },
   {
     name: "retrySchedule",
-    value: "((e: Stop, attempt: Int): Option<Duration> => None)",
+    value: "((e: Stop, attempt: Int): Option<Delay> => None)",
     pipe: "retrySchedule",
     call: "retrySchedule(lead())",
   },

@@ -998,11 +998,15 @@ const spreadOverrideEvidence = (x): Int => {
   const refinedList = checkText(`
 type NonEmpty = int[] where (a) => len(a) > 0
 const spreadRefinedList = (xs): NonEmpty => [...xs, 1]
+const bareSpreadRefinedList = (xs): NonEmpty => [...xs]
 `);
   assertEquals(parameterTypes(refinedList, "m", "spreadRefinedList"), [
     "int[]",
   ]);
-  assert(codes(refinedList).includes("type-mismatch/013"));
+  assertEquals(parameterTypes(refinedList, "m", "bareSpreadRefinedList"), [
+    "int[]",
+  ]);
+  assertEquals(codes(refinedList), ["type-mismatch/013"]);
 
   const tupleSpread = checkText(`
 type Int = int

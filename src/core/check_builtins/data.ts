@@ -49,7 +49,12 @@ type DataName = "div" | "trunc" | "floor" | "round" | "ceil";
 function isClosedUnit(table: TypeTable, ref: TypeRef): boolean {
   return flattenIdentityMembers(table, ref).some((member) => {
     const node = table.node(member);
-    return node.kind === "named" && isClosedUnitId(node.id);
+    if (node.kind !== "named") return false;
+    if (isClosedUnitId(node.id)) return true;
+    const base = table.nominalBodyOf(node.id);
+    if (base === undefined) return false;
+    const baseNode = table.node(table.unfoldTransparent(base));
+    return baseNode.kind === "named" && isClosedUnitId(baseNode.id);
   });
 }
 

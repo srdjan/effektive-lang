@@ -1,5 +1,6 @@
 type Int = int
 type Bool = boolean
+type NonNegDelay = Duration where (d) => d >= 0ms
 error E = { code: Int }
 
 const mkE = (): Int ~> { sleep(1ms)
@@ -14,7 +15,7 @@ const pick = (): (e: E) => Bool ~> { sleep(1ms)
   (e: E) => false }
 const mkS = (): RetrySchedule<E> ~> { sleep(1ms)
   retrySchedule((error: E, attempt: Int) => None) }
-const mkStep = (): (error: E, attempt: Int) => Option<Duration> ~> { sleep(1ms)
+const mkStep = (): (error: E, attempt: Int) => Option<NonNegDelay> ~> { sleep(1ms)
   (error: E, attempt: Int) => None }
 const failing = (): Int fails E ~> fail(E({ code: 1 }))
 
@@ -31,9 +32,9 @@ export const repeatWhile = (): Int ~> {
 }
 export const scheduleStep = (): RetrySchedule<E> ~> retrySchedule(mkStep())
 
-const stepOf = (n: Int): (error: E, attempt: Int) => Option<Duration> =>
+const stepOf = (n: Int): (error: E, attempt: Int) => Option<NonNegDelay> =>
   (error: E, attempt: Int) => None
-const stepNone = (error: E, attempt: Int): Option<Duration> => None
+const stepNone = (error: E, attempt: Int): Option<NonNegDelay> => None
 
 export const timeoutJob = (): Int fails TimeoutError ~> timeout(mkE(), 1s)
 export const uninterruptibleJob = (): Int ~> uninterruptible(mkE())

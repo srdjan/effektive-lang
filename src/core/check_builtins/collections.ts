@@ -1,7 +1,7 @@
 // Collection checking. Prelude dispatch retains arity and lowering-fact policy.
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
-import { recordFieldParts } from "../syntax_queries.ts";
-import type { DiagnosticCode } from "../diagnostics.ts";
+import { arrowBody, recordFieldParts, unparen } from "../syntax_queries.ts";
+import type { DiagnosticCode, RelatedSpan } from "../diagnostics.ts";
 import type { CapabilityId, ErrorId } from "../ir.ts";
 import { isOrderable } from "../check_binary.ts";
 import {
@@ -57,6 +57,13 @@ export type CollectionContext =
       message: string,
       node: NodeId,
     ): CollectionContext;
+    reportRelated(
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+      related: readonly RelatedSpan[],
+    ): CollectionContext;
+    outerRefSets(root: NodeId): readonly RelatedSpan[];
     fact(node: NodeId, fact: NodeFact): CollectionContext;
     inlineStreamCallback(name: string, arg: Arg): CollectionContext;
     suspendNonEffect(
@@ -67,6 +74,76 @@ export type CollectionContext =
 
 /** The collection builtins that take an array first. */
 type CollectionName = "map" | "filter" | "fold" | "traverse";
+
+/** True when a concurrency bound runs more than one fiber at a time. */
+function isParallelConcurrency(
+  bound: number | "unbounded" | undefined,
+): boolean {
+  return bound === "unbounded" || (bound !== undefined && bound > 1);
+}
+
+function checkConcurrentAllRefSets(
+  c: CollectionContext,
+  node: NodeId,
+  arg: Arg,
+): CollectionContext {
+  if (arg.pre !== undefined) return c;
+  const inner = unparen(c.tree, arg.node);
+  const argKind = kindOf(c.tree, inner);
+  let branches: NodeId[] = [];
+  if (argKind === SyntaxKind.RecordExpr) {
+    const fields = c.kids(inner);
+    if (fields.some((f) => kindOf(c.tree, f) === SyntaxKind.SpreadField)) {
+      return c;
+    }
+    for (const field of fields) {
+      const parts = recordFieldParts(c.tree, field);
+      if (parts?.value !== undefined) {
+        branches[branches.length] = parts.value;
+      }
+    }
+  } else if (argKind === SyntaxKind.ListExpr) {
+    const elements = c.kids(inner);
+    if (
+      elements.some((el) => kindOf(c.tree, el) === SyntaxKind.SpreadElement)
+    ) {
+      return c;
+    }
+    branches = [...elements];
+  }
+  const sets = branches.flatMap((branch) => c.outerRefSets(branch));
+  if (sets.length > 0) {
+    c = c.reportRelated(
+      "requirement-contract/003",
+      "concurrent `all` cannot use `setRef` on an outer `Ref`; use atomic `updateRef` or create the `Ref` inside the branch",
+      node,
+      sets,
+    );
+  }
+  return c;
+}
+
+function checkConcurrentMapRefSets(
+  c: CollectionContext,
+  node: NodeId,
+  callbackArg: Arg,
+): CollectionContext {
+  if (callbackArg.pre !== undefined) return c;
+  const inner = unparen(c.tree, callbackArg.node);
+  if (kindOf(c.tree, inner) !== SyntaxKind.ArrowExpr) return c;
+  const body = arrowBody(c.tree, inner);
+  if (body === undefined) return c;
+  const sets = c.outerRefSets(body);
+  if (sets.length > 0) {
+    c = c.reportRelated(
+      "requirement-contract/003",
+      "concurrent `map` cannot use `setRef` on an outer `Ref`; use atomic `updateRef` or create the `Ref` inside the callback",
+      node,
+      sets,
+    );
+  }
+  return c;
+}
 
 function allContainerInput(
   c: CollectionContext,
@@ -261,6 +338,9 @@ function allCall(
   const concurrencyResult = concurrencyBound(c, args[1], "all");
   c = concurrencyResult.state;
   const concurrency = concurrencyResult.bound;
+  if (isParallelConcurrency(concurrency)) {
+    c = checkConcurrentAllRefSets(c, node, args[0]);
+  }
   if (effectTypes === undefined) {
     if (!c.isError(input.type)) {
       c = c.report(
@@ -391,6 +471,9 @@ function mapStreamCall(
   const concurrencyResult = concurrencyBound(c, args[2], "map");
   c = concurrencyResult.state;
   const concurrency = concurrencyResult.bound;
+  if (isParallelConcurrency(concurrency)) {
+    c = checkConcurrentMapRefSets(c, node, args[1]);
+  }
   c = c.inlineStreamCallback("map", args[1]);
   const transform = c.callback(
     "map",
@@ -399,6 +482,9 @@ function mapStreamCall(
     undefined,
     true,
   );
+  if (isParallelConcurrency(concurrency)) {
+    c = checkConcurrentMapRefSets(c, node, args[1]);
+  }
   const fn = c.functionOf(transform.info.type);
   // Only a pure callback without options compiles to the pure operation.
   c = c.fact(
@@ -472,6 +558,9 @@ function mapCall(
   const concurrencyResult = concurrencyBound(c, args[2], "map");
   c = concurrencyResult.state;
   const concurrency = concurrencyResult.bound;
+  if (isParallelConcurrency(concurrency)) {
+    c = checkConcurrentMapRefSets(c, node, args[1]);
+  }
   const opt = c.argInfo(args[2], undefined);
   const fn = c.functionOf(cb.info.type);
   const failures = fn?.failures ?? [];

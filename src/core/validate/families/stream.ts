@@ -11,6 +11,8 @@ import {
   unionEffects,
 } from "../sets.ts";
 import { asFunction, fits, NEVER, unfold, UNIT, widenType } from "../typing.ts";
+import { emptySet } from "../../runtime.ts";
+import { hasOuterRefWrite } from "./effect.ts";
 import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult } from "../results.ts";
 
@@ -126,6 +128,21 @@ export function mapElements(
   ) {
     c = flagCore(c, AREA.types, path, row.needs, e.span);
     return c.poison();
+  }
+  if (
+    e.kind === "map-effect" &&
+    (e.concurrency === "unbounded" ||
+      (typeof e.concurrency === "number" && e.concurrency > 1)) &&
+    e.transform.kind === "closure" &&
+    hasOuterRefWrite(e.transform.body, emptySet<string>(), true)
+  ) {
+    c = flagCore(
+      c,
+      AREA.contracts,
+      `${path}.transform`,
+      "concurrent map cannot use setRef on an outer Ref",
+      e.span,
+    );
   }
   return derivedResult({
     kind: "stream",

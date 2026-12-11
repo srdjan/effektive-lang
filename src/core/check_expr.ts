@@ -50,6 +50,8 @@ import { isBoolean, operatorResult } from "./check_binary.ts";
 import {
   type ContractEntry,
   originNotes,
+  outerRefDeferredWriteNotes,
+  outerRefSetNotes,
   outerRefWriteNotes,
 } from "./contract_origins.ts";
 import {
@@ -447,6 +449,26 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return outerRefWriteNotes(tree, bodyTable, targets, root);
   }
 
+  /** The related locations of outer `Ref` writes inside a `race` branch (unwrapping `defer`). */
+  function outerRefDeferredWrites(root: NodeId): RelatedSpan[] {
+    return outerRefDeferredWriteNotes(tree, bodyTable, targets, root);
+  }
+
+  /** The related locations of outer `setRef` calls inside a concurrent `all` or `map` branch. */
+  function outerRefSets(root: NodeId): RelatedSpan[] {
+    return outerRefSetNotes(tree, bodyTable, targets, root);
+  }
+
+  /** Unwraps a single `defer(...)` call so `originsOf` can locate capabilities inside it. */
+  function deferBodyOrSelf(root: NodeId): NodeId {
+    const inner = unparen(tree, root);
+    if (bodyTable.facts.get(inner)?.kind === "defer") {
+      const arg = argNodes(tree, inner)[0];
+      if (arg !== undefined) return arg;
+    }
+    return root;
+  }
+
   function show(ref: TypeRef): string {
     return showType(table, ref);
   }
@@ -653,10 +675,17 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       refinements = refinements.clearDerivedFacts();
     }
     const refinement = refinementBase(expected);
+    const foundNode = table.node(table.unfoldTransparent(found));
+    const baseNode = refinement === undefined
+      ? undefined
+      : table.node(table.unfoldTransparent(refinement.base));
+    const adoptsBase = foundNode.kind !== "named" ||
+      (isClosedUnitId(foundNode.id) &&
+        baseNode?.kind === "named" && baseNode.id === foundNode.id);
     if (
       !erased &&
       refinement !== undefined &&
-      table.node(table.unfoldTransparent(found)).kind !== "named" &&
+      adoptsBase &&
       assignable(found, refinement.base)
     ) {
       return requireRefinement(node, expected, what);
@@ -868,6 +897,228 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       return checker;
     }
     return checker;
+  }
+
+  function requireNonNegOptionElement(
+    node: NodeId,
+    elementType: TypeRef,
+    what: string,
+  ): BodyChecker {
+    const decision = refinements.proveTypePredicate(
+      elementType,
+      NON_NEG_DURATION_ID,
+      NON_NEG_DURATION_PREDICATE,
+    );
+    if (
+      recordRefinement(
+        node,
+        decision,
+        what,
+        NON_NEG_DURATION_ID,
+        showPredicate(NON_NEG_DURATION_PREDICATE),
+      )
+    ) {
+      return checker;
+    }
+    return checker;
+  }
+
+  function checkOptionDelayReturn(node: NodeId): BodyChecker {
+    const inner = unparen(tree, node);
+    const fact = bodyTable.facts.get(inner);
+    if (fact?.kind === "none") return checker;
+    if (fact?.kind === "some") {
+      const arg = argNodes(tree, inner)[0];
+      const argType = arg === undefined
+        ? undefined
+        : bodyTable.info.get(arg)?.type;
+      if (arg !== undefined && argType !== undefined && !isError(argType)) {
+        checker = requireNonNegDuration(arg, argType, "the retry delay");
+      }
+      return checker;
+    }
+    const kind = kindOf(tree, inner);
+    if (kind === SyntaxKind.IfExpr) {
+      const parts = children(inner);
+      const cond = parts[0];
+      const thenNode = parts[1];
+      const elseNode = parts[2];
+      const thenFact = cond === undefined
+        ? undefined
+        : refinements.thenCondition(cond);
+      const condFact = cond === undefined
+        ? undefined
+        : refinements.condition(cond);
+      if (thenNode !== undefined) {
+        const snap = refinements.snapshot();
+        refinements = refinements.addBranch(thenFact);
+        checker = checkOptionDelayReturn(thenNode);
+        refinements = refinements.restore(snap);
+      }
+      if (elseNode !== undefined) {
+        const snap = refinements.snapshot();
+        refinements = refinements.addBranch(
+          condFact === undefined ? undefined : not(condFact),
+        );
+        checker = checkOptionDelayReturn(elseNode);
+        refinements = refinements.restore(snap);
+      }
+      return checker;
+    }
+    if (kind === SyntaxKind.Block) {
+      const snap = refinements.snapshot();
+      const items = children(inner);
+      for (const entry of items.entries()) {
+        const i = entry[0];
+        const item = entry[1];
+        const last = i === items.length - 1;
+        if (kindOf(tree, item) === SyntaxKind.ConstDecl) {
+          const bindingFact = bodyTable.facts.get(item);
+          const nameNode = children(item).find((k) =>
+            kindOf(tree, k) === SyntaxKind.Name
+          );
+          const init = initOf(tree, item, nameNode);
+          if (
+            bindingFact?.kind === "binding" && bindingFact.id !== undefined
+          ) {
+            const localType = bodyTable.locals.get(bindingFact.id);
+            if (localType !== undefined) {
+              refinements = refinements.addLocal(
+                bindingFact.id,
+                localType,
+                init,
+              );
+            }
+          }
+        } else if (last) {
+          checker = checkOptionDelayReturn(item);
+        }
+      }
+      refinements = refinements.restore(snap);
+      return checker;
+    }
+    if (kind === SyntaxKind.MatchExpr) {
+      const parts = children(inner);
+      const subjectNode = parts[0];
+      const arms = parts.slice(1).filter((k) =>
+        kindOf(tree, k) === SyntaxKind.MatchArm
+      );
+      const excluded: ReturnType<RefinementChecker["condition"]>[] = [];
+      for (const arm of arms) {
+        const snap = refinements.snapshot();
+        for (const prev of excluded) refinements = refinements.addBranch(prev);
+        const armParts = children(arm);
+        const patternNode = armParts.find((k) =>
+          isPatternKind(kindOf(tree, k))
+        );
+        const armBodyNode = armParts.filter((k) => k !== patternNode).pop();
+        if (patternNode !== undefined) {
+          const patFact = bodyTable.facts.get(patternNode);
+          if (patFact?.kind === "pattern") {
+            if (
+              subjectNode !== undefined &&
+              (patFact.pattern.kind === "literal" ||
+                patFact.pattern.kind === "duration")
+            ) {
+              const matched = refinements.matchLiteral(
+                subjectNode,
+                patFact.pattern.kind === "literal"
+                  ? patFact.pattern.value
+                  : patFact.pattern.millis,
+              );
+              refinements = refinements.addBranch(matched);
+              if (matched !== undefined) {
+                excluded[excluded.length] = not(matched);
+              }
+            }
+            const p = patFact.pattern;
+            let binding: LocalId | undefined;
+            if (
+              p.kind === "some" || p.kind === "error" || p.kind === "tagged" ||
+              p.kind === "tag"
+            ) {
+              binding = p.binding ?? undefined;
+            }
+            if (binding !== undefined) {
+              const localType = bodyTable.locals.get(binding);
+              if (localType !== undefined) {
+                refinements = refinements.addLocal(
+                  binding,
+                  localType,
+                  undefined,
+                );
+              }
+            }
+          }
+        }
+        if (armBodyNode !== undefined) {
+          checker = checkOptionDelayReturn(armBodyNode);
+        }
+        refinements = refinements.restore(snap);
+      }
+      return checker;
+    }
+    const exprType = bodyTable.info.get(inner)?.type;
+    if (exprType === undefined || isError(exprType)) return checker;
+    const optionNode = table.node(table.unfold(exprType));
+    if (optionNode.kind !== "option") return checker;
+    const elNode = table.node(table.unfold(optionNode.element));
+    if (elNode.kind === "primitive" && elNode.name === "never") {
+      return checker;
+    }
+    return requireNonNegOptionElement(
+      inner,
+      optionNode.element,
+      "the retry delay",
+    );
+  }
+
+  function requireRetryScheduleDelay(
+    stepNode: NodeId,
+    fnResult: TypeRef,
+  ): BodyChecker {
+    const inner = unparen(tree, stepNode);
+    if (kindOf(tree, inner) === SyntaxKind.ArrowExpr) {
+      const arrowFact = bodyTable.facts.get(inner);
+      const bodyNode = arrowBody(tree, inner);
+      if (
+        arrowFact?.kind === "arrow" && arrowFact.parameters.length === 2 &&
+        bodyNode !== undefined
+      ) {
+        const snap = refinements.snapshot();
+        const errParam = arrowFact.parameters[0];
+        const attemptParam = arrowFact.parameters[1];
+        if (errParam.id !== undefined) {
+          refinements = refinements.addLocal(
+            errParam.id,
+            errParam.type,
+            undefined,
+          );
+        }
+        if (attemptParam.id !== undefined) {
+          refinements = refinements.addLocal(
+            attemptParam.id,
+            attemptParam.type,
+            undefined,
+          );
+          refinements = refinements.addAttemptLowerBound(attemptParam.id);
+        }
+        checker = checkOptionDelayReturn(bodyNode);
+        refinements = refinements.restore(snap);
+      }
+      return checker;
+    }
+    const optionNode = table.node(table.unfold(fnResult));
+    if (optionNode.kind !== "option") return checker;
+    const elNode = table.node(table.unfold(optionNode.element));
+    if (elNode.kind === "primitive" && elNode.name === "never") {
+      return checker;
+    }
+    return requireNonNegOptionElement(
+      stepNode,
+      optionNode.element,
+      "the retry delay",
+    );
   }
 
   function requireNonEmptyJobs(
@@ -2637,12 +2888,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const left = expr(kids[0], undefined);
     const equality = operator === "===" || operator === "!==";
     const branch = refinements.snapshot();
-    if (operator === "&&" || operator === "||") {
+    if (operator === "&&") {
+      refinements = refinements.addBranch(refinements.thenCondition(kids[0]));
+    } else if (operator === "||") {
       const condition = refinements.condition(kids[0]);
       refinements = refinements.addBranch(
-        operator === "||" && condition !== undefined
-          ? not(condition)
-          : condition,
+        condition !== undefined ? not(condition) : undefined,
       );
     }
     const right = expr(kids[1], equality ? left.type : undefined);
@@ -3218,11 +3469,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     }
     if (cond.mode === "effect") refinements = refinements.clearDerivedFacts();
     let arms = createBranchArms([cond]);
+    const thenFact = refinements.thenCondition(condition);
     const conditionFact = refinements.condition(condition);
     if (kids.length === 2) {
       const thenBranch = kids[1];
       const refinementScope = refinements.snapshot();
-      refinements = refinements.addBranch(conditionFact);
+      refinements = refinements.addBranch(thenFact);
       const thenRes = armBody(thenBranch, expected, arms);
       arms = thenRes.arms;
       refinements = refinements.restore(refinementScope);
@@ -3259,11 +3511,15 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       const index = entry[0];
       const branch = entry[1];
       const refinementScope = refinements.snapshot();
-      refinements = refinements.addBranch(
-        index === 1 && conditionFact !== undefined
+      let branchFact: ReturnType<RefinementChecker["condition"]>;
+      if (index === 0) {
+        branchFact = thenFact;
+      } else {
+        branchFact = conditionFact !== undefined
           ? not(conditionFact)
-          : conditionFact,
-      );
+          : undefined;
+      }
+      refinements = refinements.addBranch(branchFact);
       arms = armBody(branch, expected, arms).arms;
       refinements = refinements.restore(refinementScope);
     }
@@ -3624,11 +3880,15 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     reportRelated: reportRelated,
     originsOf: originsOf,
     outerRefWrites: outerRefWrites,
+    outerRefDeferredWrites: outerRefDeferredWrites,
+    outerRefSets: outerRefSets,
+    deferBodyOrSelf: deferBodyOrSelf,
     isError: isError,
     finish: finish,
     checkFit: checkFit,
     requireNonZero: requireNonZero,
     requireNonNegDuration: requireNonNegDuration,
+    requireRetryScheduleDelay: requireRetryScheduleDelay,
     requireOrderedBounds: requireOrderedBounds,
     requireNonEmptyJobs: requireNonEmptyJobs,
     fact: recordFact,

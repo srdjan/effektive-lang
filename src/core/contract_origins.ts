@@ -156,15 +156,17 @@ function originMessage(entry: ContractEntry): string {
 }
 
 /**
- * The related spans of `setRef` and `updateRef` calls evaluated inside a
- * `retry` body (or `while` callback) whose target `Ref` is not created by
- * `makeRef` inside that same `retry` attempt.
+ * The related spans of `setRef` (and, when `setOnly` is false, `updateRef`)
+ * calls evaluated inside a protected body whose target `Ref` is not created by
+ * `makeRef` inside that same body.
  */
-export function outerRefWriteNotes(
+function collectOuterRefNotes(
   tree: SyntaxTree,
   body: BodyTable,
   targets: ReadonlyMap<NodeId, Target>,
   root: NodeId,
+  setOnly: boolean,
+  unwrapTopDefer: boolean,
 ): RelatedSpan[] {
   function isLocalRef(node: NodeId, localRefs: ReadonlySet<LocalId>): boolean {
     const inner = unparen(tree, node);
@@ -228,10 +230,15 @@ export function outerRefWriteNotes(
       let current = args[0] === undefined
         ? out
         : visit(args[0], localRefs, out);
-      if (args[0] !== undefined && !isLocalRef(args[0], localRefs)) {
+      if (
+        args[0] !== undefined && !isLocalRef(args[0], localRefs) &&
+        (!setOnly || fact.kind === "set-ref")
+      ) {
         current[current.length] = {
           span: nodeSpan(tree, node),
-          message: "writes an outer `Ref` here",
+          message: setOnly
+            ? "uses `setRef` on an outer `Ref` here; use atomic `updateRef` instead"
+            : "writes an outer `Ref` here",
         };
       }
       if (args[1] !== undefined) {
@@ -271,7 +278,8 @@ export function outerRefWriteNotes(
     }
     if (
       fact?.kind === "builtin" &&
-      (fact.name === "map" || fact.name === "filter" || fact.name === "fold")
+      (fact.name === "map" || fact.name === "traverse" ||
+        fact.name === "filter" || fact.name === "fold")
     ) {
       const callbackIndex = fact.name === "fold" ? 2 : 1;
       let current = out;
@@ -281,6 +289,16 @@ export function outerRefWriteNotes(
           : visit(arg, localRefs, current);
       }
       return current;
+    }
+    if (fact?.kind === "race-all" && args[0] !== undefined) {
+      const inner = unparen(tree, args[0]);
+      if (kindOf(tree, inner) === SyntaxKind.ListExpr) {
+        let current = out;
+        for (const el of kidsOf(tree, inner)) {
+          current = visitDeferred(el, localRefs, current);
+        }
+        return current;
+      }
     }
     let current = out;
     for (const child of kidsOf(tree, node)) {
@@ -329,7 +347,50 @@ export function outerRefWriteNotes(
     return notes;
   }
 
-  return visit(root, emptySet<LocalId>(), []).sort((a, b) =>
-    a.span.start - b.span.start
-  );
+  const start = unwrapTopDefer
+    ? visitDeferred(root, emptySet<LocalId>(), [])
+    : visit(root, emptySet<LocalId>(), []);
+  return start.sort((a, b) => a.span.start - b.span.start);
+}
+
+/**
+ * The related spans of `setRef` and `updateRef` calls evaluated inside a
+ * `retry` body (or `while` callback) whose target `Ref` is not created by
+ * `makeRef` inside that same `retry` attempt.
+ */
+export function outerRefWriteNotes(
+  tree: SyntaxTree,
+  body: BodyTable,
+  targets: ReadonlyMap<NodeId, Target>,
+  root: NodeId,
+): RelatedSpan[] {
+  return collectOuterRefNotes(tree, body, targets, root, false, false);
+}
+
+/**
+ * The related spans of `setRef` and `updateRef` calls evaluated inside a
+ * `race` branch (unwrapping an explicit `defer(...)` if present) whose target
+ * `Ref` is not created inside that branch.
+ */
+export function outerRefDeferredWriteNotes(
+  tree: SyntaxTree,
+  body: BodyTable,
+  targets: ReadonlyMap<NodeId, Target>,
+  root: NodeId,
+): RelatedSpan[] {
+  return collectOuterRefNotes(tree, body, targets, root, false, true);
+}
+
+/**
+ * The related spans of `setRef` calls evaluated inside a concurrent `all`
+ * branch or concurrent `map` callback whose target `Ref` is not created inside
+ * that branch/callback.
+ */
+export function outerRefSetNotes(
+  tree: SyntaxTree,
+  body: BodyTable,
+  targets: ReadonlyMap<NodeId, Target>,
+  root: NodeId,
+): RelatedSpan[] {
+  return collectOuterRefNotes(tree, body, targets, root, true, true);
 }

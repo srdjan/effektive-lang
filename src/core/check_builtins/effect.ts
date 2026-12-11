@@ -29,7 +29,7 @@ import {
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import { dataOnly, type TypeNode, type TypeRef } from "../types.ts";
 import { showType } from "../type_show.ts";
-import { emptySet } from "../runtime.ts";
+import { emptySet, setFrom } from "../runtime.ts";
 import {
   type Arg,
   type BuiltinContext,
@@ -66,6 +66,10 @@ export type EffectContext =
       exprType: TypeRef,
       what: string,
     ): EffectContext;
+    requireRetryScheduleDelay(
+      stepNode: NodeId,
+      fnResult: TypeRef,
+    ): EffectContext;
     requireOrderedBounds(
       node: NodeId,
       min: NodeId,
@@ -84,6 +88,8 @@ export type EffectContext =
       entries: readonly ContractEntry[],
     ): readonly RelatedSpan[];
     outerRefWrites(root: NodeId): readonly RelatedSpan[];
+    outerRefDeferredWrites(root: NodeId): readonly RelatedSpan[];
+    deferBodyOrSelf(root: NodeId): NodeId;
     readonly services: Pick<ReadonlyMap<ServiceId, ServiceDecl>, "get">;
     fact(node: NodeId, fact: NodeFact): EffectContext;
     arity(
@@ -152,12 +158,13 @@ function failCall(
   return c.finish(node, c.table.never, combine([...infos, own]));
 }
 
-function checkRetrySafety(
+function unsafeReplayCapabilities(
   c: EffectContext,
-  node: NodeId,
-  bodyRoot: NodeId,
   requirements: readonly CapabilityId[],
-): EffectContext {
+): {
+  readonly hasScope: boolean;
+  readonly unsafeMethods: readonly CapabilityId[];
+} {
   const hasScope = requirements.includes(SCOPE_CAPABILITY);
   const unsafeMethods = requirements.filter((cap) => {
     if (cap === SCOPE_CAPABILITY) return false;
@@ -168,6 +175,18 @@ function checkRetrySafety(
     const method = service?.methods.find((candidate) => candidate.id === cap);
     return method === undefined || method.replayability === undefined;
   });
+  return { hasScope: hasScope, unsafeMethods: unsafeMethods };
+}
+
+function checkRetrySafety(
+  c: EffectContext,
+  node: NodeId,
+  bodyRoot: NodeId,
+  requirements: readonly CapabilityId[],
+): EffectContext {
+  const unsafe = unsafeReplayCapabilities(c, requirements);
+  const hasScope = unsafe.hasScope;
+  const unsafeMethods = unsafe.unsafeMethods;
   const refWrites = c.outerRefWrites(bodyRoot);
   if (unsafeMethods.length === 0 && !hasScope && refWrites.length === 0) {
     return c;
@@ -206,6 +225,66 @@ function checkRetrySafety(
     c = c.reportRelated(
       "requirement-contract/003",
       "`retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`",
+      node,
+      refWrites,
+    );
+  }
+  return c;
+}
+
+function checkRaceSafety(
+  c: EffectContext,
+  node: NodeId,
+  inlineBranches: readonly NodeId[] | undefined,
+  requirements: readonly CapabilityId[],
+): EffectContext {
+  const uniqueReqs = [...setFrom(requirements)];
+  const unsafe = unsafeReplayCapabilities(c, uniqueReqs);
+  const hasScope = unsafe.hasScope;
+  const unsafeMethods = unsafe.unsafeMethods;
+  const refWrites = inlineBranches === undefined
+    ? []
+    : inlineBranches.flatMap((branch) => c.outerRefDeferredWrites(branch));
+  if (unsafeMethods.length === 0 && !hasScope && refWrites.length === 0) {
+    return c;
+  }
+  const roots = inlineBranches === undefined
+    ? []
+    : inlineBranches.map((branch) => c.deferBodyOrSelf(branch));
+  if (unsafeMethods.length > 0) {
+    const entries = unsafeMethods.map((capability) => ({
+      kind: "requirement" as const,
+      capability: capability,
+    }));
+    const related = roots.flatMap((root) => c.originsOf(root, entries));
+    const verb = unsafeMethods.length === 1 ? "is" : "are";
+    c = c.reportRelated(
+      "requirement-contract/003",
+      `\`race\` cannot cancel ${
+        unsafeMethods.map(shortName).join(", ")
+      }, which ${verb} not declared \`readonly\` or \`idempotent\``,
+      node,
+      related,
+    );
+  }
+  if (hasScope) {
+    const related = roots.flatMap((root) =>
+      c.originsOf(root, [{
+        kind: "requirement" as const,
+        capability: SCOPE_CAPABILITY,
+      }])
+    );
+    c = c.reportRelated(
+      "requirement-contract/003",
+      "`race` cannot run unscoped `Scope`; wrap `forkScoped` in `scoped(...)` inside each raced branch",
+      node,
+      related,
+    );
+  }
+  if (refWrites.length > 0) {
+    c = c.reportRelated(
+      "requirement-contract/003",
+      "`race` cannot write an outer `Ref`; create the `Ref` inside the raced branch or move the write outside `race`",
       node,
       refWrites,
     );
@@ -610,6 +689,11 @@ function retryScheduleCall(
       "the retry schedule callback must be pure",
       args[0].node,
     );
+  } else if (
+    args[0].pre === undefined && !c.isError(fn.result) &&
+    c.assignable(fn.result, c.table.option(c.table.named(DURATION_ID)))
+  ) {
+    c = c.requireRetryScheduleDelay(args[0].node, fn.result);
   }
   const type = error.kind === "named" && isErrorId(error.id)
     ? c.table.retrySchedule(fn.parameters[0])
@@ -947,6 +1031,12 @@ function raceCall(
   const inlineList = raceListInput(c, arg, expected);
   if (inlineList !== undefined) {
     c = c.requireNonEmptyJobs(arg.node, inlineList.listInfo.type);
+    c = checkRaceSafety(
+      c,
+      node,
+      c.kids(arg.node),
+      inlineList.requirements,
+    );
     return c.finish(
       node,
       inlineList.result,
@@ -964,6 +1054,7 @@ function raceCall(
   const member = effectArrayMember(c, jobs, arg.node);
   if (arg.pre === undefined && member !== undefined) {
     c = c.requireNonEmptyJobs(arg.node, jobs.type);
+    c = checkRaceSafety(c, node, undefined, member.requirements);
   }
   return c.finish(
     node,

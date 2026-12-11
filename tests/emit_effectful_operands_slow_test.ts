@@ -12,6 +12,7 @@ const CLI = fromFileUrl(new URL("../src/cli/main.ts", import.meta.url));
 
 const PROGRAM = `type Int = int
 type Bool = boolean
+type Delay = Duration where (d) => d >= 0ms
 error E = { code: Int }
 
 const makeJob = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int, E> ~> {
@@ -43,11 +44,11 @@ const whileSmall = (optRuns: Ref<Int>): (n: Int) => Bool ~> {
   (n: Int) => n < 3
 }
 
-const makeStep = (stepRuns: Ref<Int>): (error: E, attempt: Int) => Option<Duration> ~> {
+const makeStep = (stepRuns: Ref<Int>): (error: E, attempt: Int) => Option<Delay> ~> {
   updateRef(stepRuns, (n) => n + 1)
   (error: E, attempt: Int) => if (attempt <= 2) { Some(0ms) } else { None }
 }
-const stepUpTo = (limit: Int): (error: E, attempt: Int) => Option<Duration> =>
+const stepUpTo = (limit: Int): (error: E, attempt: Int) => Option<Delay> =>
   (error: E, attempt: Int) => if (attempt <= limit) { Some(0ms) } else { None }
 
 export const retryDirect = (): Int fails E ~> {

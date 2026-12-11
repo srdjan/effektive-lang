@@ -11,8 +11,8 @@ export error Stop = { n: Int }
 type Outcome = { _tag: "Success", success: Int } | { _tag: "Failure", failure: Stop } | { _tag: "Defect", message: Text } | { _tag: "Interrupted" }
 type Settled = { _tag: "Success", success: Int } | { _tag: "Defect", message: Text } | { _tag: "Interrupted" }
 export service Log {
-  seen(tag: Text, n: Int): void
-  defect(message: Text): void
+  idempotent seen(tag: Text, n: Int): void
+  idempotent defect(message: Text): void
   next(): Int fails Stop
   boom(which: Int): Int
 }

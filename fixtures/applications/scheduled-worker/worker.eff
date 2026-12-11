@@ -2,7 +2,7 @@ import { Int, Policy, Report, JobFailure, InvalidPolicy, Jobs, Clock } from "./c
 
 export const retryPolicy = (policy: Policy): RetrySchedule<JobFailure> =>
   retrySchedule((error, attempt) =>
-    if (error.kind === "Transient" && attempt <= policy.retries) {
+    if (error.kind === "Transient" && attempt <= policy.retries && policy.retryMillis >= 0ms) {
       Some(policy.retryMillis)
     } else { None })
 

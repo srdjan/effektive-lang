@@ -199,7 +199,10 @@ const bump = (p: Positive): Positive => p + 1
   const unsupported = structuredClone(arithmetic.ir);
   const unsupportedExpression = proofExpression(unsupported);
   assert(unsupportedExpression.kind === "binary");
-  Object.assign(unsupportedExpression, { operator: "*" });
+  Object.assign(unsupportedExpression, {
+    operator: "*",
+    right: structuredClone(unsupportedExpression.left),
+  });
   assert(
     messages(unsupported, arithmetic.sources).some((message) =>
       message.includes("unsupported expression")

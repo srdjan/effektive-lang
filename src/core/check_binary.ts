@@ -213,17 +213,26 @@ export function isOrderable(table: TypeTable, ref: TypeRef): TypeMatch {
   return cls !== undefined &&
     (isNumericClass(table, cls) || isStringClass(table, cls));
 }
-/** Whether a comparison class is the class of a closed unit type. */
-function isClosedUnitClass(cls: string | undefined): boolean {
-  return cls !== undefined && cls.startsWith(IDENTITY_CLASS) &&
-    isClosedUnitId(cls.slice(IDENTITY_CLASS.length));
+/** The closed unit class in `cls` or its nominal base chain, if any. */
+function closedUnitOfClass(
+  table: TypeTable,
+  cls: string | undefined,
+): string | undefined {
+  if (cls === undefined) return undefined;
+  return classChain(table, cls).find((entry) =>
+    entry.startsWith(IDENTITY_CLASS) &&
+    isClosedUnitId(entry.slice(IDENTITY_CLASS.length))
+  );
 }
 /** A closed unit type compares only with a value of the same closed unit type. */
 function closedUnitsDiffer(
+  table: TypeTable,
   l: string | undefined,
   r: string | undefined,
 ): boolean {
-  return (isClosedUnitClass(l) || isClosedUnitClass(r)) && l !== r;
+  const lu = closedUnitOfClass(table, l);
+  const ru = closedUnitOfClass(table, r);
+  return (lu !== undefined || ru !== undefined) && lu !== ru;
 }
 /**
  * An operand of a unit rule: the id of a closed unit type, or `integral` for a
@@ -378,7 +387,12 @@ const UNIT_ARITHMETIC: readonly UnitArithmetic[] = [
 ];
 function isUnit(table: TypeTable, ref: TypeRef, unit: TypeId): boolean {
   const node = table.node(table.unfoldTransparent(ref));
-  return node.kind === "named" && node.id === unit;
+  if (node.kind !== "named") return false;
+  if (node.id === unit) return true;
+  const base = table.nominalBodyOf(node.id);
+  if (base === undefined) return false;
+  const baseNode = table.node(table.unfoldTransparent(base));
+  return baseNode.kind === "named" && baseNode.id === unit;
 }
 function fitsUnitOperand(
   table: TypeTable,
@@ -479,7 +493,7 @@ function orderingResult(
   const l = comparisonClass(table, left);
   const r = comparisonClass(table, right);
   const mismatch = !hasErrorOperand(table, left, right) &&
-    (closedUnitsDiffer(l, r) ||
+    (closedUnitsDiffer(table, l, r) ||
       !(l !== undefined && r !== undefined &&
         compatibleClasses(table, l, r) &&
         isNumericClass(table, l) && isNumericClass(table, r)));
@@ -500,7 +514,7 @@ function equalityResult(
   const r = comparisonClass(table, right);
   if (l !== undefined && r !== undefined) {
     const mismatch = !compatibleClasses(table, l, r) ||
-      closedUnitsDiffer(l, r);
+      closedUnitsDiffer(table, l, r);
     return { type: table.boolean, mismatch: mismatch };
   }
   const structural = dataOnly(table, left, "schema", false) &&

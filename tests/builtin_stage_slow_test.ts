@@ -56,9 +56,10 @@ console.log(JSON.stringify({
 Deno.test("a direct call to retrySchedule makes a schedule that stops on None", async () => {
   const result = await runBuiltin(
     `type Int = int
+type Delay = Duration where (d) => d >= 0ms
 export error Stop = {}
 export service Jobs { readonly next(): Int fails Stop }
-const step = (error: Stop, attempt: Int): Option<Duration> => if (attempt < 3) { Some(0ms) } else { None }
+const step = (error: Stop, attempt: Int): Option<Delay> => if (attempt < 3) { Some(0ms) } else { None }
 const policy: RetrySchedule<Stop> = retrySchedule(step)
 export const main = (): Int fails Stop with Jobs.next ~> retry(Jobs.next(), { schedule: policy })
 `,

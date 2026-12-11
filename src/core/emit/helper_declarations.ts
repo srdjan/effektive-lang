@@ -117,8 +117,8 @@ export function sortDeclaration(scope: ModuleState): Doc {
   ];
 }
 /**
- * `const $schedule = ...`: the retry schedule of a step. The step gives the delay of
- * an attempt, or `None` to stop. A negative delay is a defect.
+ * `const $schedule = ...`: the retry schedule of a step. The step gives a
+ * compile-time proved non-negative delay of an attempt, or `None` to stop.
  */
 export function scheduleDeclaration(scope: ModuleState): Doc {
   const name = scope.schedule();
@@ -144,7 +144,6 @@ export function scheduleDeclaration(scope: ModuleState): Doc {
         braces([
           "const delay = step(meta.input, meta.attempt);",
           `if (${option}.isNone(delay)) return ${cause}.done(meta.attempt);`,
-          'if (delay.value < 0) throw new RangeError("negative retry delay");',
           `return ${effect}.succeed([meta.attempt, ${duration}.millis(delay.value)]);`,
         ]),
         "),",

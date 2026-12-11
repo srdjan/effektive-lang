@@ -29,6 +29,7 @@ fixtures/**/*.ts.map
 !fixtures/e2e/cli/host-boundary-soundness/main.ts
 !fixtures/e2e/cli/schema-nullable-and-equality/main.ts
 !fixtures/e2e/cli/identity-erosion-and-ambient-rules/main.ts
+!fixtures/e2e/cli/concurrency-and-refinement-proofs/main.ts
 editors/vscode/node_modules/
 playground/dist/
 .playwright-mcp/

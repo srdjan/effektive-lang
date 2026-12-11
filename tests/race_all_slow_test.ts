@@ -9,7 +9,7 @@ import { compileAndRun } from "./target_helpers.ts";
 const SOURCE = `type Int = int
 type Name = string
 export error Boom = {}
-export service Log { seen(name: Name): void }
+export service Log { idempotent seen(name: Name): void }
 const slow = (): Int with Log.seen ~> {
   try { sleep(200ms)
  3 } finally { Log.seen("slow-closed") }

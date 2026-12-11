@@ -219,7 +219,7 @@ type Int = int
 Deno.test("a legacy race node validates its result and deferred effect channels", () => {
   const lowered = lowerText(`
 error Stop = {}
-service Source { next(): Int fails Stop }
+service Source { readonly next(): Int fails Stop }
 const fallback = (): Int => 2
 const choice = (): Int fails Stop with Source.next ~> race([defer(Source.next()), defer(fallback())])
 type Int = int

@@ -46,9 +46,10 @@ function lowerProbe(text: string) {
 
 Deno.test("a retrySchedule call keeps the capture effects in its binding", () => {
   const { stage } = lowerProbe(`type Int = int
+type Delay = Duration where (d) => d >= 0ms
 error Stop = {}
 service Cfg { limit(): Int }
-const makeStep = () ~> { Cfg.limit(); ((e: Stop, attempt: Int): Option<Duration> => None) }
+const makeStep = () ~> { Cfg.limit(); ((e: Stop, attempt: Int): Option<Delay> => None) }
 const probe = () ~> {
   const step = makeStep()
   retrySchedule(step)

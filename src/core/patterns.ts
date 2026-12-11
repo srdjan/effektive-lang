@@ -152,10 +152,16 @@ export function domainOf(table: TypeTable, subject: TypeRef): Domain {
         only.name === "number")
     ) {
       if (named.length === 1 && named[0].kind === "named") {
-        if (named[0].id === DURATION_ID) {
+        let unitId: TypeId | ErrorId = named[0].id;
+        const base = table.nominalBodyOf(unitId);
+        if (base !== undefined) {
+          const baseNode = table.node(table.unfoldTransparent(base));
+          if (baseNode.kind === "named") unitId = baseNode.id;
+        }
+        if (unitId === DURATION_ID) {
           return { kind: "open", primitive: only.name, closedUnit: "duration" };
         }
-        if (named[0].id === INSTANT_ID) {
+        if (unitId === INSTANT_ID) {
           return { kind: "open", primitive: only.name, closedUnit: "instant" };
         }
       }

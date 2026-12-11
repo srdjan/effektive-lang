@@ -17,6 +17,7 @@ import {
   CALLBACK_SHAPES,
   isCallbackBuiltin,
   isConcurrencyOption,
+  isParallelConcurrencyOption,
 } from "./builtins.ts";
 
 /** The builtins that do not take a closed unit argument, although a closed unit widens to `int`. */
@@ -110,6 +111,7 @@ import type { ValidatorCore } from "./families/context.ts";
 import { type Comp, derivedResult, fittedResult, type Out } from "./results.ts";
 import {
   defer,
+  hasOuterRefWrite,
   log,
   race,
   raceAll,
@@ -329,10 +331,10 @@ function matchDomain(env: TypeEnv, subject: Type): MatchDomain {
       (only.name === "string" || only.name === "int" || only.name === "number")
     ) {
       if (idMs.length === 1 && idMs[0].kind === "named") {
-        if (idMs[0].id === DURATION_ID) {
+        if (isDurationType(env, idMs[0])) {
           return { kind: "open", primitive: only.name, closedUnit: "duration" };
         }
-        if (idMs[0].id === INSTANT_ID) {
+        if (isInstantType(env, idMs[0])) {
           return { kind: "open", primitive: only.name, closedUnit: "instant" };
         }
       }
@@ -825,7 +827,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         );
       }
     }
-    const body = withLocals((declare) => {
+    const activeBody = withLocals((declare) => {
       for (const entry of d.parameters.entries()) {
         const p = entry[1];
         const j = entry[0];
@@ -839,49 +841,51 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         d.span,
       );
       const checked = check(d.body, `${path}.body`);
-      return checked;
-    });
-    const activeBody = checkedIds.length === 0 ? body : {
-      failures: sortedUnique([...body.failures, SCHEMA_ERROR_ID]),
-      requirements: body.requirements,
-      execution: "effect" as const,
-      type: body.type,
-    };
-    for (const key of ["result", "fails", "uses"] as const) {
-      if (typeof d.written[key] !== "boolean") {
-        ctx = flag(
-          ctx,
-          AREA.contracts,
-          `${path}.written.${key}`,
-          `written.${key} must be a boolean`,
-          d.span,
-        );
+      const active = checkedIds.length === 0 ? checked : {
+        failures: sortedUnique([...checked.failures, SCHEMA_ERROR_ID]),
+        requirements: checked.requirements,
+        execution: "effect" as const,
+        type: checked.type,
+      };
+      for (const key of ["result", "fails", "uses"] as const) {
+        if (typeof d.written[key] !== "boolean") {
+          ctx = flag(
+            ctx,
+            AREA.contracts,
+            `${path}.written.${key}`,
+            `written.${key} must be a boolean`,
+            d.span,
+          );
+        }
       }
-    }
-    if (typeof d.written.result === "boolean" && !d.written.result) {
-      const expectedResult = widenType(env, body.type);
-      if (!same(env, d.type.result, expectedResult)) {
+      if (typeof d.written.result === "boolean" && !d.written.result) {
+        const expectedResult = widenType(env, checked.type);
+        if (!same(env, d.type.result, expectedResult)) {
+          ctx = flag(
+            ctx,
+            AREA.types,
+            `${path}.type.result`,
+            `an inferred result equals the widened body: expected ${
+              show(expectedResult)
+            }, recorded ${show(d.type.result)}`,
+            d.span,
+          );
+        }
+      } else if (
+        !accepts(d.body, checked.type, d.type.result, `${path}.body`)
+      ) {
         ctx = flag(
           ctx,
           AREA.types,
-          `${path}.type.result`,
-          `an inferred result equals the widened body: expected ${
-            show(expectedResult)
-          }, recorded ${show(d.type.result)}`,
-          d.span,
+          `${path}.body`,
+          `the body type ${
+            show(checked.type)
+          } does not fit the declared result ${show(d.type.result)}`,
+          d.body.span,
         );
       }
-    } else if (!accepts(d.body, body.type, d.type.result, `${path}.body`)) {
-      ctx = flag(
-        ctx,
-        AREA.types,
-        `${path}.body`,
-        `the body type ${show(body.type)} does not fit the declared result ${
-          show(d.type.result)
-        }`,
-        d.body.span,
-      );
-    }
+      return active;
+    });
     // A written set bounds the body from above. An inferred set equals the body.
     ctx = checkContractSet(d, activeBody, path, "failures", "can fail with");
     ctx = checkContractSet(d, activeBody, path, "requirements", "requires");
@@ -1563,6 +1567,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
   }
 
   function closure(e: Extract<Expr, { kind: "closure" }>, path: string): Comp {
+    const fn = asFunction(env, e.type);
     const refinementScope = refinements.snapshot();
     const body = withLocals((declare) => {
       for (const entry of e.parameters.entries()) {
@@ -1570,10 +1575,24 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         const j = entry[0];
         ctx = declare(p, `${path}.parameters[${j}]`, undefined, false);
       }
-      return check(e.body, `${path}.body`);
+      const checked = check(e.body, `${path}.body`);
+      if (
+        fn !== undefined &&
+        !accepts(e.body, checked.type, fn.result, `${path}.body`)
+      ) {
+        ctx = flag(
+          ctx,
+          AREA.types,
+          `${path}.body`,
+          `the body type ${
+            show(checked.type)
+          } does not fit the closure result ${show(fn.result)}`,
+          e.body.span,
+        );
+      }
+      return checked;
     });
     refinements = refinements.restore(refinementScope);
-    const fn = asFunction(env, e.type);
     if (fn === undefined) {
       ctx = flag(
         ctx,
@@ -1600,17 +1619,6 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       `the closure declares ${e.parameters.length} parameters, its type has ${fn.parameters.length}`,
       e.span,
     );
-    if (!accepts(e.body, body.type, fn.result, `${path}.body`)) {
-      ctx = flag(
-        ctx,
-        AREA.types,
-        `${path}.body`,
-        `the body type ${show(body.type)} does not fit the closure result ${
-          show(fn.result)
-        }`,
-        e.body.span,
-      );
-    }
     for (const key of ["failures", "requirements"] as const) {
       if (!isSubset(body[key], fn.effects[key])) {
         ctx = flag(
@@ -1751,6 +1759,19 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       }
       if (builtin === "traverse" && outs.length === 3) {
         ctx = checkConcurrencyLiteral(builtin, 2, e, path);
+        if (
+          isParallelConcurrencyOption(e.arguments[2]) &&
+          e.arguments[1].kind === "closure" &&
+          hasOuterRefWrite(e.arguments[1].body, emptySet<string>(), true)
+        ) {
+          ctx = flag(
+            ctx,
+            AREA.contracts,
+            `${path}.arguments[1]`,
+            "concurrent map cannot use setRef on an outer Ref",
+            e.span,
+          );
+        }
       }
     }
     if (UNITLESS_BUILTINS.includes(builtin)) {
@@ -1776,6 +1797,28 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     }
     if (builtin === "all" && outs.length === 2) {
       ctx = checkConcurrencyLiteral(builtin, 1, e, path);
+      if (isParallelConcurrencyOption(e.arguments[1])) {
+        const container = e.arguments[0];
+        let branches: readonly Expr[] = [];
+        if (container.kind === "array" || container.kind === "tuple") {
+          branches = container.elements;
+        } else if (container.kind === "record") {
+          branches = container.fields.map((field) => field.value);
+        }
+        const hasSet = branches.some((branch) =>
+          branch.kind === "defer" && branch.job.kind === "closure" &&
+          hasOuterRefWrite(branch.job.body, emptySet<string>(), true)
+        );
+        if (hasSet) {
+          ctx = flag(
+            ctx,
+            AREA.contracts,
+            `${path}.arguments[0]`,
+            "concurrent all cannot use setRef on an outer Ref",
+            e.span,
+          );
+        }
+      }
     }
     if (
       builtin === "div" && outs.length === 2 && fits(env, outs[1].type, INT) &&
@@ -1957,6 +2000,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (cond.execution === "effect") {
       refinements = refinements.clearDerivedFacts();
     }
+    const thenFact = refinements.thenCondition(e.condition);
     const condition = refinements.condition(e.condition);
     const base = refinements.snapshot();
     const successful: ReturnType<RefinementValidator["snapshot"]>[] = [];
@@ -1966,7 +2010,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       const expression = entry[1];
       refinements = refinements.restore(base);
       refinements = refinements.addBranch(
-        index === 0 ? condition : negateRefinement(condition),
+        index === 0 ? thenFact : negateRefinement(condition),
       );
       const at = `${path}.${index === 0 ? "then" : "else"}`;
       const out = check(expression, at);
@@ -2435,10 +2479,11 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
   function binary(e: Extract<Expr, { kind: "binary" }>, path: string): Comp {
     const left = check(e.left, `${path}.left`);
     const branch = refinements.snapshot();
-    if (e.operator === "&&" || e.operator === "||") {
-      const condition = refinements.condition(e.left);
+    if (e.operator === "&&") {
+      refinements = refinements.addBranch(refinements.thenCondition(e.left));
+    } else if (e.operator === "||") {
       refinements = refinements.addBranch(
-        e.operator === "||" ? negateRefinement(condition) : condition,
+        negateRefinement(refinements.condition(e.left)),
       );
     }
     const right = check(e.right, `${path}.right`);
@@ -2489,7 +2534,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     ) {
       // `isNumeric` widens an identity to its base, so the classes decide. A
       // closed unit type compares only with its own type.
-      const comparable = !closedUnitsDiffer(l, r) && l !== undefined &&
+      const comparable = !closedUnitsDiffer(env, l, r) && l !== undefined &&
         r !== undefined && compatibleClasses(env, l, r) &&
         isNumericClass(env, l) && isNumericClass(env, r);
       return comparable ? derivedResult(BOOLEAN, active) : mismatch();
@@ -2497,7 +2542,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (e.operator === "===" || e.operator === "!==") {
       if (l !== undefined && r !== undefined) {
         const comparable = compatibleClasses(env, l, r) &&
-          !closedUnitsDiffer(l, r);
+          !closedUnitsDiffer(env, l, r);
         return comparable ? derivedResult(BOOLEAN, active) : mismatch();
       }
       const structural = dataOnly(env, left.type, "schema") &&
@@ -2659,6 +2704,15 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     return ctx.report;
   }
 
+  function proveRetryScheduleDelay(
+    step: Expr,
+    fnResult: Type,
+    path: string,
+  ): Report {
+    refinements = refinements.retryScheduleDelay(step, fnResult, path);
+    return ctx.report;
+  }
+
   const validator: BodyValidator = {
     ctx: ctx,
     env: env,
@@ -2666,6 +2720,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     accepts: accepts,
     proveBuiltinPredicate: proveBuiltinPredicate,
     proveBuiltinComparison: proveBuiltinComparison,
+    proveRetryScheduleDelay: proveRetryScheduleDelay,
     check: check,
     isolateRefinements: isolateRefinements,
     poison: poison,

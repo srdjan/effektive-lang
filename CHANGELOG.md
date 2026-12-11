@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Enforced cancellation-safe `race` and atomic `Ref` checks in concurrent `all`/`map` (`requirement-contract/003`, with independent IR validator parity): `race` now rejects non-`readonly`/non-`idempotent` service methods, unscoped `Scope`, and direct writes (`setRef`/`updateRef`) to outer `Ref`s in raced branches; concurrent `all(..., { concurrency })` and concurrent `map(..., { concurrency })` (both array and `Stream`, when `concurrency` is `"unbounded"` or `> 1`) reject direct `setRef` on outer `Ref`s while permitting atomic `updateRef`, branch-local `Ref`s, and sequential `{ concurrency: 1 }`.
+
+- Added relational `len` refinement propagation across `len(x)` (`>= 0`), `map` and `sort` (exact length preservation, enabling `race(map(nonEmpty, ...))` without redundant `if (len(...) > 0)` guards), `filter` (`0 <= len(result) <= len(xs)`), and list spreads (`[x, ...xs]` exact length `k + len(xs)` and multi/dynamic-spread lower bounds `>= k`), plus sound positive `&&` conjunct extraction in `if` and `&&` branches (`thenCondition`) without polluting `else`/`||`, and fixed a pre-existing validator scoping bug where function/closure parameters were released before verifying top-level return refinement proofs.
+
+- Eliminated the last remaining builtin precondition runtime `RangeError` (`negative retry delay` in `$schedule`) by proving `retrySchedule(step)` delays non-negative (`d >= 0ms`, `type:effect/NonNegDuration`, `type-mismatch/013`) statically across inline arrows (with `attempt >= 1` and positive-constant `*`/`+` non-negativity reduction) and non-inline step functions returning `Option<D>`, and enabled refined closed-unit identities (`type Delay = Duration where (d) => d >= 0ms` and `Instant where ...`) with full closed-unit isolation and independent validator parity.
+
+- Added transitive ambient `Clock` and `Random` dependencies to exported `ContractPayload` entries and module interface hashes in `effektive interface` / `effektive diff`: adding an ambient `Clock` or `Random` dependency to an exported function now classifies as `MAJOR` (`--fail-on-major` exits `1`), and removing one classifies as `MINOR`.
+
 ## 0.22.0 - 2026-12-11
 
 - Confined `null` to Schema wire codecs and bumped the IR wire version to 14: source `null` in expressions, types, and patterns now reports `syntax/020`, nullable binding arms are retired (only `None` is a valid bare-name pattern), and IR `{ kind: "null" }` and `{ kind: "bind" }` nodes are removed. Domain absence standardizes on `Option<T>`, while the new `schemaNullable(Schema<D, E, RD, RE>) : Schema<Option<D>, unknown, RD, RE>` builtin emits Effect 4's `Schema.OptionFromNullOr(...)` and `schemaNullToMissingKey` / `schemaDefaultKey(..., { on: "null" })` produce wire `unknown` encoded types.
