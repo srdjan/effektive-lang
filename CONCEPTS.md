@@ -93,11 +93,11 @@ A transparent alias is interchangeable with its body. It has no constructor and 
 
 ### Tagged record
 
-A record type with identity that a union alias of its own module lists. Every member of that union must be a record type with identity of the module, a tagged record of another module, or an error.
+A record type that a `tagged type` declaration declares. Only a record identity can use `tagged` (`declaration/021`).
 
 A tagged record value carries a runtime `_tag` of the form `<module>#<Name>`. The emitter prints `Schema.TaggedStruct`. A record literal written at exactly the expected tagged type constructs the value with no call. A computed value needs `Name(value)`.
 
-A union in another module does not tag a record. When a later edit adds a record to such a union, the wire form of the record gains `_tag`. A union of records with a literal discriminator field is a different concept: it needs no runtime tag.
+Union membership does not tag a record. If a union would have assigned tags under the former rule, `declaration/022` names the records that need `tagged type`. A union of records with a literal discriminator field is a different concept: it needs no runtime tag.
 _Avoid: nominal record, data record_
 
 ### Tagged domain
@@ -187,23 +187,11 @@ _Avoid: snapshot, golden file_
 
 ## Function contracts
 
-### Service header
-
-A top-level declaration that permits one external service dependency for the module.
-
-The form is `imports Users from "./users-service.eff"`. It binds the exported service without providing an implementation.
-Service headers precede ordinary imports and declarations. A module can declare more than one service header.
-
-The declared services bound the module's inferred requirements. The bound includes requirements reached through calls and produced values.
-It excludes requirements that occur only in input types. Reserved Effect capabilities do not need a service header.
-Services that the same module declares do not need a service header.
-
 ### `with` clause
 
 The part of a function header that lists the services that the body needs, such as `with Users.find | Users.save`.
-A name in the clause is a service or a service method.
-A written clause is a checked upper bound. A module with service headers can infer an omitted clause on every function.
-Without service headers, an exported function closes its omitted clause as empty. A local function still infers an omitted clause.
+A name in the clause is a service method or the reserved capability `Scope`. A bare service gives `requirement-contract/005`.
+A written clause is a checked upper bound. An exported function closes its omitted clause as empty. A local function still infers an omitted clause.
 _Avoid: uses clause_
 
 ### `fails` clause
@@ -223,7 +211,7 @@ A quick fix in the editor and `effektive check --fix` replace the wrong arrow. A
 ### Inferred contract
 
 The failure set or service set that the compiler solves from a function body, when the header omits the clause.
-Every function with a body infers an omitted `fails` clause. A service header also enables requirement inference for exported functions.
+Every function with a body infers an omitted `fails` clause. Only a local function infers an omitted `with` clause.
 A new failure in an exported function with an inferred failure set reaches host TypeScript with no diagnostic. A written `fails` clause guards against this.
 
 ### Contract origin
@@ -248,7 +236,7 @@ Unannotated methods default to non-idempotent writes; `retry` and replayable `la
 
 ### Architecture rule
 
-A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, or `writtenContracts` across exported contracts (`requirement-contract/004`). `writtenContracts: true` requires each exported function to write its `fails` clause, and its `with` clause in a module with service headers.
+A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, or `writtenContracts` across exported contracts (`requirement-contract/004`). `writtenContracts: true` requires each exported function to write its `fails` clause.
 
 ### Design matrix
 

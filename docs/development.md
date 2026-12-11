@@ -76,7 +76,7 @@ token. The marker goes above the incomplete line.
 
 The files `fixtures/parse/recovery-*.eff` use the same markers. The files
 `fixtures/parse/ok-*` and the files in `fixtures/examples/` must parse with no
-diagnostics. The project file `fixtures/examples/effektive.json` registers the host interface of the examples.
+diagnostics.
 
 ## Target lock
 
@@ -155,7 +155,7 @@ needs a change of the lockfile. To change a dependency on purpose, run
 ## Format and lint scope
 
 `deno fmt` skips `docs/`, `src/core/ir.ts`, `editors/vscode/node_modules/`, and
-every `.eff` and `.effi` file. The file `ir.ts` keeps the layout of its
+every `.eff` file. The file `ir.ts` keeps the layout of its
 published copy. `tests/ir_site_slow_test.ts` compares the output of `site:ir`
 with `typed-ir.ts` byte for byte, and checks that file alone.
 `deno fmt` checks `fixtures/golden/`. `deno lint` skips `docs/` and

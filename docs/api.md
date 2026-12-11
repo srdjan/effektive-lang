@@ -15,10 +15,8 @@ deno doc src/core/frontend.ts src/core/typescript.ts
 
 ## Using the parser
 
-`parse(source, text, mode)` returns the syntax tree and the diagnostics. The
-`source` value is the path that diagnostic spans carry. The `mode` value is
-`"eff"` or `"effi"`. An explicit `undefined` selects the mode from the extension.
-`fileModeOf(path)` also returns that mode.
+`parse(source, text)` returns the syntax tree and the diagnostics. The
+`source` value is the path that diagnostic spans carry.
 
 `printTree(tree)` prints the tree back to text. The result equals the input for
 every input, including input with errors. Positions count UTF-16 code units, and
@@ -40,6 +38,7 @@ An optional `imports` array restricts direct imports. Each rule contains `from` 
 Patterns match normalized module names without `.eff`. A standalone `*` matches one path segment; `**` matches zero or more. Wildcards occupy a complete segment.
 The first matching `from` rule controls the module. An unmatched module remains unrestricted.
 A forbidden edge reports `module/005` on the import specifier.
+An optional `architecture` array holds rules for exported contracts. The [language reference](language-rules.md#expressions-modes-and-contracts) describes them.
 Configuration and import edits update these diagnostics through the existing `Program` and language server paths.
 
 The result holds the project, one resolution table for each module, and the
@@ -100,8 +99,7 @@ sorted. The table maps each local identity to its type.
 
 The table also maps a node id to a fact that lowering needs. A call node has a
 fact such as `call`, `perform`, `error-construction`, `identity-construction`,
-`some`, `fail`, `retry`, `provide`, or
-`builtin`. The type `NodeFact` in `src/core/tables.ts` lists every kind. A
+`some`, `fail`, `retry`, or `builtin`. The type `NodeFact` in `src/core/tables.ts` lists every kind. A
 `builtin` fact carries the closed function type of a builtin instance: a
 collection operation, `div`, a rounding builtin, `text`, `len`, `at`, or `sort`. A
 bracket literal has a fact that selects array or tuple IR. A field read, an
@@ -381,7 +379,7 @@ Measurement M4 records memory over edits; it does not establish a byte bound.
 `src/core/mod.ts` re-exports the program and the pipeline functions. It also
 re-exports the span table and source map builders, the `deno check` parser and
 mapper, and the diagnostic types with `describeCode`. The IR types are in the
-list too. No entry point exports `parse`, `printTree`, `fileModeOf`,
+list too. No entry point exports `parse`, `printTree`,
 `analyzeProject`, `checkAnalysis`, `checkModuleDeclarations`, `buildInterface`,
 or `validateModule`. The package keeps each in its source module only.
 
@@ -562,7 +560,8 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   fields cannot be renamed. Generated TypeScript is rebuilt through save/build.
 - Completion. Visible locals, module/imported names, applicable builtins/types,
   record fields and service methods respect scope, context, shadowing and
-  partially typed names. There are no automatic imports.
+  partially typed names. The trigger character is `.`. There are no automatic
+  imports.
 - Signature help. The server answers `textDocument/signatureHelp` for ordinary
   calls, with the trigger characters `(` and `,`. The result has the checked
   contract of the callee and the active parameter.
@@ -570,10 +569,15 @@ The server announces `positionEncoding: "utf-16"`. It supports these features.
   modifiers; lexical fallback covers broken regions. There are no delta tokens.
 - Contract quick fixes. Missing entries of a written `fails` clause and of a
   written or closed `with` clause come from checked body effects. An omitted
-  `fails` clause is inferred, so no fix adds one. A fix adds missing services
+  `fails` clause is inferred, so no fix adds one. A fix adds missing service methods
   to a written `with` clause (or inserts a `with` clause on an export whose
   omitted set is closed). Reliable written inline contracts receive validated
   source edits that preserve existing entries. Diagnostic prose is not parsed.
+- Repair quick fixes. They replace a wrong arrow, add parentheses around a bare
+  arrow parameter, expand a shorthand record field, rewrite a retired `imports`
+  header, write the methods of a bare service in a requirement list
+  (`requirement-contract/005`), and omit an `unknown` annotation
+  (`type-mismatch/016`) whose span holds no comment.
 - Clause actions. A code action of the kind `refactor.rewrite` writes the
   inferred failure set of a function as a `fails` clause. The action writes
   `never` for an empty set. Contract quick fixes have the kind `quickfix`. A request
@@ -601,6 +605,7 @@ request.
 | ------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `effektive/generatedTypeScript` | Request      | `{ text, stale }` or `null`. The text is the emitted module. When the module has errors, the text is the last good output and `stale` is true. The result is `null` if it never emitted.                     |
 | `effektive/generatedChanged`    | Notification | The params are `{ uri }`, the URI of the `.eff` source. The first `effektive/generatedTypeScript` request for a module subscribes it. The server sends this message when its text or its stale flag changes. |
+| `effektive/closeGenerated`      | Notification | The params are `{ uri }`. The client sends it when the user closes the generated view of a module. The server then stops sending `effektive/generatedChanged` for that module. |
 | `effektive/stats`               | Request      | `{ revision, rechecked, counts, delta, typeTableSize, memory }`, or `null` for a document with no project. |
 
 In the `effektive/stats` result, `rechecked` lists the modules that the last
