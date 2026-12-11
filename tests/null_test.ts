@@ -3,48 +3,59 @@ import { assertValidProject, checkModule } from "./helpers.ts";
 
 const checked = (source: string) => checkModule(source, "main.eff");
 
-Deno.test("null stays a singleton in inference, arrays, equality, and finite matches", () => {
-  const project = checked(`type Text = string
-type Nil = null
-type Bool = boolean
-type Flag = "yes" | null
-type Nullable = Text | null
-const inferred = null
-const nil: Nil = inferred
-const values: Nil[] = [null, inferred]
-const maybe: Nullable = nil
-const compare = (value: Nullable): Bool => value === null
-const reverse = (value: Nullable): Bool => null !== value
-const finite = (value: Flag): Bool => match value { null => false, "yes" => true }
-const justNull = (value: Nil): Nil => match value { null => null }`);
-  assertValidProject(project);
-});
-
-Deno.test("null does not fit nonnullable values, arithmetic, or unit", () => {
+Deno.test("null is rejected in domain types, expressions, patterns, and record pattern fields", () => {
   for (
     const source of [
-      "const bad: Text = null",
-      "const bad: void = null",
-      "const bad = null + 1",
-      "const bad = null === 1",
-      "const bad: Option<Text> = Some(null)",
-      "const bad = (value: Nil): Int => match value { true => 1 }",
+      "type Nil = null",
+      "type Text = string\ntype Maybe = Text | null",
+      "const x = null",
+      "type Opt = { name?: unknown }\nconst x = (): Opt => ({ name: null })",
+      "type Text = string\nconst f = (x: Option<Text>): boolean => x === null",
+      "type Int = int\nconst f = (x: Int): Int => match x { null => 0, _ => 1 }",
+      'type Rec = { k: "a" }\nconst f = (r: Rec): int => match r { { k: null } => 0, _ => 1 }',
     ]
   ) {
-    const project = checked(
-      "type Text = string\ntype Int = int\ntype Nil = null\n" + source,
-    );
+    const project = checked(source);
     assert(
-      project.diagnostics.some((diagnostic) =>
-        diagnostic.code.startsWith("type-mismatch/") ||
-        diagnostic.code.startsWith("pattern/")
-      ),
+      project.diagnostics.some((d) => d.code === "syntax/020"),
       source + "\n" + JSON.stringify(project.diagnostics),
     );
   }
 });
 
-Deno.test("null-to-missing fields are shadowable and reject nullable sources or descriptor misuse", () => {
+Deno.test("schemaNullable maps wire null into Option<T> with unknown encoded type and is shadowable", () => {
+  const project = checked(`type Text = string
+type Int = int
+service Read { parse(v: Text): Int }
+service Write { print(v: Int): Text }
+const text: Schema<Text> = schema()
+const intS: Schema<Int> = schema()
+const shifted: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(
+  text,
+  intS,
+  (v: Text): Option<Int> with Read.parse ~> Some(Read.parse(v)),
+  (v: Int): Option<Text> with Write.print ~> Some(Write.print(v))
+)
+export const maybeText: Schema<Option<Text>, unknown> = schemaNullable(text)
+export const maybeInt: Schema<Option<Int>, unknown, Read.parse, Write.print> =
+  schemaNullable(shifted)
+export const record: Schema<{ name: Option<Text> }, { name: unknown }> =
+  schemaStruct({ name: maybeText })
+export const read = (input: unknown): Option<Int> fails SchemaError with Read.parse ~>
+  schemaDecode(maybeInt, input)
+export const write = (value: Option<Int>): unknown fails SchemaError with Write.print ~>
+  schemaEncode(maybeInt, value)`);
+  assertValidProject(project);
+
+  assertEquals(
+    checked(`type Text = string
+const schemaNullable = (value: Text): Text => value
+const result: Text = schemaNullable("Ada")`).diagnostics,
+    [],
+  );
+});
+
+Deno.test("schemaNullable and schemaNullToMissingKey reject already-nullable sources, descriptors, and non-schemas", () => {
   assertEquals(
     checked(`type Text = string
 const schemaNullToMissingKey = (value: Text): Text => value
@@ -52,22 +63,24 @@ const result: Text = schemaNullToMissingKey("Ada")`).diagnostics,
     [],
   );
   const prefix = `type Text = string
-type Nil = null
-type Nullable = Text | Nil
 const text: Schema<Text> = schema()
-const nil: Schema<Nil> = schema()
-const nullable: Schema<Nullable> = schemaUnion([text, nil])
+const nullable: Schema<Option<Text>, unknown> = schemaNullable(text)
+const raw: Schema<Text, unknown> = schemaTransform(
+  text,
+  text,
+  (v: Text): Option<Text> => Some(v),
+  (v: Text): Option<Text> => Some(v)
+)
 `;
   for (
     const source of [
+      "const bad = schemaNullable(nullable)",
+      "const bad = schemaNullable(schemaOptionalKey(text))",
+      "const bad = schemaNullable(3)",
       "const bad = schemaNullToMissingKey(nullable)",
       "const bad = schemaNullToMissingKey(schemaOptionalKey(text))",
-      "const bad = schemaDecode(schemaNullToMissingKey(text), null)",
+      "const bad = schemaDecode(schemaNullToMissingKey(text), 1)",
       "const bad = schemaNullToMissingKey(3)",
-      `const fromNull: Schema<Text, Nil> = schemaTransform(nil, text,
-  (value: Nil): Option<Text> => Some("Ada"),
-  (value: Text): Option<Nil> => Some(null))
-const bad = schemaNullToMissingKey(fromNull)`,
     ]
   ) {
     assert(

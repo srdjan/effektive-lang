@@ -4,13 +4,13 @@
 // and records the node.
 import { isErrorId, isTypeId, type ModuleName } from "./ids.ts";
 import { DURATION_ID, INSTANT_ID, isClosedUnitId, type TypeId } from "./ir.ts";
-import { flattenIdentityMembers, isNull } from "./patterns.ts";
+import { flattenIdentityMembers } from "./patterns.ts";
 import {
   type ArithmeticOperator,
   type BinaryOperator,
   isArithmeticOperator,
 } from "./syntax_queries.ts";
-import type { TypeRef, TypeTable } from "./types.ts";
+import { dataOnly, type TypeRef, type TypeTable } from "./types.ts";
 import { indices } from "./runtime.ts";
 type TypeMatch = boolean;
 function isError(table: TypeTable, ref: TypeRef): boolean {
@@ -72,6 +72,64 @@ function adoptedNumericIdentity(
     ? named
     : undefined;
 }
+/**
+ * The identity id when the type, after transparent aliases, is an unrefined
+ * identity over `string`.
+ */
+function stringIdentity(table: TypeTable, ref: TypeRef): TypeId | undefined {
+  const node = table.node(table.unfoldTransparent(ref));
+  if (node.kind !== "named" || isErrorId(node.id)) {
+    return undefined;
+  }
+  const id = node.id;
+  if (table.predicateOf(id) !== undefined) {
+    return undefined;
+  }
+  const base = table.identityBaseOf(id);
+  if (base === undefined) {
+    return undefined;
+  }
+  const baseNode = table.node(table.unfold(base));
+  return baseNode.kind === "primitive" && baseNode.name === "string"
+    ? id
+    : undefined;
+}
+/** The identity id when both operands have one unrefined string identity. */
+function sharedStringIdentity(
+  table: TypeTable,
+  left: TypeRef,
+  right: TypeRef,
+): TypeId | undefined {
+  const shared = stringIdentity(table, left);
+  return shared !== undefined && shared === stringIdentity(table, right)
+    ? shared
+    : undefined;
+}
+/**
+ * The identity id when exactly one operand is an unrefined string identity and
+ * the other operand is unnamed and fits `string`.
+ */
+function adoptedStringIdentity(
+  table: TypeTable,
+  module: string,
+  left: TypeRef,
+  right: TypeRef,
+): TypeId | undefined {
+  const l = stringIdentity(table, left);
+  const r = stringIdentity(table, right);
+  if (l !== undefined && r !== undefined) {
+    return undefined;
+  }
+  const named = l ?? r;
+  if (named === undefined) {
+    return undefined;
+  }
+  const unnamed = l === undefined ? left : right;
+  const body = table.identityBaseOf(named);
+  return body !== undefined && table.isAssignableIn(module, unnamed, body)
+    ? named
+    : undefined;
+}
 export function isBoolean(
   table: TypeTable,
   module: ModuleName,
@@ -88,7 +146,7 @@ function comparisonClass(table: TypeTable, ref: TypeRef): string | undefined {
     const node = table.node(member);
     let current: string | undefined;
     if (node.kind === "literal") {
-      current = node.value === null ? "null" : typeof node.value;
+      current = typeof node.value;
     } else if (node.kind === "primitive") {
       if (node.name === "int" || node.name === "number") {
         current = "number";
@@ -395,7 +453,7 @@ export function operatorResult(
     return orderingResult(table, left, right);
   }
   if (operator === "===" || operator === "!==") {
-    return equalityResult(table, left, right);
+    return equalityResult(table, module, left, right);
   }
   if (isArithmeticOperator(operator)) {
     return arithmeticResult(table, module, operator, left, right);
@@ -428,9 +486,10 @@ function orderingResult(
   return { type: table.boolean, mismatch: mismatch };
 }
 
-/** The result of `===` and `!==`. */
+/** The result of `===` and `!==`: primitive classes or compatible `dataOnly` structures. */
 function equalityResult(
   table: TypeTable,
+  module: ModuleName,
   left: TypeRef,
   right: TypeRef,
 ): OperatorResult {
@@ -439,12 +498,16 @@ function equalityResult(
   }
   const l = comparisonClass(table, left);
   const r = comparisonClass(table, right);
-  const nullable = (isNull(table, left) && table.isAssignable(left, right)) ||
-    (isNull(table, right) && table.isAssignable(right, left));
-  const mismatch = !nullable &&
-    (l === undefined || r === undefined ||
-      !compatibleClasses(table, l, r) || closedUnitsDiffer(l, r));
-  return { type: table.boolean, mismatch: mismatch };
+  if (l !== undefined && r !== undefined) {
+    const mismatch = !compatibleClasses(table, l, r) ||
+      closedUnitsDiffer(l, r);
+    return { type: table.boolean, mismatch: mismatch };
+  }
+  const structural = dataOnly(table, left, "schema", false) &&
+    dataOnly(table, right, "schema", false) &&
+    (table.isEqualityCompatibleIn(module, left, right) ||
+      table.isEqualityCompatibleIn(module, right, left));
+  return { type: table.boolean, mismatch: !structural };
 }
 
 /** The result of `+`, `-`, `*`, `/`, and `%`. */
@@ -498,6 +561,14 @@ function arithmeticResult(
     };
   }
   if (operator === "+" && isStringClass(table, l) && isStringClass(table, r)) {
+    const shared = sharedStringIdentity(table, left, right);
+    if (shared !== undefined) {
+      return { type: table.named(shared), mismatch: false };
+    }
+    const adopted = adoptedStringIdentity(table, module, left, right);
+    if (adopted !== undefined) {
+      return { type: table.named(adopted), mismatch: false };
+    }
     return { type: table.string, mismatch: false };
   }
   return { type: table.error, mismatch: true };

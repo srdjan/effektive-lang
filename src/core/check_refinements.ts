@@ -118,7 +118,7 @@ export type RefinementChecker = {
   readonly condition: (node: NodeId) => Predicate | undefined;
   readonly matchLiteral: (
     subject: NodeId,
-    value: string | number | boolean | null,
+    value: string | number | boolean,
   ) => Predicate | undefined;
   readonly prove: (node: NodeId, expected: TypeRef) => RefinementDecision;
   readonly proveLocal: (id: LocalId, expected: TypeRef) => RefinementDecision;
@@ -260,7 +260,7 @@ export function RefinementChecker(
   }
   function matchLiteral(
     subject: NodeId,
-    value: string | number | boolean | null,
+    value: string | number | boolean,
   ): Predicate | undefined {
     if (typeof value !== "number" || !Number.isSafeInteger(value)) {
       return undefined;

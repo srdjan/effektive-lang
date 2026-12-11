@@ -1,0 +1,9 @@
+export type Int = int
+export type UserId = string
+export type Title = string
+export type Cents = int
+export type Meters = int
+
+export service Clock {
+  readonly tick(): Instant
+}

@@ -375,8 +375,8 @@ const ran = (): void fails Stop with Source.next | Consumer.accept ~> runStream(
 
 const SCHEMA_FAMILY_SOURCE = `type Text = string
 type Int = int
-type Nil = null
-type Nullable = Text | Nil
+type Unused = int
+type Nullable = unknown
 tagged type Short = { name: Text }
 tagged type Long = { name: Text, score: Int }
 type Shape = Short | Long

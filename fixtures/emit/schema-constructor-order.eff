@@ -1,5 +1,5 @@
 import { Int, Text, D, E, M, Read, Write, Defaults, optionalField } from "./schema-constructor-fields.eff"
-type NullableE = E | null
+type NullableE = unknown
 type Required = { settings: D }
 type Optional = { settings?: D }
 type OptionalWire = { settings?: E }

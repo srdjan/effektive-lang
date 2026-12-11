@@ -32,8 +32,6 @@ import {
   randomBetween,
   randomChance,
   randomPick,
-  randomSafeInteger,
-  randomText,
 } from "./support/random_values.ts";
 
 type Random = () => number;
@@ -477,255 +475,102 @@ Deno.test("BP2-32.L1: refined decoders accept exactly the values of the predicat
   });
 });
 
-// ------------------------------------------------ L2: nullable coalesce
-
-/** One value of a nullable union at run time: its TypeScript source and its value. */
-type Runtime = { readonly source: string; readonly value: unknown };
-
-const UNDEFINED: Runtime = { source: "undefined", value: undefined };
-const NULL: Runtime = { source: "null", value: null };
-
-const literal = (value: unknown): Runtime => ({
-  source: JSON.stringify(value),
-  value: value,
-});
-
-type Shape = {
-  /** The type of the subject parameter. */
-  readonly subject: string;
-  /** The result type of the match. */
-  readonly result: string;
-  /** The type of the fallback parameter. */
-  readonly fallback: string;
-  /** True when the fallback can be a literal int. */
-  readonly integerFallback: boolean;
-  readonly values: (random: Random) => readonly Runtime[];
-  readonly fallbacks: (random: Random) => readonly Runtime[];
-};
-
-const integers = (random: Random): Runtime[] =>
-  [0, 1, 2].map(() => literal(randomSafeInteger(random)));
-
-const L2_SHAPES: Readonly<Record<string, Shape>> = {
-  voidNull: {
-    subject: "VoidOrNull",
-    result: "IntOrVoid",
-    fallback: "Int",
-    integerFallback: true,
-    values: () => [UNDEFINED, NULL, UNDEFINED, NULL],
-    fallbacks: integers,
-  },
-  voidAliasNull: {
-    subject: "VoidAliasOrNull",
-    result: "IntOrVoid",
-    fallback: "Int",
-    integerFallback: true,
-    values: () => [NULL, UNDEFINED, NULL, UNDEFINED],
-    fallbacks: integers,
-  },
-  unknownNull: {
-    subject: "UnknownOrNull",
-    result: "IntOrUnknown",
-    fallback: "Int",
-    integerFallback: true,
-    values: (random) => [
-      UNDEFINED,
-      NULL,
-      literal(0),
-      literal(""),
-      literal(false),
-      literal(randomText(random, 3)),
-      literal(randomSafeInteger(random)),
-    ],
-    fallbacks: integers,
-  },
-  handleNull: {
-    subject: "HandleOrNull",
-    result: "Handle",
-    fallback: "Handle",
-    integerFallback: false,
-    values: (random) => [
-      UNDEFINED,
-      NULL,
-      literal(0),
-      literal(randomBetween(random, 1, 99)),
-    ],
-    fallbacks: (random) => [
-      UNDEFINED,
-      literal(0),
-      literal(randomBetween(random, 1, 99)),
-    ],
-  },
-  handleAliasNull: {
-    subject: "HandleAliasOrNull",
-    result: "HandleAlias",
-    fallback: "HandleAlias",
-    integerFallback: false,
-    values: (random) => [
-      NULL,
-      UNDEFINED,
-      literal(randomBetween(random, 1, 99)),
-    ],
-    fallbacks: (random) => [
-      literal(randomBetween(random, 1, 99)),
-      UNDEFINED,
-    ],
-  },
-  nestedNull: {
-    subject: "NestedOrNull",
-    result: "IntOrVoid",
-    fallback: "Int",
-    integerFallback: true,
-    values: (random) => [
-      UNDEFINED,
-      NULL,
-      literal(randomSafeInteger(random)),
-      literal(0),
-    ],
-    fallbacks: integers,
-  },
-  intNull: {
-    subject: "IntOrNull",
-    result: "Int",
-    fallback: "Int",
-    integerFallback: true,
-    values: (random) => [
-      NULL,
-      literal(0),
-      literal(randomSafeInteger(random)),
-      NULL,
-    ],
-    fallbacks: integers,
-  },
-  textNull: {
-    subject: "TextOrNull",
-    result: "Text",
-    fallback: "Text",
-    integerFallback: false,
-    values: (random) => [
-      NULL,
-      literal(""),
-      literal(randomText(random, 4)),
-    ],
-    fallbacks: (random) => [literal(randomText(random, 3)), literal("")],
-  },
-};
+// ------------------------------------------------ L2: structural equality
 
 const L2_SEEDS = [7, 23] as const;
 
-const L2_HEAD = `type Int = int
-type Handle = Int | void
+const L2_SOURCE = `type Int = int
 type Text = string
-type Nil = null
-type HandleAlias = Handle
-type VoidAlias = void
-type VoidOrNull = void | Nil
-type VoidAliasOrNull = VoidAlias | Nil
-type UnknownOrNull = unknown | Nil
-type HandleOrNull = Handle | Nil
-type HandleAliasOrNull = HandleAlias | Nil
-type IntOrVoid = Int | void
-type IntOrUnknown = Int | unknown
-type NestedOrNull = IntOrVoid | Nil
-type IntOrNull = Int | Nil
-type TextOrNull = Text | Nil
+type Flag = boolean
+export type Pair = { a: Int, b: Text, c?: Int }
+export tagged type Circle = { r: Int }
+export tagged type Square = { s: Int }
+export type Shape = Circle | Square
+export type Nested = { shape: Shape, items: Option<Pair>[] }
+
+export const eqPair = (x: Pair, y: Pair): Flag => x === y
+export const nePair = (x: Pair, y: Pair): Flag => x !== y
+export const eqNested = (x: Nested, y: Nested): Flag => x === y
+export const neNested = (x: Nested, y: Nested): Flag => x !== y
 `;
 
-type Matcher = {
-  readonly name: string;
-  readonly cases: readonly (readonly [Runtime, Runtime])[];
-};
-
-/** The encoded result of a match: undefined has its own form, because JSON drops it. */
-const encoded = (value: unknown): unknown =>
-  value === undefined ? { undefined: true } : { value: value };
-
-Deno.test("BP2-32.L2: the emitted coalesce of a nullable match returns the result of the source match", async () => {
+Deno.test("BP2-32.L2: emitted Equal.equals matches structural value equality for composite data", async () => {
   const counts = new Map<string, number>();
   for (const seed of L2_SEEDS) {
     const random = makeRandom(seed);
-    let program = L2_HEAD;
-    const matchers: Matcher[] = [];
-    for (const [name, shape] of Object.entries(L2_SHAPES)) {
-      const values = [...shape.values(random)];
-      const fallbacks = [...shape.fallbacks(random)];
-      const cases: (readonly [Runtime, Runtime])[] = [];
-      for (const value of values) {
-        cases.push([value, randomPick(random, fallbacks)]);
-      }
-      program +=
-        `export const ${name} = (x: ${shape.subject}, fallback: ${shape.fallback}): ${shape.result} =>
-  match x { null => fallback, v => v }
-`;
-      matchers.push({ name, cases });
-      if (shape.integerFallback) {
-        const constant = randomBetween(random, 0, 999);
-        program +=
-          `export const ${name}Literal = (x: ${shape.subject}): ${shape.result} =>
-  match x { null => ${constant}, v => v }
-`;
-        matchers.push({
-          name: `${name}Literal`,
-          cases: values.map((value) => [value, literal(constant)] as const),
-        });
+    const pairs: Array<{
+      readonly a: number;
+      readonly b: string;
+      readonly c?: number;
+    }> = [];
+    for (let i = 0; i < 6; i++) {
+      const a = randomBetween(random, 0, 2);
+      const b = randomPick(random, ["x", "y"]);
+      const hasC = random() < 0.5;
+      pairs.push(hasC ? { a, b, c: randomBetween(random, 0, 1) } : { a, b });
+    }
+    const cases: Array<readonly [number, number]> = [];
+    for (let i = 0; i < pairs.length; i++) {
+      for (let j = 0; j < pairs.length; j++) {
+        cases.push([i, j]);
       }
     }
+    const pairJson = JSON.stringify(pairs);
     const script = `
+import { Option } from "effect";
 import * as M from "./main.ts";
-const mod: Record<string, unknown> = { ...M };
-const encoded = (value: unknown): unknown =>
-  value === undefined ? { undefined: true } : { value: value };
-const out: Record<string, unknown[]> = {};
-${
-      matchers.map((matcher) =>
-        `{
-  const fn = mod[${JSON.stringify(matcher.name)}];
-  if (typeof fn !== "function") throw new Error("missing ${matcher.name}");
-  out[${JSON.stringify(matcher.name)}] = [${
-          matcher.cases.map(([value, fallback]) =>
-            `encoded(fn(${value.source}, ${fallback.source}))`
-          ).join(", ")
-        }];
-}`
-      ).join("\n")
-    }
-console.log(JSON.stringify(out));
+const pairs: ReadonlyArray<M.Pair> = ${pairJson};
+const same = (x: Record<string, unknown>, y: Record<string, unknown>) =>
+  Object.keys(x).length === Object.keys(y).length &&
+  Object.keys(x).every((k) => Object.hasOwn(y, k) && x[k] === y[k]);
+const out: Array<{ eq: boolean; ne: boolean; expected: boolean }> = [];
+for (const [i, j] of ${
+      JSON.stringify(cases)
+    } as ReadonlyArray<readonly [number, number]>) {
+  const pi = pairs[i]!;
+  const pj = pairs[j]!;
+  const left: M.Pair = pi.c === undefined ? { a: pi.a, b: pi.b } : { a: pi.a, b: pi.b, c: pi.c };
+  const right: M.Pair = pj.c === undefined
+    ? { b: pj.b, a: pj.a }
+    : { c: pj.c, b: pj.b, a: pj.a };
+  const eq = M.eqPair(left, right);
+  const ne = M.nePair(left, right);
+  const expected = same(left, right);
+  out.push({ eq, ne, expected });
+}
+const first = pairs[0]!;
+const n1 = { shape: { _tag: "main#Circle" as const, r: 3 }, items: [Option.some(first), Option.none()] };
+const n2 = { shape: { _tag: "main#Circle" as const, r: 3 }, items: [Option.some({ ...first }), Option.none()] };
+const n3 = { shape: { _tag: "main#Square" as const, s: 3 }, items: [Option.some(first), Option.none()] };
+console.log(JSON.stringify({
+  pairs: out,
+  nestedSame: M.eqNested(n1, n2) && !M.neNested(n1, n2),
+  nestedDiff: !M.eqNested(n1, n3) && M.neNested(n1, n3),
+}));
 `;
     const output = await compileStrictTarget(
-      { "effektive.json": "{}", "main.eff": program },
+      { "effektive.json": "{}", "main.eff": L2_SOURCE },
       ["main.eff"],
       script,
       "effektive-runtime-l2-",
     );
-    const actual = JSON.parse(output);
-    const expected: Record<string, unknown[]> = {};
-    for (const matcher of matchers) {
-      expected[matcher.name] = matcher.cases.map(([value, fallback]) => {
-        tally(
-          counts,
-          value.value === undefined
-            ? "undefined input"
-            : value.value === null
-            ? "null input"
-            : "present input",
-        );
-        return encoded(value.value === null ? fallback.value : value.value);
-      });
-    }
-    assert(isRecord(actual), "the output is not an object");
-    for (const matcher of matchers) {
-      assertEquals(
-        actual[matcher.name],
-        expected[matcher.name],
-        `seed ${seed} ${matcher.name}`,
-      );
+    const actual = JSON.parse(output) as {
+      pairs: Array<{ eq: boolean; ne: boolean; expected: boolean }>;
+      nestedSame: boolean;
+      nestedDiff: boolean;
+    };
+    assert(actual.nestedSame, `seed ${seed} nestedSame`);
+    assert(actual.nestedDiff, `seed ${seed} nestedDiff`);
+    for (const row of actual.pairs) {
+      assertEquals(row.eq, row.expected, `seed ${seed} eq`);
+      assertEquals(row.ne, !row.expected, `seed ${seed} ne`);
+      tally(counts, row.expected ? "equal" : "unequal");
     }
   }
-  assertEquals(Object.fromEntries(sortedCounts(counts)), {
-    "null input": 38,
-    "present input": 46,
-    "undefined input": 28,
-  });
+  assert(
+    (counts.get("equal") ?? 0) > 0 && (counts.get("unequal") ?? 0) > 0,
+    JSON.stringify([...counts]),
+  );
 });
 
 // ------------------------------------------------ L3: raised tags are in the inferred set

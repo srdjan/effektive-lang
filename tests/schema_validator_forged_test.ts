@@ -147,27 +147,8 @@ Deno.test("validator rejects forged optional callback failures and requirements"
   );
 });
 
-Deno.test("validator keeps null data distinct from unit and numeric annotations", () => {
+Deno.test("validator rejects forged nullable arguments to schemaNullable and schemaNullToMissingKey", () => {
   const { forge, sources } = lowerFixture("schema-nullable-optional");
-  for (
-    const [change, fragment] of [
-      [{ kind: "literal", value: null }, "does not fit the recorded type null"],
-      [
-        { type: { kind: "primitive", name: "number" } },
-        "expected null, recorded number",
-      ],
-    ] as const
-  ) {
-    const module = forge();
-    Object.assign(nullConstant(module, "inferred"), change);
-    assertValidation(
-      validateModule(module, sources),
-      "validation/002",
-      `${declarationPath(module, "inferred")}.value.type`,
-      fragment,
-      JSON.stringify(change),
-    );
-  }
   const module = forge();
   const field = schemaConstant(module, "collapsedField");
   const nullable = module.declarations.find((value) =>
@@ -185,19 +166,20 @@ Deno.test("validator keeps null data distinct from unit and numeric annotations"
     "schemaNullToMissingKey needs one ordinary Schema",
     "nullable argument",
   );
+  const doubleNullable = forge();
+  const nullableExpr = schemaConstant(doubleNullable, "nullable");
+  Object.assign(nullableExpr.arguments[0], {
+    target: nullable.id,
+    type: nullable.type,
+  });
+  assertValidation(
+    validateModule(doubleNullable, sources),
+    "validation/002",
+    `${declarationPath(doubleNullable, "nullable")}.value`,
+    "schemaNullable needs one ordinary Schema",
+    "double nullable argument",
+  );
 });
-
-/** The null expression that initializes the named constant. */
-function nullConstant(module: ModuleIR, name: string) {
-  const declaration = module.declarations.find((value) =>
-    value.kind === "constant" && value.name === name
-  );
-  assert(
-    declaration?.kind === "constant" && declaration.value.kind === "null",
-    name,
-  );
-  return declaration.value;
-}
 
 Deno.test("independent validator rejects malformed union arity, forged optionality, and unguarded self use", () => {
   const { forge, sources } = lowerFixture("schema-optional-union");

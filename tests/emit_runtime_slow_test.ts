@@ -408,7 +408,7 @@ console.log(JSON.stringify({
   matchSome: M.describe([5, 6], 1),
   matchNone: M.describe([5, 6], 2),
   matchNegative: M.describe([5, 6], -1),
-  nullElement: Option.isSome(M.head([null, 1])) ? { some: Option.getOrThrow(M.head([null, 1])) } : { none: true },
+  noneElement: Option.isSome(M.head([Option.none(), Option.some(1)])) ? { someNone: Option.isNone(Option.getOrThrow(M.head([Option.none(), Option.some(1)]))) } : { none: true },
 }));
 `,
     );
@@ -424,7 +424,7 @@ console.log(JSON.stringify({
       matchSome: 6,
       matchNone: -1,
       matchNegative: -1,
-      nullElement: { some: null },
+      noneElement: { someNone: true },
     });
   });
 });
@@ -1150,127 +1150,107 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("a binding arm takes the value of a nullable union without null", async () => {
+Deno.test("schemaNullable decodes wire null to Option and encodes Option back to null", async () => {
   await withTemporary(async (dir) => {
-    copyDirectory(new URL("emit/core-data/", FIXTURES), dir);
-    build(dir, ["nullable.eff", "nullable-use.eff"]);
+    buildMain(
+      dir,
+      `type Text = string
+const text: Schema<Text> = schema()
+export const maybeText: Schema<Option<Text>, unknown> = schemaNullable(text)
+export const row: Schema<{ label: Option<Text> }, { label: unknown }> =
+  schemaStruct({ label: maybeText })
+export const readRow = (input: unknown): { label: Option<Text> } fails SchemaError ~>
+  schemaDecode(row, input)
+export const writeRow = (value: { label: Option<Text> }): { label: unknown } fails SchemaError ~>
+  schemaEncode(row, value)
+`,
+    );
     const result = await runScript(
       dir,
       `
-import * as M from "./nullable.ts";
-import * as U from "./nullable-use.ts";
+import { Effect, Option } from "effect";
+import { readRow, writeRow } from "./main.ts";
 
+const absent = await Effect.runPromise(readRow({ label: null }));
+const present = await Effect.runPromise(readRow({ label: "Ada" }));
+const encodedAbsent = await Effect.runPromise(writeRow({ label: Option.none() }));
+const encodedPresent = await Effect.runPromise(writeRow({ label: Option.some("Ada") }));
 console.log(JSON.stringify({
-  plusTenNull: U.plusTen(null),
-  plusTenSome: U.plusTen(5),
-  longNull: M.longName(null),
-  longSome: M.longName({ r: 9 }),
-  nextNull: M.next(null),
-  nextTwo: M.next(2),
-  nextZero: M.next(0),
-  priceNull: M.price(null),
-  priceSome: M.price(250),
-  orNilNull: M.orNil(null),
-  orNilSome: M.orNil(7),
-  fromConstant: M.fromConstant(),
-  fromBlock: M.fromBlock(),
-  shapedNull: M.shaped(null),
-  shapedCircle: M.shaped({ _tag: "nullable#Circle", radius: 4 }),
-  shapedSquare: M.shaped({ _tag: "nullable#Square", side: 5 }),
-  nestedNull: M.shapedNested(null),
-  nestedCircle: M.shapedNested({ _tag: "nullable#Circle", radius: 6 }),
-  nestedSquare: M.shapedNested({ _tag: "nullable#Square", side: 7 }),
-  wildNull: M.wild(null),
-  wildSome: M.wild(3),
-  flag: [M.flag(null), M.flag(true), M.flag(false)],
-  mode: [M.mode(null), M.mode("a"), M.mode("b")],
-  modeNil: [M.modeNil(null), M.modeNil("a"), M.modeNil("b")],
-  orZeroNull: M.orZero(null),
-  orZeroFive: M.orZero(5),
-  orZeroZero: M.orZero(0),
-  orCentsNull: M.orCents(null),
-  orCentsSome: M.orCents(250),
-  orIf: [M.orIf(null, true), M.orIf(null, false), M.orIf(0, true), M.orIf(4, false)],
-  orPlus: [M.orPlus(null), M.orPlus(4)],
-  orNested: [M.orNested(null, null), M.orNested(null, 6), M.orNested(2, 6), M.orNested(0, 6)],
-  orBlock: M.orBlock(),
+  absentIsNone: Option.isNone(absent.label),
+  presentValue: Option.getOrUndefined(present.label),
+  encodedAbsent,
+  encodedPresent,
 }));
 `,
     );
     assertEquals(result, {
-      plusTenNull: 0,
-      plusTenSome: 15,
-      longNull: 0,
-      longSome: 9,
-      nextNull: 0,
-      nextTwo: 3,
-      nextZero: 1,
-      priceNull: 0,
-      priceSome: 250,
-      orNilNull: 0,
-      orNilSome: 7,
-      fromConstant: 0,
-      fromBlock: 0,
-      shapedNull: 0,
-      shapedCircle: 4,
-      shapedSquare: 5,
-      nestedNull: 0,
-      nestedCircle: 6,
-      nestedSquare: 7,
-      wildNull: 0,
-      wildSome: 1,
-      flag: [0, 1, 2],
-      mode: [0, 1, 2],
-      modeNil: [0, 1, 2],
-      orZeroNull: 0,
-      orZeroFive: 5,
-      orZeroZero: 0,
-      orCentsNull: 0,
-      orCentsSome: 250,
-      orIf: [1, 2, 0, 4],
-      orPlus: [1, 5],
-      orNested: [0, 6, 2, 0],
-      orBlock: 3,
+      absentIsNone: true,
+      presentValue: "Ada",
+      encodedAbsent: { label: null },
+      encodedPresent: { label: "Ada" },
     });
   });
 });
 
-Deno.test("a nullable match runs its null arm only for null", async () => {
+Deno.test("structural === and !== compare dataOnly composites by value via Equal.equals", async () => {
   await withTemporary(async (dir) => {
     buildMain(
       dir,
-      [
-        "service Counter { next(): Int }",
-        "export const orNext = (x: MaybeInt): Int with Counter.next ~> match x { null => Counter.next(), present => present }",
-        "type Int = int",
-        "type MaybeInt = Int | null",
-        "",
-      ].join("\n"),
+      `type Int = int
+type Text = string
+type Flag = boolean
+export type Pair = { a: Int, b: Text }
+export tagged type Circle = { radius: Int }
+export tagged type Square = { side: Int }
+export type Shape = Circle | Square
+export error Boom = { code: Int, tags: Text[] }
+export const eqRec = (x: Pair, y: Pair): Flag => x === y
+export const neRec = (x: Pair, y: Pair): Flag => x !== y
+export const eqShape = (x: Shape, y: Shape): Flag => x === y
+export const eqOpt = (x: Option<Pair>, y: Option<Pair>): Flag => x === y
+export const eqList = (x: Pair[], y: Pair[]): Flag => x === y
+export const eqTuple = (x: [Int, Option<Text>], y: [Int, Option<Text>]): Flag => x === y
+export const eqErr = (x: Boom, y: Boom): Flag => x === y
+export const mkBoom = (code: Int, tags: Text[]): Boom => Boom({ code: code, tags: tags })
+`,
     );
     const result = await runScript(
       dir,
       `
-import { Effect, Layer } from "effect";
-import { Counter, orNext } from "./main.ts";
+import { Option } from "effect";
+import * as M from "./main.ts";
 
-let calls = 0;
-const Live = Layer.succeed(Counter)({
-  next: () => Effect.sync(() => ++calls),
-});
-const run = (x: number | null) => Effect.runSync(orNext(x).pipe(Effect.provide(Live)));
-const five = run(5);
-const zero = run(0);
-const afterValues = calls;
-const none = run(null);
-console.log(JSON.stringify({ five, zero, afterValues, none, calls }));
+console.log(JSON.stringify({
+  recSame: M.eqRec({ a: 1, b: "x" }, { b: "x", a: 1 }),
+  recDiff: M.neRec({ a: 1, b: "x" }, { a: 2, b: "x" }),
+  shapeSame: M.eqShape({ _tag: "main#Circle", radius: 5 }, { _tag: "main#Circle", radius: 5 }),
+  shapeDiff: M.eqShape({ _tag: "main#Circle", radius: 5 }, { _tag: "main#Square", side: 5 }),
+  optSomeSame: M.eqOpt(Option.some({ a: 1, b: "x" }), Option.some({ a: 1, b: "x" })),
+  optNoneSame: M.eqOpt(Option.none(), Option.none()),
+  optMixed: M.eqOpt(Option.some({ a: 1, b: "x" }), Option.none()),
+  listSame: M.eqList([{ a: 1, b: "x" }], [{ a: 1, b: "x" }]),
+  listDiff: M.eqList([{ a: 1, b: "x" }], [{ a: 1, b: "y" }]),
+  tupleSame: M.eqTuple([1, Option.some("ok")], [1, Option.some("ok")]),
+  tupleDiff: M.eqTuple([1, Option.some("ok")], [1, Option.none()]),
+  errSame: M.eqErr(M.mkBoom(404, ["a", "b"]), M.mkBoom(404, ["a", "b"])),
+  errDiff: M.eqErr(M.mkBoom(404, ["a"]), M.mkBoom(500, ["a"])),
+}));
 `,
     );
     assertEquals(result, {
-      five: 5,
-      zero: 0,
-      afterValues: 0,
-      none: 1,
-      calls: 1,
+      recSame: true,
+      recDiff: true,
+      shapeSame: true,
+      shapeDiff: false,
+      optSomeSame: true,
+      optNoneSame: true,
+      optMixed: false,
+      listSame: true,
+      listDiff: false,
+      tupleSame: true,
+      tupleDiff: false,
+      errSame: true,
+      errDiff: false,
     });
   });
 });
@@ -1624,7 +1604,7 @@ Deno.test("B21: Duration / NonZero truncates toward zero and $int normalizes -0 
 type Int = int
 type NonZero = int where (n) => n !== 0
 export const divDur = (d: Duration, n: NonZero): Duration => d / n
-export const mulInt = (a: Int, b: Int): Int => a * b
+export const mulInt = (a: Int, b: Int): Int => Int(a * b)
 export const negInt = (a: Int): Int => -a
 `,
     },
@@ -1879,44 +1859,48 @@ export const FeedLive = Layer.succeed(Feed)({
   });
 });
 
-Deno.test("PRU4.3: match on void | null and unknown | null preserves undefined at runtime", async () => {
+Deno.test("PRU4.3: schemaNullable preserves falsy present values (0, empty string, false) vs null at runtime", async () => {
   const output = await compileStrictTarget(
     {
       "effektive.json": "{}",
       "main.eff": `
 type Int = int
-type Nil = null
-type VoidOrNull = void | Nil
-type UnknownOrNull = unknown | Nil
-type IntOrVoid = Int | void
-type IntOrUnknown = Int | unknown
-
-export const matchVoid = (x: VoidOrNull): IntOrVoid =>
-  match x { null => 1, v => v }
-export const matchUnknown = (x: UnknownOrNull): IntOrUnknown =>
-  match x { null => 1, v => v }
+type Text = string
+type Flag = boolean
+const intS: Schema<Int> = schema()
+const textS: Schema<Text> = schema()
+const flagS: Schema<Flag> = schema()
+export const maybeInt: Schema<Option<Int>, unknown> = schemaNullable(intS)
+export const maybeText: Schema<Option<Text>, unknown> = schemaNullable(textS)
+export const maybeFlag: Schema<Option<Flag>, unknown> = schemaNullable(flagS)
+export const decodeInt = (input: unknown): Option<Int> fails SchemaError ~> schemaDecode(maybeInt, input)
+export const decodeText = (input: unknown): Option<Text> fails SchemaError ~> schemaDecode(maybeText, input)
+export const decodeFlag = (input: unknown): Option<Flag> fails SchemaError ~> schemaDecode(maybeFlag, input)
 `,
     },
     ["main.eff"],
     `
-import { matchVoid, matchUnknown } from "./main.ts";
+import { Effect, Option } from "effect";
+import { decodeFlag, decodeInt, decodeText } from "./main.ts";
 
 console.log(JSON.stringify({
-  voidUndefIsUndef: matchVoid(undefined) === undefined,
-  voidNull: matchVoid(null),
-  unknownUndefIsUndef: matchUnknown(undefined) === undefined,
-  unknownNull: matchUnknown(null),
-  unknownValue: matchUnknown("keep"),
+  zero: Option.getOrUndefined(await Effect.runPromise(decodeInt(0))),
+  intNull: Option.isNone(await Effect.runPromise(decodeInt(null))),
+  empty: Option.getOrUndefined(await Effect.runPromise(decodeText(""))),
+  textNull: Option.isNone(await Effect.runPromise(decodeText(null))),
+  falseVal: Option.getOrUndefined(await Effect.runPromise(decodeFlag(false))),
+  flagNull: Option.isNone(await Effect.runPromise(decodeFlag(null))),
 }));
 `,
     "effektive-review-pru4-3-",
   );
   assertEquals(JSON.parse(output), {
-    voidUndefIsUndef: true,
-    voidNull: 1,
-    unknownUndefIsUndef: true,
-    unknownNull: 1,
-    unknownValue: "keep",
+    zero: 0,
+    intNull: true,
+    empty: "",
+    textNull: true,
+    falseVal: false,
+    flagNull: true,
   });
 });
 

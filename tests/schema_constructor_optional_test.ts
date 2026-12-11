@@ -43,16 +43,16 @@ Deno.test("optional constructor inputs keep required keys, complete Options and 
       ["type-mismatch/005", "the record is missing the field `settings`", "{}"],
     ],
     [
-      "const bad = schemaMake(nullMissing, { settings: null })",
+      "const bad = schemaMake(nullMissing, { settings: 1 })",
       [
         "execution-mode/002",
         PURE_CONSTANT,
-        "schemaMake(nullMissing, { settings: null })",
+        "schemaMake(nullMissing, { settings: 1 })",
       ],
       [
         "type-mismatch/003",
-        "the field `settings` has type null, but M is expected",
-        "null",
+        "the field `settings` has type int, but M is expected",
+        "1",
       ],
     ],
     [

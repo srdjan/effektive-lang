@@ -32,8 +32,8 @@ export const instantMinus = (i: Instant, d: Duration): Instant => i - d
 export const durationPlus = (d: Duration, e: Duration): Duration => d + e
 export const durationTimes = (d: Duration, n: Int): Duration => d * n
 export const durationOver = (d: Duration, n: Positive): Duration => d / n
-export const remainder = (a: Positive, b: Positive): Int => a % b
-export const numberRemainder = (a: Num, b: Num): Num => a % b
+const remainder = (a: Positive, b: Positive) => a % b
+const numberRemainder = (a: Num, b: Num) => a % b
 export const textRemainder = (a: Text, b: Text): Text => a + b
 `;
 
@@ -49,7 +49,7 @@ const TEXT_OR_INT: Type = {
     { kind: "primitive", name: "int" },
   ],
 };
-const LITERAL_TEXT: Type = { kind: "literal", value: "a" };
+const LITERAL_BOOL: Type = { kind: "literal", value: true };
 const PRIMITIVE_NUMBER: Type = { kind: "primitive", name: "number" };
 
 function functionOf(ir: ModuleIR, name: string) {
@@ -110,16 +110,16 @@ Deno.test("&& rejects a non-boolean left operand", () => {
   ]);
 });
 
-Deno.test("=== rejects a literal operand against a mixed union", () => {
+Deno.test("=== rejects an incompatible literal operand against a mixed union", () => {
   assertEquals(
     forged((ir) => {
       forgeParameter(ir, "equal", 0, TEXT_OR_INT);
-      forgeParameter(ir, "equal", 1, LITERAL_TEXT);
+      forgeParameter(ir, "equal", 1, LITERAL_BOOL);
     }),
     [
       "validation/002 declarations[8].body.left.type: expected string | int, recorded type:m#Text",
-      'validation/002 declarations[8].body: the operator === does not accept operands of type string | int and "a"',
-      'validation/002 declarations[8].body.right.type: expected "a", recorded type:m#Text',
+      "validation/002 declarations[8].body: the operator === does not accept operands of type string | int and true",
+      "validation/002 declarations[8].body.right.type: expected true, recorded type:m#Text",
     ],
   );
 });
@@ -279,9 +279,9 @@ type Pos = int where (n) => n > 0
 export const keep = (p: Positive): Positive => p
 export const plus = (a: Int, b: Int): Int => a + b
 export const minus = (a: Int, b: Int): Int => a - b
-export const times = (a: Int, b: Int): Int => a * b
-export const over = (a: Int, b: Int): Num => a / b
-export const rest = (a: Pos, b: Pos): Int => a % b
+const times = (a: Int, b: Int) => a * b
+const over = (a: Int, b: Int) => a / b
+const rest = (a: Pos, b: Pos) => a % b
 `;
 
 const POSITIVE: Type = { kind: "named", id: "type:lib#Positive" };
@@ -479,40 +479,141 @@ const used = (source: Stream<Int, Stop, Work.value>): Stream<Int, Stop | Other, 
   ]);
 });
 
-Deno.test("equality of two nullable operands without a null operand is rejected", () => {
+Deno.test("structural equality validator rejects mismatched composites, non-data types, and identity-erased adoption", () => {
   const lowered = lowerSourceText(`
 type Int = int
 type Text = string
+type UserId = string
+type Cents = int
 type Bool = boolean
-type Nullable = Text | null
-type Count = Int | null
-const same = (x: Nullable, y: Nullable): Bool => x === null
-const different = (x: Nullable, y: Count): Bool => x !== null
+tagged type Circle = { radius: Int }
+tagged type Square = { side: Int }
+export const sameCircle = (a: Circle, b: Circle): Bool => a === b
+export const sameOpt = (a: Option<Duration>, b: Option<Duration>): Bool => a === b
+export const keepId = (u: UserId): UserId => u + ""
+export const prod = (a: Cents, b: Cents): Cents => Cents(a * b)
+export const localProd = (a: Cents, b: Cents): Cents => {
+  const p = a * b
+  Cents(p)
+}
 `);
-  const nullable = { kind: "named", id: "type:m#Nullable" };
-  const count = { kind: "named", id: "type:m#Count" };
-  const reference =
-    (name: string, id: string, type: unknown) => (d: unknown) => ({
-      kind: "reference",
-      target: `local:m#${name}/${id}`,
-      type,
-      execution: "pure",
-      effects: MUT_NONE,
-      span: mutChild(mutAt(d, "body.right"), "span"),
-    });
+  const square = { kind: "named", id: "type:m#Square" };
+  const plainCircle = {
+    kind: "record",
+    fields: [{
+      name: "radius",
+      type: { kind: "named", id: "type:m#Int" },
+      optional: false,
+    }],
+  };
+  const optInt = {
+    kind: "option",
+    element: { kind: "named", id: "type:m#Int" },
+  };
+  const unknownT = { kind: "primitive", name: "unknown" };
+  const fnT = {
+    kind: "function",
+    parameters: [],
+    result: { kind: "named", id: "type:m#Int" },
+    execution: "pure",
+    effects: MUT_NONE,
+  };
   const rule = "does not accept operands of type";
   runIrMutations(lowered, [
     {
-      label: "x === y with equal nullable unions",
-      declaration: "same",
-      edits: [["body.right", reference("same", "y", nullable)]],
+      label: "Circle === Square rejected",
+      declaration: "sameCircle",
+      edits: [
+        ["parameters[1].type", () => square],
+        ["type.parameters[1]", () => square],
+        ["body.right.type", () => square],
+      ],
       expected: [{ code: "validation/002", path: "body", fragment: rule }],
     },
     {
-      label: "x !== y with different nullable unions",
-      declaration: "different",
-      edits: [["body.right", reference("different", "y", count)]],
+      label: "Circle === { radius: Int } rejected",
+      declaration: "sameCircle",
+      edits: [
+        ["parameters[1].type", () => plainCircle],
+        ["type.parameters[1]", () => plainCircle],
+        ["body.right.type", () => plainCircle],
+      ],
       expected: [{ code: "validation/002", path: "body", fragment: rule }],
+    },
+    {
+      label: "Option<Duration> === Option<Int> rejected",
+      declaration: "sameOpt",
+      edits: [
+        ["parameters[1].type", () => optInt],
+        ["type.parameters[1]", () => optInt],
+        ["body.right.type", () => optInt],
+      ],
+      expected: [{ code: "validation/002", path: "body", fragment: rule }],
+    },
+    {
+      label: "unknown === unknown rejected",
+      declaration: "sameCircle",
+      edits: [
+        ["parameters[0].type", () => unknownT],
+        ["parameters[1].type", () => unknownT],
+        ["type.parameters[0]", () => unknownT],
+        ["type.parameters[1]", () => unknownT],
+        ["body.left.type", () => unknownT],
+        ["body.right.type", () => unknownT],
+      ],
+      expected: [{ code: "validation/002", path: "body", fragment: rule }],
+    },
+    {
+      label: "function === function rejected",
+      declaration: "sameCircle",
+      edits: [
+        ["parameters[0].type", () => fnT],
+        ["parameters[1].type", () => fnT],
+        ["type.parameters[0]", () => fnT],
+        ["type.parameters[1]", () => fnT],
+        ["body.left.type", () => fnT],
+        ["body.right.type", () => fnT],
+      ],
+      expected: [{ code: "validation/002", path: "body", fragment: rule }],
+    },
+    {
+      label:
+        "UserId + literal string keeps UserId rather than widening to string",
+      declaration: "keepId",
+      edits: [
+        ["body.type", () => ({ kind: "primitive", name: "string" })],
+      ],
+      expected: [{
+        code: "validation/002",
+        path: "body.type",
+        fragment: "expected type:m#UserId, recorded string",
+      }],
+    },
+    {
+      label: "Cents * Cents cannot adopt Cents without nominal constructor",
+      declaration: "prod",
+      edits: [
+        ["body", (d) => mutChild(mutAt(d, "body"), "value")],
+      ],
+      expected: [{
+        code: "validation/002",
+        path: "body",
+        fragment: "does not fit the declared result type:m#Cents",
+      }],
+    },
+    {
+      label:
+        "erased local from Cents * Cents cannot adopt Cents without nominal constructor",
+      declaration: "localProd",
+      edits: [
+        ["body.result", (d) => mutChild(mutAt(d, "body.result"), "value")],
+        ["body.type", () => ({ kind: "primitive", name: "int" })],
+      ],
+      expected: [{
+        code: "validation/002",
+        path: "body",
+        fragment: "does not fit the declared result type:m#Cents",
+      }],
     },
   ]);
 });

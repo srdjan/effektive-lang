@@ -39,7 +39,7 @@ import { internal } from "./failure.ts";
 import { servicesOf } from "./identity.ts";
 import { trueFlag } from "../util.ts";
 import type { EmitNames } from "./module_state.ts";
-function literalText(value: string | number | boolean | null): string {
+function literalText(value: string | number | boolean): string {
   return typeof value === "string" ? JSON.stringify(value) : String(value);
 }
 /** Parameter names of function types: `a`, `b`, `c`, ... */
@@ -817,21 +817,9 @@ export function typeDoc(
 // ------------------------------------------------------------------ schemas
 function schemaOfLiterals(
   scope: EmitNames,
-  values: readonly (string | number | boolean | null)[],
+  values: readonly (string | number | boolean)[],
 ): Doc {
   const schema = scope.effect("Schema");
-  if (values.includes(null)) {
-    const nonNull = values.filter((value) => value !== null);
-    return nonNull.length === 0 ? `${schema}.Null` : hugCall(
-      schema,
-      "Union",
-      "[",
-      "]",
-      [schemaOfLiterals(scope, nonNull), `${schema}.Null`],
-      false,
-      undefined,
-    );
-  }
   if (values.length === 1) {
     return member(
       schema,

@@ -732,16 +732,15 @@ export const f = (): Result ~> ${call}
 
 // ------------- L7: a proof about a released local does not reach its namesake
 
-const SHADOW_CONTEXTS = ["if arm", "match nullable", "match Some"] as const;
+const SHADOW_CONTEXTS = ["if arm", "match Some"] as const;
 
 const SHADOW_HEAD = (threshold: number) =>
   `type Int = int
 type Bool = boolean
 type RawBox = { n: Int }
-type Maybe = Int | null
 type Pos = int where (n) => n > ${threshold}
 error G = {}
-export const f = (k: Int, c: RawBox, flag: Bool, o: Maybe, p: Option<Int>): Pos fails G ~> {
+export const f = (k: Int, c: RawBox, flag: Bool, p: Option<Int>): Pos fails G ~> {
 `;
 
 /** A function whose scope proves an inner `k` and does not prove the outer `k`. */
@@ -755,10 +754,6 @@ function shadowProgram(
     const k = c.n
     ${proof}
   } else { fail(G({})) }`,
-    "match nullable": `match (o) {
-    null => { fail(G({})) },
-    k => { ${proof} }
-  }`,
     "match Some": `match (p) {
     Some(k) => { ${proof} },
     None => { fail(G({})) }
@@ -839,8 +834,6 @@ Deno.test("BP2-13.L7: a proof about a released local does not prove a local of t
     ["if arm forged rejected", 8],
     ["match Some accepted", 8],
     ["match Some forged rejected", 8],
-    ["match nullable accepted", 8],
-    ["match nullable forged rejected", 8],
   ]);
 });
 

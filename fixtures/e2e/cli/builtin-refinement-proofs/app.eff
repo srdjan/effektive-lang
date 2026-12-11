@@ -8,7 +8,7 @@ const getPos = (): PosInt => PosInt(2)
 export const safeDiv = (a: Int, b: NonZero): Int => div(a, b)
 export const directDiv = (a: Int): Int => div(a, getPos())
 export const guardedRem = (a: Int, b: Int): Int =>
-  if (b !== 0) { a % b } else { 0 }
+  if (b !== 0) { Int(a % b) } else { 0 }
 export const matchedDiv = (a: Int, b: Int): Int =>
   match b {
     0 => 0,

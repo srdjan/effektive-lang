@@ -11,7 +11,6 @@ export function exprChildren(e: Expr): readonly Expr[] {
   if (e.kind === "take-sink") return [];
   if (e.kind === "now") return [];
   if (e.kind === "random") return [];
-  if (e.kind === "null") return [];
   if (e.kind === "literal") return [];
   if (e.kind === "reference") return [];
   if (e.kind === "none") return [];

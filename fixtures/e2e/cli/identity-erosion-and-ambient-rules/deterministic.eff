@@ -1,0 +1,7 @@
+import { Clock, Meters, UserId } from "./ports.eff"
+
+export const prefixId = (id: UserId): UserId => "usr_" + id
+
+export const area = (w: Meters, h: Meters): Meters => Meters(w * h)
+
+export const fromUserClock = (): Instant with Clock.tick ~> Clock.tick()

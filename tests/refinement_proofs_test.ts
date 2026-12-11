@@ -174,7 +174,7 @@ const bump = (p: Positive): Positive => p + 1
       resolution,
       "m",
       TypeTable(),
-      reachedModules(analysis.value, "m", new Map(), new Map()),
+      reachedModules(analysis.value, "m", new Map(), new Map(), new Map()),
       budget,
       undefined,
     );

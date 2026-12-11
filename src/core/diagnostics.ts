@@ -128,8 +128,10 @@ export const DIAGNOSTIC_CODES = {
     repair: "Bind the record once and read each selected field in order.",
   },
   "syntax/020": {
-    description: "An absence fallback uses `??`.",
-    repair: "Write an exhaustive `match` for the fallback.",
+    description:
+      "Source uses the retired `??` operator or `null` outside Schema wire codecs.",
+    repair:
+      "Use `Option<T>` (`Some`/`None`) with an exhaustive `match` in domain code and `schemaNullable(...)` at wire boundaries.",
   },
   "syntax/021": {
     description: "An import uses the retired header form `imports S from`.",
@@ -260,7 +262,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "requirement-contract/004": {
     description:
-      "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, forbidden Scope, or written contracts).",
+      "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, forbidden Scope/Clock/Random, or written contracts).",
     repair:
       "Change the export so that it follows the `architecture` rule, or change the rule.",
   },
@@ -308,13 +310,12 @@ export const DIAGNOSTIC_CODES = {
   },
   "pattern/001": {
     description:
-      "A match does not cover every value of its subject. Unbounded primitives and nullable unions need a final wildcard or binding arm.",
-    repair:
-      "Add an arm for each missing value, or add a final wildcard or binding arm.",
+      "A match does not cover every value of its subject. Unbounded primitives need a final wildcard arm.",
+    repair: "Add an arm for each missing value, or add a final wildcard arm.",
   },
   "pattern/002": {
     description:
-      "A match arm can never run, because an earlier arm, a wildcard, or a binding arm already matches its values.",
+      "A match arm can never run, because an earlier arm or a wildcard already matches its values.",
     repair:
       "Remove the arm that never runs, or move it before the arm that covers it.",
   },
@@ -326,7 +327,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "pattern/004": {
     description:
-      "A pattern is malformed for its use, a binding arm is misplaced or has no nullable subject, or the subject has a type that version 0 cannot match.",
+      "A pattern is malformed for its use, or the subject has a type that version 0 cannot match.",
     repair: "Rewrite the pattern in a form that the subject type supports.",
   },
   "pattern/005": {

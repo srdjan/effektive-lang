@@ -110,6 +110,7 @@ const PRELUDE = {
   schemaArray: { shadowable: true },
   schemaStruct: { shadowable: true },
   schemaOptionalKey: { shadowable: true },
+  schemaNullable: { shadowable: true },
   schemaNullToMissingKey: { shadowable: true },
   schemaOptionFromOptionalKey: { shadowable: true },
   schemaDefaultKey: { shadowable: true },

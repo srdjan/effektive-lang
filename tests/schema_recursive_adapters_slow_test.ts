@@ -18,7 +18,7 @@ export const linkedNode: Schema<Node,WireNode,Read.parse,Write.print,NodeInput> 
       "effektive.json": "{}",
       "main.eff": fixture,
       "imported.eff": imported + `
-type OtherWire = { score: Text, next?: OtherWire | null }
+type OtherWire = { score: Text, next?: unknown }
 const bad: Schema<Node,OtherWire,Read.parse,Write.print,NodeInput> = node`,
     }),
     "",

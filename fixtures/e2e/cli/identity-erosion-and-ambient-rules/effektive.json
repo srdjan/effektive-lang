@@ -1,0 +1,9 @@
+{
+  "architecture": [
+    {
+      "from": "deterministic",
+      "forbidClock": true,
+      "forbidRandom": true
+    }
+  ]
+}

@@ -42,7 +42,6 @@ export service Db {
 
 const HEAD =
   `import { Boom, Db, Int, Ints, Oops, Pos, Svc, Text, User } from "./svc.eff"
-type MaybeInt = Int | null
 type Wide = int where (n) => n > -1000
 type NonEmpty = Int[] where (a) => len(a) > 0
 type Range = { lo: Int, hi: Int } where (r) => r.lo <= r.hi
@@ -254,12 +253,6 @@ const BINDING_ROWS: readonly Row[] = [
     "(o: Option<Int>, d): Int => match o { Some(value) => value, None => d }",
     "(o: Option<Int>, d: Int): Int => match o { Some(value) => value, None => d }",
     "Option<Int>, Int",
-  ),
-  same(
-    "B18 nullable match",
-    "(o: MaybeInt, d): Int => match o { null => d, present => present }",
-    "(o: MaybeInt, d: Int): Int => match o { null => d, present => present }",
-    "MaybeInt, Int",
   ),
   same(
     "B18 optional field match",
@@ -563,7 +556,7 @@ Deno.test("BP2-17.L2: a form with a binding, spread, fallback, try, using, or ar
   assertEquals(sorted(counts), [
     ["B16", 20],
     ["B17", 22],
-    ["B18", 16],
+    ["B18", 14],
     ["B19", 30],
   ]);
 });
@@ -573,11 +566,11 @@ const EFFECT_ROWS: readonly string[] = [
   "(x): Text => useText(x.name)",
   "(x): Option<Text> => {\n  const u: User = x\n  u.nick\n}",
   "(x, d): Text => {\n  const u: User = x\n  match u.nick { Some(value) => value, None => d }\n}",
-  "(x): Text => Svc.note(x)",
+  "(x): Text ~> Svc.note(x)",
   "(n): Int ~> Svc.ping(n)",
   "(): Int ~> Svc.tick()",
-  "(n): Int => {\n  Svc.tick()\n  risky(n)\n}",
-  "(n, t): Int => {\n  Svc.note(t)\n  Svc.ping(n)\n}",
+  "(n): Int ~> {\n  Svc.tick()\n  risky(n)\n}",
+  "(n, t): Int ~> {\n  Svc.note(t)\n  Svc.ping(n)\n}",
   "(a, b): Int ~> try { Svc.ping(a) } catch { Boom(e) => b }",
   "(sql): Int ~> using (db = Db.open()) {\n  db.query(sql)\n} finally {\n  Db.close()\n}",
   "(x): Int => {\n  const a = x.a\n  useInt(a)\n}",
@@ -703,11 +696,11 @@ Deno.test("BP2-17.L1: the inferred clauses and input types, written out, check a
     }
   }
   assertEquals(sorted(counts), [
-    ["action fails never", 120],
-    ["action matches hint", 62],
-    ["clauses written", 69],
-    ["exported lines", 94],
-    ["inputs written", 76],
+    ["action fails never", 108],
+    ["action matches hint", 70],
+    ["clauses written", 76],
+    ["exported lines", 93],
+    ["inputs written", 63],
     ["no action", 6],
     ["programs", 32],
   ]);
@@ -718,7 +711,7 @@ type Count = int
 type UserId = string
 type Email = string
 type Text = string
-type MaybeUserId = UserId | null
+type MaybeUserId = UserId | Int
 type Pos = int where (n) => n > 0
 type NumBox = { a: number }
 type StrBox = { s: string }

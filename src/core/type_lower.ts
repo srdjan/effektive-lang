@@ -142,7 +142,7 @@ export function checkDeferredSchema(
   const table = lowerer.env.table;
   if (
     !dataOnly(table, entry.decoded, "schema", true) ||
-    !dataOnly(table, entry.encoded, "schema", true) ||
+    !dataOnly(table, entry.encoded, "wire", true) ||
     !dataOnly(table, entry.makeInput, "schema", true)
   ) {
     return lowerer.report(

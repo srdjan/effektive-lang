@@ -102,6 +102,7 @@ type SchemaBuiltinName =
   | "schemaArray"
   | "schemaStruct"
   | "schemaOptionalKey"
+  | "schemaNullable"
   | "schemaNullToMissingKey"
   | "schemaOptionFromOptionalKey"
   | "schemaDefaultKey"
@@ -143,6 +144,13 @@ const SCHEMA_BUILTINS: Readonly<Record<SchemaBuiltinName, SchemaBuiltin>> = {
     acceptsDefault: true,
     preservesMakeInput: true,
     recursion: "guard",
+  },
+  schemaNullable: {
+    op: "nullable",
+    arity: 1,
+    acceptsDefault: false,
+    preservesMakeInput: true,
+    recursion: "reject",
   },
   schemaNullToMissingKey: {
     op: "null-to-missing-key",
@@ -273,6 +281,7 @@ const SCHEMA_HANDLERS: SchemaHandlers = {
   array: (c, call) => schemaArrayCall(c, call),
   struct: (c, call) => schemaStructCall(c, call),
   "optional-key": (c, call) => schemaOptionalKeyCall(c, call),
+  nullable: (c, call) => schemaNullableCall(c, call),
   "null-to-missing-key": (c, call) => schemaNullToMissingKeyCall(c, call),
   "option-from-optional-key": (c, call) =>
     schemaOptionFromOptionalKeyCall(c, call),
@@ -508,7 +517,7 @@ function expectedSchema(c: SchemaContext, call: SchemaCall): {
   }
   if (
     !dataOnly(c.table, hint.decoded, "value", true) ||
-    !dataOnly(c.table, hint.encoded, "value", true) ||
+    !dataOnly(c.table, hint.encoded, "wire-value", true) ||
     !dataOnly(c.table, hint.makeInput ?? hint.decoded, "value", true)
   ) {
     c = c.report(
@@ -783,30 +792,29 @@ function schemaConstructorDefaultCall(
 }
 
 /**
- * Reports a Schema whose decoded or encoded type admits null, at the first
- * argument of the call. The null-to-missing and null-default operations need
- * nonnullable field types.
+ * Reports a Schema whose encoded type is already opaque/nullable (`unknown`), at
+ * the first argument of the call. `schemaNullable`, `schemaNullToMissingKey`,
+ * and `schemaDefaultKey(..., { on: "null" })` require a non-nullable encoded schema.
  */
 function rejectNullableSchema(
   c: SchemaContext,
   call: SchemaCall,
   schema: SchemaNode | undefined,
 ): SchemaContext {
-  const nil = c.table.literal(null);
   if (
     schema !== undefined &&
-    (c.assignable(nil, schema.decoded) || c.assignable(nil, schema.encoded))
+    c.table.unfold(schema.encoded) === c.table.unknown
   ) {
     c = c.report(
       "type-mismatch/010",
-      `${call.name} needs nonnullable decoded and encoded field types`,
+      `${call.name} needs a non-nullable encoded Schema`,
       call.args[0].node,
     );
   }
   return c;
 }
 
-/** The Schema of an optional key over `schema`. The encoded side admits null when `nullEncoded` is set. */
+/** The Schema of an optional key over `schema`. The encoded side is opaque wire `unknown` when `nullEncoded` is set. */
 function optionalKeySchema(
   c: SchemaContext,
   schema: SchemaNode | undefined,
@@ -815,9 +823,7 @@ function optionalKeySchema(
   if (schema === undefined) return c.table.error;
   return c.table.schema(
     schema.decoded,
-    nullEncoded
-      ? c.table.union([schema.encoded, c.table.literal(null)])
-      : schema.encoded,
+    nullEncoded ? c.table.unknown : schema.encoded,
     schema.decodeRequirements,
     schema.encodeRequirements,
     {
@@ -825,6 +831,27 @@ function optionalKeySchema(
       makeInput: schema.makeInput ?? schema.decoded,
       constructorDefault: schema.constructorDefault ?? false,
     },
+  );
+}
+
+function schemaNullableCall(
+  c: SchemaContext,
+  call: SchemaCall,
+): NodeInfo {
+  const initial = firstSchema(c, call);
+  const first = initial.first;
+  const schema = initial.schema;
+  c = rejectNullableSchema(c, call, schema);
+  return c.finish(
+    call.node,
+    schema === undefined ? c.table.error : c.table.schema(
+      c.table.option(schema.decoded),
+      c.table.unknown,
+      schema.decodeRequirements,
+      schema.encodeRequirements,
+      {},
+    ),
+    combine([first]),
   );
 }
 
@@ -906,7 +933,6 @@ function schemaDefaultKeyCall(c: SchemaContext, call: SchemaCall, variant: {
   const first = initial.first;
   const schema = initial.schema;
   if (nullable) c = rejectNullableSchema(c, call, schema);
-  const nil = c.table.literal(null);
   const defaultType = direction === "encoded"
     ? schema?.encoded
     : schema?.decoded;
@@ -965,7 +991,7 @@ function schemaDefaultKeyCall(c: SchemaContext, call: SchemaCall, variant: {
     node,
     schema === undefined ? c.table.error : c.table.schema(
       schema.decoded,
-      nullable ? c.table.union([schema.encoded, nil]) : schema.encoded,
+      nullable ? c.table.unknown : schema.encoded,
       [...schema.decodeRequirements, ...(fallbackFn?.requirements ?? [])],
       schema.encodeRequirements,
       {
@@ -1438,6 +1464,7 @@ export function schemaRows(): Rows<SchemaBuiltinName, SchemaContext> {
     schemaArray: schemaRow(),
     schemaStruct: schemaRow(),
     schemaOptionalKey: schemaRow(),
+    schemaNullable: schemaRow(),
     schemaNullToMissingKey: schemaRow(),
     schemaOptionFromOptionalKey: schemaRow(),
     schemaDefaultKey: schemaRow(),

@@ -46,6 +46,12 @@ import {
   normalizeDiagnostics,
 } from "./diagnostics.ts";
 import { type ModuleName, serviceOfCapability } from "./ids.ts";
+import {
+  type AmbientSummary,
+  ambientSummaryOf,
+  type AmbientUsage,
+  analyzeModuleAmbient,
+} from "./ambient_effects.ts";
 import { architectureRuleDiagnostics } from "./service_bounds.ts";
 import { isCycle, stronglyConnectedComponents } from "./graph.ts";
 import { arrowBody, initOf, kidsOf } from "./syntax_queries.ts";
@@ -109,6 +115,8 @@ export type CheckedModule = {
   readonly constants: ReadonlyMap<ValueId, ConstantBody>;
   /** The mode and the effect sets of every function, in source order. */
   readonly solved: ReadonlyMap<ValueId, Solved>;
+  /** Direct and transitive runtime `Clock` / `Random` uses in this module. */
+  readonly ambient: ReadonlyMap<ValueId, AmbientUsage>;
   /** An error value only when the mode map lacks an entry, which cannot happen after body checking. */
   readonly interface: Result<ModuleInterface, InterfaceError>;
   /** The interface hash, when the interface exists. */
@@ -560,6 +568,7 @@ type ReachedModules = {
   readonly reached: readonly string[];
   readonly graphs: ReadonlyMap<string, TypeGraph>;
   readonly interfaces: ReadonlyMap<string, ModuleInterface>;
+  readonly ambient: ReadonlyMap<ValueId, AmbientSummary>;
 };
 /** The reached modules of `name`, with the type graphs and the interfaces that exist for them. */
 export function reachedModules(
@@ -567,10 +576,12 @@ export function reachedModules(
   name: ModuleName,
   graphs: ReadonlyMap<string, TypeGraph>,
   interfaces: ReadonlyMap<string, ModuleInterface>,
+  ambientSummaries: ReadonlyMap<string, ReadonlyMap<ValueId, AmbientSummary>>,
 ): ReachedModules {
   const reached = reachableModules(analysis, name);
   let importedGraphs = emptyMap<string, TypeGraph>();
   let visible = emptyMap<string, ModuleInterface>();
+  let importedAmbient = emptyMap<ValueId, AmbientSummary>();
   for (const other of reached) {
     const graph = graphs.get(other);
     if (graph !== undefined) {
@@ -580,8 +591,19 @@ export function reachedModules(
     if (iface !== undefined) {
       visible = visible.set(other, iface);
     }
+    const summary = ambientSummaries.get(other);
+    if (summary !== undefined) {
+      for (const entry of summary) {
+        importedAmbient = importedAmbient.set(entry[0], entry[1]);
+      }
+    }
   }
-  return { reached: reached, graphs: importedGraphs, interfaces: visible };
+  return {
+    reached: reached,
+    graphs: importedGraphs,
+    interfaces: visible,
+    ambient: importedAmbient,
+  };
 }
 /** The result of the check of one module: its checked form and its type graph. */
 export type ModuleStep = {
@@ -661,6 +683,25 @@ export function checkModuleStep(
     },
     signatures,
   );
+  const ambient = analyzeModuleAmbient({
+    tree: info.tree,
+    resolution: resolution,
+    declarations: [
+      ...[...bodies.functions.values()].map((fn) => ({
+        id: fn.signature.id,
+        exported: fn.signature.exported,
+        root: fn.bodyNode,
+        table: fn.table,
+      })),
+      ...[...bodies.constants.values()].map((constant) => ({
+        id: constant.signature.id,
+        exported: constant.signature.exported,
+        root: constant.initNode,
+        table: constant.table,
+      })),
+    ],
+    imported: seen.ambient,
+  });
   const archDiagnostics = config === undefined
     ? []
     : architectureRuleDiagnostics({
@@ -672,6 +713,7 @@ export function checkModuleStep(
       functions: bodies.functions.values(),
       constants: bodies.constants.values(),
       solved: bodies.solved,
+      ambient: ambient,
     });
   const graph = buildTypeGraph(declarations, bodies.solved);
   const checkedDiagnostics = [
@@ -706,6 +748,7 @@ export function checkModuleStep(
       functions: bodies.functions,
       constants: bodies.constants,
       solved: bodies.solved,
+      ambient: ambient,
       diagnostics: normalizeDiagnostics([
         ...checkedDiagnostics,
         ...arrows,
@@ -797,6 +840,10 @@ export function driveProject<D extends ModuleDecision>(
   let policy = initialPolicy;
   let graphs = emptyMap<string, TypeGraph>();
   let interfaces = emptyMap<string, ModuleInterface>();
+  let ambientSummaries = emptyMap<
+    string,
+    ReadonlyMap<ValueId, AmbientSummary>
+  >();
   let modules = emptyMap<string, CheckedModule>();
   const diagnostics: Diagnostic[] = [...analysis.diagnostics];
   for (const name of analysis.project.order) {
@@ -805,7 +852,13 @@ export function driveProject<D extends ModuleDecision>(
     if (info === undefined || resolution === undefined) {
       continue;
     }
-    const seen = reachedModules(analysis, name, graphs, interfaces);
+    const seen = reachedModules(
+      analysis,
+      name,
+      graphs,
+      interfaces,
+      ambientSummaries,
+    );
     const decision = policy.decide(name, info, seen);
     let step: ModuleStep;
     if (decision.kind === "check") {
@@ -828,6 +881,14 @@ export function driveProject<D extends ModuleDecision>(
     if (step.checked.interface.ok) {
       interfaces = interfaces.set(name, step.checked.interface.value);
     }
+    let exportedValues = emptySet<ValueId>();
+    for (const entry of step.checked.declarations.values.values()) {
+      if (entry.exported) exportedValues = exportedValues.add(entry.id);
+    }
+    ambientSummaries = ambientSummaries.set(
+      name,
+      ambientSummaryOf(step.checked.ambient, exportedValues),
+    );
     for (const diagnostic of step.checked.diagnostics) {
       diagnostics[diagnostics.length] = diagnostic;
     }

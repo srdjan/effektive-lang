@@ -121,6 +121,7 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("schemaArray", 1),
   ...fixed("schemaStruct", 1),
   ...fixed("schemaOptionalKey", 1),
+  ...fixed("schemaNullable", 1),
   ...fixed("schemaNullToMissingKey", 1),
   ...fixed("schemaOptionFromOptionalKey", 1),
   ...schemaWithOptions("schemaDefaultKey"),

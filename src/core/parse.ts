@@ -1119,12 +1119,19 @@ function createParser(
       return parserEnd(SyntaxKind.NamedType);
     } else if (
       k === TokenKind.String || k === TokenKind.Number ||
-      k === TokenKind.KwTrue || k === TokenKind.KwFalse ||
-      k === TokenKind.KwNull
+      k === TokenKind.KwTrue || k === TokenKind.KwFalse
     ) {
       owner = parserBegin();
       owner = parserTok();
       return parserEnd(SyntaxKind.LiteralType);
+    } else if (k === TokenKind.KwNull) {
+      owner = parserBegin();
+      owner = parserReportAtToken(
+        "syntax/020",
+        "`null` is confined to Schema wire codecs; use `Option<T>` in domain types and `schemaNullable(...)` at wire boundaries",
+      );
+      owner = parserTok();
+      return parserEnd(SyntaxKind.Error);
     } else if (k === TokenKind.LBrace) {
       return parserParseRecordType();
     } else if (k === TokenKind.LBracket) {
@@ -1337,12 +1344,20 @@ function createParser(
     const k = parserKind();
     if (
       k === TokenKind.Number || k === TokenKind.String ||
-      k === TokenKind.KwTrue || k === TokenKind.KwFalse ||
-      k === TokenKind.KwNull
+      k === TokenKind.KwTrue || k === TokenKind.KwFalse
     ) {
       owner = parserBegin();
       owner = parserTok();
       return parserEnd(SyntaxKind.LiteralExpr);
+    }
+    if (k === TokenKind.KwNull) {
+      owner = parserBegin();
+      owner = parserReportAtToken(
+        "syntax/020",
+        "`null` is confined to Schema wire codecs; use `None` in domain code and `schemaNullable(...)` at wire boundaries",
+      );
+      owner = parserTok();
+      return parserEnd(SyntaxKind.Error);
     }
     if (k === TokenKind.Ident) {
       if (
@@ -1706,8 +1721,7 @@ function createParser(
 
   function parserIsLiteralKind(k: TokenKind | undefined): boolean {
     return k === TokenKind.String || k === TokenKind.Number ||
-      k === TokenKind.KwTrue ||
-      k === TokenKind.KwFalse || k === TokenKind.KwNull;
+      k === TokenKind.KwTrue || k === TokenKind.KwFalse;
   }
 
   function parserInvalidPattern(message: string): Parser {
@@ -1769,6 +1783,14 @@ function createParser(
         owner = parserParseName("binding");
         owner = parserEnd(SyntaxKind.NamePattern);
       }
+    } else if (k === TokenKind.KwNull) {
+      owner = parserBegin();
+      owner = parserReportAtToken(
+        "syntax/020",
+        "`null` is confined to Schema wire codecs; match `Option<T>` with `None` and `Some(x)`",
+      );
+      owner = parserTok();
+      owner = parserEnd(SyntaxKind.Error);
     } else if (parserIsLiteralKind(k) || k === TokenKind.Minus) {
       owner = parserParseLiteralPattern();
     } else if (k === TokenKind.LBrace) {
@@ -1799,7 +1821,15 @@ function createParser(
       owner = parserBegin();
       owner = parserParseName("member");
       owner = parserExpectThenNl(TokenKind.Colon, "`:`");
-      if (
+      if (parserKind() === TokenKind.KwNull) {
+        owner = parserBegin();
+        owner = parserReportAtToken(
+          "syntax/020",
+          "`null` is confined to Schema wire codecs; match `Option<T>` with `None` and `Some(x)`",
+        );
+        owner = parserTok();
+        owner = parserEnd(SyntaxKind.Error);
+      } else if (
         parserIsLiteralKind(parserKind()) || parserKind() === TokenKind.Minus
       ) {
         owner = parserParseLiteralPattern();

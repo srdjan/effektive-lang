@@ -118,7 +118,13 @@ function forgeTreeEncoded(ir: ModuleIR, encoded: Type): void {
 }
 
 const INT: Type = { kind: "primitive", name: "int" };
-const NOT_DATA: Type = { kind: "primitive", name: "unknown" };
+const NOT_DATA: Type = {
+  kind: "function",
+  parameters: [],
+  result: INT,
+  execution: "pure",
+  effects: { failures: [], requirements: [] },
+};
 const OPTION_TEXT: Type = {
   kind: "option",
   element: { kind: "named", id: "type:m#Text" },
@@ -264,10 +270,10 @@ Deno.test("schemaRecursive rejects a Schema with a non-data encoded type", () =>
       "validation/001 declarations[10].value.arguments[0].type.parameters[0]: Schema decoded and encoded types must be data only",
       "validation/001 declarations[10].value.arguments[0].type.result: Schema decoded and encoded types must be data only",
       "validation/001 declarations[10].value.arguments[0].parameters[0].type: Schema decoded and encoded types must be data only",
-      "validation/002 declarations[10].value.arguments[0].body: the body type Schema<{ children: type:m#Tree[], score: type:m#Int }, { children: type:m#Tree[], score: type:m#Int }, never, never, { children?: type:m#TreeInput[], score?: type:m#Int }> does not fit the closure result Schema<type:m#Tree, unknown, never, never, type:m#TreeInput>",
-      "validation/002 declarations[10].value.arguments[0].body.arguments[0].fields[1].value.type: expected SchemaConstructorDefault<type:m#Tree[], unknown[], never, never, type:m#TreeInput[]>, recorded SchemaConstructorDefault<type:m#Tree[], type:m#Tree[], never, never, type:m#TreeInput[]>",
-      "validation/002 declarations[10].value.arguments[0].body.arguments[0].fields[1].value: the value of children has type SchemaConstructorDefault<type:m#Tree[], unknown[], never, never, type:m#TreeInput[]>, which does not fit SchemaConstructorDefault<type:m#Tree[], type:m#Tree[], never, never, type:m#TreeInput[]>",
-      "validation/002 declarations[10].value.arguments[0].body.arguments[0].fields[1].value.arguments[0].type: expected Schema<type:m#Tree[], unknown[], never, never, type:m#TreeInput[]>, recorded Schema<type:m#Tree[], type:m#Tree[], never, never, type:m#TreeInput[]>",
+      "validation/002 declarations[10].value.arguments[0].body: the body type Schema<{ children: type:m#Tree[], score: type:m#Int }, { children: type:m#Tree[], score: type:m#Int }, never, never, { children?: type:m#TreeInput[], score?: type:m#Int }> does not fit the closure result Schema<type:m#Tree, () => int [pure], never, never, type:m#TreeInput>",
+      "validation/002 declarations[10].value.arguments[0].body.arguments[0].fields[1].value.type: expected SchemaConstructorDefault<type:m#Tree[], (() => int [pure])[], never, never, type:m#TreeInput[]>, recorded SchemaConstructorDefault<type:m#Tree[], type:m#Tree[], never, never, type:m#TreeInput[]>",
+      "validation/002 declarations[10].value.arguments[0].body.arguments[0].fields[1].value: the value of children has type SchemaConstructorDefault<type:m#Tree[], (() => int [pure])[], never, never, type:m#TreeInput[]>, which does not fit SchemaConstructorDefault<type:m#Tree[], type:m#Tree[], never, never, type:m#TreeInput[]>",
+      "validation/002 declarations[10].value.arguments[0].body.arguments[0].fields[1].value.arguments[0].type: expected Schema<type:m#Tree[], (() => int [pure])[], never, never, type:m#TreeInput[]>, recorded Schema<type:m#Tree[], type:m#Tree[], never, never, type:m#TreeInput[]>",
       "validation/001 declarations[10].value.arguments[0].body.arguments[0].fields[1].value.arguments[0].arguments[0].type: Schema decoded and encoded types must be data only",
     ],
   );

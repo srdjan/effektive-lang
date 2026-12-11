@@ -1017,7 +1017,6 @@ Deno.test("Option matches, try/catch/finally, and using expressions propagate co
 type Int = int
 type Text = string
 type Flag = boolean
-type MaybeInt = Int | null
 error Boom = { delay: Duration }
 service Db {
   open(): { query: (sql: Text) ~> Int }
@@ -1032,10 +1031,6 @@ export const optAnnotated = (o: Option<Int>, d): Int ~>
   match o { Some(value) => value, None => d }
 const optUnannotated = (o: Option<Int>, d): Int =>
   match o { Some(value) => value, None => d }
-export const nullAnnotated = (o: MaybeInt, d): Int ~>
-  match o { null => d, present => present }
-const nullUnannotated = (o: MaybeInt, d): Int =>
-  match o { null => d, present => present }
 export const tryCatch = (a, b): Int ~>
   try { risky(a) } catch { Boom(e) => b }
 export const tryCatchBinding = (a, n): Duration ~>
@@ -1074,14 +1069,6 @@ export const notInnerCall = (x): Flag ~> !isReady(x)
   ]);
   assertEquals(parameterTypes(project, "m", "optUnannotated"), [
     "Option<Int>",
-    "Int",
-  ]);
-  assertEquals(parameterTypes(project, "m", "nullAnnotated"), [
-    "MaybeInt",
-    "Int",
-  ]);
-  assertEquals(parameterTypes(project, "m", "nullUnannotated"), [
-    "MaybeInt",
     "Int",
   ]);
   assertEquals(parameterTypes(project, "m", "tryCatch"), ["Int", "Int"]);
@@ -1237,7 +1224,7 @@ Deno.test("compatible subtype demands pick the most specific type without droppi
   const project = assertCleanAndValid(`
 type Int = int
 type UserId = string
-type MaybeUserId = UserId | null
+type MaybeUserId = UserId | Int
 type Pos = int where (n) => n > 0
 type NumBox = { a: number }
 type StrBox = { s: string }
@@ -1360,7 +1347,7 @@ type Num = number
 type Text = string
 type Flag = boolean
 type Pos = int where (n) => n > 0
-type MaybeInt = Int | null
+type MaybeInt = Option<Int>
 error Boom = { code: Int }
 service Db {
   open(): { query: (sql: Text) ~> Int }
@@ -1372,7 +1359,7 @@ const useDur = (value: Duration): Duration => value
 export const makeTuple = (a, b): [Int, Text] ~> [a, b]
 export const wrapSome = (x): Option<Int> ~> Some(x)
 const wrapSomeUnannotated = (x: Int) => Some(x)
-export const maybeNull = (flag: Flag, x): MaybeInt ~> if (flag) { x } else { null }
+export const maybeNull = (flag: Flag, x): MaybeInt ~> if (flag) { x } else { None }
 export const floatLit = (x): Num ~> x + 1.5
 export const addFromDur = (d: Duration, t): Instant ~> d + t
 export const subDurBoth = (a: Duration, b): Duration ~> a - b

@@ -41,7 +41,6 @@ const STRING: Type = { kind: "primitive", name: "string" };
 const UNIT: Type = { kind: "primitive", name: "unit" };
 const NEVER: Type = { kind: "primitive", name: "never" };
 const UNKNOWN: Type = { kind: "primitive", name: "unknown" };
-const NULL: Type = { kind: "literal", value: null };
 const ALIAS: Type = { kind: "named", id: "type:m#Alias" };
 
 const A = "cap:m#A";
@@ -354,28 +353,16 @@ Deno.test("RetrySchedule: the error type is invariant", () => {
   relate("an alias equals its target", retry(ALIAS), retry(STRING), EQUAL);
 });
 
-// ------------------------------------------------------------ null and unit
+// ------------------------------------------------------------ unit
 
-Deno.test("null and unit do not fit each other in either direction", () => {
-  relate("null against unit", NULL, UNIT, UNRELATED);
-  relate(
-    "null literal against itself",
-    NULL,
-    { kind: "literal", value: null },
-    EQUAL,
-  );
+Deno.test("unit fits itself and not other primitives", () => {
   relate(
     "unit against itself",
     UNIT,
     { kind: "primitive", name: "unit" },
     EQUAL,
   );
-  const nullable: Type = { kind: "union", members: [STRING, NULL] };
-  assert(fits(ENV, NULL, nullable), "null fits a nullable union");
-  assert(!fits(ENV, UNIT, nullable), "unit does not fit a nullable union");
-  const optionalUnit: Type = { kind: "union", members: [STRING, UNIT] };
-  assert(!fits(ENV, NULL, optionalUnit), "null does not fit a union with unit");
-  relate("null against string", NULL, STRING, UNRELATED);
+  relate("unit against string", UNIT, STRING, UNRELATED);
 });
 
 // ------------------------------------------------------------------ nominal

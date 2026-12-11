@@ -31,6 +31,10 @@ export type ArchitectureRuleConfig = {
   readonly forbidServices?: readonly string[];
   /** Reject any exported declaration in matching modules that requires `Scope`. */
   readonly forbidScope?: true;
+  /** Reject any exported declaration in matching modules that uses runtime `Clock` (`now`, `sleep`, `timeout`, scheduled `retry`). */
+  readonly forbidClock?: true;
+  /** Reject any exported declaration in matching modules that uses runtime `Random` (`random`, `randomInt`). */
+  readonly forbidRandom?: true;
   /** Require every exported function in matching modules to write its `fails` clause. */
   readonly writtenContracts?: true;
 };
@@ -53,6 +57,8 @@ export function configKey(config: ProjectConfig): ConfigKey {
       rule.allowServices ?? null,
       rule.forbidServices ?? null,
       rule.forbidScope ?? false,
+      rule.forbidClock ?? false,
+      rule.forbidRandom ?? false,
       rule.writtenContracts ?? false,
     ]) ?? null,
   ]);
@@ -105,6 +111,8 @@ const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "allowServices",
   "forbidServices",
   "forbidScope",
+  "forbidClock",
+  "forbidRandom",
   "writtenContracts",
 ];
 const MODULE_SEGMENT_CHARACTERS =
@@ -336,6 +344,18 @@ export function parseConfig(
           `architecture entry ${i + 1} \`forbidScope\` must be boolean`,
         );
       }
+      const forbidClock = entry["forbidClock"];
+      if (forbidClock !== undefined && typeof forbidClock !== "boolean") {
+        return invalid(
+          `architecture entry ${i + 1} \`forbidClock\` must be boolean`,
+        );
+      }
+      const forbidRandom = entry["forbidRandom"];
+      if (forbidRandom !== undefined && typeof forbidRandom !== "boolean") {
+        return invalid(
+          `architecture entry ${i + 1} \`forbidRandom\` must be boolean`,
+        );
+      }
       const writtenContracts = entry["writtenContracts"];
       if (
         writtenContracts !== undefined && typeof writtenContracts !== "boolean"
@@ -396,6 +416,8 @@ export function parseConfig(
         built = { ...built, forbidServices: forbidServices.value };
       }
       if (forbidScope) built = { ...built, forbidScope: true };
+      if (forbidClock) built = { ...built, forbidClock: true };
+      if (forbidRandom) built = { ...built, forbidRandom: true };
       if (writtenContracts) built = { ...built, writtenContracts: true };
       rules[rules.length] = built;
     }

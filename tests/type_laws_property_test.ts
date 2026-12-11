@@ -101,7 +101,7 @@ Deno.test("assignment of plain types is transitive on both implementations", () 
     validator += check("validator", validatorTable);
   }
   assertEquals(failures.length, 0, report(failures));
-  assertEquals({ checker, validator }, { checker: 13429, validator: 13429 });
+  assertEquals({ checker, validator }, { checker: 14371, validator: 14371 });
 });
 
 Deno.test("the checker and the validator agree on generated pairs", () => {
@@ -140,20 +140,20 @@ Deno.test("the checker and the validator agree on generated pairs", () => {
     }
   }
   assertEquals(disagreements.length, 0, report(disagreements));
-  assertEquals(answers, { fit: 33763, rejected: 46237 });
-  assertEquals(authorityDecided, 1041);
+  assertEquals(answers, { fit: 33678, rejected: 46322 });
+  assertEquals(authorityDecided, 1042);
   assertEquals(Object.fromEntries([...kinds].sort()), {
-    "retry-schedule": 1498,
-    array: 2351,
+    "retry-schedule": 1497,
+    array: 2350,
     effect: 5539,
-    function: 5109,
+    function: 5111,
     layer: 1591,
     literal: 885,
-    named: 5264,
+    named: 5265,
     option: 2411,
     primitive: 1445,
-    record: 1602,
-    ref: 1591,
+    record: 1603,
+    ref: 1589,
     schema: 1572,
     sink: 3670,
     stream: 1545,
@@ -453,39 +453,41 @@ export const f = (r: R, p: Positive): Whole fails SchemaIssue ~>
   assertEquals(sourceCodes(POSITIVE_LIB, main), { checker: [], validator: [] });
 });
 
-// The rule lets another module compare primitive values. A comparison with
-// `null` reads the value and needs no sealed authority, on both sides.
-Deno.test("a null comparison of a foreign sealed type passes on both sides", () => {
+// The rule lets another module compare compatible data values, including
+// Option<Sealed> against None and Sealed against Sealed, without sealed
+// construction authority, while rejecting foreign sealed vs raw base record.
+Deno.test("an Option comparison of a foreign sealed type passes on both sides", () => {
   const lib =
-    "export sealed type Code = null | 1\nexport type Flag = boolean\n";
+    "export sealed type Code = { id: int }\nexport type Flag = boolean\n";
   const main = `import { Code, Flag } from "./lib.eff"
-export const f = (c: Code): Flag => c === null
+export const f = (c: Option<Code>): Flag => c === None
 `;
   assertEquals(sourceCodes(lib, main), { checker: [], validator: [] });
 });
 
-Deno.test("a not-equal null comparison of a foreign sealed type passes on both sides", () => {
+Deno.test("a not-equal Option comparison of a foreign sealed type passes on both sides", () => {
   const lib =
-    "export sealed type Code = null | 1\nexport type Flag = boolean\n";
+    "export sealed type Code = { id: int }\nexport type Flag = boolean\n";
   const main = `import { Code, Flag } from "./lib.eff"
-export const f = (c: Code): Flag => c !== null
+export const f = (c: Option<Code>): Flag => c !== None
 `;
   assertEquals(sourceCodes(lib, main), { checker: [], validator: [] });
 });
 
-Deno.test("a null comparison with null on the left passes on both sides", () => {
+Deno.test("a structural comparison of two values of a foreign sealed record passes on both sides", () => {
   const lib =
-    "export sealed type Code = null | 1\nexport type Flag = boolean\n";
+    "export sealed type Code = { id: int }\nexport type Flag = boolean\n";
   const main = `import { Code, Flag } from "./lib.eff"
-export const f = (c: Code): Flag => null === c
+export const f = (a: Code, b: Code): Flag => a === b
 `;
   assertEquals(sourceCodes(lib, main), { checker: [], validator: [] });
 });
 
-Deno.test("a null comparison of a foreign sealed type without null stays rejected", () => {
-  const lib = "export sealed type Small = 1 | 2\nexport type Flag = boolean\n";
-  const main = `import { Small, Flag } from "./lib.eff"
-export const f = (c: Small): Flag => c === null
+Deno.test("a comparison of a foreign sealed record against a plain record stays rejected", () => {
+  const lib =
+    "export type Int = int\nexport sealed type Code = { id: Int }\nexport type Flag = boolean\n";
+  const main = `import { Code, Flag, Int } from "./lib.eff"
+export const f = (a: Code, b: { id: Int }): Flag => a === b
 `;
   assertEquals(sourceCodes(lib, main), {
     checker: ["type-mismatch/007"],

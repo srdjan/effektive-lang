@@ -82,14 +82,6 @@ Deno.test("recursive adapters reject callback captures and unsupported self path
       ],
     ],
     [
-      fixture + "\ntype Invalid = { next: Invalid | null }",
-      [[
-        "declaration/007",
-        "the type `Invalid` is defined in terms of itself",
-        "Invalid",
-      ]],
-    ],
-    [
       fixture + "\ntype Invalid = { next: Option<Invalid> }",
       [[
         "declaration/007",

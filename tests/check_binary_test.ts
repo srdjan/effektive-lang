@@ -50,11 +50,55 @@ Deno.test("a record equals no scalar, in either operand order", () => {
   ]);
 });
 
-Deno.test("a Duration times a Duration follows the general rules and is an int", () => {
-  assertEquals(body("a: Duration, b: Duration", "a * b", "Int"), []);
+Deno.test("a Duration times a Duration erases identity and requires an explicit constructor", () => {
+  assertEquals(body("a: Duration, b: Duration", "Int(a * b)", "Int"), []);
+  assertEquals(body("a: Duration, b: Duration", "a * b", "Int"), [
+    "type-mismatch/003 the function body has type int (after erasing a type identity), which cannot implicitly adopt Int; construct `Int(...)` explicitly",
+  ]);
   assertEquals(body("a: Duration, b: Duration", "a * b", "Duration"), [
     "type-mismatch/003 the function body has type int, but Duration is expected",
   ]);
   assertEquals(body("a: Duration, b: Duration", "a + b", "Duration"), []);
   assertEquals(body("a: Duration, b: Duration", "a - b", "Duration"), []);
+});
+
+Deno.test("structural === and !== accept compatible dataOnly composites and reject functions, unknown, and mismatched shapes", () => {
+  const extra = `
+type Text = string
+type Pair = [Int, Text]
+tagged type Circle = { radius: Int }
+tagged type Square = { side: Int }
+type Shape = Circle | Square
+error Boom = { code: Int }
+`;
+  const ok = (params: string, expr: string) =>
+    diagnosticsOf(
+      `${TYPES}${extra}export const f = (${params}): Flag => ${expr}\n`,
+    );
+  assertEquals(ok("a: Rec, b: Rec", "a === b"), []);
+  assertEquals(ok("a: Rec, b: Rec", "a !== b"), []);
+  assertEquals(ok("a: Circle, b: Circle", "a === b"), []);
+  assertEquals(ok("a: Shape, b: Shape", "a === b"), []);
+  assertEquals(ok("a: Shape, b: Circle", "a === b"), []);
+  assertEquals(ok("a: Option<Int>, b: Option<Int>", "a === b"), []);
+  assertEquals(ok("a: Option<Int>", "a === None"), []);
+  assertEquals(ok("a: Pair, b: Pair", "a === b"), []);
+  assertEquals(ok("a: Int[], b: Int[]", "a === b"), []);
+  assertEquals(ok("a: Boom, b: Boom", "a === b"), []);
+
+  assertEquals(ok("a: Circle, b: Square", "a === b"), [
+    "type-mismatch/007 the operator `===` does not accept operands of type Circle and Square",
+  ]);
+  assertEquals(ok("a: Circle, b: { radius: Int }", "a === b"), [
+    "type-mismatch/007 the operator `===` does not accept operands of type Circle and { radius: Int }",
+  ]);
+  assertEquals(ok("a: Option<Duration>, b: Option<Int>", "a === b"), [
+    "type-mismatch/007 the operator `===` does not accept operands of type Option<Duration> and Option<Int>",
+  ]);
+  assertEquals(ok("a: unknown, b: unknown", "a === b"), [
+    "type-mismatch/007 the operator `===` does not accept operands of type unknown and unknown",
+  ]);
+  assertEquals(ok("f: (x: Int) => Int, g: (x: Int) => Int", "f === g"), [
+    "type-mismatch/007 the operator `===` does not accept operands of type (Int) => Int and (Int) => Int",
+  ]);
 });

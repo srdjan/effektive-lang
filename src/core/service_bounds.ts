@@ -16,11 +16,13 @@ import {
   serviceOfCapability,
   shortName,
 } from "./ids.ts";
+import type { AmbientUsage } from "./ambient_effects.ts";
 import {
   type CapabilityId,
   type ErrorId,
   type LocalId,
   SCOPE_CAPABILITY,
+  type ValueId,
 } from "./ir.ts";
 import type { SolvedLookup } from "./signatures.ts";
 import type { ModuleInfo } from "./project.ts";
@@ -78,6 +80,7 @@ type ArchitectureRuleInput = PolicyBaseInput & {
   readonly module: ModuleName;
   readonly rules: readonly ArchitectureRuleConfig[];
   readonly solved: SolvedLookup;
+  readonly ambient: ReadonlyMap<ValueId, AmbientUsage>;
 };
 
 function effectiveRequirements(
@@ -185,6 +188,7 @@ export function architectureRuleDiagnostics(
   const diagnostics: Diagnostic[] = [];
 
   function collectRequirementViolations(
+    id: ValueId,
     name: string,
     nameSpan: FunctionSignature["nameSpan"],
     requirements: readonly CapabilityId[],
@@ -192,6 +196,7 @@ export function architectureRuleDiagnostics(
     valueType: TypeRef | undefined,
   ): readonly Diagnostic[] {
     const found: Diagnostic[] = [];
+    const ambient = input.ambient.get(id);
     const serviceCaps = requirements.filter((cap) =>
       cap !== SCOPE_CAPABILITY && serviceOfCapability(cap) !== undefined
     );
@@ -253,6 +258,34 @@ export function architectureRuleDiagnostics(
           `\`${name}\` requires \`Scope\`, which the \`architecture\` rule for \`${input.module}\` forbids`,
           nameSpan,
           requirementRelatedSpans(input.info, fn, [SCOPE_CAPABILITY]),
+        );
+      }
+      if (
+        rule.forbidClock !== undefined && ambient !== undefined &&
+        ambient.clock.length > 0
+      ) {
+        found[found.length] = makeDiagnosticWithRelated(
+          "requirement-contract/004",
+          `\`${name}\` uses runtime \`Clock\`, which the \`architecture\` rule for \`${input.module}\` forbids`,
+          nameSpan,
+          ambient.clock.map((span) => ({
+            span: span,
+            message: "uses runtime `Clock` here",
+          })),
+        );
+      }
+      if (
+        rule.forbidRandom !== undefined && ambient !== undefined &&
+        ambient.random.length > 0
+      ) {
+        found[found.length] = makeDiagnosticWithRelated(
+          "requirement-contract/004",
+          `\`${name}\` uses runtime \`Random\`, which the \`architecture\` rule for \`${input.module}\` forbids`,
+          nameSpan,
+          ambient.random.map((span) => ({
+            span: span,
+            message: "uses runtime `Random` here",
+          })),
         );
       }
     }
@@ -327,6 +360,7 @@ export function architectureRuleDiagnostics(
     }
     for (
       const issue of collectRequirementViolations(
+        fn.signature.id,
         fn.signature.name,
         fn.signature.nameSpan,
         reqs,
@@ -351,6 +385,7 @@ export function architectureRuleDiagnostics(
     );
     for (
       const issue of collectRequirementViolations(
+        constant.signature.id,
         constant.signature.name,
         constant.signature.nameSpan,
         reqs,

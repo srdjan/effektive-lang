@@ -165,7 +165,7 @@ the SHA-256 of the canonical JSON of the closed function type.
 
 The parser recognizes retired pipelines for migration diagnostics. A module
 with pipeline diagnostics gets the `diagnostics` lowering error. The validator
-accepts the `generated: true` marker on bindings in existing version 13 IR.
+accepts the `generated: true` marker on bindings in version 14 IR.
 
 `serializeModule(ir)` returns the canonical JSON text: sorted object keys,
 two-space indentation, and a trailing newline. It returns an error value when an

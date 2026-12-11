@@ -78,9 +78,9 @@ The checker retains the effect set of a retired pipeline stage to report migrati
 
 A `type` declaration has identity by name. It has none when its body is a union with a non-literal member or a bare name.
 
-Examples are `type UserId = string`, `type Cents = int`, `type Status = "pending" | "paid"`, and `type User = { id: UserId, name: Name }`. A literal-only union gives identity. The bodies `void`, `never`, `unknown`, and `null` give identity too.
+Examples are `type UserId = string`, `type Cents = int`, `type Status = "pending" | "paid"`, and `type User = { id: UserId, name: Name }`. A literal-only union gives identity. The bodies `void`, `never`, and `unknown` give identity too.
 
-Two different types with identity never mix. This holds when their bodies are equal and when they come from different modules. A value of a type with identity fits its own body. An unnamed value fits a type with identity when the value fits its body. An unnamed value is a literal, an operator result, or an inline record, array, or tuple literal. A value of another type with identity needs the constructor, as in `Text(key)`. The builtin `Duration` and `Instant` are the closed exceptions: an unnamed value never fits either, so only a duration literal, `now()`, or arithmetic of the two types makes one.
+Two different types with identity never mix. This holds when their bodies are equal and when they come from different modules. A value of a type with identity fits its own body. An unnamed value fits a type with identity when the value fits its body, except that identity-erased operator results (`Cents * Cents`, `Cents / 2`, `Cents % Cents`, `Duration / Duration`, `NonEmpty + ""`) require an explicit constructor to adopt an identity. Unrefined string `+` preserves string identity (`u + ""` keeps `UserId`). An unnamed value is a literal, a non-erased operator result, or an inline record, array, or tuple literal. A value of another type with identity needs the constructor, as in `Text(key)`. The builtin `Duration` and `Instant` are the closed exceptions: an unnamed value never fits either, so only a duration literal, `now()`, or arithmetic of the two types makes one.
 
 The identity exists in the checker. The emitted TypeScript of an untagged type is the schema and the type of its body.
 _Avoid: nominal type, brand type, data type_
@@ -236,11 +236,11 @@ Unannotated methods default to non-idempotent writes; `retry` and replayable `la
 
 ### Architecture rule
 
-A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, or `writtenContracts` across exported contracts (`requirement-contract/004`). `writtenContracts: true` requires each exported function to write its `fails` clause.
+A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, `forbidClock`, `forbidRandom`, or `writtenContracts` across exported contracts (`requirement-contract/004`). `writtenContracts: true` requires each exported function to write its `fails` clause.
 
 ### Design matrix
 
-The checked-contract FR × DP table printed by `effektive check --matrix` (`analyzeArchitectureMatrix`), classifying exported functions by execution mode, replayability (`R`/`I`/`W`), `Scope` use, and overall coupling (`uncoupled`, `decoupled`, or `coupled`).
+The checked-contract FR × DP table printed by `effektive check --matrix` (`analyzeArchitectureMatrix`), classifying exported functions by execution mode, replayability (`R`/`I`/`W`), `Scope` (`S`), ambient `Clock` (`C`), ambient `Random` (`N`), and overall coupling (`uncoupled`, `decoupled`, or `coupled`).
 
 ## Inferred inputs
 

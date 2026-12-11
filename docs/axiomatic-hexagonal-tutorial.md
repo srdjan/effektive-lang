@@ -10,12 +10,12 @@ The complete runnable project is in [fixtures/axiomatic-hexagonal/](../fixtures/
 
 | Concept | Axiomatic Design role | What Effektive enforces at compile time | Lowered Effect 4 primitive |
 | --- | --- | --- | --- |
-| Hexagonal boundaries (`service` ports, `with` clauses, `effektive.json` `architecture` rules) | **Independence Axiom** (decoupled triangular matrix) | The `with` clause of each export lists its service operations (`requirement-contract/001`), while project `architecture` rules enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, and `writtenContracts` across layers (`requirement-contract/004`). | `Context.Service` + `Effect.Effect<A, E, R>` |
+| Hexagonal boundaries (`service` ports, `with` clauses, `effektive.json` `architecture` rules) | **Independence Axiom** (decoupled triangular matrix) | The `with` clause of each export lists its service operations (`requirement-contract/001`), while project `architecture` rules enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, `forbidClock`, `forbidRandom`, and `writtenContracts` across layers (`requirement-contract/004`). | `Context.Service` + `Effect.Effect<A, E, R>` |
 | Refined types, pure core, and explicit errors (`where`, `error`, nominal identity, `pure`) | **Information Axiom** ($I = -\log_2 P$, zero hidden states or throws) | Distinct domain primitives cannot mix implicitly; predicates narrow construction; typed `error` records replace throws; `"pure": true` rejects both effectful functions and exported values/returns holding `Effect`, `Stream`, `Sink`, `Layer`, or impure/fallible closures; `calcSubtotal` lowers as plain sync JS (`R = never`). | `Schema.makeFilter`, `Schema.TaggedError`, plain sync TS |
 | Scoped resources and composable layers (`using ... finally`, `layer(...)`) | **Information Axiom** (deterministic system range) | Connection handles cannot escape `using` and clean up on success, failure, defect, and interruption; `layer(...)` captures upstream services cleanly; the host entry composes layers with `Layer.provide`. | `Effect.acquireUseRelease`, `Effect.context`, `Layer.provide` |
 | Structured concurrency (`map` + `forkScoped`) | **Independence Axiom** (zero orphan tasks) | Concurrent item reservations run in parallel and interrupt siblings on first failure; `forkScoped` rejects typed failures and binds background work to the caller's `Scope`. | `Effect.forEach(..., { concurrency })`, `Effect.forkScoped`, `Scope.Scope` |
 | Replayability in use cases and adapters (`readonly`, `idempotent`, `retry`, `layer(...)`) | **Information Axiom** (eliminates accidental duplicate side effects) | `retry` rejects unannotated port calls (`requirement-contract/003`), and `layer(...)` checks that any method declared `readonly` or `idempotent` calls only compatible (`readonly`/`idempotent`) capabilities. | `Effect.retry`, checked adapter methods |
-| Design matrix analysis (`effektive check --matrix`) | **Independence Axiom** (empirical coupling check) | Inspects the checked contracts of exported functions and reports read/idempotent/write/Scope matrix columns and whether independent entry points stay `decoupled` or are `coupled`. | Checked-contract summary |
+| Design matrix analysis (`effektive check --matrix`) | **Independence Axiom** (empirical coupling check) | Inspects the checked contracts of exported functions and reports read/idempotent/write/Scope/Clock/Random matrix columns and whether independent entry points stay `decoupled` or are `coupled`. | Checked-contract summary |
 
 ## Architectural matrix: Quote Creation
 
@@ -118,7 +118,7 @@ export type Quote = {
 export error OutOfStockError = { sku: Sku }
 export error PersistenceError = { reason: string }
 
-const lineTotal = (item: LineItem): Int => Int(item.price) * Int(item.qty)
+const lineTotal = (item: LineItem): Int => Int(Int(item.price) * Int(item.qty))
 
 export const calcSubtotal = (items: LineItem[]): Cents => {
   const sum = fold(items, 0, (acc, item) => acc + lineTotal(item))
@@ -247,13 +247,13 @@ deno task effektive check "$quote_dir" --matrix
 The compiler verifies all contracts and architecture rules, then outputs the checked-contract FR x DP matrix for exported functions:
 
 ```text
-Axiomatic Design Matrix (decoupled): 4 exports, 5 dependencies
-FR                    Mode    ports#DbPool  Scope  ports#AuditPort  ports#InventoryPort  ports#QuoteRepoPort
-domain#calcSubtotal   pure    .             .      .                .                    .
-storage#saveWithPool  effect  I             .      .                .                    .
-quote#createQuote     effect  .             S      W                W                    I
-quote#submitQuote     effect  .             S      W                W                    I
-legend: R=readonly  I=idempotent  W=write  S=Scope  .=none
+Axiomatic Design Matrix (decoupled): 4 exports, 6 dependencies
+FR                    Mode    ports#DbPool  Clock  Scope  ports#AuditPort  ports#InventoryPort  ports#QuoteRepoPort
+domain#calcSubtotal   pure    .             .      .      .                .                    .
+storage#saveWithPool  effect  I             .      .      .                .                    .
+quote#createQuote     effect  .             C      S      W                W                    I
+quote#submitQuote     effect  .             C      S      W                W                    I
+legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none
 4 modules, 0 diagnostics
 ```
 

@@ -1,7 +1,6 @@
 type Text = string
 type Int = int
-type Nil = null
-type WireValue = Text | Nil
+type WireValue = unknown
 type Decoded = { score: Int }
 type Encoded = { score?: WireValue }
 
@@ -33,7 +32,7 @@ export const passed: Schema<Decoded, Encoded, Read.parse | Defaults.make, Write.
 export const errorDefault: Schema<Decoded, Encoded, Read.parse | Errors.make, Write.print> =
   schemaStruct({ score: schemaDefaultKey(transformed,
     (): Int fails SchemaError with Errors.make ~> Errors.make(), { on: "null" }) })
-export const pureDefault: Schema<Decoded, { score?: Int | Nil }> =
+export const pureDefault: Schema<Decoded, { score?: unknown }> =
   schemaStruct({ score: schemaDefaultKey(integer, (): Int => 7, { on: "null" }) })
 
 

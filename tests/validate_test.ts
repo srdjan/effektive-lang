@@ -458,7 +458,7 @@ function codesOf(ir: unknown, sources: ReadonlyMap<string, string>): string[] {
   ].sort();
 }
 
-for (const version of [1, 2, 3, 4, 8, 9, 10, 11]) {
+for (const version of [1, 2, 3, 4, 8, 9, 10, 11, 13]) {
   Deno.test(`version ${version} IR is rejected with the required wire version`, () => {
     const lowered = lowerText("type Count = int\nconst one = (): Count => 1");
     const previous = copy(lowered.ir) as unknown as { version: number };
@@ -470,7 +470,7 @@ for (const version of [1, 2, 3, 4, 8, 9, 10, 11]) {
     assert(
       diagnostics.some((diagnostic) =>
         diagnostic.code === "validation/008" &&
-        diagnostic.message.includes("light-functional-ir version 13") &&
+        diagnostic.message.includes("light-functional-ir version 14") &&
         diagnostic.message.includes(`version ${version}`)
       ),
     );
@@ -709,7 +709,7 @@ export const f = (x: Int): Option<Int> => Some(x + 1)
 export const g = (): Option<Text> => None
 export const h = (o: Option<Int>): Int => match o { Some(v) => v, None => 0 }
 export const eqs = (a: Text, b: Text): Bool => a === b || a !== "x"
-export const mixed = (a: Int, b: Num): Num => a + b / 2
+export const mixed = (a: Int, b: Num): Num => Num(a + b / 2)
 export const strs = (a: Text): Text => a + "s"
 type Int = int
 type Num = number
@@ -1053,7 +1053,7 @@ Deno.test("types: the result type of an operator is recomputed", () => {
       FORMS,
       "forms",
       (ir, base) =>
-        setAt(ir, `${base("mul")}.body.type`, {
+        setAt(ir, `${base("mul")}.body.value.type`, {
           kind: "primitive",
           name: "number",
         }),
@@ -1064,7 +1064,7 @@ Deno.test("types: the result type of an operator is recomputed", () => {
     mutated(
       FORMS,
       "forms",
-      (ir, base) => setAt(ir, `${base("mul")}.body.operator`, "&&"),
+      (ir, base) => setAt(ir, `${base("mul")}.body.value.operator`, "&&"),
     ),
     ["validation/002"],
   );
@@ -2449,14 +2449,11 @@ export const useAlias = (e: BoomAlias): BoomAlias => e
 Deno.test("V7 & V8: makeRef and unfold match checker widening on inline literal unions and literal identities", () => {
   checkAndValidateFiles({
     "main.eff": `type Text = string
-type OptText = string | null
 type Box = { mode: "a" | "b" }
-type OptBox = { mode: "a" | "b" | null }
 type Tag = "a"
 type Mode = "a" | "b"
 
 export const refInlineUnion = (b: Box): Ref<Text> ~> makeRef(b.mode)
-export const refNullableUnion = (b: OptBox): Ref<OptText> ~> makeRef(b.mode)
 export const refIdentityLit = (t: Tag): Ref<Tag> ~> makeRef(t)
 export const refAliasUnion = (m: Mode): Ref<Mode> ~> makeRef(m)
 

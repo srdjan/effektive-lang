@@ -19,7 +19,7 @@ const PROGRAM = `type Int = int
 type NonZero = int where (n) => n !== 0
 
 export const quotient = (a: Int, b: NonZero): Int => div(a, b)
-export const remainder = (a: Int, b: Int): Int => if (b !== 0) { a % b } else { 0 }
+export const remainder = (a: Int, b: Int): Int => if (b !== 0) { Int(a % b) } else { 0 }
 `;
 
 type Pair = readonly [number, number];
@@ -151,7 +151,7 @@ console.log(JSON.stringify(pairs.map(([a, b]) => {
       "main.eff": [
         "type Int = int",
         "export const q = (a: Int, b: Int): Int => div(a, b)",
-        "export const r = (a: Int, b: Int): Int => a % b",
+        "export const r = (a: Int, b: Int): Int => Int(a % b)",
       ].join("\n"),
     }),
     "",

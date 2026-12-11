@@ -1095,6 +1095,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
   schemaArray: "the operand is a schema value from a declaration",
   schemaStruct: "the operand is a record of schema values from declarations",
   schemaOptionalKey: "the operand is a schema value from a declaration",
+  schemaNullable: "the operand is a schema value from a declaration",
   schemaNullToMissingKey: "the operand is a schema value from a declaration",
   schemaOptionFromOptionalKey:
     "the operand is a schema value from a declaration",

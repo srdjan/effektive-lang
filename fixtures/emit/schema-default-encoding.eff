@@ -1,17 +1,16 @@
 type Text = string
-type Nil = null
-type Nullable = Text | Nil
+type Nullable = Option<Text>
 type Required = { name: Text }
 type Optional = { name?: Text }
 type NullableRequired = { name: Nullable }
-type NullableOptional = { name?: Nullable }
+type NullableOptional = { name?: unknown }
 
 service Read { normalize(value: Text): Text }
 service Write { restore(value: Text): Text fails SchemaIssue }
 service Defaults { make(): Text fails SchemaIssue }
 
 const text: Schema<Text> = schema()
-const nullable: Schema<Nullable> = schema()
+const nullable: Schema<Nullable, unknown> = schemaNullable(text)
 const transformed: Schema<Text, Text, Read.normalize, Write.restore> = schemaTransform(
   text,
   text,
@@ -38,7 +37,7 @@ export const pureOmitted: Schema<Required, Optional> = schemaStruct({
   name: schemaDefaultKey(text, (): Text => "DEFAULT", { encodingStrategy: "omit" })
 })
 export const nullableOmitted: Schema<NullableRequired, NullableOptional> = schemaStruct({
-  name: schemaDefaultKey(nullable, (): Nullable => null, { encodingStrategy: "omit" })
+  name: schemaDefaultKey(nullable, (): Nullable => None, { encodingStrategy: "omit" })
 })
 
 export const readOmitted = (input: unknown): Required fails SchemaError with Read.normalize | Defaults.make ~>

@@ -194,6 +194,11 @@ const schemaRows: Record<SchemaOp, SchemaRow> = {
     acceptsDefault: true,
     recursion: "guarding",
   },
+  "nullable": {
+    run: (c, call) => schemaNullable(c, call),
+    acceptsDefault: false,
+    recursion: "none",
+  },
   "null-to-missing-key": {
     run: (c, call) => schemaNullToMissingKey(c, call),
     acceptsDefault: true,
@@ -429,22 +434,47 @@ function schemaArray(c: ValidatorCore, call: SchemaCall): Comp {
   });
 }
 
-function schemaNullToMissingKey(c: ValidatorCore, call: SchemaCall): Comp {
+function isNullableEncoded(env: ValidatorCore["env"], type: Type): boolean {
+  const unfolded = unfold(env, type);
+  return unfolded.kind === "primitive" && unfolded.name === "unknown";
+}
+
+function schemaNullable(c: ValidatorCore, call: SchemaCall): Comp {
   const input = schemaArg(c, call, 0);
-  const nil: Type = { kind: "literal", value: null };
   if (
     call.args.length !== 1 || input === undefined ||
-    fits(c.env, nil, input.decoded) || fits(c.env, nil, input.encoded)
+    isNullableEncoded(c.env, input.encoded)
   ) {
     return schemaBad(
       c,
       call,
-      "schemaNullToMissingKey needs one ordinary Schema with nonnullable decoded and encoded types",
+      "schemaNullable needs one ordinary Schema with a non-nullable encoded type",
+    );
+  }
+  return schemaResult(call, {
+    kind: "schema",
+    decoded: { kind: "option", element: input.decoded },
+    encoded: { kind: "primitive", name: "unknown" },
+    decodeRequirements: input.decodeRequirements,
+    encodeRequirements: input.encodeRequirements,
+  });
+}
+
+function schemaNullToMissingKey(c: ValidatorCore, call: SchemaCall): Comp {
+  const input = schemaArg(c, call, 0);
+  if (
+    call.args.length !== 1 || input === undefined ||
+    isNullableEncoded(c.env, input.encoded)
+  ) {
+    return schemaBad(
+      c,
+      call,
+      "schemaNullToMissingKey needs one ordinary Schema with a non-nullable encoded type",
     );
   }
   return schemaResult(call, {
     ...input,
-    encoded: { kind: "union", members: [input.encoded, nil] },
+    encoded: { kind: "primitive", name: "unknown" },
     optionalKey: true,
   });
 }
@@ -488,7 +518,6 @@ function schemaDefaultKey(
 ): Comp {
   const name = DEFAULT_KEY_NAMES[op];
   const direction = op === "default-encoded-key" ? "encoded" : "decoded";
-  const nil: Type = { kind: "literal", value: null };
   const input = schemaArg(c, call, 0);
   const fallback = functionArg(c, call, 1);
   const validFailure = fallback !== undefined &&
@@ -529,19 +558,18 @@ function schemaDefaultKey(
   }
   if (
     op === "default-null-key" &&
-    (fits(c.env, nil, input.decoded) ||
-      fits(c.env, nil, input.encoded))
+    isNullableEncoded(c.env, input.encoded)
   ) {
     return schemaBad(
       c,
       call,
-      `${name} needs nonnullable decoded and encoded field types`,
+      `${name} needs a non-nullable encoded field type`,
     );
   }
   return schemaResult(call, {
     ...input,
     encoded: op === "default-null-key"
-      ? { kind: "union", members: [input.encoded, nil] }
+      ? { kind: "primitive", name: "unknown" }
       : input.encoded,
     encodedOptionalKey: true,
     decodeRequirements: sortedUnique([
@@ -739,7 +767,7 @@ function schemaRecursive(c: ValidatorCore, call: SchemaCall): Comp {
     !fits(c.env, expected, fn.parameters[0]) ||
     !fits(c.env, fn.result, expected) || !isQuiet(invocationOf(fn)) ||
     !dataOnly(c.env, hint.decoded, "value") ||
-    !dataOnly(c.env, hint.encoded, "value") ||
+    !dataOnly(c.env, hint.encoded, "wire-value") ||
     !dataOnly(c.env, hint.makeInput ?? hint.decoded, "value") ||
     !guardedSchemaBody(c, call.e.arguments[0])
   ) {

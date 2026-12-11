@@ -18,11 +18,11 @@ import { emptyMap, emptySet, indices, setFrom } from "./runtime.ts";
 import { type NodeId, type SyntaxTree, walk } from "./syntax.ts";
 import { compareText } from "./util.ts";
 
-export type CapabilityAccess = "R" | "I" | "W" | "S";
+export type CapabilityAccess = "R" | "I" | "W" | "S" | "C" | "N";
 
-/** True when the access can change shared state: neither a read nor the Scope. */
+/** True when the access can change shared state: write or idempotent mutation. */
 function isMutating(access: CapabilityAccess): boolean {
-  return access !== "R" && access !== "S";
+  return access === "W" || access === "I";
 }
 
 export type MatrixRow = {
@@ -49,9 +49,9 @@ export type ArchitectureMatrix = {
 };
 
 function accessSeverity(access: CapabilityAccess): number {
-  if (access === "R") return 0;
+  if (access === "W") return 2;
   if (access === "I") return 1;
-  return 2;
+  return 0;
 }
 
 function mergeAccess(
@@ -169,6 +169,12 @@ export function analyzeArchitectureMatrix(
           collectValueCalls(mod.tree, resolution.targets, fnBody.bodyNode),
         );
       }
+      for (const [constId, constBody] of mod.constants) {
+        directCalls = directCalls.set(
+          constId,
+          collectValueCalls(mod.tree, resolution.targets, constBody.initNode),
+        );
+      }
     }
   }
 
@@ -187,6 +193,13 @@ export function analyzeArchitectureMatrix(
           ? "S"
           : accessOfReplayability(replayability.get(capability));
         deps = deps.set(col, mergeAccess(deps.get(col), access));
+      }
+      const ambient = mod.ambient.get(entry.id);
+      if (ambient !== undefined && ambient.clock.length > 0) {
+        deps = deps.set("Clock", "C");
+      }
+      if (ambient !== undefined && ambient.random.length > 0) {
+        deps = deps.set("Random", "N");
       }
       rawRows[rawRows.length] = {
         id: entry.id,
@@ -331,7 +344,7 @@ export function formatArchitectureMatrix(matrix: ArchitectureMatrix): string {
     }
   }
   lines[lines.length] =
-    "legend: R=readonly  I=idempotent  W=write  S=Scope  .=none";
+    "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none";
   if (matrix.coupled.length > 0) {
     lines[lines.length] = "coupled pairs:";
     for (const pair of matrix.coupled) {

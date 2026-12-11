@@ -36,12 +36,6 @@ export type PatternContext = {
 export type MatchState = {
   readonly wildcard: () => boolean;
   readonly markWildcard: () => MatchState;
-  /**
-   * A binding arm of a nullable match: "bound" when it matches every value except
-   * null, "misplaced" when it came before the `null` arm and a diagnostic rejected it.
-   */
-  readonly binding: () => "bound" | "misplaced" | undefined;
-  readonly markBinding: (value: "bound" | "misplaced") => MatchState;
   readonly covered: () => ReadonlySet<string>;
   readonly cover: (key: string) => MatchState;
   /** The discriminator field of a tagged match, once an arm names it. */
@@ -55,7 +49,6 @@ export function literalCoverageKey(value: LiteralValue): string {
 
 export function createMatchState(): MatchState {
   let wildcard = false;
-  let binding: "bound" | "misplaced" | undefined;
   let covered = emptySet<string>();
   let tagField: string | undefined;
 
@@ -65,15 +58,6 @@ export function createMatchState(): MatchState {
 
   function markWildcard(): MatchState {
     wildcard = true;
-    return state;
-  }
-
-  function readBinding(): "bound" | "misplaced" | undefined {
-    return binding;
-  }
-
-  function markBinding(value: "bound" | "misplaced"): MatchState {
-    binding = value;
     return state;
   }
 
@@ -98,8 +82,6 @@ export function createMatchState(): MatchState {
   const state: MatchState = {
     wildcard: readWildcard,
     markWildcard: markWildcard,
-    binding: readBinding,
-    markBinding: markBinding,
     covered: readCovered,
     cover: cover,
     tagField: readTagField,
@@ -139,11 +121,6 @@ function missingOf(
         missing[missing.length] = describeLiteral(value);
       }
     }
-    return missing;
-  }
-  if (domain.kind === "nullable") {
-    if (!state.covered().has("L:null")) missing[missing.length] = "null";
-    missing[missing.length] = "_";
     return missing;
   }
   if (domain.kind === "open") return ["_"];
@@ -202,14 +179,6 @@ function reach(
     c = c.report(
       "pattern/002",
       "this arm is unreachable, because an earlier `_` arm matches every value",
-      node,
-    );
-    return { context: c, reachable: false };
-  }
-  if (state.binding() === "bound") {
-    c = c.report(
-      "pattern/002",
-      "this arm is unreachable, because an earlier binding arm matches every value except null",
       node,
     );
     return { context: c, reachable: false };
@@ -311,7 +280,17 @@ export function pattern(
       }
       c = patternFact(c, node, { kind: "none" });
     } else if (target?.kind === "local") {
-      c = bindingArm(c, node, names[0], domain, state);
+      if (!isSilent(domain)) {
+        c = c.report(
+          "pattern/004",
+          `\`${
+            nameTextOf(c.tree, names[0])
+          }\` is not a constructor or literal pattern`,
+          node,
+        );
+      }
+      c = bindLocal(c, names[0], c.table.error).context;
+      c = patternFact(c, node, { kind: "invalid" });
     } else {
       if (target !== undefined && target.kind !== "unresolved") {
         c = c.report(
@@ -405,9 +384,7 @@ export function pattern(
       });
     }
     let fits = false;
-    if (domain.kind === "nullable") {
-      fits = value === null;
-    } else if (domain.kind === "literals") {
+    if (domain.kind === "literals") {
       fits = domain.values.includes(value);
     } else if (domain.kind === "open" && domain.closedUnit === undefined) {
       fits = literalFitsPrimitive(value, domain.primitive);
@@ -423,45 +400,6 @@ export function pattern(
     return recordPattern(c, node, domain, state);
   }
   return patternFact(c, node, { kind: "invalid" });
-}
-
-/** A bare name arm. It binds the subject without `null`, after the `null` arm of a nullable union. */
-function bindingArm(
-  c: PatternContext,
-  node: NodeId,
-  nameNode: NodeId,
-  domain: Domain,
-  state: MatchState,
-): PatternContext {
-  if (domain.kind !== "nullable") {
-    if (!isSilent(domain)) {
-      c = c.report(
-        "pattern/004",
-        `\`${
-          nameTextOf(c.tree, nameNode)
-        }\` is not a constructor; a binding arm applies only after the \`null\` arm of a nullable union`,
-        node,
-      );
-    }
-    c = bindLocal(c, nameNode, c.table.error).context;
-    return patternFact(c, node, { kind: "invalid" });
-  }
-  if (!state.covered().has("L:null")) {
-    c = c.report(
-      "pattern/004",
-      "a binding arm must come after the `null` arm",
-      node,
-    );
-    state = state.markBinding("misplaced");
-    c = bindLocal(c, nameNode, c.table.error).context;
-    return patternFact(c, node, { kind: "invalid" });
-  }
-  const reached = reach(c, node, state, undefined);
-  c = reached.context;
-  if (reached.reachable) state = state.markBinding("bound");
-  const bound = bindLocal(c, nameNode, domain.rest);
-  c = bound.context;
-  return patternFact(c, node, { kind: "bind", binding: bound.binding });
 }
 
 function recordPattern(
@@ -580,9 +518,6 @@ function describeDomain(table: TypeTable, domain: Domain): string {
   if (domain.kind === "nominal") {
     const category = domain.ids.every(isErrorId) ? "the errors" : "the names";
     return `${category} ${namesOf(table, domain.ids).join(" | ")}`;
-  }
-  if (domain.kind === "nullable") {
-    return `the nullable union ${showTypes(table, [domain.subject])[0]}`;
   }
   if (domain.kind === "tagged") return "a tagged record union";
   if (domain.kind === "literals") {

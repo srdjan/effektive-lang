@@ -49,6 +49,7 @@ const SINGLE_ARGUMENT_NAMES = {
   "array": "Array",
   "struct": "Struct",
   "optional-key": "optionalKey",
+  "nullable": "OptionFromNullOr",
   "option-from-optional-key": "OptionFromOptionalKey",
   "union": "Union",
 } as const;
@@ -107,7 +108,8 @@ export function schemaStructural(
   }
   if (
     e.op === "array" || e.op === "struct" || e.op === "optional-key" ||
-    e.op === "option-from-optional-key" || e.op === "union"
+    e.op === "nullable" || e.op === "option-from-optional-key" ||
+    e.op === "union"
   ) {
     return withSchemaView(plainEmitted([
       `${schema}.${SINGLE_ARGUMENT_NAMES[e.op]}`,

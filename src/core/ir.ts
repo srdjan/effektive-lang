@@ -74,7 +74,7 @@ export type FunctionType = {
 
 export type Type =
   | { readonly kind: "primitive"; readonly name: "string" | "boolean" | "int" | "number" | "unit" | "never" | "unknown" }
-  | { readonly kind: "literal"; readonly value: string | number | boolean | null }
+  | { readonly kind: "literal"; readonly value: string | number | boolean }
   | { readonly kind: "named"; readonly id: TypeId | ErrorId }
   | { readonly kind: "record"; readonly fields: readonly Field[] }
   | { readonly kind: "array"; readonly element: Type }
@@ -124,10 +124,9 @@ type Node<T> = Readonly<T> & Annotation;
 
 export type Pattern =
   | { readonly kind: "wildcard"; readonly span: Span }
-  | { readonly kind: "literal"; readonly value: string | number | boolean | null; readonly span: Span }
+  | { readonly kind: "literal"; readonly value: string | number | boolean; readonly span: Span }
   | { readonly kind: "duration"; readonly millis: number; readonly span: Span }
   | { readonly kind: "none"; readonly span: Span }
-  | { readonly kind: "bind"; readonly binding: Parameter; readonly span: Span }
   | { readonly kind: "some"; readonly binding: Parameter; readonly span: Span }
   | { readonly kind: "error"; readonly error: ErrorId; readonly binding: Parameter; readonly span: Span }
   | { readonly kind: "nominal"; readonly nominal: TypeId; readonly binding: Parameter; readonly span: Span }
@@ -162,8 +161,6 @@ export type ClosureExpr = Node<{ readonly kind: "closure"; readonly parameters: 
 export type Expr =
   // A null value in the original literal node represents unit, emitted as undefined.
   | Node<{ readonly kind: "literal"; readonly value: string | number | boolean | null }>
-  // Source null data is distinct from the existing unit marker.
-  | Node<{ readonly kind: "null" }>
   | Node<{ readonly kind: "reference"; readonly target: LocalId | ValueId }>
   | Node<{ readonly kind: "record"; readonly fields: readonly { readonly name: string; readonly value: Expr }[] }>
   | Node<{ readonly kind: "array"; readonly elements: readonly Expr[] }>
@@ -199,7 +196,7 @@ export type Expr =
   | Node<{ readonly kind: "merge-layers"; readonly left: Expr; readonly right: Expr }>
   | Node<{ readonly kind: "retry-schedule"; readonly step: Expr }>
   | Node<{ readonly kind: "retry-with-schedule"; readonly job: Expr; readonly options: Expr }>
-  | Node<{ readonly kind: "schema"; readonly op: "identity" | "array" | "struct" | "optional-key" | "null-to-missing-key" | "option-from-optional-key" | "default-key" | "constructor-default" | "default-null-key" | "default-encoded-key" | "optional-transform" | "optional-from-required" | "union" | "transform" | "recursive"; readonly arguments: readonly Expr[] }>
+  | Node<{ readonly kind: "schema"; readonly op: "identity" | "array" | "struct" | "optional-key" | "nullable" | "null-to-missing-key" | "option-from-optional-key" | "default-key" | "constructor-default" | "default-null-key" | "default-encoded-key" | "optional-transform" | "optional-from-required" | "union" | "transform" | "recursive"; readonly arguments: readonly Expr[] }>
   | Node<{ readonly kind: "schema-decode"; readonly schema: Expr; readonly input: Expr }>
   | Node<{ readonly kind: "schema-encode"; readonly schema: Expr; readonly input: Expr }>
   | Node<{ readonly kind: "schema-make"; readonly schema: Expr; readonly input: Expr }>
@@ -321,7 +318,7 @@ export type Import = {
 
 export type ModuleIR = {
   readonly format: "light-functional-ir";
-  readonly version: 13;
+  readonly version: 14;
   readonly module: string;
   /** A validator also receives immutable source texts keyed by these identifiers. */
   readonly sources: readonly string[];

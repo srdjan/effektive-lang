@@ -1,0 +1,32 @@
+export type Int = int
+export type Text = string
+export type Flag = boolean
+export type Pair = { a: Int, b: Text }
+export tagged type Circle = { radius: Int }
+export tagged type Square = { side: Int }
+export type Shape = Circle | Square
+export error Boom = { code: Int, tags: Text[] }
+
+export type WireRecord = { name: Option<Text>, nick?: Text }
+export type WireEncoded = { name: unknown, nick?: unknown }
+
+const text: Schema<Text> = schema()
+const wireSchema: Schema<WireRecord, WireEncoded> = schemaStruct({
+  name: schemaNullable(text),
+  nick: schemaNullToMissingKey(text),
+})
+
+export const readWire = (input: unknown): WireRecord fails SchemaError ~>
+  schemaDecode(wireSchema, input)
+
+export const writeWire = (value: WireRecord): WireEncoded fails SchemaError ~>
+  schemaEncode(wireSchema, value)
+
+export const eqPair = (x: Pair, y: Pair): Flag => x === y
+export const nePair = (x: Pair, y: Pair): Flag => x !== y
+export const eqShape = (x: Shape, y: Shape): Flag => x === y
+export const eqOpt = (x: Option<Pair>, y: Option<Pair>): Flag => x === y
+export const eqList = (x: Pair[], y: Pair[]): Flag => x === y
+export const eqTuple = (x: [Int, Option<Text>], y: [Int, Option<Text>]): Flag => x === y
+export const eqErr = (x: Boom, y: Boom): Flag => x === y
+export const mkBoom = (code: Int, tags: Text[]): Boom => Boom({ code: code, tags: tags })

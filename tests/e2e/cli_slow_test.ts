@@ -243,7 +243,7 @@ Deno.test("cli requires an explicit match for absence fallback", async () => {
     async (project) => {
       await project.edit(
         "legacy.eff",
-        "type MaybeInt = int | null\n" +
+        "type MaybeInt = Option<int>\n" +
           "const option = () => Some(0) ?? 9\n" +
           "const nullable = (value: MaybeInt) => value ?? 9\n",
       );
@@ -262,11 +262,7 @@ Deno.test("cli requires an explicit match for absence fallback", async () => {
       assertEquals(run.lines, [{
         optionPresent: { result: 0, events: ["subject"] },
         optionAbsent: { result: 9, events: ["subject", "fallback"] },
-        nullablePresent: { result: 0, events: ["subject"] },
-        nullableAbsent: { result: 9, events: ["subject", "fallback"] },
         failedSubject: { result: "fallback#Stop", events: ["subject"] },
-        voidIsPresent: true,
-        nullIsAbsent: 9,
         checkedPresent: 4,
         checkedAbsent: 8,
         invalidInput: "SchemaError",
@@ -291,7 +287,7 @@ Deno.test("cli requires an if and rejects invalid Boolean conditions at run time
         invalidFalsy: defect,
         invalidLogicalResult: defect,
         strictComparison: "off",
-        nullable: "absent",
+        optional: "absent",
         on: { result: "on", events: ["read", "on"] },
         off: { result: "off", events: ["read", "off"] },
         defect: {
@@ -934,7 +930,7 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
           "FR      Mode    Scope  ports#A  ports#B\n" +
           "m#jobA  effect  S      W        .\n" +
           "m#jobB  effect  S      .        W\n" +
-          "legend: R=readonly  I=idempotent  W=write  S=Scope  .=none\n",
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n",
       );
       await project.edit(
         "m.eff",
@@ -950,7 +946,7 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
           "FR      Mode    Scope  ports#A\n" +
           "m#jobA  effect  S      W\n" +
           "m#jobB  effect  S      W\n" +
-          "legend: R=readonly  I=idempotent  W=write  S=Scope  .=none\n" +
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n" +
           "coupled pairs:\n" +
           "  m#jobA <-> m#jobB on ports#A\n",
       );
@@ -1698,6 +1694,144 @@ Deno.test("cli enforces sealed TS brands, checked service results and errors, an
         "forge-make-tree.ts",
         'import { Tree, treeSize } from "./contracts.ts";\ntreeSize(Tree.make({ kids: [] }));\n',
         "not callable",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli compiles schemaNullable and structural Equal.equals and rejects domain null and non-data equality", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "schema-nullable-and-equality" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      const emitted = Deno.readTextFileSync(`${project.root}/domain.ts`);
+      assert(emitted.includes("Schema.OptionFromNullOr"), emitted);
+      assert(emitted.includes("Equal.equals"), emitted);
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        decodedNullIsNone: true,
+        decodedNullHasNick: false,
+        decodedSomeName: "Ada",
+        decodedSomeNick: "A",
+        encodedNull: { name: null },
+        encodedSome: { name: "Ada", nick: "A" },
+        recSameKeyOrder: true,
+        recDiff: true,
+        shapeSame: true,
+        shapeDiff: false,
+        optSame: true,
+        optNone: true,
+        optMixed: false,
+        listSame: true,
+        listDiff: false,
+        tupleSame: true,
+        tupleDiff: false,
+        errSame: true,
+        errDiff: false,
+      }]);
+
+      await project.edit(
+        "bad.eff",
+        'import { Circle, Flag, Int, Square } from "./domain.eff"\n' +
+          "type Nil = null\n" +
+          "export const badShape = (a: Circle, b: Square): Flag => a === b\n" +
+          "export const badUnknown = (a: unknown, b: unknown): Flag => a === b\n" +
+          "export const badFn = (f: (x: Int) => Int, g: (x: Int) => Int): Flag => f === g\n",
+      );
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assert(bad.stdout.includes("syntax/020"), bad.stdout);
+      assert(
+        bad.stdout.includes("type-mismatch/007") &&
+          bad.stdout.includes("Circle and Square") &&
+          bad.stdout.includes("unknown and unknown") &&
+          bad.stdout.includes("(Int) => Int and (Int) => Int"),
+        bad.stdout,
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli preserves identity on string+, blocks identity-erased adoption, and enforces forbidClock/forbidRandom and matrix C/N columns", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "identity-erosion-and-ambient-rules" },
+    async (project) => {
+      const matrix = await project.cli(["check", ".", "--matrix"]);
+      assertEquals(matrix.exit, 0, matrix.stdout + matrix.stderr);
+      assertEquals(
+        matrix.stdout,
+        "Axiomatic Design Matrix (uncoupled): 8 exports, 3 dependencies\n" +
+          "FR                           Mode    Random  ports#Clock  Clock\n" +
+          "deterministic#area           pure    .       .            .\n" +
+          "deterministic#prefixId       pure    .       .            .\n" +
+          "app#nextRoll                 effect  N       .            .\n" +
+          "app#portTime                 effect  .       R            .\n" +
+          "app#systemTime               effect  .       .            C\n" +
+          "deterministic#fromUserClock  effect  .       R            .\n" +
+          "helpers#readRuntimeClock     effect  .       .            C\n" +
+          "helpers#rollDie              effect  N       .            .\n" +
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n",
+      );
+
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        prefixId: "usr_42",
+        area: 42,
+        fixed: 1_700_000_000_000,
+        port: 1_700_000_000_000,
+        systemTimeIsPositiveInt: true,
+        rollInRange: true,
+      }]);
+
+      await project.edit(
+        "bad_identity.eff",
+        'import { Cents, Meters, Title, UserId } from "./ports.eff"\n' +
+          'export const leakId = (u: UserId): Title => u + ""\n' +
+          "export const erasedMul = (a: Cents, b: Cents): Meters => a * b\n" +
+          "export const erasedLocal = (a: Cents, b: Cents): Cents => {\n" +
+          "  const p = a * b\n" +
+          "  p\n" +
+          "}\n",
+      );
+      const badId = await project.cli(["check", "."]);
+      assertEquals(badId.exit, 1);
+      assert(
+        badId.stdout.includes(
+          "the function body has type UserId, but Title is expected",
+        ) &&
+          badId.stdout.includes("construct `Meters(...)` explicitly") &&
+          badId.stdout.includes("construct `Cents(...)` explicitly"),
+        badId.stdout,
+      );
+      await project.remove("bad_identity.eff");
+
+      await project.edit(
+        "deterministic.eff",
+        'import { Clock, Int, Meters, UserId } from "./ports.eff"\n' +
+          'import { readRuntimeClock, rollDie } from "./helpers.eff"\n' +
+          'export const prefixId = (id: UserId): UserId => "usr_" + id\n' +
+          "export const area = (w: Meters, h: Meters): Meters => Meters(w * h)\n" +
+          "export const fromUserClock = (): Instant with Clock.tick ~> Clock.tick()\n" +
+          "export const badClock = (): Instant ~> readRuntimeClock()\n" +
+          "export const badRandom = (): Int ~> rollDie()\n",
+      );
+      const badAmbient = await project.cli(["check", ".", "--pretty"]);
+      assertEquals(badAmbient.exit, 1);
+      assert(
+        badAmbient.stdout.includes("requirement-contract/004") &&
+          badAmbient.stdout.includes("`badClock` uses runtime `Clock`") &&
+          badAmbient.stdout.includes("`badRandom` uses runtime `Random`"),
+        badAmbient.stdout,
       );
     },
   );

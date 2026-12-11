@@ -70,7 +70,7 @@ export type TypeNode =
   | { readonly kind: "primitive"; readonly name: PrimitiveName }
   | {
     readonly kind: "literal";
-    readonly value: string | number | boolean | null;
+    readonly value: string | number | boolean;
   }
   | { readonly kind: "named"; readonly id: TypeId | ErrorId }
   | { readonly kind: "record"; readonly fields: readonly RecordField[] }
@@ -409,7 +409,7 @@ export type TypeTable = {
   readonly size: () => number;
   readonly node: (ref: TypeRef) => TypeNode;
   readonly primitive: (name: PrimitiveName) => TypeRef;
-  readonly literal: (value: string | number | boolean | null) => TypeRef;
+  readonly literal: (value: string | number | boolean) => TypeRef;
   readonly named: (id: TypeId | ErrorId) => TypeRef;
   readonly record: (fields: readonly RecordField[]) => TypeRef;
   readonly array: (element: TypeRef) => TypeRef;
@@ -497,6 +497,16 @@ export type TypeTable = {
     module: string,
     source: TypeRef,
     target: TypeRef,
+  ) => boolean;
+  readonly isStrictAssignableIn: (
+    module: string,
+    source: TypeRef,
+    target: TypeRef,
+  ) => boolean;
+  readonly isEqualityCompatibleIn: (
+    module: string,
+    left: TypeRef,
+    right: TypeRef,
   ) => boolean;
   readonly isSameData: (left: TypeRef, right: TypeRef) => boolean;
 };
@@ -632,7 +642,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
     return intern({ kind: "primitive", name: name });
   }
 
-  function literal(value: string | number | boolean | null): TypeRef {
+  function literal(value: string | number | boolean): TypeRef {
     return intern({ kind: "literal", value: value });
   }
 
@@ -1112,7 +1122,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
    * that builds no value, such as a `null` equality or a literal pattern.
    */
   function isAssignable(source: TypeRef, target: TypeRef): boolean {
-    return checkAssignable(source, target, undefined);
+    return checkAssignable(source, target, undefined, true, false);
   }
 
   /** Compatibility in one source module. Sealed nominal widening needs this authority. */
@@ -1121,13 +1131,33 @@ function createTypeTable(state: TypeTableState): TypeTable {
     source: TypeRef,
     target: TypeRef,
   ): boolean {
-    return checkAssignable(source, target, module);
+    return checkAssignable(source, target, module, true, false);
+  }
+
+  /** Compatibility without unnamed adoption into untagged identities. */
+  function isStrictAssignableIn(
+    module: string,
+    source: TypeRef,
+    target: TypeRef,
+  ): boolean {
+    return checkAssignable(source, target, module, false, false);
+  }
+
+  /** Structural equality compatibility: no unnamed adoption and no tagged/closed-unit widening. */
+  function isEqualityCompatibleIn(
+    module: string,
+    left: TypeRef,
+    right: TypeRef,
+  ): boolean {
+    return checkAssignable(left, right, module, false, true);
   }
 
   function checkAssignable(
     source: TypeRef,
     target: TypeRef,
     module: string | undefined,
+    allowAdoption: boolean,
+    equality: boolean,
   ): boolean {
     if (source === target) return true;
     let memo = emptyMap<string, number>();
@@ -1237,10 +1267,12 @@ function createTypeTable(state: TypeTableState): TypeTable {
         return finish(key, depth, savedMaxDepth, savedDepthHit, true);
       }
       // An identity or a tagged record widens to its body, and takes no other name
-      // there. A sealed one needs the authority of its module.
+      // there. A sealed one needs the authority of its module. In equality checks,
+      // tagged records (carrying `_tag`) and closed units do not widen.
       if (
         sn.kind === "named" &&
-        (sd?.kind === "identity" || sd?.kind === "tagged") &&
+        (sd?.kind === "identity" && (!equality || !isClosedUnitId(sn.id)) ||
+          (!equality && sd?.kind === "tagged")) &&
         owns(sn.id) && assignable(sd.body, t, next, lift, false)
       ) return finish(key, depth, savedMaxDepth, savedDepthHit, true);
       // A named target takes only its own name, or an unnamed value through the
@@ -1254,10 +1286,11 @@ function createTypeTable(state: TypeTableState): TypeTable {
           depth,
           savedMaxDepth,
           savedDepthHit,
-          adopt && sn.kind !== "named" && !isClosedUnitId(tn.id) &&
+          adopt && allowAdoption && sn.kind !== "named" &&
+            !isClosedUnitId(tn.id) &&
             td?.kind === "identity" &&
             td.predicate === undefined && owns(tn.id) &&
-            assignable(s, td.body, next, lift, true),
+            assignable(s, td.body, next, lift, allowAdoption),
         );
       }
       if (tn.kind === "union") {
@@ -1293,7 +1326,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
           if (
             field.name !== other.name ||
             field.optional !== other.optional ||
-            !assignable(field.type, other.type, next, false, true)
+            !assignable(field.type, other.type, next, false, allowAdoption)
           ) {
             return finish(key, depth, savedMaxDepth, savedDepthHit, false);
           }
@@ -1307,7 +1340,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedMaxDepth,
           savedDepthHit,
           sn.kind === "array" &&
-            assignable(sn.element, tn.element, next, false, true),
+            assignable(sn.element, tn.element, next, false, allowAdoption),
         );
       }
       if (tn.kind === "option") {
@@ -1317,7 +1350,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedMaxDepth,
           savedDepthHit,
           sn.kind === "option" &&
-            assignable(sn.element, tn.element, next, false, true),
+            assignable(sn.element, tn.element, next, false, allowAdoption),
         );
       }
       if (tn.kind === "ref") {
@@ -1327,8 +1360,8 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedMaxDepth,
           savedDepthHit,
           sn.kind === "ref" &&
-            assignable(sn.element, tn.element, next, false, true) &&
-            assignable(tn.element, sn.element, next, false, true),
+            assignable(sn.element, tn.element, next, false, allowAdoption) &&
+            assignable(tn.element, sn.element, next, false, allowAdoption),
         );
       }
       if (tn.kind === "retry-schedule") {
@@ -1338,8 +1371,8 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedMaxDepth,
           savedDepthHit,
           sn.kind === "retry-schedule" &&
-            assignable(sn.error, tn.error, next, false, true) &&
-            assignable(tn.error, sn.error, next, false, true),
+            assignable(sn.error, tn.error, next, false, allowAdoption) &&
+            assignable(tn.error, sn.error, next, false, allowAdoption),
         );
       }
       if (tn.kind === "schema") {
@@ -1356,19 +1389,19 @@ function createTypeTable(state: TypeTableState): TypeTable {
               tn.makeInput ?? tn.decoded,
               next,
               false,
-              true,
+              allowAdoption,
             ) &&
             assignable(
               tn.makeInput ?? tn.decoded,
               sn.makeInput ?? sn.decoded,
               next,
               false,
-              true,
+              allowAdoption,
             ) &&
-            assignable(sn.decoded, tn.decoded, next, false, true) &&
-            assignable(tn.decoded, sn.decoded, next, false, true) &&
-            assignable(sn.encoded, tn.encoded, next, false, true) &&
-            assignable(tn.encoded, sn.encoded, next, false, true) &&
+            assignable(sn.decoded, tn.decoded, next, false, allowAdoption) &&
+            assignable(tn.decoded, sn.decoded, next, false, allowAdoption) &&
+            assignable(sn.encoded, tn.encoded, next, false, allowAdoption) &&
+            assignable(tn.encoded, sn.encoded, next, false, allowAdoption) &&
             isSubset(sn.decodeRequirements, tn.decodeRequirements) &&
             isSubset(sn.encodeRequirements, tn.encodeRequirements),
         );
@@ -1380,7 +1413,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedMaxDepth,
           savedDepthHit,
           sn.kind === "effect" &&
-            assignable(sn.result, tn.result, next, false, true) &&
+            assignable(sn.result, tn.result, next, false, allowAdoption) &&
             isSubset(sn.failures, tn.failures) &&
             isSubset(sn.requirements, tn.requirements),
         );
@@ -1392,7 +1425,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedMaxDepth,
           savedDepthHit,
           sn.kind === "stream" &&
-            assignable(sn.element, tn.element, next, false, true) &&
+            assignable(sn.element, tn.element, next, false, allowAdoption) &&
             isSubset(sn.failures, tn.failures) &&
             isSubset(sn.requirements, tn.requirements),
         );
@@ -1404,9 +1437,9 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedMaxDepth,
           savedDepthHit,
           sn.kind === "sink" &&
-            assignable(tn.input, sn.input, next, false, true) &&
-            assignable(sn.result, tn.result, next, false, true) &&
-            assignable(sn.leftover, tn.leftover, next, false, true) &&
+            assignable(tn.input, sn.input, next, false, allowAdoption) &&
+            assignable(sn.result, tn.result, next, false, allowAdoption) &&
+            assignable(sn.leftover, tn.leftover, next, false, allowAdoption) &&
             isSubset(sn.failures, tn.failures) &&
             isSubset(sn.requirements, tn.requirements),
         );
@@ -1422,7 +1455,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
               tn.elements[index],
               next,
               false,
-              true,
+              allowAdoption,
             )
           ) {
             return finish(key, depth, savedMaxDepth, savedDepthHit, false);
@@ -1455,7 +1488,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
         if (!isSubset(sn.requirements, tn.requirements)) {
           return finish(key, depth, savedMaxDepth, savedDepthHit, false);
         }
-        if (!assignable(sn.result, tn.result, next, false, true)) {
+        if (!assignable(sn.result, tn.result, next, false, allowAdoption)) {
           return finish(key, depth, savedMaxDepth, savedDepthHit, false);
         }
         for (const index of indices(tn.parameters.length)) {
@@ -1465,7 +1498,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
               sn.parameters[index],
               next,
               false,
-              true,
+              allowAdoption,
             )
           ) {
             return finish(key, depth, savedMaxDepth, savedDepthHit, false);
@@ -1490,7 +1523,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
       return unreachable;
     }
 
-    return assignable(source, target, 0, true, true);
+    return assignable(source, target, 0, true, allowAdoption);
   }
 
   /** Strips non-guarded transparent aliases structurally so equal data types share one ref. */
@@ -1598,6 +1631,8 @@ function createTypeTable(state: TypeTableState): TypeTable {
     exceedsDepth: exceedsDepth,
     isAssignable: isAssignable,
     isAssignableIn: isAssignableIn,
+    isStrictAssignableIn: isStrictAssignableIn,
+    isEqualityCompatibleIn: isEqualityCompatibleIn,
     isSameData: isSameData,
   };
   return table;
@@ -1632,9 +1667,9 @@ export function TypeTable(): TypeTable {
  * - "entry": the type of a checked entry parameter. Accepts `unit` and
  *   `unknown`. Rejects the reserved Schema errors.
  */
-type DataRule = "value" | "schema" | "entry";
+type DataRule = "value" | "wire-value" | "schema" | "wire" | "entry";
 export type TypeDecision = boolean;
-export type LiteralValue = string | number | boolean | null;
+export type LiteralValue = string | number | boolean;
 
 /**
  * What each rule rejects. A `Record` over the closed union makes a new rule a
@@ -1651,7 +1686,9 @@ const DATA_RULES: Readonly<
   >
 > = {
   value: { unit: false, reserved: false, unknown: true },
+  "wire-value": { unit: false, reserved: false, unknown: false },
   schema: { unit: true, reserved: true, unknown: true },
+  wire: { unit: true, reserved: true, unknown: false },
   entry: { unit: false, reserved: true, unknown: false },
 };
 
@@ -1772,7 +1809,6 @@ export function literalFitsPrimitive(
   value: LiteralValue,
   name: PrimitiveName,
 ): TypeDecision {
-  if (value === null) return false;
   if (typeof value === "string") return name === "string";
   if (typeof value === "boolean") return name === "boolean";
   return name === "number" ||

@@ -1,0 +1,95 @@
+{
+  "inputs": {
+    "app.eff": "sha256:7ced368b3d0b19c59ebbfae78591eadd49e031277ede7017778f5122acb8bd95",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "deterministic.eff": "sha256:ffae850e0a69b7c56cf4be7114f09c65e27031f88aae944e4970f332e02b1019",
+    "effektive.json": "sha256:afcf35a018d2c76ba18eb3658747bcc37d800958e242923e291aaa652a3b7ee6",
+    "helpers.eff": "sha256:de676c7ef0f0ac2b8bd2a2f6c0c02e731331df2457ba420bbdee4afa99da5e27",
+    "main.ts": "sha256:f947ba21a15d059ccbdef428695af9a4766ecead85bbb832ad6dc83ef15405d5",
+    "ports.eff": "sha256:5f6eb7d251d3de27eed9eca297e3d5a69290c72ead189e400193db89c9650f6b"
+  },
+  "scenario": "cli/identity-erosion-and-ambient-rules",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        ".",
+        "--matrix"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "4 modules, 0 diagnostics\n",
+      "stdout": "Axiomatic Design Matrix (uncoupled): 8 exports, 3 dependencies\nFR                           Mode    Random  ports#Clock  Clock\ndeterministic#area           pure    .       .            .\ndeterministic#prefixId       pure    .       .            .\napp#nextRoll                 effect  N       .            .\napp#portTime                 effect  .       R            .\napp#systemTime               effect  .       .            C\ndeterministic#fromUserClock  effect  .       R            .\nhelpers#readRuntimeClock     effect  .       .            C\nhelpers#rollDie              effect  N       .            .\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n"
+    },
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "app.ts": "sha256:21d65b684e77e0734a17b0e53e56e25ac60bd3a82d9cf87f90fe0a5149454a7f",
+        "app.ts.map": "sha256:46d6e3024c1a95f71da7a76c0bad1ba7489bc994af27570e050e95e70bb0d807",
+        "deterministic.ts": "sha256:45fe50d9a7cf414192a2088e2513e6ca9d683ac8545349d644d8e8461c224d1d",
+        "deterministic.ts.map": "sha256:51ed056d5e32785faa5e3466c188ddeaa851d98593998df7060c8f4f58663814",
+        "helpers.ts": "sha256:001d57abfb5d45fde50a4360a7cb5b1397aeefb096b2519b8286828c7f90c460",
+        "helpers.ts.map": "sha256:de10af90aaf7f296847472ad7b56be507af3ee7220771281f8ae5a0ac8040d3f",
+        "ports.ts": "sha256:583457aaaa2d222df0635831de647aef900cc5bb375fbf1e8e28c311de3c75cc",
+        "ports.ts.map": "sha256:f50392a1e44d1d3df80bce986e3394643c5e2ffd97dfc35146dfd367f001d12c"
+      },
+      "kind": "cli",
+      "stderr": "4 modules, 0 diagnostics, wrote 8 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"prefixId\":\"usr_42\",\"area\":42,\"fixed\":1700000000000,\"port\":1700000000000,\"systemTimeIsPositiveInt\":true,\"rollInRange\":true}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "bad_identity.eff",
+      "sha256": "sha256:7e372514d95f8e06ef0059668e203f331cf3d0f3d98ac3f02e3f30960b1d1e98"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "5 modules, 3 diagnostics\n",
+      "stdout": "bad_identity.eff:2:45: error type-mismatch/003: the function body has type UserId, but Title is expected\nbad_identity.eff:3:58: error type-mismatch/003: the function body has type int (after erasing a type identity), which cannot implicitly adopt Meters; construct `Meters(...)` explicitly\nbad_identity.eff:4:59: error type-mismatch/003: the function body has type int (after erasing a type identity), which cannot implicitly adopt Cents; construct `Cents(...)` explicitly\n"
+    },
+    {
+      "kind": "edit",
+      "path": "bad_identity.eff",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "deterministic.eff",
+      "sha256": "sha256:03fc46d4c0d42d0a8c1354e761adaecc5fed42965031798d30eefdcf3a7c0ca2"
+    },
+    {
+      "argv": [
+        "check",
+        ".",
+        "--pretty"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "4 modules, 2 diagnostics\n",
+      "stdout": "-- ERROR [requirement-contract/004] ------------------- deterministic.eff:6:14\n\n`badClock` uses runtime `Clock`, which the `architecture` rule for `deterministic` forbids\n\n5 | export const fromUserClock = (): Instant with Clock.tick ~> Clock.tick()\n6 | export const badClock = (): Instant ~> readRuntimeClock()\n  |              ^^^^^^^^\n\nNote: uses runtime `Clock` here (deterministic.eff:6:40)\n6 | export const badClock = (): Instant ~> readRuntimeClock()\n  |                                        ^^^^^^^^^^^^^^^^\n\nHint: Change the export so that it follows the `architecture` rule, or change the rule.\n\n-- ERROR [requirement-contract/004] ------------------- deterministic.eff:7:14\n\n`badRandom` uses runtime `Random`, which the `architecture` rule for `deterministic` forbids\n\n6 | export const badClock = (): Instant ~> readRuntimeClock()\n7 | export const badRandom = (): Int ~> rollDie()\n  |              ^^^^^^^^^\n\nNote: uses runtime `Random` here (deterministic.eff:7:37)\n7 | export const badRandom = (): Int ~> rollDie()\n  |                                     ^^^^^^^\n\nHint: Change the export so that it follows the `architecture` rule, or change the rule.\n"
+    }
+  ],
+  "twins": {}
+}

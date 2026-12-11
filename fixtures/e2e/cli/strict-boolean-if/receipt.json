@@ -1,9 +1,9 @@
 {
   "inputs": {
-    "branches.eff": "sha256:25a67cd081a47d71f74d5e21e491b7b683584414f16cf1000261355abd2dc7a4",
+    "branches.eff": "sha256:dae144d8134965217f68e652e9d19693f5d9870cdfac64de9bc8b2b0f686705d",
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "main.ts": "sha256:f9618caebf185be8c18d4a71cd8a96302d153b66c5c57a84a54b1570781a5dcf"
+    "main.ts": "sha256:0fcca620aa944fda1f4c46ad15fb8f712cfd1fb96086278b41c61fe50205d76d"
   },
   "scenario": "cli/strict-boolean-if",
   "steps": [
@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "branches.ts": "sha256:6318b38414481000d9932660b03a1079c460c297f947f403415a5158a738ec21",
-        "branches.ts.map": "sha256:839dbe0ccdd19e939414f54fd8c4c2a6a1f7d9f349072b68e41ca62ec4bf1d4a"
+        "branches.ts": "sha256:afc843dcb80998e1e498b2460e1fdce3146f1c32e778427efa1fc4696300bc23",
+        "branches.ts.map": "sha256:ee0b4fe70eb2ff0b4960cce4ac5df1345e52a46a7f5391704f50ac7e8bcdfdc5"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,7 +29,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"direct\":[\"on\",\"off\"],\"invalid\":\"TypeError: a match received a value outside its type\",\"invalidFalsy\":\"TypeError: a match received a value outside its type\",\"invalidLogicalResult\":\"TypeError: a match received a value outside its type\",\"strictComparison\":\"off\",\"nullable\":\"absent\",\"on\":{\"result\":\"on\",\"events\":[\"read\",\"on\"]},\"off\":{\"result\":\"off\",\"events\":[\"read\",\"off\"]},\"defect\":{\"result\":\"host value of Flags.read does not match its type: Expected boolean\",\"events\":[\"read\"]}}\n"
+      "stdout": "{\"direct\":[\"on\",\"off\"],\"invalid\":\"TypeError: a match received a value outside its type\",\"invalidFalsy\":\"TypeError: a match received a value outside its type\",\"invalidLogicalResult\":\"TypeError: a match received a value outside its type\",\"strictComparison\":\"off\",\"optional\":\"absent\",\"on\":{\"result\":\"on\",\"events\":[\"read\",\"on\"]},\"off\":{\"result\":\"off\",\"events\":[\"read\",\"off\"]},\"defect\":{\"result\":\"host value of Flags.read does not match its type: Expected boolean\",\"events\":[\"read\"]}}\n"
     },
     {
       "kind": "edit",

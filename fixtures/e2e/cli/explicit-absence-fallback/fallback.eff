@@ -1,24 +1,14 @@
 type Int = int
-type MaybeInt = Int | null
-type MaybeVoid = Int | void | null
-type IntOrVoid = Int | void
 
 export error Stop = {}
 
 export service Source {
   option(): Option<Int> fails Stop
-  nullable(): MaybeInt fails Stop
   fallback(): Int
 }
 
 export const option = (): Int fails Stop with Source.option | Source.fallback ~>
   match Source.option() { Some(value) => value, None => Source.fallback() }
-
-export const nullable = (): Int fails Stop with Source.nullable | Source.fallback ~>
-  match Source.nullable() { null => Source.fallback(), value => value }
-
-export const withVoid = (value: MaybeVoid): IntOrVoid =>
-  match value { null => 9, present => present }
 
 export const checked = (value: Option<Int>, fallback): Int ~> {
   const result: Int = match value { Some(present) => present, None => fallback }

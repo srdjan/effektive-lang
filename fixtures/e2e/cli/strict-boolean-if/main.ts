@@ -1,11 +1,11 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import {
   combined,
   compare,
   decide,
   Flags,
   fromHost,
-  nullable,
+  optional,
 } from "./branches.ts";
 
 function outcome(run: () => string): string {
@@ -49,7 +49,7 @@ console.log(JSON.stringify({
   invalidFalsy: outcome(() => decide(invalidFalsy)),
   invalidLogicalResult: outcome(() => combined(invalid, false)),
   strictComparison: compare(invalid),
-  nullable: nullable(null),
+  optional: optional(Option.none()),
   on: await observe(true),
   off: await observe(false),
   defect: await observe(invalid),

@@ -25,7 +25,7 @@ import type {
 
 const ir: ModuleIR = {
   format: "light-functional-ir",
-  version: 13,
+  version: 14,
   module: "main",
   sources: ["main.eff"],
   imports: [],
@@ -100,7 +100,7 @@ const HIDDEN_DECL = makeAlias("Hidden", {
 const scopeWithDecls = (declarations: readonly Declaration[]) => {
   const moduleIr: ModuleIR = {
     format: "light-functional-ir",
-    version: 13,
+    version: 14,
     module: "main",
     sources: ["main.eff"],
     imports: [],

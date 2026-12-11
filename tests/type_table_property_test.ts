@@ -137,10 +137,7 @@ function subjectOf(g: Generator): Type {
   const draw = (make: () => Type) => Array.from({ length: members }, make);
   if (flavor === 0) return unionOf(g, draw(() => pick(g, LITERALS)));
   if (flavor === 1) {
-    return unionOf(g, [
-      { kind: "literal", value: null },
-      ...draw(() => pick(g, [STRING, INT, ...LITERALS])),
-    ]);
+    return unionOf(g, draw(() => pick(g, [STRING, INT, ...LITERALS])));
   }
   if (flavor === 2) {
     return unionOf(g, draw(() => pick(g, NOMINALS)));
@@ -214,16 +211,15 @@ Deno.test("type table: a permuted description interns to the same ref and the sa
     { steps, withUnion, withLists, domains },
     {
       steps: 288,
-      withUnion: 51,
-      withLists: 126,
+      withUnion: 46,
+      withLists: 135,
       domains: {
-        literals: 71,
-        mixed: 3,
-        nominal: 50,
-        nullable: 22,
-        option: 51,
-        tagged: 39,
-        unsupported: 52,
+        literals: 67,
+        mixed: 4,
+        nominal: 51,
+        option: 53,
+        tagged: 37,
+        unsupported: 76,
       },
     },
   );

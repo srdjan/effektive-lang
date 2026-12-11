@@ -12,6 +12,6 @@ export const describe = (xs: Ints, i: Int): Int =>
     Some(v) => v,
     None => -1,
   }
-type Maybe = Int | null
+type Maybe = Option<Int>
 type Maybes = Maybe[]
 export const head = (xs: Maybes): Option<Maybe> => at(xs, 0)

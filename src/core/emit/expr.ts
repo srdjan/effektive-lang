@@ -1,7 +1,7 @@
 // The expression scheme: `pure`, `inGen`, and `asEffect`, the leaf and hoist
 // rules, the control forms, and the parentheses around `yield*`.
 
-import { emptySet, indices, setFrom } from "../runtime.ts";
+import { emptySet, indices } from "../runtime.ts";
 import {
   fieldKey,
   needsFieldAdapter,
@@ -890,7 +890,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return resolved.name === "int" ? "number" : resolved.name;
     }
     if (resolved.kind === "literal") {
-      return resolved.value === null ? "null" : typeof resolved.value;
+      return typeof resolved.value;
     }
     if (resolved.kind === "named") {
       if (isClosedUnitId(resolved.id)) return "number";
@@ -908,7 +908,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     ) {
       return undefined;
     }
-    const constructsUnbranded = e.kind === "literal" || e.kind === "null" ||
+    const constructsUnbranded = e.kind === "literal" ||
       e.kind === "record" || e.kind === "array" || e.kind === "tuple" ||
       e.kind === "some" || e.kind === "none" || e.kind === "closure" ||
       e.kind === "update" || e.kind === "binary";
@@ -1323,9 +1323,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return internal(`${e.kind} node in a structural position`);
     }
     const kid = exprEmitterKid(mode);
-    if (e.kind === "null") {
-      return plainEmitted("null");
-    }
     if (e.kind === "literal") {
       // TypeScript widens a literal that a generated function returns, such
       // as a match arm or an `Effect.gen` body, unless it is `as const`.
@@ -1739,6 +1736,40 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       f.name === field && f.optional
     ) ?? false;
   }
+  function exprEmitterIsPrimitiveEquality(
+    type: Type,
+    seen: readonly DeclarationId[],
+  ): boolean {
+    const resolved = exprEmitterScope.resolve(type);
+    if (resolved.kind === "primitive") {
+      return resolved.name === "string" || resolved.name === "boolean" ||
+        resolved.name === "int" || resolved.name === "number" ||
+        resolved.name === "never";
+    }
+    if (resolved.kind === "literal") return true;
+    if (resolved.kind === "union") {
+      return resolved.members.every((member) =>
+        exprEmitterIsPrimitiveEquality(member, seen)
+      );
+    }
+    if (resolved.kind === "named") {
+      if (isClosedUnitId(resolved.id)) return true;
+      if (seen.includes(resolved.id)) return false;
+      const declaration = exprEmitterScope.typeLevelDeclaration(resolved.id);
+      if (
+        declaration?.kind === "type" &&
+        declaration.definition.kind === "nominal" &&
+        !declaration.definition.tagged
+      ) {
+        return exprEmitterIsPrimitiveEquality(
+          declaration.definition.base,
+          [...seen, resolved.id],
+        );
+      }
+      return false;
+    }
+    return false;
+  }
   function exprEmitterBinary(
     e: Extract<Expr, {
       kind: "binary";
@@ -1759,6 +1790,24 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         exprEmitterScope.divide(),
         callArguments([kid(e.left, undefined), kid(e.right, undefined)]),
       ]);
+    }
+    if (
+      (e.operator === "===" || e.operator === "!==") &&
+      !(exprEmitterIsPrimitiveEquality(e.left.type, []) &&
+        exprEmitterIsPrimitiveEquality(e.right.type, []))
+    ) {
+      const equal = exprEmitterScope.effect("Equal");
+      const args = callArguments([
+        kid(e.left, undefined),
+        kid(e.right, undefined),
+      ]);
+      return e.operator === "==="
+        ? plainEmitted([equal, ".equals", args])
+        : emitted(
+          ["!", equal, ".equals", args],
+          PREC.multiplicative + 1,
+          undefined,
+        );
     }
     const prec = binaryPrecedence(e.operator);
     // TypeScript rejects a comparison of two literals with no overlap (TS2367),
@@ -2298,9 +2347,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ? exprEmitterAsEffect(arm.body, slot)
         : exprEmitterFit(arm.body, slot, "pure");
     }
-    if (!effectful && exprEmitterIsCoalesce(e, slot)) {
-      return exprEmitterCoalesce(subject, body(e.arms[0]));
-    }
     const optionLike =
       e.arms.every((a) =>
         a.pattern.kind === "some" || a.pattern.kind === "none" ||
@@ -2312,65 +2358,6 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ? exprEmitterOptionMatch(e.arms, subject, body)
       : exprEmitterSelectorMatch(e.arms, subject, e.subject.type, body);
     return effectful ? exprEmitterYieldOf(result) : result;
-  }
-  function exprEmitterAdmitsUndefined(
-    type: Type,
-    seen: ReadonlySet<DeclarationId>,
-  ): boolean {
-    if (type.kind === "primitive") {
-      return type.name === "unit" || type.name === "unknown";
-    }
-    if (type.kind === "union") {
-      return type.members.some((member) =>
-        exprEmitterAdmitsUndefined(member, seen)
-      );
-    }
-    if (type.kind === "named") {
-      if (seen.has(type.id)) {
-        return false;
-      }
-      const declaration = exprEmitterScope.typeLevelDeclaration(type.id);
-      if (declaration?.kind !== "type") {
-        return false;
-      }
-      const next = setFrom(seen).add(type.id);
-      return declaration.definition.kind === "alias"
-        ? exprEmitterAdmitsUndefined(declaration.definition.type, next)
-        : exprEmitterAdmitsUndefined(declaration.definition.base, next);
-    }
-    return false;
-  }
-  function exprEmitterIsCoalesce(
-    e: Extract<Expr, {
-      kind: "match";
-    }>,
-    slot: Type | undefined,
-  ): boolean {
-    if (e.arms.length !== 2) {
-      return false;
-    }
-    const absent = e.arms[0];
-    const taken = e.arms[1];
-    const binding = taken.pattern.kind === "bind"
-      ? taken.pattern.binding.id
-      : undefined;
-    return absent.pattern.kind === "literal" && absent.pattern.value === null &&
-      binding !== undefined && taken.body.kind === "reference" &&
-      taken.body.target === binding &&
-      exprEmitterLiftPlan(taken.body, slot) === undefined &&
-      !exprEmitterAdmitsUndefined(e.subject.type, emptySet());
-  }
-  function exprEmitterCoalesce(subject: Emitted, fallback: Emitted): Emitted {
-    const run: Run = {
-      operands: [at(subject, PREC.equality), at(fallback, PREC.equality)],
-      operators: ["??"],
-      inner: [],
-      top: undefined,
-      firstNested: false,
-    };
-    return emitted(runDoc(run, 1), PREC.conditional, {
-      brace: leadingBrace(subject, PREC.equality),
-    });
   }
   function exprEmitterOptionMatch(
     arms: readonly Arm[],
@@ -2439,8 +2426,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     // The last arm builds its body before its test, as the other arms do not.
     const finalDoc = armDoc(arms[final]);
-    const finalWildcard = arms[final].pattern.kind === "wildcard" ||
-      arms[final].pattern.kind === "bind";
+    const finalWildcard = arms[final].pattern.kind === "wildcard";
     let last: Doc = finalWildcard
       ? finalDoc
       : [exprEmitterScope.unmatched(), "(", selector, ")"];
@@ -2479,12 +2465,12 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     // A binding arm or a union match reads the narrowed selector, so the
     // parameter has the type of the subject: a narrowed block constant would
     // make non-matching branches or bindings `never`.
-    const parameter: Doc = arms.some((a) => a.pattern.kind === "bind") ||
-        exprEmitterScope.resolve(subjectType).kind === "union"
-      ? bracketed("(", ")", [
-        property(selector, typeDoc(exprEmitterScope, subjectType, undefined)),
-      ], false)
-      : `(${selector})`;
+    const parameter: Doc =
+      exprEmitterScope.resolve(subjectType).kind === "union"
+        ? bracketed("(", ")", [
+          property(selector, typeDoc(exprEmitterScope, subjectType, undefined)),
+        ], false)
+        : `(${selector})`;
     const callee = exprEmitterArrow(
       parameter,
       emitted(chain, PREC.conditional, undefined),
@@ -2503,14 +2489,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     selector: string,
     subject: Type,
   ): ArmTest | undefined {
-    if (pattern.kind === "wildcard" || pattern.kind === "bind") {
+    if (pattern.kind === "wildcard") {
       return undefined;
     }
     if (pattern.kind === "literal") {
-      return armEquality(
-        selector,
-        pattern.value === null ? "null" : exprEmitterLiteral(pattern.value),
-      );
+      return armEquality(selector, exprEmitterLiteral(pattern.value));
     }
     if (pattern.kind === "duration") {
       return armEquality(selector, exprEmitterLiteral(pattern.millis));
@@ -2648,7 +2631,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   }
   function exprEmitterIsTrivial(e: Expr): boolean {
     if (
-      e.kind === "null" || e.kind === "literal" || e.kind === "reference" ||
+      e.kind === "literal" || e.kind === "reference" ||
       e.kind === "none" || e.kind === "closure"
     ) {
       return true;

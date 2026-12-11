@@ -22,7 +22,7 @@ import {
 export type QueryMatch = boolean;
 export type QueryText = string;
 export type OptionalQueryText = QueryText | undefined;
-export type LiteralValue = string | number | boolean | null | undefined;
+export type LiteralValue = string | number | boolean | undefined;
 
 const TYPE_KINDS: readonly SyntaxKind[] = [
   SyntaxKind.NamedType,
@@ -220,7 +220,6 @@ export function literalOf(
     }
     if (kind === TokenKind.KwTrue) return true;
     if (kind === TokenKind.KwFalse) return false;
-    if (kind === TokenKind.KwNull) return null;
   }
   return undefined;
 }

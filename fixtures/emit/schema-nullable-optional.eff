@@ -1,51 +1,43 @@
 type Text = string
-type Nil = null
 type Bool = boolean
-type Flag = "present" | null
-type Nullable = Text | null
-type Optional = { name?: Nullable }
+type Optional = { name?: Option<Text> }
+type OptionalWire = { name?: unknown }
 type PlainOptional = { name?: Text }
-type Required = { name: Nullable }
-type OptionRecord = { name: Option<Nullable> }
+type Required = { name: Option<Text> }
+type OptionRecord = { name: Option<Option<Text>> }
 
 service Read { normalize(value: Text): Text }
 service Write { restore(value: Text): Text }
-service Defaults { make(): Nullable }
+service Defaults { make(): Option<Text> }
 
 const text: Schema<Text> = schema()
-const nil: Schema<Nil> = schema()
 const shifted: Schema<Text, Text, Read.normalize, Write.restore> = schemaTransform(
   text,
   text,
   (value: Text): Option<Text> with Read.normalize ~> Some(Read.normalize(value)),
   (value: Text): Option<Text> with Write.restore ~> Some(Write.restore(value))
 )
-const nullable: Schema<Nullable, Nullable, Read.normalize, Write.restore> =
-  schemaUnion([shifted, nil])
-export const exact: Schema<Optional, Optional, Read.normalize, Write.restore> =
+const nullable: Schema<Option<Text>, unknown, Read.normalize, Write.restore> =
+  schemaNullable(shifted)
+export const exact: Schema<Optional, OptionalWire, Read.normalize, Write.restore> =
   schemaStruct({ name: schemaOptionalKey(nullable) })
-export const collapsedField: SchemaOptional<Text, Nullable, Read.normalize, Write.restore> =
+export const collapsedField: SchemaOptional<Text, unknown, Read.normalize, Write.restore> =
   schemaNullToMissingKey(shifted)
-export const collapsed: Schema<PlainOptional, Optional, Read.normalize, Write.restore> =
+export const collapsed: Schema<PlainOptional, OptionalWire, Read.normalize, Write.restore> =
   schemaStruct({ name: collapsedField })
-export const option: Schema<OptionRecord, Optional, Read.normalize, Write.restore> =
+export const option: Schema<OptionRecord, OptionalWire, Read.normalize, Write.restore> =
   schemaStruct({ name: schemaOptionFromOptionalKey(nullable) })
-export const defaulted: Schema<Required, Optional, Read.normalize | Defaults.make, Write.restore> =
-  schemaStruct({ name: schemaDefaultKey(nullable, (): Nullable with Defaults.make ~> Defaults.make()) })
-export const identity: Schema<Nullable> = schema()
+export const defaulted: Schema<Required, OptionalWire, Read.normalize | Defaults.make, Write.restore> =
+  schemaStruct({ name: schemaDefaultKey(nullable, (): Option<Text> with Defaults.make ~> Defaults.make()) })
+export const identity: Schema<Option<Text>, unknown> = schemaNullable(text)
 
-const inferred = null
-export const nullValue: Nil = inferred
-export const presentNull = (): Optional => ({ name: null })
+export const noneValue: Option<Text> = None
+export const presentNone = (): Optional => ({ name: None })
 export const absent = (): Optional => ({})
-export const isNull = (value: Nullable): Bool => value === null
-export const isPresent = (value: Nullable): Bool => null !== value
-export const finite = (value: Flag): Bool => match value {
-  null => true,
-  "present" => false
-}
+export const isAbsent = (value: Option<Text>): Bool => value === None
+export const isPresent = (value: Option<Text>): Bool => None !== value
 export const unit = (): void => {}
-export const nullRef = (): Nil ~> {
-  const ref = makeRef(null)
+export const noneRef = (): Option<Text> ~> {
+  const ref = makeRef(noneValue)
   getRef(ref)
 }

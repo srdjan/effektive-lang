@@ -10,7 +10,7 @@ Use `=>` for a pure arrow and `~>` for an arrow that runs effects. Put parenthes
 
 Replace local destructuring with one binding and reads in the original field order. Use a direct expression for a one-expression body. Use `({})` for an empty record result.
 
-Use `if` for ordinary Boolean decisions. Omit the empty `else` of a `void` guard. Replace `??` with an exhaustive `match` on the `Option` or nullable value. Keep the fallback in its own arm so it runs only when selected.
+Use `if` for ordinary Boolean decisions. Omit the empty `else` of a `void` guard. Replace `??` and domain `null` with `Option<T>` and an exhaustive `match` (`Some(value) => ...`, `None => ...`). Keep the fallback in its own arm so it runs only when selected.
 
 ## Calls and control
 
@@ -45,5 +45,11 @@ export const encodeUser = (user: User): User fails SchemaError ~>
 ```
 
 If the type is private, its owner can export the identity Schema or a decoder. Decode sealed data in its owner. A foreign caller can encode a sealed value with a Schema supplied by the owner.
+
+## Wire nullability and identity arithmetic
+
+Domain code no longer allows `null` in expressions, types, or patterns (`syntax/020`). Represent domain absence with `Option<T>` (`Some(v)` / `None`) and wrap nullable wire fields with `schemaNullable(itemSchema)` (which decodes wire `null` to `None` and encodes `None` to `null` via `Schema.OptionFromNullOr`). Wire-nullable field types in `schemaNullToMissingKey` and `schemaDefaultKey(..., { on: "null" })` have encoded type `unknown`.
+
+Identity-erased operator results (`Cents * Cents`, `Cents / Cents`, `Cents / 2`, `Cents % Cents`, `Duration * Duration`, `Duration / Duration`, `NonEmpty + ""`) no longer implicitly adopt an identity type. Wrap the result with an explicit constructor such as `Int(a % b)` or `Cents(a * b)`. Unrefined string `+` preserves string identity (`u + ""` keeps `UserId`).
 
 After a manual edit, run `effektive check` and `effektive build --tsc` on the changed project. Compare its observable output and failures.

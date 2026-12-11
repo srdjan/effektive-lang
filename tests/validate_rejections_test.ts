@@ -916,7 +916,7 @@ const ROWS: readonly Row[] = [
       Object.assign(ir, { format: "other-ir", version: 9 });
     },
     expected: [
-      "validation/008 format: expected the format light-functional-ir version 13, recorded other-ir version 9",
+      "validation/008 format: expected the format light-functional-ir version 14, recorded other-ir version 9",
     ],
   },
   {
@@ -1114,7 +1114,6 @@ const MATCH_SOURCE = `type Int = int
 type Text = string
 type Flag = boolean
 type Mode = "a" | "b"
-type MaybeInt = Int | null
 tagged type Circle = { r: Int }
 tagged type Square = { s: Int }
 type Shape = Circle | Square
@@ -1128,7 +1127,6 @@ const opt = (o: Option<Int>): Int => match o { Some(v) => v, None => 0 }
 const bool = (b: Flag): Int => match b { true => 1, _ => 0 }
 const lit = (m: Mode): Int => match m { "a" => 1, "b" => 2 }
 const nom = (s: Shape): Int => match s { Circle(c) => c.r, Square(q) => q.s }
-const nullable = (n: MaybeInt): Int => match n { null => 0, v => v }
 const tagged = (t: Tagged): Int => match t { { kind: "a", ...a } => a.v, { kind: "b", ...b } => b.v }
 const openTagged = (t: OpenTagged): Int => match t { { kind: "a", ...a } => a.v, _ => 0 }
 const openInt = (n: Int): Int => match n { 0 => 1, _ => 2 }
@@ -1157,7 +1155,6 @@ Deno.test("match: non-exhaustive matches are rejected across every domain", () =
     ["bool", "needs false"],
     ["lit", 'needs "b"'],
     ["nom", "needs type:m#Square"],
-    ["nullable", "needs _"],
     ["tagged", 'needs { kind: "b" }'],
     ["openTagged", "needs _"],
     ["openInt", "needs _"],
@@ -1230,24 +1227,6 @@ Deno.test("match: unreachable and duplicate arms are rejected", () => {
     );
   }
 
-  // Arm after `bind`: `null => 0, v => v, _ => 0`.
-  {
-    const { ir, sources } = lowerSource(MATCH_SOURCE);
-    const body = fnDecl(ir, "nullable").body;
-    assert(body.kind === "match");
-    body.arms.push({
-      pattern: { kind: "wildcard", span: body.arms[0].pattern.span },
-      body: structuredClone(body.arms[0].body),
-    });
-    const found = messages(ir, sources);
-    assert(
-      found.some((m) =>
-        m.includes("validation/002") && m.includes("earlier binding arm")
-      ),
-      JSON.stringify(found),
-    );
-  }
-
   // Duplicate `Some` (with distinct local binding id so duplicate-local doesn't mask it).
   {
     const { ir, sources } = lowerSource(MATCH_SOURCE);
@@ -1292,7 +1271,7 @@ Deno.test("match: unreachable and duplicate arms are rejected", () => {
     const dup = structuredClone(body.arms[0]);
     if (
       dup.pattern.kind === "nominal" || dup.pattern.kind === "error" ||
-      dup.pattern.kind === "some" || dup.pattern.kind === "bind"
+      dup.pattern.kind === "some"
     ) {
       dup.pattern.binding.id = `local:m#${name}/dup`;
       dup.body = {
@@ -1461,25 +1440,6 @@ Deno.test("match: unsupported subjects and literal/duration patterns on unknown 
       found.some((m) =>
         m.includes("validation/002") &&
         m.includes("the duration 5ms does not belong")
-      ),
-      JSON.stringify(found),
-    );
-  }
-
-  // Non-null literal pattern inserted between `null` and `bind` on nullable union is rejected.
-  {
-    const { ir, sources } = lowerSource(MATCH_SOURCE);
-    const body = fnDecl(ir, "nullable").body;
-    assert(body.kind === "match");
-    body.arms.splice(1, 0, {
-      pattern: { kind: "literal", value: 1, span: body.arms[0].pattern.span },
-      body: structuredClone(body.arms[0].body),
-    });
-    const found = messages(ir, sources);
-    assert(
-      found.some((m) =>
-        m.includes("validation/002") &&
-        m.includes("the literal 1 does not belong")
       ),
       JSON.stringify(found),
     );
@@ -1968,7 +1928,6 @@ const i = () => 1
 const n = () => 1.5
 const s = () => "hi"
 const b = () => true
-const z = () => null
 const u = (flag: Bool) => if (flag) { 1 } else { 1.5 }
 `);
   assertEquals(messages(valid.ir, valid.sources), []);

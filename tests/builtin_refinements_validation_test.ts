@@ -22,7 +22,7 @@ export const divDirect = (a: Int): Int => div(a, getPos())
 export const divGuarded = (a: Int, b: Int): Int =>
   if (b !== 0) { div(a, b) } else { 0 }
 export const remGuarded = (a: Int, b: Int): Int =>
-  if (b !== 0) { a % b } else { 0 }
+  if (b !== 0) { Int(a % b) } else { 0 }
 export const durDivGuarded = (d: Duration, n: Int): Duration =>
   if (n !== 0) { d / n } else { 0ms }
 export const sleepGuarded = (d: Duration): void ~>
@@ -166,7 +166,7 @@ Deno.test("validator rejects missing proofs on integer % and Duration / int", ()
       stripProofs(body.right as Mutable<Expr>);
     }),
     [
-      "validation/002 declarations[6].body.then.result.right.proofs: a value adopted as type:effect/NonZeroInt needs one proof",
+      "validation/002 declarations[6].body.then.result.value.right.proofs: a value adopted as type:effect/NonZeroInt needs one proof",
     ],
   );
 

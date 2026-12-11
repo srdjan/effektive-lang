@@ -2,15 +2,15 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "fallback.eff": "sha256:7c053804dfff8ba0b07f570639a698d1e385ab1c31344a47ec1353a315ea9379",
-    "main.ts": "sha256:b3de8298b83c73dc3211eeac51e1ba7815a91b9ef1380f73fc33e525e607982b"
+    "fallback.eff": "sha256:641edb22141a75304d6e675d07f40c34c8cac4e7e4788ea25559a603251c6fcb",
+    "main.ts": "sha256:8d453f88fa657e39c6fb0edb2e92470e0179434c6a30a7b1619be9bb3891f00f"
   },
   "scenario": "cli/explicit-absence-fallback",
   "steps": [
     {
       "kind": "edit",
       "path": "legacy.eff",
-      "sha256": "sha256:78e1690d5eca6fe35e9bbcf30b5562c9c5e29f3dd40b10f4021ddfdfb996a3f4"
+      "sha256": "sha256:592256fd358d00462398f74109669c2e204bc7d598350cf1b84e8bc5946018b7"
     },
     {
       "argv": [
@@ -36,8 +36,8 @@
       ],
       "exit": 0,
       "files": {
-        "fallback.ts": "sha256:39e81f41f7ff65b68cab4bd6bf4302a4b0dbef7933ec5516e6677da0c7011cee",
-        "fallback.ts.map": "sha256:32425669cf711ef01e0da09b3190c86184edef2270bfba4d16eb47b3b941c42f"
+        "fallback.ts": "sha256:1c58d5ea33047ab70afa3fdf5dd3e7a0b37892dfb311e1077b4daedd26520720",
+        "fallback.ts.map": "sha256:9f36eb017537c931cdc3dc29b2c41756d832c4e8ee72c2c6e83c8e74e91c5149"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -50,7 +50,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"optionPresent\":{\"result\":0,\"events\":[\"subject\"]},\"optionAbsent\":{\"result\":9,\"events\":[\"subject\",\"fallback\"]},\"nullablePresent\":{\"result\":0,\"events\":[\"subject\"]},\"nullableAbsent\":{\"result\":9,\"events\":[\"subject\",\"fallback\"]},\"failedSubject\":{\"result\":\"fallback#Stop\",\"events\":[\"subject\"]},\"voidIsPresent\":true,\"nullIsAbsent\":9,\"checkedPresent\":4,\"checkedAbsent\":8,\"invalidInput\":\"SchemaError\"}\n"
+      "stdout": "{\"optionPresent\":{\"result\":0,\"events\":[\"subject\"]},\"optionAbsent\":{\"result\":9,\"events\":[\"subject\",\"fallback\"]},\"failedSubject\":{\"result\":\"fallback#Stop\",\"events\":[\"subject\"]},\"checkedPresent\":4,\"checkedAbsent\":8,\"invalidInput\":\"SchemaError\"}\n"
     }
   ],
   "twins": {}

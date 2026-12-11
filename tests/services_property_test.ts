@@ -335,6 +335,10 @@ const OTHER: readonly (readonly [string, readonly string[]])[] = [
     "type-mismatch/010 `schemaNullToMissingKey` needs a Schema value",
     "type-mismatch/010 `schemaNullToMissingKey` requires direct call syntax",
   ]],
+  ["schemaNullable", [
+    "type-mismatch/010 `schemaNullable` needs a Schema value",
+    "type-mismatch/010 `schemaNullable` requires direct call syntax",
+  ]],
   ["schemaOptionFromOptionalKey", [
     "type-mismatch/010 `schemaOptionFromOptionalKey` needs a Schema value",
     "type-mismatch/010 `schemaOptionFromOptionalKey` requires direct call syntax",
@@ -564,7 +568,7 @@ Deno.test("BP2-20.L1: each other prelude name gives its exact diagnostics as a s
       tally(counts, "other rejected");
     }
   }
-  assertEquals(sorted(counts), [["other rejected", 232]]);
+  assertEquals(sorted(counts), [["other rejected", 240]]);
 });
 
 Deno.test("BP2-20.L1: the tables cover each prelude name once", () => {
@@ -1052,7 +1056,7 @@ Deno.test("BP2-20.L3: the matrix text of crossed access is exact", () => {
 FR    Mode    ports#S0  ports#S1
 a#f0  effect  W         R
 a#f1  effect  R         W
-legend: R=readonly  I=idempotent  W=write  S=Scope  .=none
+legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none
 coupled pairs:
   a#f0 <-> a#f1 on ports#S0, ports#S1
 `,

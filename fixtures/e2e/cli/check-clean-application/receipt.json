@@ -7,7 +7,7 @@
     "e2e_main.ts": "sha256:79e2399accd39cbfd4fd780c8e6b4b215761f830729f3559fa8a23bbdc2affa2",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "main.ts": "sha256:26192dd57a627a5a728da48f7d9b12d8197853345557597390dd289adc15c085",
-    "orders.eff": "sha256:00c82611d693e3c485135e05d6ab64820587f204adb68ddc1ecc8c42d3a960aa",
+    "orders.eff": "sha256:9a789d6e995bb505f9782f26cad498c504a1734260107b7253c51f5dc998021a",
     "runtime_test.ts": "sha256:114d94563785412374be6e88fe5511cc64323c4a81255d80d42e965f824f4781"
   },
   "scenario": "cli/check-clean-application",

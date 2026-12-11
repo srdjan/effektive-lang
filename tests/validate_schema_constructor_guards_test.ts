@@ -11,8 +11,8 @@ import { allExprs, forgedModule } from "./helpers.ts";
 
 const SOURCE = `type Int = int
 type Text = string
-type Nil = null
-type WireValue = Text | Nil
+type Unused = int
+type WireValue = unknown
 service Read { next(value: Int): Int }
 const integer: Schema<Int> = schema()
 const text: Schema<Text> = schema()
@@ -91,7 +91,6 @@ function callbackType(ir: ModuleIR, name: string, index: number) {
 
 const INT: Type = { kind: "named", id: "type:m#Int" };
 const TEXT: Type = { kind: "named", id: "type:m#Text" };
-const NIL: Type = { kind: "literal", value: null };
 const NOT_DATA: Type = { kind: "primitive", name: "unknown" };
 
 Deno.test("schemaArray rejects an optionalKey Schema argument", () => {
@@ -236,11 +235,11 @@ Deno.test("schemaNullToMissingKey rejects a Schema with a nullable encoded type"
   assertEquals(
     forgedModule(SOURCE, (ir) =>
       forgeConstant(ir, "wire", {
-        encoded: { kind: "union", members: [TEXT, NIL] },
+        encoded: NOT_DATA,
       })),
     [
-      "validation/002 declarations[10].value: the initializer type Schema<type:m#Text, type:m#Text, never, never> does not fit the constant type Schema<type:m#Text, type:m#Text | null, never, never>",
-      "validation/002 declarations[18].value: schemaNullToMissingKey needs one ordinary Schema with nonnullable decoded and encoded types",
+      "validation/002 declarations[10].value: the initializer type Schema<type:m#Text, type:m#Text, never, never> does not fit the constant type Schema<type:m#Text, unknown, never, never>",
+      "validation/002 declarations[18].value: schemaNullToMissingKey needs one ordinary Schema with a non-nullable encoded type",
     ],
   );
 });
@@ -345,11 +344,11 @@ Deno.test("schemaDefaultNullKey rejects a Schema with a nullable encoded type", 
   assertEquals(
     forgedModule(SOURCE, (ir) =>
       forgeConstant(ir, "raw", {
-        encoded: { kind: "union", members: [TEXT, NIL] },
+        encoded: NOT_DATA,
       })),
     [
-      "validation/002 declarations[11].value: the initializer type Schema<type:m#Text, type:m#Text, never, never> does not fit the constant type Schema<type:m#Text, type:m#Text | null, never, never>",
-      "validation/002 declarations[21].value: schemaDefaultNullKey needs nonnullable decoded and encoded field types",
+      "validation/002 declarations[11].value: the initializer type Schema<type:m#Text, type:m#Text, never, never> does not fit the constant type Schema<type:m#Text, unknown, never, never>",
+      "validation/002 declarations[21].value: schemaDefaultNullKey needs a non-nullable encoded field type",
     ],
   );
 });

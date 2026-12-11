@@ -1,18 +1,20 @@
 type Text = string
 type Int = int
-type Nil = null
-type Nullable = Text | Nil
+type Nullable = Option<Text>
 type Decoded = { score: Int }
 type Encoded = { score?: Text }
 
 service Read { parse(value: Text): Int fails SchemaIssue }
 service Write { print(value: Int): Text fails SchemaIssue }
-service Defaults { make(): Text fails SchemaIssue }
+service Defaults {
+  make(): Text fails SchemaIssue
+  raw(): unknown fails SchemaIssue
+}
 service Errors { make(): Text fails SchemaError }
 
 const text: Schema<Text> = schema()
 const integer: Schema<Int> = schema()
-const nullable: Schema<Nullable> = schema()
+const nullable: Schema<Nullable, unknown> = schemaNullable(text)
 const transformed: Schema<Int, Text, Read.parse, Write.print> = schemaTransform(
   text,
   integer,
@@ -41,9 +43,9 @@ export const decodedOmitted: Schema<Decoded, Encoded, Read.parse | Errors.make, 
     { encodingStrategy: "omit" }) })
 export const pureDefault: Schema<{ name: Text }, { name?: Text }> =
   schemaStruct({ name: schemaDefaultKey(text, (): Text => "Ada", { on: "encoded" }) })
-export const nullableDefault: Schema<{ name: Nullable }, { name?: Nullable }, Defaults.make> =
+export const nullableDefault: Schema<{ name: Nullable }, { name?: unknown }, Defaults.raw> =
   schemaStruct({ name: schemaDefaultKey(nullable,
-    (): Nullable fails SchemaIssue with Defaults.make ~> Defaults.make(), { on: "encoded" }) })
+    (): unknown fails SchemaIssue with Defaults.raw ~> Defaults.raw(), { on: "encoded" }) })
 
 export const readDefault = (input: unknown): Decoded fails SchemaError with Read.parse | Defaults.make ~>
   schemaDecode(defaulted, input)

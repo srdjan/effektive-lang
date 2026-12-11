@@ -1,0 +1,52 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "domain.eff": "sha256:b2e8d474f95c6e3b2c9771d3610deebbefc20a08fac963a7c1f10bbbf31b7f47",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:1a8d896828c762db89b0b481a7f814e8b1bcc05af26e4cbcbef66d2f0752886c"
+  },
+  "scenario": "cli/schema-nullable-and-equality",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "domain.ts": "sha256:959dccfb9ad31fe46d03e71fe69d54f508e81ccd99ba1f20c21be37649293993",
+        "domain.ts.map": "sha256:a190e3e5ca67802fb1d37443fbac066702df5dc28dc268998211ef8a833d6033"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"decodedNullIsNone\":true,\"decodedNullHasNick\":false,\"decodedSomeName\":\"Ada\",\"decodedSomeNick\":\"A\",\"encodedNull\":{\"name\":null},\"encodedSome\":{\"name\":\"Ada\",\"nick\":\"A\"},\"recSameKeyOrder\":true,\"recDiff\":true,\"shapeSame\":true,\"shapeDiff\":false,\"optSame\":true,\"optNone\":true,\"optMixed\":false,\"listSame\":true,\"listDiff\":false,\"tupleSame\":true,\"tupleDiff\":false,\"errSame\":true,\"errDiff\":false}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "bad.eff",
+      "sha256": "sha256:4a5a0090f0290782d1a51a9a1e7225fade5809b2339ccb12cf5859dff3bede20"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 4 diagnostics\n",
+      "stdout": "bad.eff:2:12: error syntax/020: `null` is confined to Schema wire codecs; use `Option<T>` in domain types and `schemaNullable(...)` at wire boundaries\nbad.eff:3:57: error type-mismatch/007: the operator `===` does not accept operands of type Circle and Square\nbad.eff:4:61: error type-mismatch/007: the operator `===` does not accept operands of type unknown and unknown\nbad.eff:5:72: error type-mismatch/007: the operator `===` does not accept operands of type (Int) => Int and (Int) => Int\n"
+    }
+  ],
+  "twins": {}
+}

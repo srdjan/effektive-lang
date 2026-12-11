@@ -370,7 +370,7 @@ void invalidD; void invalidE; void wrongM; void array; void optional; void union
       "main.eff": emitFixture("schema-constructor-optional"),
       "imported.eff":
         `import { nullField, decodedField, D, E, M, Read, Write, Defaults } from "./main.eff"
-type NullableWire = { settings?: E | null }
+type NullableWire = { settings?: unknown }
 export const optional: Schema<{ settings?: D }, NullableWire, Read.parse, Write.print, { settings?: M }> = schemaStruct({ settings: nullField })
 export const defaulted: Schema<{ settings: D }, { settings?: E }, Read.parse | Defaults.next, Write.print, { settings: M }> = schemaStruct({ settings: decodedField })
 `,
@@ -662,9 +662,9 @@ const defaultError = Option.getOrUndefined(Cause.findErrorOption(decodeFailure.c
 if (!(defaultError instanceof Schema.SchemaError) || !defaultError.message.includes("default blocked")) throw new Error("default issue changed channel");
 expect(await Effect.runPromise(Schema.decodeUnknownEffect(pureOmitted)({})), { name: "DEFAULT" });
 expect(await Effect.runPromise(Schema.encodeEffect(pureOmitted)({ name: "OTHER" })), {});
-expect(await Effect.runPromise(Schema.decodeUnknownEffect(nullableOmitted)({})), { name: null });
-expect(await Effect.runPromise(Schema.encodeEffect(nullableOmitted)({ name: null })), {});
-expect(await Effect.runPromise(Schema.encodeEffect(nullableOmitted)({ name: "Ada" })), {});
+expect(await Effect.runPromise(Schema.decodeUnknownEffect(nullableOmitted)({})), { name: Option.none() });
+expect(await Effect.runPromise(Schema.encodeEffect(nullableOmitted)({ name: Option.none() })), {});
+expect(await Effect.runPromise(Schema.encodeEffect(nullableOmitted)({ name: Option.some("Ada") })), {});
 const wire: typeof omitted.Encoded = {};
 void wire;
 // @ts-expect-error Defaulted decoded fields remain required.
@@ -732,7 +732,10 @@ const calls: string[] = [];
 let count = 0;
 const read = Layer.succeed(Read)({ parse: (value) => Effect.sync(() => { calls.push("read:" + value); return Number(value) + 1; }) });
 const write = Layer.succeed(Write)({ print: (value) => Effect.sync(() => { calls.push("write:" + value); return String(value - 1); }) });
-const fallback = Layer.succeed(Defaults)({ make: () => Effect.sync(() => { calls.push("default"); return String(++count); }) });
+const fallback = Layer.succeed(Defaults)({
+  make: () => Effect.sync(() => { calls.push("default"); return String(++count); }),
+  raw: () => Effect.sync(() => { calls.push("default"); return String(++count); }),
+});
 const services = Layer.merge(read, fallback);
 expect(calls, []);
 for (const schema of [defaulted, omitted, passed]) {
@@ -763,7 +766,7 @@ expect(count, 6);
 const issue = new SchemaIssue.InvalidValue({ message: "blocked" });
 const blockedRead = Layer.succeed(Read)({ parse: () => Effect.fail(issue) });
 const blockedWrite = Layer.succeed(Write)({ print: () => Effect.fail(issue) });
-const blockedDefault = Layer.succeed(Defaults)({ make: () => Effect.fail(issue) });
+const blockedDefault = Layer.succeed(Defaults)({ make: () => Effect.fail(issue), raw: () => Effect.fail(issue) });
 const blockedError = Layer.succeed(Errors)({ make: () => Effect.fail(new Schema.SchemaError(issue)) });
 const failures: readonly Effect.Effect<unknown, Schema.SchemaError>[] = [
   readDefault({}).pipe(Effect.provide(Layer.merge(blockedRead, fallback))),
@@ -783,7 +786,7 @@ const defectiveWrite = Layer.succeed(Write)({ print: () => Effect.die("boom") })
 const died = await Effect.runPromiseExit(writeOmitted({ score: 41 }).pipe(Effect.provide(defectiveWrite)));
 if (!Exit.isFailure(died) || !Cause.hasDies(died.cause)) throw new Error("encoder defect lost under omit");
 expect(await Effect.runPromise(Schema.encodeEffect(decodedOmitted)({ score: 41 }).pipe(Effect.provide(defectiveWrite))), {});
-const badDefault = Layer.succeed(Defaults)({ make: () => Effect.succeed("bad") });
+const badDefault = Layer.succeed(Defaults)({ make: () => Effect.succeed("bad"), raw: () => Effect.succeed("bad") });
 const invalid = await Effect.runPromiseExit(readDefault({}).pipe(Effect.provide(Layer.merge(read, badDefault))));
 if (!Exit.isFailure(invalid)) throw new Error("encoded default bypassed wrapped validation");
 const errorFallback = Layer.succeed(Errors)({ make: () => Effect.succeed("8") });
@@ -791,10 +794,10 @@ expect(await Effect.runPromise(Schema.decodeUnknownEffect(errorDefault)({}).pipe
 expect(await Effect.runPromise(Schema.decodeUnknownEffect(pureDefault)({})), { name: "Ada" });
 expect(await Effect.runPromise(Schema.encodeEffect(pureDefault)({ name: "Ada" })), { name: "Ada" });
 const beforeNull = count;
-expect(await Effect.runPromise(Schema.decodeUnknownEffect(nullableDefault)({ name: null }).pipe(Effect.provide(fallback))), { name: null });
+expect(await Effect.runPromise(Schema.decodeUnknownEffect(nullableDefault)({ name: null }).pipe(Effect.provide(fallback))), { name: Option.none() });
 expect(count, beforeNull);
-expect(await Effect.runPromise(Schema.decodeUnknownEffect(nullableDefault)({}).pipe(Effect.provide(fallback))), { name: String(count) });
-expect(await Effect.runPromise(Schema.encodeEffect(nullableDefault)({ name: null })), { name: null });
+expect(await Effect.runPromise(Schema.decodeUnknownEffect(nullableDefault)({}).pipe(Effect.provide(fallback))), { name: Option.some(String(count)) });
+expect(await Effect.runPromise(Schema.encodeEffect(nullableDefault)({ name: Option.none() })), { name: null });
 // @ts-expect-error The intermediate unknown does not widen the public wire field.
 const invalidWire: typeof defaulted.Encoded = { score: 1 };
 void invalidWire;
@@ -812,7 +815,7 @@ for (const point of ["read", "default", "write"] as const) {
       return yield* Effect.never;
     }).pipe(Effect.ensuring(Effect.sync(() => { released = true; })));
     const pendingRead = Layer.succeed(Read)({ parse: () => point === "read" ? pending : Effect.succeed(1) });
-    const pendingDefault = Layer.succeed(Defaults)({ make: () => point === "default" ? pending : Effect.succeed("1") });
+    const pendingDefault = Layer.succeed(Defaults)({ make: () => point === "default" ? pending : Effect.succeed("1"), raw: () => Effect.succeed("1") });
     const pendingWrite = Layer.succeed(Write)({ print: () => pending });
     const operation: Effect.Effect<unknown, Schema.SchemaError> = point === "write"
       ? writeOmitted({ score: 41 }).pipe(Effect.provide(pendingWrite))
@@ -927,11 +930,11 @@ for (const schema of [defaulted, omitted, passed]) {
 expect(count, 12);
 expect(calls, ["read:42", "read:42", "read:42"]);
 for (const score of [0, 42]) {
-  const encoded: Effect.Effect<{ readonly score?: string | null }, Schema.SchemaError, Write> = writeDefault({ score });
+  const encoded: Effect.Effect<{ readonly score?: unknown }, Schema.SchemaError, Write> = writeDefault({ score });
   expect(await Effect.runPromise(encoded.pipe(Effect.provide(write))), { score: String(score) });
-  const omit: Effect.Effect<{ readonly score?: string | null }, Schema.SchemaError, Write> = Schema.encodeEffect(omitted)({ score });
+  const omit: Effect.Effect<{ readonly score?: unknown }, Schema.SchemaError, Write> = Schema.encodeEffect(omitted)({ score });
   // @ts-expect-error Omission retains the static encoder requirement.
-  const missingWrite: Effect.Effect<{ readonly score?: string | null }, Schema.SchemaError> = omit;
+  const missingWrite: Effect.Effect<{ readonly score?: unknown }, Schema.SchemaError> = omit;
   void missingWrite;
   expect(await Effect.runPromise(omit.pipe(Effect.provide(write))), {});
   expect(await Effect.runPromise(Schema.encodeEffect(passed)({ score }).pipe(Effect.provide(write))), { score: String(score) });
@@ -995,29 +998,36 @@ await Effect.runPromise(Effect.gen(function*() {
     files: { "main.eff": emitFixture("schema-nullable-optional") },
     entries: ["main.eff"],
     run: `import { Cause, Effect, Exit, Layer, Option, Schema } from "effect";
-import { Defaults, Read, Write, absent, collapsed, defaulted, exact, finite, identity, isNull, isPresent, nullRef, nullValue, option, presentNull, unit } from "./main.ts";
+import { Defaults, Read, Write, absent, collapsed, defaulted, exact, identity, isAbsent, isPresent, noneRef, noneValue, option, presentNone, unit } from "./main.ts";
 const expect = (actual: unknown, expected: unknown) => {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(JSON.stringify({actual, expected}));
 };
-if (nullValue !== null || unit() !== undefined) throw new Error("null and unit confused");
-expect(await Effect.runPromise(nullRef()), null);
-expect(presentNull(), { name: null });
+if (!Option.isNone(noneValue) || unit() !== undefined) throw new Error("None and unit confused");
+expect(await Effect.runPromise(noneRef()), Option.none());
+expect(presentNone(), { name: Option.none() });
 expect(absent(), {});
-if (!Object.hasOwn(presentNull(), "name") || Object.hasOwn(absent(), "name")) throw new Error("presence lost");
-if (!isNull(null) || isNull("Ada") || isPresent(null) || !isPresent("Ada") || !finite(null) || finite("present")) throw new Error("null equality or match");
-expect(await Effect.runPromise(Schema.decodeUnknownEffect(identity)(null)), null);
-expect(await Effect.runPromise(Schema.encodeEffect(identity)(null)), null);
+if (!Object.hasOwn(presentNone(), "name") || Object.hasOwn(absent(), "name")) throw new Error("presence lost");
+if (!isAbsent(Option.none()) || isAbsent(Option.some("Ada")) || isPresent(Option.none()) || !isPresent(Option.some("Ada"))) throw new Error("Option equality");
+expect(await Effect.runPromise(Schema.decodeUnknownEffect(identity)(null)), Option.none());
+expect(await Effect.runPromise(Schema.decodeUnknownEffect(identity)("Ada")), Option.some("Ada"));
+expect(await Effect.runPromise(Schema.encodeEffect(identity)(Option.none())), null);
+expect(await Effect.runPromise(Schema.encodeEffect(identity)(Option.some("Ada"))), "Ada");
 
 const events: string[] = [];
 const read = Layer.succeed(Read)({ normalize: (value) => Effect.sync(() => { events.push("read:" + value); return value.toUpperCase(); }) });
 const write = Layer.succeed(Write)({ restore: (value) => Effect.sync(() => { events.push("write:" + value); return value.toLowerCase(); }) });
 for (const input of [{}, { name: null }, { name: "Ada" }]) {
-  const effect: Effect.Effect<{ readonly name?: string | null }, Schema.SchemaError, Read> = Schema.decodeUnknownEffect(exact)(input);
-  expect(await Effect.runPromise(effect.pipe(Effect.provide(read))), "name" in input && input.name !== null ? { name: "ADA" } : input);
+  const effect: Effect.Effect<{ readonly name?: Option.Option<string> }, Schema.SchemaError, Read> = Schema.decodeUnknownEffect(exact)(input);
+  const expected = !("name" in input) ? {} : input.name === null ? { name: Option.none() } : { name: Option.some("ADA") };
+  expect(await Effect.runPromise(effect.pipe(Effect.provide(read))), expected);
 }
-for (const input of [{}, { name: null }, { name: "ADA" }]) {
-  const effect: Effect.Effect<{ readonly name?: string | null }, Schema.SchemaError, Write> = Schema.encodeEffect(exact)(input);
-  expect(await Effect.runPromise(effect.pipe(Effect.provide(write))), "name" in input && input.name !== null ? { name: "ada" } : input);
+for (const [input, expected] of [
+  [{}, {}],
+  [{ name: Option.none() }, { name: null }],
+  [{ name: Option.some("ADA") }, { name: "ada" }],
+] as const) {
+  const effect: Effect.Effect<{ readonly name?: unknown }, Schema.SchemaError, Write> = Schema.encodeEffect(exact)(input);
+  expect(await Effect.runPromise(effect.pipe(Effect.provide(write))), expected);
 }
 expect(events, ["read:Ada", "write:ADA"]);
 expect(await Effect.runPromise(Schema.decodeUnknownEffect(collapsed)({ name: null }).pipe(Effect.provide(read))), {});
@@ -1028,24 +1038,24 @@ expect(await Effect.runPromise(Schema.decodeUnknownEffect(collapsed)({ name: "Be
 expect(await Effect.runPromise(Schema.encodeEffect(collapsed)({ name: "BEE" }).pipe(Effect.provide(write))), { name: "bee" });
 expect(events.splice(2), ["read:Bee", "write:BEE"]);
 expect(await Effect.runPromise(Schema.decodeUnknownEffect(option)({}).pipe(Effect.provide(read))), { name: Option.none() });
-expect(await Effect.runPromise(Schema.decodeUnknownEffect(option)({ name: null }).pipe(Effect.provide(read))), { name: Option.some(null) });
+expect(await Effect.runPromise(Schema.decodeUnknownEffect(option)({ name: null }).pipe(Effect.provide(read))), { name: Option.some(Option.none()) });
 expect(await Effect.runPromise(Schema.encodeEffect(option)({ name: Option.none() }).pipe(Effect.provide(write))), {});
-expect(await Effect.runPromise(Schema.encodeEffect(option)({ name: Option.some(null) }).pipe(Effect.provide(write))), { name: null });
+expect(await Effect.runPromise(Schema.encodeEffect(option)({ name: Option.some(Option.none()) }).pipe(Effect.provide(write))), { name: null });
 
 let defaults = 0;
-const defaultsLayer = Layer.succeed(Defaults)({ make: () => Effect.sync(() => { defaults++; return null; }) });
+const defaultsLayer = Layer.succeed(Defaults)({ make: () => Effect.sync(() => { defaults++; return Option.none(); }) });
 const decodeDefault = (input: unknown) => Schema.decodeUnknownEffect(defaulted)(input).pipe(Effect.provide(Layer.merge(read, defaultsLayer)));
-expect(await Effect.runPromise(decodeDefault({})), { name: null });
-expect(await Effect.runPromise(decodeDefault({ name: null })), { name: null });
+expect(await Effect.runPromise(decodeDefault({})), { name: Option.none() });
+expect(await Effect.runPromise(decodeDefault({ name: null })), { name: Option.none() });
 if (defaults !== 1) throw new Error("null ran missing-key default");
-expect(await Effect.runPromise(Schema.encodeEffect(defaulted)({ name: null }).pipe(Effect.provide(write))), { name: null });
+expect(await Effect.runPromise(Schema.encodeEffect(defaulted)({ name: Option.none() }).pipe(Effect.provide(write))), { name: null });
 expect(events, ["read:Ada", "write:ADA"]);
 
-for (const effect of [
+const invalidEffects: ReadonlyArray<Effect.Effect<unknown, Schema.SchemaError>> = [
   Schema.decodeUnknownEffect(exact)({ name: undefined }).pipe(Effect.provide(read)),
-  Schema.encodeUnknownEffect(exact)({ name: undefined }).pipe(Effect.provide(write)),
   Schema.decodeUnknownEffect(collapsed)({ name: undefined }).pipe(Effect.provide(read)),
-]) {
+];
+for (const effect of invalidEffects) {
   const exit = await Effect.runPromiseExit(effect);
   if (!Exit.isFailure(exit)) throw new Error("undefined accepted");
   const error = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
@@ -1053,16 +1063,16 @@ for (const effect of [
 }
 const wire: typeof exact.Encoded = { name: null };
 void wire;
-// @ts-expect-error A nullable exact optional field still excludes explicit undefined.
-const undefinedWire: typeof exact.Encoded = { name: undefined };
-void undefinedWire;
+// @ts-expect-error Domain decoded type excludes null and uses Option.
+const invalidExactDecoded: typeof exact.Type = { name: null };
+void invalidExactDecoded;
 const nullableWire: typeof collapsed.Encoded = { name: null };
 void nullableWire;
 // @ts-expect-error Collapsing null excludes it from the decoded field type.
 const invalidDecoded: typeof collapsed.Type = { name: null };
 void invalidDecoded;
 const defective = Layer.succeed(Read)({ normalize: () => Effect.die("boom") });
-expect(await Effect.runPromise(Schema.decodeUnknownEffect(exact)({ name: null }).pipe(Effect.provide(defective))), { name: null });
+expect(await Effect.runPromise(Schema.decodeUnknownEffect(exact)({ name: null }).pipe(Effect.provide(defective))), { name: Option.none() });
 const exit = await Effect.runPromiseExit(Schema.decodeUnknownEffect(exact)({ name: "Ada" }).pipe(Effect.provide(defective)));
 if (!Exit.isFailure(exit) || !Cause.hasDies(exit.cause)) throw new Error("defect changed channel");
 `,

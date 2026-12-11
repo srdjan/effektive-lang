@@ -1,0 +1,8 @@
+import { Clock, Int } from "./ports.eff"
+import { readRuntimeClock, rollDie } from "./helpers.eff"
+
+export const portTime = (): Instant with Clock.tick ~> Clock.tick()
+
+export const systemTime = (): Instant ~> readRuntimeClock()
+
+export const nextRoll = (): Int ~> rollDie()

@@ -453,9 +453,6 @@ function BodyLowerer(
           `a literal has no value at ${bodyLowererDescribe(node)}`,
         );
       }
-      if (value === null) {
-        return { ...bodyLowererAnnotation(node), kind: "null" };
-      }
       if (!isDurationLiteral(tree, node)) {
         return {
           ...bodyLowererAnnotation(node),
@@ -1575,13 +1572,6 @@ function BodyLowerer(
     if (pattern.kind === "none") {
       return { kind: "none", span: span };
     }
-    if (pattern.kind === "bind") {
-      return {
-        kind: "bind",
-        binding: bodyLowererBindingOf(pattern.binding, names[0]),
-        span: span,
-      };
-    }
     if (pattern.kind === "some") {
       return {
         kind: "some",
@@ -2027,7 +2017,7 @@ export function lowerModule(
     ok: true,
     value: {
       format: "light-functional-ir",
-      version: 13,
+      version: 14,
       module: module,
       sources: [checkedModule.path],
       imports: prelude === undefined

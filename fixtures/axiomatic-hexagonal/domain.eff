@@ -18,7 +18,7 @@ export type Quote = {
 export error OutOfStockError = { sku: Sku }
 export error PersistenceError = { reason: string }
 
-const lineTotal = (item: LineItem): Int => Int(item.price) * Int(item.qty)
+const lineTotal = (item: LineItem): Int => Int(Int(item.price) * Int(item.qty))
 
 export const calcSubtotal = (items: LineItem[]): Cents => {
   const sum = fold(items, 0, (acc, item) => acc + lineTotal(item))

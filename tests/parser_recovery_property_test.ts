@@ -742,10 +742,11 @@ Deno.test("each parser-checked word is rejected as a pattern name, and parses as
   });
 });
 
-Deno.test("no lexer keyword gives syntax/007: each is a syntax/008 label error, and only a literal word is a type", () => {
+Deno.test("no lexer keyword gives syntax/007: each is a syntax/008 label error, and only boolean literals are types", () => {
   const counts = {
     words: 0,
     typeError: 0,
+    typeRetired: 0,
     typeClean: 0,
     labelError: 0,
     seven: 0,
@@ -755,7 +756,9 @@ Deno.test("no lexer keyword gives syntax/007: each is a syntax/008 label error, 
     const found = positions(word);
     counts.words++;
     if (found.type === "") counts.typeClean++;
-    else if (found.type.split(",").every((c) => c === "syntax/008")) {
+    else if (word === "null" && found.type === "syntax/020") {
+      counts.typeRetired++;
+    } else if (found.type.split(",").every((c) => c === "syntax/008")) {
       counts.typeError++;
     } else problems.push(`${word}: type ${found.type}`);
     if (found.literalLabel !== "" && found.typeLabel !== "") {
@@ -769,7 +772,8 @@ Deno.test("no lexer keyword gives syntax/007: each is a syntax/008 label error, 
   assertEquals(counts, {
     words: 13,
     typeError: 10,
-    typeClean: 3,
+    typeRetired: 1,
+    typeClean: 2,
     labelError: 13,
     seven: 0,
   });

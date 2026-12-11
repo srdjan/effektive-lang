@@ -625,9 +625,7 @@ export const makePos = (): Pos fails SchemaIssue ~>
 
 Deno.test("V5: exhaustive matches attach refinement proofs to arm bodies, not subjects", () => {
   checkAndValidateRefinement(`type OptInt = Option<int>
-type MaybeInt = int | null
 type OptStr = Option<string>
-type MaybeStr = string | null
 type AnyInt = int where (n) => 0 <= 1
 type ValidLen = string where (s) => len(s) >= 0
 
@@ -636,9 +634,7 @@ service Source {
 }
 
 export const optAny = (x: OptInt): AnyInt => match x { Some(value) => value, None => 1 }
-export const nullAny = (x: MaybeInt): AnyInt => match x { null => 1, present => present }
 export const optLen = (x: OptStr): ValidLen => match x { Some(value) => value, None => "a" }
-export const nullLen = (x: MaybeStr): ValidLen => match x { null => "a", present => present }
 export const effOptAny = (): AnyInt with Source.readOpt ~>
   match Source.readOpt() { Some(value) => value, None => 1 }
 `);

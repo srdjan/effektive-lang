@@ -389,9 +389,6 @@ function InputEngine(
     if (value === undefined) {
       return NO_EVIDENCE;
     }
-    if (value === null) {
-      return inputEngineTyped(inputEngineTable.literal(null));
-    }
     if (typeof value === "string") {
       return inputEngineTyped(inputEngineTable.string);
     }

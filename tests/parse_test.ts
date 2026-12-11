@@ -900,13 +900,17 @@ function checkedCodesOf(source: string): string[] {
 }
 
 Deno.test("B4: while and void in NamePattern are rejected with syntax/007", () => {
-  const header = "type Int = int\ntype MaybeInt = Int | null\n";
+  const header = "type Int = int\n";
   const whileSource =
-    `${header}const f = (x: MaybeInt): Int => match x { null => 0, while => 1 }\n`;
+    `${header}const f = (x: Int): Int => match x { 0 => 0, while => 1 }\n`;
   const voidSource =
-    `${header}const f = (x: MaybeInt): Int => match x { null => 0, void => 1 }\n`;
-  assertEquals(checkedCodesOf(whileSource), ["syntax/007"]);
-  assertEquals(checkedCodesOf(voidSource), ["syntax/007"]);
+    `${header}const f = (x: Int): Int => match x { 0 => 0, void => 1 }\n`;
+  assertEquals(parse("m.eff", whileSource).diagnostics.map((d) => d.code), [
+    "syntax/007",
+  ]);
+  assertEquals(parse("m.eff", voidSource).diagnostics.map((d) => d.code), [
+    "syntax/007",
+  ]);
 });
 
 Deno.test("B4: direct field reads accept while and void as field names", () => {

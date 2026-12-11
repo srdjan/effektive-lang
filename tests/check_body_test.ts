@@ -1326,7 +1326,7 @@ type Bool = boolean
 Deno.test("arithmetic keeps int, divides to number, and joins strings", () => {
   const project = checkText(`
 const a = (x: Int, y: Int): Int => x + y * 2 - 1
-const b = (x: Int, y: Int): Num => x / y
+const b = (x: Int, y: Int): Num => Num(x / y)
 const c = (x: Int, y: Num): Num => x + y
 const d = (x: Text): Text => x + "!"
 const e = (x: Int, y: Int): Bool => x < y
@@ -1390,12 +1390,12 @@ const timesLeft = (a: Cents): Cents => 2 * a
 const plus = (a: Cents): Cents => a + 5
 const minus = (a: Cents): Cents => 5 - a
 const unnamed = (a: Cents[]): Cents => fold(a, 0, (s, n) => s + n)
-const divide = (a: Cents): Num => a / 2
-const square = (a: Cents): Int => a * a
+const divide = (a: Cents): Num => Num(a / 2)
+const square = (a: Cents): Int => Int(a * a)
 const scaled = (r: Rate): Rate => r * 2
-const half = (r: Rate): Num => r / r
+const half = (r: Rate): Num => Num(r / r)
 const keep = (a: Cents, b: Cents): Cents => a + b
-const fraction = (a: Cents): Num => a * 1.5
+const fraction = (a: Cents): Num => Num(a * 1.5)
 `);
   assertEquals(messages(project), []);
 });
@@ -1503,15 +1503,20 @@ const ids = (id: UserId, email: Email): Text => id + email
   );
 });
 
-Deno.test("a string brand widens to string for +, and for nothing else", () => {
+Deno.test("a string brand preserves its identity for +, and rejects other arithmetic", () => {
   const project = checkText(`${NOMINAL_OPERANDS}
-const greet = (id: UserId): Text => id + "x"
-const lead = (id: UserId): Text => "x" + id
-const both = (a: UserId, b: UserId): Text => a + b
+const greet = (id: UserId): UserId => id + "x"
+const lead = (id: UserId): UserId => "x" + id
+const both = (a: UserId, b: UserId): UserId => a + b
+const wrong = (id: UserId): Text => id + "x"
 const minus = (id: UserId): Text => id - "x"
 const times = (id: UserId): Text => id * 2
 `);
-  assertEquals(codes(project), Array(2).fill("type-mismatch/007"));
+  assertEquals(codes(project), [
+    "type-mismatch/003",
+    "type-mismatch/007",
+    "type-mismatch/007",
+  ]);
 });
 
 Deno.test("comparisons need compatible classes, and ordering needs a numeric class", () => {
@@ -1549,7 +1554,7 @@ const other = (a: Tip, b: Meters): Bool => a < b
   assertEquals(codes(project), ["type-mismatch/007"]);
 });
 
-Deno.test("equality takes compatible primitives, literal unions, and matching brands, and rejects records", () => {
+Deno.test("equality takes compatible primitives, literal unions, matching brands, and compatible records", () => {
   const project = checkText(`
 type Id = string
 type Other = string
@@ -1567,7 +1572,6 @@ type Text = string
 type Bool = boolean
 `);
   assertEquals(codes(project), [
-    "type-mismatch/007",
     "type-mismatch/007",
     "type-mismatch/007",
   ]);
@@ -2568,10 +2572,11 @@ error Failed = { _tag: string }
   assertEquals(codes(project), ["declaration/009", "declaration/009"]);
 });
 
-Deno.test("equality rejects data values", () => {
+Deno.test("equality accepts matching data values and rejects distinct tagged records", () => {
   const project = checkText(`${DATA_TYPES}
 type Flag = boolean
 const same = (a: User, b: User): Flag => a === b
+const diff = (a: User, b: Twin): Flag => a === b
 `);
   assertEquals(codes(project), ["type-mismatch/007"]);
 });
@@ -2902,14 +2907,13 @@ const call = (): Int => data(1)
 // and after its refactor.
 const SCHEMA_PREFIX = `type Int = int
 type Text = string
-type Nil = null
 error Other = {}
 service Need { next(value: Int): Int }
 const text: Schema<Text> = schema()
 const integer: Schema<Int> = schema()
 const optional: SchemaOptional<Int> = schemaOptionalKey(integer)
 const optionalText: SchemaOptional<Text> = schemaOptionalKey(text)
-const nullable: Schema<Text | Nil> = schema()
+const nullable: Schema<Option<Text>, unknown> = schemaNullable(text)
 const failOther = (): Text fails Other ~> fail(Other({}))
 const sample = (): Text => "x"
 `;
@@ -3785,7 +3789,7 @@ const SCHEMA_DEFAULT_NULL_KEY_CASES: readonly SchemaCase[] = [
     tail:
       'const shown: Int = schemaDefaultKey(text, (): Text => "a", { on: "null" })',
     expected: [
-      'type-mismatch/003 | the constant has type SchemaEncodedOptional<Text, Text | null, never, never>, but Int is expected | schemaDefaultKey(text, (): Text => "a", { on: "null" })',
+      'type-mismatch/003 | the constant has type SchemaEncodedOptional<Text, unknown, never, never>, but Int is expected | schemaDefaultKey(text, (): Text => "a", { on: "null" })',
     ],
   },
   {
@@ -3793,15 +3797,15 @@ const SCHEMA_DEFAULT_NULL_KEY_CASES: readonly SchemaCase[] = [
     tail:
       'const shown: Int = schemaDefaultKey(text, (): Text => "a", { on: "null", encodingStrategy: "passthrough" })',
     expected: [
-      'type-mismatch/003 | the constant has type SchemaEncodedOptional<Text, Text | null, never, never>, but Int is expected | schemaDefaultKey(text, (): Text => "a", { on: "null", encodingStrategy: "passthrough" })',
+      'type-mismatch/003 | the constant has type SchemaEncodedOptional<Text, unknown, never, never>, but Int is expected | schemaDefaultKey(text, (): Text => "a", { on: "null", encodingStrategy: "passthrough" })',
     ],
   },
   {
     name: "nullable schema is rejected",
     tail:
-      'const bad = schemaDefaultKey(nullable, (): Text => "a", { on: "null" })',
+      'const bad = schemaDefaultKey(nullable, (): Option<Text> => None, { on: "null" })',
     expected: [
-      "type-mismatch/010 | schemaDefaultKey needs nonnullable decoded and encoded field types | nullable",
+      "type-mismatch/010 | schemaDefaultKey needs a non-nullable encoded Schema | nullable",
     ],
   },
   {
@@ -3809,7 +3813,7 @@ const SCHEMA_DEFAULT_NULL_KEY_CASES: readonly SchemaCase[] = [
     tail:
       'const bad = schemaDefaultKey(nullable, (): Int fails Other ~> fail(Other({})), { on: "null" })',
     expected: [
-      "type-mismatch/010 | schemaDefaultKey needs nonnullable decoded and encoded field types | nullable",
+      "type-mismatch/010 | schemaDefaultKey needs a non-nullable encoded Schema | nullable",
       "type-mismatch/003 | schemaDefaultKey callback must return the decoded field type | (): Int fails Other ~> fail(Other({}))",
       "type-mismatch/010 | schemaDefaultKey callback may fail only with SchemaIssue or SchemaError | (): Int fails Other ~> fail(Other({}))",
     ],
@@ -4426,6 +4430,20 @@ const ARITY_CASES: readonly SchemaCase[] = [
     ],
   },
   {
+    name: "schemaNullable: schemaNullable()",
+    tail: "const bad = schemaNullable()",
+    expected: [
+      "type-mismatch/004 | `schemaNullable` takes 1 argument, but 0 are given | schemaNullable()",
+    ],
+  },
+  {
+    name: "schemaNullable: schemaNullable(text, text)",
+    tail: "const bad = schemaNullable(text, text)",
+    expected: [
+      "type-mismatch/004 | `schemaNullable` takes 1 argument, but 2 are given | schemaNullable(text, text)",
+    ],
+  },
+  {
     name: "schemaNullToMissingKey: schemaNullToMissingKey()",
     tail: "const bad = schemaNullToMissingKey()",
     expected: [
@@ -4838,7 +4856,7 @@ const STRUCT_CASES: readonly SchemaCase[] = [
     tail:
       "const shown: Text = schemaStruct({ a: integer, b: optional, c: schemaOptionFromOptionalKey(integer), d: schemaDefaultKey(integer, (): Int => 1), e: schemaConstructorDefault(integer, (): Int => 1), f: schemaNullToMissingKey(integer) })",
     expected: [
-      "type-mismatch/003 | the constant has type Schema<{ a: Int, b?: Int, c: Option<Int>, d: Int, e: Int, f?: Int }, { a: Int, b?: Int, c?: Int, d?: Int, e: Int, f?: Int | null }, never, never, { a: Int, b?: Int, c: Option<Int>, d: Int, e?: Int, f?: Int }>, but Text is expected | schemaStruct({ a: integer, b: optional, c: schemaOptionFromOptionalKey(integer), d: schemaDefaultKey(integer, (): Int => 1), e: schemaConstructorDefault(integer, (): Int => 1), f: schemaNullToMissingKey(integer) })",
+      "type-mismatch/003 | the constant has type Schema<{ a: Int, b?: Int, c: Option<Int>, d: Int, e: Int, f?: Int }, { a: Int, b?: Int, c?: Int, d?: Int, e: Int, f?: unknown }, never, never, { a: Int, b?: Int, c: Option<Int>, d: Int, e?: Int, f?: Int }>, but Text is expected | schemaStruct({ a: integer, b: optional, c: schemaOptionFromOptionalKey(integer), d: schemaDefaultKey(integer, (): Int => 1), e: schemaConstructorDefault(integer, (): Int => 1), f: schemaNullToMissingKey(integer) })",
     ],
   },
   {
@@ -4970,14 +4988,14 @@ const ISSUE_AND_HINT_CASES: readonly SchemaCase[] = [
     name: "null to missing key rejects a nullable schema",
     tail: "const bad = schemaNullToMissingKey(nullable)",
     expected: [
-      "type-mismatch/010 | schemaNullToMissingKey needs nonnullable decoded and encoded field types | nullable",
+      "type-mismatch/010 | schemaNullToMissingKey needs a non-nullable encoded Schema | nullable",
     ],
   },
   {
     name: "null to missing key accepts a plain schema",
     tail: "const shown: Int = schemaNullToMissingKey(text)",
     expected: [
-      "type-mismatch/003 | the constant has type SchemaOptional<Text, Text | null, never, never>, but Int is expected | schemaNullToMissingKey(text)",
+      "type-mismatch/003 | the constant has type SchemaOptional<Text, unknown, never, never>, but Int is expected | schemaNullToMissingKey(text)",
     ],
   },
   {

@@ -1,6 +1,6 @@
 // The pure builtin `sort`. `sort(xs)` orders an array of an orderable type, and
 // `sort(xs, key)` orders by a pure key function that gives an orderable type.
-// A boolean, a nullable union, and a tuple are not orderable. A key that has
+// A boolean, an Option, and a tuple are not orderable. A key that has
 // effects is `execution-mode/001`.
 
 import { assertEquals } from "@std/assert";
@@ -15,7 +15,7 @@ type Prices = Cents[]
 type Name = string
 type Names = Name[]
 type Flag = boolean
-type Maybe = Int | null
+type Maybe = Option<Int>
 type Tag = "a" | "b"
 type Tags = Tag[]
 type Pair = [int, int]
@@ -61,7 +61,7 @@ Deno.test("sort of a boolean element is a type mismatch", () => {
   ]);
 });
 
-Deno.test("sort of a nullable element is a type mismatch", () => {
+Deno.test("sort of an Option element is a type mismatch", () => {
   assertEquals(body("xs: Maybe[]", "sort(xs)", "Maybe[]"), [
     "type-mismatch/003 the argument has type Maybe[], but an array of an orderable type is expected",
   ]);

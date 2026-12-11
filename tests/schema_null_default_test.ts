@@ -13,12 +13,11 @@ import { assertValidProject, checkModule } from "./helpers.ts";
 
 const prefix = `type Text = string
 type Int = int
-type Nil = null
-type Nullable = Text | Nil
-type Encoded = { name?: Nullable }
+type Nullable = Option<Text>
+type Encoded = { name?: unknown }
 type Decoded = { name: Text }
 const text: Schema<Text> = schema()
-const nullable: Schema<Nullable> = schema()
+const nullable: Schema<Nullable, unknown> = schemaNullable(text)
 `;
 
 const checked = (source: string) => checkModule(source, "main.eff");
@@ -38,10 +37,10 @@ const shadow = (): Text => { const schemaDefaultKey = (): Text => "shadowed"; sc
 Deno.test("null defaults reject nullable wrapped channels, descriptors, bad callbacks and options", () => {
   const cases: readonly Case[] = [
     [
-      'const bad = schemaDefaultKey(nullable, (): Nullable => null, { on: "null" })',
+      'const bad = schemaDefaultKey(nullable, (): Nullable => None, { on: "null" })',
       [
         "type-mismatch/010",
-        "schemaDefaultKey needs nonnullable decoded and encoded field types",
+        "schemaDefaultKey needs a non-nullable encoded Schema",
         "nullable",
       ],
     ],
@@ -139,24 +138,17 @@ Deno.test("null defaults reject nullable wrapped channels, descriptors, bad call
     (declaration) => prefix + declaration,
     (source) => checked(source).diagnostics,
   );
-  for (
-    const [decoded, encoded, encodedSchema, decodedSchema] of [
-      ["Nullable", "Text", "text", "nullable"],
-      ["Text", "Nullable", "nullable", "text"],
-    ]
-  ) {
-    const source = prefix +
-      `const wire: Schema<${decoded}, ${encoded}> = schemaTransform(
-  ${encodedSchema}, ${decodedSchema},
-  (value: ${encoded}): Option<${decoded}> => Some("Ada"),
-  (value: ${decoded}): Option<${encoded}> => Some("Ada"))
-const bad = schemaDefaultKey(wire, (): ${decoded} => "Ada", { on: "null" })`;
-    assertDiagnostics(source, checked(source).diagnostics, [[
-      "type-mismatch/010",
-      "schemaDefaultKey needs nonnullable decoded and encoded field types",
-      "wire",
-    ]], source);
-  }
+  const wireSource = prefix +
+    `const wire: Schema<Text, unknown> = schemaTransform(
+  nullable, text,
+  (value: Nullable): Option<Text> => Some("Ada"),
+  (value: Text): Option<Nullable> => Some(Some("Ada")))
+const bad = schemaDefaultKey(wire, (): Text => "Ada", { on: "null" })`;
+  assertDiagnostics(wireSource, checked(wireSource).diagnostics, [[
+    "type-mismatch/010",
+    "schemaDefaultKey needs a non-nullable encoded Schema",
+    "wire",
+  ]], wireSource);
 });
 
 Deno.test("null default callbacks may fail only with SchemaIssue or SchemaError", () => {
@@ -208,7 +200,6 @@ Deno.test("independent validator rejects null-default channel and policy mutatio
   for (
     const [change, path, fragment] of [
       ["encoded", ".value.arguments[0].type", "expected Schema<"],
-      ["decoded", ".value.arguments[0].type", "expected Schema<"],
       [
         "callback",
         ".value",
@@ -223,19 +214,16 @@ Deno.test("independent validator rejects null-default channel and policy mutatio
     );
     assert(field?.kind === "constant" && field.value.kind === "schema");
     const expr = field.value;
-    if (change === "encoded" || change === "decoded") {
+    if (change === "encoded") {
       assert(expr.arguments[0].type.kind === "schema");
       const schema = expr.arguments[0].type;
       Object.assign(schema, {
-        [change]: {
-          kind: "union",
-          members: [schema[change], { kind: "literal", value: null }],
-        },
+        encoded: { kind: "primitive", name: "unknown" },
       });
     } else if (change === "callback") {
       assert(expr.arguments[1].type.kind === "function");
       Object.assign(expr.arguments[1].type, {
-        result: { kind: "literal", value: null },
+        result: { kind: "named", id: "type:main#Int" },
       });
     } else {
       assert(expr.arguments[2].kind === "record");
@@ -255,7 +243,7 @@ Deno.test("independent validator rejects null-default channel and policy mutatio
   // Changing only the operation keeps the nullable input and callback well typed.
   // The new operation must independently reject the previously valid channels.
   const nullableSource = prefix +
-    "const field = schemaDefaultKey(nullable, (): Nullable => null)";
+    "const field = schemaDefaultKey(nullable, (): Nullable => None)";
   const nullableProject = checked(nullableSource);
   assertEquals(nullableProject.diagnostics, []);
   const nullableModule = [...lowerProject(nullableProject).values()][0];
@@ -271,7 +259,7 @@ Deno.test("independent validator rejects null-default channel and policy mutatio
     validateModule(
       nullableModule.value,
       new Map([["main.eff", nullableSource]]),
-    ).some((d) => d.message.includes("nonnullable")),
+    ).some((d) => d.message.includes("non-nullable")),
   );
 });
 

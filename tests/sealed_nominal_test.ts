@@ -110,7 +110,7 @@ export const positive = (value: Int): Positive => Positive(value)
 export const article = (id: Positive, title: Text): Article => Article({ id: id, title: title })
 export const update = (value: Article, title: Text): Article => ({ ...value, title: title })
 export const add = (left: Positive, right: Positive): Positive => left + right
-export const multiply = (left: Positive, right: Int): Int => Int(left) * right
+export const multiply = (left: Positive, right: Int): Int => Int(Int(left) * right)
 export const toInt = (value: Positive): Int => Int(value)
 export const positiveSchema: Schema<Positive> = schema()
 export const decodePositive = (input: Input): Positive fails SchemaError ~> schemaDecode(positiveSchema, input)
@@ -397,7 +397,7 @@ export const bad = (): Broken => Broken({ name: "x" })
 Deno.test("B2: foreign sealed record literal via union expected type reports sealed/001", () => {
   const lib = `export type Int = int
 export sealed type SecretRec = { a: Int }
-export type MaybeSecret = SecretRec | null
+export type MaybeSecret = SecretRec | Int
 export const owned = (): MaybeSecret => ({ a: 1 })
 `;
   const ownerChecked = checkProject(

@@ -1,0 +1,5 @@
+import { Int } from "./ports.eff"
+
+export const readRuntimeClock = (): Instant ~> now()
+
+export const rollDie = (): Int ~> randomInt(1, 7)

@@ -784,16 +784,6 @@ const SUBJECTS: readonly Subject[] = [
     ],
   },
   {
-    name: "Nullable",
-    values: ['"a"', '"b"', "null"],
-    arms: [
-      { text: '"a"', covers: ['"a"'] },
-      { text: '"b"', covers: ['"b"'] },
-      { text: "null", covers: ["null"] },
-      WILDCARD(['"a"', '"b"', "null"]),
-    ],
-  },
-  {
     name: "Tag",
     values: ["x", "y"],
     arms: [
@@ -807,7 +797,6 @@ const SUBJECTS: readonly Subject[] = [
 const EXHAUSTIVE_HEAD = `type Int = int
 type Mode = "a" | "b" | 1
 type Flag = boolean
-type Nullable = "a" | "b" | null
 type Tag = { k: "x", v: Int } | { k: "y" }
 `;
 
@@ -864,9 +853,9 @@ Deno.test("match reports an uncovered value and a hidden arm exactly as the enum
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
-    complete: 75,
-    uncovered: 111,
-    hidden: 227,
-    both: 67,
+    complete: 80,
+    uncovered: 104,
+    hidden: 241,
+    both: 55,
   });
 });

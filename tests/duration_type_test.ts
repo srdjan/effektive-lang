@@ -109,16 +109,19 @@ Deno.test("Duration divided by an int is a Duration, and by a Duration is a numb
   assertEquals(body("10s / 0"), [
     "type-mismatch/013 the divisor does not satisfy the required refinement NonZeroInt",
   ]);
-  assertEquals(body("10s / 5s", "Num"), []);
+  assertEquals(body("Num(10s / 5s)", "Num"), []);
+  assertEquals(body("10s / 5s", "Num"), [
+    "type-mismatch/003 the function body has type number (after erasing a type identity), which cannot implicitly adopt Num; construct `Num(...)` explicitly",
+  ]);
   assertEquals(body("10s / 5s"), [
     "type-mismatch/003 the function body has type number, but Duration is expected",
   ]);
-  // An int divided by a Duration widens: a number.
-  assertEquals(body("10 / 5s", "Num"), []);
+  // An int divided by a Duration erases identity to number.
+  assertEquals(body("Num(10 / 5s)", "Num"), []);
 });
 
 Deno.test("a Duration times a number does not fit Duration", () => {
-  assertEquals(body("5s * 2.5", "Num"), []);
+  assertEquals(body("Num(5s * 2.5)", "Num"), []);
   assertEquals(body("5s * 2.5"), [
     "type-mismatch/003 the function body has type number, but Duration is expected",
   ]);
@@ -221,8 +224,10 @@ Deno.test("Duration emits as number, erases its literal, and keeps the int guard
 });
 
 Deno.test("a ratio of two Durations is a plain division", () => {
-  const text = emitted(`${TYPES}export const f = (a: Duration): Num => a / 5s
-`);
+  const text = emitted(
+    `${TYPES}export const f = (a: Duration): Num => Num(a / 5s)
+`,
+  );
   assertStringIncludes(text, "a / 5000");
   assert(!text.includes("Math.trunc"), text);
 });
@@ -260,7 +265,7 @@ export const sum = (a: Duration, b: Duration): Duration => a + b
 export const diff = (a: Duration, b: Duration): Duration => a - b
 export const scaled = (a: Duration, n: Int): Duration => a * n
 export const halved = (a: Duration, n: Pos): Duration => a / n
-export const ratio = (a: Duration, b: Duration): Num => a / b
+export const ratio = (a: Duration, b: Duration): Num => Num(a / b)
 export const before = (a: Duration, b: Duration): Flag => a < b
 `;
 
@@ -374,7 +379,9 @@ for (const [name, recorded, message] of RECORDED) {
       : { kind: "primitive", name: recorded };
     assertEquals(validate(ir, NOMINAL_SOURCE), [{
       code: "validation/002",
-      path: `${pathOf(ir, name)}.body.type`,
+      path: name === "ratio"
+        ? `${pathOf(ir, name)}.body.value.type`
+        : `${pathOf(ir, name)}.body.type`,
       message,
     }]);
   });

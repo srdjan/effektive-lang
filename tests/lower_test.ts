@@ -625,7 +625,7 @@ Deno.test("serialization is canonical JSON with a trailing newline", () => {
   assert(
     text.startsWith('{\n  "declarations": [\n    {\n      "definition": {'),
   );
-  assert(text.endsWith('  "version": 13\n}\n'));
+  assert(text.endsWith('  "version": 14\n}\n'));
   assert(text.includes('"imports": []'));
   // Keys are sorted at every level.
   const reparsed = JSON.parse(text);
@@ -885,9 +885,7 @@ export const f = (msg: Text): void ~> log(msg)
 });
 
 const LOWER_SCHEMA_TYPES = `type Text = string
-type Nil = null
-type Nullable = Text | Nil
-type Encoded = { name?: Nullable }
+type Encoded = { name?: unknown }
 type Decoded = { name: Text }
 const text: Schema<Text> = schema()
 `;

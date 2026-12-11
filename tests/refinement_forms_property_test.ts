@@ -683,9 +683,7 @@ export const f = (): Short => Short(Name("${text}"))
 // ----------------------------------------------------- F5: exhaustive absence matches
 
 const FALLBACK_HEAD = `type OptInt = Option<int>
-type MaybeInt = int | null
 type OptStr = Option<string>
-type MaybeStr = string | null
 type Pos = int where (n) => n > 0
 type AnyInt = int where (n) => 0 <= 1
 type ValidLen = string where (s) => len(s) >= 0
@@ -701,18 +699,8 @@ const FALLBACK_ROWS: readonly (readonly [string, string, string])[] = [
     "accept",
   ],
   [
-    "nullable tautology",
-    "(x: MaybeInt): AnyInt => match x { null => $, present => present }",
-    "accept",
-  ],
-  [
     "optional length",
     '(x: OptStr): ValidLen => match x { Some(value) => value, None => "a" }',
-    "accept",
-  ],
-  [
-    "nullable length",
-    '(x: MaybeStr): ValidLen => match x { null => "a", present => present }',
     "accept",
   ],
   [
@@ -731,11 +719,6 @@ const FALLBACK_ROWS: readonly (readonly [string, string, string])[] = [
     "reject",
   ],
   [
-    "nullable positive",
-    "(x: MaybeInt): Pos => match x { null => $, present => present }",
-    "reject",
-  ],
-  [
     "effect positive",
     "(): Pos with Source.readOpt ~> match Source.readOpt() { Some(value) => value, None => $ }",
     "reject",
@@ -751,15 +734,12 @@ Deno.test("BP2-13.L5: exhaustive matches prove both arms the same way in both im
       verdict === "accept" ? "accept" : NO_BRANCH,
     ], ([label]) => label),
     [
-      ["effect positive reject", 10],
-      ["effect tautology accept", 19],
-      ["nullable length accept", 5],
-      ["nullable positive reject", 5],
-      ["nullable tautology accept", 10],
-      ["optional length accept", 11],
-      ["optional positive reject", 13],
-      ["optional tautology accept", 14],
-      ["refined element accept", 9],
+      ["effect positive reject", 11],
+      ["effect tautology accept", 14],
+      ["optional length accept", 17],
+      ["optional positive reject", 17],
+      ["optional tautology accept", 18],
+      ["refined element accept", 19],
     ],
   );
 });
@@ -768,9 +748,7 @@ Deno.test("BP2-13.L5: exhaustive matches prove both arms the same way in both im
 
 const WIDEN_HEAD = `type Text = string
 type Num = int
-type OptText = string | null
 type Box = { mode: "a" | "b", k: 1 | 2 }
-type OptBox = { mode: "a" | "b" | null }
 type Tag = "a"
 type Mode = "a" | "b"
 type Ones = 1 | 2
@@ -782,9 +760,8 @@ const WIDENED = (kept: string, found: string): string =>
 const WIDEN_ROWS: readonly (readonly [string, string])[] = [
   ["(b: Box): Ref<Text> ~> makeRef(b.mode)", "accept"],
   ["(b: Box): Ref<Num> ~> makeRef(b.k)", "accept"],
-  ["(b: OptBox): Ref<OptText> ~> makeRef(b.mode)", "accept"],
   ["(t: Tag): Ref<Tag> ~> makeRef(t)", "accept"],
-  ["(m: Mode): Ref<Mode> => makeRef(m)", "accept"],
+  ["(m: Mode): Ref<Mode> ~> makeRef(m)", "accept"],
   ['(): Ref<Text> ~> makeRef("a")', "accept"],
   [
     '(b: Box): Stream<Text> => unfold(b.mode, (s): Option<[Text, Text]> => if (s === "a") { Some([s, "b"]) } else { None })',
@@ -798,8 +775,8 @@ const WIDEN_ROWS: readonly (readonly [string, string])[] = [
     '(m: Mode): Stream<Mode> => unfold(m, (s: Mode): Option<[Mode, Mode]> => if (s === "a") { None } else { Some([s, s]) })',
     "accept",
   ],
-  ["(b: Box): Ref<Mode> => makeRef(b.mode)", WIDENED("Mode", "string")],
-  ["(b: Box): Ref<Ones> => makeRef(b.k)", WIDENED("Ones", "int")],
+  ["(b: Box): Ref<Mode> ~> makeRef(b.mode)", WIDENED("Mode", "string")],
+  ["(b: Box): Ref<Ones> ~> makeRef(b.k)", WIDENED("Ones", "int")],
   ["(t: Tag): Ref<Text> ~> makeRef(t)", WIDENED("Text", "Tag")],
 ];
 
@@ -815,8 +792,8 @@ Deno.test("BP2-13.L5: makeRef and unfold widen an inline literal union, and keep
       ([, verdict]) => (verdict === "accept" ? "kept" : "widened"),
     ),
     [
-      ["kept accept", 28],
-      ["widened reject", 4],
+      ["kept accept", 27],
+      ["widened reject", 5],
     ],
   );
 });

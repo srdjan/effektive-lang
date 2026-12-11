@@ -42,6 +42,8 @@ const otherId = (id: UserId, email: Email): Flag =>
   // error: type-mismatch/007
   id === email
 
-const same = (a: User, b: User): Flag =>
+const same = (a: User, b: User): Flag => a === b
+
+const different = (a: User, b: Twin): Flag =>
   // error: type-mismatch/007
   a === b

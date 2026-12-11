@@ -13,7 +13,7 @@ import { childrenOf } from "./shape.ts";
 import { isValueId } from "../ids.ts";
 export function patternBinding(pattern: Pattern): Parameter | null {
   if (
-    pattern.kind === "bind" || pattern.kind === "some" ||
+    pattern.kind === "some" ||
     pattern.kind === "error" || pattern.kind === "nominal" ||
     pattern.kind === "tag"
   ) {

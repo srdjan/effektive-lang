@@ -24,9 +24,12 @@ function body(params: string, expression: string, result: string): string[] {
   );
 }
 
-Deno.test("% of two int values is an int", () => {
-  assertEquals(body("a: Pos, b: Pos", "a % b", "Int"), []);
-  assertEquals(body("a: Int, b: Int", "a % b", "Int"), [
+Deno.test("% of two int values is an identity-erased int", () => {
+  assertEquals(body("a: Pos, b: Pos", "Int(a % b)", "Int"), []);
+  assertEquals(body("a: Pos, b: Pos", "a % b", "Int"), [
+    "type-mismatch/003 the function body has type int (after erasing a type identity), which cannot implicitly adopt Int; construct `Int(...)` explicitly",
+  ]);
+  assertEquals(body("a: Int, b: Int", "Int(a % b)", "Int"), [
     "type-mismatch/013 the divisor does not prove the required refinement NonZeroInt",
   ]);
   assertEquals(body("a: Int", "a % 0", "Int"), [
@@ -40,11 +43,14 @@ Deno.test("% of two int values is an int", () => {
   ]);
 });
 
-Deno.test("% of an identity and itself is a plain int", () => {
+Deno.test("% of an identity and itself erases identity and requires explicit construction", () => {
   assertEquals(body("a: Pos, b: Pos", "a % b", "Text"), [
     "type-mismatch/003 the function body has type int, but Text is expected",
   ]);
-  assertEquals(body("a: Pos, b: Pos", "a % b", "Cents"), []);
+  assertEquals(body("a: Pos, b: Pos", "a % b", "Cents"), [
+    "type-mismatch/003 the function body has type int (after erasing a type identity), which cannot implicitly adopt Cents; construct `Cents(...)` explicitly",
+  ]);
+  assertEquals(body("a: Pos, b: Pos", "Cents(a % b)", "Cents"), []);
 });
 
 Deno.test("% of an identity and an unnamed value keeps the identity", () => {
@@ -118,9 +124,9 @@ Deno.test("a Duration has no remainder, and an Instant has none either", () => {
   ]);
 });
 
-Deno.test("an int remainder fits an identity that the module owns", () => {
+Deno.test("an identity-erased int remainder requires explicit construction for any owned identity", () => {
   const source = `${TYPES}export const f = (a: Pos, b: Pos): Cents => {
-  const c: Cents = a % b
+  const c: Cents = Cents(a % b)
   c
 }
 `;
@@ -128,14 +134,26 @@ Deno.test("an int remainder fits an identity that the module owns", () => {
   assertValidProject(checkModule(source));
   assertEquals(
     diagnosticsOf(
+      `${TYPES}export const f = (a: Pos, b: Pos): Cents => {
+  const c: Cents = a % b
+  c
+}
+`,
+    ),
+    [
+      "type-mismatch/003 the value has type int (after erasing a type identity), which cannot implicitly adopt Cents; construct `Cents(...)` explicitly",
+    ],
+  );
+  assertEquals(
+    diagnosticsOf(
       `${TYPES}export const f = (a: Pos, b: Pos): Pos => {
-  const p: Pos = a % b
+  const p: Pos = Pos(a % b)
   p
 }
 `,
     ),
     [
-      "type-mismatch/013 the value does not prove the required refinement Pos",
+      "type-mismatch/013 the value of Pos does not prove the required refinement Pos",
     ],
   );
 });

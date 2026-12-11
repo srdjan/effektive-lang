@@ -52,7 +52,6 @@ export const LITERALS: readonly Type[] = [
   { kind: "literal", value: "" },
   { kind: "literal", value: true },
   { kind: "literal", value: false },
-  { kind: "literal", value: null },
 ];
 
 export const ERRORS: readonly ErrorId[] = [

@@ -1,0 +1,181 @@
+// Ambient runtime effect analysis (`Clock` and `Random`).
+// Tracks direct and transitive uses of wall-clock operations (`now`, `sleep`,
+// `timeout`, scheduled `retry`) and nondeterministic randomness (`random`,
+// `randomInt`) across module-level functions and constants without reserving
+// user service names such as `service Clock`.
+
+import type { ValueId } from "./ir.ts";
+import type { ModuleResolution } from "./resolve.ts";
+import { emptyMap, indices } from "./runtime.ts";
+import type { Span } from "./source.ts";
+import { type NodeId, nodeSpan, type SyntaxTree, walk } from "./syntax.ts";
+import type { BodyTable } from "./tables.ts";
+import { compareText } from "./util.ts";
+
+export type AmbientUsage = {
+  readonly clock: readonly Span[];
+  readonly random: readonly Span[];
+};
+
+export type AmbientSummary = {
+  readonly clock: boolean;
+  readonly random: boolean;
+};
+
+export type AmbientDeclaration = {
+  readonly id: ValueId;
+  readonly exported: boolean;
+  readonly root: NodeId | undefined;
+  readonly table: BodyTable;
+};
+
+type DirectAmbient = {
+  readonly id: ValueId;
+  readonly clock: readonly Span[];
+  readonly random: readonly Span[];
+  readonly refs: readonly { readonly target: ValueId; readonly span: Span }[];
+};
+
+function compareSpan(a: Span, b: Span): number {
+  return compareText(a.source, b.source) || a.start - b.start || a.end - b.end;
+}
+
+function uniqueSortedSpans(spans: readonly Span[]): readonly Span[] {
+  if (spans.length <= 1) return spans;
+  const sorted = [...spans].sort(compareSpan);
+  const out: Span[] = [sorted[0]];
+  for (const span of sorted.slice(1)) {
+    const prev = out[out.length - 1];
+    if (
+      span.source !== prev.source || span.start !== prev.start ||
+      span.end !== prev.end
+    ) {
+      out[out.length] = span;
+    }
+  }
+  return out;
+}
+
+function collectDirect(
+  tree: SyntaxTree,
+  resolution: ModuleResolution,
+  decl: AmbientDeclaration,
+): DirectAmbient {
+  const clock: Span[] = [];
+  const random: Span[] = [];
+  const refs: { readonly target: ValueId; readonly span: Span }[] = [];
+  for (const entry of decl.table.facts) {
+    const node = entry[0];
+    const fact = entry[1];
+    if (
+      fact.kind === "now" || fact.kind === "sleep" ||
+      fact.kind === "timeout" || fact.kind === "retry-with-schedule"
+    ) {
+      clock[clock.length] = nodeSpan(tree, node);
+    } else if (fact.kind === "random" || fact.kind === "random-int") {
+      random[random.length] = nodeSpan(tree, node);
+    }
+  }
+  if (decl.root !== undefined) {
+    const _walked = walk(tree, decl.root, (node) => {
+      const target = resolution.targets.get(node);
+      if (target?.kind === "value") {
+        refs[refs.length] = {
+          target: target.id,
+          span: nodeSpan(tree, node),
+        };
+      }
+      return undefined;
+    });
+  }
+  return { id: decl.id, clock: clock, random: random, refs: refs };
+}
+
+/**
+ * Computes direct and transitive `Clock` / `Random` usage for every function
+ * and constant in one module, combining local calls with `imported` summaries.
+ */
+export function analyzeModuleAmbient(input: {
+  readonly tree: SyntaxTree;
+  readonly resolution: ModuleResolution;
+  readonly declarations: readonly AmbientDeclaration[];
+  readonly imported: ReadonlyMap<ValueId, AmbientSummary>;
+}): ReadonlyMap<ValueId, AmbientUsage> {
+  const direct = input.declarations.map((decl) =>
+    collectDirect(input.tree, input.resolution, decl)
+  );
+  let flags = emptyMap<ValueId, AmbientSummary>();
+  for (const item of direct) {
+    flags = flags.set(item.id, {
+      clock: item.clock.length > 0,
+      random: item.random.length > 0,
+    });
+  }
+  function summaryOf(id: ValueId): AmbientSummary | undefined {
+    return flags.get(id) ?? input.imported.get(id);
+  }
+  for (const _round of indices(direct.length + 1)) {
+    let changed = false;
+    for (const item of direct) {
+      const current = flags.get(item.id) ?? { clock: false, random: false };
+      let clock = current.clock;
+      let random = current.random;
+      for (const ref of item.refs) {
+        const target = summaryOf(ref.target);
+        if (target?.clock) clock = true;
+        if (target?.random) random = true;
+      }
+      if (clock !== current.clock || random !== current.random) {
+        flags = flags.set(item.id, { clock: clock, random: random });
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  let result = emptyMap<ValueId, AmbientUsage>();
+  for (const item of direct) {
+    const clock: Span[] = [...item.clock];
+    const random: Span[] = [...item.random];
+    for (const ref of item.refs) {
+      const target = summaryOf(ref.target);
+      if (target?.clock) clock[clock.length] = ref.span;
+      if (target?.random) random[random.length] = ref.span;
+    }
+    if (clock.length > 0 || random.length > 0) {
+      result = result.set(item.id, {
+        clock: uniqueSortedSpans(clock),
+        random: uniqueSortedSpans(random),
+      });
+    }
+  }
+  return result;
+}
+
+/** Projects a module's exported values to their boolean ambient summary. */
+export function ambientSummaryOf(
+  usage: ReadonlyMap<ValueId, AmbientUsage>,
+  exported: ReadonlySet<ValueId>,
+): ReadonlyMap<ValueId, AmbientSummary> {
+  let summary = emptyMap<ValueId, AmbientSummary>();
+  for (const id of exported) {
+    const entry = usage.get(id);
+    if (entry !== undefined) {
+      summary = summary.set(id, {
+        clock: entry.clock.length > 0,
+        random: entry.random.length > 0,
+      });
+    }
+  }
+  return summary;
+}
+
+/** Deterministic cache key for a module's exported ambient runtime usage. */
+export function ambientKeyOf(
+  summary: ReadonlyMap<ValueId, AmbientSummary>,
+): string {
+  if (summary.size === 0) return "";
+  const entries = [...summary.entries()]
+    .sort((a, b) => compareText(a[0], b[0]))
+    .map((entry) => [entry[0], entry[1].clock, entry[1].random]);
+  return JSON.stringify(entries);
+}

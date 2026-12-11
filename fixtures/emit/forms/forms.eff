@@ -40,9 +40,9 @@ export const extent2 = (s: Shape): NumVal =>
 
 export const lit = (s: StrVal): IntVal => match s { "a" => 1, "b" => 2, _ => 3 }
 export const bool = (b: BoolVal): IntVal => if (b) { 1 } else { 0 }
-export const mul = (a: IntVal, b: IntVal): IntVal => a * b
+export const mul = (a: IntVal, b: IntVal): IntVal => IntVal(a * b)
 export const arith = (a: IntVal, b: IntVal): IntVal => a * b + a - b
-export const divide = (a: IntVal, b: IntVal): NumVal => a / b
+export const divide = (a: IntVal, b: IntVal): NumVal => NumVal(a / b)
 export const nick = (p: Profile): Option<StrVal> => p.nickname
 export const cond = (b: BoolVal, x: IntVal): StrVal => if (b) { "a" } else { "b" }
 export const prof = (p: Profile): Profile => ({ ...p, name: "x" })

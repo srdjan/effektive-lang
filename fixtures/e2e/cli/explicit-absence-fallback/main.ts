@@ -1,14 +1,7 @@
 import { Effect, Option } from "effect";
-import {
-  checked,
-  nullable,
-  option,
-  Source,
-  Stop,
-  withVoid,
-} from "./fallback.ts";
+import { checked, option, Source, Stop } from "./fallback.ts";
 
-async function observe(run: typeof option | typeof nullable, state: string) {
+async function observe(state: string) {
   const events: string[] = [];
   const live = {
     option: () =>
@@ -19,12 +12,6 @@ async function observe(run: typeof option | typeof nullable, state: string) {
           state === "present" ? Option.some(0) : Option.none(),
         );
       }),
-    nullable: () =>
-      Effect.suspend(() => {
-        events.push("subject");
-        if (state === "failure") return Effect.fail(new Stop({}));
-        return Effect.succeed(state === "present" ? 0 : null);
-      }),
     fallback: () =>
       Effect.sync(() => {
         events.push("fallback");
@@ -32,20 +19,16 @@ async function observe(run: typeof option | typeof nullable, state: string) {
       }),
   };
   const result = await Effect.runPromise(Effect.match(
-    Effect.provideService(run(), Source, live),
+    Effect.provideService(option(), Source, live),
     { onFailure: (error) => error._tag, onSuccess: (value) => value },
   ));
   return { result, events };
 }
 
 console.log(JSON.stringify({
-  optionPresent: await observe(option, "present"),
-  optionAbsent: await observe(option, "absent"),
-  nullablePresent: await observe(nullable, "present"),
-  nullableAbsent: await observe(nullable, "absent"),
-  failedSubject: await observe(option, "failure"),
-  voidIsPresent: withVoid(undefined) === undefined,
-  nullIsAbsent: withVoid(null),
+  optionPresent: await observe("present"),
+  optionAbsent: await observe("absent"),
+  failedSubject: await observe("failure"),
   checkedPresent: await Effect.runPromise(checked(Option.some(4), 8)),
   checkedAbsent: await Effect.runPromise(checked(Option.none(), 8)),
   invalidInput: await Effect.runPromise(Effect.match(

@@ -1357,9 +1357,8 @@ Deno.test("a Schema view argument that spans lines and a constructor default pip
 Deno.test("a null-to-missing key and the optional transformations break their calls like deno fmt (F57)", () => {
   assertStringIncludes(
     emittedText(`type Text = string
-type Nullable = Text | null
 const text: Schema<Text> = schema()
-const collapsed: SchemaOptional<Text, Nullable> = schemaNullToMissingKey(text)
+const collapsed: SchemaOptional<Text, unknown> = schemaNullToMissingKey(text)
 `),
     `  (($t0: Schema.Codec<Text, Text, never, never>) =>
     Schema.optionalKey(Schema.NullOr($t0)).pipe(
@@ -1557,15 +1556,18 @@ Deno.test("a union type argument of a codec that does not fit with its comma put
   assertStringIncludes(
     emittedText(
       `type Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt = int
+type Other = string
 const integer: Schema<Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt> = schema()
-const value = schemaDefaultKey(integer, (): Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt => 5, { on: "null" })
+const other: Schema<Other> = schema()
+const value = schemaOptionalKey(schemaUnion([integer, other]))
 `,
     ),
     `const value:
   & Schema.Codec<
-    Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt,
-    | Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
-    | null,
+    | Other
+    | Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt,
+    | Other
+    | Tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt,
     never,
     never
   >
@@ -1814,7 +1816,7 @@ export const pair = (a: Text): [Text, Text] => ["aVeryLongStringLiteralNumberOne
 Deno.test("a constant is emitted after the constants that its initializer reaches", () => {
   const output = oneModule(`
 const total: Int = double(base)
-const double = (n: Int): Int => n * scale
+const double = (n: Int): Int => Int(n * scale)
 const scale: Int = 2
 const base: Int = 21
 type Int = int
@@ -2190,7 +2192,7 @@ export type Cents = typeof Cents.Type;
 export const Prices = Schema.Array(Cents);
 export type Prices = typeof Prices.Type;
 
-export const Maybe = Schema.Union([Int, Schema.Null]);
+export const Maybe = Schema.Option(Int);
 export type Maybe = typeof Maybe.Type;
 
 export const Maybes = Schema.Array(Maybe);
@@ -2367,189 +2369,69 @@ export const byNum = (ps: Points): Points => $sort(ps, (p) => p.k);
   );
 });
 
-Deno.test("a binding arm in a nullable match emits a typed selector", () => {
-  const emitted = emitFiles(projectFiles("emit/core-data"), [
-    "nullable.eff",
-  ]).get("nullable");
-  assert(emitted !== undefined, "module nullable was not emitted");
-  assertEquals(
-    emitted.text,
-    `// Generated from nullable.eff by the Effektive compiler. Do not edit.
-
-import { Schema } from "effect";
-
-const $Int = Schema.Finite.check(
-  Schema.makeFilter(
-    (value) => Number.isSafeInteger(value) || "expected a safe integer",
-  ),
-);
-
-const $int = (value: number): number => {
-  if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value + 0;
-};
-
-const $unmatched = (_value: never): never => {
-  throw new TypeError("a match received a value outside its type");
-};
-
-const $boolean = (value: boolean): boolean => {
-  if (value === true || value === false) return value;
-  throw new TypeError("a match received a value outside its type");
-};
-
-export const Int = $Int;
-export type Int = typeof Int.Type;
-
-export const Cents = $Int;
-export type Cents = typeof Cents.Type;
-
-const Text = Schema.String;
-type Text = typeof Text.Type;
-
-export const Nil = Schema.Null;
-export type Nil = typeof Nil.Type;
-
-export const Item = Schema.Struct({ r: Int });
-export type Item = typeof Item.Type;
-
-export const Circle = Schema.TaggedStruct("nullable#Circle", { radius: Int });
-export type Circle = typeof Circle.Type;
-
-export const Square = Schema.TaggedStruct("nullable#Square", { side: Int });
-export type Square = typeof Square.Type;
-
-export const Shape = Schema.Union([Circle, Square]);
-export type Shape = typeof Shape.Type;
-
-export const MaybeInt = Schema.Union([Int, Schema.Null]);
-export type MaybeInt = typeof MaybeInt.Type;
-
-export const MaybeCents = Schema.Union([Cents, Schema.Null]);
-export type MaybeCents = typeof MaybeCents.Type;
-
-const MaybeItem = Schema.Union([Item, Schema.Null]);
-type MaybeItem = typeof MaybeItem.Type;
-
-export const MaybeShape = Schema.Union([Shape, Schema.Null]);
-export type MaybeShape = typeof MaybeShape.Type;
-
-export const Flag = Schema.Boolean;
-export type Flag = typeof Flag.Type;
-
-export const MaybeBool = Schema.Union([Schema.Boolean, Schema.Null]);
-export type MaybeBool = typeof MaybeBool.Type;
-
-export const M2 = Schema.Literals(["a", "b"]);
-export type M2 = typeof M2.Type;
-
-export const MaybeM2 = Schema.Union([M2, Schema.Null]);
-export type MaybeM2 = typeof MaybeM2.Type;
-
-export const IntOrNil = Schema.Union([Int, Nil]);
-export type IntOrNil = typeof IntOrNil.Type;
-
-export const M2OrNil = Schema.Union([M2, Nil]);
-export type M2OrNil = typeof M2OrNil.Type;
-
-export const MaybeAnItemWithAVeryLongNameThatPushesTheSelectorAnnotationPastTheLimit =
-  Schema.Union([Item, Schema.Null]);
-export type MaybeAnItemWithAVeryLongNameThatPushesTheSelectorAnnotationPastTheLimit =
-  typeof MaybeAnItemWithAVeryLongNameThatPushesTheSelectorAnnotationPastTheLimit.Type;
-
-export const next = (x: MaybeInt): Int =>
-  (($t0: MaybeInt) => $t0 === null ? 0 : ((n) => $int(n + 1))($t0))(x);
-
-export const price = (c: MaybeCents): Cents => c ?? 0;
-
-export const orNil = (x: IntOrNil): Int => x ?? 0;
-
-export const fromConstant = (): Int =>
-  (($t0: MaybeItem) => $t0 === null ? 0 : ((n) => n.r)($t0))(nothing);
-
-export const fromBlock = (): Int => {
-  const s: MaybeItem = null;
-  return (($t0: MaybeItem) => $t0 === null ? 0 : ((n) => n.r)($t0))(s);
-};
-
-const measure = (s: Shape): Int =>
-  (($t0: Shape) =>
-    $t0._tag === "nullable#Circle"
-      ? ((c) => c.radius)($t0)
-      : $t0._tag === "nullable#Square"
-      ? ((q) => q.side)($t0)
-      : $unmatched($t0))(s);
-
-export const shaped = (s: MaybeShape): Int =>
-  (($t0: MaybeShape) => $t0 === null ? 0 : ((n) => measure(n))($t0))(s);
-
-export const shapedNested = (s: MaybeShape): Int =>
-  (($t0: MaybeShape) =>
-    $t0 === null
-      ? 0
-      : ((n) =>
-        (($t1: Circle | Square) =>
-          $t1._tag === "nullable#Circle"
-            ? ((c) => c.radius)($t1)
-            : $t1._tag === "nullable#Square"
-            ? ((q) => q.side)($t1)
-            : $unmatched($t1))(n))($t0))(s);
-
-export const wild = (x: MaybeInt): Int =>
-  (($t0: MaybeInt) => $t0 === null ? 0 : 1)(x);
-
-export const flag = (b: MaybeBool): Int =>
-  (($t0: MaybeBool) =>
-    $t0 === null ? 0 : $t0 === true ? 1 : $t0 === false ? 2 : $unmatched($t0))(
-      b,
-    );
-
-export const mode = (m: MaybeM2): Int =>
-  (($t0: MaybeM2) =>
-    $t0 === null ? 0 : $t0 === "a" ? 1 : $t0 === "b" ? 2 : $unmatched($t0))(m);
-
-export const modeNil = (m: M2OrNil): Int =>
-  (($t0: M2OrNil) =>
-    $t0 === null ? 0 : $t0 === "a" ? 1 : $t0 === "b" ? 2 : $unmatched($t0))(m);
-
-export const longName = (
-  x: MaybeAnItemWithAVeryLongNameThatPushesTheSelectorAnnotationPastTheLimit,
-): Int =>
-  ((
-    $t0:
-      MaybeAnItemWithAVeryLongNameThatPushesTheSelectorAnnotationPastTheLimit,
-  ) => $t0 === null ? 0 : ((n) => n.r)($t0))(x);
-
-export const orZero = (x: MaybeInt): Int => x ?? 0;
-
-export const orCents = (c: MaybeCents): Cents => c ?? 0;
-
-export const orIf = (x: MaybeInt, b: Flag): Int => x ?? ($boolean(b) ? 1 : 2);
-
-export const orPlus = (x: MaybeInt): Int => $int((x ?? 0) + 1);
-
-export const orNested = (x: MaybeInt, y: MaybeInt): Int => x ?? (y ?? 0);
-
-export const orBlock = (): Int => {
-  const s: MaybeInt = null;
-  return s ?? 3;
-};
-
-const nothing: MaybeItem = null;
-//# sourceMappingURL=nullable.ts.map
-`,
+Deno.test("schemaNullable emits Schema.OptionFromNullOr", () => {
+  const output = emitValidated(`
+type Text = string
+const text: Schema<Text> = schema()
+export const maybeText: Schema<Option<Text>, unknown> = schemaNullable(text)
+`);
+  assertStringIncludes(output, 'import { Option, Schema } from "effect";');
+  assertStringIncludes(
+    output,
+    "export const maybeText: Schema.Codec<\n  Option.Option<Text>,\n  unknown,\n  never,\n  never\n> = Schema.OptionFromNullOr(text);",
   );
 });
 
-Deno.test("a binding arm on a type from another module annotates the selector with the imported name", () => {
-  const emitted = emitFiles(projectFiles("emit/core-data"), [
-    "nullable.eff",
-    "nullable-use.eff",
-  ]).get("nullable-use");
-  assert(emitted !== undefined, "module nullable-use was not emitted");
+Deno.test("structural === and !== emit Equal.equals on composites and keep === / !== on primitives", () => {
+  const output = emitValidated(`
+type Int = int
+type Flag = boolean
+type Rec = { a: Int }
+tagged type Circle = { radius: Int }
+export const eqInt = (a: Int, b: Int): Flag => a === b
+export const neInt = (a: Int, b: Int): Flag => a !== b
+export const eqRec = (a: Rec, b: Rec): Flag => a === b
+export const neRec = (a: Rec, b: Rec): Flag => a !== b
+export const eqCircle = (a: Circle, b: Circle): Flag => a === b
+export const eqOpt = (a: Option<Int>, b: Option<Int>): Flag => a === b
+export const eqList = (a: Int[], b: Int[]): Flag => a === b
+export const eqPair = (a: [Int, Int], b: [Int, Int]): Flag => a === b
+`);
   assertStringIncludes(
-    emitted.text,
-    "export const plusTen = (x: MaybeInt): Int =>\n  (($t0: MaybeInt) => $t0 === null ? 0 : ((n) => $int(n + 10))($t0))(x);",
+    output,
+    'import { Equal, Option, Schema } from "effect";',
+  );
+  assertStringIncludes(
+    output,
+    "export const eqInt = (a: Int, b: Int): Flag => a === b;",
+  );
+  assertStringIncludes(
+    output,
+    "export const neInt = (a: Int, b: Int): Flag => a !== b;",
+  );
+  assertStringIncludes(
+    output,
+    "export const eqRec = (a: Rec, b: Rec): Flag => Equal.equals(a, b);",
+  );
+  assertStringIncludes(
+    output,
+    "export const neRec = (a: Rec, b: Rec): Flag => !Equal.equals(a, b);",
+  );
+  assertStringIncludes(
+    output,
+    "export const eqCircle = (a: Circle, b: Circle): Flag => Equal.equals(a, b);",
+  );
+  assertStringIncludes(
+    output,
+    "export const eqOpt = (a: Option.Option<Int>, b: Option.Option<Int>): Flag =>\n  Equal.equals(a, b);",
+  );
+  assertStringIncludes(
+    output,
+    "export const eqList = (a: ReadonlyArray<Int>, b: ReadonlyArray<Int>): Flag =>\n  Equal.equals(a, b);",
+  );
+  assertStringIncludes(
+    output,
+    "export const eqPair = (a: readonly [Int, Int], b: readonly [Int, Int]): Flag =>\n  Equal.equals(a, b);",
   );
 });
 
@@ -2731,9 +2613,7 @@ export const two = (raise: Bool, issue: SchemaIssue): Int fails Other ~>
 });
 
 const SCHEMA_DEFAULTS_SOURCE = `type Text = string
-type Nil = null
-type Nullable = Text | Nil
-type Encoded = { name?: Nullable }
+type Encoded = { name?: unknown }
 type Decoded = { name: Text }
 type Missing = { name?: Text }
 const text: Schema<Text> = schema()
@@ -3261,8 +3141,8 @@ Deno.test("B21: Duration / int uses $div and $int normalizes -0", () => {
 type NonZero = int where (n) => n !== 0
 type Num = number
 export const split = (d: Duration, n: NonZero): Duration => d / n
-export const ratio = (a: Duration, b: Duration): Num => a / b
-export const mul = (a: Int, b: Int): Int => a * b
+export const ratio = (a: Duration, b: Duration): Num => Num(a / b)
+export const mul = (a: Int, b: Int): Int => Int(a * b)
 `,
   );
   assertStringIncludes(
@@ -3358,43 +3238,26 @@ export const getDur = (): { ev: Ev, d: Duration } with Feed.withDuration ~>
   );
 });
 
-Deno.test("PRU4.3: coalesce optimization skips void | null and unknown | null unions", () => {
+Deno.test("PRU4.3: structural equality emits Equal.equals inside effectful expressions and conditionals", () => {
   const output = emitValidatedProject(
     {
       "effektive.json": "{}",
       "main.eff": `type Int = int
-type Nil = null
-type Unit = void
-type AnyVal = unknown
-type VoidOrNull = void | Nil
-type UnknownOrNull = unknown | Nil
-type UnitOrNull = Unit | Nil
-type IntOrNull = Int | Nil
-type IntOrVoid = Int | void
-type IntOrUnknown = Int | unknown
-type IntOrUnit = Int | Unit
-
-export const matchVoid = (x: VoidOrNull): IntOrVoid =>
-  match x { null => 1, v => v }
-export const matchUnknown = (x: UnknownOrNull): IntOrUnknown =>
-  match x { null => 1, v => v }
-export const matchUnitNominal = (x: UnitOrNull): IntOrUnit =>
-  match x { null => 1, v => v }
-export const matchAnyNominal = (x: AnyVal | Nil): Int | AnyVal =>
-  match x { null => 1, v => v }
-export const matchInt = (x: IntOrNull): Int =>
-  match x { null => 1, v => v }
+type Flag = boolean
+type Pair = { a: Int, b: Int }
+export const pick = (x: Pair, y: Pair): Int => if (x === y) { 1 } else { 2 }
+export const diff = (x: Option<Pair>, y: Option<Pair>): Flag => x !== y
 `,
     },
     "main.eff",
     "main",
   );
-  assertEquals(output.split("??").length - 1, 1, output);
   assertStringIncludes(
     output,
-    "export const matchInt = (x: IntOrNull): Int => x ?? 1;",
+    'import { Equal, Option, Schema } from "effect";',
   );
-  assertEquals(output.split("$t0 === null").length - 1, 4, output);
+  assertStringIncludes(output, "Equal.equals(x, y) ? 1 : 2");
+  assertStringIncludes(output, "!Equal.equals(x, y)");
 });
 
 Deno.test("PRU4.4: fieldAdapter deduplicates emitted $fields helpers across decode, encode, and make", () => {
@@ -3771,13 +3634,13 @@ Deno.test("a union field with a wide name breaks before .Union like deno fmt", (
   );
 });
 
-Deno.test("a nullable literal field with a wide name breaks before .Union like deno fmt", () => {
+Deno.test("a mixed literal field with a wide name breaks before .Union like deno fmt", () => {
   const text = oneModule(
-    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: "alpha" | null }\n`,
+    `export type Box = { ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: "alpha" | int }\n`,
   );
   assertStringIncludes(
     text,
-    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Union([Schema.Literal("alpha"), Schema.Null]),\n});\n`,
+    `export const Box = Schema.Struct({\n  ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff: Schema\n    .Union([Schema.Literal("alpha"), $Int]),\n});\n`,
   );
 });
 

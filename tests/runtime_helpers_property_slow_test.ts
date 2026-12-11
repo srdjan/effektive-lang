@@ -35,7 +35,7 @@ const PROGRAM = `type Int = int
 type NonZero = int where (n) => n !== 0
 type Num = number
 type Text = string
-type Maybe = Int | null
+type Maybe = unknown
 type Maybes = Maybe[]
 type Nums = Num[]
 type Texts = Text[]
@@ -56,7 +56,7 @@ export service Store {
 
 export const add = (a: Int, b: Int): Int => a + b
 export const sub = (a: Int, b: Int): Int => a - b
-export const mul = (a: Int, b: Int): Int => a * b
+export const mul = (a: Int, b: Int): Int => Int(a * b)
 export const neg = (a: Int): Int => -a
 export const dadd = (a: Duration, b: Duration): Duration => a + b
 export const dsub = (a: Duration, b: Duration): Duration => a - b

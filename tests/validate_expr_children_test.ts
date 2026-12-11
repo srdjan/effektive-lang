@@ -236,7 +236,6 @@ function syntheticNodes(): Record<Expr["kind"], Expr> {
   const a = ANNOTATION;
   return {
     literal: { ...a, kind: "literal", value: 1 },
-    null: { ...a, kind: "null" },
     reference: { ...a, kind: "reference", target: "local:x" },
     record: {
       ...a,

@@ -5,6 +5,7 @@ import type { InvariantMessage } from "../source.ts";
 import { internal } from "./failure.ts";
 export type EffectModule =
   | "Effect"
+  | "Equal"
   | "Context"
   | "Layer"
   | "Option"

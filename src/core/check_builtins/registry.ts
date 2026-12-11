@@ -95,6 +95,7 @@ export function createFamilyRows(): Rows<PreludeCallName, FamilyContext> {
     schemaArray: schema.schemaArray,
     schemaStruct: schema.schemaStruct,
     schemaOptionalKey: schema.schemaOptionalKey,
+    schemaNullable: schema.schemaNullable,
     schemaNullToMissingKey: schema.schemaNullToMissingKey,
     schemaOptionFromOptionalKey: schema.schemaOptionFromOptionalKey,
     schemaDefaultKey: schema.schemaDefaultKey,

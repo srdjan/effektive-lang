@@ -1,5 +1,4 @@
-// Hover on the binding of a nullable match shows the subject type without `null`,
-// as it does for the binding of `Some(x)`.
+// Hover on the binding of `Some(x)` shows the inner element type.
 
 import { assert, assertEquals } from "@std/assert";
 import { hoverAt, Program } from "../src/core/mod.ts";
@@ -24,27 +23,20 @@ function hoverText(text: string, needle: string, delta: number): string {
 }
 
 const SOME = `type Int = int
+type Cents = int
 export const f = (o: Option<Int>): Int =>
   match o {
     None => 0,
     Some(x) => x + 1
   }
-`;
-
-const NULLABLE = `type Int = int
-type Cents = int
-type MaybeCents = Cents | null
-export const f = (o: MaybeCents): Int =>
+export const g = (o: Option<Cents>): Cents =>
   match o {
-    null => 0,
-    n => n + 1
+    None => 0,
+    Some(c) => c + 1
   }
 `;
 
-Deno.test("hover on the use of a Some binding shows its type", () => {
+Deno.test("hover on the use of a Some binding shows its element type", () => {
   assertEquals(hoverText(SOME, "x + 1", 0), "Int");
-});
-
-Deno.test("hover on the use of a nullable binding shows the type without null", () => {
-  assertEquals(hoverText(NULLABLE, "n + 1", 0), "Cents");
+  assertEquals(hoverText(SOME, "c + 1", 0), "Cents");
 });

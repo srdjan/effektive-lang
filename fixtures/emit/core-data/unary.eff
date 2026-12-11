@@ -10,7 +10,7 @@ export const invert = (b: Flag): Flag => !b
 export const compare = (b: Flag): Flag => b === false
 export const negateCents = (c: Cents): Cents => -c
 export const negateNumber = (n: Num): Num => -n
-export const scale = (a: Int, b: Int): Int => -a * b
+export const scale = (a: Int, b: Int): Int => Int(-a * b)
 export const twice = (x: Int): Int => - -x
 export const gap = (a: Int, b: Int): Int => a - -b
 export const mirror = (s: Sym): Sym => -s

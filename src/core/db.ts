@@ -37,6 +37,7 @@
 // its interface again from the reused declarations and lowers it again. The IR
 // then carries the new spans.
 
+import { ambientKeyOf, ambientSummaryOf } from "./ambient_effects.ts";
 import { buildSymbolIndex, type SymbolIndex } from "./editor_index.ts";
 import { type Analysis, analyzeProject } from "./analyze.ts";
 import type { Solved } from "./modes.ts";
@@ -71,6 +72,7 @@ import {
 import {
   type ConfigError,
   configKey,
+  matchingArchitectureRules,
   type ProjectConfig,
 } from "./project_config.ts";
 import { isRetiredInterfacePath, isSourcePath, joinPath } from "./paths.ts";
@@ -78,7 +80,7 @@ import type { ModuleResolution } from "./resolve.ts";
 import { memoryHost, type Result } from "./source.ts";
 import { type TypeReader, TypeTable } from "./types.ts";
 import { compareText } from "./util.ts";
-import { deleteMapEntry, emptyMap, mapFrom } from "./runtime.ts";
+import { deleteMapEntry, emptyMap, emptySet, mapFrom } from "./runtime.ts";
 
 /** A change set. Paths are relative to the project root. */
 export type ProgramChanges = {
@@ -188,6 +190,8 @@ type Entry = {
   readonly signature: string;
   /** What the lowering of an importer sees: the full payload hash, or the signature when there is no interface. */
   readonly payload: string;
+  /** Deterministic key for exported runtime Clock/Random usage. */
+  readonly ambientKey: string;
   /** The payload hashes of the reached modules when this entry was lowered. */
   readonly lowerKey: string;
   readonly lowered: (
@@ -452,6 +456,7 @@ export function Program(root: ProgramRoot | undefined): Program {
     const config = configKey(project.config);
     let signatures = emptyMap<string, string>();
     let payloads = emptyMap<string, string>();
+    let ambientKeys = emptyMap<string, string>();
     let nextEntries = emptyMap<string, Entry>();
     const rechecked: string[] = [];
     let diagnosticsBySource = emptyMap<string, Diagnostic[]>();
@@ -461,15 +466,29 @@ export function Program(root: ProgramRoot | undefined): Program {
       group[group.length] = diagnostic;
       diagnosticsBySource = diagnosticsBySource.set(source, group);
     }
+    function stepAmbientKey(step: ModuleStep): string {
+      let exported = emptySet<ValueId>();
+      for (const item of step.checked.declarations.values.values()) {
+        if (item.exported) exported = exported.add(item.id);
+      }
+      return ambientKeyOf(ambientSummaryOf(step.checked.ambient, exported));
+    }
     const policy: ModulePolicy<MemoDecision> = {
       decide: (name, info, seen) => {
         const reached = seen.reached;
+        const checksAmbient = matchingArchitectureRules(project.config, name)
+          .some((rule) =>
+            rule.forbidClock !== undefined || rule.forbidRandom !== undefined
+          );
         const keys = {
           rest: JSON.stringify([
             info.path,
             config,
             diagnosticsBySource.get(info.path) ?? [],
             reached.map((other) => [other, signatures.get(other) ?? null]),
+            checksAmbient
+              ? reached.map((other) => [other, ambientKeys.get(other) ?? ""])
+              : null,
           ]),
           lowerKey: JSON.stringify([
             project.cyclic.has(name),
@@ -504,6 +523,7 @@ export function Program(root: ProgramRoot | undefined): Program {
             step: step,
             signature: signature,
             payload: payloadOf(step, signature),
+            ambientKey: stepAmbientKey(step),
             lowerKey: keys.lowerKey,
             lowered: LoweredQuery(),
           };
@@ -517,6 +537,7 @@ export function Program(root: ProgramRoot | undefined): Program {
             step: step,
             signature: previous.signature,
             payload: payloadOf(step, previous.signature),
+            ambientKey: previous.ambientKey,
             lowerKey: keys.lowerKey,
             lowered: LoweredQuery(),
           };
@@ -526,6 +547,7 @@ export function Program(root: ProgramRoot | undefined): Program {
         nextEntries = nextEntries.set(name, entry);
         signatures = signatures.set(name, entry.signature);
         payloads = payloads.set(name, entry.payload);
+        ambientKeys = ambientKeys.set(name, entry.ambientKey);
         return policy;
       },
     };

@@ -115,7 +115,7 @@ export type RefinementValidator = {
   readonly condition: (expression: Expr) => Predicate | undefined;
   readonly literalMatch: (
     subject: Expr,
-    value: string | number | boolean | null,
+    value: string | number | boolean,
   ) => Predicate | undefined;
   readonly adoption: (
     expression: Expr,
@@ -261,7 +261,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
 
   function literalMatch(
     subject: Expr,
-    value: string | number | boolean | null,
+    value: string | number | boolean,
   ): Predicate | undefined {
     if (typeof value !== "number" || !Number.isSafeInteger(value)) {
       return undefined;

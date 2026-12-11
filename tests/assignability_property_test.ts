@@ -111,8 +111,8 @@ Deno.test("a union source fits a target exactly when each member fits", () => {
   assertEquals(counts, {
     unions: 6338,
     collapsed: 62,
-    fit: 1150,
-    rejected: 5188,
+    fit: 1149,
+    rejected: 5189,
     listed: 14969,
   });
 });
@@ -347,11 +347,6 @@ const UNKNOWN_ROWS: readonly UnknownRow[] = [
     source: () => ({ kind: "literal", value: "a" }),
   },
   {
-    name: "null",
-    expected: false,
-    source: () => ({ kind: "literal", value: null }),
-  },
-  {
     name: "an array",
     expected: false,
     source: (w) => array(anyType(w.generator, 1)),
@@ -411,7 +406,7 @@ Deno.test("only unknown and never fit unknown", () => {
     }
   }
   assertEquals(failures.length, 0, report(failures));
-  assertEquals(counts, { fit: 960, rejected: 2880 });
+  assertEquals(counts, { fit: 960, rejected: 2560 });
 });
 
 // ------------------------------------------------------------- sealed authority
@@ -702,10 +697,7 @@ Deno.test("typeSource prints the source text of a type", () => {
   };
   const union: Type = {
     kind: "union",
-    members: [{ kind: "literal", value: "x" }, { kind: "literal", value: 1 }, {
-      kind: "literal",
-      value: null,
-    }],
+    members: [{ kind: "literal", value: "x" }, { kind: "literal", value: 1 }],
   };
   const effect: Type = {
     kind: "effect",
@@ -725,7 +717,7 @@ Deno.test("typeSource prints the source text of a type", () => {
     [
       "int",
       "{ a: int, b?: string[] }",
-      '("x" | 1 | null)[]',
+      '("x" | 1)[]',
       "[int, Option<string>]",
       "Id0",
       "Duration",

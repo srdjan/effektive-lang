@@ -1106,3 +1106,159 @@ Deno.test("writtenContracts must be boolean", () => {
     },
   });
 });
+
+Deno.test("forbidClock and forbidRandom reject direct and transitive uses across modules", () => {
+  const config = JSON.stringify({
+    architecture: [{
+      from: "deterministic",
+      forbidClock: true,
+      forbidRandom: true,
+    }],
+  });
+  const revision = check({
+    "effektive.json": config,
+    "helpers.eff": `export type Int = int
+export type Num = number
+export error Retryable = {}
+const policy: RetrySchedule<Retryable> = retrySchedule((_e: Retryable, n: Int) => Some(n * 5ms))
+export const readTime = (): Instant ~> now()
+export const pause = (): void ~> sleep(5ms)
+export const bounded = (): Int fails TimeoutError ~> timeout(1, 5ms)
+export const delayedRetry = (): Int fails Retryable ~> retry(fail(Retryable({})), { schedule: policy })
+export const countedRetry = (): Int fails Retryable ~> retry(fail(Retryable({})), { times: 2 })
+export const roll = (): Num ~> random()
+export const pick = (): Int ~> randomInt(1, 10)
+`,
+    "deterministic.eff":
+      `import { Int, Num, Retryable, readTime, pause, bounded, delayedRetry, countedRetry, roll, pick } from "./helpers.eff"
+export const directNow = (): Instant ~> now()
+export const transitiveTime = (): Instant ~> readTime()
+export const transitiveSleep = (): void ~> pause()
+export const transitiveTimeout = (): Int fails TimeoutError ~> bounded()
+export const transitiveScheduledRetry = (): Int fails Retryable ~> delayedRetry()
+export const okCountedRetry = (): Int fails Retryable ~> countedRetry()
+export const directRandom = (): Num ~> random()
+export const transitiveRoll = (): Num ~> roll()
+export const transitivePick = (): Int ~> pick()
+export const deferredClock: Effect<Instant> = defer(now())
+export const deferredRandom: Effect<Num> = defer(random())
+`,
+  });
+  const found = revision.diagnostics.map((d) => ({
+    code: d.code,
+    message: d.message,
+    hasRelated: (d.related?.length ?? 0) > 0,
+  }));
+  const msg = (name: string, kind: "Clock" | "Random") => ({
+    code: "requirement-contract/004",
+    message:
+      `\`${name}\` uses runtime \`${kind}\`, which the \`architecture\` rule for \`deterministic\` forbids`,
+    hasRelated: true,
+  });
+  assertEquals(found, [
+    msg("directNow", "Clock"),
+    msg("transitiveTime", "Clock"),
+    msg("transitiveSleep", "Clock"),
+    msg("transitiveTimeout", "Clock"),
+    msg("transitiveScheduledRetry", "Clock"),
+    msg("directRandom", "Random"),
+    msg("transitiveRoll", "Random"),
+    msg("transitivePick", "Random"),
+    msg("deferredClock", "Clock"),
+    msg("deferredRandom", "Random"),
+  ]);
+});
+
+Deno.test("forbidClock and forbidRandom reject non-boolean config values", () => {
+  for (const field of ["forbidClock", "forbidRandom"] as const) {
+    const updated = Program(undefined).update({
+      set: {
+        "effektive.json": JSON.stringify({
+          architecture: [{ from: "core", [field]: "yes" }],
+        }),
+      },
+    });
+    assertEquals(updated, {
+      ok: false,
+      error: {
+        tag: "invalid-shape",
+        path: "effektive.json",
+        message: `architecture entry 1 \`${field}\` must be boolean`,
+      },
+    });
+  }
+});
+
+Deno.test("architecture matrix surfaces Clock and Random columns alongside user service Clock", () => {
+  const revision = check({
+    "effektive.json": "{}",
+    "ports.eff": `export service Clock {
+  readonly read(): Instant
+}
+`,
+    "app.eff": `import { Clock } from "./ports.eff"
+export type Num = number
+export const fromPort = (): Instant with Clock.read ~> Clock.read()
+export const fromRuntime = (): Instant ~> now()
+export const fromDice = (): Num ~> random()
+`,
+  });
+  assertEquals(revision.diagnostics, []);
+  const matrix = revision.architectureMatrix();
+  assertEquals(matrix.coupled, []);
+  assertEquals(matrix.classification, "uncoupled");
+  assertEquals(
+    formatArchitectureMatrix(matrix),
+    [
+      "Axiomatic Design Matrix (uncoupled): 3 exports, 3 dependencies",
+      "FR               Mode    Random  ports#Clock  Clock",
+      "app#fromDice     effect  N       .            .",
+      "app#fromPort     effect  .       R            .",
+      "app#fromRuntime  effect  .       .            C",
+      "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none",
+      "",
+    ].join("\n"),
+  );
+});
+
+Deno.test("incremental updates recompute forbidClock when an imported callee body changes", () => {
+  const program = Program(undefined);
+  const first = program.update({
+    set: {
+      "effektive.json": JSON.stringify({
+        architecture: [{ from: "core", forbidClock: true }],
+      }),
+      "helper.eff": `export type Int = int
+export const helper = (): Int ~> { log("ok"); 1 }
+`,
+      "core.eff": `import { Int, helper } from "./helper.eff"
+export const run = (): Int ~> helper()
+`,
+    },
+  });
+  assert(first.ok);
+  assertEquals(first.value.diagnostics, []);
+
+  const second = program.update({
+    set: {
+      "helper.eff": `export type Int = int
+export const helper = (): Int ~> { sleep(1ms); 1 }
+`,
+    },
+  });
+  assert(second.ok);
+  assertEquals(
+    second.value.diagnostics.map((d) => d.code),
+    ["requirement-contract/004"],
+  );
+
+  const third = program.update({
+    set: {
+      "helper.eff": `export type Int = int
+export const helper = (): Int ~> { log("ok"); 1 }
+`,
+    },
+  });
+  assert(third.ok);
+  assertEquals(third.value.diagnostics, []);
+});

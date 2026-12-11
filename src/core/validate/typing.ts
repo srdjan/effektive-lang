@@ -119,20 +119,31 @@ function follow(env: TypeEnv, type: Type, stopAtIdentity: boolean): Type {
  *
  * - "value": a value or an operation type. Accepts `unit` and the reserved
  *   Schema errors.
- * - "schema": a `Schema<...>` type. Rejects `unit` and the reserved Schema
- *   errors.
+ * - "schema": a `Schema<...>` decoded/make-input type. Rejects `unit`, `unknown`,
+ *   and the reserved Schema errors.
+ * - "wire": a `Schema<...>` encoded wire type. Accepts `unknown` (for nullable
+ *   wire codecs) while rejecting `unit` and reserved Schema errors.
  */
-type DataRule = "value" | "schema";
+type DataRule = "value" | "wire-value" | "schema" | "wire";
 
 /**
  * What each rule rejects. A `Record` over the closed union makes a new rule a
- * compile error until this table names its two decisions.
+ * compile error until this table names its three decisions.
  */
 const DATA_RULES: Readonly<
-  Record<DataRule, { readonly unit: boolean; readonly reserved: boolean }>
+  Record<
+    DataRule,
+    {
+      readonly unit: boolean;
+      readonly reserved: boolean;
+      readonly unknown: boolean;
+    }
+  >
 > = {
-  value: { unit: false, reserved: false },
-  schema: { unit: true, reserved: true },
+  value: { unit: false, reserved: false, unknown: true },
+  "wire-value": { unit: false, reserved: false, unknown: false },
+  schema: { unit: true, reserved: true, unknown: true },
+  wire: { unit: true, reserved: true, unknown: false },
 };
 
 /** Whether `type` is data only under `rule`. A cycle through `seen` counts as data. */
@@ -158,7 +169,7 @@ function dataOnlySeen(
     return dataOnlySeen(env, child, rule, seen);
   }
   if (value.kind === "primitive") {
-    return value.name !== "unknown" &&
+    return !(rejects.unknown && value.name === "unknown") &&
       !(rejects.unit && value.name === "unit");
   }
   if (value.kind === "literal") return true;
@@ -221,10 +232,9 @@ function flatten(
 }
 
 function literalFits(
-  value: string | number | boolean | null,
+  value: string | number | boolean,
   name: string,
 ): boolean {
-  if (value === null) return false;
   if (typeof value === "string") return name === "string";
   if (typeof value === "boolean") return name === "boolean";
   return name === "number" ||
@@ -336,6 +346,15 @@ function createDepthMemo(): DepthMemo {
   };
 }
 
+type AssignMode = {
+  readonly allowAdoption: boolean;
+  readonly equality: boolean;
+};
+
+const ASSIGN_ADOPT: AssignMode = { allowAdoption: true, equality: false };
+const ASSIGN_STRICT: AssignMode = { allowAdoption: false, equality: false };
+const ASSIGN_EQUALITY: AssignMode = { allowAdoption: false, equality: true };
+
 function assignable(
   env: TypeEnv,
   s: Type,
@@ -344,6 +363,7 @@ function assignable(
   depth: number,
   adopt: boolean,
   memo: DepthMemo,
+  mode: AssignMode,
 ): boolean {
   const key = `${memo.idOf(s)}:${memo.idOf(t)}:${lift ? 1 : 0}:${
     adopt ? 1 : 0
@@ -375,7 +395,7 @@ function assignable(
         key,
         depth,
         frame,
-        assignable(env, alias, t, lift, next, adopt, memo),
+        assignable(env, alias, t, lift, next, adopt, memo, mode),
       );
     }
   }
@@ -386,28 +406,34 @@ function assignable(
         key,
         depth,
         frame,
-        assignable(env, s, alias, lift, next, adopt, memo),
+        assignable(env, s, alias, lift, next, adopt, memo, mode),
       );
     }
   }
   // A union is not one value: each member keeps its name.
   if (s.kind === "union") {
     for (const member of s.members) {
-      if (!assignable(env, member, t, false, next, adopt, memo)) {
+      if (!assignable(env, member, t, false, next, adopt, memo, mode)) {
         return memo.leave(key, depth, frame, false);
       }
     }
     return memo.leave(key, depth, frame, true);
   }
   // An identity widens to its body, and a tagged record to its record. It takes
-  // no other name there. A sealed one needs its own module.
+  // no other name there. A sealed one needs its own module. In equality mode,
+  // tagged records and closed units do not widen.
   if (s.kind === "named" && ownsSealed(env, s.id)) {
-    const body = env.identities.has(s.id)
-      ? env.aliases.get(s.id)
-      : env.taggedRecords.get(s.id);
+    let body: Type | undefined;
+    if (env.identities.has(s.id)) {
+      if (!(mode.equality && isClosedUnitId(s.id))) {
+        body = env.aliases.get(s.id);
+      }
+    } else if (!mode.equality) {
+      body = env.taggedRecords.get(s.id);
+    }
     if (
       body !== undefined &&
-      assignable(env, body, t, lift, next, false, memo)
+      assignable(env, body, t, lift, next, false, memo, mode)
     ) return memo.leave(key, depth, frame, true);
   }
   // A named target takes only its own name, or an unnamed value through the
@@ -419,15 +445,16 @@ function assignable(
       key,
       depth,
       frame,
-      adopt && !isTrue(env.refined?.has(t.id)) && s.kind !== "named" &&
+      adopt && mode.allowAdoption && !isTrue(env.refined?.has(t.id)) &&
+        s.kind !== "named" &&
         !isClosedUnitId(t.id) && body !== undefined &&
         ownsSealed(env, t.id) &&
-        assignable(env, s, body, lift, next, true, memo),
+        assignable(env, s, body, lift, next, mode.allowAdoption, memo, mode),
     );
   }
   if (t.kind === "union") {
     for (const member of t.members) {
-      if (assignable(env, s, member, false, next, adopt, memo)) {
+      if (assignable(env, s, member, false, next, adopt, memo, mode)) {
         return memo.leave(key, depth, frame, true);
       }
     }
@@ -455,7 +482,16 @@ function assignable(
       const sf = s.fields.find((f) => f.name === tf.name);
       if (
         sf === undefined || sf.optional !== tf.optional ||
-        !assignable(env, sf.type, tf.type, false, next, true, memo)
+        !assignable(
+          env,
+          sf.type,
+          tf.type,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        )
       ) return memo.leave(key, depth, frame, false);
     }
     return memo.leave(key, depth, frame, true);
@@ -466,7 +502,16 @@ function assignable(
       depth,
       frame,
       s.kind === "array" &&
-        assignable(env, s.element, t.element, false, next, true, memo),
+        assignable(
+          env,
+          s.element,
+          t.element,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ),
     );
   }
   if (t.kind === "option") {
@@ -475,7 +520,16 @@ function assignable(
       depth,
       frame,
       s.kind === "option" &&
-        assignable(env, s.element, t.element, false, next, true, memo),
+        assignable(
+          env,
+          s.element,
+          t.element,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ),
     );
   }
   if (t.kind === "ref") {
@@ -484,8 +538,26 @@ function assignable(
       depth,
       frame,
       s.kind === "ref" &&
-        assignable(env, s.element, t.element, false, next, true, memo) &&
-        assignable(env, t.element, s.element, false, next, true, memo),
+        assignable(
+          env,
+          s.element,
+          t.element,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
+        assignable(
+          env,
+          t.element,
+          s.element,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ),
     );
   }
   if (t.kind === "retry-schedule") {
@@ -494,8 +566,26 @@ function assignable(
       depth,
       frame,
       s.kind === "retry-schedule" &&
-        assignable(env, s.error, t.error, false, next, true, memo) &&
-        assignable(env, t.error, s.error, false, next, true, memo),
+        assignable(
+          env,
+          s.error,
+          t.error,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
+        assignable(
+          env,
+          t.error,
+          s.error,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ),
     );
   }
   if (t.kind === "schema") {
@@ -509,12 +599,48 @@ function assignable(
         s.encodedOptionalKey === t.encodedOptionalKey &&
         s.decodedOptionalKey === t.decodedOptionalKey &&
         s.constructorDefault === t.constructorDefault &&
-        assignable(env, sm, tm, false, next, true, memo) &&
-        assignable(env, tm, sm, false, next, true, memo) &&
-        assignable(env, s.decoded, t.decoded, false, next, true, memo) &&
-        assignable(env, t.decoded, s.decoded, false, next, true, memo) &&
-        assignable(env, s.encoded, t.encoded, false, next, true, memo) &&
-        assignable(env, t.encoded, s.encoded, false, next, true, memo) &&
+        assignable(env, sm, tm, false, next, mode.allowAdoption, memo, mode) &&
+        assignable(env, tm, sm, false, next, mode.allowAdoption, memo, mode) &&
+        assignable(
+          env,
+          s.decoded,
+          t.decoded,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
+        assignable(
+          env,
+          t.decoded,
+          s.decoded,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
+        assignable(
+          env,
+          s.encoded,
+          t.encoded,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
+        assignable(
+          env,
+          t.encoded,
+          s.encoded,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
         isSubset(s.decodeRequirements, t.decodeRequirements) &&
         isSubset(s.encodeRequirements, t.encodeRequirements),
     );
@@ -525,7 +651,16 @@ function assignable(
       depth,
       frame,
       s.kind === "effect" &&
-        assignable(env, s.result, t.result, false, next, true, memo) &&
+        assignable(
+          env,
+          s.result,
+          t.result,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
         effectsFit(s.effects, t.effects),
     );
   }
@@ -535,7 +670,16 @@ function assignable(
       depth,
       frame,
       s.kind === "stream" &&
-        assignable(env, s.element, t.element, false, next, true, memo) &&
+        assignable(
+          env,
+          s.element,
+          t.element,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
         effectsFit(s.effects, t.effects),
     );
   }
@@ -545,16 +689,35 @@ function assignable(
       depth,
       frame,
       s.kind === "sink" &&
-        assignable(env, t.input, s.input, false, next, true, memo) &&
-        assignable(env, s.result, t.result, false, next, true, memo) &&
+        assignable(
+          env,
+          t.input,
+          s.input,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
+        assignable(
+          env,
+          s.result,
+          t.result,
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        ) &&
         assignable(
           env,
           s.leftover ?? NEVER,
           t.leftover ?? NEVER,
           false,
           next,
-          true,
+          mode.allowAdoption,
           memo,
+          mode,
         ) &&
         effectsFit(s.effects, t.effects),
     );
@@ -565,7 +728,16 @@ function assignable(
     }
     for (const i of indices(s.elements.length)) {
       if (
-        !assignable(env, s.elements[i], t.elements[i], false, next, true, memo)
+        !assignable(
+          env,
+          s.elements[i],
+          t.elements[i],
+          false,
+          next,
+          mode.allowAdoption,
+          memo,
+          mode,
+        )
       ) {
         return memo.leave(key, depth, frame, false);
       }
@@ -588,7 +760,18 @@ function assignable(
     if (!effectsFit(s.effects, t.effects)) {
       return memo.leave(key, depth, frame, false);
     }
-    if (!assignable(env, s.result, t.result, false, next, true, memo)) {
+    if (
+      !assignable(
+        env,
+        s.result,
+        t.result,
+        false,
+        next,
+        mode.allowAdoption,
+        memo,
+        mode,
+      )
+    ) {
       return memo.leave(key, depth, frame, false);
     }
     for (const i of indices(t.parameters.length)) {
@@ -599,8 +782,9 @@ function assignable(
           s.parameters[i],
           false,
           next,
-          true,
+          mode.allowAdoption,
           memo,
+          mode,
         )
       ) {
         return memo.leave(key, depth, frame, false);
@@ -639,19 +823,52 @@ function guardedAlias(env: TypeEnv, id: string): boolean {
 
 /** A value of type `source` fits a value position of type `target`. The lift applies at the top. */
 export function fits(env: TypeEnv, source: Type, target: Type): ValidationFlag {
-  return assignable(env, source, target, true, 0, true, createDepthMemo());
+  return assignable(
+    env,
+    source,
+    target,
+    true,
+    0,
+    true,
+    createDepthMemo(),
+    ASSIGN_ADOPT,
+  );
 }
 
-/**
- * A comparison reads the value, so it needs no sealed authority. The checker
- * has the same result through `isAssignable`.
- */
-export function fitsNullComparison(
+/** Value compatibility without unnamed adoption into untagged identities (used for identity-erased expressions). */
+export function fitsStrict(
   env: TypeEnv,
   source: Type,
   target: Type,
 ): ValidationFlag {
-  return fits({ ...env, sealed: emptySet() }, source, target);
+  return assignable(
+    env,
+    source,
+    target,
+    true,
+    0,
+    false,
+    createDepthMemo(),
+    ASSIGN_STRICT,
+  );
+}
+
+/** Structural equality compatibility: no unnamed adoption and no tagged/closed-unit widening. */
+export function fitsEquality(
+  env: TypeEnv,
+  source: Type,
+  target: Type,
+): ValidationFlag {
+  return assignable(
+    env,
+    source,
+    target,
+    true,
+    0,
+    false,
+    createDepthMemo(),
+    ASSIGN_EQUALITY,
+  );
 }
 
 /**
@@ -1176,7 +1393,6 @@ export function unionOf(env: TypeEnv, types: readonly Type[]): Type {
 /** Widens literal types to their primitives, matching inferred function results and mutable state. */
 export function widenType(env: TypeEnv, type: Type): Type {
   if (type.kind === "literal") {
-    if (type.value === null) return type;
     if (typeof type.value === "string") return STRING;
     if (typeof type.value === "boolean") return BOOLEAN;
     return Number.isSafeInteger(type.value) ? INT : NUMBER;
@@ -1374,7 +1590,7 @@ export function comparisonClassAtDepth(
   for (const member of identityMembers(env, type)) {
     let current: string | undefined;
     if (member.kind === "literal") {
-      current = member.value === null ? "null" : typeof member.value;
+      current = typeof member.value;
     } else if (member.kind === "primitive") {
       if (member.name === "int" || member.name === "number") current = "number";
       else if (member.name === "string" || member.name === "boolean") {

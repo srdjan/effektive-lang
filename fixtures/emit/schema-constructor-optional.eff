@@ -1,6 +1,6 @@
 export type Int = int
 type Text = string
-type NullableE = E | null
+type NullableE = unknown
 export type D = { score: Int }
 export type E = { score: Text }
 export type M = { score?: Int }
@@ -9,7 +9,7 @@ type Input = { settings: M }
 type Optional = { settings?: D }
 type OptionalInput = { settings?: M }
 type OptionalWire = { settings?: E }
-type NullableWire = { settings?: E | null }
+type NullableWire = { settings?: unknown }
 type OptionRecord = { settings: Option<D> }
 type Source = { label: Text }
 type SourceInput = { label?: Text }

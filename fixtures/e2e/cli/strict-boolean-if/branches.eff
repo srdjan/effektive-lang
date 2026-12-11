@@ -1,5 +1,4 @@
 type Flag = boolean
-type MaybeFlag = Flag | null
 type Text = string
 
 export const decide = (flag: Flag): Text =>
@@ -11,8 +10,11 @@ export const compare = (flag: Flag): Text =>
 export const combined = (left: Flag, right: Flag): Text =>
   if (left || right) { "on" } else { "off" }
 
-export const nullable = (flag: MaybeFlag): Text =>
-  match flag { null => "absent", true => "on", false => "off" }
+export const optional = (flag: Option<Flag>): Text =>
+  match flag {
+    None => "absent",
+    Some(value) => if (value) { "on" } else { "off" },
+  }
 
 export service Flags {
   read(): Flag

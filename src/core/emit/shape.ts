@@ -116,7 +116,6 @@ export function repeatOperands(e: ExprOf<"repeat">): Expr[] {
 }
 const SHAPE_ROWS: ShapeTable = {
   literal: { children: () => [], leaf: "structural" },
-  null: { children: () => [], leaf: "structural" },
   reference: { children: () => [], leaf: "structural" },
   record: {
     children: (e) => e.fields.map((f) => f.value),

@@ -153,7 +153,7 @@ export function checkTypeIds(
     }
     if (
       !dataOnly(world.env, t.decoded, "schema") ||
-      !dataOnly(world.env, t.encoded, "schema") ||
+      !dataOnly(world.env, t.encoded, "wire") ||
       !dataOnly(world.env, t.makeInput ?? t.decoded, "schema")
     ) {
       next = fail(

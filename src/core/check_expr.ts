@@ -363,6 +363,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
   );
   /** Block-local functions whose bodies are being checked. */
   let pendingLocals = emptySet<LocalId>();
+  /** Unannotated locals initialized by an identity-erased expression. */
+  let erasedLocals = emptySet<LocalId>();
   /** Implicitly thunked expressions whose locals cannot escape (e.g. defer, retry, all, race, layer). */
   let deferredNodes = emptySet<NodeId>();
   /** Counts the error nodes made so far. Recovery uses it to hold back cascades. */
@@ -531,6 +533,105 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return table.isAssignableIn(module, found, expected);
   }
 
+  function hasNamedIdentity(ref: TypeRef): boolean {
+    const node = table.node(table.unfoldTransparent(ref));
+    return node.kind === "named" && isTypeId(node.id) &&
+      table.identityBaseOf(node.id) !== undefined;
+  }
+
+  /**
+   * True when `node` erased a named identity to an unnamed primitive (such as
+   * `Cents * Cents`, `Cents / Cents`, `Cents / 2`, `Duration * Duration`, or
+   * concatenating a refined string identity). Such values fit their unnamed
+   * primitive and explicit constructors, but cannot silently adopt an identity.
+   */
+  function isIdentityErased(node: NodeId): boolean {
+    const current = unparen(tree, node);
+    const kind = kindOf(tree, current);
+    if (kind === SyntaxKind.NameExpr) {
+      const target = targets.get(current);
+      return target?.kind === "local" && erasedLocals.has(target.id);
+    }
+    if (kind === SyntaxKind.UnaryExpr) {
+      const parts = unaryOperatorOf(tree, current);
+      const operand = children(current)[0];
+      return parts?.operator === "-" && operand !== undefined &&
+        isIdentityErased(operand);
+    }
+    if (kind === SyntaxKind.BinaryExpr) {
+      const op = operatorOf(tree, current);
+      if (
+        op !== "+" && op !== "-" && op !== "*" && op !== "/" && op !== "%"
+      ) return false;
+      const resultInfo = bodyTable.info.get(current);
+      if (
+        resultInfo === undefined || hasNamedIdentity(resultInfo.type)
+      ) return false;
+      const operands = children(current).filter((k) =>
+        kindOf(tree, k) !== SyntaxKind.Token
+      );
+      const left = operands[0];
+      const right = operands[1];
+      if (left === undefined || right === undefined) return false;
+      const leftInfo = bodyTable.info.get(left);
+      const rightInfo = bodyTable.info.get(right);
+      return (leftInfo !== undefined && hasNamedIdentity(leftInfo.type)) ||
+        (rightInfo !== undefined && hasNamedIdentity(rightInfo.type)) ||
+        isIdentityErased(left) || isIdentityErased(right);
+    }
+    if (kind === SyntaxKind.Block) {
+      const items = children(current);
+      const last = items[items.length - 1];
+      return last !== undefined &&
+        kindOf(tree, last) !== SyntaxKind.ConstDecl &&
+        isIdentityErased(last);
+    }
+    if (kind === SyntaxKind.IfExpr) {
+      const resultInfo = bodyTable.info.get(current);
+      if (resultInfo === undefined || hasNamedIdentity(resultInfo.type)) {
+        return false;
+      }
+      const kids = children(current);
+      return kids.length === 3 &&
+        (isIdentityErased(kids[1]) || isIdentityErased(kids[2]));
+    }
+    if (kind === SyntaxKind.MatchExpr) {
+      const resultInfo = bodyTable.info.get(current);
+      if (resultInfo === undefined || hasNamedIdentity(resultInfo.type)) {
+        return false;
+      }
+      const arms = children(current).filter((k) =>
+        kindOf(tree, k) === SyntaxKind.MatchArm
+      );
+      return arms.some((arm) => {
+        const body = children(arm).at(-1);
+        return body !== undefined && isIdentityErased(body);
+      });
+    }
+    if (kind === SyntaxKind.TryExpr) {
+      const resultInfo = bodyTable.info.get(current);
+      if (resultInfo === undefined || hasNamedIdentity(resultInfo.type)) {
+        return false;
+      }
+      const kids = children(current);
+      return kids.some((k) => {
+        if (kindOf(tree, k) === SyntaxKind.Handler) {
+          const body = children(k).at(-1);
+          return body !== undefined && isIdentityErased(body);
+        }
+        return kindOf(tree, k) !== SyntaxKind.FinallyClause &&
+          isIdentityErased(k);
+      });
+    }
+    return false;
+  }
+
+  function fitsNode(node: NodeId, found: TypeRef, expected: TypeRef): boolean {
+    return isIdentityErased(node)
+      ? table.isStrictAssignableIn(module, found, expected)
+      : assignable(found, expected);
+  }
+
   /** Reports a mismatch when `found` does not fit `expected`. Returns true when it fits. */
   function fits(
     node: NodeId,
@@ -538,8 +639,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     expected: TypeRef | undefined,
     what: string,
   ): boolean {
+    const erased = isIdentityErased(node);
     if (
-      expected === undefined || assignable(found, expected) ||
+      expected === undefined ||
+      (erased
+        ? table.isStrictAssignableIn(module, found, expected)
+        : assignable(found, expected)) ||
       (checkedSlots.has(node) && checkedTypeFits(found, expected))
     ) {
       return true;
@@ -549,6 +654,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     }
     const refinement = refinementBase(expected);
     if (
+      !erased &&
       refinement !== undefined &&
       table.node(table.unfoldTransparent(found)).kind !== "named" &&
       assignable(found, refinement.base)
@@ -560,7 +666,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const expectedText = shown[1];
     checker = report(
       "type-mismatch/003",
-      `${what} has type ${foundText}, but ${expectedText} is expected`,
+      erased && assignable(found, expected)
+        ? `${what} has type ${foundText} (after erasing a type identity), which cannot implicitly adopt ${expectedText}; construct \`${expectedText}(...)\` explicitly`
+        : `${what} has type ${foundText}, but ${expectedText} is expected`,
       node,
     );
     return false;
@@ -800,7 +908,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
   }
 
   function primitiveOf(value: LiteralValue): TypeRef {
-    if (value === null) return table.literal(null);
     if (typeof value === "string") return table.string;
     if (typeof value === "boolean") return table.boolean;
     return literalFitsPrimitive(value, "int") ? table.int : table.number;
@@ -1594,7 +1701,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       const info = argInfo(a, i === 0 ? hint : undefined);
       if (i === 0 && hint !== undefined) {
         if (
-          checkedSlots.has(node) && !assignable(info.type, hint) &&
+          checkedSlots.has(node) && !fitsNode(a.node, info.type, hint) &&
           checkedTypeFits(info.type, hint)
         ) element = info.type;
         else {
@@ -2082,15 +2189,25 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       return finish(node, table.array(table.error), PURE_EFFECTS);
     }
     let element = widen(infos[0].element);
+    let elementNode = elements[0];
     for (const entry of infos.slice(1).entries()) {
       const i = entry[0] + 1;
       const next = widen(entry[1].element);
       if (isError(element) || isError(next)) {
         element = table.error;
-      } else if (assignable(next, element)) {
+      } else if (
+        entry[1].spread
+          ? assignable(next, element)
+          : fitsNode(elements[i], next, element)
+      ) {
         continue;
-      } else if (assignable(element, next)) {
+      } else if (
+        infos[0].spread
+          ? assignable(element, next)
+          : fitsNode(elementNode, element, next)
+      ) {
         element = next;
+        elementNode = elements[i];
       } else {
         const shown = showTypes(table, [next, element]);
         const nextText = shown[0];
@@ -2169,7 +2286,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         const value = entry[1];
         const field = c.fields.find((f) => f.name === label);
         return field !== undefined &&
-          assignable(table.literal(value), field.type);
+          table.isAssignableIn(module, table.literal(value), field.type);
       })
     );
     const narrowed = (discriminated.length > 0 ? discriminated : fitting)
@@ -2337,7 +2454,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       if (declared !== undefined && !duplicate) {
         if (
           target?.kind === "record" && checkedSlots.has(node) &&
-          !assignable(info.type, declared.type) &&
+          !fitsNode(parts.value ?? fieldNode, info.type, declared.type) &&
           checkedTypeFits(info.type, declared.type)
         ) raw = true;
         let expectedField = declared.type;
@@ -2862,6 +2979,9 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       type = annotation;
     } else {
       type = info === undefined ? table.error : widen(info.type);
+      if (id !== undefined && init !== undefined && isIdentityErased(init)) {
+        erasedLocals = erasedLocals.add(id);
+      }
     }
     checker = bindLocal(id, type, info?.mode === "pure" ? init : undefined);
     if (
@@ -3039,16 +3159,21 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       return expected;
     }
     let joined: TypeRef | undefined;
+    let joinedNode: NodeId | undefined;
     for (const branch of branches) {
       const type = widen(branch.type);
       if (joined === undefined) {
         joined = type;
+        joinedNode = branch.node;
       } else if (isError(joined) || isError(type)) {
         joined = table.error;
-      } else if (assignable(type, joined)) {
+      } else if (fitsNode(branch.node, type, joined)) {
         // The earlier type already covers this branch.
-      } else if (assignable(joined, type)) {
+      } else if (
+        joinedNode !== undefined && fitsNode(joinedNode, joined, type)
+      ) {
         joined = type;
+        joinedNode = branch.node;
       } else if (isNominalJoin(joined, type)) {
         joined = table.union([joined, type]);
       } else {
@@ -3391,7 +3516,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         "pattern/004",
         `a match cannot take a value of type ${
           show(subject.type)
-        }; version 0 matches options, errors, tagged records, records with a literal discriminator field, literals, primitives, and nullable unions`,
+        }; version 0 matches options, errors, tagged records, records with a literal discriminator field, literals, and primitives`,
         subjectNode,
       );
     } else if (domain.kind === "mixed") {
@@ -3434,7 +3559,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
           const patternFact = fact.pattern;
           let binding: LocalId | undefined;
           if (
-            patternFact.kind === "bind" || patternFact.kind === "some" ||
+            patternFact.kind === "some" ||
             patternFact.kind === "error" || patternFact.kind === "tagged" ||
             patternFact.kind === "tag"
           ) {
@@ -3459,7 +3584,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       refinements = refinements.restore(refinementScope);
     }
     refinements = refinements.join(results.successful());
-    if (!state.wildcard() && state.binding() === undefined) {
+    if (!state.wildcard()) {
       checker = checkPatternCoverage(node, domain, state, arms.length);
     }
     const covered = state.covered();
