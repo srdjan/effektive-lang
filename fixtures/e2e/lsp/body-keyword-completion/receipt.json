@@ -1,0 +1,213 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.eff": "sha256:f6885582c4e1ea5af02d7ad9c56b50ba3ce7f01aa4a384f50e9e8366a381b9ff"
+  },
+  "scenario": "lsp/body-keyword-completion",
+  "steps": [
+    {
+      "direction": "send",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialize",
+      "params": {
+        "capabilities": {},
+        "processId": null,
+        "rootUri": "file://<root>"
+      }
+    },
+    {
+      "answers": "initialize",
+      "direction": "receive",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "capabilities": {
+          "codeActionProvider": {
+            "codeActionKinds": [
+              "quickfix",
+              "refactor.rewrite"
+            ]
+          },
+          "completionProvider": {
+            "triggerCharacters": [
+              "."
+            ]
+          },
+          "definitionProvider": true,
+          "documentSymbolProvider": true,
+          "hoverProvider": true,
+          "inlayHintProvider": true,
+          "positionEncoding": "utf-16",
+          "referencesProvider": true,
+          "renameProvider": {
+            "prepareProvider": true
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenModifiers": [
+                "declaration",
+                "readonly",
+                "effect"
+              ],
+              "tokenTypes": [
+                "type",
+                "class",
+                "interface",
+                "parameter",
+                "variable",
+                "property",
+                "function",
+                "method",
+                "keyword",
+                "string",
+                "number",
+                "comment",
+                "operator"
+              ]
+            }
+          },
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "textDocumentSync": {
+            "change": 2,
+            "openClose": true,
+            "save": {
+              "includeText": false
+            }
+          }
+        },
+        "serverInfo": {
+          "name": "effektive"
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialized",
+      "params": {}
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "languageId": "effektive",
+          "text": "type Int = int\n\nexport const f = (): Int => {\n  const sealed = 1\n  sealed ta\n}\n",
+          "uri": "file://<root>/main.eff",
+          "version": 1
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "syntax/008",
+            "message": "expected end of line or `;`, found `ta`",
+            "range": {
+              "end": {
+                "character": 11,
+                "line": 4
+              },
+              "start": {
+                "character": 9,
+                "line": 4
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 1
+      }
+    },
+    {
+      "direction": "send",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 11,
+          "line": 4
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 3,
+            "label": "takeSink",
+            "textEdit": {
+              "newText": "takeSink",
+              "range": {
+                "end": {
+                  "character": 11,
+                  "line": 4
+                },
+                "start": {
+                  "character": 9,
+                  "line": 4
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "shutdown"
+    },
+    {
+      "answers": "shutdown",
+      "direction": "receive",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": null
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "exit"
+    },
+    {
+      "kind": "lsp-stderr",
+      "text": ""
+    }
+  ],
+  "twins": {}
+}

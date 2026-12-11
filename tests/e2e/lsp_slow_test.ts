@@ -453,6 +453,45 @@ Deno.test("the editor offers slot entries after a separator and a space", async 
   assertReceipt(receipt);
 });
 
+const BODY_KEYWORD_TEXT = `type Int = int
+
+export const f = (): Int => {
+  const sealed = 1
+  sealed ta
+}
+`;
+
+Deno.test("the editor offers no declaration keyword after a local named sealed", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "lsp",
+      name: "body-keyword-completion",
+      source: "e2e/lsp/arrow-quick-fix",
+    },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        await editor.open("main.eff", BODY_KEYWORD_TEXT, 1);
+        const word = {
+          start: { line: 4, character: 9 },
+          end: { line: 4, character: 11 },
+        };
+        assertEquals(
+          await editor.completion("main.eff", { line: 4, character: 11 }),
+          {
+            isIncomplete: false,
+            items: [{
+              label: "takeSink",
+              kind: 3,
+              textEdit: { range: word, newText: "takeSink" },
+            }],
+          },
+        );
+      }),
+  );
+  assertReceipt(receipt);
+});
+
 const RETYPED_TEXT =
   'type Int = int\ntype Text = string\n\nexport const answer = (): Text => "x"\n';
 
