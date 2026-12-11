@@ -91,7 +91,11 @@
         },
         {
           "name": "storage.modifier.effektive",
-          "match": "\\bsealed\\b(?=\\s+type\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*=)"
+          "match": "\\bsealed\\b(?=\\s+(?:tagged\\s+)?type\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*=)"
+        },
+        {
+          "name": "storage.modifier.effektive",
+          "match": "\\btagged\\b(?=\\s+type\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*=)"
         },
         {
           "name": "keyword.other.clause.effektive",

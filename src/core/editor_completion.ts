@@ -499,6 +499,7 @@ export function completionsAt(
       startsDeclaration(tree, previousStart)
     ) {
       values = values.set("tagged", site.make("tagged", "keyword"));
+      values = values.set("type", site.make("type", "keyword"));
     }
     if (
       isWord(lexed, previousToken, "tagged") &&
