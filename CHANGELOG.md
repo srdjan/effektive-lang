@@ -14,7 +14,7 @@
 
 - Requirement lists use explicit methods such as `Store.read`. A bare service gives `requirement-contract/005`. The editor fix and `check --fix` list each current method. The Layer provision slot still takes whole services, and `Scope` names the reserved capability.
 
-- The `fail`, `all`, `run`, `scoped`, and `forkScoped` builtins require direct calls. The compiler reports `type-mismatch/015` at each valid stage name. Bind the operand at its original position when an inline call would change when it runs. Keep any tuple type annotation for `all`.
+- The `fail`, `all`, `run`, `scoped`, and `forkScoped` builtins require direct calls. The compiler reports `type-mismatch/015` at the first valid stage name of a pipeline, and later stages report after that stage is rewritten. Bind the operand at its original position when an inline call would change when it runs. Keep any tuple type annotation for `all`.
 
 - The `map`, `filter`, and `fold` builtins require direct calls. A valid stage for one of these names gives `type-mismatch/015`. Use a binding at the original evaluation point if an inline call changes when the collection is read.
 
