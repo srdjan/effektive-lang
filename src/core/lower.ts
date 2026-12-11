@@ -255,6 +255,7 @@ type PositionalBuilders = {
   ) => BodyOf<K>;
 };
 const POSITIONAL_BUILDERS: PositionalBuilders = {
+  "declassify": (arg) => ({ kind: "declassify", value: arg(0) }),
   "some": (arg) => ({ kind: "some", value: arg(0) }),
   "fail": (arg) => ({ kind: "fail", error: arg(0) }),
   "retry-schedule": (arg) => ({ kind: "retry-schedule", step: arg(0) }),
@@ -2017,7 +2018,7 @@ export function lowerModule(
     ok: true,
     value: {
       format: "light-functional-ir",
-      version: 14,
+      version: 15,
       module: module,
       sources: [checkedModule.path],
       imports: prelude === undefined

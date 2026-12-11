@@ -25,7 +25,7 @@ import type {
 
 const ir: ModuleIR = {
   format: "light-functional-ir",
-  version: 14,
+  version: 15,
   module: "main",
   sources: ["main.eff"],
   imports: [],
@@ -34,7 +34,7 @@ const ir: ModuleIR = {
 };
 
 Deno.test("finish gives the effect imports sorted, and an alias that is in use stays readable", () => {
-  const scope = ModuleState(ir, new Set());
+  const scope = ModuleState(ir, new Set(), new Set());
   assertEquals(scope.effect("Schema"), "Schema");
   assertEquals(scope.effect("Effect"), "Effect");
   assertEquals(scope.finish(), [{
@@ -48,11 +48,11 @@ Deno.test("finish gives the effect imports sorted, and an alias that is in use s
 });
 
 Deno.test("a module without allocation finishes with no import", () => {
-  assertEquals(ModuleState(ir, new Set()).finish(), []);
+  assertEquals(ModuleState(ir, new Set(), new Set()).finish(), []);
 });
 
 Deno.test("an allocation after finish is an internal failure", () => {
-  const scope = ModuleState(ir, new Set());
+  const scope = ModuleState(ir, new Set(), new Set());
   scope.finish();
   const streamError = assertThrows(() => scope.effect("Stream"));
   assert(isInvariantFailure(streamError, "emit"));
@@ -100,14 +100,14 @@ const HIDDEN_DECL = makeAlias("Hidden", {
 const scopeWithDecls = (declarations: readonly Declaration[]) => {
   const moduleIr: ModuleIR = {
     format: "light-functional-ir",
-    version: 14,
+    version: 15,
     module: "main",
     sources: ["main.eff"],
     imports: [],
     declarations,
     exports: [],
   };
-  return ModuleState(moduleIr, new Set());
+  return ModuleState(moduleIr, new Set(), new Set());
 };
 
 const renderDoc = (doc: Doc) => render(doc, undefined).text;

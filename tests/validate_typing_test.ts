@@ -33,6 +33,7 @@ const ENV: TypeEnv = {
   taggedRecords: new Map(),
   errors: new Map<string, readonly Field[]>(),
   sealed: new Set<string>(),
+  secret: new Set<string>(),
 };
 
 const INT: Type = { kind: "primitive", name: "int" };
@@ -960,6 +961,7 @@ function memoBaseEnv(
     taggedRecords: new Map(),
     errors: new Map<string, readonly Field[]>(),
     sealed: new Set<string>(),
+    secret: new Set<string>(),
   };
 }
 

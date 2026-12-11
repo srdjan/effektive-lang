@@ -9,6 +9,7 @@ export type EffectModule =
   | "Context"
   | "Layer"
   | "Option"
+  | "Redacted"
   | "Schema"
   | "SchemaIssue"
   | "SchemaGetter"

@@ -22,6 +22,7 @@ import {
 } from "../sets.ts";
 import {
   asFunction,
+  containsSecret,
   dataOnly,
   fits,
   foreignSealedOf,
@@ -957,6 +958,29 @@ export function schemaOperation(
       AREA.types,
       path,
       "a foreign module cannot decode or make a sealed type",
+      e.span,
+    );
+  }
+  if (e.kind === "schema-decode" && containsSecret(c.env, input.type)) {
+    c = flagCore(
+      c,
+      AREA.types,
+      `${path}.input`,
+      "schemaDecode input cannot hold a secret type",
+      e.input.span,
+    );
+  }
+  if (
+    e.kind === "schema-encode" &&
+    (containsSecret(c.env, type.decoded) ||
+      containsSecret(c.env, type.encoded) ||
+      containsSecret(c.env, input.type))
+  ) {
+    c = flagCore(
+      c,
+      AREA.types,
+      path,
+      "schemaEncode cannot serialize a secret type",
       e.span,
     );
   }

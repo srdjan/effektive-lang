@@ -968,6 +968,14 @@ const POSITIONS: readonly Position3[] = [
     expected: (d) => d.a,
   },
   {
+    name: "declassify",
+    label: "secret",
+    result: "Int",
+    operand: "mkSecret()",
+    body: (o) => `declassify(${o})`,
+    expected: (d) => d.a,
+  },
+  {
     name: "sort",
     label: "array",
     result: "Int[]",
@@ -1144,6 +1152,7 @@ type PosInt = int where (n) => n > 0
 type PairInts = Int[] where (xs) => len(xs) > 1
 type Bool = boolean
 type Text = string
+secret type SecretInt = int
 type Delay = Duration where (d) => d >= 0ms
 error E = { code: Int }
 export service Clock { now(): Int }
@@ -1153,6 +1162,8 @@ const live = layer(Clock, { now: () => ${d.a} })
 const failing = (): Int fails E ~> fail(E({ code: ${d.a} }))
 const mkInt = (): Int ~> { sleep(1ms)
   ${d.a} }
+const mkSecret = (): SecretInt ~> { sleep(1ms)
+  SecretInt(${d.a}) }
 const mkPosInt = (): PosInt ~> { sleep(1ms)
   PosInt(${d.a}) }
 const mkInts = (): Int[] ~> { sleep(1ms)
@@ -1216,7 +1227,7 @@ const L3_SEEDS = [3] as const;
 for (const seed of L3_SEEDS) {
   Deno.test(`BP2-33.L3: seed ${seed} an effectful operand gives the value of its bind-first form`, async () => {
     const programs = operandPrograms(makeRandom(seed));
-    assertEquals(programs.length, 94);
+    assertEquals(programs.length, 96);
     const ran = await runPrograms(programs, "effektive-shapes-l3-");
     assertValues(seed, ran);
   });

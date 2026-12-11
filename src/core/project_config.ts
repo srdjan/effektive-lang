@@ -35,6 +35,8 @@ export type ArchitectureRuleConfig = {
   readonly forbidClock?: true;
   /** Reject any exported declaration in matching modules that uses runtime `Random` (`random`, `randomInt`). */
   readonly forbidRandom?: true;
+  /** Reject any exported declaration in matching modules that calls `declassify` directly or transitively. */
+  readonly forbidDeclassify?: true;
   /** Require every exported function in matching modules to write its `fails` clause. */
   readonly writtenContracts?: true;
 };
@@ -59,6 +61,7 @@ export function configKey(config: ProjectConfig): ConfigKey {
       rule.forbidScope ?? false,
       rule.forbidClock ?? false,
       rule.forbidRandom ?? false,
+      rule.forbidDeclassify ?? false,
       rule.writtenContracts ?? false,
     ]) ?? null,
   ]);
@@ -113,6 +116,7 @@ const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "forbidScope",
   "forbidClock",
   "forbidRandom",
+  "forbidDeclassify",
   "writtenContracts",
 ];
 const MODULE_SEGMENT_CHARACTERS =
@@ -356,6 +360,14 @@ export function parseConfig(
           `architecture entry ${i + 1} \`forbidRandom\` must be boolean`,
         );
       }
+      const forbidDeclassify = entry["forbidDeclassify"];
+      if (
+        forbidDeclassify !== undefined && typeof forbidDeclassify !== "boolean"
+      ) {
+        return invalid(
+          `architecture entry ${i + 1} \`forbidDeclassify\` must be boolean`,
+        );
+      }
       const writtenContracts = entry["writtenContracts"];
       if (
         writtenContracts !== undefined && typeof writtenContracts !== "boolean"
@@ -418,6 +430,7 @@ export function parseConfig(
       if (forbidScope) built = { ...built, forbidScope: true };
       if (forbidClock) built = { ...built, forbidClock: true };
       if (forbidRandom) built = { ...built, forbidRandom: true };
+      if (forbidDeclassify) built = { ...built, forbidDeclassify: true };
       if (writtenContracts) built = { ...built, writtenContracts: true };
       rules[rules.length] = built;
     }

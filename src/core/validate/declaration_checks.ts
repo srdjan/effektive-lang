@@ -20,6 +20,7 @@ import {
   type TypeDecl,
 } from "../ir.ts";
 import { checkRefinementDeclaration } from "./refinements.ts";
+import { containsSecret, dataOnly } from "./typing.ts";
 import { type Ctx, flag } from "./world_table.ts";
 import {
   checkDeclaredType,
@@ -141,6 +142,23 @@ export function checkTypeDecl(
       d.span,
     );
   }
+  const hasSecret = hasProperty(d.definition, "secret");
+  const secret = d.definition.kind === "nominal"
+    ? d.definition.secret
+    : undefined;
+  if (
+    hasSecret &&
+    (d.definition.kind !== "nominal" || !isTrue(secret) ||
+      isTrue(d.definition.tagged))
+  ) {
+    ctx = flag(
+      ctx,
+      AREA.types,
+      `${path}.definition.secret`,
+      "secret must be true and belongs only to a non-tagged type with identity",
+      d.span,
+    );
+  }
   if (
     d.definition.kind === "alias" &&
     hasIdentity(d.definition.type)
@@ -155,7 +173,7 @@ export function checkTypeDecl(
   }
   if (
     d.definition.kind === "nominal" &&
-    (isTrue(sealed) || d.predicate !== undefined) &&
+    (isTrue(sealed) || isTrue(secret) || d.predicate !== undefined) &&
     !hasIdentity(d.definition.base) &&
     !(d.predicate !== undefined && d.definition.base.kind === "named" &&
       isClosedUnitId(d.definition.base.id))
@@ -164,7 +182,19 @@ export function checkTypeDecl(
       ctx,
       AREA.types,
       `${path}.definition`,
-      "a sealed or refined nominal definition needs a body with identity",
+      "a sealed, secret, or refined nominal definition needs a body with identity",
+      d.span,
+    );
+  }
+  if (
+    d.definition.kind === "nominal" && isTrue(secret) &&
+    !dataOnly(ctx.world.env, d.definition.base, "schema")
+  ) {
+    ctx = flag(
+      ctx,
+      AREA.types,
+      `${path}.definition.base`,
+      "a secret type must wrap schema-compatible data",
       d.span,
     );
   }
@@ -223,7 +253,21 @@ export function checkErrorDecl(
   d: ErrorDecl,
   path: ValidationPath,
 ): Ctx {
-  return checkDeclarationFields(ctx, d.fields, `${path}.fields`, d.span);
+  ctx = checkDeclarationFields(ctx, d.fields, `${path}.fields`, d.span);
+  for (const entry of d.fields.entries()) {
+    const f = entry[1];
+    const i = entry[0];
+    if (containsSecret(ctx.world.env, f.type)) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.fields[${i}].type`,
+        `error field ${f.name} cannot hold a secret type`,
+        d.span,
+      );
+    }
+  }
+  return ctx;
 }
 
 export function checkDeclarationHeaders(ctx: Ctx, ir: ModuleIR): Report {

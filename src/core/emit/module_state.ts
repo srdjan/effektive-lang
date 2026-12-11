@@ -131,6 +131,8 @@ export interface EmitNames {
   fieldHelper(key: FieldHelperKey): string;
   fieldAdapter(type: Type): string;
   isLocalSealed(id: DeclarationId): boolean;
+  isSecret(id: DeclarationId): boolean;
+  containsSecret(type: Type): boolean;
   sealedBrand(id: DeclarationId): string;
   sealedSchema(id: DeclarationId): string;
   /** The constant that checks the result of one service method: `type` is the result, or the element of a result stream. */
@@ -187,9 +189,11 @@ export type ModuleState =
 export function ModuleState(
   ir: ModuleIR,
   localSealed: ReadonlySet<DeclarationId>,
+  secretIds: ReadonlySet<DeclarationId>,
 ): ModuleState {
   const moduleStateIr = ir;
   const moduleStateLocalSealed = localSealed;
+  const moduleStateSecretIds = secretIds;
   const moduleStateSource = ir.sources[0] ?? `${ir.module}.eff`;
   const moduleStatePath = generatedPathOf(moduleStateSource);
   let moduleStateTaken = emptySet<string>();
@@ -326,6 +330,38 @@ export function ModuleState(
   }
   function moduleStateIsLocalSealed(id: DeclarationId): boolean {
     return moduleStateLocalSealed.has(id);
+  }
+  function moduleStateIsSecret(id: DeclarationId): boolean {
+    return moduleStateSecretIds.has(id);
+  }
+  function moduleStateContainsSecret(type: Type): boolean {
+    let seen = emptySet<DeclarationId>();
+    function visit(current: Type): boolean {
+      if (current.kind === "named") {
+        if (moduleStateSecretIds.has(current.id)) return true;
+        if (seen.has(current.id)) return false;
+        seen = seen.add(current.id);
+        const decl = moduleStateTypeLevelDeclaration(current.id);
+        if (decl === undefined) return false;
+        if (decl.kind === "error") {
+          return decl.fields.some((f) => visit(f.type));
+        }
+        if (decl.kind === "type") {
+          return decl.definition.kind === "alias"
+            ? visit(decl.definition.type)
+            : visit(decl.definition.base);
+        }
+        return false;
+      }
+      if (
+        current.kind === "primitive" || current.kind === "literal" ||
+        isDeferredKind(current)
+      ) {
+        return false;
+      }
+      return childTypes(current).some(visit);
+    }
+    return visit(type);
   }
   function moduleStateSealedBrand(id: DeclarationId): string {
     let name = moduleStateSealedBrands.get(id);
@@ -473,7 +509,10 @@ export function ModuleState(
     let current = type;
     let seen = emptySet<DeclarationId>();
     for (const _depth of indices(Number.MAX_SAFE_INTEGER)) {
-      if (current.kind !== "named" || seen.has(current.id)) return current;
+      if (
+        current.kind !== "named" || seen.has(current.id) ||
+        moduleStateSecretIds.has(current.id)
+      ) return current;
       // `Duration` and `Instant` are identities over `int`: they keep the `int` guard.
       if (isClosedUnitId(current.id)) {
         return INT_TYPE;
@@ -596,6 +635,8 @@ export function ModuleState(
     serviceErrorCheck: moduleStateServiceErrorCheck,
     serviceChecks: moduleStateServiceCheckList,
     isLocalSealed: moduleStateIsLocalSealed,
+    isSecret: moduleStateIsSecret,
+    containsSecret: moduleStateContainsSecret,
     sealedBrand: moduleStateSealedBrand,
     sealedSchema: moduleStateSealedSchema,
     fieldHelper: moduleStateFieldHelper,

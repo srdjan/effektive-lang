@@ -20,7 +20,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "4 modules, 0 diagnostics\n",
-      "stdout": "Axiomatic Design Matrix (uncoupled): 8 exports, 3 dependencies\nFR                           Mode    Random  ports#Clock  Clock\ndeterministic#area           pure    .       .            .\ndeterministic#prefixId       pure    .       .            .\napp#nextRoll                 effect  N       .            .\napp#portTime                 effect  .       R            .\napp#systemTime               effect  .       .            C\ndeterministic#fromUserClock  effect  .       R            .\nhelpers#readRuntimeClock     effect  .       .            C\nhelpers#rollDie              effect  N       .            .\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n"
+      "stdout": "Axiomatic Design Matrix (uncoupled): 8 exports, 3 dependencies\nFR                           Mode    Random  ports#Clock  Clock\ndeterministic#area           pure    .       .            .\ndeterministic#prefixId       pure    .       .            .\napp#nextRoll                 effect  N       .            .\napp#portTime                 effect  .       R            .\napp#systemTime               effect  .       .            C\ndeterministic#fromUserClock  effect  .       R            .\nhelpers#readRuntimeClock     effect  .       .            C\nhelpers#rollDie              effect  N       .            .\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none\n"
     },
     {
       "argv": [

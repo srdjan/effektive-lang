@@ -129,6 +129,7 @@ const SHAPE_ROWS: ShapeTable = {
     leaf: "structural",
   },
   nominal: { children: (e) => [e.value], leaf: "structural" },
+  declassify: { children: (e) => [e.value], leaf: "structural" },
   some: { children: (e) => [e.value], leaf: "structural" },
   none: { children: () => [], leaf: "structural" },
   error: {

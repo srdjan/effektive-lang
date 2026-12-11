@@ -285,7 +285,7 @@ export function checkRecursion(ctx: Ctx, ir: ModuleIR): Report {
     if (d.kind !== "type") continue;
     let body: Type | undefined;
     if (d.definition.kind === "alias") body = d.definition.type;
-    else if (!isTrue(d.definition.tagged)) {
+    else if (!isTrue(d.definition.tagged) && !isTrue(d.definition.secret)) {
       body = d.definition.base;
     }
     if (

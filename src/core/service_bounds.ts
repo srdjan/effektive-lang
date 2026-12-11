@@ -288,6 +288,20 @@ export function architectureRuleDiagnostics(
           })),
         );
       }
+      if (
+        rule.forbidDeclassify !== undefined && ambient !== undefined &&
+        ambient.declassify.length > 0
+      ) {
+        found[found.length] = makeDiagnosticWithRelated(
+          "requirement-contract/004",
+          `\`${name}\` calls \`declassify\`, which the \`architecture\` rule for \`${input.module}\` forbids`,
+          nameSpan,
+          ambient.declassify.map((span) => ({
+            span: span,
+            message: "calls `declassify` here",
+          })),
+        );
+      }
     }
     return found;
   }

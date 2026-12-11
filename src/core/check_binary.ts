@@ -26,6 +26,9 @@ function numericIdentity(table: TypeTable, ref: TypeRef): TypeId | undefined {
     return undefined;
   }
   const id = node.id;
+  if (table.isSecret(id)) {
+    return undefined;
+  }
   const base = table.identityBaseOf(id);
   if (base === undefined) {
     return undefined;
@@ -82,7 +85,7 @@ function stringIdentity(table: TypeTable, ref: TypeRef): TypeId | undefined {
     return undefined;
   }
   const id = node.id;
-  if (table.predicateOf(id) !== undefined) {
+  if (table.isSecret(id) || table.predicateOf(id) !== undefined) {
     return undefined;
   }
   const base = table.identityBaseOf(id);
@@ -153,7 +156,9 @@ function comparisonClass(table: TypeTable, ref: TypeRef): string | undefined {
       } else if (node.name === "string" || node.name === "boolean") {
         current = node.name;
       }
-    } else if (node.kind === "named" && !isErrorId(node.id)) {
+    } else if (
+      node.kind === "named" && !isErrorId(node.id) && !table.isSecret(node.id)
+    ) {
       const base = table.identityBaseOf(node.id);
       if (base !== undefined && comparisonClass(table, base) !== undefined) {
         current = `identity:${node.id}`;
@@ -176,7 +181,7 @@ function baseClass(table: TypeTable, cls: string): string | undefined {
     return undefined;
   }
   const id = cls.slice(IDENTITY_CLASS.length);
-  if (!isTypeId(id)) {
+  if (!isTypeId(id) || table.isSecret(id)) {
     return undefined;
   }
   const base = table.identityBaseOf(id);
@@ -389,6 +394,7 @@ function isUnit(table: TypeTable, ref: TypeRef, unit: TypeId): boolean {
   const node = table.node(table.unfoldTransparent(ref));
   if (node.kind !== "named") return false;
   if (node.id === unit) return true;
+  if (!isErrorId(node.id) && table.isSecret(node.id)) return false;
   const base = table.nominalBodyOf(node.id);
   if (base === undefined) return false;
   const baseNode = table.node(table.unfoldTransparent(base));
@@ -509,6 +515,9 @@ function equalityResult(
 ): OperatorResult {
   if (hasErrorOperand(table, left, right)) {
     return { type: table.boolean, mismatch: false };
+  }
+  if (table.containsSecret(left) || table.containsSecret(right)) {
+    return { type: table.boolean, mismatch: true };
   }
   const l = comparisonClass(table, left);
   const r = comparisonClass(table, right);

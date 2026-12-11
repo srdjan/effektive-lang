@@ -51,6 +51,8 @@ export type TypeEnv = {
   readonly errors: ReadonlyMap<string, readonly Field[]>;
   /** Identities of sealed types. */
   readonly sealed: ReadonlySet<string>;
+  /** Identities of secret types. */
+  readonly secret: ReadonlySet<string>;
   /** Identities whose values must satisfy a declared predicate. */
   readonly refined?: ReadonlySet<string>;
   readonly predicates?: ReadonlyMap<string, Predicate>;
@@ -104,6 +106,7 @@ function follow(env: TypeEnv, type: Type, stopAtIdentity: boolean): Type {
   let seen = emptySet<string>();
   for (const _index of indices(MAX_DEPTH)) {
     if (current.kind !== "named") return current;
+    if (env.secret.has(current.id)) return current;
     if (stopAtIdentity && env.identities.has(current.id)) return current;
     if (seen.has(current.id)) return current;
     const alias = env.aliases.get(current.id);
@@ -183,10 +186,12 @@ function dataOnlySeen(
   if (value.kind !== "named") return false;
   if (rejects.reserved && isReservedError(value.id)) return false;
   const errorFields = env.errors.get(value.id);
-  const base = env.taggedRecords.get(value.id) ??
-    (errorFields !== undefined
-      ? { kind: "record" as const, fields: errorFields }
-      : undefined);
+  const base =
+    (env.secret.has(value.id) ? env.aliases.get(value.id) : undefined) ??
+      env.taggedRecords.get(value.id) ??
+      (errorFields !== undefined
+        ? { kind: "record" as const, fields: errorFields }
+        : undefined);
   return base !== undefined && nested(base);
 }
 
@@ -422,7 +427,7 @@ function assignable(
   // An identity widens to its body, and a tagged record to its record. It takes
   // no other name there. A sealed one needs its own module. In equality mode,
   // tagged records and closed units do not widen.
-  if (s.kind === "named" && ownsSealed(env, s.id)) {
+  if (s.kind === "named" && ownsSealed(env, s.id) && !env.secret.has(s.id)) {
     let body: Type | undefined;
     if (env.identities.has(s.id)) {
       if (!(mode.equality && isClosedUnitId(s.id))) {
@@ -440,12 +445,13 @@ function assignable(
   // body of an untagged identity.
   if (t.kind === "named") {
     const body = env.identities.has(t.id) ? env.aliases.get(t.id) : undefined;
-    // `Duration` and `Instant` are closed: an unnamed value never fits them.
+    // `Duration`, `Instant`, and `secret` types never adopt unnamed values.
     return memo.leave(
       key,
       depth,
       frame,
       adopt && mode.allowAdoption && !isTrue(env.refined?.has(t.id)) &&
+        !env.secret.has(t.id) &&
         s.kind !== "named" &&
         !isClosedUnitId(t.id) && body !== undefined &&
         ownsSealed(env, t.id) &&
@@ -909,6 +915,7 @@ export function fitsCheckedInputAtDepth(
     const predicate = env.predicates?.get(t.id);
     if (
       !ownsSealed(env, t.id) ||
+      env.secret.has(t.id) ||
       isClosedUnitId(t.id) ||
       (isTrue(env.refined?.has(t.id)) &&
         (predicate === undefined ||
@@ -919,7 +926,7 @@ export function fitsCheckedInputAtDepth(
       fitsCheckedInputAtDepth(env, s, base, depth + 1);
   }
   if (s.kind === "named" && t.kind !== "named") {
-    if (!ownsSealed(env, s.id)) return false;
+    if (!ownsSealed(env, s.id) || env.secret.has(s.id)) return false;
     const base = identityBody(env, s.id) ?? env.taggedRecords.get(s.id);
     return base !== undefined &&
       fitsCheckedInputAtDepth(env, base, t, depth + 1);
@@ -1421,6 +1428,45 @@ export function fieldsOf(
   return undefined;
 }
 
+/** The secret nominal identity below transparent aliases, if this type is one. */
+export function secretRootOf(
+  env: TypeEnv,
+  type: Type,
+): ValidationText | undefined {
+  const current = unfoldTransparent(env, type);
+  return current.kind === "named" && env.secret.has(current.id)
+    ? current.id
+    : undefined;
+}
+
+/** A secret nominal identity contained anywhere in this type, if one exists. */
+export function secretOf(
+  env: TypeEnv,
+  type: Type,
+): ValidationText | undefined {
+  let seen = emptySet<Type>();
+  function visit(current: Type): string | undefined {
+    if (seen.has(current)) return undefined;
+    seen = seen.add(current);
+    if (current.kind === "named") {
+      if (env.secret.has(current.id)) return current.id;
+      const target = namedBody(env, current.id);
+      return target === undefined ? undefined : visit(target);
+    }
+    for (const child of typeChildren(current)) {
+      const found = visit(child.type);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  return visit(type);
+}
+
+/** True when a type contains a secret nominal identity anywhere. */
+export function containsSecret(env: TypeEnv, type: Type): ValidationFlag {
+  return secretOf(env, type) !== undefined;
+}
+
 /** The sealed nominal identity below aliases, if this type is one. */
 export function sealedRootOf(
   env: TypeEnv,
@@ -1516,7 +1562,10 @@ function containsUnknownSeen(
   if (seen.has(current)) return false;
   seen = seen.add(current);
   if (current.kind === "primitive") return current.name === "unknown";
-  if (current.kind === "named" && ownsSealed(env, current.id)) {
+  if (
+    current.kind === "named" && ownsSealed(env, current.id) &&
+    !env.secret.has(current.id)
+  ) {
     const body = identityBody(env, current.id) ??
       env.taggedRecords.get(current.id);
     return body !== undefined && containsUnknownSeen(env, body, seen);
@@ -1535,6 +1584,7 @@ export function isDurationType(env: TypeEnv, type: Type): ValidationFlag {
   const unfolded = unfoldTransparent(env, type);
   if (unfolded.kind !== "named") return false;
   if (unfolded.id === DURATION_ID) return true;
+  if (env.secret.has(unfolded.id)) return false;
   const base = identityBody(env, unfolded.id);
   if (base === undefined) return false;
   const baseUnfolded = unfoldTransparent(env, base);
@@ -1568,6 +1618,7 @@ export function isInstantType(env: TypeEnv, type: Type): ValidationFlag {
   const unfolded = unfoldTransparent(env, type);
   if (unfolded.kind !== "named") return false;
   if (unfolded.id === INSTANT_ID) return true;
+  if (env.secret.has(unfolded.id)) return false;
   const base = identityBody(env, unfolded.id);
   if (base === undefined) return false;
   const baseUnfolded = unfoldTransparent(env, base);
@@ -1580,7 +1631,9 @@ export function isInstantType(env: TypeEnv, type: Type): ValidationFlag {
  */
 export function numericIdentityOf(env: TypeEnv, type: Type): Type | undefined {
   const unfolded = unfoldTransparent(env, type);
-  if (unfolded.kind !== "named") return undefined;
+  if (unfolded.kind !== "named" || env.secret.has(unfolded.id)) {
+    return undefined;
+  }
   const base = identityBody(env, unfolded.id);
   if (base === undefined) return undefined;
   const baseType = unfold(env, base);
@@ -1617,7 +1670,7 @@ export function comparisonClassAtDepth(
       else if (member.name === "string" || member.name === "boolean") {
         current = member.name;
       }
-    } else if (member.kind === "named") {
+    } else if (member.kind === "named" && !env.secret.has(member.id)) {
       const base = identityBody(env, member.id);
       if (
         base !== undefined &&
@@ -1638,7 +1691,9 @@ const IDENTITY_CLASS = "identity:";
 /** The class of the body of an identity class, or undefined for another class. */
 function baseClass(env: TypeEnv, cls: string): string | undefined {
   if (!cls.startsWith(IDENTITY_CLASS)) return undefined;
-  const base = identityBody(env, cls.slice(IDENTITY_CLASS.length));
+  const id = cls.slice(IDENTITY_CLASS.length);
+  if (env.secret.has(id)) return undefined;
+  const base = identityBody(env, id);
   return base === undefined ? undefined : comparisonClass(env, base);
 }
 

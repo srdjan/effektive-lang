@@ -73,6 +73,7 @@ export function createFamilyRows(): Rows<PreludeCallName, FamilyContext> {
     at: data.at,
     get: data.get,
     tryInt: data.tryInt,
+    declassify: data.declassify,
     fail: effect.fail,
     retry: effect.retry,
     repeat: effect.repeat,

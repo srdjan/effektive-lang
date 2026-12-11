@@ -1324,6 +1324,9 @@ function typeAssumptionsAt(
         );
         if (compiled !== undefined) assumptions[assumptions.length] = compiled;
       }
+      if (ctx.world.env.secret.has(id)) {
+        return [];
+      }
       const base = identityBody(ctx.world.env, id) ??
         ctx.world.env.taggedRecords.get(id);
       return base === undefined

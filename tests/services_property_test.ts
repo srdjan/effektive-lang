@@ -82,6 +82,7 @@ const below = (random: () => number, bound: number): number =>
 /** The module head of each stage program. Each prefix method is readonly. */
 const HEAD = `export type Int = int
 export type Text = string
+secret type SecretInt = int
 type Delay = Duration where (d) => d >= 0ms
 error Stop = {}
 error Boom = { n: Int }
@@ -292,6 +293,12 @@ const DIRECT: readonly StageRow[] = [
     value: "1",
     pipe: "tryInt",
     call: "tryInt(lead())",
+  },
+  {
+    name: "declassify",
+    value: "SecretInt(1)",
+    pipe: "declassify",
+    call: "declassify(lead())",
   },
   {
     name: "uninterruptible",
@@ -512,8 +519,8 @@ for (
       rows: DIRECT,
       message: (name: string) =>
         `type-mismatch/010 \`${name}\` requires direct call syntax`,
-      accepted: 96,
-      rejected: 104,
+      accepted: 104,
+      rejected: 112,
     },
     {
       label: "retired",
@@ -1069,7 +1076,7 @@ Deno.test("BP2-20.L3: the matrix text of crossed access is exact", () => {
 FR    Mode    ports#S0  ports#S1
 a#f0  effect  W         R
 a#f1  effect  R         W
-legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none
+legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none
 coupled pairs:
   a#f0 <-> a#f1 on ports#S0, ports#S1
 `,

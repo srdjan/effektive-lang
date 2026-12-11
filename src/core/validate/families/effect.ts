@@ -26,6 +26,7 @@ import {
 import {
   asFunction,
   BOOLEAN,
+  containsSecret,
   dataOnly,
   fits,
   INT,
@@ -431,7 +432,15 @@ export function log(
       );
     } else {
       for (const field of record.fields) {
-        if (!dataOnly(c.env, field.type, "value")) {
+        if (containsSecret(c.env, field.type)) {
+          c = flagCore(
+            c,
+            AREA.types,
+            `${path}.fields`,
+            `log field ${field.name} cannot hold a secret type`,
+            e.fields.span,
+          );
+        } else if (!dataOnly(c.env, field.type, "value")) {
           c = flagCore(
             c,
             AREA.types,

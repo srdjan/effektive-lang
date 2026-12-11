@@ -796,11 +796,7 @@ function createParser(
       if (word === "type") {
         kind = SyntaxKind.TypeDecl;
         owner = parserParseTypeBody();
-      } else if (word === "tagged") {
-        kind = SyntaxKind.TypeDecl;
-        owner = parserTok();
-        owner = parserParseTypeBody();
-      } else if (word === "sealed") {
+      } else if (word === "sealed" || word === "secret" || word === "tagged") {
         kind = SyntaxKind.TypeDecl;
         owner = parserParseSealedTypeBody();
       } else if (word === "error") {
@@ -878,8 +874,23 @@ function createParser(
   }
 
   function parserParseSealedTypeBody(): Parser {
-    owner = parserTok();
-    if (parserIsWordAt(parserPos, "tagged")) owner = parserTok();
+    let seenSealed = false;
+    let seenSecret = false;
+    let seenTagged = false;
+    for (const _step of [0, 1, 2]) {
+      if (!seenSealed && parserIsWordAt(parserPos, "sealed")) {
+        seenSealed = true;
+        owner = parserTok();
+      } else if (!seenSecret && parserIsWordAt(parserPos, "secret")) {
+        seenSecret = true;
+        owner = parserTok();
+      } else if (!seenTagged && parserIsWordAt(parserPos, "tagged")) {
+        seenTagged = true;
+        owner = parserTok();
+      } else {
+        break;
+      }
+    }
     if (parserKind() === TokenKind.Ident && parserIsWordAt(parserPos, "type")) {
       owner = parserParseTypeBody();
     } else {

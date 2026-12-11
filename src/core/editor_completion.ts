@@ -396,6 +396,9 @@ function addContextNames(
     if (declarationStart && !values.has("sealed")) {
       values = values.set("sealed", make("sealed", "keyword"));
     }
+    if (declarationStart && !values.has("secret")) {
+      values = values.set("secret", make("secret", "keyword"));
+    }
     if (declarationStart) {
       values = values.set("tagged", make("tagged", "keyword"));
     }
@@ -500,9 +503,25 @@ export function completionsAt(
     const beforePrevious = previousToken - 1;
     if (
       isWord(lexed, previousToken, "sealed") &&
-      startsDeclaration(tree, previousStart)
+      (startsDeclaration(tree, previousStart) ||
+        isWord(lexed, beforePrevious, "secret") &&
+          startsDeclaration(tree, lexed.starts[beforePrevious]))
     ) {
-      values = values.set("tagged", site.make("tagged", "keyword"));
+      if (startsDeclaration(tree, previousStart)) {
+        values = values.set("secret", site.make("secret", "keyword"));
+        values = values.set("tagged", site.make("tagged", "keyword"));
+      }
+      values = values.set("type", site.make("type", "keyword"));
+    }
+    if (
+      isWord(lexed, previousToken, "secret") &&
+      (startsDeclaration(tree, previousStart) ||
+        isWord(lexed, beforePrevious, "sealed") &&
+          startsDeclaration(tree, lexed.starts[beforePrevious]))
+    ) {
+      if (startsDeclaration(tree, previousStart)) {
+        values = values.set("sealed", site.make("sealed", "keyword"));
+      }
       values = values.set("type", site.make("type", "keyword"));
     }
     if (

@@ -18,7 +18,7 @@ import { emptyMap, emptySet, indices, setFrom } from "./runtime.ts";
 import { type NodeId, type SyntaxTree, walk } from "./syntax.ts";
 import { compareText } from "./util.ts";
 
-export type CapabilityAccess = "R" | "I" | "W" | "S" | "C" | "N";
+export type CapabilityAccess = "R" | "I" | "W" | "S" | "C" | "N" | "D";
 
 /** True when the access can change shared state: write or idempotent mutation. */
 function isMutating(access: CapabilityAccess): boolean {
@@ -201,6 +201,9 @@ export function analyzeArchitectureMatrix(
       if (ambient !== undefined && ambient.random.length > 0) {
         deps = deps.set("Random", "N");
       }
+      if (ambient !== undefined && ambient.declassify.length > 0) {
+        deps = deps.set("Declassify", "D");
+      }
       rawRows[rawRows.length] = {
         id: entry.id,
         module: mod.module,
@@ -344,7 +347,7 @@ export function formatArchitectureMatrix(matrix: ArchitectureMatrix): string {
     }
   }
   lines[lines.length] =
-    "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none";
+    "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none";
   if (matrix.coupled.length > 0) {
     lines[lines.length] = "coupled pairs:";
     for (const pair of matrix.coupled) {

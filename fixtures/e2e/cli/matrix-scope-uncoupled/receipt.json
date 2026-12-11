@@ -16,7 +16,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics\n",
-      "stdout": "Axiomatic Design Matrix (uncoupled): 2 exports, 3 dependencies\nFR      Mode    Scope  ports#A  ports#B\nm#jobA  effect  S      W        .\nm#jobB  effect  S      .        W\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n"
+      "stdout": "Axiomatic Design Matrix (uncoupled): 2 exports, 3 dependencies\nFR      Mode    Scope  ports#A  ports#B\nm#jobA  effect  S      W        .\nm#jobB  effect  S      .        W\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none\n"
     },
     {
       "kind": "edit",
@@ -33,7 +33,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics\n",
-      "stdout": "Axiomatic Design Matrix (coupled): 2 exports, 2 dependencies\nFR      Mode    Scope  ports#A\nm#jobA  effect  S      W\nm#jobB  effect  S      W\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\ncoupled pairs:\n  m#jobA <-> m#jobB on ports#A\n"
+      "stdout": "Axiomatic Design Matrix (coupled): 2 exports, 2 dependencies\nFR      Mode    Scope  ports#A\nm#jobA  effect  S      W\nm#jobB  effect  S      W\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none\ncoupled pairs:\n  m#jobA <-> m#jobB on ports#A\n"
     }
   ],
   "twins": {}

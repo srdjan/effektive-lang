@@ -114,6 +114,13 @@ The declaration uses `sealed type Name = T`. Other modules can pass, compare, an
 Emitted TypeScript attaches an unexported `unique symbol` phantom brand and disables `.make` at zero runtime cost, so type-checked foreign TypeScript cannot pass raw values or forge instances without an unsafe cast.
 _Avoid: sealed nominal type_
 
+### Secret type
+
+An opaque data-only nominal identity declared with `[export] [sealed] secret type Name = Base [where ...]` (IR version 15) whose values cannot be inspected, widened, compared, logged, put into `error` fields, serialized via `schemaEncode`, or laundered through `schemaDecode` (`secret/001`).
+
+The sole elimination form is the direct-only, non-shadowable `declassify(x)` builtin, which returns `Base` (restricted to the declaring module when `sealed` via `sealed/001`). Transitive `declassify` calls are tracked across modules for `architecture` `forbidDeclassify: true` (`requirement-contract/004`), `effektive check --matrix` (`Declassify` column `D`), and `effektive diff`. Emitted TypeScript maps `secret` types to Effect 4's `Redacted` (`Schema.RedactedFromValue`, `Redacted.make`, `Redacted.value`).
+_Avoid: tainted type, redacted type_
+
 ### Closed unit
 
 A builtin type with identity over `int`, such as `Duration` or `Instant`, that no unnamed number fits.

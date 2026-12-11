@@ -438,6 +438,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     }
     const schema = declarationEmitterScope.effect("Schema");
     const isSealed = declarationEmitterScope.isLocalSealed(d.id);
+    const isSecret = declarationEmitterScope.isSecret(d.id);
     let value: (after: Doc) => Doc;
     if (fields !== undefined) {
       value = (after) => [
@@ -452,7 +453,13 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     } else {
       return internal(`the nominal type ${d.name} has no emitted form`);
     }
-    const schemaExpr = declarationEmitterRefinedSchema(d, value);
+    const refinedExpr = declarationEmitterRefinedSchema(d, value);
+    const schemaExpr: Doc = isSecret
+      ? [
+        `${schema}.RedactedFromValue`,
+        callArguments([plainEmitted(refinedExpr)]),
+      ]
+      : refinedExpr;
     if (isSealed) {
       const brand = declarationEmitterScope.sealedBrand(d.id);
       const seal = declarationEmitterScope.sealed();

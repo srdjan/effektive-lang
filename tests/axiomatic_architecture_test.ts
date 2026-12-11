@@ -1215,7 +1215,7 @@ export const fromDice = (): Num ~> random()
       "app#fromDice     effect  N       .            .",
       "app#fromPort     effect  .       R            .",
       "app#fromRuntime  effect  .       .            C",
-      "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none",
+      "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none",
       "",
     ].join("\n"),
   );

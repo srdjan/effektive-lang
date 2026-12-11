@@ -1,4 +1,5 @@
 // Schema construction, directional transformations, defaults and recursion checks.
+import { shortName } from "../ids.ts";
 import { type CapabilityId, SCHEMA_ERROR_ID, SCHEMA_ISSUE_ID } from "../ir.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { panic } from "../source.ts";
@@ -1037,6 +1038,32 @@ function schemaOperationCall(
       } for a sealed type`,
       node,
     );
+  }
+  if (op === "decode") {
+    const inputSecret = c.table.secretOf(input.type);
+    if (inputSecret !== undefined) {
+      c = c.report(
+        "secret/001",
+        `\`schemaDecode\` input holds secret type \`${
+          shortName(inputSecret)
+        }\`, which cannot cross a raw schema boundary`,
+        args[1].node,
+      );
+    }
+  }
+  if (op === "encode" && schema !== undefined) {
+    const encodedSecret = c.table.secretOf(schema.decoded) ??
+      c.table.secretOf(schema.encoded) ??
+      c.table.secretOf(input.type);
+    if (encodedSecret !== undefined) {
+      c = c.report(
+        "secret/001",
+        `\`schemaEncode\` cannot serialize secret type \`${
+          shortName(encodedSecret)
+        }\`; use \`declassify\` only at an authorized boundary`,
+        node,
+      );
+    }
   }
   if (op !== "decode" && schema !== undefined) {
     c = c.checkFit(

@@ -478,7 +478,9 @@ export function Program(root: ProgramRoot | undefined): Program {
         const reached = seen.reached;
         const checksAmbient = matchingArchitectureRules(project.config, name)
           .some((rule) =>
-            rule.forbidClock !== undefined || rule.forbidRandom !== undefined
+            rule.forbidClock !== undefined ||
+            rule.forbidRandom !== undefined ||
+            rule.forbidDeclassify !== undefined
           );
         const keys = {
           rest: JSON.stringify([

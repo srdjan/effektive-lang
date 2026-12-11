@@ -871,6 +871,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       if (
         current.kind !== "named" ||
         exprEmitterScope.isLocalSealed(current.id) ||
+        exprEmitterScope.isSecret(current.id) ||
         seen.has(current.id)
       ) {
         return current;
@@ -905,7 +906,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   ): Doc | undefined {
     if (
       e.kind === "block" || e.kind === "if" || e.kind === "match" ||
-      e.kind === "nominal" || e.kind === "fail"
+      e.kind === "nominal" || e.kind === "declassify" || e.kind === "fail"
     ) {
       return undefined;
     }
@@ -1401,6 +1402,21 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         declaration?.kind === "type" &&
         declaration.definition.kind === "alias"
       ) {
+        if (exprEmitterScope.isSecret(e.nominal)) {
+          const redacted = exprEmitterScope.effect("Redacted");
+          const inner = kid(e.value, declaration.definition.type);
+          const tail: Doc = [
+            callTypeArgument(exprEmitterScope, declaration.definition.type),
+            callArguments([inner]),
+          ];
+          const made: Emitted = {
+            ...plainEmitted([`${redacted}.make`, tail]),
+            assigned: member(redacted, "make", tail),
+          };
+          return exprEmitterScope.isLocalSealed(e.nominal)
+            ? exprEmitterAsSealed(made, exprEmitterScope.nameOf(e.nominal))
+            : made;
+        }
         const inner = kid(e.value, undefined);
         return exprEmitterScope.isLocalSealed(e.nominal)
           ? exprEmitterAsSealed(inner, exprEmitterScope.nameOf(e.nominal))
@@ -1448,6 +1464,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         "make",
         callArguments([value]),
       ));
+    }
+    if (e.kind === "declassify") {
+      const redacted = exprEmitterScope.effect("Redacted");
+      const inner = kid(e.value, undefined);
+      return plainEmitted(member(redacted, "value", callArguments([inner])));
     }
     if (e.kind === "some") {
       const option = exprEmitterScope.effect("Option");
@@ -2672,7 +2693,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (e.kind === "get") {
       return exprEmitterIsTrivial(e.record);
     }
-    if (e.kind === "nominal" || e.kind === "some") {
+    if (
+      e.kind === "nominal" || e.kind === "declassify" || e.kind === "some"
+    ) {
       return exprEmitterIsTrivial(e.value);
     }
     return false;

@@ -206,12 +206,17 @@ function hoverPass(
   for (const occurrence of occurrences) {
     if (
       occurrence.target.kind !== "type" ||
-      !table.isSealed(occurrence.target.id) ||
       !covers(occurrence.span, offset, afterEnd)
     ) continue;
+    const isSealed = table.isSealed(occurrence.target.id);
+    const isSecret = table.isSecret(occurrence.target.id);
+    if (!isSealed && !isSecret) continue;
+    let prefix = "sealed type";
+    if (isSealed && isSecret) prefix = "sealed secret type";
+    else if (isSecret) prefix = "secret type";
     return {
       span: occurrence.span,
-      contract: `sealed type ${shortName(occurrence.target.id)}`,
+      contract: `${prefix} ${shortName(occurrence.target.id)}`,
       declaration: undefined,
     };
   }

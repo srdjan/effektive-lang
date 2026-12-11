@@ -99,11 +99,11 @@ export function schemaStructural(
       "schema",
       "schema identity has wrong type",
     );
+    const inner = schemaDoc(c.scope, type.decoded, undefined);
     return plainEmitted(
-      callWith(
-        `${schema}.toType`,
-        schemaDoc(c.scope, type.decoded, undefined),
-      ),
+      c.scope.containsSecret(type.decoded)
+        ? inner
+        : callWith(`${schema}.toType`, inner),
     );
   }
   if (

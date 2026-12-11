@@ -23,6 +23,7 @@ export function exprChildren(e: Expr): readonly Expr[] {
     return [e.record, ...e.fields.map((f) => f.value)];
   }
   if (e.kind === "nominal") return [e.value];
+  if (e.kind === "declassify") return [e.value];
   if (e.kind === "some") return [e.value];
   if (e.kind === "run") return [e.value];
   if (e.kind === "scoped") return [e.value];

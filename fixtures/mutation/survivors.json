@@ -740,7 +740,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1359,
+    "offset": 1466,
     "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"layer\" || sn.kind !== tn.kind",
     "operator": "logical",
     "class": "equivalent",
@@ -749,7 +749,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1359,
+    "offset": 1466,
     "text": "sn.kind === \"primitive\" || sn.kind === \"literal\" ||\n      sn.kind === \"layer\"",
     "operator": "logical",
     "class": "equivalent",
@@ -758,7 +758,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1359,
+    "offset": 1466,
     "text": "sn.kind === \"primitive\" || sn.kind === \"literal\"",
     "operator": "logical",
     "class": "equivalent",
@@ -767,7 +767,7 @@
   {
     "file": "src/core/infer_contracts.ts",
     "declaration": "InputContractResolver.inputContractResolverNoAdoption",
-    "offset": 1474,
+    "offset": 1581,
     "text": "return false;",
     "operator": "boolean-return",
     "class": "equivalent",

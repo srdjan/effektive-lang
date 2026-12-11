@@ -253,7 +253,7 @@ domain#calcSubtotal   pure    .             .      .      .                .    
 storage#saveWithPool  effect  I             .      .      .                .                    .
 quote#createQuote     effect  .             C      S      W                W                    I
 quote#submitQuote     effect  .             C      S      W                W                    I
-legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none
+legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none
 4 modules, 0 diagnostics
 ```
 

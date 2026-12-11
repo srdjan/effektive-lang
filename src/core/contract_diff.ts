@@ -41,6 +41,7 @@ export type ContractServiceDecl = Omit<ServiceDecl, "span" | "methods"> & {
 export type ContractAmbient = {
   readonly clock?: true;
   readonly random?: true;
+  readonly declassify?: true;
 };
 export type ContractValueDecl = {
   readonly id: ValueId;
@@ -122,9 +123,13 @@ function ambientOf(
 ): ContractAmbient | undefined {
   const clock = usage !== undefined && usage.clock.length > 0;
   const random = usage !== undefined && usage.random.length > 0;
-  if (!clock && !random) return undefined;
-  if (clock && random) return { clock: true, random: true };
-  return clock ? { clock: true } : { random: true };
+  const declassify = usage !== undefined && usage.declassify.length > 0;
+  if (!clock && !random && !declassify) return undefined;
+  let result: ContractAmbient = {};
+  if (clock) result = { ...result, clock: true };
+  if (random) result = { ...result, random: true };
+  if (declassify) result = { ...result, declassify: true };
+  return result;
 }
 
 function stripInterfacePayload(
@@ -183,7 +188,7 @@ function isContractAmbient(value: unknown): boolean {
   for (const key of Object.keys(value)) {
     const entry = value[key];
     if (
-      (key !== "clock" && key !== "random") ||
+      (key !== "clock" && key !== "random" && key !== "declassify") ||
       typeof entry !== "boolean" || !entry
     ) {
       return false;
@@ -610,6 +615,25 @@ function diffTypeDecl(
         "unsealed previously sealed type",
       );
     }
+    const beforeSecret = isFlag(before.definition.secret);
+    const afterSecret = isFlag(after.definition.secret);
+    if (!beforeSecret && afterSecret) {
+      changes[changes.length] = makeChange(
+        module,
+        "major",
+        "type",
+        after.name,
+        "marked previously public type as secret",
+      );
+    } else if (beforeSecret && !afterSecret) {
+      changes[changes.length] = makeChange(
+        module,
+        "major",
+        "type",
+        after.name,
+        "removed secret modifier from type",
+      );
+    }
     if (!sameType(before.definition.base, after.definition.base)) {
       changes[changes.length] = makeChange(
         module,
@@ -843,6 +867,25 @@ function diffModule(
           kind: "value",
           name: name,
           summary: "removed ambient Random dependency",
+        };
+      }
+      const beforeDeclassify = Boolean(bv.ambient?.declassify);
+      const afterDeclassify = Boolean(av.ambient?.declassify);
+      if (!beforeDeclassify && afterDeclassify) {
+        changes[changes.length] = {
+          module: module,
+          level: "major",
+          kind: "value",
+          name: name,
+          summary: "added secret declassification",
+        };
+      } else if (beforeDeclassify && !afterDeclassify) {
+        changes[changes.length] = {
+          module: module,
+          level: "minor",
+          kind: "value",
+          name: name,
+          summary: "removed secret declassification",
         };
       }
     }

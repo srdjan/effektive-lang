@@ -74,6 +74,7 @@ import {
   closedUnitsDiffer,
   comparisonClass,
   compatibleClasses,
+  containsSecret,
   containsUnknown,
   dataOnly,
   entrySchemaDerivable,
@@ -99,6 +100,7 @@ import {
   ownsSealed,
   same,
   sealedRootOf,
+  secretRootOf,
   show,
   STRING,
   type TypeEnv,
@@ -1140,6 +1142,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (e.kind === "repeat") return repeat(validator, e, path);
     if (e.kind === "sleep") return sleep(validator, e, path);
     if (e.kind === "log") return log(validator, e, path);
+    if (e.kind === "declassify") return declassify(e, path);
     if (e.kind === "random") return derivedResult(NUMBER, EFFECT_ONLY);
     if (e.kind === "random-int") return randomInt(validator, e, path);
     if (e.kind === "now") {
@@ -1527,6 +1530,35 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       );
     }
     return derivedResult({ kind: "named", id: e.nominal }, combine([v]));
+  }
+
+  function declassify(
+    e: Extract<Expr, { kind: "declassify" }>,
+    path: string,
+  ): Comp {
+    const v = check(e.value, `${path}.value`);
+    const secretId = secretRootOf(env, v.type);
+    if (secretId === undefined) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.value`,
+        `declassify expects a secret type, found ${show(v.type)}`,
+        e.value.span,
+      );
+      return checkedResult(combine([v]));
+    }
+    if (!ownsSealed(env, secretId)) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        path,
+        `the module cannot declassify the foreign sealed secret type ${secretId}`,
+        e.span,
+      );
+    }
+    const base = identityBody(env, secretId);
+    return derivedResult(base ?? v.type, combine([v]));
   }
 
   function errorConstruction(
@@ -2558,6 +2590,9 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       return comparable ? derivedResult(BOOLEAN, active) : mismatch();
     }
     if (e.operator === "===" || e.operator === "!==") {
+      if (containsSecret(env, left.type) || containsSecret(env, right.type)) {
+        return mismatch();
+      }
       if (l !== undefined && r !== undefined) {
         const comparable = compatibleClasses(env, l, r) &&
           !closedUnitsDiffer(env, l, r);

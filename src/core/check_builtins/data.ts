@@ -7,7 +7,7 @@
 
 import { combine } from "../effect_set.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
-import type { BuiltinInstanceName } from "../ids.ts";
+import { type BuiltinInstanceName, shortName } from "../ids.ts";
 import { isClosedUnitId } from "../ir.ts";
 import { flattenIdentityMembers } from "../patterns.ts";
 import type { NodeId } from "../syntax.ts";
@@ -22,6 +22,7 @@ export type DataContext =
   & Pick<
     BuiltinContext,
     | "table"
+    | "module"
     | "argInfo"
     | "assignable"
     | "finish"
@@ -332,6 +333,41 @@ function tryIntCall(c: DataContext, node: NodeId, arg: Arg): NodeInfo {
   );
 }
 
+/**
+ * `declassify` unwraps one `secret` nominal value into its base type.
+ * Direct call only; foreign `sealed secret` types are rejected with `sealed/001`.
+ */
+function declassifyCall(c: DataContext, node: NodeId, arg: Arg): NodeInfo {
+  const table = c.table;
+  const info = c.argInfo(arg, undefined);
+  if (c.isError(info.type)) {
+    return c.finish(node, table.error, combine([info]));
+  }
+  const secret = table.secretRootOf(info.type);
+  if (secret === undefined) {
+    c = c.report(
+      "type-mismatch/003",
+      `\`declassify\` expects a secret type, but got ${
+        showType(table, info.type)
+      }`,
+      arg.node,
+    );
+    return c.finish(node, table.error, combine([info]));
+  }
+  if (!table.ownsSealed(c.module, secret)) {
+    c = c.report(
+      "sealed/001",
+      `only the declaring module can declassify the sealed secret type \`${
+        shortName(secret)
+      }\``,
+      node,
+    );
+  }
+  const base = table.identityBaseOf(secret);
+  c = c.fact(node, { kind: "declassify", secret: secret });
+  return c.finish(node, base ?? table.error, combine([info]));
+}
+
 export function dataRows(): Pick<
   Rows<PreludeCallName, DataContext>,
   | "div"
@@ -344,6 +380,7 @@ export function dataRows(): Pick<
   | "at"
   | "get"
   | "tryInt"
+  | "declassify"
 > {
   return {
     div: {
@@ -385,6 +422,10 @@ export function dataRows(): Pick<
     tryInt: {
       prologue: direct(1, "pure", {}),
       handle: (c, node, _name, args) => tryIntCall(c, node, args[0]),
+    },
+    declassify: {
+      prologue: direct(1, "pure", {}),
+      handle: (c, node, _name, args) => declassifyCall(c, node, args[0]),
     },
   };
 }

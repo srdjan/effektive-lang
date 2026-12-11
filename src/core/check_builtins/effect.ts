@@ -799,7 +799,23 @@ function logCall(
   args: readonly Arg[],
 ): NodeInfo {
   const message = c.argInfo(args[0], c.table.string);
-  c = c.checkFit(args[0].node, message.type, c.table.string, "the log message");
+  const messageSecret = c.table.secretOf(message.type);
+  if (messageSecret !== undefined) {
+    c = c.report(
+      "secret/001",
+      `\`log\` cannot log secret type \`${
+        shortName(messageSecret)
+      }\`; use \`declassify\` only at an authorized boundary`,
+      args[0].node,
+    );
+  } else {
+    c = c.checkFit(
+      args[0].node,
+      message.type,
+      c.table.string,
+      "the log message",
+    );
+  }
   const infos: NodeInfo[] = [message];
   let level: LogLevel = "info";
   let fields = false;
@@ -876,7 +892,16 @@ function logFields(
   const record = c.table.node(c.table.unfold(info.type));
   if (record.kind !== "record") return c;
   for (const field of record.fields) {
-    if (!dataOnly(c.table, field.type, "value", true)) {
+    const fieldSecret = c.table.secretOf(field.type);
+    if (fieldSecret !== undefined) {
+      c = c.report(
+        "secret/001",
+        `\`log\` field \`${field.name}\` holds secret type \`${
+          shortName(fieldSecret)
+        }\`, which cannot be logged; use \`declassify\` only at an authorized boundary`,
+        value,
+      );
+    } else if (!dataOnly(c.table, field.type, "value", true)) {
       c = c.report(
         "type-mismatch/010",
         `\`log\` field \`${field.name}\` must be data, but has type ${

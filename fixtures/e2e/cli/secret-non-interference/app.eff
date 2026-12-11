@@ -1,0 +1,10 @@
+import { ApiKey, Flag, parseRequest, Vault } from "./auth.eff"
+
+export const authorize = (
+  raw: unknown,
+): Flag fails SchemaError with Vault.check ~> {
+  const req = parseRequest(raw)
+  Vault.check(req.apiKey)
+}
+
+export const rotateKey = (): ApiKey with Vault.rotate ~> Vault.rotate()

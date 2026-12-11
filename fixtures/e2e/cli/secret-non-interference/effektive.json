@@ -1,0 +1,5 @@
+{
+  "architecture": [
+    { "from": "app", "forbidDeclassify": true }
+  ]
+}

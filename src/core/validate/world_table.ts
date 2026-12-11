@@ -88,6 +88,7 @@ export function buildWorld(ir: ModuleIR): World {
   let identities = emptySet<string>();
   let taggedRecords = emptyMap<string, Extract<Type, { kind: "record" }>>();
   let sealed = emptySet<string>();
+  let secret = emptySet<string>();
   let refined = emptySet<string>();
   let predicates = emptyMap<string, Predicate>();
   for (const t of types.values()) {
@@ -97,6 +98,9 @@ export function buildWorld(ir: ModuleIR): World {
     }
     if (t.definition.kind === "nominal" && isTrue(t.definition.sealed)) {
       sealed = sealed.add(t.id);
+    }
+    if (t.definition.kind === "nominal" && isTrue(t.definition.secret)) {
+      secret = secret.add(t.id);
     }
     if (t.definition.kind === "alias") {
       aliases = aliases.set(t.id, t.definition.type);
@@ -122,6 +126,7 @@ export function buildWorld(ir: ModuleIR): World {
       taggedRecords: taggedRecords,
       errors: errorFields,
       sealed: sealed,
+      secret: secret,
       refined: refined,
       predicates: predicates,
     },

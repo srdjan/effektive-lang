@@ -214,12 +214,19 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       const beforeBeforePrevious = i < 3
         ? undefined
         : tokenKind(lexed.kinds[i - 3]);
-      const afterTypeModifier = previousWord === "sealed" &&
-        startsDeclarationAfter(beforePrevious);
+      const afterTypeModifier =
+        (previousWord === "sealed" || previousWord === "secret") &&
+        (startsDeclarationAfter(beforePrevious) ||
+          (beforePreviousWord === "sealed" ||
+              beforePreviousWord === "secret") &&
+            beforePreviousWord !== previousWord &&
+            startsDeclarationAfter(beforeBeforePrevious));
       const afterTaggedModifier = previousWord === "tagged" &&
         (startsDeclarationAfter(beforePrevious) ||
           beforePreviousWord === "sealed" &&
             startsDeclarationAfter(beforeBeforePrevious));
+      const nextWord = text.slice(lexed.starts[i + 1], lexed.ends[i + 1]);
+      const nextNextWord = text.slice(lexed.starts[i + 2], lexed.ends[i + 2]);
       if (methodModifiers.has(i)) result = "keyword";
       else if (
         word === "using" && lexed.kinds[i + 1] === TokenKind.LParen &&
@@ -231,17 +238,28 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       ) result = "keyword";
       else if (clause.has(word)) result = "keyword";
       else if (
-        word === "sealed" && startsDeclaration &&
-        (text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "type" ||
-          text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "tagged" &&
-            text.slice(lexed.starts[i + 2], lexed.ends[i + 2]) === "type")
+        word === "sealed" &&
+        ((startsDeclaration &&
+          (nextWord === "type" ||
+            (nextWord === "tagged" || nextWord === "secret") &&
+              nextNextWord === "type")) ||
+          previousWord === "secret" && startsDeclarationAfter(beforePrevious) &&
+            nextWord === "type")
+      ) result = "keyword";
+      else if (
+        word === "secret" &&
+        ((startsDeclaration &&
+          (nextWord === "type" ||
+            nextWord === "sealed" && nextNextWord === "type")) ||
+          previousWord === "sealed" && startsDeclarationAfter(beforePrevious) &&
+            nextWord === "type")
       ) result = "keyword";
       else if (
         word === "tagged" &&
         (startsDeclaration ||
           previousWord === "sealed" &&
             startsDeclarationAfter(beforePrevious)) &&
-        text.slice(lexed.starts[i + 1], lexed.ends[i + 1]) === "type"
+        nextWord === "type"
       ) result = "keyword";
       else if (
         word === "where" &&

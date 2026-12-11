@@ -232,6 +232,7 @@ const CATEGORIES = [
   "declaration",
   "module",
   "sealed",
+  "secret",
 ];
 
 Deno.test("error fixtures are named <category>-<topic>, as a file or as a project directory", () => {

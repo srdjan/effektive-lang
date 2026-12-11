@@ -504,6 +504,9 @@ function ctorMessage(c: PatternContext, target: Target): string {
     return `\`${targetText(target)}\` cannot be a constructor pattern`;
   }
   const name = namesOf(c.table, [target.id])[0];
+  if (c.table.isSecret(target.id)) {
+    return `\`${name}\` is a secret type and cannot be matched; use \`declassify\` first`;
+  }
   const base = c.table.identityBaseOf(target.id);
   if (base === undefined) {
     return `\`${name}\` is a type alias, not a tagged record; a constructor pattern names a tagged record or an error`;

@@ -217,6 +217,7 @@ type AliasDef =
     readonly kind: "identity";
     readonly body: TypeRef;
     readonly sealed: boolean;
+    readonly secret: boolean;
     readonly guarded: boolean;
     readonly predicate?: Predicate;
   }
@@ -251,6 +252,7 @@ export type TypeReader = Pick<
   | "optionElementOf"
   | "isDefined"
   | "isSealed"
+  | "isSecret"
   | "error"
   | "size"
 >;
@@ -456,6 +458,12 @@ export type TypeTable = {
     guarded: boolean,
     predicate: Predicate | undefined,
   ) => TypeTable;
+  readonly defineSecret: (
+    id: TypeId,
+    body: TypeRef,
+    sealed: boolean,
+    predicate: Predicate | undefined,
+  ) => TypeTable;
   readonly defineTagged: (
     id: TypeId,
     body: TypeRef,
@@ -464,8 +472,12 @@ export type TypeTable = {
   ) => TypeTable;
   readonly isIdentity: (id: TypeId) => boolean;
   readonly isSealed: (id: TypeId) => boolean;
+  readonly isSecret: (id: TypeId) => boolean;
   readonly ownsSealed: (module: string, id: TypeId) => boolean;
   readonly sealedRootOf: (ref: TypeRef) => TypeId | undefined;
+  readonly secretRootOf: (ref: TypeRef) => TypeId | undefined;
+  readonly secretOf: (ref: TypeRef) => TypeId | undefined;
+  readonly containsSecret: (ref: TypeRef) => boolean;
   readonly foreignSealedOf: (
     module: string,
     ref: TypeRef,
@@ -856,7 +868,28 @@ function createTypeTable(state: TypeTableState): TypeTable {
       kind: "identity",
       body: body,
       sealed: sealed,
+      secret: false,
       guarded: isGuarded,
+    });
+  }
+
+  /** Defines an opaque secret identity over a data-only base type. */
+  function defineSecret(
+    id: TypeId,
+    body: TypeRef,
+    sealed: boolean,
+    predicate: Predicate | undefined,
+  ): TypeTable {
+    const options: { readonly predicate?: Predicate } = predicate === undefined
+      ? {}
+      : { predicate: predicate };
+    return writeDefinition(id, {
+      ...options,
+      kind: "identity",
+      body: body,
+      sealed: sealed,
+      secret: true,
+      guarded: false,
     });
   }
 
@@ -896,8 +929,52 @@ function createTypeTable(state: TypeTableState): TypeTable {
     return (def?.kind === "identity" || def?.kind === "tagged") && def.sealed;
   }
 
+  function isSecret(id: TypeId): boolean {
+    const def = defs.get(id);
+    return def?.kind === "identity" && def.secret;
+  }
+
   function ownsSealed(module: string, id: TypeId): boolean {
     return !isSealed(id) || moduleOfId(id) === module;
+  }
+
+  /** The secret nominal identity below transparent aliases, if this type is one. */
+  function secretRootOf(ref: TypeRef): TypeId | undefined {
+    const currentNode = node(unfoldTransparent(ref));
+    return currentNode.kind === "named" && !isErrorId(currentNode.id) &&
+        isSecret(currentNode.id)
+      ? currentNode.id
+      : undefined;
+  }
+
+  /** A secret nominal identity contained anywhere in this type, if one exists. */
+  function secretOf(ref: TypeRef): TypeId | undefined {
+    let seen = emptySet<TypeRef>();
+    function visit(current: TypeRef): TypeId | undefined {
+      if (seen.has(current)) return undefined;
+      seen = seen.add(current);
+      const currentNode = node(current);
+      if (currentNode.kind === "named") {
+        if (!isErrorId(currentNode.id) && isSecret(currentNode.id)) {
+          return currentNode.id;
+        }
+        const target = isErrorId(currentNode.id)
+          ? errorRecords.get(currentNode.id)
+          : aliasOf(currentNode.id);
+        return target === undefined ? undefined : visit(target);
+      }
+      for (const child of structuralChildren(currentNode)) {
+        const found = visit(child);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    }
+    return visit(ref);
+  }
+
+  /** True when a type contains a secret nominal identity anywhere. */
+  function containsSecret(ref: TypeRef): boolean {
+    return secretOf(ref) !== undefined;
   }
 
   /** The sealed nominal identity below aliases, if this type is one. */
@@ -1062,6 +1139,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
       const def = defs.get(currentNode.id);
       if (def === undefined) return current;
       if (stopAtIdentity && def.kind !== "transparent") return current;
+      if (def.kind === "identity" && def.secret) return current;
       current = def.body;
     }
     return error;
@@ -1271,7 +1349,8 @@ function createTypeTable(state: TypeTableState): TypeTable {
       // tagged records (carrying `_tag`) and closed units do not widen.
       if (
         sn.kind === "named" &&
-        (sd?.kind === "identity" && (!equality || !isClosedUnitId(sn.id)) ||
+        (sd?.kind === "identity" && !sd.secret &&
+            (!equality || !isClosedUnitId(sn.id)) ||
           (!equality && sd?.kind === "tagged")) &&
         owns(sn.id) && assignable(sd.body, t, next, lift, false)
       ) return finish(key, depth, savedMaxDepth, savedDepthHit, true);
@@ -1279,8 +1358,8 @@ function createTypeTable(state: TypeTableState): TypeTable {
       // body of an untagged identity. A tagged record takes a record literal only
       // through implicit construction.
       if (tn.kind === "named") {
-        // `Duration` and `Instant` are closed: only a literal or an operation of
-        // the type makes one.
+        // `Duration` and `Instant` are closed, and `secret` types require
+        // explicit construction: an unnamed value never adopts them implicitly.
         return finish(
           key,
           depth,
@@ -1288,7 +1367,7 @@ function createTypeTable(state: TypeTableState): TypeTable {
           savedDepthHit,
           adopt && allowAdoption && sn.kind !== "named" &&
             !isClosedUnitId(tn.id) &&
-            td?.kind === "identity" &&
+            td?.kind === "identity" && !td.secret &&
             td.predicate === undefined && owns(tn.id) &&
             assignable(s, td.body, next, lift, allowAdoption),
         );
@@ -1605,11 +1684,16 @@ function createTypeTable(state: TypeTableState): TypeTable {
     layer: layer,
     defineAlias: defineAlias,
     defineIdentity: defineIdentity,
+    defineSecret: defineSecret,
     defineTagged: defineTagged,
     isIdentity: isIdentity,
     isSealed: isSealed,
+    isSecret: isSecret,
     ownsSealed: ownsSealed,
     sealedRootOf: sealedRootOf,
+    secretRootOf: secretRootOf,
+    secretOf: secretOf,
+    containsSecret: containsSecret,
     foreignSealedOf: foreignSealedOf,
     containsForeignSealed: containsForeignSealed,
     defineError: defineError,

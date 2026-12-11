@@ -930,7 +930,7 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
           "FR      Mode    Scope  ports#A  ports#B\n" +
           "m#jobA  effect  S      W        .\n" +
           "m#jobB  effect  S      .        W\n" +
-          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n",
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none\n",
       );
       await project.edit(
         "m.eff",
@@ -946,7 +946,7 @@ Deno.test("cli check --matrix keeps the Scope column without coupling independen
           "FR      Mode    Scope  ports#A\n" +
           "m#jobA  effect  S      W\n" +
           "m#jobB  effect  S      W\n" +
-          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n" +
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none\n" +
           "coupled pairs:\n" +
           "  m#jobA <-> m#jobB on ports#A\n",
       );
@@ -1776,7 +1776,7 @@ Deno.test("cli preserves identity on string+, blocks identity-erased adoption, a
           "deterministic#fromUserClock  effect  .       R            .\n" +
           "helpers#readRuntimeClock     effect  .       .            C\n" +
           "helpers#rollDie              effect  N       .            .\n" +
-          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  .=none\n",
+          "legend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none\n",
       );
 
       const built = await project.cli(["build", ".", "--tsc"]);
@@ -2006,6 +2006,107 @@ Deno.test("cli proves total get indexing, tryInt, safe-int elision, and --audit-
         bad.stdout,
       );
       await project.remove("bad.eff");
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("e2e cli: secret non-interference, Redacted runtime, forbidDeclassify, matrix D, and diff", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "secret-non-interference" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      const authEmitted = Deno.readTextFileSync(`${project.root}/auth.ts`);
+      assert(authEmitted.includes("Schema.RedactedFromValue("), authEmitted);
+      assert(authEmitted.includes("Redacted.make<string>"), authEmitted);
+      assert(authEmitted.includes("Redacted.value("), authEmitted);
+
+      const ran = await runApplication(project, "main.ts");
+      assertEquals(ran.exit, 0, ran.stderr);
+      assertEquals(ran.lines, [{
+        apiKeyString: "<redacted>",
+        apiKeyJson: '"<redacted>"',
+        roleString: "<redacted>",
+        tenant: "acme",
+        emptyRejected: true,
+        authorized: true,
+        rotatedRedacted: "<redacted>",
+        rogueRejected: true,
+        header: "Bearer sk-live-999",
+      }]);
+
+      const matrix = await project.cli(["check", ".", "--matrix"]);
+      assertEquals(matrix.exit, 0, matrix.stdout + matrix.stderr);
+      assert(
+        matrix.stdout.includes("Declassify") &&
+          matrix.stdout.includes("auth#authHeader") &&
+          matrix.stdout.includes("D=Declassify"),
+        matrix.stdout,
+      );
+
+      // Save baseline interface snapshot, then add `declassify` to an exported fn -> MAJOR
+      const baseSnap = await project.cli(["interface", "."]);
+      assertEquals(baseSnap.exit, 0, baseSnap.stdout + baseSnap.stderr);
+      await project.edit("base.json", baseSnap.stdout);
+      const origAuth = await Deno.readTextFile(`${project.root}/auth.eff`);
+      await project.edit(
+        "auth.eff",
+        `${
+          origAuth.replace(
+            'export const issueKey = (): ApiKey => ApiKey("sk-live-999")',
+            'export const issueKey = (): ApiKey => { const k = ApiKey("sk-live-999"); const raw = declassify(k); if (len(raw) > 0) { ApiKey(raw) } else { k } }',
+          )
+        }`,
+      );
+      const diffRes = await project.cli([
+        "diff",
+        "base.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(diffRes.exit, 1, diffRes.stdout + diffRes.stderr);
+      assert(
+        diffRes.stdout.includes("added secret declassification"),
+        diffRes.stdout,
+      );
+      await project.edit("auth.eff", origAuth);
+      await project.remove("base.json");
+
+      // Direct secret sinks, foreign sealed declassify, and transitive forbidDeclassify fail check.
+      await project.edit(
+        "leak.eff",
+        'import { ApiKey, AuthRequest, requestSchema, Text } from "./auth.eff"\n' +
+          "error BadErr = { k: ApiKey }\n" +
+          'const badLog = (k: ApiKey): void ~> log("k", { fields: { k: k } })\n' +
+          "const badEnc = (r: AuthRequest): AuthRequest fails SchemaError ~> schemaEncode(requestSchema, r)\n" +
+          "const badDec = (k: ApiKey): AuthRequest fails SchemaError ~> schemaDecode(requestSchema, k)\n" +
+          "const badSeal = (k: ApiKey): Text => declassify(k)\n",
+      );
+      const leakCheck = await project.cli(["check", "."]);
+      assertEquals(leakCheck.exit, 1, leakCheck.stdout + leakCheck.stderr);
+      assert(
+        leakCheck.stdout.includes("secret/001") &&
+          leakCheck.stdout.includes("sealed/001"),
+        leakCheck.stdout,
+      );
+      await project.remove("leak.eff");
+
+      const origApp = await Deno.readTextFile(`${project.root}/app.eff`);
+      await project.edit(
+        "app.eff",
+        origApp.replace("Vault", "authHeader, Text, Vault") +
+          "\nexport const sneaky = (k: ApiKey): Text => authHeader(k)\n",
+      );
+      const archCheck = await project.cli(["check", "."]);
+      assertEquals(archCheck.exit, 1, archCheck.stdout + archCheck.stderr);
+      assert(
+        archCheck.stdout.includes("requirement-contract/004") &&
+          archCheck.stdout.includes("declassify"),
+        archCheck.stdout,
+      );
+      await project.edit("app.eff", origApp);
     },
   );
   assertReceipt(receipt);

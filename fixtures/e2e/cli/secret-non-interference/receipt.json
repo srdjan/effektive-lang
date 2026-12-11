@@ -1,0 +1,137 @@
+{
+  "inputs": {
+    "app.eff": "sha256:4368ca1e336aafe1d4e441ced86100a38bb5fabd43224667763ceb16aa8a7fcf",
+    "auth.eff": "sha256:b463b7d5d19aa5867ae358dbf240ac8b2dd40392a0c740cf43c034b5f565e675",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:db51d906bd247f87ec8c315b927a50ad99109c1fff6938309ed09d828a187da7",
+    "main.ts": "sha256:0466cec73fde50dd1af22182cfc90ee5ae7c68331cc442f09d221d51918415fd"
+  },
+  "scenario": "cli/secret-non-interference",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "app.ts": "sha256:7461be5a96f23c4beb04df6f34d84cfdefe70d16a918f788cf971e8c0a59ecb1",
+        "app.ts.map": "sha256:2259c72fc2f7a5703a02f4ba8f60deff0c16a4d230dccd04edf5d12afe492676",
+        "auth.ts": "sha256:1cca0befd6b9d19cf731274767d2ada96f2a8535492e5e6e0d28a9cce8d61667",
+        "auth.ts.map": "sha256:eb7520a477fec69739b6951751be0a499f2a17b8bf71c28d3ebcba890834dd9a"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"apiKeyString\":\"<redacted>\",\"apiKeyJson\":\"\\\"<redacted>\\\"\",\"roleString\":\"<redacted>\",\"tenant\":\"acme\",\"emptyRejected\":true,\"authorized\":true,\"rotatedRedacted\":\"<redacted>\",\"rogueRejected\":true,\"header\":\"Bearer sk-live-999\"}\n"
+    },
+    {
+      "argv": [
+        "check",
+        ".",
+        "--matrix"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics\n",
+      "stdout": "Axiomatic Design Matrix (uncoupled): 5 exports, 2 dependencies\nFR                 Mode    auth#Vault  Declassify\nauth#issueKey      pure    .           .\nauth#parseRequest  effect  .           .\napp#authorize      effect  R           .\napp#rotateKey      effect  R           .\nauth#authHeader    pure    .           D\nlegend: R=readonly  I=idempotent  W=write  S=Scope  C=Clock  N=Random  D=Declassify  .=none\n"
+    },
+    {
+      "argv": [
+        "interface",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"modules\": {\n    \"app\": {\n      \"hash\": \"6f574744fb09d14d\",\n      \"payload\": {\n        \"errors\": [],\n        \"exports\": [\n          \"value:app#authorize\",\n          \"value:app#rotateKey\"\n        ],\n        \"services\": [\n          {\n            \"id\": \"service:auth#Vault\",\n            \"kind\": \"service\",\n            \"methods\": [\n              {\n                \"id\": \"cap:auth#Vault.check\",\n                \"name\": \"check\",\n                \"replayability\": \"readonly\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [\n                    {\n                      \"id\": \"type:auth#ApiKey\",\n                      \"kind\": \"named\"\n                    }\n                  ],\n                  \"result\": {\n                    \"id\": \"type:auth#Flag\",\n                    \"kind\": \"named\"\n                  }\n                }\n              },\n              {\n                \"id\": \"cap:auth#Vault.rotate\",\n                \"name\": \"rotate\",\n                \"replayability\": \"readonly\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [],\n                  \"result\": {\n                    \"id\": \"type:auth#ApiKey\",\n                    \"kind\": \"named\"\n                  }\n                }\n              }\n            ],\n            \"name\": \"Vault\"\n          }\n        ],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\",\n              \"sealed\": true,\n              \"secret\": true\n            },\n            \"id\": \"type:auth#ApiKey\",\n            \"kind\": \"type\",\n            \"name\": \"ApiKey\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"-1\",\n              \"right\": {\n                \"kind\": \"length\",\n                \"path\": [],\n                \"unit\": \"utf16\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"boolean\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:auth#Flag\",\n            \"kind\": \"type\",\n            \"name\": \"Flag\"\n          }\n        ],\n        \"values\": [\n          {\n            \"id\": \"value:app#authorize\",\n            \"name\": \"authorize\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [\n                  \"error:effect/SchemaError\"\n                ],\n                \"requirements\": [\n                  \"cap:auth#Vault.check\"\n                ]\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"kind\": \"primitive\",\n                  \"name\": \"unknown\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:auth#Flag\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:app#rotateKey\",\n            \"name\": \"rotateKey\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": [\n                  \"cap:auth#Vault.rotate\"\n                ]\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [],\n              \"result\": {\n                \"id\": \"type:auth#ApiKey\",\n                \"kind\": \"named\"\n              }\n            }\n          }\n        ]\n      }\n    },\n    \"auth\": {\n      \"hash\": \"9315085749829f36\",\n      \"payload\": {\n        \"errors\": [],\n        \"exports\": [\n          \"service:auth#Vault\",\n          \"type:auth#ApiKey\",\n          \"type:auth#AuthRequest\",\n          \"type:auth#Flag\",\n          \"type:auth#Role\",\n          \"type:auth#Text\",\n          \"value:auth#authHeader\",\n          \"value:auth#issueKey\",\n          \"value:auth#parseRequest\",\n          \"value:auth#requestSchema\"\n        ],\n        \"services\": [\n          {\n            \"id\": \"service:auth#Vault\",\n            \"kind\": \"service\",\n            \"methods\": [\n              {\n                \"id\": \"cap:auth#Vault.check\",\n                \"name\": \"check\",\n                \"replayability\": \"readonly\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [\n                    {\n                      \"id\": \"type:auth#ApiKey\",\n                      \"kind\": \"named\"\n                    }\n                  ],\n                  \"result\": {\n                    \"id\": \"type:auth#Flag\",\n                    \"kind\": \"named\"\n                  }\n                }\n              },\n              {\n                \"id\": \"cap:auth#Vault.rotate\",\n                \"name\": \"rotate\",\n                \"replayability\": \"readonly\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [],\n                  \"result\": {\n                    \"id\": \"type:auth#ApiKey\",\n                    \"kind\": \"named\"\n                  }\n                }\n              }\n            ],\n            \"name\": \"Vault\"\n          }\n        ],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\",\n              \"sealed\": true,\n              \"secret\": true\n            },\n            \"id\": \"type:auth#ApiKey\",\n            \"kind\": \"type\",\n            \"name\": \"ApiKey\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"-1\",\n              \"right\": {\n                \"kind\": \"length\",\n                \"path\": [],\n                \"unit\": \"utf16\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"fields\": [\n                  {\n                    \"name\": \"apiKey\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"id\": \"type:auth#ApiKey\",\n                      \"kind\": \"named\"\n                    }\n                  },\n                  {\n                    \"name\": \"role\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"id\": \"type:auth#Role\",\n                      \"kind\": \"named\"\n                    }\n                  },\n                  {\n                    \"name\": \"tenant\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"id\": \"type:auth#Text\",\n                      \"kind\": \"named\"\n                    }\n                  }\n                ],\n                \"kind\": \"record\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:auth#AuthRequest\",\n            \"kind\": \"type\",\n            \"name\": \"AuthRequest\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"boolean\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:auth#Flag\",\n            \"kind\": \"type\",\n            \"name\": \"Flag\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"union\",\n                \"members\": [\n                  {\n                    \"kind\": \"literal\",\n                    \"value\": \"admin\"\n                  },\n                  {\n                    \"kind\": \"literal\",\n                    \"value\": \"user\"\n                  }\n                ]\n              },\n              \"kind\": \"nominal\",\n              \"secret\": true\n            },\n            \"id\": \"type:auth#Role\",\n            \"kind\": \"type\",\n            \"name\": \"Role\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:auth#Text\",\n            \"kind\": \"type\",\n            \"name\": \"Text\"\n          }\n        ],\n        \"values\": [\n          {\n            \"ambient\": {\n              \"declassify\": true\n            },\n            \"id\": \"value:auth#authHeader\",\n            \"name\": \"authHeader\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:auth#ApiKey\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:auth#Text\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:auth#issueKey\",\n            \"name\": \"issueKey\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [],\n              \"result\": {\n                \"id\": \"type:auth#ApiKey\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:auth#parseRequest\",\n            \"name\": \"parseRequest\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [\n                  \"error:effect/SchemaError\"\n                ],\n                \"requirements\": []\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"kind\": \"primitive\",\n                  \"name\": \"unknown\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:auth#AuthRequest\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:auth#requestSchema\",\n            \"name\": \"requestSchema\",\n            \"type\": {\n              \"decodeRequirements\": [],\n              \"decoded\": {\n                \"id\": \"type:auth#AuthRequest\",\n                \"kind\": \"named\"\n              },\n              \"encodeRequirements\": [],\n              \"encoded\": {\n                \"id\": \"type:auth#AuthRequest\",\n                \"kind\": \"named\"\n              },\n              \"kind\": \"schema\"\n            }\n          }\n        ]\n      }\n    }\n  },\n  \"version\": 1\n}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "base.json",
+      "sha256": "sha256:c3b73cac982bef5756363131feee9aa1baf82a4023ef85499df206ea58aa7208"
+    },
+    {
+      "kind": "edit",
+      "path": "auth.eff",
+      "sha256": "sha256:1d9d4ebde288daf3878c66a270a1fe9bb93fffe8de7b1b00a9e428ea20477f92"
+    },
+    {
+      "argv": [
+        "diff",
+        "base.json",
+        ".",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 0 compatible)\n\nmodule auth:\n  MAJOR  value issueKey: added secret declassification\n"
+    },
+    {
+      "kind": "edit",
+      "path": "auth.eff",
+      "sha256": "sha256:b463b7d5d19aa5867ae358dbf240ac8b2dd40392a0c740cf43c034b5f565e675"
+    },
+    {
+      "kind": "edit",
+      "path": "base.json",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "leak.eff",
+      "sha256": "sha256:b92c4193ec40d53b92f86a8eca123ddefdc34f8b505a201e2bf6b19f1fa41a90"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "3 modules, 6 diagnostics\n",
+      "stdout": "leak.eff:2:21: error secret/001: the field `k` holds secret type `ApiKey`, which cannot appear in an error declaration; use `declassify` only at an authorized boundary\nleak.eff:3:56: error secret/001: `log` field `k` holds secret type `ApiKey`, which cannot be logged; use `declassify` only at an authorized boundary\nleak.eff:4:67: error secret/001: `schemaEncode` cannot serialize secret type `ApiKey`; use `declassify` only at an authorized boundary\nleak.eff:5:62: error sealed/004: only the declaring module can run schemaDecode for a sealed type\nleak.eff:5:90: error secret/001: `schemaDecode` input holds secret type `ApiKey`, which cannot cross a raw schema boundary\nleak.eff:6:38: error sealed/001: only the declaring module can declassify the sealed secret type `ApiKey`\n"
+    },
+    {
+      "kind": "edit",
+      "path": "leak.eff",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "app.eff",
+      "sha256": "sha256:0fd33f8349e7f918b1ce8979e28aac8da5ddd86ae06409b331985e7cc1125c4b"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 1 diagnostic\n",
+      "stdout": "app.eff:12:14: error requirement-contract/004: `sneaky` calls `declassify`, which the `architecture` rule for `app` forbids\napp.eff:12:44: note: calls `declassify` here\n"
+    },
+    {
+      "kind": "edit",
+      "path": "app.eff",
+      "sha256": "sha256:4368ca1e336aafe1d4e441ced86100a38bb5fabd43224667763ceb16aa8a7fcf"
+    }
+  ],
+  "twins": {}
+}

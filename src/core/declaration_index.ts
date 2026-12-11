@@ -38,6 +38,8 @@ export type DeclEntry = {
   readonly exported: boolean;
   /** True when a type declaration writes `sealed`. */
   readonly sealed: boolean;
+  /** True when a type declaration writes `secret`. */
+  readonly secret: boolean;
   readonly taggedSpan?: Span;
   readonly node: NodeId;
   readonly nameNode: NodeId;
@@ -141,6 +143,21 @@ function indexMethods(tree: SyntaxTree, service: NodeId): MethodEntry[] {
   }
   return methods;
 }
+function findTypeModifier(
+  tree: SyntaxTree,
+  children: Uint32Array,
+  word: string,
+): NodeId | undefined {
+  for (const child of children) {
+    const kind = tokenKindOf(tree, child);
+    if (kind === TokenKind.KwExport) continue;
+    if (kind !== TokenKind.Ident) break;
+    const text = nodeText(tree, child);
+    if (text === "type") break;
+    if (text === word) return child;
+  }
+  return undefined;
+}
 function indexDecl(
   tree: SyntaxTree,
   decl: NodeId,
@@ -156,12 +173,12 @@ function indexDecl(
   }
   const children = childrenOf(tree, decl);
   const exported = tokenKindOf(tree, children[0]) === TokenKind.KwExport;
-  const sealed = kind === "type" && hasModifier(tree, decl, "sealed");
+  const sealed = kind === "type" &&
+    findTypeModifier(tree, children, "sealed") !== undefined;
+  const secret = kind === "type" &&
+    findTypeModifier(tree, children, "secret") !== undefined;
   const tagged = kind === "type"
-    ? children.find((child) =>
-      tokenKindOf(tree, child) === TokenKind.Ident &&
-      nodeText(tree, child) === "tagged"
-    )
+    ? findTypeModifier(tree, children, "tagged")
     : undefined;
   const span = nodeSpan(tree, decl);
   const methodList = kind === "service" ? indexMethods(tree, decl) : [];
@@ -177,6 +194,7 @@ function indexDecl(
     kind: kind,
     exported: exported,
     sealed: sealed,
+    secret: secret,
     node: decl,
     nameNode: nameNode,
     nameSpan: nodeSpan(tree, nameNode),

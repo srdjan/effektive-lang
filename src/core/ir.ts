@@ -170,6 +170,7 @@ export type Expr =
   | Node<{ readonly kind: "get"; readonly record: Expr; readonly field: string }>
   | Node<{ readonly kind: "update"; readonly record: Expr; readonly fields: readonly { readonly name: string; readonly value: Expr }[] }>
   | Node<{ readonly kind: "nominal"; readonly nominal: TypeId; readonly value: Expr }>
+  | Node<{ readonly kind: "declassify"; readonly value: Expr }>
   | Node<{ readonly kind: "some"; readonly value: Expr }>
   | Node<{ readonly kind: "none" }>
   | Node<{ readonly kind: "error"; readonly error: ErrorId; readonly fields: readonly { readonly name: string; readonly value: Expr }[] }>
@@ -241,6 +242,7 @@ export type TypeDecl = {
       readonly base: Type;
       readonly tagged?: true;
       readonly sealed?: true;
+      readonly secret?: true;
     };
   readonly predicate?: Predicate;
   readonly span: Span;
@@ -320,7 +322,7 @@ export type Import = {
 
 export type ModuleIR = {
   readonly format: "light-functional-ir";
-  readonly version: 14;
+  readonly version: 15;
   readonly module: string;
   /** A validator also receives immutable source texts keyed by these identifiers. */
   readonly sources: readonly string[];

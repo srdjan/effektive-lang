@@ -215,7 +215,7 @@ function literalMayEqual(
   const next = setFrom(resolvedSeen).add(type);
   const node = table.node(type);
   if (node.kind === "named") {
-    if (isErrorId(node.id)) return false;
+    if (isErrorId(node.id) || table.isSecret(node.id)) return false;
     const base = table.aliasOf(node.id) ?? table.identityBaseOf(node.id);
     return base !== undefined && literalMayEqual(table, base, value, next);
   }

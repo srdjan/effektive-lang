@@ -132,6 +132,7 @@ export function envOf(definitions: Definitions): TypeEnv {
     taggedRecords,
     errors,
     sealed,
+    secret: new Set(),
     refined,
     predicates,
   };

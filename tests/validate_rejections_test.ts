@@ -916,7 +916,7 @@ const ROWS: readonly Row[] = [
       Object.assign(ir, { format: "other-ir", version: 9 });
     },
     expected: [
-      "validation/008 format: expected the format light-functional-ir version 14, recorded other-ir version 9",
+      "validation/008 format: expected the format light-functional-ir version 15, recorded other-ir version 9",
     ],
   },
   {
@@ -1492,6 +1492,7 @@ Deno.test("same(): rejects swapped nominal/base fields and checks all type kinds
     taggedRecords: new Map(),
     errors: new Map<string, readonly Field[]>(),
     sealed: new Set<string>(),
+    secret: new Set<string>(),
   };
 
   const recXY = (x: Type, y: Type): Type => ({
@@ -1769,7 +1770,7 @@ Deno.test("checkTypeDecl: rejects alias with identity body, and sealed/refined n
       found.some((m) =>
         m.includes("validation/002") &&
         m.includes(
-          "a sealed or refined nominal definition needs a body with identity",
+          "a sealed, secret, or refined nominal definition needs a body with identity",
         )
       ),
       JSON.stringify(found),
@@ -1789,7 +1790,7 @@ Deno.test("checkTypeDecl: rejects alias with identity body, and sealed/refined n
       found.some((m) =>
         m.includes("validation/002") &&
         m.includes(
-          "a sealed or refined nominal definition needs a body with identity",
+          "a sealed, secret, or refined nominal definition needs a body with identity",
         )
       ),
       JSON.stringify(found),

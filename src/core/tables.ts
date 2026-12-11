@@ -85,6 +85,7 @@ export type NodeFact =
   | { readonly kind: "error-construction"; readonly error: ErrorId }
   /** A constructor call or a record literal at a type with identity. */
   | { readonly kind: "identity-construction"; readonly identity: TypeId }
+  | { readonly kind: "declassify"; readonly secret: TypeId }
   | { readonly kind: "some" }
   | { readonly kind: "none" }
   | { readonly kind: "fail" }

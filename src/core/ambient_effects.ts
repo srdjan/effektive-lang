@@ -1,8 +1,9 @@
-// Ambient runtime effect analysis (`Clock` and `Random`).
+// Ambient runtime effect analysis (`Clock`, `Random`, and `Declassify`).
 // Tracks direct and transitive uses of wall-clock operations (`now`, `sleep`,
-// `timeout`, scheduled `retry`) and nondeterministic randomness (`random`,
-// `randomInt`) across module-level functions and constants without reserving
-// user service names such as `service Clock`.
+// `timeout`, scheduled `retry`), nondeterministic randomness (`random`,
+// `randomInt`), and secret declassification (`declassify`) across module-level
+// functions and constants without reserving user service names such as
+// `service Clock`.
 
 import type { ValueId } from "./ir.ts";
 import type { ModuleResolution } from "./resolve.ts";
@@ -15,11 +16,13 @@ import { compareText } from "./util.ts";
 export type AmbientUsage = {
   readonly clock: readonly Span[];
   readonly random: readonly Span[];
+  readonly declassify: readonly Span[];
 };
 
 export type AmbientSummary = {
   readonly clock: boolean;
   readonly random: boolean;
+  readonly declassify: boolean;
 };
 
 export type AmbientDeclaration = {
@@ -33,6 +36,7 @@ type DirectAmbient = {
   readonly id: ValueId;
   readonly clock: readonly Span[];
   readonly random: readonly Span[];
+  readonly declassify: readonly Span[];
   readonly refs: readonly { readonly target: ValueId; readonly span: Span }[];
 };
 
@@ -63,6 +67,7 @@ function collectDirect(
 ): DirectAmbient {
   const clock: Span[] = [];
   const random: Span[] = [];
+  const declassify: Span[] = [];
   const refs: { readonly target: ValueId; readonly span: Span }[] = [];
   for (const entry of decl.table.facts) {
     const node = entry[0];
@@ -74,6 +79,8 @@ function collectDirect(
       clock[clock.length] = nodeSpan(tree, node);
     } else if (fact.kind === "random" || fact.kind === "random-int") {
       random[random.length] = nodeSpan(tree, node);
+    } else if (fact.kind === "declassify") {
+      declassify[declassify.length] = nodeSpan(tree, node);
     }
   }
   if (decl.root !== undefined) {
@@ -88,12 +95,19 @@ function collectDirect(
       return undefined;
     });
   }
-  return { id: decl.id, clock: clock, random: random, refs: refs };
+  return {
+    id: decl.id,
+    clock: clock,
+    random: random,
+    declassify: declassify,
+    refs: refs,
+  };
 }
 
 /**
- * Computes direct and transitive `Clock` / `Random` usage for every function
- * and constant in one module, combining local calls with `imported` summaries.
+ * Computes direct and transitive `Clock` / `Random` / `Declassify` usage for
+ * every function and constant in one module, combining local calls with
+ * `imported` summaries.
  */
 export function analyzeModuleAmbient(input: {
   readonly tree: SyntaxTree;
@@ -109,6 +123,7 @@ export function analyzeModuleAmbient(input: {
     flags = flags.set(item.id, {
       clock: item.clock.length > 0,
       random: item.random.length > 0,
+      declassify: item.declassify.length > 0,
     });
   }
   function summaryOf(id: ValueId): AmbientSummary | undefined {
@@ -117,16 +132,29 @@ export function analyzeModuleAmbient(input: {
   for (const _round of indices(direct.length + 1)) {
     let changed = false;
     for (const item of direct) {
-      const current = flags.get(item.id) ?? { clock: false, random: false };
+      const current = flags.get(item.id) ?? {
+        clock: false,
+        random: false,
+        declassify: false,
+      };
       let clock = current.clock;
       let random = current.random;
+      let declassify = current.declassify;
       for (const ref of item.refs) {
         const target = summaryOf(ref.target);
         if (target?.clock) clock = true;
         if (target?.random) random = true;
+        if (target?.declassify) declassify = true;
       }
-      if (clock !== current.clock || random !== current.random) {
-        flags = flags.set(item.id, { clock: clock, random: random });
+      if (
+        clock !== current.clock || random !== current.random ||
+        declassify !== current.declassify
+      ) {
+        flags = flags.set(item.id, {
+          clock: clock,
+          random: random,
+          declassify: declassify,
+        });
         changed = true;
       }
     }
@@ -136,15 +164,18 @@ export function analyzeModuleAmbient(input: {
   for (const item of direct) {
     const clock: Span[] = [...item.clock];
     const random: Span[] = [...item.random];
+    const declassify: Span[] = [...item.declassify];
     for (const ref of item.refs) {
       const target = summaryOf(ref.target);
       if (target?.clock) clock[clock.length] = ref.span;
       if (target?.random) random[random.length] = ref.span;
+      if (target?.declassify) declassify[declassify.length] = ref.span;
     }
-    if (clock.length > 0 || random.length > 0) {
+    if (clock.length > 0 || random.length > 0 || declassify.length > 0) {
       result = result.set(item.id, {
         clock: uniqueSortedSpans(clock),
         random: uniqueSortedSpans(random),
+        declassify: uniqueSortedSpans(declassify),
       });
     }
   }
@@ -163,6 +194,7 @@ export function ambientSummaryOf(
       summary = summary.set(id, {
         clock: entry.clock.length > 0,
         random: entry.random.length > 0,
+        declassify: entry.declassify.length > 0,
       });
     }
   }
@@ -176,6 +208,11 @@ export function ambientKeyOf(
   if (summary.size === 0) return "";
   const entries = [...summary.entries()]
     .sort((a, b) => compareText(a[0], b[0]))
-    .map((entry) => [entry[0], entry[1].clock, entry[1].random]);
+    .map((entry) => [
+      entry[0],
+      entry[1].clock,
+      entry[1].random,
+      entry[1].declassify,
+    ]);
   return JSON.stringify(entries);
 }

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added static information-flow secrecy and bumped the IR wire version to 15:
+  - Contextual `secret` type modifier (`[export] [sealed] secret type Name = Base [where ...]`, or `secret sealed type`) for non-tagged data-only identities (`declaration/017` on aliases, non-literal unions, bare names, `secret tagged type`, or non-data bases; `declaration/007` on self-recursion).
+  - Strict opacity and non-interference: `unfold` stops at `secret`, blocking implicit widening, implicit adoption, field reads, record updates, arithmetic, ordering, `===`/`!==`, `if`, `match`, and collection/data builtins without `declassify`, while allowing services and `schemaDecode`/`schemaMake` to forward `secret` values untouched.
+  - Deep sink enforcement (`secret/001`): rejects any type containing a secret in `error` declaration fields, `log` messages and `fields`, `schemaEncode`, and raw `schemaDecode` inputs.
+  - Explicit tracked elimination via direct-only, non-shadowable `declassify(x)` (`type-mismatch/010` on pipeline, `type-mismatch/003` on non-secret, `sealed/001` on foreign `sealed secret`), lowering to IR `{ kind: "declassify", value }` with full independent validator parity (`0 unfired rejection sites`).
+  - Transitive cross-module `declassify` tracking powering `effektive.json` `architecture` `forbidDeclassify: true` (`requirement-contract/004` with call-chain related spans), `effektive check --matrix` (`Declassify` column `D`), and `effektive diff` (`MAJOR` on adding `declassify` or toggling `secret`; `MINOR` on removing `declassify`).
+  - Effect 4 `Redacted` emission (`Schema.RedactedFromValue(...)`, `Redacted.make<Base>(...)`, `Redacted.value(...)`, `$sealed` composition, and `Schema.Codec.Encoded<typeof ...>` on encoded Schema positions), plus editor hover/completions and TextMate/playground syntax highlighting.
+
 ## 0.23.0 - 2026-12-11
 
 - Added proof-carrying total array indexing `get(xs, i): E`: takes an array (or identity over one) and a non-unit `int` index in a direct, shadowable call, requires a compile-time proof of `0 <= i && i < len(xs)` (`type:effect/InBoundsIndex`, `type-mismatch/013` with hint `0 <= index && index < len(array)`), is verified independently by the IR validator (including refined array call results and bounded list spreads), and emits guardless `xs[i]!` with zero `Option` allocation and zero runtime bounds check.

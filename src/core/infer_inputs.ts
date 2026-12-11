@@ -409,7 +409,10 @@ function InputEngine(
       if (node.kind !== "named" || !isTypeId(node.id)) {
         return current;
       }
-      if (inputEngineTable.predicateOf(node.id) === undefined) {
+      if (
+        inputEngineTable.isSecret(node.id) ||
+        inputEngineTable.predicateOf(node.id) === undefined
+      ) {
         return current;
       }
       const base = inputEngineTable.identityBaseOf(node.id);
@@ -587,6 +590,7 @@ function InputEngine(
     const record = inputEngineTable.taggedRecordOf(id);
     return inputEngineTyped(
       record === undefined &&
+        !inputEngineTable.isSecret(id) &&
         inputEngineTable.predicateOf(id) !== undefined &&
         inputEngineOriginOf(argument) !== undefined
         ? inputEngineTable.named(id)

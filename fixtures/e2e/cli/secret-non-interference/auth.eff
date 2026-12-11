@@ -1,0 +1,21 @@
+export type Text = string
+export type Flag = boolean
+
+export sealed secret type ApiKey = string where (s) => len(s) > 0
+export secret type Role = "admin" | "user"
+
+export type AuthRequest = { apiKey: ApiKey, role: Role, tenant: Text }
+
+export service Vault {
+  readonly check(key: ApiKey): Flag
+  readonly rotate(): ApiKey
+}
+
+export const requestSchema: Schema<AuthRequest> = schema()
+
+export const parseRequest = (raw: unknown): AuthRequest fails SchemaError ~>
+  schemaDecode(requestSchema, raw)
+
+export const issueKey = (): ApiKey => ApiKey("sk-live-999")
+
+export const authHeader = (key: ApiKey): Text => "Bearer " + declassify(key)

@@ -84,14 +84,34 @@ function localSealedIds(source: ModuleIR): ReadonlySet<DeclarationId> {
   }
   return ids;
 }
+function secretIds(source: ModuleIR): ReadonlySet<DeclarationId> {
+  let ids = emptySet<DeclarationId>();
+  for (const d of source.declarations) {
+    if (
+      d.kind === "type" && d.definition.kind === "nominal" &&
+      trueFlag(d.definition.secret)
+    ) {
+      ids = ids.add(d.id);
+    }
+  }
+  for (const imp of source.imports) {
+    for (const t of imp.types) {
+      if (t.definition.kind === "nominal" && trueFlag(t.definition.secret)) {
+        ids = ids.add(t.id);
+      }
+    }
+  }
+  return ids;
+}
 function build(source: ModuleIR): EmittedModule {
   const sealed = localSealedIds(source);
+  const secret = secretIds(source);
   const ir: ModuleIR = {
     ...source,
     imports: source.imports.map((i) => ({ ...i, types: i.types.map(erased) })),
     declarations: source.declarations.map(erased),
   };
-  const scope = ModuleState(ir, sealed);
+  const scope = ModuleState(ir, sealed, secret);
   const emitter = DeclarationEmitter(scope);
   const typeLevel = orderTypeLevel(ir);
   const functions = ir.declarations.filter((d) => d.kind === "function");
@@ -209,7 +229,7 @@ export function declarationTypeText(
     return { ok: false, error: { tag: "unavailable" } };
   }
   return emitFailureAsResult(ir.module, () => {
-    const scope = ModuleState(ir, emptySet<DeclarationId>());
+    const scope = ModuleState(ir, emptySet<DeclarationId>(), secretIds(ir));
     if (declaration.kind === "function") {
       const doc = functionHeaderDoc(scope, declaration, "always");
       return { ok: true, value: render(doc, FLAT_WIDTH).text };

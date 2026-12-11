@@ -34,14 +34,14 @@ Deno.test("emitter alias resolution reaches deep targets and stops at cycles, br
   });
   const ir: ModuleIR = {
     format: "light-functional-ir",
-    version: 14,
+    version: 15,
     module: "main",
     sources: ["main.eff"],
     imports: [],
     declarations,
     exports: [],
   };
-  const scope = ModuleState(ir, new Set());
+  const scope = ModuleState(ir, new Set(), new Set());
   for (const depth of [63, 64, 70, 125]) {
     assertEquals(scope.resolve(named(depth)), leaf);
   }

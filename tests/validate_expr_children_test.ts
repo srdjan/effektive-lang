@@ -252,6 +252,7 @@ function syntheticNodes(): Record<Expr["kind"], Expr> {
       fields: [{ name: "a", value: leaf() }, { name: "b", value: leaf() }],
     },
     nominal: { ...a, kind: "nominal", nominal: "type:t#B", value: leaf() },
+    declassify: { ...a, kind: "declassify", value: leaf() },
     some: { ...a, kind: "some", value: leaf() },
     none: { ...a, kind: "none" },
     error: {

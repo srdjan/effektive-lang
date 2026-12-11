@@ -343,7 +343,7 @@ export function RefinementChecker(
     if (predicate === undefined) {
       return { status: "not-required" };
     }
-    if (!table.ownsSealed(module, id)) {
+    if (!table.ownsSealed(module, id) || table.isSecret(id)) {
       return { status: "failed", reason: "unknown" };
     }
     return proveTarget(
@@ -363,7 +363,7 @@ export function RefinementChecker(
     if (predicate === undefined) {
       return { status: "not-required" };
     }
-    if (!table.ownsSealed(module, target)) {
+    if (!table.ownsSealed(module, target) || table.isSecret(target)) {
       return { status: "failed", reason: "unknown" };
     }
     return proveTarget(target, predicate, (term) => {
@@ -785,6 +785,7 @@ export function RefinementChecker(
     }
     if (
       target.kind === "type" && !isClosedUnitId(target.id) &&
+      !table.isSecret(target.id) &&
       table.nominalBodyOf(target.id) !== undefined
     ) {
       if (requireInteger && !isIntegerType(table, table.named(target.id))) {
@@ -1145,6 +1146,9 @@ function typeAssumptionsAt(
         );
         if (compiled !== undefined) assumptions[assumptions.length] = compiled;
       }
+    }
+    if (isTypeId(node.id) && table.isSecret(node.id)) {
+      return [];
     }
     const base = table.nominalBodyOf(node.id);
     return base === undefined

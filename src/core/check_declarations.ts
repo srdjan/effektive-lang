@@ -62,6 +62,7 @@ import {
   isErrorId,
   isTypeId,
   type ModuleName,
+  shortName,
 } from "./ids.ts";
 import {
   functionParts,
@@ -141,6 +142,16 @@ function createModuleChecker(
     readonly ref: TypeRef;
     readonly span: Span;
   }[] = [];
+  const errorFields: {
+    readonly subject: string;
+    readonly ref: TypeRef;
+    readonly span: Span;
+  }[] = [];
+  const secretTypes: {
+    readonly name: string;
+    readonly nameSpan: Span;
+    readonly ref: TypeRef;
+  }[] = [];
   const recordIdentities: RecordIdentity[] = [];
   const services: ServiceDecl[] = [];
   let methodTypes = emptyMap<CapabilityId, TypeRef>();
@@ -175,6 +186,7 @@ function createModuleChecker(
     const guarded = checkCycles(infos);
     checker = checkDepths(infos, guarded);
     checker = checkDeferredFields();
+    checker = checkSecretTypes();
     lowerer = TypeLowerer(env, sink);
     for (const schema of deferredSchemas) {
       lowerer = checkDeferredSchema(lowerer, schema);
@@ -295,16 +307,44 @@ function createModuleChecker(
           );
         }
       }
-      table = table.defineIdentity(
-        id,
-        lowered.ref,
-        entry.sealed,
-        false,
-        predicate,
-      );
+      if (entry.secret && entry.taggedSpan !== undefined) {
+        lowerer = lowerer.report(
+          "declaration/017",
+          "`secret` cannot be combined with `tagged type`",
+          entry.taggedSpan,
+          undefined,
+        );
+      }
+      if (entry.secret) {
+        table = table.defineSecret(
+          id,
+          lowered.ref,
+          entry.sealed,
+          predicate,
+        );
+        secretTypes[secretTypes.length] = {
+          name: entry.name,
+          nameSpan: entry.nameSpan,
+          ref: lowered.ref,
+        };
+      } else {
+        table = table.defineIdentity(
+          id,
+          lowered.ref,
+          entry.sealed,
+          false,
+          predicate,
+        );
+      }
       record = lowered.ir.kind === "record";
+      let nominalFlags: {
+        readonly sealed?: true;
+        readonly secret?: true;
+      } = {};
+      if (entry.sealed) nominalFlags = { ...nominalFlags, sealed: true };
+      if (entry.secret) nominalFlags = { ...nominalFlags, secret: true };
       definition = {
-        ...(entry.sealed ? { sealed: true as const } : {}),
+        ...nominalFlags,
         kind: "nominal",
         base: lowered.ir,
       };
@@ -323,6 +363,17 @@ function createModuleChecker(
         );
       }
       if (
+        entry.secret && body !== undefined &&
+        entry.taggedSpan === undefined &&
+        table.node(lowered.ref).kind !== "error"
+      ) {
+        lowerer = lowerer.report(
+          "declaration/017",
+          `\`secret\` needs a type with identity, and the body of \`${entry.name}\` is a union with a non-literal member or a bare name`,
+          entry.nameSpan,
+          undefined,
+        );
+      } else if (
         entry.sealed && body !== undefined &&
         entry.taggedSpan === undefined &&
         table.node(lowered.ref).kind !== "error"
@@ -331,6 +382,14 @@ function createModuleChecker(
           "declaration/017",
           `\`sealed\` needs a type with identity, and the body of \`${entry.name}\` is a union with a non-literal member or a bare name`,
           entry.nameSpan,
+          undefined,
+        );
+      }
+      if (entry.secret && entry.taggedSpan !== undefined) {
+        lowerer = lowerer.report(
+          "declaration/017",
+          "`secret` cannot be combined with `tagged type`",
+          entry.taggedSpan,
           undefined,
         );
       }
@@ -353,7 +412,7 @@ function createModuleChecker(
       definition.kind === "alias" ? definition.type : definition.base,
       refs,
     );
-    if (record) {
+    if (record && !entry.secret) {
       recordIdentities[recordIdentities.length] = {
         entry: entry,
         id: id,
@@ -362,6 +421,7 @@ function createModuleChecker(
         span: nodeSpan(tree, body ?? entry.node),
       };
     } else if (
+      !entry.secret &&
       entry.taggedSpan !== undefined && !entry.broken &&
       table.node(lowered.ref).kind !== "error"
     ) {
@@ -377,7 +437,9 @@ function createModuleChecker(
       name: entry.name,
       nameSpan: entry.nameSpan,
       start: entry.span.start,
-      kind: record && entry.taggedSpan !== undefined ? "tagged" : "alias",
+      kind: record && !entry.secret && entry.taggedSpan !== undefined
+        ? "tagged"
+        : "alias",
       refs: refs,
     };
   }
@@ -525,11 +587,13 @@ function createModuleChecker(
     const record = kidsOfKind(tree, entry.node, SyntaxKind.RecordType)[0];
     const fields = record === undefined ? [] : lowerer.fields(record, true);
     for (const field of fields) {
-      nominalFields[nominalFields.length] = {
+      const entryField = {
         subject: `the field \`${field.name}\``,
         ref: field.type.ref,
         span: field.typeSpan,
       };
+      nominalFields[nominalFields.length] = entryField;
+      errorFields[errorFields.length] = entryField;
     }
     table = table.defineError(
       id,
@@ -602,6 +666,8 @@ function createModuleChecker(
         }
         if (
           body !== undefined &&
+          !(definition?.kind === "nominal" &&
+            definition.secret !== undefined) &&
           guardedRecord(
             body,
             first.id,
@@ -734,7 +800,7 @@ function createModuleChecker(
     return checker;
   }
 
-  /** Rejects function and deferred types in tagged records and errors. */
+  /** Rejects function and deferred types in tagged records and errors, and secrets in errors. */
   function checkDeferredFields(): ModuleChecker {
     for (const field of nominalFields) {
       if (containsDeferredType(table, field.ref)) {
@@ -742,6 +808,36 @@ function createModuleChecker(
           "declaration/015",
           `${field.subject} has a function or deferred type, which a tagged record or error declaration cannot hold`,
           field.span,
+          undefined,
+        );
+      }
+    }
+    for (const field of errorFields) {
+      const secret = table.secretOf(field.ref);
+      if (secret !== undefined) {
+        lowerer = lowerer.report(
+          "secret/001",
+          `${field.subject} holds secret type \`${
+            shortName(secret)
+          }\`, which cannot appear in an error declaration; use \`declassify\` only at an authorized boundary`,
+          field.span,
+          undefined,
+        );
+      }
+    }
+    return checker;
+  }
+
+  /** Rejects secret types whose base is not schema-compatible data. */
+  function checkSecretTypes(): ModuleChecker {
+    for (const item of secretTypes) {
+      if (!dataOnly(table, item.ref, "schema", true)) {
+        lowerer = lowerer.report(
+          "declaration/017",
+          `the secret type \`${item.name}\` must wrap data-only values, not ${
+            showType(table, item.ref)
+          }`,
+          item.nameSpan,
           undefined,
         );
       }

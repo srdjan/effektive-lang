@@ -1385,6 +1385,27 @@
       }
     ]
   },
+  "errors-secret-leak": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "secret-leak.eff:4:25: error secret/001: the field `key` holds secret type `ApiKey`, which cannot appear in an error declaration; use `declassify` only at an authorized boundary\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "secret-leak.eff:8:25: error secret/001: `log` field `key` holds secret type `ApiKey`, which cannot be logged; use `declassify` only at an authorized boundary\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 2 diagnostics\n"
+      }
+    ]
+  },
   "errors-syntax-absence-fallback": {
     "args": [
       "check",

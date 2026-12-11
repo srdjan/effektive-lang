@@ -1637,6 +1637,7 @@ Deno.test("PRU3-7: subtyping memoization keeps definitive false distinct from de
     taggedRecords: new Map(),
     errors: new Map(),
     sealed: new Set(),
+    secret: new Set(),
     refined: new Set(),
     predicates: new Map(),
   };

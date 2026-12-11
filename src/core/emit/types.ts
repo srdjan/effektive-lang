@@ -431,13 +431,23 @@ export type SchemaType = Extract<Type, {
   readonly kind: "schema";
 }>;
 function schemaCodecDoc(scope: EmitNames, type: SchemaType): Doc {
-  const argument = (t: Type): Doc =>
-    bracketedType(scope, t, typeDoc(scope, t, ","));
+  const decoded = bracketedType(
+    scope,
+    type.decoded,
+    typeDoc(scope, type.decoded, ","),
+  );
+  const encoded = scope.containsSecret(type.encoded)
+    ? bracketedType(
+      scope,
+      type.encoded,
+      encodedTypeDoc(scope, type.encoded, undefined),
+    )
+    : bracketedType(scope, type.encoded, typeDoc(scope, type.encoded, ","));
   return [
     `${scope.effect("Schema")}.Codec`,
     typeArguments([
-      argument(type.decoded),
-      argument(type.encoded),
+      decoded,
+      encoded,
       requirementUnion(scope, type.decodeRequirements) ?? "never",
       requirementUnion(scope, type.encodeRequirements) ?? "never",
     ]),

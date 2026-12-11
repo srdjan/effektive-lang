@@ -332,6 +332,14 @@ function loadTypeDeclaration(
       declaration.predicate,
     );
   }
+  if (trueFlag(declaration.definition.secret)) {
+    return table.defineSecret(
+      declaration.id,
+      body,
+      sealed,
+      declaration.predicate,
+    );
+  }
   return table.defineIdentity(
     declaration.id,
     body,

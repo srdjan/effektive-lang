@@ -16,6 +16,7 @@ type Category =
   | "declaration"
   | "module"
   | "sealed"
+  | "secret"
   | "validation";
 
 export type Severity = "error";
@@ -262,7 +263,7 @@ export const DIAGNOSTIC_CODES = {
   },
   "requirement-contract/004": {
     description:
-      "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, forbidden Scope/Clock/Random, or written contracts).",
+      "An exported declaration violates an `architecture` rule in effektive.json (purity, allowed/forbidden services, forbidden Scope/Clock/Random/Declassify, or written contracts).",
     repair:
       "Change the export so that it follows the `architecture` rule, or change the rule.",
   },
@@ -399,8 +400,9 @@ export const DIAGNOSTIC_CODES = {
   },
   "declaration/017": {
     description:
-      "A sealed declaration has a body without identity: a union with a non-literal member, or a bare name. Only a type with identity can be sealed.",
-    repair: "Remove `sealed`, or give the type a body with identity.",
+      "A sealed or secret declaration has an invalid body or modifier combination: only a data-only type with identity can be secret (not tagged, transparent alias, union, or non-data), and only a type with identity can be sealed.",
+    repair:
+      "Remove `sealed` or `secret`, or give the type a valid data-only body with identity.",
   },
   "declaration/018": {
     description:
@@ -486,6 +488,12 @@ export const DIAGNOSTIC_CODES = {
     description:
       "A module derives or executes a Schema that produces a foreign sealed type.",
     repair: "Derive the Schema in the declaring module, and export it.",
+  },
+  "secret/001": {
+    description:
+      "A value containing a `secret` type flows into a forbidden sink (an `error` field, `log`, `schemaEncode`, or `unknown`).",
+    repair:
+      "Keep secret values out of logs, errors, wire encodings, and `unknown`; call `declassify(...)` only inside an authorized adapter.",
   },
   "validation/001": {
     description:

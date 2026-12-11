@@ -692,6 +692,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (
       !erased &&
       refinement !== undefined &&
+      !table.isSecret(refinement.id) &&
       adoptsBase &&
       assignable(found, refinement.base)
     ) {
@@ -1638,6 +1639,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       const predicate = table.predicateOf(id);
       if (
         !table.ownsSealed(module, id) ||
+        table.isSecret(id) ||
         isClosedUnitId(id) ||
         (predicate !== undefined &&
           !containsUnknownPredicateInput(table, source, predicate)) ||
@@ -1648,7 +1650,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     }
     if (s.kind === "named" && isTypeId(s.id) && t.kind !== "named") {
       const id = s.id;
-      if (!table.ownsSealed(module, id)) return false;
+      if (!table.ownsSealed(module, id) || table.isSecret(id)) return false;
       const base = table.nominalBodyOf(id);
       return base !== undefined &&
         checkedTypeFitsAt(base, target, depth + 1);
