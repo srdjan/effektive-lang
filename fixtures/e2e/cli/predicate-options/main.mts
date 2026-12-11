@@ -22,11 +22,12 @@ function services(
       events.push(`${name}:${value}`);
       return name === "keep" && value < 2;
     });
-  const built = <A,>(event: string, value: A) =>
-    Effect.sync(() => {
+  function built<A>(event: string, value: A) {
+    return Effect.sync(() => {
       events.push(event);
       return value;
     });
+  }
   return Layer.mergeAll(
     Layer.succeed(M.Jobs)({
       attempt: () =>

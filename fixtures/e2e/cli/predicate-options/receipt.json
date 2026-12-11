@@ -3,7 +3,7 @@
     "deno.json": "sha256:bad9b31400ed1f1162e1060845f4ec6ece39fc61ee2e64abce4e01ddd596e269",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "main.eff": "sha256:7c5e2863179a97b7f20f7f44cf5b20fb2bcd852b037156b74e6b559e46967f62",
-    "main.mts": "sha256:dea8b3c772812c14eb5ad672ce96ef5fb51aaafde3da3f1a88229319d131af74"
+    "main.mts": "sha256:e2000d5060a58444128e4822855cbbd2dc3edb3822983f786ed561d2cfee93fe"
   },
   "scenario": "cli/predicate-options",
   "steps": [
