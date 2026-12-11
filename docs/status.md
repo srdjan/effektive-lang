@@ -205,7 +205,7 @@ Deferred by the user on 2026-10-24 (plan prefix `TCM`, archived in git history).
 That note outlined an optional experiment for TypeScript 7.1 content mappers
 alongside the existing compiler and language server, with unresolved mapping,
 import-identity, and unsaved-project-state risks. No experiment or adoption is
-authorized. Note that `--tsc` runs `deno check` (Deno 2.9.8 embeds TypeScript
+authorized. Note that `--tsc` runs `deno check` (Deno 2.9.9 embeds TypeScript
 6.0.3), while `typescript@5.9.3` in `deno.json` serves `scripts/mutate.ts` under
 a frozen lockfile; any future revisit must also account for `.eff`-defined
 services and current TypeScript / Deno toolchains. Resume only when the user

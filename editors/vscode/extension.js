@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
-const REQUIRED_DENO_VERSION = "2.9.8";
+const REQUIRED_DENO_VERSION = "2.9.9";
 const vscode = require("vscode");
 const { LanguageClient, State } = require("vscode-languageclient/node");
 

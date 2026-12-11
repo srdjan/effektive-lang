@@ -29,7 +29,7 @@ Routing external capabilities through Effektive `service` ports and isolating in
 
 ## Before you start
 
-You need Deno 2.9.8. Generated TypeScript targets Effect 4.1.2 (the first `--tsc` build downloads Effect from npm once).
+You need Deno 2.9.9. Generated TypeScript targets Effect 4.1.2 (the first `--tsc` build downloads Effect from npm once).
 
 Run all shell commands from the repository root in one shell. First copy [fixtures/axiomatic-hexagonal/](../fixtures/axiomatic-hexagonal/) or build it step by step in a fresh temporary directory:
 

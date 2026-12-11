@@ -1,6 +1,6 @@
 const ROOT = new URL("../", import.meta.url);
 
-export const REQUIRED_DENO_VERSION = "2.9.8";
+export const REQUIRED_DENO_VERSION = "2.9.9";
 
 const TEST_FILE = /(?:^|[_.])test\.(?:[cm]?[jt]s|[jt]sx)$/;
 

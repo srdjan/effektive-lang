@@ -715,7 +715,7 @@ text return `null`. Document symbols parse the file on its own, and
 
 The client is in `editors/vscode/`. It is plain JavaScript. The packaged VSIX
 includes the bundled language server and client runtime dependencies, and
-requires Deno 2.9.8. It starts the bundled server by default, adds syntax
+requires Deno 2.9.9. It starts the bundled server by default, adds syntax
 highlighting, and adds the command `Effektive: Show Generated TypeScript`. See
 [local installation](installation.md) for artifact builds and installation; its
 README lists settings and development overrides.

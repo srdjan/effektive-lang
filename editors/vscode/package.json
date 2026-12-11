@@ -86,7 +86,7 @@
         "effektive.server.deno": {
           "type": "string",
           "default": "deno",
-          "description": "The Deno 2.9.8 executable that starts the language server."
+          "description": "The Deno 2.9.9 executable that starts the language server."
         },
         "effektive.server.repository": {
           "type": "string",

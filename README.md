@@ -49,7 +49,7 @@ The compiler infers the mode of each function body and rejects a wrong arrow.
 
 ## Requirements
 
-The project needs Deno 2.9.8. Generated TypeScript targets Effect 4.1.2.
+The project needs Deno 2.9.9. Generated TypeScript targets Effect 4.1.2.
 Building the VS Code extension also requires Node 20 or later with npm.
 
 ## Installation

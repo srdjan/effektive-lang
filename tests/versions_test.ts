@@ -18,7 +18,7 @@ const PINS: ReadonlyArray<
   [
     REQUIRED_DENO_VERSION,
     "editors/vscode/package.json",
-    '"description": "The Deno 2.9.8 executable that starts the language server."',
+    '"description": "The Deno 2.9.9 executable that starts the language server."',
   ],
   [
     EFFECT_VERSION,
@@ -56,7 +56,7 @@ const PINS: ReadonlyArray<
     '"effect": "npm:effect@4.1.2"',
   ],
   [TYPESCRIPT_VERSION, "deno.json", '"typescript": "npm:typescript@5.9.3"'],
-  [REQUIRED_DENO_VERSION, "README.md", "The project needs Deno 2.9.8."],
+  [REQUIRED_DENO_VERSION, "README.md", "The project needs Deno 2.9.9."],
   [EFFECT_VERSION, "README.md", "Generated TypeScript targets Effect 4.1.2."],
 ];
 
