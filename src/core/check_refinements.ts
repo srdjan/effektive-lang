@@ -7,6 +7,7 @@ import {
   isClosedUnitId,
   type LocalId,
   type RefinementProof,
+  SAFE_INT_ID,
   type TypeId,
 } from "./ir.ts";
 import {
@@ -37,6 +38,13 @@ import type { TypeRef, TypeTable } from "./types.ts";
 export const NON_ZERO_INT_ID: TypeId = "type:effect/NonZeroInt";
 export const NON_NEG_DURATION_ID: TypeId = "type:effect/NonNegDuration";
 export const NON_EMPTY_JOBS_ID: TypeId = "type:effect/NonEmptyJobs";
+export const IN_BOUNDS_INDEX_ID: TypeId = "type:effect/InBoundsIndex";
+const MAX_SAFE_INT = 9007199254740991n;
+const MIN_SAFE_INT = -9007199254740991n;
+const HALF_SAFE_INT = 4503599627370495n;
+const MIN_HALF_SAFE_INT = -4503599627370495n;
+const SQRT_SAFE_INT = 94906265n;
+const SAFE_INT_QUERY_STEPS = 256;
 export const ORDERED_BOUNDS_ID: TypeId = "type:effect/OrderedBounds";
 
 /** Canonical predicates for builtin runtime-precondition proofs. */
@@ -143,6 +151,16 @@ export type RefinementChecker = {
     right: NodeId,
     target: TypeId,
   ) => RefinementDecision;
+  readonly proveIndexBounds: (
+    array: NodeId,
+    arrayType: TypeRef,
+    index: NodeId,
+  ) => RefinementDecision;
+  readonly tryProveSafeInt: (
+    left: NodeId | "zero",
+    operator: "+" | "-" | "*",
+    right: NodeId,
+  ) => RefinementProof | undefined;
 };
 export function RefinementChecker(
   tree: SyntaxTree,
@@ -420,6 +438,79 @@ export function RefinementChecker(
       return { status: "failed", reason: "unknown" };
     }
     return proveGoal(target, goal, []);
+  }
+  function proveIndexBounds(
+    array: NodeId,
+    arrayType: TypeRef,
+    index: NodeId,
+  ): RefinementDecision {
+    const idx = linear(index);
+    if (idx === undefined) {
+      return { status: "failed", reason: "unknown" };
+    }
+    const zero: Linear = { terms: emptyMap(), offset: 0n };
+    const lower = compare(zero, "<=", idx);
+    if (lower === undefined) {
+      return { status: "failed", reason: "unknown" };
+    }
+    const xsLen = linearAt(array, [], true);
+    if (xsLen !== undefined) {
+      const upper = compare(idx, "<", xsLen);
+      if (upper === undefined) {
+        return { status: "failed", reason: "unknown" };
+      }
+      return proveGoal(IN_BOUNDS_INDEX_ID, canonicalAnd([lower, upper]), []);
+    }
+    const lenFacts = [
+      ...inputTypeAssumptions(table, arrayType),
+      ...exprBounds(array, linearForInput(true), true),
+    ];
+    if (lenFacts.length === 0) {
+      return { status: "failed", reason: "unknown" };
+    }
+    const upper = compare(idx, "<", linearForInput(true));
+    if (upper === undefined) {
+      return { status: "failed", reason: "unknown" };
+    }
+    return proveGoal(
+      IN_BOUNDS_INDEX_ID,
+      canonicalAnd([lower, upper]),
+      lenFacts,
+    );
+  }
+  function tryProveSafeInt(
+    left: NodeId | "zero",
+    operator: "+" | "-" | "*",
+    right: NodeId,
+  ): RefinementProof | undefined {
+    if (budget.remaining() < SAFE_INT_QUERY_STEPS) return undefined;
+    const l: Linear | undefined = left === "zero"
+      ? { terms: emptyMap(), offset: 0n }
+      : linear(left);
+    const r = linear(right);
+    if (l === undefined || r === undefined) return undefined;
+    const goal = safeIntGoal(l, operator, r);
+    if (goal === undefined) return undefined;
+    const assumptions = canonicalAnd([
+      ...[...locals].flatMap((entry) =>
+        typeAssumptionsAt(table, entry[1], [entry[0]], undefined)
+      ),
+      ...aliases,
+      ...branches,
+    ]);
+    // Skip solver on non-constant goals when there are no facts in scope.
+    if (
+      goal.kind !== "constant" &&
+      assumptions.kind === "constant" && assumptions.value
+    ) {
+      return undefined;
+    }
+    const result = entails(assumptions, canonicalPredicate(goal), {
+      maxSteps: SAFE_INT_QUERY_STEPS,
+    });
+    if (!result.ok || result.value.status !== "proved") return undefined;
+    budget = budget.spend(result.value.stepsUsed);
+    return { target: SAFE_INT_ID, certificate: result.value.certificate };
   }
   function proveTarget(
     target: TypeId,
@@ -954,8 +1045,70 @@ export function RefinementChecker(
     provePredicate: provePredicate,
     proveTypePredicate: proveTypePredicate,
     proveComparison: proveComparison,
+    proveIndexBounds: proveIndexBounds,
+    tryProveSafeInt: tryProveSafeInt,
   };
   return self;
+}
+function inRangePredicate(
+  expr: Linear,
+  min: bigint,
+  max: bigint,
+): Predicate | undefined {
+  const lo = compare({ terms: emptyMap(), offset: min }, "<=", expr);
+  const hi = compare(expr, "<=", { terms: emptyMap(), offset: max });
+  return lo === undefined || hi === undefined
+    ? undefined
+    : canonicalAnd([lo, hi]);
+}
+function safeIntGoal(
+  l: Linear,
+  operator: "+" | "-" | "*",
+  r: Linear,
+): Predicate | undefined {
+  if (operator === "+") {
+    const sum = addLinear(l, r, 1n);
+    const direct = inRangePredicate(sum, MIN_SAFE_INT, MAX_SAFE_INT);
+    if (direct !== undefined) return direct;
+    const leftHalf = inRangePredicate(l, MIN_HALF_SAFE_INT, HALF_SAFE_INT);
+    const rightHalf = inRangePredicate(r, MIN_HALF_SAFE_INT, HALF_SAFE_INT);
+    return leftHalf === undefined || rightHalf === undefined
+      ? undefined
+      : canonicalAnd([leftHalf, rightHalf]);
+  }
+  if (operator === "-") {
+    const diff = addLinear(l, r, -1n);
+    return inRangePredicate(diff, MIN_SAFE_INT, MAX_SAFE_INT);
+  }
+  const lConst = l.terms.size === 0;
+  const rConst = r.terms.size === 0;
+  if (lConst && rConst) {
+    const prod = l.offset * r.offset;
+    const safeZero = prod !== 0n || (l.offset >= 0n && r.offset >= 0n);
+    return prod >= MIN_SAFE_INT && prod <= MAX_SAFE_INT && safeZero
+      ? { kind: "constant", value: true }
+      : undefined;
+  }
+  if (lConst && l.offset === 0n) {
+    return compare({ terms: emptyMap(), offset: 0n }, "<=", r);
+  }
+  if (rConst && r.offset === 0n) {
+    return compare({ terms: emptyMap(), offset: 0n }, "<=", l);
+  }
+  if (lConst && l.offset > 0n && l.offset <= MAX_SAFE_INT) {
+    return inRangePredicate(r, 0n, MAX_SAFE_INT / l.offset);
+  }
+  if (rConst && r.offset > 0n && r.offset <= MAX_SAFE_INT) {
+    return inRangePredicate(l, 0n, MAX_SAFE_INT / r.offset);
+  }
+  if (!lConst && !rConst) {
+    const leftSq = inRangePredicate(l, 0n, SQRT_SAFE_INT);
+    const rightSq = inRangePredicate(r, 0n, SQRT_SAFE_INT);
+    return leftSq === undefined || rightSq === undefined
+      ? undefined
+      : canonicalAnd([leftSq, rightSq]);
+  }
+  return undefined;
 }
 function inputTypeAssumptions(
   table: TypeTable,

@@ -69,7 +69,10 @@ function checkBuiltinShape(
   else if (name === "text") report = checkTextShape(report, env, type, wrong);
   else if (name === "len") report = checkLenShape(report, env, type, wrong);
   else if (name === "at") report = checkAtShape(report, env, type, wrong);
-  else if (name === "concat") {
+  else if (name === "get") report = checkGetShape(report, env, type, wrong);
+  else if (name === "tryInt") {
+    report = checkTryIntShape(report, env, type, wrong);
+  } else if (name === "concat") {
     report = checkConcatShape(report, env, type, wrong);
   } else if (name === "sort") report = checkSortShape(report, env, type, wrong);
   else {
@@ -171,6 +174,43 @@ function checkAtShape(
     array?.kind !== "array" ||
     !same(env, type.result.element, array.element)
   ) report = wrong(report, "returns an option of the element");
+  return requirePure(report, type, wrong);
+}
+
+/** `get` is `(E[], int) => E`, pure with no failure or requirement. */
+function checkGetShape(
+  report: Report,
+  env: World["env"],
+  type: FunctionType,
+  wrong: Wrong,
+): Report {
+  const array = type.parameters[0];
+  const index = type.parameters[1];
+  if (
+    type.parameters.length !== 2 || array.kind !== "array" ||
+    !same(env, index, INT)
+  ) report = wrong(report, "takes an array and an int parameter");
+  if (
+    array?.kind !== "array" ||
+    !same(env, type.result, array.element)
+  ) report = wrong(report, "returns the array element type");
+  return requirePure(report, type, wrong);
+}
+
+/** `tryInt` is `(number) => Option<int>`, pure with no failure or requirement. */
+function checkTryIntShape(
+  report: Report,
+  env: World["env"],
+  type: FunctionType,
+  wrong: Wrong,
+): Report {
+  if (type.parameters.length !== 1 || !same(env, type.parameters[0], NUMBER)) {
+    report = wrong(report, "takes 1 number parameter");
+  }
+  if (
+    type.result.kind !== "option" ||
+    !same(env, type.result.element, INT)
+  ) report = wrong(report, "returns an Option<int>");
   return requirePure(report, type, wrong);
 }
 

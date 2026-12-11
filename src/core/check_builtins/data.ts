@@ -16,7 +16,7 @@ import { functionTypeToIr } from "../type_ir.ts";
 import { showType, showTypes } from "../type_show.ts";
 import type { TypeRef, TypeTable } from "../types.ts";
 import type { Arg, BuiltinContext } from "./context.ts";
-import { piped, type PreludeCallName, type Rows } from "./rows.ts";
+import { direct, piped, type PreludeCallName, type Rows } from "./rows.ts";
 
 export type DataContext =
   & Pick<
@@ -38,6 +38,12 @@ export type DataContext =
       node: NodeId,
       exprType: TypeRef,
       what: string,
+    ): DataContext;
+    requireInBoundsIndex(
+      node: NodeId,
+      array: NodeId,
+      arrayType: TypeRef,
+      index: NodeId,
     ): DataContext;
     report(code: DiagnosticCode, message: string, node: NodeId): DataContext;
     fact(node: NodeId, fact: NodeFact): DataContext;
@@ -237,9 +243,107 @@ function atCall(
   );
 }
 
+/**
+ * `get` takes an array and a compile-time in-bounds `int` index (`0 <= i < len(xs)`)
+ * and gives the element directly without an `Option` wrapper.
+ */
+function getCall(
+  c: DataContext,
+  node: NodeId,
+  array: Arg,
+  index: Arg,
+): NodeInfo {
+  const table = c.table;
+  const arrayInfo = c.argInfo(array, undefined);
+  const unfolded = table.unfold(arrayInfo.type);
+  const unfoldedNode = table.node(unfolded);
+  const parameter = unfoldedNode.kind === "array" &&
+      c.assignable(arrayInfo.type, unfolded)
+    ? unfolded
+    : undefined;
+  if (parameter === undefined && !c.isError(arrayInfo.type)) {
+    c = c.report(
+      "type-mismatch/003",
+      `the argument has type ${
+        showType(table, arrayInfo.type)
+      }, but an array is expected`,
+      array.node,
+    );
+  }
+  const indexInfo = c.argInfo(index, table.int);
+  const closedUnitIndex = isClosedUnit(table, indexInfo.type);
+  if (closedUnitIndex) {
+    const shown = showTypes(table, [indexInfo.type, table.int]);
+    const found = shown[0];
+    const expected = shown[1];
+    c = c.report(
+      "type-mismatch/003",
+      `the argument has type ${found}, but ${expected} is expected`,
+      index.node,
+    );
+  } else {
+    c = c.checkFit(index.node, indexInfo.type, table.int, "the argument");
+  }
+  if (parameter === undefined || unfoldedNode.kind !== "array") {
+    return c.finish(node, table.error, combine([arrayInfo, indexInfo]));
+  }
+  if (
+    array.pre === undefined && !closedUnitIndex && !c.isError(indexInfo.type) &&
+    c.assignable(indexInfo.type, table.int)
+  ) {
+    c = c.requireInBoundsIndex(node, array.node, arrayInfo.type, index.node);
+  }
+  return instanceCall(
+    c,
+    node,
+    "get",
+    [parameter, table.int],
+    unfoldedNode.element,
+    [arrayInfo, indexInfo],
+  );
+}
+
+/**
+ * `tryInt` converts a `number` to `Option<int>`, returning `Some(x)` when `x`
+ * is a safe integer and `None` on `NaN`, infinities, fractions, or overflow.
+ */
+function tryIntCall(c: DataContext, node: NodeId, arg: Arg): NodeInfo {
+  const table = c.table;
+  const info = c.argInfo(arg, table.number);
+  if (isClosedUnit(table, info.type)) {
+    const shown = showTypes(table, [info.type, table.number]);
+    const found = shown[0];
+    const expected = shown[1];
+    c = c.report(
+      "type-mismatch/003",
+      `the argument has type ${found}, but ${expected} is expected`,
+      arg.node,
+    );
+  } else {
+    c = c.checkFit(arg.node, info.type, table.number, "the argument");
+  }
+  return instanceCall(
+    c,
+    node,
+    "tryInt",
+    [table.number],
+    table.option(table.int),
+    [info],
+  );
+}
+
 export function dataRows(): Pick<
   Rows<PreludeCallName, DataContext>,
-  "div" | "trunc" | "floor" | "round" | "ceil" | "text" | "len" | "at"
+  | "div"
+  | "trunc"
+  | "floor"
+  | "round"
+  | "ceil"
+  | "text"
+  | "len"
+  | "at"
+  | "get"
+  | "tryInt"
 > {
   return {
     div: {
@@ -273,6 +377,14 @@ export function dataRows(): Pick<
     at: {
       prologue: piped(2, "pure", {}),
       handle: (c, node, _name, args) => atCall(c, node, args[0], args[1]),
+    },
+    get: {
+      prologue: direct(2, "pure", {}),
+      handle: (c, node, _name, args) => getCall(c, node, args[0], args[1]),
+    },
+    tryInt: {
+      prologue: direct(1, "pure", {}),
+      handle: (c, node, _name, args) => tryIntCall(c, node, args[0]),
     },
   };
 }

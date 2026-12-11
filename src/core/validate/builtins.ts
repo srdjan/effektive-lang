@@ -18,6 +18,8 @@ const BUILTIN_NAMES = [
   "text",
   "len",
   "at",
+  "get",
+  "tryInt",
   "sort",
   "concat",
 ] as const;

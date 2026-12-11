@@ -242,6 +242,10 @@ A project policy rule in `effektive.json` (`architecture` array) matching module
 
 The checked-contract FR × DP table printed by `effektive check --matrix` (`analyzeArchitectureMatrix`), classifying exported functions by execution mode, replayability (`R`/`I`/`W`), `Scope` (`S`), ambient `Clock` (`C`), ambient `Random` (`N`), and overall coupling (`uncoupled`, `decoupled`, or `coupled`).
 
+### Host audit
+
+The static TypeScript FFI escape check invoked by `effektive check --audit-host` (`src/cli/host_audit.ts`), scanning hand-written host `.ts`/`.tsx`/`.mts`/`.cts` files for unsafe type assertions (`host-audit/001`: `as any`, `as never`, `as unknown as <T>`, non-`.tsx` `<any>`/`<never>`, while permitting safe `as unknown` widening) and suppression directives (`host-audit/002`: `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`).
+
 ## Inferred inputs
 
 ### Input contract

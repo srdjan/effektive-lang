@@ -35,6 +35,7 @@ import {
   scheduleDeclaration,
   sealedDeclaration,
   sortDeclaration,
+  tryIntDeclaration,
   unmatchedDeclaration,
 } from "./helper_declarations.ts";
 export type EmitError = {
@@ -116,6 +117,7 @@ function build(source: ModuleIR): EmittedModule {
     ["remainder", () => remainderDeclaration(scope)],
     ["divide", () => divideDeclaration(scope)],
     ["round", () => roundDeclaration(scope)],
+    ["tryInt", () => tryIntDeclaration(scope)],
     ["at", () => atDeclaration(scope)],
     ["sort", () => sortDeclaration(scope)],
     ["schedule", () => scheduleDeclaration(scope)],

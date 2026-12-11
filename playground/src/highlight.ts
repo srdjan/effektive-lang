@@ -253,8 +253,9 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
           word === "type" && (afterTypeModifier || afterTaggedModifier))
       ) {
         result = "keyword";
-      } else if (PRELUDE_NAMES.has(word)) result = "builtin";
-      else if (BUILTIN_TYPE_NAMES.has(word) || isCapitalized(word)) {
+      } else if (PRELUDE_NAMES.has(word) && !methodModifiers.has(i - 1)) {
+        result = "builtin";
+      } else if (BUILTIN_TYPE_NAMES.has(word) || isCapitalized(word)) {
         result = "type";
       }
     }

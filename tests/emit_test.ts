@@ -1951,7 +1951,7 @@ export const twice = (x: Int): Int => $int(0 - $int(0 - x));
 
 export const gap = (a: Int, b: Int): Int => $int(a - $int(0 - b));
 
-export const mirror = (s: Sym): Sym => $int(0 - s);
+export const mirror = (s: Sym): Sym => 0 - s;
 
 export const below = (x: Int): Int => $int(0 - x);
 //# sourceMappingURL=unary.ts.map
@@ -2171,11 +2171,6 @@ const $Int = Schema.Finite.check(
   ),
 );
 
-const $int = (value: number): number => {
-  if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value + 0;
-};
-
 const $at = <T>(xs: ReadonlyArray<T>, i: number): Option.Option<T> => {
   return i >= 0 && i < xs.length ? Option.some(xs[i]!) : Option.none();
 };
@@ -2208,7 +2203,7 @@ export const first = (xs: Ints): Int =>
 export const priced = (ps: Prices): Option.Option<Cents> => $at(ps, 0);
 
 export const describe = (xs: Ints, i: Int): Int =>
-  Option.match($at(xs, i), { onNone: () => $int(0 - 1), onSome: (v) => v });
+  Option.match($at(xs, i), { onNone: () => 0 - 1, onSome: (v) => v });
 
 export const head = (xs: Maybes): Option.Option<Maybe> => $at(xs, 0);
 //# sourceMappingURL=at.ts.map

@@ -40,6 +40,7 @@ Deno.test("parseArgs reads the commands, the root, and the flags", () => {
       fix: false,
       matrix: false,
       pretty: false,
+      auditHost: false,
     },
   });
   assertEquals(parseArgs(["check", "p"]), {
@@ -50,9 +51,10 @@ Deno.test("parseArgs reads the commands, the root, and the flags", () => {
       fix: false,
       matrix: false,
       pretty: false,
+      auditHost: false,
     },
   });
-  assertEquals(parseArgs(["check", "--pretty", "p"]), {
+  assertEquals(parseArgs(["check", "--pretty", "--audit-host", "p"]), {
     ok: true,
     value: {
       kind: "check",
@@ -60,6 +62,7 @@ Deno.test("parseArgs reads the commands, the root, and the flags", () => {
       fix: false,
       matrix: false,
       pretty: true,
+      auditHost: true,
     },
   });
   assertEquals(parseArgs(["build", "--tsc", "p"]), {
@@ -677,6 +680,7 @@ Deno.test("parseArgs reads a lone dash as the root", () => {
       fix: false,
       matrix: false,
       pretty: false,
+      auditHost: false,
     },
   });
 });

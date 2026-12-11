@@ -27,6 +27,7 @@ import type {
 } from "../ir.ts";
 import {
   isClosedUnitId,
+  SAFE_INT_ID,
   SCHEMA_ERROR_ID,
   SCHEMA_ISSUE_ID,
   TIMEOUT_ERROR_ID,
@@ -1843,7 +1844,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       };
     const arithmetic = e.operator === "+" || e.operator === "-" ||
       e.operator === "*";
-    if (arithmetic && isInt) {
+    const provedSafeInt =
+      e.proofs?.some((proof) => proof.target === SAFE_INT_ID) ?? false;
+    if (arithmetic && isInt && !provedSafeInt) {
       return exprEmitterIntCall(emitted(runDoc(run, 1), prec, undefined));
     }
     return emitted(runDoc(run, 1), prec, {
@@ -2239,6 +2242,26 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return plainEmitted([
         exprEmitterScope.at(),
         callArguments([kid(args[0], undefined), kid(args[1], undefined)]),
+      ]);
+    }
+    if (name === "get") {
+      if (args.length !== 2) {
+        return internal("get needs two arguments");
+      }
+      return plainEmitted([
+        at(kid(args[0], undefined), PREC.member),
+        "[",
+        flush(kid(args[1], undefined)),
+        "]!",
+      ]);
+    }
+    if (name === "tryInt") {
+      if (args.length !== 1) {
+        return internal("tryInt needs one argument");
+      }
+      return plainEmitted([
+        exprEmitterScope.tryInt(),
+        callArguments([kid(args[0], undefined)]),
       ]);
     }
     if (name === "concat") {
@@ -2733,7 +2756,8 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           if (
             builtin === "div" || builtin === "trunc" || builtin === "floor" ||
             builtin === "round" || builtin === "ceil" || builtin === "text" ||
-            builtin === "len" || builtin === "at" || builtin === "sort" ||
+            builtin === "len" || builtin === "at" || builtin === "get" ||
+            builtin === "tryInt" || builtin === "sort" ||
             builtin === "concat"
           ) {
             // A pure builtin is not a leaf: `builtinCall` prints it.

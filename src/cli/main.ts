@@ -33,6 +33,7 @@ import {
   USAGE,
 } from "./args.ts";
 import type { BuildOptions, BuildOutcome } from "./build.ts";
+import { auditHostProject, formatHostAudit } from "./host_audit.ts";
 import { denoIo } from "../host/deno_io.ts";
 import { containedProjectPath } from "../host/workspace.ts";
 import type { HostIo } from "../host/io.ts";
@@ -325,7 +326,28 @@ async function runProject(
     io.stdout(formatArchitectureMatrix(revision.architectureMatrix()));
   }
   printOutcome(io, outcome, revision.moduleNames().length, fixed?.summary);
-  return outcome.failed || fixed?.failed === true ? EXIT_DIAGNOSTICS : EXIT_OK;
+  let hostAuditFailed = false;
+  if (command.kind === "check" && command.auditHost) {
+    const generatedTs = new Set<string>();
+    for (const path of revision.inputs().keys()) {
+      if (path.endsWith(".eff")) {
+        generatedTs.add(`${path.slice(0, -4)}.ts`);
+      }
+    }
+    const audit = auditHostProject(io, root, generatedTs);
+    for (const line of formatHostAudit(audit, command.pretty)) {
+      io.stdout(`${line}\n`);
+    }
+    io.stderr(
+      `host audit: ${plural(audit.files.length, "file")} scanned, ${
+        plural(audit.findings.length, "finding")
+      }\n`,
+    );
+    hostAuditFailed = audit.findings.length > 0;
+  }
+  return outcome.failed || fixed?.failed === true || hostAuditFailed
+    ? EXIT_DIAGNOSTICS
+    : EXIT_OK;
 }
 
 interface FixOutcome {

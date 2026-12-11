@@ -10,6 +10,7 @@ export type ProjectCommand =
     readonly fix: boolean;
     readonly matrix: boolean;
     readonly pretty: boolean;
+    readonly auditHost: boolean;
   }
   | {
     readonly kind: "build";
@@ -41,8 +42,8 @@ export const USAGE = [
   "usage: effektive <command> [root] [flags]",
   "",
   "commands:",
-  "  check [root] [--fix] [--matrix] [--pretty]",
-  "                                        print diagnostics; --fix repairs arrows, record fields, requirement lists, and `unknown` annotations and writes missing contracts; --matrix prints the Axiomatic Design matrix; --pretty prints source excerpts and hints",
+  "  check [root] [--fix] [--matrix] [--pretty] [--audit-host]",
+  "                                        print diagnostics; --fix repairs arrows, record fields, requirement lists, and `unknown` annotations and writes missing contracts; --matrix prints the Axiomatic Design matrix; --pretty prints source excerpts and hints; --audit-host checks hand-written host TypeScript files for FFI type escapes",
   "  build [root] [--tsc] [--pretty]       also write <module>.ts and <module>.ts.map",
   "  watch [root] [--tsc] [--pretty]       build, then rebuild when a source changes",
   "  interface [root]                      print the canonical JSON contract interface snapshot",
@@ -57,9 +58,10 @@ export const USAGE = [
 /** The flag that adds the `deno check` stage to `build` and `watch`. */
 const TSC_FLAG = "--tsc";
 const PRETTY_FLAG = "--pretty";
+const AUDIT_HOST_FLAG = "--audit-host";
 
 const FLAGS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--fix", "--matrix", PRETTY_FLAG],
+  check: ["--fix", "--matrix", PRETTY_FLAG, AUDIT_HOST_FLAG],
   build: [TSC_FLAG, PRETTY_FLAG],
   watch: [TSC_FLAG, PRETTY_FLAG],
   interface: [],
@@ -127,6 +129,7 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
           fix: flags.has("--fix"),
           matrix: flags.has("--matrix"),
           pretty: flags.has(PRETTY_FLAG),
+          auditHost: flags.has(AUDIT_HOST_FLAG),
         },
       };
     case "interface":

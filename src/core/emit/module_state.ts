@@ -63,6 +63,7 @@ export type HelperKey =
   | "remainder"
   | "divide"
   | "round"
+  | "tryInt"
   | "at"
   | "sort"
   | "schedule"
@@ -79,6 +80,7 @@ const HELPER_NAMES: Readonly<Record<NamedHelperKey, string>> = {
   remainder: "$rem",
   divide: "$div",
   round: "$round",
+  tryInt: "$tryInt",
   at: "$at",
   sort: "$sort",
   schedule: "$schedule",
@@ -115,6 +117,7 @@ export interface EmitNames {
   remainder(): string;
   divide(): string;
   round(): string;
+  tryInt(): string;
   at(): string;
   sort(): string;
   schedule(): string;
@@ -610,6 +613,7 @@ export function ModuleState(
     sort: () => moduleStateHelper("sort"),
     schedule: () => moduleStateHelper("schedule"),
     round: () => moduleStateHelper("round"),
+    tryInt: () => moduleStateHelper("tryInt"),
     unmatched: () => moduleStateHelper("unmatched"),
     booleanCondition: () => moduleStateHelper("booleanCondition"),
     sealed: () => moduleStateHelper("sealed"),

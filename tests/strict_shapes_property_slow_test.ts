@@ -943,6 +943,31 @@ const POSITIONS: readonly Position3[] = [
     expected: (d) => 5 + d.a,
   },
   {
+    name: "get",
+    label: "array",
+    result: "Int",
+    operand: "mkPairInts()",
+    body: (o) => `get(${o}, 1)`,
+    expected: (d) => d.b,
+  },
+  {
+    name: "get",
+    label: "index",
+    result: "Int",
+    operand: "mkInt()",
+    body: (o) =>
+      `{ const i = ${o}\n  if (i >= 0 && i < len(${BIG})) { get(${BIG}, i) } else { 0 } }`,
+    expected: (d) => 5 + d.a,
+  },
+  {
+    name: "tryInt",
+    label: "value",
+    result: "Int",
+    operand: "mkInt()",
+    body: (o) => `match tryInt(${o}) { Some(value) => value, None => 0 }`,
+    expected: (d) => d.a,
+  },
+  {
     name: "sort",
     label: "array",
     result: "Int[]",
@@ -1116,6 +1141,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
 const HEAD3 = (d: Draws): string =>
   `type Int = int
 type PosInt = int where (n) => n > 0
+type PairInts = Int[] where (xs) => len(xs) > 1
 type Bool = boolean
 type Text = string
 type Delay = Duration where (d) => d >= 0ms
@@ -1131,6 +1157,8 @@ const mkPosInt = (): PosInt ~> { sleep(1ms)
   PosInt(${d.a}) }
 const mkInts = (): Int[] ~> { sleep(1ms)
   [${d.a}, ${d.b}, ${d.c}] }
+const mkPairInts = (): PairInts ~> { sleep(1ms)
+  PairInts([${d.a}, ${d.b}, ${d.c}]) }
 const mkText = (): Text ~> { sleep(1ms)
   "abc" }
 const mkDur = (): Duration ~> { sleep(1ms)
@@ -1188,7 +1216,7 @@ const L3_SEEDS = [3] as const;
 for (const seed of L3_SEEDS) {
   Deno.test(`BP2-33.L3: seed ${seed} an effectful operand gives the value of its bind-first form`, async () => {
     const programs = operandPrograms(makeRandom(seed));
-    assertEquals(programs.length, 88);
+    assertEquals(programs.length, 94);
     const ran = await runPrograms(programs, "effektive-shapes-l3-");
     assertValues(seed, ran);
   });

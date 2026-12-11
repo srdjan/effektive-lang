@@ -29,6 +29,8 @@ const UNITLESS_BUILTINS: readonly (BuiltinCallName | undefined)[] = [
   "ceil",
   "text",
   "at",
+  "get",
+  "tryInt",
 ];
 
 import {
@@ -43,6 +45,7 @@ import {
   INSTANT_ID,
   type Parameter,
   type Pattern,
+  SAFE_INT_ID,
   SCHEMA_ERROR_ID,
   type Span,
   type Type,
@@ -1833,6 +1836,21 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         `${path}.arguments[1]`,
       );
     }
+    if (
+      builtin === "get" && outs.length === 2 &&
+      unfold(env, outs[0].type).kind === "array" &&
+      fits(env, outs[1].type, INT) &&
+      !identityMembers(env, outs[1].type).some((member) =>
+        isDurationType(env, member) || isInstantType(env, member)
+      )
+    ) {
+      refinements = refinements.builtinIndexBounds(
+        e,
+        e.arguments[0],
+        e.arguments[1],
+        path,
+      );
+    }
     return derivedResult(
       fn.result,
       combine([callee, ...outs, invocationOf(fn)]),
@@ -2551,9 +2569,25 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           fitsEquality(env, right.type, left.type));
       return structural ? derivedResult(BOOLEAN, active) : mismatch();
     }
+    function finishArithmetic(resultType: Type): Comp {
+      if (
+        (e.operator === "+" || e.operator === "-" || e.operator === "*") &&
+        fits(env, resultType, INT) &&
+        e.proofs?.some((proof) => proof.target === SAFE_INT_ID)
+      ) {
+        refinements = refinements.builtinSafeInt(
+          e,
+          e.left,
+          e.operator,
+          e.right,
+          path,
+        );
+      }
+      return derivedResult(resultType, active);
+    }
     const instant = instantArithmetic(e.operator, left.type, right.type);
     if (instant === "mismatch") return mismatch();
-    if (instant !== undefined) return derivedResult(instant, active);
+    if (instant !== undefined) return finishArithmetic(instant);
     const duration = durationArithmetic(e.operator, left.type, right.type);
     if (duration === "mismatch") return mismatch();
     if (duration !== undefined) {
@@ -2565,14 +2599,14 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           `${path}.right`,
         );
       }
-      return derivedResult(duration, active);
+      return finishArithmetic(duration);
     }
     if (l === undefined || r === undefined || !compatibleClasses(env, l, r)) {
       return mismatch();
     }
     if (shared !== undefined && (e.operator === "+" || e.operator === "-")) {
       refinements = refinements.retain(e, shared, path);
-      return derivedResult(shared, active);
+      return finishArithmetic(shared);
     }
     // One named operand and one unnamed operand that fits its body keep the name.
     const adopted = e.operator !== "/"
@@ -2588,7 +2622,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         );
       }
       refinements = refinements.retain(e, adopted, path);
-      return derivedResult(adopted, active);
+      return finishArithmetic(adopted);
     }
     if (isNumericClass(env, l)) {
       const integral = e.operator !== "/" && fits(env, left.type, INT) &&
@@ -2601,7 +2635,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           `${path}.right`,
         );
       }
-      return derivedResult(integral ? INT : NUMBER, active);
+      return finishArithmetic(integral ? INT : NUMBER);
     }
     if (e.operator === "+" && isStringClass(env, l) && isStringClass(env, r)) {
       const sl = stringIdentityOf(env, left.type);

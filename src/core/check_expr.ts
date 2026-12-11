@@ -163,6 +163,7 @@ import type { StreamContext } from "./check_builtins/stream.ts";
 import { inferArrowInputs } from "./infer_inputs.ts";
 import type { BodyEnv } from "./body_env.ts";
 import {
+  IN_BOUNDS_INDEX_ID,
   NON_EMPTY_JOBS_ID,
   NON_EMPTY_JOBS_PREDICATE,
   NON_NEG_DURATION_ID,
@@ -326,6 +327,12 @@ type BodyChecker =
       node: NodeId,
       exprType: TypeRef,
       what: string,
+    ) => BodyChecker;
+    readonly requireInBoundsIndex: (
+      node: NodeId,
+      array: NodeId,
+      arrayType: TypeRef,
+      index: NodeId,
     ) => BodyChecker;
     readonly inlineStreamCallback: (name: string, arg: Arg) => BodyChecker;
     readonly noPipeline: (name: string, args: readonly Arg[]) => BodyChecker;
@@ -892,6 +899,27 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         "the randomInt range",
         ORDERED_BOUNDS_ID,
         "min < max",
+      )
+    ) {
+      return checker;
+    }
+    return checker;
+  }
+
+  function requireInBoundsIndex(
+    node: NodeId,
+    array: NodeId,
+    arrayType: TypeRef,
+    index: NodeId,
+  ): BodyChecker {
+    const decision = refinements.proveIndexBounds(array, arrayType, index);
+    if (
+      recordRefinement(
+        node,
+        decision,
+        "the index",
+        IN_BOUNDS_INDEX_ID,
+        "0 <= index && index < len(array)",
       )
     ) {
       return checker;
@@ -2904,6 +2932,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       operator,
       left.type,
       right.type,
+      kids[0],
       kids[1],
       combine([left, right]),
       () => {
@@ -2931,7 +2960,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       parts.operator,
       minus ? fixed : operand.type,
       minus ? operand.type : fixed,
-      undefined,
+      minus ? "zero" : undefined,
+      minus ? operandNode : undefined,
       combine([operand]),
       () => `an operand of type ${show(operand.type)}`,
     );
@@ -2947,6 +2977,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     display: string,
     left: TypeRef,
     right: TypeRef,
+    leftNode: NodeId | "zero" | undefined,
     rightNode: NodeId | undefined,
     eff: EffectSet,
     operands: () => string,
@@ -2985,6 +3016,27 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         identity.id === DURATION_ID;
       if (integerRemainder || durationDivision) {
         checker = requireNonZero(rightNode, right, "the divisor");
+      }
+      if (
+        (operator === "+" || operator === "-" || operator === "*") &&
+        leftNode !== undefined &&
+        isIntegerType(table, result.type)
+      ) {
+        const safeProof = refinements.tryProveSafeInt(
+          leftNode,
+          operator,
+          rightNode,
+        );
+        if (safeProof !== undefined) {
+          const target = unparen(tree, node);
+          const current = bodyTable.proofs.get(target) ?? [];
+          if (!current.some((proof) => proof.target === safeProof.target)) {
+            bodyBuilder = bodyBuilder.recordProofs(target, [
+              ...current,
+              safeProof,
+            ]);
+          }
+        }
       }
     }
     if (
@@ -3887,6 +3939,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     finish: finish,
     checkFit: checkFit,
     requireNonZero: requireNonZero,
+    requireInBoundsIndex: requireInBoundsIndex,
     requireNonNegDuration: requireNonNegDuration,
     requireRetryScheduleDelay: requireRetryScheduleDelay,
     requireOrderedBounds: requireOrderedBounds,

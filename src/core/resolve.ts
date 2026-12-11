@@ -137,6 +137,8 @@ const PRELUDE = {
   text: { shadowable: true, retiredStage: true },
   len: { shadowable: true, retiredStage: true },
   at: { shadowable: true, retiredStage: true },
+  get: { shadowable: true },
+  tryInt: { shadowable: true },
   sort: { shadowable: true, retiredStage: true },
 } as const;
 export type PreludeName = keyof typeof PRELUDE;

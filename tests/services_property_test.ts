@@ -282,6 +282,18 @@ const DIRECT: readonly StageRow[] = [
     call: "transduceStream(lead(), takeSink(2))",
   },
   {
+    name: "get",
+    value: LIST,
+    pipe: "get(0)",
+    call: "{ const xs = lead(); if (len(xs) > 0) { get(xs, 0) } else { 0 } }",
+  },
+  {
+    name: "tryInt",
+    value: "1",
+    pipe: "tryInt",
+    call: "tryInt(lead())",
+  },
+  {
     name: "uninterruptible",
     value: "defer(Cfg.limit())",
     pipe: "uninterruptible",
@@ -500,8 +512,8 @@ for (
       rows: DIRECT,
       message: (name: string) =>
         `type-mismatch/010 \`${name}\` requires direct call syntax`,
-      accepted: 80,
-      rejected: 88,
+      accepted: 96,
+      rejected: 104,
     },
     {
       label: "retired",

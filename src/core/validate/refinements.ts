@@ -13,6 +13,7 @@ import {
   type LocalId,
   type Parameter,
   type RefinementProof,
+  SAFE_INT_ID,
   type Type,
   type TypeDecl,
   type TypeId,
@@ -42,6 +43,12 @@ const AGGREGATE_STEPS = 100_000;
 export const NON_ZERO_INT_ID: TypeId = "type:effect/NonZeroInt";
 export const NON_NEG_DURATION_ID: TypeId = "type:effect/NonNegDuration";
 export const NON_EMPTY_JOBS_ID: TypeId = "type:effect/NonEmptyJobs";
+export const IN_BOUNDS_INDEX_ID: TypeId = "type:effect/InBoundsIndex";
+const MAX_SAFE_INT = 9007199254740991n;
+const MIN_SAFE_INT = -9007199254740991n;
+const HALF_SAFE_INT = 4503599627370495n;
+const MIN_HALF_SAFE_INT = -4503599627370495n;
+const SQRT_SAFE_INT = 94906265n;
 export const ORDERED_BOUNDS_ID: TypeId = "type:effect/OrderedBounds";
 
 export const NON_ZERO_INT_PREDICATE: Predicate = {
@@ -141,6 +148,19 @@ export type RefinementValidator = {
     operator: "<" | "<=" | "===" | "!==" | ">=" | ">",
     right: Expr,
     target: TypeId,
+    path: string,
+  ) => RefinementValidator;
+  readonly builtinIndexBounds: (
+    expression: Expr,
+    array: Expr,
+    index: Expr,
+    path: string,
+  ) => RefinementValidator;
+  readonly builtinSafeInt: (
+    expression: Expr,
+    left: Expr,
+    operator: "+" | "-" | "*",
+    right: Expr,
     path: string,
   ) => RefinementValidator;
   readonly retryScheduleDelay: (
@@ -520,6 +540,82 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       ? undefined
       : compare(l, operator, r);
     ctx = verifyGoalProof(expression, target, goal, [], path);
+    return validator;
+  }
+
+  /** Independently verifies an in-bounds array index proof (`0 <= i && i < len(xs)`). */
+  function builtinIndexBounds(
+    expression: Expr,
+    array: Expr,
+    index: Expr,
+    path: string,
+  ): RefinementValidator {
+    const idx = linear(index);
+    if (idx === undefined) {
+      ctx = verifyGoalProof(
+        expression,
+        IN_BOUNDS_INDEX_ID,
+        undefined,
+        [],
+        path,
+      );
+      return validator;
+    }
+    const zero = zeroLinear();
+    const lower = compare(zero, "<=", idx);
+    if (lower === undefined) {
+      ctx = verifyGoalProof(
+        expression,
+        IN_BOUNDS_INDEX_ID,
+        undefined,
+        [],
+        path,
+      );
+      return validator;
+    }
+    const xsLen = linearAt(array, [], true);
+    if (xsLen !== undefined) {
+      const upper = compare(idx, "<", xsLen);
+      const goal = upper === undefined
+        ? undefined
+        : canonicalAnd([lower, upper]);
+      ctx = verifyGoalProof(expression, IN_BOUNDS_INDEX_ID, goal, [], path);
+      return validator;
+    }
+    const lenFacts = [
+      ...inputTypeAssumptions(ctx, array.type),
+      ...exprBounds(array, linearForInput(true), true),
+    ];
+    if (lenFacts.length === 0) {
+      ctx = verifyGoalProof(
+        expression,
+        IN_BOUNDS_INDEX_ID,
+        undefined,
+        [],
+        path,
+      );
+      return validator;
+    }
+    const upper = compare(idx, "<", linearForInput(true));
+    const goal = upper === undefined ? undefined : canonicalAnd([lower, upper]);
+    ctx = verifyGoalProof(expression, IN_BOUNDS_INDEX_ID, goal, lenFacts, path);
+    return validator;
+  }
+
+  /** Independently verifies an overflow-free safe integer arithmetic proof. */
+  function builtinSafeInt(
+    expression: Expr,
+    left: Expr,
+    operator: "+" | "-" | "*",
+    right: Expr,
+    path: string,
+  ): RefinementValidator {
+    const l = linear(left);
+    const r = linear(right);
+    const goal = l === undefined || r === undefined
+      ? undefined
+      : safeIntGoal(l, operator, r);
+    ctx = verifyGoalProof(expression, SAFE_INT_ID, goal, [], path);
     return validator;
   }
 
@@ -1079,6 +1175,8 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     retain: retain,
     builtinPredicate: builtinPredicate,
     builtinComparison: builtinComparison,
+    builtinIndexBounds: builtinIndexBounds,
+    builtinSafeInt: builtinSafeInt,
     retryScheduleDelay: retryScheduleDelay,
     audit: audit,
   };
@@ -1468,6 +1566,68 @@ function compare(
   return a === undefined || b === undefined
     ? undefined
     : canonicalPredicate({ kind: "or", operands: [a, b] });
+}
+
+function inRangePredicate(
+  expr: Linear,
+  min: bigint,
+  max: bigint,
+): Predicate | undefined {
+  const lo = compare(constantLinear(min), "<=", expr);
+  const hi = compare(expr, "<=", constantLinear(max));
+  return lo === undefined || hi === undefined
+    ? undefined
+    : canonicalAnd([lo, hi]);
+}
+
+function safeIntGoal(
+  l: Linear,
+  operator: "+" | "-" | "*",
+  r: Linear,
+): Predicate | undefined {
+  if (operator === "+") {
+    const sum = addLinear(l, r, 1n);
+    const direct = inRangePredicate(sum, MIN_SAFE_INT, MAX_SAFE_INT);
+    if (direct !== undefined) return direct;
+    const leftHalf = inRangePredicate(l, MIN_HALF_SAFE_INT, HALF_SAFE_INT);
+    const rightHalf = inRangePredicate(r, MIN_HALF_SAFE_INT, HALF_SAFE_INT);
+    return leftHalf === undefined || rightHalf === undefined
+      ? undefined
+      : canonicalAnd([leftHalf, rightHalf]);
+  }
+  if (operator === "-") {
+    const diff = addLinear(l, r, -1n);
+    return inRangePredicate(diff, MIN_SAFE_INT, MAX_SAFE_INT);
+  }
+  const lConst = l.terms.size === 0;
+  const rConst = r.terms.size === 0;
+  if (lConst && rConst) {
+    const prod = l.offset * r.offset;
+    const safeZero = prod !== 0n || (l.offset >= 0n && r.offset >= 0n);
+    return prod >= MIN_SAFE_INT && prod <= MAX_SAFE_INT && safeZero
+      ? { kind: "constant", value: true }
+      : undefined;
+  }
+  if (lConst && l.offset === 0n) {
+    return compare(zeroLinear(), "<=", r);
+  }
+  if (rConst && r.offset === 0n) {
+    return compare(zeroLinear(), "<=", l);
+  }
+  if (lConst && l.offset > 0n && l.offset <= MAX_SAFE_INT) {
+    return inRangePredicate(r, 0n, MAX_SAFE_INT / l.offset);
+  }
+  if (rConst && r.offset > 0n && r.offset <= MAX_SAFE_INT) {
+    return inRangePredicate(l, 0n, MAX_SAFE_INT / r.offset);
+  }
+  if (!lConst && !rConst) {
+    const leftSq = inRangePredicate(l, 0n, SQRT_SAFE_INT);
+    const rightSq = inRangePredicate(r, 0n, SQRT_SAFE_INT);
+    return leftSq === undefined || rightSq === undefined
+      ? undefined
+      : canonicalAnd([leftSq, rightSq]);
+  }
+  return undefined;
 }
 
 function negate(predicate: Predicate): Predicate {

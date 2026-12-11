@@ -1923,3 +1923,90 @@ Deno.test("cli proves race/concurrency safety, relational len, non-negative retr
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli proves total get indexing, tryInt, safe-int elision, and --audit-host FFI checks", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "total-indexing-and-host-audit" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      const emitted = Deno.readTextFileSync(`${project.root}/app.ts`);
+      assert(emitted.includes("xs[0]!"), emitted);
+      assert(emitted.includes("xs[i]!"), emitted);
+      assert(!emitted.includes("$at("), emitted);
+      assert(emitted.includes("const $tryInt ="), emitted);
+      assert(emitted.includes("? a + b : 0"), emitted);
+      assert(emitted.includes("=> a * b;"), emitted);
+      assert(emitted.includes("$int(a + b)"), emitted);
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        payloadOk: true,
+        head: 10,
+        pickValid: 30,
+        pickOut: 0,
+        trySafe: 42,
+        negZeroNormalized: true,
+        tryFracNone: true,
+        tryNaNNone: true,
+        tryInfNone: true,
+        tryBigNone: true,
+        boundedSum: 100,
+        scaled: 120,
+        rawAdd: 15,
+      }]);
+
+      // Clean host passes `--audit-host` (safe `as unknown` is permitted).
+      const cleanAudit = await project.cli(["check", ".", "--audit-host"]);
+      assertEquals(cleanAudit.exit, 0, cleanAudit.stdout + cleanAudit.stderr);
+      assert(
+        cleanAudit.stderr.includes("host audit: 1 file scanned, 0 findings"),
+        cleanAudit.stderr,
+      );
+
+      // Unsafe host escapes fail `--audit-host --pretty`.
+      await project.edit(
+        "bad_host.ts",
+        "// @ts-ignore\n" +
+          "export const bypass = (x: unknown) => x as any;\n" +
+          "export const dbl = (y: string) => (y as unknown) as number;\n",
+      );
+      const dirtyAudit = await project.cli([
+        "check",
+        ".",
+        "--audit-host",
+        "--pretty",
+      ]);
+      assertEquals(dirtyAudit.exit, 1, dirtyAudit.stdout + dirtyAudit.stderr);
+      assert(
+        dirtyAudit.stdout.includes("host-audit/001") &&
+          dirtyAudit.stdout.includes("host-audit/002"),
+        dirtyAudit.stdout,
+      );
+      assert(
+        dirtyAudit.stderr.includes("host audit: 2 files scanned, 3 findings"),
+        dirtyAudit.stderr,
+      );
+      await project.remove("bad_host.ts");
+
+      // Unguarded `get` and unit-typed `tryInt` fail `check`.
+      await project.edit(
+        "bad.eff",
+        'import { Int } from "./app.eff"\n' +
+          "export const badGet = (xs: Int[], i: Int): Int => get(xs, i)\n" +
+          "export const badTryInt = (): Option<Int> => tryInt(5ms)\n",
+      );
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assert(
+        bad.stdout.includes("type-mismatch/013") &&
+          bad.stdout.includes("type-mismatch/003"),
+        bad.stdout,
+      );
+      await project.remove("bad.eff");
+    },
+  );
+  assertReceipt(receipt);
+});

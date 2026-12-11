@@ -155,6 +155,8 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("text", 1),
   ...fixed("len", 1),
   ...fixed("at", 2),
+  ...fixed("get", 2),
+  ...fixed("tryInt", 1),
   ...bounded(
     "sort",
     1,

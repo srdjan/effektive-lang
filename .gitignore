@@ -30,6 +30,7 @@ fixtures/**/*.ts.map
 !fixtures/e2e/cli/schema-nullable-and-equality/main.ts
 !fixtures/e2e/cli/identity-erosion-and-ambient-rules/main.ts
 !fixtures/e2e/cli/concurrency-and-refinement-proofs/main.ts
+!fixtures/e2e/cli/total-indexing-and-host-audit/main.ts
 editors/vscode/node_modules/
 playground/dist/
 .playwright-mcp/

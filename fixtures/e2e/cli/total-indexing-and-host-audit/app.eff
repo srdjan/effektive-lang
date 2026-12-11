@@ -1,0 +1,18 @@
+export type Int = int
+export type Num = number
+export type Percent = int where (n) => n >= 0 && n <= 100
+export type NonEmpty = Int[] where (xs) => len(xs) > 0
+
+export const head = (xs: NonEmpty): Int => get(xs, 0)
+
+export const pick = (xs: Int[], i: Int): Int =>
+  if (i >= 0 && i < len(xs)) { get(xs, i) } else { 0 }
+
+export const parseCount = (x: Num): Option<Int> => tryInt(x)
+
+export const boundedSum = (a: Int, b: Int): Int =>
+  if (a >= 0 && a <= 100 && b >= 0 && b <= 100) { a + b } else { 0 }
+
+export const scaled = (a: Percent, b: Percent): Int => Int(a * b)
+
+export const rawAdd = (a: Int, b: Int): Int => a + b

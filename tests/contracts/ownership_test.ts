@@ -77,7 +77,7 @@ async function sourceFiles(): Promise<string[]> {
 
 Deno.test("every source file has exactly one owner", async () => {
   const files = await sourceFiles();
-  assertEquals(files.length, 156, "unexpected source file count");
+  assertEquals(files.length, 157, "unexpected source file count");
 
   const owners = new Map<string, Unit>();
   for (const file of files) {
@@ -107,6 +107,6 @@ Deno.test("the unit sizes match the recorded partition", async () => {
   assertEquals(counts.get("editor"), 9);
   assertEquals(counts.get("program"), 3);
   assertEquals(counts.get("host"), 10);
-  assertEquals(counts.get("cli"), 6);
+  assertEquals(counts.get("cli"), 7);
   assertEquals(counts.get("lsp"), 9);
 });

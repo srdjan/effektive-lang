@@ -121,6 +121,8 @@ const BUILTIN_INSTANCE_NAMES = [
   "text",
   "len",
   "at",
+  "get",
+  "tryInt",
   "sort",
   "concat",
 ] as const;

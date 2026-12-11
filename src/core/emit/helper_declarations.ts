@@ -63,6 +63,18 @@ export function roundDeclaration(scope: ModuleState): Doc {
     ";",
   ];
 }
+/** `const $tryInt = ...`: `Some` of a safe integer (normalizing `-0`), else `None`. */
+export function tryIntDeclaration(scope: ModuleState): Doc {
+  const name = scope.tryInt();
+  const option = scope.effect("Option");
+  return [
+    `const ${name} = (value: number): ${option}.Option<number> => `,
+    braces([
+      `return Number.isSafeInteger(value) ? ${option}.some(value + 0) : ${option}.none();`,
+    ]),
+    ";",
+  ];
+}
 /** `const $at = ...`: `Some` of the element at an index in range, else `None`. An element can be `null`. */
 export function atDeclaration(scope: ModuleState): Doc {
   const name = scope.at();

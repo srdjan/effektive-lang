@@ -22,6 +22,8 @@ export const DURATION_ID: TypeId = "type:effect/Duration";
  * time it is a number of milliseconds since the Unix epoch. It is closed.
  */
 export const INSTANT_ID: TypeId = "type:effect/Instant";
+/** Proof target for integer arithmetic statically proved to stay within safe integers without `-0`. */
+export const SAFE_INT_ID: TypeId = "type:effect/SafeInt";
 export type IdentityCandidate = string;
 export type UnitIdentityMatch = boolean;
 /** The closed builtin unit identities: no unnamed value fits one, and each erases to a number. */

@@ -1,0 +1,92 @@
+{
+  "inputs": {
+    "app.eff": "sha256:1d02b34b6df201e5fad7b8e2e8a11362d6579442bb53ac9e1a2d68f34eaf64e8",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:8afa87bdba9fc03e35951309d182b783bf5cbf2fcbe52c680b3c2b9ba333f52c"
+  },
+  "scenario": "cli/total-indexing-and-host-audit",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "app.ts": "sha256:22b192f99dfdd95964d0baf4aa7ba44d7be7f7ec2e2e2590b1177707bfcfb781",
+        "app.ts.map": "sha256:1a8c6f995129674baf549fc2ddabd6a2f80f8b08112de742e7a76e2d15244032"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"payloadOk\":true,\"head\":10,\"pickValid\":30,\"pickOut\":0,\"trySafe\":42,\"negZeroNormalized\":true,\"tryFracNone\":true,\"tryNaNNone\":true,\"tryInfNone\":true,\"tryBigNone\":true,\"boundedSum\":100,\"scaled\":120,\"rawAdd\":15}\n"
+    },
+    {
+      "argv": [
+        "check",
+        ".",
+        "--audit-host"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\nhost audit: 1 file scanned, 0 findings\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "bad_host.ts",
+      "sha256": "sha256:68ac2eabea43c65d51eb5224b22d74a5a1a6714185f23f238769303267e72964"
+    },
+    {
+      "argv": [
+        "check",
+        ".",
+        "--audit-host",
+        "--pretty"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\nhost audit: 2 files scanned, 3 findings\n",
+      "stdout": "-- ERROR [host-audit/002] ------------------------------------ bad_host.ts:1:4\n\n`@ts-ignore` suppresses TypeScript checks at the host boundary\n\n1 | // @ts-ignore\n  |    ^^^^^^^^^^\n\nHint: remove the directive and fix the type mismatch or validate untrusted data through an Effektive checked entry or Schema\n\n-- ERROR [host-audit/001] ----------------------------------- bad_host.ts:2:41\n\nunsafe `as any` assertion bypasses host-boundary type checks\n\n2 | export const bypass = (x: unknown) => x as any;\n  |                                         ^^^^^^\n\nHint: avoid `as any`; pass `unknown` into a checked Effektive entry or decode with an exported Schema\n\n-- ERROR [host-audit/001] ----------------------------------- bad_host.ts:3:38\n\nunsafe `as unknown as` double assertion bypasses host-boundary type checks\n\n3 | export const dbl = (y: string) => (y as unknown) as number;\n  |                                      ^^^^^^^^^^^^^^^^^^^^^\n\nHint: keep `as unknown` and validate the value through a checked Effektive entry or exported Schema instead of force-casting\n"
+    },
+    {
+      "kind": "edit",
+      "path": "bad_host.ts",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "bad.eff",
+      "sha256": "sha256:bc97feb0f39f87dd058c1c3437b97320e52e2b53cb1d8a8380eedaefde6af038"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 2 diagnostics\n",
+      "stdout": "bad.eff:2:51: error type-mismatch/013: the index does not prove the required refinement InBoundsIndex\nbad.eff:3:52: error type-mismatch/003: the argument has type Duration, but number is expected\n"
+    },
+    {
+      "kind": "edit",
+      "path": "bad.eff",
+      "sha256": "deleted"
+    }
+  ],
+  "twins": {}
+}
