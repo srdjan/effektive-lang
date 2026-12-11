@@ -455,17 +455,20 @@ export function completionsAt(
   if (previousKind === TokenKind.Dot) {
     return memberCompletions(site, previousToken);
   }
-  // At an adjacent separator, prefer the requirement or provision slot to its opener.
-  const insideSlot = previousToken >= 0 &&
-      tree.lexed.ends[previousToken] === site.start &&
-      (previousKind === TokenKind.Lt || previousKind === TokenKind.Comma ||
-        previousKind === TokenKind.Pipe)
-    ? nameContextAt(tree, site.start, false)
-    : undefined;
-  const nameContext =
-    insideSlot?.context === "with" || insideSlot?.context === "service"
-      ? insideSlot
-      : nameContextAt(tree, site.start, true);
+  const slotContextAt = (at: number, includeEnd: boolean) => {
+    const found = nameContextAt(tree, at, includeEnd);
+    return found.context === "with" || found.context === "service"
+      ? found
+      : undefined;
+  };
+  // After a separator, prefer the requirement or provision slot to its opener:
+  // the word at the cursor, or else the empty entry at the separator end.
+  const afterSeparator = previousKind === TokenKind.Lt ||
+    previousKind === TokenKind.Comma || previousKind === TokenKind.Pipe;
+  const nameContext = (afterSeparator
+    ? slotContextAt(site.start, false) ??
+      slotContextAt(tree.lexed.ends[previousToken], true)
+    : undefined) ?? nameContextAt(tree, site.start, true);
   const syntaxContext = previousKind === TokenKind.KwWith
     ? "with"
     : nameContext.context;

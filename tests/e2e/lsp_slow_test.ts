@@ -335,6 +335,124 @@ Deno.test("the editor offers retired stages in direct calls", async () => {
   assertReceipt(receipt);
 });
 
+const SEPARATOR_SLOT_TEXT = `type Text = string
+
+service Users {
+  read(): Text
+  write(): void
+}
+
+service Audit {
+  write(): void
+}
+
+export const load = (): Text with Users.read |  ~> Users.read()
+export type Provided = Layer<Users | , never, never>
+export type Required = Layer<Users, never, >
+`;
+
+Deno.test("the editor offers slot entries after a separator and a space", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "lsp",
+      name: "separator-slot-completion",
+      source: "e2e/lsp/arrow-quick-fix",
+    },
+    (project) =>
+      withEditor(project, async (editor) => {
+        await editor.initialize();
+        await editor.open("main.eff", SEPARATOR_SLOT_TEXT, 1);
+        const requirement = {
+          start: { line: 11, character: 47 },
+          end: { line: 11, character: 47 },
+        };
+        assertEquals(
+          await editor.completion("main.eff", { line: 11, character: 47 }),
+          {
+            isIncomplete: false,
+            items: [
+              {
+                label: "Audit.write",
+                kind: 2,
+                textEdit: { range: requirement, newText: "Audit.write" },
+              },
+              {
+                label: "Scope",
+                kind: 8,
+                textEdit: { range: requirement, newText: "Scope" },
+              },
+              {
+                label: "Users.read",
+                kind: 2,
+                textEdit: { range: requirement, newText: "Users.read" },
+              },
+              {
+                label: "Users.write",
+                kind: 2,
+                textEdit: { range: requirement, newText: "Users.write" },
+              },
+            ],
+          },
+        );
+        const provided = {
+          start: { line: 12, character: 37 },
+          end: { line: 12, character: 37 },
+        };
+        assertEquals(
+          await editor.completion("main.eff", { line: 12, character: 37 }),
+          {
+            isIncomplete: false,
+            items: [
+              {
+                label: "Audit",
+                kind: 8,
+                textEdit: { range: provided, newText: "Audit" },
+              },
+              {
+                label: "Users",
+                kind: 8,
+                textEdit: { range: provided, newText: "Users" },
+              },
+            ],
+          },
+        );
+        const layerRequirement = {
+          start: { line: 13, character: 43 },
+          end: { line: 13, character: 43 },
+        };
+        assertEquals(
+          await editor.completion("main.eff", { line: 13, character: 43 }),
+          {
+            isIncomplete: false,
+            items: [
+              {
+                label: "Audit.write",
+                kind: 2,
+                textEdit: { range: layerRequirement, newText: "Audit.write" },
+              },
+              {
+                label: "Scope",
+                kind: 8,
+                textEdit: { range: layerRequirement, newText: "Scope" },
+              },
+              {
+                label: "Users.read",
+                kind: 2,
+                textEdit: { range: layerRequirement, newText: "Users.read" },
+              },
+              {
+                label: "Users.write",
+                kind: 2,
+                textEdit: { range: layerRequirement, newText: "Users.write" },
+              },
+            ],
+          },
+        );
+      }),
+  );
+  assertReceipt(receipt);
+});
+
 const RETYPED_TEXT =
   'type Int = int\ntype Text = string\n\nexport const answer = (): Text => "x"\n';
 

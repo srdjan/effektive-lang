@@ -1,0 +1,454 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.eff": "sha256:f6885582c4e1ea5af02d7ad9c56b50ba3ce7f01aa4a384f50e9e8366a381b9ff"
+  },
+  "scenario": "lsp/separator-slot-completion",
+  "steps": [
+    {
+      "direction": "send",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialize",
+      "params": {
+        "capabilities": {},
+        "processId": null,
+        "rootUri": "file://<root>"
+      }
+    },
+    {
+      "answers": "initialize",
+      "direction": "receive",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "capabilities": {
+          "codeActionProvider": {
+            "codeActionKinds": [
+              "quickfix",
+              "refactor.rewrite"
+            ]
+          },
+          "completionProvider": {
+            "triggerCharacters": [
+              "."
+            ]
+          },
+          "definitionProvider": true,
+          "documentSymbolProvider": true,
+          "hoverProvider": true,
+          "inlayHintProvider": true,
+          "positionEncoding": "utf-16",
+          "referencesProvider": true,
+          "renameProvider": {
+            "prepareProvider": true
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenModifiers": [
+                "declaration",
+                "readonly",
+                "effect"
+              ],
+              "tokenTypes": [
+                "type",
+                "class",
+                "interface",
+                "parameter",
+                "variable",
+                "property",
+                "function",
+                "method",
+                "keyword",
+                "string",
+                "number",
+                "comment",
+                "operator"
+              ]
+            }
+          },
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "textDocumentSync": {
+            "change": 2,
+            "openClose": true,
+            "save": {
+              "includeText": false
+            }
+          }
+        },
+        "serverInfo": {
+          "name": "effektive"
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialized",
+      "params": {}
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "languageId": "effektive",
+          "text": "type Text = string\n\nservice Users {\n  read(): Text\n  write(): void\n}\n\nservice Audit {\n  write(): void\n}\n\nexport const load = (): Text with Users.read |  ~> Users.read()\nexport type Provided = Layer<Users | , never, never>\nexport type Required = Layer<Users, never, >\n",
+          "uri": "file://<root>/main.eff",
+          "version": 1
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "syntax/008",
+            "message": "expected a name, found `~>`",
+            "range": {
+              "end": {
+                "character": 50,
+                "line": 11
+              },
+              "start": {
+                "character": 48,
+                "line": 11
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          },
+          {
+            "code": "syntax/008",
+            "message": "expected a name, found `,`",
+            "range": {
+              "end": {
+                "character": 38,
+                "line": 12
+              },
+              "start": {
+                "character": 37,
+                "line": 12
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          },
+          {
+            "code": "syntax/008",
+            "message": "expected a name, found `>`",
+            "range": {
+              "end": {
+                "character": 44,
+                "line": 13
+              },
+              "start": {
+                "character": 43,
+                "line": 13
+              }
+            },
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 1
+      }
+    },
+    {
+      "direction": "send",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 47,
+          "line": 11
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 2,
+            "label": "Audit.write",
+            "textEdit": {
+              "newText": "Audit.write",
+              "range": {
+                "end": {
+                  "character": 47,
+                  "line": 11
+                },
+                "start": {
+                  "character": 47,
+                  "line": 11
+                }
+              }
+            }
+          },
+          {
+            "kind": 8,
+            "label": "Scope",
+            "textEdit": {
+              "newText": "Scope",
+              "range": {
+                "end": {
+                  "character": 47,
+                  "line": 11
+                },
+                "start": {
+                  "character": 47,
+                  "line": 11
+                }
+              }
+            }
+          },
+          {
+            "kind": 2,
+            "label": "Users.read",
+            "textEdit": {
+              "newText": "Users.read",
+              "range": {
+                "end": {
+                  "character": 47,
+                  "line": 11
+                },
+                "start": {
+                  "character": 47,
+                  "line": 11
+                }
+              }
+            }
+          },
+          {
+            "kind": 2,
+            "label": "Users.write",
+            "textEdit": {
+              "newText": "Users.write",
+              "range": {
+                "end": {
+                  "character": 47,
+                  "line": 11
+                },
+                "start": {
+                  "character": 47,
+                  "line": 11
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 37,
+          "line": 12
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 8,
+            "label": "Audit",
+            "textEdit": {
+              "newText": "Audit",
+              "range": {
+                "end": {
+                  "character": 37,
+                  "line": 12
+                },
+                "start": {
+                  "character": 37,
+                  "line": 12
+                }
+              }
+            }
+          },
+          {
+            "kind": 8,
+            "label": "Users",
+            "textEdit": {
+              "newText": "Users",
+              "range": {
+                "end": {
+                  "character": 37,
+                  "line": 12
+                },
+                "start": {
+                  "character": 37,
+                  "line": 12
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/completion",
+      "params": {
+        "position": {
+          "character": 43,
+          "line": 13
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/completion",
+      "direction": "receive",
+      "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "isIncomplete": false,
+        "items": [
+          {
+            "kind": 2,
+            "label": "Audit.write",
+            "textEdit": {
+              "newText": "Audit.write",
+              "range": {
+                "end": {
+                  "character": 43,
+                  "line": 13
+                },
+                "start": {
+                  "character": 43,
+                  "line": 13
+                }
+              }
+            }
+          },
+          {
+            "kind": 8,
+            "label": "Scope",
+            "textEdit": {
+              "newText": "Scope",
+              "range": {
+                "end": {
+                  "character": 43,
+                  "line": 13
+                },
+                "start": {
+                  "character": 43,
+                  "line": 13
+                }
+              }
+            }
+          },
+          {
+            "kind": 2,
+            "label": "Users.read",
+            "textEdit": {
+              "newText": "Users.read",
+              "range": {
+                "end": {
+                  "character": 43,
+                  "line": 13
+                },
+                "start": {
+                  "character": 43,
+                  "line": 13
+                }
+              }
+            }
+          },
+          {
+            "kind": 2,
+            "label": "Users.write",
+            "textEdit": {
+              "newText": "Users.write",
+              "range": {
+                "end": {
+                  "character": 43,
+                  "line": 13
+                },
+                "start": {
+                  "character": 43,
+                  "line": 13
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "shutdown"
+    },
+    {
+      "answers": "shutdown",
+      "direction": "receive",
+      "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": null
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "exit"
+    },
+    {
+      "kind": "lsp-stderr",
+      "text": ""
+    }
+  ],
+  "twins": {}
+}
