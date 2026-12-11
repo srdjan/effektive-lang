@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.23.0 - 2026-12-11
+
 - Added proof-carrying total array indexing `get(xs, i): E`: takes an array (or identity over one) and a non-unit `int` index in a direct, shadowable call, requires a compile-time proof of `0 <= i && i < len(xs)` (`type:effect/InBoundsIndex`, `type-mismatch/013` with hint `0 <= index && index < len(array)`), is verified independently by the IR validator (including refined array call results and bounded list spreads), and emits guardless `xs[i]!` with zero `Option` allocation and zero runtime bounds check.
 
 - Added total `tryInt(x: number): Option<int>`: takes a non-unit `number` (or `int` / numeric identity) in a direct, shadowable call and emits `$tryInt(x)` returning `Some(x + 0)` for safe integers (normalizing `-0` to `+0`) and `None` for `NaN`, infinities, fractions, or out-of-range values with zero runtime throws.
