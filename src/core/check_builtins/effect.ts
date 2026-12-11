@@ -72,6 +72,7 @@ export type EffectContext =
       root: NodeId,
       entries: readonly ContractEntry[],
     ): readonly RelatedSpan[];
+    outerRefWrites(root: NodeId): readonly RelatedSpan[];
     readonly services: Pick<ReadonlyMap<ServiceId, ServiceDecl>, "get">;
     fact(node: NodeId, fact: NodeFact): EffectContext;
     arity(
@@ -156,7 +157,10 @@ function checkRetrySafety(
     const method = service?.methods.find((candidate) => candidate.id === cap);
     return method === undefined || method.replayability === undefined;
   });
-  if (unsafeMethods.length === 0 && !hasScope) return c;
+  const refWrites = c.outerRefWrites(bodyRoot);
+  if (unsafeMethods.length === 0 && !hasScope && refWrites.length === 0) {
+    return c;
+  }
   if (unsafeMethods.length > 0) {
     const related = c.originsOf(
       bodyRoot,
@@ -185,6 +189,14 @@ function checkRetrySafety(
       "`retry` cannot replay unscoped `Scope`; wrap `forkScoped` in `scoped(...)` inside the `retry` body",
       node,
       related,
+    );
+  }
+  if (refWrites.length > 0) {
+    c = c.reportRelated(
+      "requirement-contract/003",
+      "`retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`",
+      node,
+      refWrites,
     );
   }
   return c;

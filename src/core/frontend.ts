@@ -39,6 +39,29 @@ export type {
   MatrixClassification,
   MatrixRow,
 } from "./architecture_matrix.ts";
+export {
+  buildProjectInterface,
+  diffProjectInterfaces,
+  formatContractDiff,
+  INTERFACE_SNAPSHOT_VERSION,
+  parseProjectInterface,
+  serializeProjectInterface,
+} from "./contract_diff.ts";
+export type {
+  ChangeKind,
+  ChangeLevel,
+  ContractChange,
+  ContractDiff,
+  ContractErrorDecl,
+  ContractMethodDecl,
+  ContractPayload,
+  ContractServiceDecl,
+  ContractTypeDecl,
+  ContractValueDecl,
+  ModuleContract,
+  ProjectInterface,
+  SemVerBump,
+} from "./contract_diff.ts";
 export { lowerModule, lowerProject } from "./lower.ts";
 export type { LowerError } from "./lower.ts";
 export { serializeModule } from "./serialize.ts";
@@ -71,9 +94,11 @@ export {
   categoryOf,
   describeCode,
   makeDiagnostic,
+  makeDiagnosticWithHint,
   makeDiagnosticWithRelated,
   normalizeDiagnostics,
   registeredCodes,
+  repairCode,
 } from "./diagnostics.ts";
 export type { Diagnostic, DiagnosticCode, Severity } from "./diagnostics.ts";
 

@@ -1,0 +1,7 @@
+export type BookId = string
+export type Title = string
+export type Book = { id: BookId, title: Title }
+export type Positive = int where (n) => n > 0
+export service Store {
+  readonly find(id: BookId): Book
+}

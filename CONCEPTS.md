@@ -212,7 +212,7 @@ A quick fix in the editor and `effektive check --fix` replace the wrong arrow. A
 
 The failure set or service set that the compiler solves from a function body, when the header omits the clause.
 Every function with a body infers an omitted `fails` clause. Only a local function infers an omitted `with` clause.
-A new failure in an exported function with an inferred failure set reaches host TypeScript with no diagnostic. A written `fails` clause guards against this.
+A new failure in an exported function with an inferred failure set reaches host TypeScript with no diagnostic. A written `fails` clause or `effektive diff --fail-on-major` against a saved `effektive interface` snapshot guards against this.
 
 ### Contract origin
 
@@ -231,7 +231,7 @@ An unresolved origin retains the requirements of the checked expression type.
 ### Replayability
 
 An optional contextual `readonly` or `idempotent` modifier on a `service` method declaration.
-Unannotated methods default to non-idempotent writes; `retry` and replayable `layer` method implementations reject incompatible operations (`requirement-contract/003`).
+Unannotated methods default to non-idempotent writes; `retry` and replayable `layer` method implementations reject incompatible operations, and `retry` also rejects direct writes (`setRef` or `updateRef`) to an outer `Ref` (`requirement-contract/003`).
 `readonly` promises that a call has no observable effect. `idempotent` promises law R: a failed call that `retry` repeats, followed by a successful call with equal arguments, has the effect of one successful call.
 
 ### Architecture rule

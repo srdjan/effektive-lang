@@ -52,6 +52,10 @@ import {
   analyzeArchitectureMatrix,
   type ArchitectureMatrix,
 } from "./architecture_matrix.ts";
+import {
+  buildProjectInterface,
+  type ProjectInterface,
+} from "./contract_diff.ts";
 import type { Diagnostic } from "./diagnostics.ts";
 import { moduleOfId, nameOfId } from "./ids.ts";
 import type { DeclEntry } from "./declaration_index.ts";
@@ -245,6 +249,7 @@ export type Revision = {
     name: string,
   ) => Result<ModuleIR, LowerError> | undefined;
   readonly architectureMatrix: () => ArchitectureMatrix;
+  readonly projectInterface: () => ProjectInterface;
 };
 
 /**
@@ -352,6 +357,10 @@ export function Revision(state: RevisionState): Revision {
     return analyzeArchitectureMatrix(checked);
   }
 
+  function projectInterface(): ProjectInterface {
+    return buildProjectInterface(checked);
+  }
+
   const revision: Revision = {
     number: state.number,
     rechecked: state.rechecked,
@@ -375,6 +384,7 @@ export function Revision(state: RevisionState): Revision {
     inputs: inputs,
     lowered: lowered,
     architectureMatrix: architectureMatrix,
+    projectInterface: projectInterface,
   };
   return revision;
 }

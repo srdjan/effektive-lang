@@ -391,12 +391,14 @@ task runs in the repository directory, so pass an explicit root, for example
 
 | Command                                       | What it does                                                                                              |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `deno task effektive check [root]`            | Prints the diagnostics of the project.                                                                    |
+| `deno task effektive check [root]`            | Prints the diagnostics of the project. Add `--pretty` to print source excerpts, carets, inline related notes, and repair/typo hints. |
 | `deno task effektive check [root] --fix`      | Adds the missing entries to the written `fails` and `with` clauses of functions. Adds parentheses around a bare arrow parameter. Writes an explicit value for a shorthand record field. Lists the methods of a bare service in a `with` clause. Removes an `unknown` annotation that `type-mismatch/016` reports. Replaces each wrong arrow: `=>` on a function that runs effects becomes `~>`, and `~>` on a function that runs no effect becomes `=>`. Writes the changed `.eff` files, then prints the remaining diagnostics. It writes no `.ts` file. It writes only names that the module can see, and it adds no import. |
 | `deno task effektive check [root] --matrix`   | Checks the project and, when no diagnostic is reported, prints the checked-contract Axiomatic Design FR × DP coupling matrix. |
-| `deno task effektive build [root]`            | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks. |
+| `deno task effektive build [root] [--pretty]`  | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks. |
 | `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files, and maps each error to the source.    |
-| `deno task effektive watch [root] [--tsc]`    | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
+| `deno task effektive watch [root] [--tsc] [--pretty]` | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
+| `deno task effektive interface [root]`        | Checks the project and prints its canonical span-free JSON contract interface snapshot to stdout.         |
+| `deno task effektive diff <before> [after] [--fail-on-major]` | Compares two project directories or JSON interface snapshots and classifies every exported contract change as `PATCH`, `MINOR`, or `MAJOR`. With `--fail-on-major`, exits 1 on any `MAJOR` breaking change. |
 
 The root is the project directory with `effektive.json`. The modules are the
 `.eff` files under the root, found by a recursive walk. The walk skips
@@ -459,8 +461,12 @@ note lines keep the order of the related locations. They do not join the sort.
 The summary counts diagnostics, not note lines.
 
 The message is one line. Stdout holds only diagnostics and their note lines,
-except for `--help` (usage) and `check --matrix` (the design matrix when no
-diagnostic is reported). A summary line and all other messages go to stderr.
+except for `--help` (usage), `check --matrix` (the design matrix when no
+diagnostic is reported), `interface` (canonical JSON contract snapshot), and
+`diff` (SemVer contract diff report). With `--pretty`, diagnostics render across
+multiple lines with source excerpts, span carets, inline related notes, and
+specific `Hint:` lines (or code-level repairs from `repairCode`). A summary line
+and all other messages go to stderr.
 
 The exit code is 0 when there is no diagnostic. It is 1 when there is at least
 one diagnostic or a build step fails. It is 2 for a usage or configuration

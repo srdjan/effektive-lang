@@ -1,0 +1,282 @@
+{
+  "inputs": {
+    "api.eff": "sha256:d8ac096f446e6f093313aa24dee64fd65cd54f5cda82280618bcc8853dd40c15",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+  },
+  "scenario": "cli/contract-diff-semver",
+  "steps": [
+    {
+      "argv": [
+        "interface",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"modules\": {\n    \"api\": {\n      \"hash\": \"924d6305639c4d61\",\n      \"payload\": {\n        \"errors\": [\n          {\n            \"fields\": [\n              {\n                \"name\": \"id\",\n                \"optional\": false,\n                \"type\": {\n                  \"id\": \"type:api#Text\",\n                  \"kind\": \"named\"\n                }\n              }\n            ],\n            \"id\": \"error:api#Missing\",\n            \"kind\": \"error\",\n            \"name\": \"Missing\"\n          },\n          {\n            \"fields\": [\n              {\n                \"name\": \"message\",\n                \"optional\": false,\n                \"type\": {\n                  \"id\": \"type:api#Text\",\n                  \"kind\": \"named\"\n                }\n              }\n            ],\n            \"id\": \"error:api#RateLimited\",\n            \"kind\": \"error\",\n            \"name\": \"RateLimited\"\n          }\n        ],\n        \"exports\": [\n          \"error:api#Missing\",\n          \"error:api#RateLimited\",\n          \"service:api#Store\",\n          \"type:api#Active\",\n          \"type:api#Closed\",\n          \"type:api#Int\",\n          \"type:api#NonNeg\",\n          \"type:api#Num\",\n          \"type:api#Positive\",\n          \"type:api#State\",\n          \"type:api#Text\",\n          \"value:api#checkedEntry\",\n          \"value:api#format\",\n          \"value:api#load\",\n          \"value:api#version\"\n        ],\n        \"services\": [\n          {\n            \"id\": \"service:api#Store\",\n            \"kind\": \"service\",\n            \"methods\": [\n              {\n                \"id\": \"cap:api#Store.find\",\n                \"name\": \"find\",\n                \"replayability\": \"readonly\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [\n                      \"error:api#Missing\"\n                    ],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [\n                    {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  ],\n                  \"result\": {\n                    \"id\": \"type:api#Text\",\n                    \"kind\": \"named\"\n                  }\n                }\n              },\n              {\n                \"id\": \"cap:api#Store.save\",\n                \"name\": \"save\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [\n                    {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  ],\n                  \"result\": {\n                    \"kind\": \"primitive\",\n                    \"name\": \"unit\"\n                  }\n                }\n              }\n            ],\n            \"name\": \"Store\"\n          }\n        ],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"fields\": [\n                  {\n                    \"name\": \"id\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  }\n                ],\n                \"kind\": \"record\"\n              },\n              \"kind\": \"nominal\",\n              \"tagged\": true\n            },\n            \"id\": \"type:api#Active\",\n            \"kind\": \"type\",\n            \"name\": \"Active\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"fields\": [\n                  {\n                    \"name\": \"id\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  }\n                ],\n                \"kind\": \"record\"\n              },\n              \"kind\": \"nominal\",\n              \"tagged\": true\n            },\n            \"id\": \"type:api#Closed\",\n            \"kind\": \"type\",\n            \"name\": \"Closed\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"int\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:api#Int\",\n            \"kind\": \"type\",\n            \"name\": \"Int\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"int\"\n              },\n              \"kind\": \"nominal\",\n              \"sealed\": true\n            },\n            \"id\": \"type:api#NonNeg\",\n            \"kind\": \"type\",\n            \"name\": \"NonNeg\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"0\",\n              \"right\": {\n                \"kind\": \"input\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"number\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:api#Num\",\n            \"kind\": \"type\",\n            \"name\": \"Num\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"int\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:api#Positive\",\n            \"kind\": \"type\",\n            \"name\": \"Positive\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"-1\",\n              \"right\": {\n                \"kind\": \"input\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"kind\": \"alias\",\n              \"type\": {\n                \"kind\": \"union\",\n                \"members\": [\n                  {\n                    \"id\": \"type:api#Active\",\n                    \"kind\": \"named\"\n                  },\n                  {\n                    \"id\": \"type:api#Closed\",\n                    \"kind\": \"named\"\n                  }\n                ]\n              }\n            },\n            \"id\": \"type:api#State\",\n            \"kind\": \"type\",\n            \"name\": \"State\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:api#Text\",\n            \"kind\": \"type\",\n            \"name\": \"Text\"\n          }\n        ],\n        \"values\": [\n          {\n            \"id\": \"value:api#checkedEntry\",\n            \"name\": \"checkedEntry\",\n            \"type\": {\n              \"checked\": [\n                true\n              ],\n              \"effects\": {\n                \"failures\": [\n                  \"error:effect/SchemaError\"\n                ],\n                \"requirements\": []\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"fields\": [\n                    {\n                      \"name\": \"n\",\n                      \"optional\": false,\n                      \"type\": {\n                        \"id\": \"type:api#Positive\",\n                        \"kind\": \"named\"\n                      }\n                    }\n                  ],\n                  \"kind\": \"record\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:api#Positive\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:api#format\",\n            \"name\": \"format\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:api#Int\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:api#Text\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:api#load\",\n            \"name\": \"load\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [\n                  \"error:api#Missing\"\n                ],\n                \"requirements\": [\n                  \"cap:api#Store.find\"\n                ]\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:api#Text\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:api#Text\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:api#version\",\n            \"name\": \"version\",\n            \"type\": {\n              \"id\": \"type:api#Int\",\n              \"kind\": \"named\"\n            }\n          }\n        ]\n      }\n    }\n  },\n  \"version\": 1\n}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "baseline.json",
+      "sha256": "sha256:92d6cdcc513db23d68b8d2395c527adb49491eb62e4e781e20e919feb8de94e2"
+    },
+    {
+      "kind": "edit",
+      "path": "api.eff",
+      "sha256": "sha256:796926e7aef26b60705dfe0dab2df2277d9e17dd6db0c3ed51c100820d66ec23"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "kind": "edit",
+      "path": "api.eff",
+      "sha256": "sha256:e3b299341bb68d442d2b604eb932c11b7bd02eac856089799468fa67a9b19064"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MINOR (0 breaking, 3 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent\n  MINOR  type NonNeg: strengthened refinement on sealed type\n  MINOR  value extra: added export\n"
+    },
+    {
+      "kind": "edit",
+      "path": "api.eff",
+      "sha256": "sha256:56a19a18a2452dd92efee8f097d755489856f838eb2fd0b97d3beebf516fbbe1"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (5 breaking, 0 compatible)\n\nmodule api:\n  MAJOR  service Store: weakened replayability of method `find` from readonly to non-idempotent write\n  MAJOR  type Positive: sealed previously open type\n  MAJOR  value format: changed from pure (`=>`) to effect (`~>`)\n  MAJOR  value load: added failure `RateLimited`\n  MAJOR  value load: added requirement `Store.save`\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (5 breaking, 0 compatible)\n\nmodule api:\n  MAJOR  service Store: weakened replayability of method `find` from readonly to non-idempotent write\n  MAJOR  type Positive: sealed previously open type\n  MAJOR  value format: changed from pure (`=>`) to effect (`~>`)\n  MAJOR  value load: added failure `RateLimited`\n  MAJOR  value load: added requirement `Store.save`\n"
+    },
+    {
+      "kind": "edit",
+      "path": "broken.json",
+      "sha256": "sha256:92072df399cb74703f8e86f450d552bc0bb01eeeb98a90985a1b7772c8fd0016"
+    },
+    {
+      "argv": [
+        "diff",
+        "broken.json",
+        "."
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: broken.json: interface snapshot is not valid JSON\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "wrong-ver.json",
+      "sha256": "sha256:71a69144dd4013790340332e033c7b3e71e4fbe6e69bf92ab93ee59b4b483a03"
+    },
+    {
+      "argv": [
+        "diff",
+        "wrong-ver.json",
+        "."
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: wrong-ver.json: interface snapshot must be a version 1 project interface\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "diff",
+        "no-such-file.json",
+        "."
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: the path no-such-file.json does not exist\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "extra.eff",
+      "sha256": "sha256:58e3e5c1789e29a3ccf50863fa02e7015047ed6206621b6e805c42d651a118a7"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (5 breaking, 1 compatible)\n\nmodule api:\n  MAJOR  service Store: weakened replayability of method `find` from readonly to non-idempotent write\n  MAJOR  type Positive: sealed previously open type\n  MAJOR  value format: changed from pure (`=>`) to effect (`~>`)\n  MAJOR  value load: added failure `RateLimited`\n  MAJOR  value load: added requirement `Store.save`\n\nmodule extra:\n  MINOR  added exported module\n"
+    },
+    {
+      "argv": [
+        "interface",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"modules\": {\n    \"api\": {\n      \"hash\": \"483dfaf91552c037\",\n      \"payload\": {\n        \"errors\": [\n          {\n            \"fields\": [\n              {\n                \"name\": \"id\",\n                \"optional\": false,\n                \"type\": {\n                  \"id\": \"type:api#Text\",\n                  \"kind\": \"named\"\n                }\n              }\n            ],\n            \"id\": \"error:api#Missing\",\n            \"kind\": \"error\",\n            \"name\": \"Missing\"\n          },\n          {\n            \"fields\": [\n              {\n                \"name\": \"message\",\n                \"optional\": false,\n                \"type\": {\n                  \"id\": \"type:api#Text\",\n                  \"kind\": \"named\"\n                }\n              }\n            ],\n            \"id\": \"error:api#RateLimited\",\n            \"kind\": \"error\",\n            \"name\": \"RateLimited\"\n          }\n        ],\n        \"exports\": [\n          \"error:api#Missing\",\n          \"error:api#RateLimited\",\n          \"service:api#Store\",\n          \"type:api#Active\",\n          \"type:api#Closed\",\n          \"type:api#Int\",\n          \"type:api#NonNeg\",\n          \"type:api#Num\",\n          \"type:api#Positive\",\n          \"type:api#State\",\n          \"type:api#Text\",\n          \"value:api#checkedEntry\",\n          \"value:api#format\",\n          \"value:api#load\",\n          \"value:api#version\"\n        ],\n        \"services\": [\n          {\n            \"id\": \"service:api#Store\",\n            \"kind\": \"service\",\n            \"methods\": [\n              {\n                \"id\": \"cap:api#Store.find\",\n                \"name\": \"find\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [\n                      \"error:api#Missing\"\n                    ],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [\n                    {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  ],\n                  \"result\": {\n                    \"id\": \"type:api#Text\",\n                    \"kind\": \"named\"\n                  }\n                }\n              },\n              {\n                \"id\": \"cap:api#Store.save\",\n                \"name\": \"save\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [\n                    {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  ],\n                  \"result\": {\n                    \"kind\": \"primitive\",\n                    \"name\": \"unit\"\n                  }\n                }\n              }\n            ],\n            \"name\": \"Store\"\n          }\n        ],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"fields\": [\n                  {\n                    \"name\": \"id\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  }\n                ],\n                \"kind\": \"record\"\n              },\n              \"kind\": \"nominal\",\n              \"tagged\": true\n            },\n            \"id\": \"type:api#Active\",\n            \"kind\": \"type\",\n            \"name\": \"Active\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"fields\": [\n                  {\n                    \"name\": \"id\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"id\": \"type:api#Text\",\n                      \"kind\": \"named\"\n                    }\n                  }\n                ],\n                \"kind\": \"record\"\n              },\n              \"kind\": \"nominal\",\n              \"tagged\": true\n            },\n            \"id\": \"type:api#Closed\",\n            \"kind\": \"type\",\n            \"name\": \"Closed\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"int\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:api#Int\",\n            \"kind\": \"type\",\n            \"name\": \"Int\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"int\"\n              },\n              \"kind\": \"nominal\",\n              \"sealed\": true\n            },\n            \"id\": \"type:api#NonNeg\",\n            \"kind\": \"type\",\n            \"name\": \"NonNeg\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"0\",\n              \"right\": {\n                \"kind\": \"input\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"number\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:api#Num\",\n            \"kind\": \"type\",\n            \"name\": \"Num\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"int\"\n              },\n              \"kind\": \"nominal\",\n              \"sealed\": true\n            },\n            \"id\": \"type:api#Positive\",\n            \"kind\": \"type\",\n            \"name\": \"Positive\",\n            \"predicate\": {\n              \"kind\": \"difference\",\n              \"left\": {\n                \"kind\": \"zero\"\n              },\n              \"maximum\": \"-1\",\n              \"right\": {\n                \"kind\": \"input\"\n              }\n            }\n          },\n          {\n            \"definition\": {\n              \"kind\": \"alias\",\n              \"type\": {\n                \"kind\": \"union\",\n                \"members\": [\n                  {\n                    \"id\": \"type:api#Active\",\n                    \"kind\": \"named\"\n                  },\n                  {\n                    \"id\": \"type:api#Closed\",\n                    \"kind\": \"named\"\n                  }\n                ]\n              }\n            },\n            \"id\": \"type:api#State\",\n            \"kind\": \"type\",\n            \"name\": \"State\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:api#Text\",\n            \"kind\": \"type\",\n            \"name\": \"Text\"\n          }\n        ],\n        \"values\": [\n          {\n            \"id\": \"value:api#checkedEntry\",\n            \"name\": \"checkedEntry\",\n            \"type\": {\n              \"checked\": [\n                true\n              ],\n              \"effects\": {\n                \"failures\": [\n                  \"error:effect/SchemaError\"\n                ],\n                \"requirements\": []\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"fields\": [\n                    {\n                      \"name\": \"n\",\n                      \"optional\": false,\n                      \"type\": {\n                        \"id\": \"type:api#Positive\",\n                        \"kind\": \"named\"\n                      }\n                    }\n                  ],\n                  \"kind\": \"record\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:api#Positive\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:api#format\",\n            \"name\": \"format\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:api#Int\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:api#Text\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:api#load\",\n            \"name\": \"load\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [\n                  \"error:api#Missing\",\n                  \"error:api#RateLimited\"\n                ],\n                \"requirements\": [\n                  \"cap:api#Store.find\",\n                  \"cap:api#Store.save\"\n                ]\n              },\n              \"execution\": \"effect\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:api#Text\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:api#Text\",\n                \"kind\": \"named\"\n              }\n            }\n          },\n          {\n            \"id\": \"value:api#version\",\n            \"name\": \"version\",\n            \"type\": {\n              \"id\": \"type:api#Int\",\n              \"kind\": \"named\"\n            }\n          }\n        ]\n      }\n    },\n    \"extra\": {\n      \"hash\": \"46a6871f3aadb879\",\n      \"payload\": {\n        \"errors\": [],\n        \"exports\": [\n          \"type:extra#Extra\"\n        ],\n        \"services\": [],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:extra#Extra\",\n            \"kind\": \"type\",\n            \"name\": \"Extra\"\n          }\n        ],\n        \"values\": []\n      }\n    }\n  },\n  \"version\": 1\n}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "with-extra.json",
+      "sha256": "sha256:cc747e25868a5e923b6d955d07f149efdd7517876c4a3d91c5f7391fc610b127"
+    },
+    {
+      "kind": "edit",
+      "path": "api.eff",
+      "sha256": "sha256:ce6e3d96d96ba1945881e3619dc257da7804c09b8f8076482ce33b993ee49974"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (13 breaking, 9 compatible)\n\nmodule api:\n  MAJOR  error Missing: changed error fields\n  MAJOR  error RateLimited: removed exported error\n  MAJOR  service Store: added method `ping` (breaks Layer adapters)\n  MAJOR  service Store: changed signature of method `find`\n  MAJOR  service Store: removed method `save`\n  MAJOR  type Active: changed tagged record representation\n  MAJOR  type Closed: changed base type\n  MAJOR  type NonNeg: strengthened refinement on open type\n  MAJOR  type Positive: weakened refinement predicate\n  MAJOR  type State: changed alias definition\n  MAJOR  value checkedEntry: stopped validating raw input at parameter 1\n  MAJOR  value format: changed parameter count from 1 to 2\n  MAJOR  value version: changed type incompatibly\n  MINOR  error AddedErr: added exported error\n  MINOR  service ExtraSvc: added exported service\n  MINOR  type NonNeg: unsealed previously sealed type\n  MINOR  value checkedEntry: changed from effect (`~>`) to pure (`=>`)\n  MINOR  value checkedEntry: removed failure `SchemaError`\n  MINOR  value load: changed from effect (`~>`) to pure (`=>`)\n  MINOR  value load: removed failure `Missing`\n  MINOR  value load: removed requirement `Store.find`\n\nmodule extra:\n  MINOR  added exported module\n"
+    },
+    {
+      "kind": "edit",
+      "path": "v1/effektive.json",
+      "sha256": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "kind": "edit",
+      "path": "v1/m.eff",
+      "sha256": "sha256:ce215d3c386278d73f2c40c3e9c944e687854c664a910db6ec64f2de0f481f16"
+    },
+    {
+      "kind": "edit",
+      "path": "v2/effektive.json",
+      "sha256": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "kind": "edit",
+      "path": "v2/m.eff",
+      "sha256": "sha256:78a5948c9bcf20e6a6b12b627d4cedbb49b2550c461a08a5062621a4c3b2914f"
+    },
+    {
+      "argv": [
+        "diff",
+        "v1",
+        "v2"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (2 breaking, 13 compatible)\n\nmodule m:\n  MAJOR  value raw: added failure `SchemaError`\n  MAJOR  value raw: changed from pure (`=>`) to effect (`~>`)\n  MINOR  value accept: narrowed result type\n  MINOR  value accept: widened parameter 1 type\n  MINOR  value acceptArr: narrowed result type\n  MINOR  value acceptArr: widened parameter 1 type\n  MINOR  value acceptEff: narrowed result type\n  MINOR  value acceptEff: widened parameter 1 type\n  MINOR  value acceptFn: narrowed result type\n  MINOR  value acceptFn: widened parameter 1 type\n  MINOR  value acceptOpt: narrowed result type\n  MINOR  value acceptOpt: widened parameter 1 type\n  MINOR  value acceptTup: narrowed result type\n  MINOR  value acceptTup: widened parameter 1 type\n  MINOR  value raw: added entry input validation at parameter 1\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "with-extra.json",
+        "baseline.json"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 5 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `find` from non-idempotent write to readonly\n  MINOR  type Positive: unsealed previously sealed type\n  MINOR  value format: changed from effect (`~>`) to pure (`=>`)\n  MINOR  value load: removed failure `RateLimited`\n  MINOR  value load: removed requirement `Store.save`\n\nmodule extra:\n  MAJOR  removed exported module\n"
+    },
+    {
+      "kind": "edit",
+      "path": "v1/m.eff",
+      "sha256": "sha256:d72864f9ee955e0637a35710c12a66f35d622fa3fb1d125e03b2fa5ab0f262b4"
+    },
+    {
+      "kind": "edit",
+      "path": "v2/m.eff",
+      "sha256": "sha256:d4865856d470da3598fc282cab3389249b9fa7245fc160fe945524129b0b915a"
+    },
+    {
+      "argv": [
+        "diff",
+        "v1",
+        "v2"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (5 breaking, 1 compatible)\n\nmodule m:\n  MAJOR  service OldSvc: removed exported service\n  MAJOR  type Gone: removed exported type\n  MAJOR  type KindChange: changed type identity kind\n  MAJOR  type Shift: changed refinement predicate\n  MAJOR  value goneVal: removed export\n  MINOR  type Fresh: added exported type\n"
+    },
+    {
+      "kind": "edit",
+      "path": "v2/m.eff",
+      "sha256": "sha256:2980be976718efb82a1d690921793b41ce4252a20580450c608cad19a6a79e39"
+    },
+    {
+      "argv": [
+        "interface",
+        "v2"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 2 diagnostics\n",
+      "stdout": "m.eff:1:27: error unknown-name/001: unknown type `Int`\nm.eff:1:34: error unknown-name/001: unknown name `nope`\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "v1",
+        "v2"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 2 diagnostics\n",
+      "stdout": "m.eff:1:27: error unknown-name/001: unknown type `Int`\nm.eff:1:34: error unknown-name/001: unknown name `nope`\n"
+    }
+  ],
+  "twins": {}
+}

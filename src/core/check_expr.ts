@@ -16,9 +16,11 @@ import {
   type Diagnostic,
   type DiagnosticCode,
   makeDiagnostic,
+  makeDiagnosticWithHint,
   makeDiagnosticWithRelated,
   type RelatedSpan,
 } from "./diagnostics.ts";
+import { showPredicate } from "./predicates.ts";
 import {
   argNodes,
   arrowBody,
@@ -45,7 +47,11 @@ import {
   unparen,
 } from "./syntax_queries.ts";
 import { isBoolean, operatorResult } from "./check_binary.ts";
-import { type ContractEntry, originNotes } from "./contract_origins.ts";
+import {
+  type ContractEntry,
+  originNotes,
+  outerRefWriteNotes,
+} from "./contract_origins.ts";
 import {
   checkCoverage,
   createMatchState,
@@ -116,7 +122,7 @@ import {
   type RecordField,
   type TypeRef,
 } from "./types.ts";
-import { arityMessage, sortedUnique } from "./util.ts";
+import { arityMessage, didYouMean, sortedUnique } from "./util.ts";
 import { showType, showTypes } from "./type_show.ts";
 import { functionTypeToIr } from "./type_ir.ts";
 import {
@@ -383,6 +389,16 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return reportRelated(code, message, node, []);
   }
 
+  function reportHint(
+    code: DiagnosticCode,
+    message: string,
+    node: NodeId,
+    hint: string | undefined,
+  ): BodyChecker {
+    sink[sink.length] = makeDiagnosticWithHint(code, message, span(node), hint);
+    return checker;
+  }
+
   function addDiagnostic(diagnostic: Diagnostic): BodyChecker {
     sink[sink.length] = diagnostic;
     return checker;
@@ -409,6 +425,11 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     entries: readonly ContractEntry[],
   ): RelatedSpan[] {
     return originNotes(tree, bodyTable, root, entries);
+  }
+
+  /** The related locations of outer `Ref` writes evaluated inside a `retry` body. */
+  function outerRefWrites(root: NodeId): RelatedSpan[] {
+    return outerRefWriteNotes(tree, bodyTable, targets, root);
   }
 
   function show(ref: TypeRef): string {
@@ -589,12 +610,31 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (decision.reason === "exhausted") {
       detail = "exceeds the proof limit for";
     }
-    checker = report(
+    const predicate = target === undefined
+      ? undefined
+      : table.predicateOf(target);
+    const rendered = predicate === undefined
+      ? undefined
+      : showPredicate(predicate);
+    let hint: string | undefined;
+    if (rendered !== undefined) {
+      if (decision.reason === "disproved") {
+        hint = `value contradicts \`${rendered}\``;
+      } else if (decision.reason === "exhausted") {
+        hint =
+          `proof step budget reached for \`${rendered}\`; simplify the condition or bind an intermediate value`;
+      } else {
+        hint =
+          `cannot prove \`${rendered}\` from facts in scope; guard with \`if\` or narrow the input type`;
+      }
+    }
+    checker = reportHint(
       "type-mismatch/013",
       `${what} ${detail} the required refinement${
         target === undefined ? "" : ` ${shortName(target)}`
       }`,
       node,
+      hint,
     );
     return false;
   }
@@ -1742,12 +1782,15 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       const field = fields?.find((f) => f.name === name);
       if (field === undefined) {
         if (hasErrorRecord(member)) return table.error;
-        checker = report(
+        checker = reportHint(
           "type-mismatch/006",
           fields === undefined
             ? `a value of type ${show(ref)} has no fields`
             : `the type ${show(member)} has no field \`${name}\``,
           nameNode,
+          fields === undefined
+            ? undefined
+            : didYouMean(name, fields.map((f) => f.name)),
         );
         return table.error;
       }
@@ -2167,10 +2210,11 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       const declared = target?.fields.find((f) => f.name === parts.label);
       seen = seen.add(parts.label);
       if (target !== undefined && declared === undefined && !duplicate) {
-        checker = report(
+        checker = reportHint(
           "type-mismatch/005",
           `the record type ${show(target.ref)} has no field \`${parts.label}\``,
           parts.labelNode,
+          didYouMean(parts.label, target.fields.map((f) => f.name)),
         );
       }
       const info = fieldValue(fieldNode, parts, declared?.type);
@@ -2321,10 +2365,11 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       seen = seen.add(parts.label);
       const declared = baseFields?.find((f) => f.name === parts.label);
       if (baseFields !== undefined && declared === undefined && !duplicate) {
-        checker = report(
+        checker = reportHint(
           "type-mismatch/005",
           `the record has no field \`${parts.label}\` to replace`,
           parts.labelNode,
+          didYouMean(parts.label, baseFields.map((f) => f.name)),
         );
       }
       const info = fieldValue(fieldNode, parts, declared?.type);
@@ -3323,6 +3368,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     report: report,
     reportRelated: reportRelated,
     originsOf: originsOf,
+    outerRefWrites: outerRefWrites,
     isError: isError,
     finish: finish,
     checkFit: checkFit,

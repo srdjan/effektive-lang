@@ -12,9 +12,11 @@ import { emptyMap, emptySet, mapFrom, setFrom } from "./runtime.ts";
 import {
   type Diagnostic,
   type DiagnosticCode,
+  makeDiagnosticWithHint,
   makeDiagnosticWithRelated,
   normalizeDiagnostics,
 } from "./diagnostics.ts";
+import { didYouMean } from "./util.ts";
 import type { DeclEntry, MethodEntry } from "./declaration_index.ts";
 import {
   initOf,
@@ -354,6 +356,7 @@ type LocalBinding = {
 type Scope = {
   readonly parent: Scope | undefined;
   readonly binding: (name: string) => LocalBinding | undefined;
+  readonly names: () => readonly string[];
   readonly bind: (name: string, binding: LocalBinding) => Scope;
   readonly outerUse: (name: string) => Span | undefined;
   readonly recordOuterUse: (name: string, span: Span) => Scope;
@@ -364,6 +367,9 @@ function Scope(parent: Scope | undefined): Scope {
   let scopeOuterUses = emptyMap<string, Span>();
   function binding(name: string): LocalBinding | undefined {
     return scopeNames.get(name);
+  }
+  function names(): readonly string[] {
+    return [...scopeNames.keys()];
   }
   function bind(name: string, local: LocalBinding): Scope {
     scopeNames = scopeNames.set(name, local);
@@ -379,6 +385,7 @@ function Scope(parent: Scope | undefined): Scope {
   const scopeSelf: Scope = {
     parent: scopeParent,
     binding: binding,
+    names: names,
     bind: bind,
     outerUse: outerUse,
     recordOuterUse: recordOuterUse,
@@ -460,6 +467,20 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       message,
       span,
       related,
+    );
+    return resolverSelf;
+  }
+  function resolverReportHint(
+    code: DiagnosticCode,
+    message: string,
+    span: Span,
+    hint: string | undefined,
+  ): Resolver {
+    resolverDiagnostics[resolverDiagnostics.length] = makeDiagnosticWithHint(
+      code,
+      message,
+      span,
+      hint,
     );
     return resolverSelf;
   }
@@ -553,11 +574,14 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       }
       const decl = target.index.byName.get(imported.name);
       if (decl === undefined) {
-        resolverSelf = resolverReport(
+        const exported = [...target.index.byName.values()]
+          .filter((entryDecl) => entryDecl.exported)
+          .map((entryDecl) => entryDecl.name);
+        resolverSelf = resolverReportHint(
           "unknown-name/002",
           `module \`${target.name}\` has no declaration named \`${imported.name}\``,
           imported.span,
-          undefined,
+          didYouMean(imported.name, exported),
         );
         resolverSelf = resolverDeclareModuleName(
           imported.name,
@@ -755,12 +779,41 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
     }
     return found;
   }
+  function resolverCandidates(what: string): readonly string[] {
+    if (what === "type") {
+      const types = [...resolverNamespace]
+        .filter((entry) => entry[1].target.kind === "type")
+        .map((entry) => entry[0]);
+      return [...types, ...BUILTIN_TYPE_NAMES];
+    }
+    if (what === "error") {
+      const errors = [...resolverNamespace]
+        .filter((entry) => entry[1].target.kind === "error")
+        .map((entry) => entry[0]);
+      return [...errors, "SchemaError", "TimeoutError"];
+    }
+    if (what === "service") {
+      return [...resolverNamespace]
+        .filter((entry) => entry[1].target.kind === "service")
+        .map((entry) => entry[0]);
+    }
+    const local: string[] = [];
+    let scope = resolverScope;
+    for (const _kind of resolverTree.kinds) {
+      if (scope === undefined) break;
+      for (const localName of scope.names()) {
+        local[local.length] = localName;
+      }
+      scope = scope.parent;
+    }
+    return [...local, ...resolverNamespace.keys(), ...PRELUDE_NAMES];
+  }
   function resolverUnknown(node: NodeId, name: string, what: string): Resolver {
-    resolverSelf = resolverReport(
+    resolverSelf = resolverReportHint(
       "unknown-name/001",
       `unknown ${what} \`${name}\``,
       resolverSpan(node),
-      undefined,
+      didYouMean(name, resolverCandidates(what)),
     );
     return resolverUnresolved(node, name);
   }
@@ -998,11 +1051,11 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       return { owner: resolverSelf, target: undefined };
     }
     if (!info.entry.methods.has(method)) {
-      resolverSelf = resolverReport(
+      resolverSelf = resolverReportHint(
         "unknown-name/003",
         `service \`${info.entry.name}\` has no method named \`${method}\``,
         resolverSpan(methodNode),
-        undefined,
+        didYouMean(method, info.entry.methods.keys()),
       );
       resolverSelf = resolverUnresolved(methodNode, method);
       return { owner: resolverSelf, target: undefined };

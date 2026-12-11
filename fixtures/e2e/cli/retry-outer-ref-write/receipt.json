@@ -1,0 +1,41 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:18be4b15c983fbf747ff9e83c858b22e938704a77be33d3af74451d020d61237"
+  },
+  "scenario": "cli/retry-outer-ref-write",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 1 diagnostic\n",
+      "stdout": "m.eff:4:3: error requirement-contract/003: `retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`\nm.eff:5:5: note: writes an outer `Ref` here\nm.eff:6:5: note: writes an outer `Ref` here\n"
+    },
+    {
+      "kind": "edit",
+      "path": "m.eff",
+      "sha256": "sha256:e9ae3277dfe4ee75f218109982a7c8b8145f1ae1f1bdfef9a19f5784909f07f3"
+    },
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "m.ts": "sha256:e3dcf8730cc3a34f1a142de87abc6b90e36ed2f97cc75f670e0e53f90d84b639",
+        "m.ts.map": "sha256:65795bf92d296a086d3253f65286e5746ca0373848e922d982f164a8fbac44e4"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

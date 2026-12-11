@@ -27,10 +27,11 @@ function validatedDiagnostics(
   return [];
 }
 
-Deno.test("retry accepts readonly, idempotent, safe builtins, Ref, and scoped children", () => {
+Deno.test("retry accepts readonly, idempotent, safe builtins, local Ref writes, outer getRef, and scoped children", () => {
   const source = `type Int = int
 type Num = number
 type Text = string
+type Bool = boolean
 service Store {
   readonly read(): Int
   idempotent write(n: Int): void
@@ -40,16 +41,21 @@ const policy: RetrySchedule<TimeoutError> = retrySchedule(
   (err: TimeoutError, attempt: Int): Option<Duration> =>
     if (attempt < 2) { Some(1ms) } else { None },
 )
-export const ok = (count: Ref<Int>): Int fails TimeoutError with Store.read | Store.write | Store.idempotent ~>
+export const ok = (count: Ref<Int>, flag: Bool): Int fails TimeoutError with Store.read | Store.write | Store.idempotent ~>
   retry({
     log("attempt")
     const t = now()
     const u = random()
     const r = randomInt(1, 3)
     sleep(0ms)
-    updateRef(count, (n) => n + 1)
+    const local = makeRef(getRef(count))
+    const alias = local
+    const chosen = if (flag) { local } else { makeRef(0) }
+    const deferred = () ~> setRef(count, 99)
+    const _d = deferred
+    updateRef(alias, (n) => n + 1)
     Store.write(getRef(count) + r)
-    setRef(count, Store.read() + Store.idempotent())
+    setRef(chosen, Store.read() + Store.idempotent())
     const child = scoped({
       forkScoped({
         const _ = t
@@ -234,4 +240,85 @@ export const saveUser = (): void with Store.save ~>
     third.value.diagnostics.map((d) => d.code),
     ["requirement-contract/003"],
   );
+});
+
+Deno.test("retry rejects writes to outer Refs across direct, aliased, nested, and while forms", () => {
+  const cases: readonly {
+    readonly name: string;
+    readonly source: string;
+    readonly spans: readonly string[];
+  }[] = [
+    {
+      name: "direct setRef and updateRef",
+      source: `type Int = int
+export const bad = (count: Ref<Int>): Int ~>
+  retry({
+    setRef(count, 1)
+    updateRef(count, (n) => n + 1)
+    getRef(count)
+  }, { times: 2 })
+`,
+      spans: ["setRef(count, 1)", "updateRef(count, (n) => n + 1)"],
+    },
+    {
+      name: "aliased outer Ref",
+      source: `type Int = int
+export const bad = (count: Ref<Int>): void ~>
+  retry({
+    const alias = count
+    setRef(alias, 1)
+  }, { times: 1 })
+`,
+      spans: ["setRef(alias, 1)"],
+    },
+    {
+      name: "mixed local and outer branch",
+      source: `type Int = int
+type Bool = boolean
+export const bad = (count: Ref<Int>, flag: Bool): void ~>
+  retry({
+    const chosen = if (flag) { makeRef(0) } else { count }
+    setRef(chosen, 1)
+  }, { times: 1 })
+`,
+      spans: ["setRef(chosen, 1)"],
+    },
+    {
+      name: "inside map callback, run(defer), and while predicate",
+      source: `type Int = int
+error E = {}
+export const bad = (count: Ref<Int>): Int[] fails E ~>
+  retry({
+    run(defer(setRef(count, 0)))
+    map([1, 2], (n) ~> {
+      updateRef(count, (c) => c + n)
+      n
+    })
+  }, {
+    times: 1,
+    while: (_e) ~> {
+      setRef(count, 9)
+      true
+    },
+  })
+`,
+      spans: [
+        "setRef(count, 0)",
+        "updateRef(count, (c) => c + n)",
+        "setRef(count, 9)",
+      ],
+    },
+  ];
+  for (const item of cases) {
+    const diags = singleDiagnostics(item.source);
+    assert(
+      diags.length >= 1 &&
+        diags.every((d) => d.code === "requirement-contract/003"),
+      `${item.name}: ${JSON.stringify(diags)}`,
+    );
+    const actualSpans = diags.flatMap((d) =>
+      (d.related ?? []).map((r) => spanText(item.source, r.span))
+    );
+    assertEquals(actualSpans, [...item.spans], item.name);
+  }
 });

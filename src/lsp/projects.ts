@@ -243,12 +243,15 @@ function groupDiagnostics(
         message: item.message,
       }];
     });
+    const message = d.hint === undefined
+      ? d.message
+      : `${d.message}\nHint: ${d.hint}`;
     const converted: Diagnostic = {
       range: rangeOf(d.span),
       severity: 1,
       code: d.code,
       source: "effektive",
-      message: d.message,
+      message,
       ...(related.length > 0 ? { relatedInformation: related } : {}),
     };
     const list = groups.get(d.span.source);

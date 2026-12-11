@@ -1,7 +1,7 @@
 // Validation of the effect builtins: retry, repeat, timeout, sleep, retrySchedule, defer, run, and race.
 
 import { AREA, type ValidationPath } from "../report.ts";
-import { emptySet } from "../../runtime.ts";
+import { emptySet, setFrom } from "../../runtime.ts";
 import {
   DURATION_ID,
   type Expr,
@@ -11,6 +11,7 @@ import {
   TIMEOUT_ERROR_ID,
   type Type,
 } from "../../ir.ts";
+import { exprChildren } from "../expr_walk.ts";
 
 const DURATION: Type = { kind: "named", id: DURATION_ID };
 import {
@@ -37,10 +38,125 @@ import {
 import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult, type Out } from "../results.ts";
 
+function isLocalRefExpr(
+  expr: Expr,
+  localRefs: ReadonlySet<string>,
+): boolean {
+  if (expr.kind === "make-ref") return true;
+  if (expr.kind === "reference") return localRefs.has(expr.target);
+  if (expr.kind === "block") {
+    return expr.steps.length === 0 && isLocalRefExpr(expr.result, localRefs);
+  }
+  return expr.kind === "if" &&
+    isLocalRefExpr(expr.then, localRefs) &&
+    isLocalRefExpr(expr.else, localRefs);
+}
+
+function builtinPrefixOf(expr: Expr): string | undefined {
+  if (expr.kind !== "reference" || !expr.target.startsWith("value:$builtin/")) {
+    return undefined;
+  }
+  const rest = expr.target.slice("value:$builtin/".length);
+  const slash = rest.indexOf("/");
+  return slash < 0 ? undefined : rest.slice(0, slash);
+}
+
+function hasOuterRefWrite(
+  expr: Expr,
+  localRefs: ReadonlySet<string>,
+): boolean {
+  function checkClosure(
+    candidate: Expr,
+    refs: ReadonlySet<string>,
+  ): boolean {
+    return candidate.kind === "closure"
+      ? hasOuterRefWrite(candidate.body, refs)
+      : hasOuterRefWrite(candidate, refs);
+  }
+
+  function checkDeferred(
+    candidate: Expr,
+    refs: ReadonlySet<string>,
+  ): boolean {
+    return candidate.kind === "defer"
+      ? checkClosure(candidate.job, refs)
+      : hasOuterRefWrite(candidate, refs);
+  }
+
+  if (
+    expr.kind === "closure" || expr.kind === "defer" || expr.kind === "layer" ||
+    expr.kind === "retry-schedule"
+  ) {
+    return false;
+  }
+  if (expr.kind === "set-ref") {
+    return hasOuterRefWrite(expr.ref, localRefs) ||
+      hasOuterRefWrite(expr.value, localRefs) ||
+      !isLocalRefExpr(expr.ref, localRefs);
+  }
+  if (expr.kind === "update-ref") {
+    return hasOuterRefWrite(expr.ref, localRefs) ||
+      !isLocalRefExpr(expr.ref, localRefs) ||
+      checkClosure(expr.transform, localRefs);
+  }
+  if (expr.kind === "block") {
+    let current = localRefs;
+    for (const step of expr.steps) {
+      if (hasOuterRefWrite(step.value, current)) return true;
+      if (step.kind === "bind" && isLocalRefExpr(step.value, current)) {
+        current = setFrom(current).add(step.binding.id);
+      }
+    }
+    return hasOuterRefWrite(expr.result, current);
+  }
+  if (expr.kind === "run" || expr.kind === "scoped") {
+    return checkDeferred(expr.value, localRefs);
+  }
+  if (expr.kind === "fork-scoped") return checkDeferred(expr.job, localRefs);
+  if (expr.kind === "with-resource") {
+    return hasOuterRefWrite(expr.acquire.body, localRefs) ||
+      hasOuterRefWrite(expr.use.body, localRefs) ||
+      hasOuterRefWrite(expr.release.body, localRefs);
+  }
+  if (expr.kind === "ensure") {
+    return hasOuterRefWrite(expr.body, localRefs) ||
+      hasOuterRefWrite(expr.finalizer.body, localRefs);
+  }
+  if (
+    expr.kind === "retry" || expr.kind === "uninterruptible" ||
+    expr.kind === "timeout"
+  ) {
+    return checkClosure(expr.job, localRefs) ||
+      (expr.kind === "timeout" && hasOuterRefWrite(expr.durationMs, localRefs));
+  }
+  if (expr.kind === "retry-with-schedule" || expr.kind === "repeat") {
+    if (checkClosure(expr.job, localRefs)) return true;
+    const options = expr.options;
+    return options !== null && options.kind === "record" &&
+      options.fields.some((field) =>
+        field.name === "while" || field.name === "until"
+          ? checkClosure(field.value, localRefs)
+          : hasOuterRefWrite(field.value, localRefs)
+      );
+  }
+  if (expr.kind === "call") {
+    const builtin = builtinPrefixOf(expr.callee);
+    if (builtin === "map" || builtin === "filter" || builtin === "fold") {
+      const callbackIndex = builtin === "fold" ? 2 : 1;
+      return expr.arguments.some((arg, index) =>
+        index === callbackIndex
+          ? checkClosure(arg, localRefs)
+          : hasOuterRefWrite(arg, localRefs)
+      );
+    }
+  }
+  return exprChildren(expr).some((child) => hasOuterRefWrite(child, localRefs));
+}
+
 function checkRetrySafety(
   c: ValidatorCore,
   fn: Extract<Type, { kind: "function" }>,
-  _expr: Expr,
+  expr: Expr,
   path: ValidationPath,
   span: Span,
 ): ValidatorCore {
@@ -69,6 +185,17 @@ function checkRetrySafety(
         span,
       );
     }
+  }
+  if (
+    expr.kind === "closure" && hasOuterRefWrite(expr.body, emptySet<string>())
+  ) {
+    c = flagCore(
+      c,
+      AREA.contracts,
+      path,
+      "retry cannot write an outer Ref",
+      span,
+    );
   }
   return c;
 }

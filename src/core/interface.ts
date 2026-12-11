@@ -51,7 +51,7 @@ type InterfaceHash = string;
 import { canonicalJson } from "./content_id.ts";
 import { compareText, isRecord } from "./util.ts";
 /** The `Import` payload without `module` and `bindings`. */
-type InterfacePayload = Pick<
+export type InterfacePayload = Pick<
   Import,
   "exports" | "values" | "types" | "errors" | "services"
 >;

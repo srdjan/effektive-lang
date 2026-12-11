@@ -1,0 +1,19 @@
+import { Book, BookIdd, Positive, Store, Title } from "./dep.eff"
+
+type Int = int
+
+export const badVar = (n: Int): Positive => Positive(n)
+
+export const lookup = (book: Book, count: Ref<Int>): Title with Store.find ~> {
+  const _a = Store.fnid(book.id)
+  const label = book.titl
+  const _b: Book = { id: book.id, titl: label }
+  const _c = { ...book, titl: label }
+  const _d = cont
+  const badLit: Positive = 0
+  const _v = badLit
+  retry({
+    setRef(count, 1)
+  }, { times: 1 })
+  label
+}

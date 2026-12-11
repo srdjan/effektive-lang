@@ -9,6 +9,7 @@ import {
   or,
   type Predicate,
   type ProofCertificate,
+  showPredicate,
   type SolverLimits,
   type Term,
   termKey,
@@ -991,5 +992,68 @@ Deno.test("a field term and a length term of one path have different keys", () =
   assertEquals(
     termKey({ kind: "length", path: ["a"], unit: "utf16" }),
     'l["a"]',
+  );
+});
+
+Deno.test("showPredicate formats normalized constraints into readable expressions", () => {
+  const lenRoot: Term = { kind: "length", path: [], unit: "utf16" };
+  const lenField: Term = { kind: "length", path: ["items"], unit: "utf16" };
+  assertEquals(showPredicate(constant(true)), "true");
+  assertEquals(showPredicate(constant(false)), "false");
+  assertEquals(
+    showPredicate(not(compare(INPUT, "0", ">", ZERO, "0"))),
+    "!(value > 0)",
+  );
+  assertEquals(showPredicate(compare(INPUT, "0", ">", ZERO, "0")), "value > 0");
+  assertEquals(
+    showPredicate(compare(INPUT, "0", ">=", ZERO, "5")),
+    "value >= 5",
+  );
+  assertEquals(showPredicate(compare(INPUT, "0", "<", ZERO, "0")), "value < 0");
+  assertEquals(
+    showPredicate(compare(INPUT, "0", "<=", ZERO, "10")),
+    "value <= 10",
+  );
+  assertEquals(
+    showPredicate(compare(INPUT, "0", "<", FIELD, "0")),
+    "value < count",
+  );
+  assertEquals(
+    showPredicate(compare(INPUT, "0", "<=", FIELD, "0")),
+    "value <= count",
+  );
+  assertEquals(
+    showPredicate(compare(INPUT, "0", "<=", FIELD, "3")),
+    "value - count <= 3",
+  );
+  assertEquals(
+    showPredicate(compare(lenRoot, "0", ">", ZERO, "0")),
+    "len(value) > 0",
+  );
+  assertEquals(
+    showPredicate(compare(lenField, "0", ">", ZERO, "0")),
+    "len(items) > 0",
+  );
+  const combo = and([
+    or([
+      compare(INPUT, "0", "<", ZERO, "0"),
+      compare(INPUT, "0", ">", ZERO, "0"),
+    ]),
+    compare(INPUT, "0", "<=", ZERO, "10"),
+  ]);
+  assertEquals(
+    showPredicate(combo),
+    "(value < 0 || value > 0) && value <= 10",
+  );
+  const disj = or([
+    and([
+      compare(INPUT, "0", ">", ZERO, "0"),
+      compare(INPUT, "0", "<=", ZERO, "5"),
+    ]),
+    compare(INPUT, "0", ">=", ZERO, "10"),
+  ]);
+  assertEquals(
+    showPredicate(disj),
+    "(value > 0 && value <= 5) || value >= 10",
   );
 });

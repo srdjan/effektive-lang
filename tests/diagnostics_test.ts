@@ -8,9 +8,11 @@ import {
   categoryOf,
   describeCode,
   makeDiagnostic,
+  makeDiagnosticWithHint,
   makeDiagnosticWithRelated,
   normalizeDiagnostics,
   registeredCodes,
+  repairCode,
 } from "../src/core/frontend.ts";
 import { makeSpan } from "./helpers.ts";
 
@@ -64,6 +66,12 @@ Deno.test("makeDiagnostic fills category and severity and keeps related spans on
     "related" in makeDiagnosticWithRelated("syntax/008", "m", span, []),
     false,
   );
+  const hinted = makeDiagnosticWithHint("unknown-name/001", "m", span, "try x");
+  assertEquals(hinted.hint, "try x");
+  assertEquals(
+    "hint" in makeDiagnosticWithHint("unknown-name/001", "m", span, undefined),
+    false,
+  );
 });
 
 Deno.test("sort orders by span, then code, then message; the input stays unchanged", () => {
@@ -88,15 +96,20 @@ Deno.test("dedupe removes equal code, span, and message and keeps the first", ()
   );
 });
 
-Deno.test("the census table of docs/language-rules.md lists exactly the registered codes", async () => {
+Deno.test("the census table of docs/language-rules.md lists exactly the registered codes and repairs", async () => {
   const rules = await Deno.readTextFile(
     new URL("../docs/language-rules.md", import.meta.url),
   );
   const section = rules.split("\n### Diagnostic code census\n")[1]!.split(
     "\n### ",
   )[0]!;
-  const documented = [...section.matchAll(/^\| `([^`]+)` \|/gm)].map((m) =>
-    m[1]!
-  );
+  const rows = [
+    ...section.matchAll(/^\| `([^`]+)` \| [^|]+ \| ([^|]+) \|$/gm),
+  ];
+  const documented = rows.map((m) => m[1]!);
   assertEquals([...documented].sort(), [...registeredCodes()].sort());
+  for (const row of rows) {
+    const code = row[1]! as keyof typeof DIAGNOSTIC_CODES;
+    assertEquals(repairCode(code), row[2]!.trim(), code);
+  }
 });

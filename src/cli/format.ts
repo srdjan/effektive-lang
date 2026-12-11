@@ -7,8 +7,10 @@
 import {
   compareText,
   type Diagnostic,
+  type DiagnosticCode,
   lineStarts,
   positionOf,
+  repairCode,
   type Span,
   type TscMapping,
 } from "../core/mod.ts";
@@ -111,6 +113,101 @@ export function formatDiagnostics(
   return diagnostics.map((d) =>
     locate(positions, d.span, d.code, d.message, d.related)
   ).sort(compareLocated).flatMap(lines);
+}
+
+const PRETTY_WIDTH = 78;
+
+function prettyHeader(
+  code: DiagnosticCode,
+  path: string,
+  line: number,
+  column: number,
+): string {
+  const left = `-- ERROR [${code}] `;
+  const right = ` ${path}:${line}:${column}`;
+  const fill = Math.max(2, PRETTY_WIDTH - left.length - right.length);
+  return `${left}${"-".repeat(fill)}${right}`;
+}
+
+function sourceLines(text: string): string[] {
+  return text.split(/\r\n|\n|\r/);
+}
+
+function spanSnippet(
+  positions: Positions,
+  textOf: TextOf,
+  span: Span,
+  contextBefore: boolean,
+): string[] {
+  const text = textOf(span.source);
+  if (text === undefined) return [];
+  const all = sourceLines(text);
+  const startAt = positions.of(span.source, span.start);
+  const endAt = positions.of(span.source, span.end);
+  const target = all[startAt.line - 1];
+  if (target === undefined) return [];
+  const gutterWidth = String(startAt.line).length;
+  const pad = (label: string): string => label.padStart(gutterWidth, " ");
+  const out: string[] = [];
+  if (contextBefore && startAt.line > 1) {
+    const previous = all[startAt.line - 2];
+    if (previous !== undefined) {
+      out.push(`${pad(String(startAt.line - 1))} | ${previous}`);
+    }
+  }
+  out.push(`${pad(String(startAt.line))} | ${target}`);
+  const col = Math.max(0, startAt.column - 1);
+  const rawWidth = endAt.line === startAt.line
+    ? endAt.column - startAt.column
+    : target.length - col;
+  const width = Math.max(1, rawWidth);
+  out.push(`${pad("")} | ${" ".repeat(col)}${"^".repeat(width)}`);
+  return out;
+}
+
+/**
+ * Formats diagnostics in an Elm-style multi-line layout with source excerpts,
+ * carets, inline related locations, and specific or code-level repair hints.
+ */
+export function formatDiagnosticsPretty(
+  diagnostics: readonly Diagnostic[],
+  textOf: TextOf,
+): string[] {
+  const positions = new Positions(textOf);
+  const ordered = diagnostics.map((d) => ({
+    diagnostic: d,
+    located: locate(positions, d.span, d.code, d.message, d.related),
+  })).sort((a, b) => compareLocated(a.located, b.located));
+  const out: string[] = [];
+  for (const [index, entry] of ordered.entries()) {
+    if (index > 0) out.push("");
+    const d = entry.diagnostic;
+    const loc = entry.located;
+    out.push(prettyHeader(d.code, loc.path, loc.line, loc.column));
+    out.push("");
+    out.push(oneLine(d.message));
+    const snippet = spanSnippet(positions, textOf, d.span, true);
+    if (snippet.length > 0) {
+      out.push("");
+      for (const line of snippet) out.push(line);
+    }
+    for (const rel of d.related ?? []) {
+      const at = positions.of(rel.span.source, rel.span.start);
+      out.push("");
+      out.push(
+        `Note: ${
+          oneLine(rel.message)
+        } (${rel.span.source}:${at.line}:${at.column})`,
+      );
+      for (const line of spanSnippet(positions, textOf, rel.span, false)) {
+        out.push(line);
+      }
+    }
+    const hint = d.hint ?? repairCode(d.code);
+    out.push("");
+    out.push(`Hint: ${oneLine(hint)}`);
+  }
+  return out;
 }
 
 /**

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `retry` now rejects direct writes (`setRef` and `updateRef`) to a `Ref` not created by `makeRef` inside the same `retry` attempt (`requirement-contract/003` with related spans, and independent validator `validation/003` parity). Reads via `getRef` and writes to retry-local `Ref`s stay allowed.
+
+- Added `effektive interface [root]` and `effektive diff <before> [after] [--fail-on-major]` (plus programmatic `buildProjectInterface`, `serializeProjectInterface`, `parseProjectInterface`, `diffProjectInterfaces`, and `formatContractDiff` in `src/core/frontend.ts`) to snapshot canonical span-free project contracts and classify exported changes as `PATCH`, `MINOR`, or `MAJOR` (including inferred failure growth, execution-mode flips, replayability changes, and refinement entailment).
+
+- Added `--pretty` to `check`, `build`, and `watch` to render multi-line diagnostics with source excerpts, span carets, inline related notes, edit-distance "did you mean" typo suggestions (`unknown-name/001..003`, `type-mismatch/005..006`), readable predicate hints on `type-mismatch/013`, and code-level repair hints (`repairCode`). LSP diagnostics also surface specific hints when present.
+
 - Effektive requires Deno 2.9.9. The VS Code extension and the packaged CLI and server entry points reject Deno 2.9.8.
 
 - Completion after a separator and a space offers the entries of a `with` list or a `Layer` slot. Before, it offered value names.

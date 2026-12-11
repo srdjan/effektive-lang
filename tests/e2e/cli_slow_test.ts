@@ -993,3 +993,557 @@ Deno.test("cli check --fix writes the right arrow and a second run changes nothi
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli check rejects outer Ref writes in retry and accepts retry-local Ref writes", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "retry-outer-ref-write" },
+    async (project) => {
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assertEquals(
+        bad.stdout,
+        "m.eff:4:3: error requirement-contract/003: `retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`\n" +
+          "m.eff:5:5: note: writes an outer `Ref` here\n" +
+          "m.eff:6:5: note: writes an outer `Ref` here\n",
+      );
+      await project.edit(
+        "m.eff",
+        "export type Int = int\n\n" +
+          "export const ok = (count: Ref<Int>): Int ~>\n" +
+          "  retry({\n" +
+          "    const local = makeRef(getRef(count))\n" +
+          "    setRef(local, 1)\n" +
+          "    updateRef(local, (n) => n + 1)\n" +
+          "    getRef(local)\n" +
+          "  }, { times: 2 })\n",
+      );
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      assertEquals(built.stderr, "1 module, 0 diagnostics, wrote 2 files\n");
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract changes", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "contract-diff-semver" },
+    async (project) => {
+      const snap = await project.cli(["interface", "."]);
+      assertEquals(snap.exit, 0, snap.stdout + snap.stderr);
+      assert(snap.stdout.includes('"version": 1'));
+      await project.edit("baseline.json", snap.stdout);
+
+      // 1. Body-only comment/reorder refactor -> PATCH
+      const initial = Deno.readTextFileSync(`${project.root}/api.eff`);
+      await project.edit(
+        "api.eff",
+        `// body-only comment\n${
+          initial.replace("text(n)", "{ const out = text(n); out }")
+        }`,
+      );
+      const patch = await project.cli([
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(patch.exit, 0, patch.stdout + patch.stderr);
+      assertEquals(
+        patch.stdout,
+        "Contract diff: PATCH (no public contract changes)\n",
+      );
+
+      // 2. Compatible additions & strengthenings -> MINOR
+      await project.edit(
+        "api.eff",
+        initial
+          .replace(
+            "export sealed type NonNeg = int where (n) => n >= 0",
+            "export sealed type NonNeg = int where (n) => n > 0",
+          )
+          .replace(
+            "  save(id: Text): void",
+            "  idempotent save(id: Text): void",
+          )
+          .replace(
+            "export const format = (n: Int): Text => text(n)",
+            "export const format = (n: Int): Text => text(n)\nexport const extra = (): Int => 2",
+          ),
+      );
+      const minor = await project.cli([
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(minor.exit, 0, minor.stdout + minor.stderr);
+      assert(
+        minor.stdout.startsWith(
+          "Contract diff: MINOR (0 breaking, 3 compatible)\n",
+        ),
+      );
+      assert(
+        minor.stdout.includes(
+          "MINOR  service Store: strengthened replayability of method `save`",
+        ),
+      );
+      assert(
+        minor.stdout.includes(
+          "MINOR  type NonNeg: strengthened refinement on sealed type",
+        ),
+      );
+      assert(minor.stdout.includes("MINOR  value extra: added export"));
+
+      // 3. Breaking changes (inferred failure growth, pure->effect, weakened replayability, sealed open type) -> MAJOR
+      await project.edit(
+        "api.eff",
+        initial
+          .replace(
+            "export type Positive = int where (n) => n > 0",
+            "export sealed type Positive = int where (n) => n > 0",
+          )
+          .replace(
+            "  readonly find(id: Text): Text fails Missing",
+            "  find(id: Text): Text fails Missing",
+          )
+          .replace(
+            "export const format = (n: Int): Text => text(n)",
+            "export const format = (n: Int): Text ~> { sleep(0ms); text(n) }",
+          )
+          .replace(
+            "export const load = (id: Text): Text with Store.find ~>\n  Store.find(id)",
+            "export const load = (id: Text): Text with Store.find | Store.save ~> {\n  Store.save(id)\n  if (len(id) === 0) { fail(RateLimited({ message: id })) }\n  Store.find(id)\n}",
+          ),
+      );
+      const majorReport = await project.cli(["diff", "baseline.json", "."]);
+      assertEquals(
+        majorReport.exit,
+        0,
+        majorReport.stdout + majorReport.stderr,
+      );
+      assert(majorReport.stdout.startsWith("Contract diff: MAJOR ("));
+      assert(
+        majorReport.stdout.includes(
+          "MAJOR  service Store: weakened replayability of method `find`",
+        ),
+      );
+      assert(
+        majorReport.stdout.includes(
+          "MAJOR  type Positive: sealed previously open type",
+        ),
+      );
+      assert(
+        majorReport.stdout.includes(
+          "MAJOR  value format: changed from pure (`=>`) to effect (`~>`)",
+        ),
+      );
+      assert(
+        majorReport.stdout.includes(
+          "MAJOR  value load: added failure `RateLimited`",
+        ),
+      );
+      assert(
+        majorReport.stdout.includes(
+          "MAJOR  value load: added requirement `Store.save`",
+        ),
+      );
+
+      const majorGate = await project.cli([
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(majorGate.exit, 1);
+      assertEquals(majorGate.stdout, majorReport.stdout);
+
+      // 4. Invalid snapshot file -> usage error exit 2
+      await project.edit("broken.json", "{not json");
+      const badJson = await project.cli(["diff", "broken.json", "."]);
+      assertEquals(badJson.exit, 2);
+      assert(badJson.stderr.includes("not valid JSON"));
+
+      await project.edit("wrong-ver.json", '{"version": 99, "modules": {}}');
+      const badVer = await project.cli(["diff", "wrong-ver.json", "."]);
+      assertEquals(badVer.exit, 2);
+      assert(badVer.stderr.includes("version 1 project interface"));
+
+      // 5. Missing path -> usage error exit 2
+      const missing = await project.cli(["diff", "no-such-file.json", "."]);
+      assertEquals(missing.exit, 2);
+      assert(missing.stderr.includes("does not exist"));
+
+      // 6. Broad SemVer matrix: parameter widening, result narrowing, effect->pure,
+      //    removed failure/requirement, unsealing, module/type/error/service additions & removals,
+      //    refinement weakening/open strengthening/equivalent predicate, and directory-vs-directory diff
+      await project.edit("extra.eff", "export type Extra = string\n");
+      const addedMod = await project.cli([
+        "diff",
+        "baseline.json",
+        ".",
+      ]);
+      assertEquals(addedMod.exit, 0);
+      assert(addedMod.stdout.includes("MINOR  added exported module"));
+
+      const snapWithExtra = await project.cli(["interface", "."]);
+      assertEquals(snapWithExtra.exit, 0);
+      await project.edit("with-extra.json", snapWithExtra.stdout);
+
+      await project.edit(
+        "api.eff",
+        "export type Int = int\n" +
+          "export type Num = number\n" +
+          "export type Text = string\n" +
+          "export type NonNeg = int where (n) => n >= 0 && n <= 100\n" +
+          "export type Positive = int where (n) => n >= 0\n" +
+          "export type Active = { id: Text }\n" +
+          "export tagged type Closed = { id: Text, note: Text }\n" +
+          "export type State = Active\n" +
+          "export error Missing = { id: Text, detail: Text }\n" +
+          "export error AddedErr = { code: Int }\n" +
+          "export service Store {\n" +
+          "  readonly find(id: Text): Int\n" +
+          "  ping(): void\n" +
+          "}\n" +
+          "export service ExtraSvc {\n" +
+          "  readonly ok(): Int\n" +
+          "}\n" +
+          'export const version: Text = "1"\n' +
+          "export const format = (n: Int, extra: Int): Text => text(n + extra)\n" +
+          "export const checkedEntry = (input: { n: Positive }): Positive => input.n\n" +
+          "export const load = (id: Text): Text => id\n",
+      );
+      const broad = await project.cli(["diff", "baseline.json", "."]);
+      assertEquals(broad.exit, 0, broad.stdout + broad.stderr);
+      assert(
+        broad.stdout.includes(
+          "MINOR  type NonNeg: unsealed previously sealed type",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  type NonNeg: strengthened refinement on open type",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  type Positive: weakened refinement predicate",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  type Active: changed tagged record representation",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes("MAJOR  type Closed: changed base type"),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes("MAJOR  type State: changed alias definition"),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes("MAJOR  error Missing: changed error fields"),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes("MINOR  error AddedErr: added exported error"),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  error RateLimited: removed exported error",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes("MAJOR  service Store: removed method `save`"),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  service Store: added method `ping` (breaks Layer adapters)",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  service Store: changed signature of method `find`",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MINOR  service ExtraSvc: added exported service",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  value version: changed type incompatibly",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  value format: changed parameter count from 1 to 2",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MAJOR  value checkedEntry: stopped validating raw input at parameter 1",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MINOR  value load: changed from effect (`~>`) to pure (`=>`)",
+        ),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes("MINOR  value load: removed failure `Missing`"),
+        broad.stdout,
+      );
+      assert(
+        broad.stdout.includes(
+          "MINOR  value load: removed requirement `Store.find`",
+        ),
+        broad.stdout,
+      );
+
+      // 7. Contravariant parameter widening & covariant result narrowing (MINOR), plus directory-vs-directory diff
+      await project.edit("v1/effektive.json", "{}\n");
+      await project.edit(
+        "v1/m.eff",
+        "export type Text = string\n" +
+          "export tagged type A = { id: Text }\n" +
+          "export tagged type B = { id: Text }\n" +
+          "export type AB = A | B\n" +
+          "export const accept = (x: A): AB => x\n" +
+          "export const acceptOpt = (x: Option<A>): Option<AB> => match x { Some(v) => Some(v), None => None }\n" +
+          "export const acceptArr = (x: A[]): AB[] => x\n" +
+          "export const acceptTup = (x: [A]): [AB] => x\n" +
+          "export const acceptEff = (x: Effect<A>): Effect<AB> => x\n" +
+          "export const acceptFn = (f: (x: AB) => A): (x: A) => AB => f\n" +
+          "export const raw = (x: { a: Text }): Text => x.a\n",
+      );
+      await project.edit("v2/effektive.json", "{}\n");
+      await project.edit(
+        "v2/m.eff",
+        "export type Text = string\n" +
+          "export tagged type A = { id: Text }\n" +
+          "export tagged type B = { id: Text }\n" +
+          "export type AB = A | B\n" +
+          "export const accept = (x: AB): A => match x { A(v) => v, B(v) => A({ id: v.id }) }\n" +
+          "export const acceptOpt = (x: Option<AB>): Option<A> => match x { Some(v) => Some(accept(v)), None => None }\n" +
+          "export const acceptArr = (x: AB[]): A[] => map(x, (v) => accept(v))\n" +
+          'export const acceptTup = (x: [AB]): [A] => [A({ id: "x" })]\n' +
+          "export const acceptEff = (x: Effect<AB>): Effect<A> => defer(accept(run(x)))\n" +
+          "export const acceptFn = (f: (x: A) => AB): (x: AB) => A => (v: AB) => accept(f(accept(v)))\n" +
+          "export const raw = (x): Text ~> x.a\n",
+      );
+      const dirDiff = await project.cli(["diff", "v1", "v2"]);
+      assertEquals(dirDiff.exit, 0, dirDiff.stdout + dirDiff.stderr);
+      assert(
+        dirDiff.stdout.includes(
+          "MINOR  value accept: widened parameter 1 type",
+        ),
+        dirDiff.stdout,
+      );
+      assert(
+        dirDiff.stdout.includes("MINOR  value accept: narrowed result type"),
+        dirDiff.stdout,
+      );
+      assert(
+        dirDiff.stdout.includes(
+          "MINOR  value acceptOpt: widened parameter 1 type",
+        ),
+        dirDiff.stdout,
+      );
+      assert(
+        dirDiff.stdout.includes(
+          "MINOR  value acceptArr: widened parameter 1 type",
+        ),
+        dirDiff.stdout,
+      );
+      assert(
+        dirDiff.stdout.includes(
+          "MINOR  value acceptTup: widened parameter 1 type",
+        ),
+        dirDiff.stdout,
+      );
+      assert(
+        dirDiff.stdout.includes(
+          "MINOR  value acceptEff: widened parameter 1 type",
+        ),
+        dirDiff.stdout,
+      );
+      assert(
+        dirDiff.stdout.includes(
+          "MINOR  value acceptFn: widened parameter 1 type",
+        ),
+        dirDiff.stdout,
+      );
+      assert(
+        dirDiff.stdout.includes(
+          "MINOR  value raw: added entry input validation at parameter 1",
+        ),
+        dirDiff.stdout,
+      );
+
+      // 8. Removed module, removed value/type/service, added type, alias<->nominal, and incomparable predicates
+      const removedMod = await project.cli([
+        "diff",
+        "with-extra.json",
+        "baseline.json",
+      ]);
+      assertEquals(removedMod.exit, 0);
+      assert(removedMod.stdout.includes("MAJOR  removed exported module"));
+
+      await project.edit(
+        "v1/m.eff",
+        "export type Int = int\n" +
+          "export type Text = string\n" +
+          "export type Gone = string\n" +
+          "export type Shift = int where (n) => n > 5\n" +
+          "export type Equiv = int where (n) => n >= 1\n" +
+          "export type KindChange = Text\n" +
+          "export service OldSvc { ok(): Int }\n" +
+          "export const goneVal: Int = 1\n",
+      );
+      await project.edit(
+        "v2/m.eff",
+        "export type Int = int\n" +
+          "export type Text = string\n" +
+          "export type Fresh = string\n" +
+          "export type Shift = int where (n) => n < 0\n" +
+          "export type Equiv = int where (n) => n > 0\n" +
+          "export type KindChange = string\n",
+      );
+      const removals = await project.cli(["diff", "v1", "v2"]);
+      assertEquals(removals.exit, 0, removals.stdout + removals.stderr);
+      assert(
+        removals.stdout.includes("MAJOR  value goneVal: removed export"),
+        removals.stdout,
+      );
+      assert(
+        removals.stdout.includes("MAJOR  type Gone: removed exported type"),
+        removals.stdout,
+      );
+      assert(
+        removals.stdout.includes("MINOR  type Fresh: added exported type"),
+        removals.stdout,
+      );
+      assert(
+        removals.stdout.includes(
+          "MAJOR  type Shift: changed refinement predicate",
+        ),
+        removals.stdout,
+      );
+      assert(!removals.stdout.includes("Equiv"), removals.stdout);
+      assert(
+        removals.stdout.includes(
+          "MAJOR  type KindChange: changed type identity kind",
+        ),
+        removals.stdout,
+      );
+      assert(
+        removals.stdout.includes(
+          "MAJOR  service OldSvc: removed exported service",
+        ),
+        removals.stdout,
+      );
+
+      // 9. Project with diagnostics exits 1 on `interface` and `diff`
+      await project.edit("v2/m.eff", "export const broken = (): Int => nope\n");
+      const brokenIface = await project.cli(["interface", "v2"]);
+      assertEquals(brokenIface.exit, 1);
+      const brokenDiff = await project.cli(["diff", "v1", "v2"]);
+      assertEquals(brokenDiff.exit, 1);
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli check --pretty renders source excerpts, typo suggestions, refinement hints, and related notes", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "pretty-diagnostics-and-hints" },
+    async (project) => {
+      const pretty = await project.cli(["check", ".", "--pretty"]);
+      assertEquals(pretty.exit, 1);
+      assert(
+        pretty.stdout.includes("-- ERROR [unknown-name/002] "),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("Hint: did you mean `BookId`?"),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("-- ERROR [unknown-name/003] "),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("Hint: did you mean `find`?"),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("-- ERROR [type-mismatch/006] "),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("-- ERROR [type-mismatch/005] "),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("Hint: did you mean `title`?"),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("-- ERROR [unknown-name/001] "),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("Hint: did you mean `count`?"),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("-- ERROR [type-mismatch/013] "),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("Hint: value contradicts `value > 0`"),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes(
+          "Hint: cannot prove `value > 0` from facts in scope; guard with `if` or narrow the input type",
+        ),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("-- ERROR [requirement-contract/003] "),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes(
+          "Note: writes an outer `Ref` here (app.eff:16:5)",
+        ),
+        pretty.stdout,
+      );
+      assert(
+        pretty.stdout.includes("16 |     setRef(count, 1)"),
+        pretty.stdout,
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

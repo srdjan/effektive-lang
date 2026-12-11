@@ -4,7 +4,7 @@
 
 import type { TypeScriptOutputs } from "../core/typescript.ts";
 import type { Revision, SpanTable } from "../core/mod.ts";
-import { formatDiagnostics } from "./format.ts";
+import { formatDiagnostics, formatDiagnosticsPretty } from "./format.ts";
 import {
   type ModuleRemoval,
   ownedByRoot,
@@ -17,6 +17,8 @@ export interface BuildOptions {
   readonly write: boolean;
   /** Run `deno check` over the written files. */
   readonly tsc: boolean;
+  /** Format Effektive diagnostics with source excerpts, carets, and hints. */
+  readonly pretty?: boolean;
 }
 
 export interface BuildContext extends TscContext {
@@ -85,7 +87,10 @@ export async function buildRevision(
   }
 
   // A loop, because a spread of a very large array overflows the call stack.
-  for (const line of formatDiagnostics(diagnostics, textOf)) lines.push(line);
+  const formatted = options.pretty
+    ? formatDiagnosticsPretty(diagnostics, textOf)
+    : formatDiagnostics(diagnostics, textOf);
+  for (const line of formatted) lines.push(line);
   let count = diagnostics.length;
   if (diagnostics.length > 0) failed = true;
 

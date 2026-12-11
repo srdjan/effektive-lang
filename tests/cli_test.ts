@@ -34,19 +34,63 @@ function errorFixture(name: string): string {
 Deno.test("parseArgs reads the commands, the root, and the flags", () => {
   assertEquals(parseArgs(["check"]), {
     ok: true,
-    value: { kind: "check", root: ".", fix: false, matrix: false },
+    value: {
+      kind: "check",
+      root: ".",
+      fix: false,
+      matrix: false,
+      pretty: false,
+    },
   });
   assertEquals(parseArgs(["check", "p"]), {
     ok: true,
-    value: { kind: "check", root: "p", fix: false, matrix: false },
+    value: {
+      kind: "check",
+      root: "p",
+      fix: false,
+      matrix: false,
+      pretty: false,
+    },
+  });
+  assertEquals(parseArgs(["check", "--pretty", "p"]), {
+    ok: true,
+    value: {
+      kind: "check",
+      root: "p",
+      fix: false,
+      matrix: false,
+      pretty: true,
+    },
   });
   assertEquals(parseArgs(["build", "--tsc", "p"]), {
     ok: true,
-    value: { kind: "build", root: "p", tsc: true },
+    value: { kind: "build", root: "p", tsc: true, pretty: false },
   });
   assertEquals(parseArgs(["watch", "--tsc"]), {
     ok: true,
-    value: { kind: "watch", root: ".", tsc: true },
+    value: { kind: "watch", root: ".", tsc: true, pretty: false },
+  });
+  assertEquals(parseArgs(["interface", "p"]), {
+    ok: true,
+    value: { kind: "interface", root: "p" },
+  });
+  assertEquals(parseArgs(["diff", "base.json"]), {
+    ok: true,
+    value: {
+      kind: "diff",
+      before: "base.json",
+      after: ".",
+      failOnMajor: false,
+    },
+  });
+  assertEquals(parseArgs(["diff", "v1", "v2", "--fail-on-major"]), {
+    ok: true,
+    value: {
+      kind: "diff",
+      before: "v1",
+      after: "v2",
+      failOnMajor: true,
+    },
   });
 });
 
@@ -61,6 +105,9 @@ Deno.test("parseArgs rejects an unknown command, an unknown flag, and extra argu
       ["watch", "--validate"],
       ["build", "--nope"],
       ["build", "a", "b"],
+      ["diff"],
+      ["diff", "a", "b", "c"],
+      ["interface", "--pretty"],
     ]
   ) {
     assertEquals(parseArgs(args).ok, false, args.join(" "));
@@ -624,7 +671,13 @@ Deno.test("parseArgs reads help from each of its three spellings", () => {
 Deno.test("parseArgs reads a lone dash as the root", () => {
   assertEquals(parseArgs(["check", "-"]), {
     ok: true,
-    value: { kind: "check", root: "-", fix: false, matrix: false },
+    value: {
+      kind: "check",
+      root: "-",
+      fix: false,
+      matrix: false,
+      pretty: false,
+    },
   });
 });
 

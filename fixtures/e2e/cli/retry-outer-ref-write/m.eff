@@ -1,0 +1,8 @@
+export type Int = int
+
+export const bad = (count: Ref<Int>): Int ~>
+  retry({
+    setRef(count, 1)
+    updateRef(count, (n) => n + 1)
+    getRef(count)
+  }, { times: 2 })

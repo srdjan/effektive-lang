@@ -662,3 +662,41 @@ export const COMPARISON_BOUNDS: Readonly<
     parts: [{ reversed: false, slack: -1n }, { reversed: true, slack: -1n }],
   },
 };
+
+function showTerm(term: Term): string {
+  if (term.kind === "zero") return "0";
+  if (term.kind === "input") return "value";
+  if (term.kind === "field") return term.path.join(".");
+  return term.path.length === 0 ? "len(value)" : `len(${term.path.join(".")})`;
+}
+
+/** Formats a normalized predicate in readable comparison form for diagnostics. */
+export function showPredicate(predicate: Predicate): string {
+  if (predicate.kind === "constant") return predicate.value ? "true" : "false";
+  if (predicate.kind === "not") return `!(${showPredicate(predicate.operand)})`;
+  if (predicate.kind === "and") {
+    return predicate.operands.map((item) =>
+      item.kind === "or" ? `(${showPredicate(item)})` : showPredicate(item)
+    ).join(" && ");
+  }
+  if (predicate.kind === "or") {
+    return predicate.operands.map((item) =>
+      item.kind === "and" ? `(${showPredicate(item)})` : showPredicate(item)
+    ).join(" || ");
+  }
+  const bound = bigInteger(predicate.maximum);
+  if (predicate.right.kind === "zero") {
+    const left = showTerm(predicate.left);
+    return bound === -1n ? `${left} < 0` : `${left} <= ${bound.toString()}`;
+  }
+  if (predicate.left.kind === "zero") {
+    const right = showTerm(predicate.right);
+    if (bound === -1n) return `${right} > 0`;
+    return `${right} >= ${(-bound).toString()}`;
+  }
+  const left = showTerm(predicate.left);
+  const right = showTerm(predicate.right);
+  if (bound === -1n) return `${left} < ${right}`;
+  if (bound === 0n) return `${left} <= ${right}`;
+  return `${left} - ${right} <= ${bound.toString()}`;
+}

@@ -1,0 +1,25 @@
+export type Int = int
+export type Num = number
+export type Text = string
+export sealed type NonNeg = int where (n) => n >= 0
+export type Positive = int where (n) => n > 0
+export tagged type Active = { id: Text }
+export tagged type Closed = { id: Text }
+export type State = Active | Closed
+
+export error Missing = { id: Text }
+export error RateLimited = { message: Text }
+
+export service Store {
+  readonly find(id: Text): Text fails Missing
+  save(id: Text): void
+}
+
+export const version: Int = 1
+
+export const format = (n: Int): Text => text(n)
+
+export const checkedEntry = (input): Positive ~> Positive(input.n)
+
+export const load = (id: Text): Text with Store.find ~>
+  Store.find(id)

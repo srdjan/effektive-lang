@@ -14,14 +14,24 @@ import {
   applySourceEdits,
   compareText,
   contractActionsAt,
+  diffProjectInterfaces,
   errorMessage,
   formatArchitectureMatrix,
+  formatContractDiff,
+  parseProjectInterface,
+  type ProjectInterface,
   repairActionsAt,
   reviseWithEdits,
   type Revision,
+  serializeProjectInterface,
   type SourceEdit,
 } from "../core/mod.ts";
-import { parseArgs, type ProjectCommand, USAGE } from "./args.ts";
+import {
+  type DiffCommand,
+  parseArgs,
+  type ProjectCommand,
+  USAGE,
+} from "./args.ts";
 import type { BuildOptions, BuildOutcome } from "./build.ts";
 import { denoIo } from "../host/deno_io.ts";
 import { containedProjectPath } from "../host/workspace.ts";
@@ -179,12 +189,82 @@ async function execute(
     io.stdout(USAGE);
     return EXIT_OK;
   }
+  if (command.kind === "diff") {
+    return await runDiff(io, command);
+  }
   const root = command.root;
   if (io.fs.kind(root) !== "directory") {
     io.stderr(`effektive: the root directory ${root} does not exist\n`);
     return EXIT_USAGE;
   }
   return await runProject(io, command);
+}
+
+type LoadedInterface =
+  | { readonly ok: true; readonly value: ProjectInterface }
+  | { readonly ok: false; readonly code: number };
+
+async function loadInterfaceSource(
+  io: HostIo,
+  target: string,
+): Promise<LoadedInterface> {
+  const kind = io.fs.kind(target);
+  if (kind === "missing") {
+    return {
+      ok: false,
+      code: usageFailure(io, `the path ${target} does not exist`),
+    };
+  }
+  if (kind === "file") {
+    const text = io.fs.readText(target);
+    if (!text.ok) {
+      const reason = text.error.tag === "not-found"
+        ? "file not found"
+        : text.error.message;
+      return {
+        ok: false,
+        code: usageFailure(io, `cannot read ${target}: ${reason}`),
+      };
+    }
+    const parsed = parseProjectInterface(text.value);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        code: usageFailure(io, `${target}: ${parsed.error}`),
+      };
+    }
+    return { ok: true, value: parsed.value };
+  }
+  const session = new Session(io, target);
+  const synced = session.sync();
+  if (isSyncFailure(synced)) {
+    return { ok: false, code: usageFailure(io, synced.message) };
+  }
+  if (synced.tag === "unchanged") {
+    return { ok: false, code: usageFailure(io, `cannot load ${target}`) };
+  }
+  const outcome = await session.build(
+    synced.revision,
+    { write: false, tsc: false },
+    [],
+  );
+  if (outcome.failed) {
+    printOutcome(io, outcome, synced.revision.moduleNames().length);
+    return { ok: false, code: EXIT_DIAGNOSTICS };
+  }
+  return { ok: true, value: synced.revision.projectInterface() };
+}
+
+async function runDiff(io: HostIo, command: DiffCommand): Promise<number> {
+  const before = await loadInterfaceSource(io, command.before);
+  if (!before.ok) return before.code;
+  const after = await loadInterfaceSource(io, command.after);
+  if (!after.ok) return after.code;
+  const diff = diffProjectInterfaces(before.value, after.value);
+  io.stdout(formatContractDiff(diff));
+  return command.failOnMajor && diff.bump === "major"
+    ? EXIT_DIAGNOSTICS
+    : EXIT_OK;
 }
 
 /** Prints a project that cannot start, and returns its exit code. */
@@ -199,9 +279,14 @@ async function runProject(
 ): Promise<number> {
   const root = command.root;
   const session = new Session(io, root);
-  const options: BuildOptions = command.kind === "check"
-    ? { write: false, tsc: false }
-    : { write: true, tsc: command.tsc };
+  let options: BuildOptions;
+  if (command.kind === "interface") {
+    options = { write: false, tsc: false };
+  } else if (command.kind === "check") {
+    options = { write: false, tsc: false, pretty: command.pretty };
+  } else {
+    options = { write: true, tsc: command.tsc, pretty: command.pretty };
+  }
   // A project that cannot start is a configuration error. A later break in watch mode only prints.
   const synced = session.sync();
   if (isSyncFailure(synced)) {
@@ -225,6 +310,14 @@ async function runProject(
   }
   const revision = "revision" in again ? again.revision : synced.revision;
   const outcome = await session.build(revision, options, []);
+  if (command.kind === "interface") {
+    if (outcome.failed) {
+      printOutcome(io, outcome, revision.moduleNames().length);
+      return EXIT_DIAGNOSTICS;
+    }
+    io.stdout(serializeProjectInterface(revision.projectInterface()));
+    return EXIT_OK;
+  }
   if (
     command.kind === "check" && command.matrix &&
     outcome.diagnosticCount === 0
