@@ -2,7 +2,7 @@ import { emptySet, setFrom } from "../runtime.ts";
 // Property semantics at the JavaScript boundary. Adapters follow declared data
 // shapes only: they do not traverse arbitrary host objects or deferred values.
 import { tokenOfId } from "../ids.ts";
-import type { DeclarationId, Field, Type, TypeDecl } from "../ir.ts";
+import type { DeclarationId, ErrorId, Field, Type, TypeDecl } from "../ir.ts";
 import { isClosedUnitId } from "../ir.ts";
 import { childTypes, isDeferredKind } from "../type_kinds.ts";
 import {
@@ -39,49 +39,34 @@ export function taggedFields(d: TypeDecl): readonly Field[] | undefined {
     ? d.definition.base.fields
     : undefined;
 }
-type CheckKind = "tagged" | "plain" | "none";
-function checkKind(
+function isCheckableData(
   scope: TypeLookup,
   type: Type,
   seen: Set<DeclarationId>,
-): CheckKind {
+): boolean {
   if (isDeferredKind(type)) {
-    return "none";
+    return false;
   }
-  function all(types: readonly Type[]): CheckKind {
-    let kind: CheckKind = "plain";
-    for (const t of types) {
-      const found = checkKind(scope, t, seen);
-      if (found === "none") {
-        return "none";
-      }
-      if (found === "tagged") {
-        kind = "tagged";
-      }
-    }
-    return kind;
-  }
-  if (type.kind === "primitive" || type.kind === "literal") return "plain";
+  if (type.kind === "primitive" || type.kind === "literal") return true;
   if (type.kind === "named") {
-    if (isClosedUnitId(type.id)) return "plain";
-    if (seen.has(type.id)) return "plain";
+    if (isClosedUnitId(type.id)) return true;
+    if (seen.has(type.id)) return true;
     seen = seen.add(type.id);
     const declaration = scope.typeLevelDeclaration(type.id);
     if (declaration === undefined || declaration.kind === "service") {
-      return "none";
+      return false;
     }
-    if (declaration.kind === "error") return "plain";
-    if (taggedFields(declaration) !== undefined) return "tagged";
+    if (declaration.kind === "error") return true;
     return declaration.definition.kind === "alias"
-      ? checkKind(scope, declaration.definition.type, seen)
-      : "plain";
+      ? isCheckableData(scope, declaration.definition.type, seen)
+      : isCheckableData(scope, declaration.definition.base, seen);
   }
-  return all(childTypes(type));
+  return childTypes(type).every((t) => isCheckableData(scope, t, seen));
 }
 /**
  * The type that a service method result must match at each call: the result,
- * or the element of a result stream. It is undefined when the result holds no
- * tagged record or holds a position that the host owns.
+ * or the element of a result stream. It is undefined for unit/never/unknown
+ * results or when the result holds a deferred/host-owned position.
  */
 export function serviceResultCheck(
   scope: TypeLookup,
@@ -90,9 +75,36 @@ export function serviceResultCheck(
   const resolved = scope.resolve(result);
   const stream = resolved.kind === "stream";
   const type = resolved.kind === "stream" ? resolved.element : result;
-  return checkKind(scope, type, emptySet<DeclarationId>()) === "tagged"
+  const top = scope.resolve(type);
+  if (
+    top.kind === "primitive" &&
+    (top.name === "unit" || top.name === "never" || top.name === "unknown")
+  ) {
+    return undefined;
+  }
+  return isCheckableData(scope, type, emptySet<DeclarationId>())
     ? { type: type, stream: stream }
     : undefined;
+}
+/**
+ * The type that a service method failure must match at each call. It is
+ * undefined when the method declares no failures or includes a reserved target
+ * error without a source Schema declaration.
+ */
+export function serviceErrorCheck(
+  scope: TypeLookup,
+  failures: readonly ErrorId[],
+): Type | undefined {
+  if (failures.length === 0) return undefined;
+  const members: Type[] = [];
+  for (const id of failures) {
+    const declaration = scope.typeLevelDeclaration(id);
+    if (declaration?.kind !== "error") return undefined;
+    members[members.length] = { kind: "named", id: id };
+  }
+  return members.length === 1
+    ? members[0]
+    : { kind: "union", members: members };
 }
 /** The type that a type declaration stands for: the alias target or the nominal base. */
 function definitionType(d: TypeDecl): Type {

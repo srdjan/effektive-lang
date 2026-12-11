@@ -25,6 +25,8 @@ fixtures/**/*.ts.map
 !fixtures/emit/host-checks/host-wrong.ts
 !fixtures/e2e/cli/build-tsc-rejects-host/users-live.ts
 !fixtures/e2e/cli/emit-eval-order/main.ts
+!fixtures/e2e/cli/builtin-refinement-proofs/main.ts
+!fixtures/e2e/cli/host-boundary-soundness/main.ts
 editors/vscode/node_modules/
 playground/dist/
 .playwright-mcp/

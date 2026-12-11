@@ -36,6 +36,13 @@ import {
   UNIT,
 } from "../typing.ts";
 import { flagCore, type ValidatorCore } from "./context.ts";
+import {
+  NON_EMPTY_JOBS_ID,
+  NON_EMPTY_JOBS_PREDICATE,
+  NON_NEG_DURATION_ID,
+  NON_NEG_DURATION_PREDICATE,
+  ORDERED_BOUNDS_ID,
+} from "../refinements.ts";
 import { type Comp, derivedResult, type Out } from "../results.ts";
 
 function isLocalRefExpr(
@@ -240,6 +247,19 @@ export function timeout(
       `timeout needs a Duration, found ${show(duration.type)}`,
       e.durationMs.span,
     );
+  } else {
+    c = {
+      ...c,
+      ctx: {
+        ...c.ctx,
+        report: c.proveBuiltinPredicate(
+          e.durationMs,
+          NON_NEG_DURATION_ID,
+          NON_NEG_DURATION_PREDICATE,
+          `${path}.durationMs`,
+        ),
+      },
+    };
   }
   if (fn === undefined) return c.poison();
   return derivedResult(
@@ -281,6 +301,19 @@ export function sleep(
       `sleep needs a Duration, found ${show(duration.type)}`,
       e.durationMs.span,
     );
+  } else {
+    c = {
+      ...c,
+      ctx: {
+        ...c.ctx,
+        report: c.proveBuiltinPredicate(
+          e.durationMs,
+          NON_NEG_DURATION_ID,
+          NON_NEG_DURATION_PREDICATE,
+          `${path}.durationMs`,
+        ),
+      },
+    };
   }
   return derivedResult(UNIT, combine([duration, EFFECT_ONLY]));
 }
@@ -376,6 +409,22 @@ export function randomInt(
         child.span,
       );
     }
+  }
+  if (fits(c.env, min.type, INT) && fits(c.env, max.type, INT)) {
+    c = {
+      ...c,
+      ctx: {
+        ...c.ctx,
+        report: c.proveBuiltinComparison(
+          e,
+          e.min,
+          "<",
+          e.max,
+          ORDERED_BOUNDS_ID,
+          path,
+        ),
+      },
+    };
   }
   return derivedResult(INT, combine([min, max, EFFECT_ONLY]));
 }
@@ -736,6 +785,18 @@ export function raceAll(
     );
     return c.poison();
   }
+  c = {
+    ...c,
+    ctx: {
+      ...c.ctx,
+      report: c.proveBuiltinPredicate(
+        e.jobs,
+        NON_EMPTY_JOBS_ID,
+        NON_EMPTY_JOBS_PREDICATE,
+        `${path}.jobs`,
+      ),
+    },
+  };
   return derivedResult(
     { kind: "effect", result: job.result, effects: job.effects },
     combine([jobs]),

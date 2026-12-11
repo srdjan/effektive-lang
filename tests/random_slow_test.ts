@@ -2,13 +2,14 @@
 // one module with independent validation, type-checks the emitted TypeScript
 // under the strict target options, and runs it under Random.withSeed.
 
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import { checkProject, memoryHost } from "../src/core/mod.ts";
 import { compileStrictTarget } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
 type Num = number
 export const unit = (): Num ~> random()
-export const roll = (a: Int, b: Int): Int ~> randomInt(a, b)
+export const roll = (a: Int, b: Int): Int ~> if (a < b) { randomInt(a, b) } else { a }
 `;
 
 async function compileAndRun(run: string): Promise<unknown> {
@@ -59,22 +60,23 @@ Deno.test("a fixed seed gives a literal randomInt and random() sequence", async 
   });
 });
 
-Deno.test("randomInt with max <= min dies with a RangeError", async () => {
-  const result = await compileAndRun(
-    `import { Cause, Effect, Exit } from "effect";
-import { roll } from "./main.ts";
-const outcome = async (a: number, b: number) => {
-  const exit = await Effect.runPromiseExit(roll(a, b));
-  if (!Exit.isFailure(exit)) return "success";
-  const die = exit.cause.reasons.find(Cause.isDieReason);
-  return die !== undefined && die.defect instanceof RangeError ? "RangeError: " + die.defect.message : "other";
-};
-console.log(JSON.stringify({ equal: await outcome(5, 5), reversed: await outcome(5, 2), ok: await outcome(2, 5) }));
-`,
+Deno.test("randomInt with unproved or invalid bounds is rejected at compile time", () => {
+  const rejected = checkProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "main.eff": [
+        "type Int = int",
+        "export const equal = (): Int ~> randomInt(5, 5)",
+        "export const reversed = (): Int ~> randomInt(5, 2)",
+        "export const unguarded = (a: Int, b: Int): Int ~> randomInt(a, b)",
+      ].join("\n"),
+    }),
+    "",
+    ["main.eff"],
   );
-  assertEquals(result, {
-    equal: "RangeError: randomInt needs max greater than min",
-    reversed: "RangeError: randomInt needs max greater than min",
-    ok: "success",
-  });
+  assert(rejected.ok);
+  assertEquals(
+    rejected.value.diagnostics.map((d) => d.code),
+    ["type-mismatch/013", "type-mismatch/013", "type-mismatch/013"],
+  );
 });

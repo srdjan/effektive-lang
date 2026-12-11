@@ -1,0 +1,59 @@
+{
+  "inputs": {
+    "app.eff": "sha256:308732257b3e419677f5e4622b24f175c4b91c240b8e74dc78e3fe3b50079029",
+    "contracts.eff": "sha256:6869ae0deef2c27ed63f96dacbb9675fd04ca4590964787d4ef00f8d3cf7e174",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:77daa8571c338513bc1f1762db79818b97de1349b407d0ab02b542b4c0dcbae3"
+  },
+  "scenario": "cli/host-boundary-soundness",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "app.ts": "sha256:6660626f567a80c182dbf6aa56c5f57c6819c7b7a03568b99ebb029a12270a9a",
+        "app.ts.map": "sha256:db1a50452cceb69599f6e1cb069ffc72eda97a66de7631dbdbd29cef911138f7",
+        "contracts.ts": "sha256:d185c9f6cfcf3be9720fd3d7b15899c0cb5ce42e70de315cce443f02b03dcd9e",
+        "contracts.ts.map": "sha256:0233e86f5c3ac211b8a0ea77c689827d5cd8e9a808de54454d4d20f7e9896a24"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"sealed\":{\"token\":5,\"receipt\":\"paid\",\"treeSize\":1},\"badCountDefect\":\"host value of Vault.count does not match its type: expected a safe integer\",\"badErrorDefect\":\"host value of Vault.load error does not match its type: Expected contracts#Denied\",\"loadIsolated\":{\"first\":10,\"tag\":\"orig\"},\"entryIsolated\":{\"total\":2,\"first\":7}}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "forge-raw-int.ts",
+      "sha256": "sha256:f968ecc9c96a969674af83a0e1acec6d0ba8dd2da18cb5c580ce9758eae7c223"
+    },
+    {
+      "kind": "edit",
+      "path": "forge-make-token.ts",
+      "sha256": "sha256:d194465d0d2b370fe79ea5bd3562039b99ad8ff2ccd1e660e0e3d292366fc230"
+    },
+    {
+      "kind": "edit",
+      "path": "forge-make-receipt.ts",
+      "sha256": "sha256:d3bb30c969d5290e7ec903eb1f9573957f6110c9915aa4084ddfb22165605bd0"
+    },
+    {
+      "kind": "edit",
+      "path": "forge-make-tree.ts",
+      "sha256": "sha256:ce73d33308592e22c30cc7524cf7368fc33f15b04d17dcabf081e811877666b9"
+    }
+  ],
+  "twins": {}
+}

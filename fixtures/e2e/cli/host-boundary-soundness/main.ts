@@ -1,0 +1,73 @@
+import { Cause, Effect, Exit, Layer, Option } from "effect";
+import * as C from "./contracts.ts";
+import * as A from "./app.ts";
+
+const defectOf = (exit: Exit.Exit<unknown, unknown>): string =>
+  Exit.isFailure(exit) && Cause.hasDies(exit.cause)
+    ? (Cause.squash(exit.cause) as Error).message
+    : "no defect";
+
+const tok = C.makeToken(5);
+const rec = C.makeReceipt(tok, "paid");
+const tree = C.makeTree([C.makeTree([])]);
+
+const badCountLayer = Layer.succeed(C.Vault)({
+  count: () => Effect.succeed(1.5),
+  load: () => Effect.succeed({ items: [], note: Option.none() }),
+});
+const badCountDefect = defectOf(
+  await Effect.runPromiseExit(A.getCount().pipe(Effect.provide(badCountLayer))),
+);
+
+const badErrorLayer = Layer.succeed(C.Vault)({
+  count: () => Effect.succeed(1),
+  load: () => Effect.fail({ _tag: "contracts#Wrong" } as never),
+});
+const badErrorDefect = defectOf(
+  await Effect.runPromiseExit(
+    A.loadIsolated().pipe(Effect.provide(badErrorLayer)),
+  ),
+);
+
+const sharedItems = [10, 20];
+const sharedNote = { tag: "orig" };
+const sharedBox = { items: sharedItems, note: Option.some(sharedNote) };
+const mutatingLoadLayer = Layer.succeed(C.Vault)({
+  load: () => Effect.succeed(sharedBox),
+  count: () =>
+    Effect.sync(() => {
+      sharedItems[0] = -1;
+      sharedItems.push(99);
+      sharedNote.tag = "tampered";
+      return 1;
+    }),
+});
+const loadIsolated = await Effect.runPromise(
+  A.loadIsolated().pipe(Effect.provide(mutatingLoadLayer)),
+);
+
+const entryInput = [7, 8];
+const mutatingEntryLayer = Layer.succeed(C.Vault)({
+  load: () => Effect.succeed({ items: [], note: Option.none() }),
+  count: () =>
+    Effect.sync(() => {
+      entryInput[0] = -999;
+      entryInput.push(123);
+      return 1;
+    }),
+});
+const entryIsolated = await Effect.runPromise(
+  A.inspectEntry(entryInput).pipe(Effect.provide(mutatingEntryLayer)),
+);
+
+console.log(JSON.stringify({
+  sealed: {
+    token: C.readToken(tok),
+    receipt: C.readReceipt(rec),
+    treeSize: C.treeSize(tree),
+  },
+  badCountDefect,
+  badErrorDefect,
+  loadIsolated,
+  entryIsolated,
+}));

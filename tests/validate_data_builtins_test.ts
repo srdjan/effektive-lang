@@ -14,7 +14,7 @@ type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 
 /** A program that calls only `name`, so that a forged type has few echoes. */
 function sourceOf(name: string): string {
-  const call = name === "div" ? "div(a, b)" : `${name}(x)`;
+  const call = name === "div" ? "div(a, 2)" : `${name}(x)`;
   return `type Int = int
 type Num = number
 type Cents = int
@@ -197,7 +197,7 @@ export const f = (d: Duration, x: Num): Int => round(x)
 
 Deno.test("a Duration argument of div is rejected", () => {
   const source = `type Int = int
-export const f = (d: Duration, a: Int, b: Int): Int => div(a, b)
+export const f = (d: Duration, a: Int): Int => div(a, 2)
 `;
   assertEquals(
     forgedModule(source, (ir) => {

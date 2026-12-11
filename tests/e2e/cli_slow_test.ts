@@ -295,7 +295,8 @@ Deno.test("cli requires an if and rejects invalid Boolean conditions at run time
         on: { result: "on", events: ["read", "on"] },
         off: { result: "off", events: ["read", "off"] },
         defect: {
-          result: "a match received a value outside its type",
+          result:
+            "host value of Flags.read does not match its type: Expected boolean",
           events: ["read"],
         },
       }]);
@@ -543,9 +544,9 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
       const run = await runApplication(project, "main.ts");
       assertEquals(run.exit, 0, run.stderr);
       assertEquals(run.lines, [{
-        foldOrder: "division by zero",
+        foldOrder: "int overflow",
         foldLog: [],
-        filterOrder: "division by zero",
+        filterOrder: "int overflow",
         filterLog: [],
         foldInlined: { value: 6, events: ["init", "step", "read"] },
         foldBound: { value: 6, events: ["read", "init", "step"] },
@@ -586,7 +587,7 @@ Deno.test("cli checks retired builtin and service stages and preserves evaluatio
         },
         boundService: { value: 9, events: ["left", "argument", "stage"] },
         boundFailure: { value: "m#Rejected", events: ["left"] },
-        boundDefect: "division by zero",
+        boundDefect: "int overflow",
         inlinedDefect: "Service not found: m#Output",
         runInlined: { beforeRun: 1, first: 1, second: 1, reads: 1 },
         runBound: { beforeRun: 0, first: 1, second: 2, reads: 2 },
@@ -1542,6 +1543,161 @@ Deno.test("cli check --pretty renders source excerpts, typo suggestions, refinem
       assert(
         pretty.stdout.includes("16 |     setRef(count, 1)"),
         pretty.stdout,
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli proves builtin refinement preconditions at compile time and emits guardless code", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "builtin-refinement-proofs" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const emitted = Deno.readTextFileSync(`${project.root}/app.ts`);
+      assert(!emitted.includes("division by zero"), emitted);
+      assert(!emitted.includes("negative duration"), emitted);
+      assert(!emitted.includes("race of no jobs"), emitted);
+      assert(
+        !emitted.includes("randomInt needs max greater than min"),
+        emitted,
+      );
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        safeDiv: -3,
+        directDiv: 4,
+        guardedRem: [-1, 0],
+        matchedDiv: [3, 0],
+        scaleDuration: [333, 0],
+        napOk: 1,
+        napNeg: 0,
+        timedVal: 7,
+        rolled: 2,
+        pairVal: 1,
+        manyEmpty: 0,
+        manyOne: 9,
+      }]);
+
+      await project.edit(
+        "invalid.eff",
+        [
+          "type Int = int",
+          "export const zeroDiv = (a: Int): Int => div(a, 0)",
+          "export const unguardedRem = (a: Int, b: Int): Int => a % b",
+          "export const unguardedDurDiv = (d: Duration, n: Int): Duration => d / n",
+          "export const negSleep = (): void ~> sleep(0ms - 1ms)",
+          "export const unguardedTimeout = (d: Duration): Int fails TimeoutError ~> timeout(1, d)",
+          "export const equalRange = (): Int ~> randomInt(5, 5)",
+          "export const emptyRace = (): Int ~> race([])",
+          "export const unguardedRace = (jobs: Effect<Int, never, never>[]): Int ~> race(jobs)",
+          "",
+        ].join("\n"),
+      );
+      const invalid = await project.cli(["check", ".", "--pretty"]);
+      assertEquals(invalid.exit, 1);
+      for (
+        const expected of [
+          "NonZeroInt",
+          "NonNegDuration",
+          "OrderedBounds",
+          "NonEmptyJobs",
+          "Hint: value contradicts `value < 0 || value > 0`",
+          "Hint: value contradicts `value >= 0`",
+          "Hint: value contradicts `min < max`",
+          "Hint: value contradicts `len(value) > 0`",
+        ]
+      ) {
+        assert(
+          invalid.stdout.includes(expected),
+          `${expected}\n${invalid.stdout}`,
+        );
+      }
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli enforces sealed TS brands, checked service results and errors, and host anti-aliasing", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "host-boundary-soundness" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      const contracts = Deno.readTextFileSync(`${project.root}/contracts.ts`);
+      assert(
+        contracts.includes("declare const $TokenIdBrand: unique symbol;"),
+        contracts,
+      );
+      assert(
+        contracts.includes("declare const $ReceiptBrand: unique symbol;"),
+        contracts,
+      );
+      assert(
+        contracts.includes("declare const $TreeBrand: unique symbol;"),
+        contracts,
+      );
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines.length, 1);
+      const output = run.lines[0] as Record<string, unknown>;
+      assertEquals(output.sealed, { token: 5, receipt: "paid", treeSize: 1 });
+      assert(
+        typeof output.badCountDefect === "string" &&
+          output.badCountDefect.startsWith(
+            "host value of Vault.count does not match its type: ",
+          ),
+        String(output.badCountDefect),
+      );
+      assert(
+        typeof output.badErrorDefect === "string" &&
+          output.badErrorDefect.startsWith(
+            "host value of Vault.load error does not match its type: ",
+          ),
+        String(output.badErrorDefect),
+      );
+      assertEquals(output.loadIsolated, { first: 10, tag: "orig" });
+      assertEquals(output.entryIsolated, { total: 2, first: 7 });
+
+      const checkForgery = async (
+        file: string,
+        source: string,
+        expect: string,
+      ) => {
+        await project.edit(file, source);
+        const checked = await new Deno.Command(Deno.execPath(), {
+          args: ["check", file],
+          cwd: project.root,
+          stdout: "piped",
+          stderr: "piped",
+        }).output();
+        const stderr = new TextDecoder().decode(checked.stderr);
+        assert(checked.code !== 0, `${file} unexpectedly passed deno check`);
+        assert(stderr.includes(expect), `${file}: ${stderr}`);
+      };
+      await checkForgery(
+        "forge-raw-int.ts",
+        'import { readToken } from "./contracts.ts";\nreadToken(5);\n',
+        "$TokenIdBrand",
+      );
+      await checkForgery(
+        "forge-make-token.ts",
+        'import { TokenId, readToken } from "./contracts.ts";\nreadToken(TokenId.make(5));\n',
+        "not callable",
+      );
+      await checkForgery(
+        "forge-make-receipt.ts",
+        'import { Receipt, makeToken, readReceipt } from "./contracts.ts";\nreadReceipt(Receipt.make({ id: makeToken(1), label: "x" }));\n',
+        "not callable",
+      );
+      await checkForgery(
+        "forge-make-tree.ts",
+        'import { Tree, treeSize } from "./contracts.ts";\ntreeSize(Tree.make({ kids: [] }));\n',
+        "not callable",
       );
     },
   );

@@ -2,7 +2,8 @@ import { fieldHelperDeclarations } from "./fields.ts";
 // The Effect-TS emitter. `emitModule` turns one
 // `ModuleIR` into the text of one TypeScript module. It reads only the IR and
 // the project configuration. It is synchronous and pure: the caller writes files.
-import type { Declaration, ModuleIR, TypeDecl } from "../ir.ts";
+import type { Declaration, DeclarationId, ModuleIR, TypeDecl } from "../ir.ts";
+import { emptySet } from "../runtime.ts";
 import { trueFlag } from "../util.ts";
 import { caught, isInvariantFailure, type Result, rethrow } from "../source.ts";
 import { fileNameOf, generatedHeader, sourceMapPathOf } from "../paths.ts";
@@ -24,6 +25,7 @@ import {
   atDeclaration,
   booleanConditionDeclaration,
   divideDeclaration,
+  freezeDeclaration,
   hostCheckDeclaration,
   intFunctionDeclaration,
   intSchemaDeclaration,
@@ -31,6 +33,7 @@ import {
   remainderDeclaration,
   roundDeclaration,
   scheduleDeclaration,
+  sealedDeclaration,
   sortDeclaration,
   unmatchedDeclaration,
 } from "./helper_declarations.ts";
@@ -68,13 +71,26 @@ function erased<D extends Declaration | TypeDecl>(d: D): D {
     ? { ...d, definition: { kind: "alias", type: d.definition.base } }
     : d;
 }
+function localSealedIds(source: ModuleIR): ReadonlySet<DeclarationId> {
+  let ids = emptySet<DeclarationId>();
+  for (const d of source.declarations) {
+    if (
+      d.kind === "type" && d.definition.kind === "nominal" &&
+      trueFlag(d.definition.sealed)
+    ) {
+      ids = ids.add(d.id);
+    }
+  }
+  return ids;
+}
 function build(source: ModuleIR): EmittedModule {
+  const sealed = localSealedIds(source);
   const ir: ModuleIR = {
     ...source,
     imports: source.imports.map((i) => ({ ...i, types: i.types.map(erased) })),
     declarations: source.declarations.map(erased),
   };
-  const scope = ModuleState(ir);
+  const scope = ModuleState(ir, sealed);
   const emitter = DeclarationEmitter(scope);
   const typeLevel = orderTypeLevel(ir);
   const functions = ir.declarations.filter((d) => d.kind === "function");
@@ -105,6 +121,8 @@ function build(source: ModuleIR): EmittedModule {
     ["schedule", () => scheduleDeclaration(scope)],
     ["unmatched", () => unmatchedDeclaration(scope)],
     ["booleanCondition", () => booleanConditionDeclaration(scope)],
+    ["sealed", () => sealedDeclaration(scope)],
+    ["freeze", () => freezeDeclaration(scope)],
     ["hostCheck", () => hostCheckDeclaration(scope)],
     ["outcome", () => outcomeDeclaration(scope)],
   ];
@@ -189,7 +207,7 @@ export function declarationTypeText(
     return { ok: false, error: { tag: "unavailable" } };
   }
   return emitFailureAsResult(ir.module, () => {
-    const scope = ModuleState(ir);
+    const scope = ModuleState(ir, emptySet<DeclarationId>());
     if (declaration.kind === "function") {
       const doc = functionHeaderDoc(scope, declaration, "always");
       return { ok: true, value: render(doc, FLAT_WIDTH).text };

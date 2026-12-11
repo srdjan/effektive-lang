@@ -31,8 +31,8 @@ export const join = (a: Text, b: Text): Text => a + b
 export const instantMinus = (i: Instant, d: Duration): Instant => i - d
 export const durationPlus = (d: Duration, e: Duration): Duration => d + e
 export const durationTimes = (d: Duration, n: Int): Duration => d * n
-export const durationOver = (d: Duration, n: Int): Duration => d / n
-export const remainder = (a: Int, b: Int): Int => a % b
+export const durationOver = (d: Duration, n: Positive): Duration => d / n
+export const remainder = (a: Positive, b: Positive): Int => a % b
 export const numberRemainder = (a: Num, b: Num): Num => a % b
 export const textRemainder = (a: Text, b: Text): Text => a + b
 `;
@@ -171,10 +171,16 @@ Deno.test("Duration + number is a mismatch even when the number is not an intege
 });
 
 Deno.test("Duration / number is a mismatch", () => {
-  assertEquals(forged((ir) => forgeParameter(ir, "durationOver", 1, NUM)), [
-    "validation/002 declarations[13].body: the operator / does not accept operands of type Duration and type:m#Num",
-    "validation/002 declarations[13].body.right.type: expected type:m#Num, recorded type:m#Int",
-  ]);
+  assertEquals(
+    forged((ir) => {
+      forgeParameter(ir, "durationOver", 1, NUM);
+      delete (bodyOf(ir, "durationOver").right as { proofs?: unknown }).proofs;
+    }),
+    [
+      "validation/002 declarations[13].body: the operator / does not accept operands of type Duration and type:m#Num",
+      "validation/002 declarations[13].body.right.type: expected type:m#Num, recorded type:m#Positive",
+    ],
+  );
 });
 
 Deno.test("integer / Duration is a mismatch", () => {
@@ -182,11 +188,12 @@ Deno.test("integer / Duration is a mismatch", () => {
     forged((ir) => {
       forgeParameter(ir, "durationOver", 0, INT);
       forgeParameter(ir, "durationOver", 1, DURATION);
+      delete (bodyOf(ir, "durationOver").right as { proofs?: unknown }).proofs;
     }),
     [
       "validation/002 declarations[13].body.left.type: expected type:m#Int, recorded Duration",
       "validation/002 declarations[13].body: the operator / does not accept operands of type type:m#Int and Duration",
-      "validation/002 declarations[13].body.right.type: expected Duration, recorded type:m#Int",
+      "validation/002 declarations[13].body.right.type: expected Duration, recorded type:m#Positive",
     ],
   );
 });
@@ -205,10 +212,16 @@ Deno.test("% on two strings is a mismatch", () => {
 });
 
 Deno.test("% on a boolean operand is a mismatch", () => {
-  assertEquals(forged((ir) => forgeParameter(ir, "remainder", 1, FLAG)), [
-    "validation/002 declarations[14].body: the operator % does not accept operands of type type:m#Int and type:m#Flag",
-    "validation/002 declarations[14].body.right.type: expected type:m#Flag, recorded type:m#Int",
-  ]);
+  assertEquals(
+    forged((ir) => {
+      forgeParameter(ir, "remainder", 1, FLAG);
+      delete (bodyOf(ir, "remainder").right as { proofs?: unknown }).proofs;
+    }),
+    [
+      "validation/002 declarations[14].body: the operator % does not accept operands of type type:m#Positive and type:m#Flag",
+      "validation/002 declarations[14].body.right.type: expected type:m#Flag, recorded type:m#Positive",
+    ],
+  );
 });
 
 Deno.test("Duration % Duration is a mismatch, not a Duration", () => {
@@ -227,10 +240,11 @@ Deno.test("int % Duration is a mismatch", () => {
   assertEquals(
     forged((ir) => {
       forgeParameter(ir, "remainder", 1, DURATION);
+      delete (bodyOf(ir, "remainder").right as { proofs?: unknown }).proofs;
     }),
     [
-      "validation/002 declarations[14].body: the operator % does not accept operands of type type:m#Int and Duration",
-      "validation/002 declarations[14].body.right.type: expected Duration, recorded type:m#Int",
+      "validation/002 declarations[14].body: the operator % does not accept operands of type type:m#Positive and Duration",
+      "validation/002 declarations[14].body.right.type: expected Duration, recorded type:m#Positive",
     ],
   );
 });
@@ -261,12 +275,13 @@ const SEALED_LIBRARY = `export sealed type Positive = int
 const SEALED_CONSUMER = `import { Positive } from "./lib.eff"
 type Int = int
 type Num = number
+type Pos = int where (n) => n > 0
 export const keep = (p: Positive): Positive => p
 export const plus = (a: Int, b: Int): Int => a + b
 export const minus = (a: Int, b: Int): Int => a - b
 export const times = (a: Int, b: Int): Int => a * b
 export const over = (a: Int, b: Int): Num => a / b
-export const rest = (a: Int, b: Int): Int => a % b
+export const rest = (a: Pos, b: Pos): Int => a % b
 `;
 
 const POSITIVE: Type = { kind: "named", id: "type:lib#Positive" };
@@ -291,25 +306,26 @@ Deno.test("arithmetic rejects a foreign sealed operand in each operator", () => 
   forgeParameter(ir, "times", 0, POSITIVE);
   forgeParameter(ir, "over", 1, POSITIVE);
   forgeParameter(ir, "rest", 0, POSITIVE);
+  delete (bodyOf(ir, "rest").right as { proofs?: unknown }).proofs;
   const sources = new Map([["main.eff", SEALED_CONSUMER]]);
   assertEquals(
     validateModule(ir, sources).map((d) => `${d.code} ${d.message}`),
     [
-      "validation/002 declarations[3].body: arithmetic cannot use a foreign sealed type",
-      "validation/002 declarations[3].body: the operator + does not accept operands of type type:main#Int and type:lib#Positive",
-      "validation/002 declarations[3].body.right.type: expected type:lib#Positive, recorded type:main#Int",
-      "validation/002 declarations[4].body.left.type: expected type:lib#Positive, recorded type:main#Int",
       "validation/002 declarations[4].body: arithmetic cannot use a foreign sealed type",
-      "validation/002 declarations[4].body: the operator - does not accept operands of type type:lib#Positive and type:main#Int",
+      "validation/002 declarations[4].body: the operator + does not accept operands of type type:main#Int and type:lib#Positive",
+      "validation/002 declarations[4].body.right.type: expected type:lib#Positive, recorded type:main#Int",
       "validation/002 declarations[5].body.left.type: expected type:lib#Positive, recorded type:main#Int",
       "validation/002 declarations[5].body: arithmetic cannot use a foreign sealed type",
-      "validation/002 declarations[5].body: the operator * does not accept operands of type type:lib#Positive and type:main#Int",
+      "validation/002 declarations[5].body: the operator - does not accept operands of type type:lib#Positive and type:main#Int",
+      "validation/002 declarations[6].body.left.type: expected type:lib#Positive, recorded type:main#Int",
       "validation/002 declarations[6].body: arithmetic cannot use a foreign sealed type",
-      "validation/002 declarations[6].body: the operator / does not accept operands of type type:main#Int and type:lib#Positive",
-      "validation/002 declarations[6].body.right.type: expected type:lib#Positive, recorded type:main#Int",
-      "validation/002 declarations[7].body.left.type: expected type:lib#Positive, recorded type:main#Int",
+      "validation/002 declarations[6].body: the operator * does not accept operands of type type:lib#Positive and type:main#Int",
       "validation/002 declarations[7].body: arithmetic cannot use a foreign sealed type",
-      "validation/002 declarations[7].body: the operator % does not accept operands of type type:lib#Positive and type:main#Int",
+      "validation/002 declarations[7].body: the operator / does not accept operands of type type:main#Int and type:lib#Positive",
+      "validation/002 declarations[7].body.right.type: expected type:lib#Positive, recorded type:main#Int",
+      "validation/002 declarations[8].body.left.type: expected type:lib#Positive, recorded type:main#Pos",
+      "validation/002 declarations[8].body: arithmetic cannot use a foreign sealed type",
+      "validation/002 declarations[8].body: the operator % does not accept operands of type type:lib#Positive and type:main#Pos",
     ],
   );
 });

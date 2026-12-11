@@ -1,0 +1,30 @@
+import { Count, Text, Denied, Vault } from "./contracts.eff"
+
+const readItems = (items: Count[]): { total: Count, first: Count } => {
+  const total = len(items)
+  match at(items, 0) {
+    Some(head) => { total: Count(total), first: head },
+    None => { total: Count(total), first: 0 }
+  }
+}
+
+export const getCount = (): Count with Vault.count ~> Vault.count()
+
+export const loadIsolated = (): { first: Count, tag: Text } fails Denied with Vault.load | Vault.count ~> {
+  const box = Vault.load()
+  const _n = Vault.count()
+  const first = match at(box.items, 0) {
+    Some(v) => v,
+    None => 0
+  }
+  const tag = match box.note {
+    Some(n) => n.tag,
+    None => "none"
+  }
+  { first: first, tag: tag }
+}
+
+export const inspectEntry = (items): { total: Count, first: Count } fails SchemaError with Vault.count ~> {
+  const _n = Vault.count()
+  readItems(items)
+}

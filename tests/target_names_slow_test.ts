@@ -132,22 +132,22 @@ interface Template {
 
 const PRELUDE = "type Int = int\ntype Text = string\n";
 
-/** Duration division prints `Math.trunc`. */
+/** Duration division prints `$div`. */
 const DURATION: Template = {
   id: "duration",
   source: {
     param:
-      `${PRELUDE}export const f = (N: Int, d: Duration): Duration => d / N\n`,
+      `${PRELUDE}export const f = (N: Int, d: Duration): Duration => if (N !== 0) { d / N } else { 0ms }\n`,
     local:
       `${PRELUDE}export const f = (d: Duration): Duration => {\n  const N: Int = 3\n  d / N\n}\n`,
     module:
-      `${PRELUDE}const N: Int = 3\nexport const f = (d: Duration): Duration => d / N\n`,
+      `${PRELUDE}type Pos = int where (n) => n > 0\nconst N: Pos = 3\nexport const f = (d: Duration): Duration => d / N\n`,
   },
 };
 
 /** A Defect handler prints `Error` and `String`. */
 const DEFECT_ARM =
-  "try { sleep(0ms - 1ms)\n  V } catch { Defect(d) => d.message }";
+  "try { const bad = 9007199254740991 + 1\n  V } catch { Defect(d) => d.message }";
 const DEFECT: Template = {
   id: "defect",
   source: {
@@ -284,6 +284,17 @@ const REFINED: Template = {
   },
 };
 
+/** A sealed type prints `$sealed` and a service call prints `$freeze` + `$hostCheck`. */
+const SEALED: Template = {
+  id: "sealed",
+  source: {
+    type:
+      `${PRELUDE}export sealed type N = int where (n) => n > 0\nexport const f = (): N => N(1)\n`,
+    param:
+      `${PRELUDE}export sealed type Pos = int where (n) => n > 0\nexport const f = (N: Pos): Pos => N\n`,
+  },
+};
+
 const TEMPLATES: readonly Template[] = [
   REFINED,
   DURATION,
@@ -294,6 +305,7 @@ const TEMPLATES: readonly Template[] = [
   SCHEMA,
   OPTION,
   SCHEDULE,
+  SEALED,
 ];
 
 interface Variant {
@@ -349,8 +361,8 @@ Deno.test("no accepted binding name captures a name that the generated TypeScrip
     await check(dir, built.paths);
   });
   // Literal counts: a reservation of every name cannot make the test vacuous.
-  assertEquals(accepted.length, 2357);
-  assertEquals(reservedVariants, 456);
+  assertEquals(accepted.length, 2518);
+  assertEquals(reservedVariants, 489);
   assertEquals(reserved.size, 18);
   assertEquals(parserReserved.size, 2);
 });

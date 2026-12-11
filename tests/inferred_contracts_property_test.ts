@@ -318,8 +318,9 @@ const BINDING_ROWS: readonly Row[] = [
   },
   {
     label: "B19 duration divide",
-    form: "(d: Duration, n): Duration => d / n",
-    plain: "(d: Duration, n: Int): Duration => d / n",
+    form: "(d: Duration, n): Duration => if (n !== 0) { d / n } else { 0ms }",
+    plain:
+      "(d: Duration, n: Int): Duration => if (n !== 0) { d / n } else { 0ms }",
     params: "Duration, int",
     plainParams: "Duration, Int",
   },

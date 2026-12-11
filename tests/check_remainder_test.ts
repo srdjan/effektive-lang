@@ -25,8 +25,14 @@ function body(params: string, expression: string, result: string): string[] {
 }
 
 Deno.test("% of two int values is an int", () => {
-  assertEquals(body("a: Int, b: Int", "a % b", "Int"), []);
-  assertEquals(body("a: Int, b: Int", "a % b", "Text"), [
+  assertEquals(body("a: Pos, b: Pos", "a % b", "Int"), []);
+  assertEquals(body("a: Int, b: Int", "a % b", "Int"), [
+    "type-mismatch/013 the divisor does not prove the required refinement NonZeroInt",
+  ]);
+  assertEquals(body("a: Int", "a % 0", "Int"), [
+    "type-mismatch/013 the divisor does not satisfy the required refinement NonZeroInt",
+  ]);
+  assertEquals(body("a: Pos, b: Pos", "a % b", "Text"), [
     "type-mismatch/003 the function body has type int, but Text is expected",
   ]);
   assertEquals(body("", "7 % 3", "Text"), [
@@ -35,18 +41,19 @@ Deno.test("% of two int values is an int", () => {
 });
 
 Deno.test("% of an identity and itself is a plain int", () => {
-  assertEquals(body("a: Cents, b: Cents", "a % b", "Text"), [
+  assertEquals(body("a: Pos, b: Pos", "a % b", "Text"), [
     "type-mismatch/003 the function body has type int, but Text is expected",
   ]);
-  assertEquals(body("a: Cents, b: Cents", "a % b", "Cents"), []);
+  assertEquals(body("a: Pos, b: Pos", "a % b", "Cents"), []);
 });
 
 Deno.test("% of an identity and an unnamed value keeps the identity", () => {
   assertEquals(body("c: Cents", "c % 7", "Text"), [
     "type-mismatch/003 the function body has type Cents, but Text is expected",
   ]);
-  assertEquals(body("c: Cents", "7 % c", "Text"), [
-    "type-mismatch/003 the function body has type Cents, but Text is expected",
+  assertEquals(body("p: Pos", "7 % p", "Text"), [
+    "type-mismatch/003 the function body has type Pos, but Text is expected",
+    "type-mismatch/013 the arithmetic result does not prove the required refinement Pos",
   ]);
   assertEquals(body("c: Cents", "c % 7", "Cents"), []);
 });
@@ -112,7 +119,7 @@ Deno.test("a Duration has no remainder, and an Instant has none either", () => {
 });
 
 Deno.test("an int remainder fits an identity that the module owns", () => {
-  const source = `${TYPES}export const f = (a: Int, b: Int): Cents => {
+  const source = `${TYPES}export const f = (a: Pos, b: Pos): Cents => {
   const c: Cents = a % b
   c
 }
@@ -121,7 +128,7 @@ Deno.test("an int remainder fits an identity that the module owns", () => {
   assertValidProject(checkModule(source));
   assertEquals(
     diagnosticsOf(
-      `${TYPES}export const f = (a: Int, b: Int): Pos => {
+      `${TYPES}export const f = (a: Pos, b: Pos): Pos => {
   const p: Pos = a % b
   p
 }
@@ -135,13 +142,13 @@ Deno.test("an int remainder fits an identity that the module owns", () => {
 
 Deno.test("% gives the IR binary operator %", () => {
   const module = loweredModule(
-    `${TYPES}export const f = (a: Int, b: Int): Int => a % b\n`,
+    `${TYPES}export const f = (a: Int): Int => a % 3\n`,
   );
   const [remainder] = allExprs(module, "binary");
   assert(remainder !== undefined);
   assertEquals(remainder.operator, "%");
   assertValidProject(
-    checkModule(`${TYPES}export const f = (a: Int, b: Int): Int => a % b\n`),
+    checkModule(`${TYPES}export const f = (a: Int): Int => a % 3\n`),
   );
 });
 

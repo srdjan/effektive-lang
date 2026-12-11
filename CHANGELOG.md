@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Eliminated emitted runtime `RangeError` guards for `div`, integer `%`, `Duration / int`, `sleep`, `timeout`, `randomInt`, and `race` by enforcing compile-time refinement preconditions (`NonZeroInt`, `NonNegDuration`, `OrderedBounds`, `NonEmptyJobs`, reporting `type-mismatch/013` with Elm-style hints) with independent IR validator proof-certificate verification. Refinement predicates and branch facts now also support `Duration` literals (`0ms`, `5s`, etc.) and `len(x)` calls. `retrySchedule` retains its runtime non-negative duration check for non-linear backoff formulas.
+
+- Closed the TypeScript host boundary across three layers: (a) `sealed` declarations emit zero-cost unexported phantom `unique symbol` brands and disable `.make` via `$sealed` so foreign TypeScript cannot forge or pass raw values; (b) `$hostCheck` now validates all non-`void`/non-`never`/non-`unknown` checkable data service results (including primitives, `int`, `Duration`, `Instant`, `Option`, records, unions, arrays, tuples, refined, and tagged types) and source-declared service `fails` errors via `Effect.mapError`; and (c) checked entries and `$hostCheck` service results defensively deep-clone and freeze mutable JS containers via `$freeze` (decoding via `Schema.toType` at service boundaries so undeclared accessors are ignored and excess properties are stripped).
+
 - `retry` now rejects direct writes (`setRef` and `updateRef`) to a `Ref` not created by `makeRef` inside the same `retry` attempt (`requirement-contract/003` with related spans, and independent validator `validation/003` parity). Reads via `getRef` and writes to retry-local `Ref`s stay allowed.
 
 - Added `effektive interface [root]` and `effektive diff <before> [after] [--fail-on-major]` (plus programmatic `buildProjectInterface`, `serializeProjectInterface`, `parseProjectInterface`, `diffProjectInterfaces`, and `formatContractDiff` in `src/core/frontend.ts`) to snapshot canonical span-free project contracts and classify exported changes as `PATCH`, `MINOR`, or `MAJOR` (including inferred failure growth, execution-mode flips, replayability changes, and refinement entailment).

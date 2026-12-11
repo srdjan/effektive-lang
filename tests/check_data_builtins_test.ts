@@ -22,11 +22,21 @@ function body(params: string, expression: string, result: string): string[] {
 }
 
 Deno.test("div takes two int values and gives an int", () => {
-  assertEquals(body("a: Int, b: Int", "div(a, b)", "Int"), []);
+  assertEquals(body("a: Int, b: Pos", "div(a, b)", "Int"), []);
+  assertEquals(body("a: Int, b: Int", "div(a, b)", "Int"), [
+    "type-mismatch/013 the divisor does not prove the required refinement NonZeroInt",
+  ]);
+  assertEquals(body("a: Int", "div(a, 0)", "Int"), [
+    "type-mismatch/013 the divisor does not satisfy the required refinement NonZeroInt",
+  ]);
+  assertEquals(
+    body("a: Int, b: Int", "if (b !== 0) { div(a, b) } else { 0 }", "Int"),
+    [],
+  );
   assertEquals(body("", "div(7, 2)", "Text"), [
     "type-mismatch/003 the function body has type int, but Text is expected",
   ]);
-  assertEquals(body("a: Num, b: Int", "div(a, b)", "Int"), [
+  assertEquals(body("a: Num, b: Pos", "div(a, b)", "Int"), [
     "type-mismatch/003 the argument has type Num, but int is expected",
   ]);
   assertEquals(body("a: Int", "div(a, 2.5)", "Int"), [
@@ -125,11 +135,11 @@ export const b = (l: Level): Int => div(l, 2)
 
 Deno.test("a plain int result fits an owned identity, and not a refined one", () => {
   assertEquals(body("x: Num", "round(x)", "Cents"), []);
-  assertEquals(body("a: Int, b: Int", "div(a, b)", "Cents"), []);
+  assertEquals(body("a: Int, b: Pos", "div(a, b)", "Cents"), []);
   assertEquals(body("x: Num", "round(x)", "Pos"), [
     "type-mismatch/013 the function body does not prove the required refinement Pos",
   ]);
-  assertEquals(body("a: Int, b: Int", "div(a, b)", "Pos"), [
+  assertEquals(body("a: Int, b: Pos", "div(a, b)", "Pos"), [
     "type-mismatch/013 the function body does not prove the required refinement Pos",
   ]);
 });
@@ -150,7 +160,8 @@ Deno.test("an identity over int or number is an argument", () => {
   assertEquals(
     diagnosticsOf(`type Meters = number
 type Cents = int
-export const f = (m: Meters, c: Cents): Cents => round(m) + div(c, c)
+type NonZeroCents = int where (c) => c !== 0
+export const f = (m: Meters, c: NonZeroCents): Cents => round(m) + div(c, c)
 `),
     [],
   );

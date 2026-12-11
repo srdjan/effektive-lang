@@ -385,7 +385,7 @@ console.log(JSON.stringify(await Effect.runPromise(token().pipe(Effect.provide(A
   });
 });
 
-Deno.test("a checked service call passes correct values, keeps stream chunks, and leaves other methods alone", async () => {
+Deno.test("a checked service call passes correct values, keeps stream chunks, and checks all data methods and errors", async () => {
   await withTemporary(async (dir) => {
     const built = buildHostChecks(dir);
     assertEquals([...built.paths].sort(), [
@@ -397,6 +397,20 @@ Deno.test("a checked service call passes correct values, keeps stream chunks, an
     assert(!main.includes("Layer.mergeAll("), main);
     assert(
       main.includes('const Rows$get = $hostCheck(Entry, "Rows.get");'),
+      main,
+    );
+    assert(
+      main.includes(
+        'const Rows$get$error = $hostCheck(Boom, "Rows.get error");',
+      ),
+      main,
+    );
+    assert(
+      main.includes('const Rows$total = $hostCheck(Count, "Rows.total");'),
+      main,
+    );
+    assert(
+      main.includes('const Pings$ping = $hostCheck(Text, "Pings.ping");'),
       main,
     );
     assert(
@@ -469,7 +483,7 @@ console.log(JSON.stringify({
   list: await defect(M.list()),
   watch: await defect(streamValue(M.watch())),
   summary: await defect(M.summary()),
-  total: await value(M.total()),
+  total: await defect(M.total()),
   ping: await value(M.ping()),
   token: await defect(M.token()),
 }));
@@ -494,8 +508,8 @@ console.log(JSON.stringify({
     message("list", "at [1]");
     message("watch", "");
     message("summary", 'at ["first"]');
-    // A method without a data result passes the value through.
-    assertEquals(found.total, 1.5);
+    // Primitive and integer data results are checked at the host boundary too.
+    message("total", "");
     assertEquals(found.ping, "pong");
     // A data type of a contracts module has a schema, so the result of Auth.token is checked too.
     const token = found.token;
@@ -559,6 +573,171 @@ console.log(JSON.stringify({ right, wrong }));
       wrong:
         'host value of Rows.get does not match its type: Expected { readonly "_tag": "contracts#Row", ... } | { readonly "_tag": "contracts#Gap", ... }',
     });
+  });
+});
+
+Deno.test("a service call checks typed fails errors and freezes host-provided data against aliasing", async () => {
+  await withTemporary(async (dir) => {
+    Deno.writeTextFileSync(`${dir}/effektive.json`, "{}");
+    Deno.writeTextFileSync(
+      `${dir}/contracts.eff`,
+      [
+        "export type Text = string",
+        "export type Count = int",
+        "export error Denied = { reason: Text }",
+        "export error Missing = { key: Text }",
+        "export type Box = { items: Count[], note: Option<{ label: Text }> }",
+        "export service Store {",
+        "  load(): Box fails Denied",
+        "  both(): Text fails Denied | Missing",
+        "  ping(): Text",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    Deno.writeTextFileSync(
+      `${dir}/main.eff`,
+      [
+        'import { Text, Count, Denied, Missing, Box, Store } from "./contracts.eff"',
+        "export const readBoth = (): Text fails Denied | Missing with Store.both ~> Store.both()",
+        "export const readAfterHost = (): { first: Count, second: Text } fails Denied with Store.load | Store.ping ~> {",
+        "  const box = Store.load()",
+        "  const tag = Store.ping()",
+        "  const first = match at(box.items, 0) {",
+        "    Some(head) => head,",
+        "    None => 0",
+        "  }",
+        "  const note = match box.note {",
+        "    Some(n) => n.label,",
+        "    None => tag",
+        "  }",
+        "  { first: first, second: note }",
+        "}",
+        "const readItems = (items: Count[]): { count: Count, head: Count } => {",
+        "  const n = len(items)",
+        "  match at(items, 0) {",
+        "    Some(first) => { count: Count(n), head: first },",
+        "    None => { count: Count(n), head: 0 }",
+        "  }",
+        "}",
+        "export const inspect = (items): { count: Count, head: Count } fails SchemaError with Store.ping ~> {",
+        "  const _tag = Store.ping()",
+        "  readItems(items)",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    build(dir, ["main.eff"]);
+    await check(dir, ["main.ts", "contracts.ts"]);
+    const result = await runScript(
+      dir,
+      `
+import { Cause, Effect, Exit, Layer, Option } from "effect";
+import * as C from "./contracts.ts";
+import * as M from "./main.ts";
+
+const sharedItems = [10, 20];
+const sharedNote = { label: "original" };
+const sharedBox = { items: sharedItems, note: Option.some(sharedNote) };
+const mutatingLayer = Layer.succeed(C.Store)({
+  load: () => Effect.succeed(sharedBox),
+  both: () => Effect.fail(new C.Missing({ key: "k" })),
+  ping: () =>
+    Effect.sync(() => {
+      sharedItems.push(99);
+      sharedItems[0] = -1;
+      sharedNote.label = "tampered";
+      return "ok";
+    }),
+});
+const isolated = await Effect.runPromise(
+  M.readAfterHost().pipe(Effect.provide(mutatingLayer)),
+);
+
+const badErrorLayer = Layer.succeed(C.Store)({
+  load: () => Effect.fail({ _tag: "contracts#Wrong" } as never),
+  both: () => Effect.fail({ _tag: "contracts#Wrong" } as never),
+  ping: () => Effect.succeed("ok"),
+});
+const badErrorExit = await Effect.runPromiseExit(
+  M.readAfterHost().pipe(Effect.provide(badErrorLayer)),
+);
+const badError =
+  Exit.isFailure(badErrorExit) && Cause.hasDies(badErrorExit.cause)
+    ? (Cause.squash(badErrorExit.cause) as Error).message
+    : "no defect";
+const badUnionExit = await Effect.runPromiseExit(
+  M.readBoth().pipe(Effect.provide(badErrorLayer)),
+);
+const badUnionError =
+  Exit.isFailure(badUnionExit) && Cause.hasDies(badUnionExit.cause)
+    ? (Cause.squash(badUnionExit.cause) as Error).message
+    : "no defect";
+const goodUnionExit = await Effect.runPromiseExit(
+  M.readBoth().pipe(Effect.provide(mutatingLayer)),
+);
+const goodUnionTag =
+  Exit.isFailure(goodUnionExit) && Cause.hasFails(goodUnionExit.cause)
+    ? (Cause.squash(goodUnionExit.cause) as { _tag: string })._tag
+    : "no fail";
+
+const badPingLayer = Layer.succeed(C.Store)({
+  load: () => Effect.succeed({ items: [1], note: Option.none() }),
+  both: () => Effect.succeed("ok"),
+  ping: () => Effect.succeed(42 as never),
+});
+const badPingExit = await Effect.runPromiseExit(
+  M.readAfterHost().pipe(Effect.provide(badPingLayer)),
+);
+const badPing =
+  Exit.isFailure(badPingExit) && Cause.hasDies(badPingExit.cause)
+    ? (Cause.squash(badPingExit.cause) as Error).message
+    : "no defect";
+
+const entryInput = [7, 8];
+const entryMutatingLayer = Layer.succeed(C.Store)({
+  load: () => Effect.succeed({ items: [1], note: Option.none() }),
+  both: () => Effect.succeed("ok"),
+  ping: () =>
+    Effect.sync(() => {
+      entryInput.push(999);
+      entryInput[0] = -999;
+      return "mutated";
+    }),
+});
+const inspected = await Effect.runPromise(
+  M.inspect(entryInput).pipe(Effect.provide(entryMutatingLayer)),
+);
+
+console.log(JSON.stringify({ isolated, badError, badUnionError, goodUnionTag, badPing, inspected }));
+`,
+    );
+    assert(typeof result === "object" && result !== null);
+    const out = result as Record<string, unknown>;
+    assertEquals(out.isolated, { first: 10, second: "original" });
+    assert(
+      typeof out.badError === "string" &&
+        out.badError.startsWith(
+          "host value of Store.load error does not match its type: ",
+        ),
+      String(out.badError),
+    );
+    assert(
+      typeof out.badUnionError === "string" &&
+        out.badUnionError.startsWith(
+          "host value of Store.both error does not match its type: ",
+        ),
+      String(out.badUnionError),
+    );
+    assertEquals(out.goodUnionTag, "contracts#Missing");
+    assert(
+      typeof out.badPing === "string" &&
+        out.badPing.startsWith(
+          "host value of Store.ping does not match its type: ",
+        ),
+      String(out.badPing),
+    );
+    assertEquals(out.inspected, { count: 2, head: 7 });
   });
 });
 

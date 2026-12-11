@@ -2,7 +2,7 @@
   "inputs": {
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "m.eff": "sha256:2db2208a44ba2b4ad8e8215973c87ee16b43ec3b6f6c55476a2d50c7f034c714",
+    "m.eff": "sha256:b3d12d3303a02a08e4b00f5140431a1d6a60eb0c355732210b8c0f3e47bf7fa5",
     "main.ts": "sha256:2be6040c140f7a2cb7ba058280e4ae7b79ab91225418b9514dd2211f1ff073e7"
   },
   "scenario": "cli/emit-eval-order",
@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "m.ts": "sha256:7ef83390007afb62cdc1b676d2a5b203a2516d3dfd322530903cfc4e7d70e199",
-        "m.ts.map": "sha256:498e515cd7f61b2a86b06590415d026a730e2d12eb26b2dc3465b734cae2c352"
+        "m.ts": "sha256:ba7940cfe4db65c86e57a143e54cebc04bfce7ca5b156468f03e249567a8a973",
+        "m.ts.map": "sha256:0c88bc208398d67d5e071f01a1bda18a47661988460531e314ec42b23515f599"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,7 +29,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"foldOrder\":\"division by zero\",\"foldLog\":[],\"filterOrder\":\"division by zero\",\"filterLog\":[],\"foldInlined\":{\"value\":6,\"events\":[\"init\",\"step\",\"read\"]},\"foldBound\":{\"value\":6,\"events\":[\"read\",\"init\",\"step\"]},\"mapInlined\":{\"beforeRun\":[\"read\",\"project\"],\"first\":[10,20],\"second\":[10,20],\"events\":[\"read\",\"project\"]},\"mapBound\":{\"beforeRun\":[],\"first\":[10,20],\"second\":[20,30],\"events\":[\"read\",\"project\",\"read\",\"project\"]},\"filterInlined\":{\"beforeRun\":[\"keep\",\"read\"],\"failure\":\"m#Rejected\",\"events\":[\"keep\",\"read\",\"item:1\",\"item:2\"]},\"filterBound\":{\"beforeRun\":[],\"failure\":\"m#Rejected\",\"events\":[\"read\",\"keep\",\"item:1\",\"item:2\"]},\"streamInlined\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamBound\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamOuterBinding\":{\"beforeRun\":0,\"first\":[2,3],\"second\":[3,4],\"reads\":2},\"boundService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"boundFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"boundDefect\":\"division by zero\",\"inlinedDefect\":\"Service not found: m#Output\",\"runInlined\":{\"beforeRun\":1,\"first\":1,\"second\":1,\"reads\":1},\"runBound\":{\"beforeRun\":0,\"first\":1,\"second\":2,\"reads\":2},\"failInlined\":{\"beforeRun\":1,\"tag\":\"m#AttemptFault\",\"first\":1,\"second\":1,\"reads\":1},\"failBound\":{\"beforeRun\":0,\"tag\":\"m#AttemptFault\",\"first\":1,\"second\":2,\"reads\":2},\"raceOrder\":{\"value\":7,\"events\":[\"init:left\",\"init:right\",\"run:left\",\"run:right\",\"close:left\"]},\"raceRejected\":{\"value\":\"m#Rejected\",\"events\":[\"init:left\",\"init:right\"]}}\n"
+      "stdout": "{\"foldOrder\":\"int overflow\",\"foldLog\":[],\"filterOrder\":\"int overflow\",\"filterLog\":[],\"foldInlined\":{\"value\":6,\"events\":[\"init\",\"step\",\"read\"]},\"foldBound\":{\"value\":6,\"events\":[\"read\",\"init\",\"step\"]},\"mapInlined\":{\"beforeRun\":[\"read\",\"project\"],\"first\":[10,20],\"second\":[10,20],\"events\":[\"read\",\"project\"]},\"mapBound\":{\"beforeRun\":[],\"first\":[10,20],\"second\":[20,30],\"events\":[\"read\",\"project\",\"read\",\"project\"]},\"filterInlined\":{\"beforeRun\":[\"keep\",\"read\"],\"failure\":\"m#Rejected\",\"events\":[\"keep\",\"read\",\"item:1\",\"item:2\"]},\"filterBound\":{\"beforeRun\":[],\"failure\":\"m#Rejected\",\"events\":[\"read\",\"keep\",\"item:1\",\"item:2\"]},\"streamInlined\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamBound\":{\"beforeRun\":1,\"first\":[2,3],\"second\":[2,3],\"reads\":1},\"streamOuterBinding\":{\"beforeRun\":0,\"first\":[2,3],\"second\":[3,4],\"reads\":2},\"boundService\":{\"value\":9,\"events\":[\"left\",\"argument\",\"stage\"]},\"boundFailure\":{\"value\":\"m#Rejected\",\"events\":[\"left\"]},\"boundDefect\":\"int overflow\",\"inlinedDefect\":\"Service not found: m#Output\",\"runInlined\":{\"beforeRun\":1,\"first\":1,\"second\":1,\"reads\":1},\"runBound\":{\"beforeRun\":0,\"first\":1,\"second\":2,\"reads\":2},\"failInlined\":{\"beforeRun\":1,\"tag\":\"m#AttemptFault\",\"first\":1,\"second\":1,\"reads\":1},\"failBound\":{\"beforeRun\":0,\"tag\":\"m#AttemptFault\",\"first\":1,\"second\":2,\"reads\":2},\"raceOrder\":{\"value\":7,\"events\":[\"init:left\",\"init:right\",\"run:left\",\"run:right\",\"close:left\"]},\"raceRejected\":{\"value\":\"m#Rejected\",\"events\":[\"init:left\",\"init:right\"]}}\n"
     },
     {
       "kind": "edit",

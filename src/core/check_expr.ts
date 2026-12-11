@@ -96,6 +96,7 @@ import {
   domainOf,
   flattenIdentityMembers,
   flattenMembers,
+  isIntegerType,
   type LiteralValue,
 } from "./patterns.ts";
 import {
@@ -160,6 +161,13 @@ import type { StreamContext } from "./check_builtins/stream.ts";
 import { inferArrowInputs } from "./infer_inputs.ts";
 import type { BodyEnv } from "./body_env.ts";
 import {
+  NON_EMPTY_JOBS_ID,
+  NON_EMPTY_JOBS_PREDICATE,
+  NON_NEG_DURATION_ID,
+  NON_NEG_DURATION_PREDICATE,
+  NON_ZERO_INT_ID,
+  NON_ZERO_INT_PREDICATE,
+  ORDERED_BOUNDS_ID,
   RefinementChecker,
   type RefinementDecision,
 } from "./check_refinements.ts";
@@ -310,6 +318,11 @@ type BodyChecker =
       node: NodeId,
       found: TypeRef,
       expected: TypeRef | undefined,
+      what: string,
+    ) => BodyChecker;
+    readonly requireNonZero: (
+      node: NodeId,
+      exprType: TypeRef,
       what: string,
     ) => BodyChecker;
     readonly inlineStreamCallback: (name: string, arg: Arg) => BodyChecker;
@@ -574,24 +587,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return base === undefined ? undefined : { id: id, base: base };
   }
 
-  function requireRefinement(
-    node: NodeId,
-    expected: TypeRef,
-    what: string,
-  ): boolean {
-    return recordRefinement(
-      node,
-      refinements.prove(node, expected),
-      what,
-      refinementBase(expected)?.id,
-    );
-  }
-
   function recordRefinement(
     node: NodeId,
     decision: RefinementDecision,
     what: string,
     target: TypeId | undefined,
+    renderedOverride: string | undefined,
   ): boolean {
     if (decision.status === "not-required") return true;
     if (decision.status === "proved") {
@@ -613,9 +614,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const predicate = target === undefined
       ? undefined
       : table.predicateOf(target);
-    const rendered = predicate === undefined
-      ? undefined
-      : showPredicate(predicate);
+    const rendered = renderedOverride ??
+      (predicate === undefined ? undefined : showPredicate(predicate));
     let hint: string | undefined;
     if (rendered !== undefined) {
       if (decision.reason === "disproved") {
@@ -637,6 +637,20 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       hint,
     );
     return false;
+  }
+
+  function requireRefinement(
+    node: NodeId,
+    expected: TypeRef,
+    what: string,
+  ): boolean {
+    return recordRefinement(
+      node,
+      refinements.prove(node, expected),
+      what,
+      refinementBase(expected)?.id,
+      undefined,
+    );
   }
 
   function requireRefinementState(
@@ -667,7 +681,108 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     what: string,
     target: TypeId | undefined,
   ): BodyChecker {
-    if (recordRefinement(node, decision, what, target)) return checker;
+    if (recordRefinement(node, decision, what, target, undefined)) {
+      return checker;
+    }
+    return checker;
+  }
+
+  function requireNonZero(
+    node: NodeId,
+    exprType: TypeRef,
+    what: string,
+  ): BodyChecker {
+    const decision = refinements.provePredicate(
+      node,
+      exprType,
+      NON_ZERO_INT_ID,
+      NON_ZERO_INT_PREDICATE,
+    );
+    if (
+      recordRefinement(
+        node,
+        decision,
+        what,
+        NON_ZERO_INT_ID,
+        showPredicate(NON_ZERO_INT_PREDICATE),
+      )
+    ) {
+      return checker;
+    }
+    return checker;
+  }
+
+  function requireNonNegDuration(
+    node: NodeId,
+    exprType: TypeRef,
+    what: string,
+  ): BodyChecker {
+    const decision = refinements.provePredicate(
+      node,
+      exprType,
+      NON_NEG_DURATION_ID,
+      NON_NEG_DURATION_PREDICATE,
+    );
+    if (
+      recordRefinement(
+        node,
+        decision,
+        what,
+        NON_NEG_DURATION_ID,
+        showPredicate(NON_NEG_DURATION_PREDICATE),
+      )
+    ) {
+      return checker;
+    }
+    return checker;
+  }
+
+  function requireOrderedBounds(
+    node: NodeId,
+    min: NodeId,
+    max: NodeId,
+  ): BodyChecker {
+    const decision = refinements.proveComparison(
+      min,
+      "<",
+      max,
+      ORDERED_BOUNDS_ID,
+    );
+    if (
+      recordRefinement(
+        node,
+        decision,
+        "the randomInt range",
+        ORDERED_BOUNDS_ID,
+        "min < max",
+      )
+    ) {
+      return checker;
+    }
+    return checker;
+  }
+
+  function requireNonEmptyJobs(
+    node: NodeId,
+    exprType: TypeRef,
+  ): BodyChecker {
+    const decision = refinements.provePredicate(
+      node,
+      exprType,
+      NON_EMPTY_JOBS_ID,
+      NON_EMPTY_JOBS_PREDICATE,
+    );
+    if (
+      recordRefinement(
+        node,
+        decision,
+        "the race jobs",
+        NON_EMPTY_JOBS_ID,
+        showPredicate(NON_EMPTY_JOBS_PREDICATE),
+      )
+    ) {
+      return checker;
+    }
     return checker;
   }
 
@@ -2421,6 +2536,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       operator,
       left.type,
       right.type,
+      kids[1],
       combine([left, right]),
       () => {
         const shown = showTypes(table, [left.type, right.type]);
@@ -2447,6 +2563,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       parts.operator,
       minus ? fixed : operand.type,
       minus ? operand.type : fixed,
+      undefined,
       combine([operand]),
       () => `an operand of type ${show(operand.type)}`,
     );
@@ -2462,6 +2579,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     display: string,
     left: TypeRef,
     right: TypeRef,
+    rightNode: NodeId | undefined,
     eff: EffectSet,
     operands: () => string,
   ): NodeInfo {
@@ -2489,6 +2607,18 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     }
     const info = finish(node, result.type, eff);
     const identity = table.node(table.unfoldTransparent(result.type));
+    if (
+      !result.mismatch && result.sealed === undefined &&
+      rightNode !== undefined && !isError(result.type)
+    ) {
+      const integerRemainder = operator === "%" &&
+        isIntegerType(table, result.type);
+      const durationDivision = operator === "/" && identity.kind === "named" &&
+        identity.id === DURATION_ID;
+      if (integerRemainder || durationDivision) {
+        checker = requireNonZero(rightNode, right, "the divisor");
+      }
+    }
     if (
       isArithmeticOperator(operator) &&
       identity.kind === "named" &&
@@ -3372,6 +3502,10 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     isError: isError,
     finish: finish,
     checkFit: checkFit,
+    requireNonZero: requireNonZero,
+    requireNonNegDuration: requireNonNegDuration,
+    requireOrderedBounds: requireOrderedBounds,
+    requireNonEmptyJobs: requireNonEmptyJobs,
     fact: recordFact,
     assignable: assignable,
     widen: widen,

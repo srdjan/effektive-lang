@@ -61,6 +61,17 @@ export type EffectContext =
       expected: TypeRef | undefined,
       what: string,
     ): EffectContext;
+    requireNonNegDuration(
+      node: NodeId,
+      exprType: TypeRef,
+      what: string,
+    ): EffectContext;
+    requireOrderedBounds(
+      node: NodeId,
+      min: NodeId,
+      max: NodeId,
+    ): EffectContext;
+    requireNonEmptyJobs(node: NodeId, exprType: TypeRef): EffectContext;
     report(code: DiagnosticCode, message: string, node: NodeId): EffectContext;
     reportRelated(
       code: DiagnosticCode,
@@ -685,6 +696,13 @@ function randomIntCall(
     );
     return info;
   });
+  if (
+    !c.isError(infos[0].type) && !c.isError(infos[1].type) &&
+    c.assignable(infos[0].type, c.table.int) &&
+    c.assignable(infos[1].type, c.table.int)
+  ) {
+    c = c.requireOrderedBounds(node, args[0].node, args[1].node);
+  }
   return c.finish(node, c.table.int, combine([...infos, EFFECT_ONLY]));
 }
 
@@ -791,6 +809,16 @@ function durationInfo(c: EffectContext, arg: Arg, name: string): NodeInfo {
   const duration = c.table.named(DURATION_ID);
   const info = c.argInfo(arg, duration);
   c = c.checkFit(arg.node, info.type, duration, `the ${name} duration`);
+  if (
+    arg.pre === undefined && !c.isError(info.type) &&
+    c.assignable(info.type, duration)
+  ) {
+    c = c.requireNonNegDuration(
+      arg.node,
+      info.type,
+      `the ${name} duration`,
+    );
+  }
   return info;
 }
 
@@ -918,6 +946,7 @@ function raceCall(
 ): NodeInfo {
   const inlineList = raceListInput(c, arg, expected);
   if (inlineList !== undefined) {
+    c = c.requireNonEmptyJobs(arg.node, inlineList.listInfo.type);
     return c.finish(
       node,
       inlineList.result,
@@ -933,6 +962,9 @@ function raceCall(
   }
   const jobs = c.argInfo(arg, undefined);
   const member = effectArrayMember(c, jobs, arg.node);
+  if (arg.pre === undefined && member !== undefined) {
+    c = c.requireNonEmptyJobs(arg.node, jobs.type);
+  }
   return c.finish(
     node,
     member === undefined ? c.table.error : member.result,

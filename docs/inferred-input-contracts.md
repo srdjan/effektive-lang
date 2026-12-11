@@ -114,5 +114,4 @@ Signature help identifies raw checked input as `unknown -> Contract`.
 Failure quick fixes preserve entry checks. The annotation fix removes `unknown` when omission gives the same checked entry contract.
 
 The validator cannot detect consistent contract erasure without a separate trusted contract source.
-Mutation tests record that limit. Retained host aliases can mutate values after validation.
-The tests establish no general host-mutation guarantee.
+Checked entries and `$hostCheck` service boundaries deep-clone and freeze decoded mutable JS containers (`Array`, plain/null-prototype objects, and `Option` payloads) via `$freeze`, isolating validated values from later mutations through retained host aliases. Direct calls to pure typed exports without entry validation remain trusted at the host TypeScript type level.

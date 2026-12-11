@@ -45,7 +45,9 @@ import {
   SCHEMA_ERROR_ID,
   type Span,
   type Type,
+  type TypeId,
 } from "../ir.ts";
+import type { Predicate } from "../predicates.ts";
 import { AREA, type AreaCode, type Report } from "./report.ts";
 import {
   type Active,
@@ -134,6 +136,8 @@ import { refOperation } from "./families/ref.ts";
 import {
   createRefinementValidator,
   negateRefinement,
+  NON_ZERO_INT_ID,
+  NON_ZERO_INT_PREDICATE,
   type RefinementValidator,
 } from "./refinements.ts";
 
@@ -1741,6 +1745,19 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (builtin === "all" && outs.length === 2) {
       ctx = checkConcurrencyLiteral(builtin, 1, e, path);
     }
+    if (
+      builtin === "div" && outs.length === 2 && fits(env, outs[1].type, INT) &&
+      !identityMembers(env, outs[1].type).some((member) =>
+        isDurationType(env, member) || isInstantType(env, member)
+      )
+    ) {
+      refinements = refinements.builtinPredicate(
+        e.arguments[1],
+        NON_ZERO_INT_ID,
+        NON_ZERO_INT_PREDICATE,
+        `${path}.arguments[1]`,
+      );
+    }
     return derivedResult(
       fn.result,
       combine([callee, ...outs, invocationOf(fn)]),
@@ -2529,7 +2546,17 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (instant !== undefined) return derivedResult(instant, active);
     const duration = durationArithmetic(e.operator, left.type, right.type);
     if (duration === "mismatch") return mismatch();
-    if (duration !== undefined) return derivedResult(duration, active);
+    if (duration !== undefined) {
+      if (e.operator === "/" && isDurationType(env, duration)) {
+        refinements = refinements.builtinPredicate(
+          e.right,
+          NON_ZERO_INT_ID,
+          NON_ZERO_INT_PREDICATE,
+          `${path}.right`,
+        );
+      }
+      return derivedResult(duration, active);
+    }
     if (l === undefined || r === undefined || !compatibleClasses(env, l, r)) {
       return mismatch();
     }
@@ -2542,12 +2569,28 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       ? adoptedNumericIdentity(env, left.type, right.type)
       : undefined;
     if (adopted !== undefined) {
+      if (e.operator === "%" && fits(env, adopted, INT)) {
+        refinements = refinements.builtinPredicate(
+          e.right,
+          NON_ZERO_INT_ID,
+          NON_ZERO_INT_PREDICATE,
+          `${path}.right`,
+        );
+      }
       refinements = refinements.retain(e, adopted, path);
       return derivedResult(adopted, active);
     }
     if (isNumericClass(env, l)) {
       const integral = e.operator !== "/" && fits(env, left.type, INT) &&
         fits(env, right.type, INT);
+      if (e.operator === "%" && integral) {
+        refinements = refinements.builtinPredicate(
+          e.right,
+          NON_ZERO_INT_ID,
+          NON_ZERO_INT_PREDICATE,
+          `${path}.right`,
+        );
+      }
       return derivedResult(integral ? INT : NUMBER, active);
     }
     if (e.operator === "+" && isStringClass(env, l) && isStringClass(env, r)) {
@@ -2608,11 +2651,47 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     return l && integral ? duration : undefined;
   }
 
+  function proveBuiltinPredicate(
+    expression: Expr,
+    target: TypeId,
+    predicate: Predicate,
+    path: string,
+  ): Report {
+    refinements = refinements.builtinPredicate(
+      expression,
+      target,
+      predicate,
+      path,
+    );
+    return ctx.report;
+  }
+
+  function proveBuiltinComparison(
+    expression: Expr,
+    left: Expr,
+    operator: "<" | "<=" | "===" | "!==" | ">=" | ">",
+    right: Expr,
+    target: TypeId,
+    path: string,
+  ): Report {
+    refinements = refinements.builtinComparison(
+      expression,
+      left,
+      operator,
+      right,
+      target,
+      path,
+    );
+    return ctx.report;
+  }
+
   const validator: BodyValidator = {
     ctx: ctx,
     env: env,
     add: add,
     accepts: accepts,
+    proveBuiltinPredicate: proveBuiltinPredicate,
+    proveBuiltinComparison: proveBuiltinComparison,
     check: check,
     isolateRefinements: isolateRefinements,
     poison: poison,

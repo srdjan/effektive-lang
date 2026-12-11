@@ -1,8 +1,9 @@
 type Int = int
+type NonZero = int where (n) => n !== 0
 type Num = number
 type Cents = int
 
-export const quotient = (a: Int, b: Int): Int => div(a, b)
+export const quotient = (a: Int, b: NonZero): Int => div(a, b)
 export const share = (subtotal: Int): Int => div(subtotal * 90, 100)
 export const cut = (c: Cents): Int => div(c, 100)
 export const toCents = (x: Num): Cents => round(x)
@@ -11,5 +12,6 @@ export const down = (x: Num): Int => floor(x)
 export const near = (x: Num): Int => round(x)
 export const up = (x: Num): Int => ceil(x)
 export const nearScaled = (x: Num): Int => round(x * 1.5)
-export const area = (a: Int, b: Int): Int => div(a, b) * b + a % b
+export const area = (a: Int, b: Int): Int =>
+  if (b !== 0) { div(a, b) * b + a % b } else { 0 }
 export const nested = (x: Num): Int => floor(ceil(x) / 2)

@@ -68,6 +68,8 @@ export type HelperKey =
   | "schedule"
   | "unmatched"
   | "booleanCondition"
+  | "sealed"
+  | "freeze"
   | "hostCheck"
   | "outcome";
 type NamedHelperKey = Exclude<HelperKey, "outcome">;
@@ -82,6 +84,8 @@ const HELPER_NAMES: Readonly<Record<NamedHelperKey, string>> = {
   schedule: "$schedule",
   unmatched: "$unmatched",
   booleanCondition: "$boolean",
+  sealed: "$sealed",
+  freeze: "$freeze",
   hostCheck: "$hostCheck",
 };
 /** The key of a module-level field helper. The key names the helper in the emitted text. */
@@ -94,9 +98,10 @@ type FieldAdapter = {
   readonly name: string;
   readonly type: Type;
 };
-/** A service method whose result each call checks against the declared type. */
+/** A service method whose result or error each call checks against the declared type. */
 export type ServiceCheck = {
   readonly capability: CapabilityId;
+  readonly kind: "result" | "error";
   readonly name: string;
   readonly type: Type;
 };
@@ -115,13 +120,23 @@ export interface EmitNames {
   schedule(): string;
   unmatched(): string;
   booleanCondition(): string;
+  sealed(): string;
+  freeze(): string;
   outcome(): OutcomeNames;
   hostCheck(): string;
   serviceParameter(): string;
   fieldHelper(key: FieldHelperKey): string;
   fieldAdapter(type: Type): string;
+  isLocalSealed(id: DeclarationId): boolean;
+  sealedBrand(id: DeclarationId): string;
+  sealedSchema(id: DeclarationId): string;
   /** The constant that checks the result of one service method: `type` is the result, or the element of a result stream. */
   serviceCheck(
+    capability: CapabilityId,
+    type: Type,
+  ): string;
+  /** The constant that checks the declared error of one service method. */
+  serviceErrorCheck(
     capability: CapabilityId,
     type: Type,
   ): string;
@@ -166,8 +181,12 @@ export type ModuleState =
     readonly isTypeOnly: (id: DeclarationId) => boolean;
     readonly finish: () => ImportGroup[];
   };
-export function ModuleState(ir: ModuleIR): ModuleState {
+export function ModuleState(
+  ir: ModuleIR,
+  localSealed: ReadonlySet<DeclarationId>,
+): ModuleState {
   const moduleStateIr = ir;
+  const moduleStateLocalSealed = localSealed;
   const moduleStateSource = ir.sources[0] ?? `${ir.module}.eff`;
   const moduleStatePath = generatedPathOf(moduleStateSource);
   let moduleStateTaken = emptySet<string>();
@@ -186,8 +205,10 @@ export function ModuleState(ir: ModuleIR): ModuleState {
   let moduleStateEffectAliases = emptyMap<EffectModule, string>();
   let moduleStateFieldHelpers = emptyMap<FieldHelperKey, string>();
   let moduleStateFieldAdaptersByKey = emptyMap<string, FieldAdapter>();
-  let moduleStateServiceChecks = emptyMap<CapabilityId, ServiceCheck>();
+  let moduleStateServiceChecks = emptyMap<string, ServiceCheck>();
   let moduleStateHelperNames = emptyMap<HelperKey, string>();
+  let moduleStateSealedBrands = emptyMap<DeclarationId, string>();
+  let moduleStateSealedSchemas = emptyMap<DeclarationId, string>();
   let moduleStateOutcomeHelper: OutcomeNames | undefined;
   let moduleStateServiceName: string | undefined;
   let moduleStateFinished = false;
@@ -262,7 +283,8 @@ export function ModuleState(ir: ModuleIR): ModuleState {
     capability: CapabilityId,
     type: Type,
   ): string {
-    const existing = moduleStateServiceChecks.get(capability);
+    const key = `${capability}:result`;
+    const existing = moduleStateServiceChecks.get(key);
     if (existing !== undefined) {
       return existing.name;
     }
@@ -270,11 +292,52 @@ export function ModuleState(ir: ModuleIR): ModuleState {
     const name = moduleStateFresh(
       `${service}$${methodOfCapability(capability)}`,
     );
-    moduleStateServiceChecks = moduleStateServiceChecks.set(capability, {
+    moduleStateServiceChecks = moduleStateServiceChecks.set(key, {
       capability: capability,
+      kind: "result",
       name: name,
       type: type,
     });
+    return name;
+  }
+  function moduleStateServiceErrorCheck(
+    capability: CapabilityId,
+    type: Type,
+  ): string {
+    const key = `${capability}:error`;
+    const existing = moduleStateServiceChecks.get(key);
+    if (existing !== undefined) {
+      return existing.name;
+    }
+    const service = moduleStateNameOf(serviceOfCapability(capability));
+    const name = moduleStateFresh(
+      `${service}$${methodOfCapability(capability)}$error`,
+    );
+    moduleStateServiceChecks = moduleStateServiceChecks.set(key, {
+      capability: capability,
+      kind: "error",
+      name: name,
+      type: type,
+    });
+    return name;
+  }
+  function moduleStateIsLocalSealed(id: DeclarationId): boolean {
+    return moduleStateLocalSealed.has(id);
+  }
+  function moduleStateSealedBrand(id: DeclarationId): string {
+    let name = moduleStateSealedBrands.get(id);
+    if (name === undefined) {
+      name = moduleStateFresh(`$${nameOfId(id)}Brand`);
+      moduleStateSealedBrands = moduleStateSealedBrands.set(id, name);
+    }
+    return name;
+  }
+  function moduleStateSealedSchema(id: DeclarationId): string {
+    let name = moduleStateSealedSchemas.get(id);
+    if (name === undefined) {
+      name = moduleStateFresh(`$${nameOfId(id)}Schema`);
+      moduleStateSealedSchemas = moduleStateSealedSchemas.set(id, name);
+    }
     return name;
   }
   function moduleStateFieldHelper(key: FieldHelperKey): string {
@@ -527,7 +590,11 @@ export function ModuleState(ir: ModuleIR): ModuleState {
     fieldAdapters: moduleStateFieldAdapters,
     fieldAdapter: moduleStateFieldAdapter,
     serviceCheck: moduleStateServiceCheck,
+    serviceErrorCheck: moduleStateServiceErrorCheck,
     serviceChecks: moduleStateServiceCheckList,
+    isLocalSealed: moduleStateIsLocalSealed,
+    sealedBrand: moduleStateSealedBrand,
+    sealedSchema: moduleStateSealedSchema,
     fieldHelper: moduleStateFieldHelper,
     ir: moduleStateIr,
     fresh: moduleStateFresh,
@@ -545,8 +612,13 @@ export function ModuleState(ir: ModuleIR): ModuleState {
     round: () => moduleStateHelper("round"),
     unmatched: () => moduleStateHelper("unmatched"),
     booleanCondition: () => moduleStateHelper("booleanCondition"),
+    sealed: () => moduleStateHelper("sealed"),
+    freeze: () => moduleStateHelper("freeze"),
     outcome: moduleStateOutcome,
-    hostCheck: () => moduleStateHelper("hostCheck"),
+    hostCheck: () => {
+      const _freeze = moduleStateHelper("freeze");
+      return moduleStateHelper("hostCheck");
+    },
     intSchemaName: () => moduleStateHelper("intSchema"),
     serviceParameter: moduleStateServiceParameter,
     typeLevelDeclaration: moduleStateTypeLevelDeclaration,

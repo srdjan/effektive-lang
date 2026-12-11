@@ -333,6 +333,50 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       const type = d.definition.type;
       const schema = declarationEmitterScope.effect("Schema");
       const mirror = declarationEmitterScope.encodedMirrorName(d.id);
+      const refined = declarationEmitterRefinedSchema(
+        d,
+        (after) =>
+          schemaChainDoc(declarationEmitterScope, type, recursive, after),
+      );
+      if (declarationEmitterScope.isLocalSealed(d.id)) {
+        const brand = declarationEmitterScope.sealedBrand(d.id);
+        const raw = declarationEmitterScope.sealedSchema(d.id);
+        const seal = declarationEmitterScope.sealed();
+        const bodyType = typeDoc(declarationEmitterScope, type, undefined);
+        const needsParens = type.kind === "function" || type.kind === "union";
+        const baseDoc: Doc = needsParens ? ["(", bodyType, ")"] : bodyType;
+        return [
+          `declare const ${brand}: unique symbol;`,
+          hard,
+          keyword,
+          "type ",
+          d.name,
+          " = ",
+          baseDoc,
+          " & {",
+          indent([hard, `readonly [${brand}]: never;`]),
+          hard,
+          "};",
+          hard,
+          encodedTypeAlias(
+            [keyword, "type ", mirror],
+            declarationEmitterScope,
+            type,
+            recursive,
+          ),
+          ";",
+          hard,
+          assignment(`const ${raw}`, refined, undefined),
+          ";",
+          hard,
+          assignment(
+            [keyword, "const ", d.name],
+            `${seal}<typeof ${brand}>()(${raw})`,
+            undefined,
+          ),
+          ";",
+        ];
+      }
       return [
         typeAlias([keyword, "type ", d.name], declarationEmitterScope, type),
         ";",
@@ -351,11 +395,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         codecHead(
           [`${schema}.Codec`, typeArguments([d.name, mirror])],
           `${schema}.Codec<`,
-          declarationEmitterRefinedSchema(
-            d,
-            (after) =>
-              schemaChainDoc(declarationEmitterScope, type, recursive, after),
-          ),
+          refined,
         ),
         ";",
       ];
@@ -363,6 +403,30 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     if (
       d.definition.kind === "alias" && declarationEmitterScope.isTypeOnly(d.id)
     ) {
+      if (declarationEmitterScope.isLocalSealed(d.id)) {
+        const brand = declarationEmitterScope.sealedBrand(d.id);
+        const bodyType = typeDoc(
+          declarationEmitterScope,
+          d.definition.type,
+          undefined,
+        );
+        const needsParens = d.definition.type.kind === "function" ||
+          d.definition.type.kind === "union";
+        const baseDoc: Doc = needsParens ? ["(", bodyType, ")"] : bodyType;
+        return [
+          `declare const ${brand}: unique symbol;`,
+          hard,
+          keyword,
+          "type ",
+          d.name,
+          " = ",
+          baseDoc,
+          " & {",
+          indent([hard, `readonly [${brand}]: never;`]),
+          hard,
+          "};",
+        ];
+      }
       return [
         typeAlias(
           [keyword, "type ", d.name],
@@ -373,6 +437,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       ];
     }
     const schema = declarationEmitterScope.effect("Schema");
+    const isSealed = declarationEmitterScope.isLocalSealed(d.id);
     let value: (after: Doc) => Doc;
     if (fields !== undefined) {
       value = (after) => [
@@ -387,10 +452,70 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     } else {
       return internal(`the nominal type ${d.name} has no emitted form`);
     }
+    const schemaExpr = declarationEmitterRefinedSchema(d, value);
+    if (isSealed) {
+      const brand = declarationEmitterScope.sealedBrand(d.id);
+      const seal = declarationEmitterScope.sealed();
+      if (fields !== undefined) {
+        const raw = declarationEmitterScope.sealedSchema(d.id);
+        return [
+          `declare const ${brand}: unique symbol;`,
+          hard,
+          assignment(`const ${raw}`, schemaExpr, undefined),
+          ";",
+          hard,
+          assignment(
+            [keyword, "const ", d.name],
+            `${seal}<typeof ${brand}>()(${raw})`,
+            undefined,
+          ),
+          ";",
+          hard,
+          group(
+            [
+              keyword,
+              "type ",
+              d.name,
+              " =",
+              indent([line, `typeof ${d.name}.Type`]),
+            ],
+            undefined,
+            undefined,
+          ),
+          ";",
+        ];
+      }
+      return [
+        `declare const ${brand}: unique symbol;`,
+        hard,
+        assignment(
+          [keyword, "const ", d.name],
+          [
+            `${seal}<typeof ${brand}>()`,
+            callArguments([plainEmitted(schemaExpr)]),
+          ],
+          undefined,
+        ),
+        ";",
+        hard,
+        group(
+          [
+            keyword,
+            "type ",
+            d.name,
+            " =",
+            indent([line, `typeof ${d.name}.Type`]),
+          ],
+          undefined,
+          undefined,
+        ),
+        ";",
+      ];
+    }
     return [
       assignment(
         [keyword, "const ", d.name],
-        declarationEmitterRefinedSchema(d, value),
+        schemaExpr,
         undefined,
       ),
       ";",
@@ -476,6 +601,51 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       ]);
     }
     const mirror = declarationEmitterScope.encodedMirrorName(d.id);
+    const isSealed = declarationEmitterScope.isLocalSealed(d.id);
+    const schemaExpr = declarationEmitterRefinedSchema(d, (after) => [
+      `${schema}.TaggedStruct`,
+      declarationEmitterTagArguments(d.id, fields, recursive),
+      after,
+    ]);
+    if (isSealed) {
+      const brand = declarationEmitterScope.sealedBrand(d.id);
+      const raw = declarationEmitterScope.sealedSchema(d.id);
+      const seal = declarationEmitterScope.sealed();
+      return [
+        `declare const ${brand}: unique symbol;`,
+        hard,
+        keyword,
+        "interface ",
+        d.name,
+        " ",
+        braces([
+          tag,
+          ...members((t) => typeDoc(declarationEmitterScope, t, undefined)),
+          `readonly [${brand}]: never;`,
+        ]),
+        hard,
+        keyword,
+        "interface ",
+        mirror,
+        " ",
+        braces([
+          tag,
+          ...members((t) =>
+            encodedTypeDoc(declarationEmitterScope, t, recursive)
+          ),
+        ]),
+        hard,
+        assignment(`const ${raw}`, schemaExpr, undefined),
+        ";",
+        hard,
+        assignment(
+          [keyword, "const ", d.name],
+          `${seal}<typeof ${brand}>()(${raw})`,
+          undefined,
+        ),
+        ";",
+      ];
+    }
     return [
       keyword,
       "interface ",
@@ -499,11 +669,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       hard,
       assignment(
         [keyword, "const ", d.name],
-        declarationEmitterRefinedSchema(d, (after) => [
-          `${schema}.TaggedStruct`,
-          declarationEmitterTagArguments(d.id, fields, recursive),
-          after,
-        ]),
+        schemaExpr,
         undefined,
       ),
       ";",
@@ -691,7 +857,8 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
             callArguments([input]),
             ";",
           ];
-          argumentsDoc[argumentsDoc.length] = decoded;
+          argumentsDoc[argumentsDoc.length] =
+            `${declarationEmitterScope.freeze()}(${decoded})`;
         } else {
           argumentsDoc[argumentsDoc.length] = parameter.name;
         }
@@ -748,13 +915,14 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       value,
     );
   }
-  /** One check constant for each service method that a call of this module checks. */
+  /** One check constant for each service method result or error that a call of this module checks. */
   function declarationEmitterServiceChecks(): Doc[] {
     const result: Doc[] = [];
     for (const check of declarationEmitterScope.serviceChecks()) {
-      const label = `${nameOfId(serviceOfCapability(check.capability))}.${
+      const baseLabel = `${nameOfId(serviceOfCapability(check.capability))}.${
         methodOfCapability(check.capability)
       }`;
+      const label = check.kind === "error" ? `${baseLabel} error` : baseLabel;
       result[result.length] = [
         assignment(`const ${check.name}`, [
           declarationEmitterScope.hostCheck(),

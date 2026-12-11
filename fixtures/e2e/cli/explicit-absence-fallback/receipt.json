@@ -36,8 +36,8 @@
       ],
       "exit": 0,
       "files": {
-        "fallback.ts": "sha256:1df8398540042f00acfec801c0db6e41b883fbc0a131230c409b573c84333365",
-        "fallback.ts.map": "sha256:a9dbfcdedc3fda42a942f4e94fcb9a059f87c9136591c271bcf347990d3441e4"
+        "fallback.ts": "sha256:39e81f41f7ff65b68cab4bd6bf4302a4b0dbef7933ec5516e6677da0c7011cee",
+        "fallback.ts.map": "sha256:32425669cf711ef01e0da09b3190c86184edef2270bfba4d16eb47b3b941c42f"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",

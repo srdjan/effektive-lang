@@ -1,12 +1,13 @@
 // The expression scheme: `pure`, `inGen`, and `asEffect`, the leaf and hoist
 // rules, the control forms, and the parentheses around `yield*`.
 
-import { emptySet, setFrom } from "../runtime.ts";
+import { emptySet, indices, setFrom } from "../runtime.ts";
 import {
   fieldKey,
   needsFieldAdapter,
   prototypeField,
   sensitiveField,
+  serviceErrorCheck,
   serviceResultCheck,
   taggedFields,
 } from "./fields.ts";
@@ -145,7 +146,9 @@ function binaryPrecedence(operator: string): number {
 // ------------------------------------------------------------------ conditionals
 /** The test of a conditional. `tail` is the depth of the lines after the first, if the test breaks. */
 function testDoc(test: Emitted, tail: number): Doc {
-  return test.run === undefined ? at(test, PREC.or) : runDoc(test.run, tail);
+  return test.run === undefined
+    ? indented(at(test, PREC.or), tail - 1)
+    : runDoc(test.run, tail);
 }
 /** A test after the first test of a conditional chain. */
 type LaterTest = {
@@ -835,11 +838,140 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const resolved = exprEmitterScope.resolve(type);
     return resolved.kind === "function" && resolved.execution === "effect";
   }
+  function exprEmitterLocalSealedId(
+    type: Type | undefined,
+  ): DeclarationId | undefined {
+    let current = type;
+    let seen = emptySet<DeclarationId>();
+    for (const _step of indices(64)) {
+      if (current === undefined || current.kind !== "named") {
+        return undefined;
+      }
+      if (exprEmitterScope.isLocalSealed(current.id)) {
+        return current.id;
+      }
+      if (seen.has(current.id)) {
+        return undefined;
+      }
+      seen = seen.add(current.id);
+      const decl = exprEmitterScope.typeLevelDeclaration(current.id);
+      if (decl?.kind === "type" && decl.definition.kind === "alias") {
+        current = decl.definition.type;
+      } else {
+        return undefined;
+      }
+    }
+    return undefined;
+  }
+  function exprEmitterUnfoldNonSealed(type: Type): Type {
+    let current = type;
+    let seen = emptySet<DeclarationId>();
+    for (const _step of indices(64)) {
+      if (
+        current.kind !== "named" ||
+        exprEmitterScope.isLocalSealed(current.id) ||
+        seen.has(current.id)
+      ) {
+        return current;
+      }
+      seen = seen.add(current.id);
+      const decl = exprEmitterScope.typeLevelDeclaration(current.id);
+      if (decl?.kind === "type" && decl.definition.kind === "alias") {
+        current = decl.definition.type;
+      } else {
+        return current;
+      }
+    }
+    return current;
+  }
+  function exprEmitterRuntimeTagOf(type: Type): string | undefined {
+    const resolved = exprEmitterScope.resolve(type);
+    if (resolved.kind === "primitive") {
+      return resolved.name === "int" ? "number" : resolved.name;
+    }
+    if (resolved.kind === "literal") {
+      return resolved.value === null ? "null" : typeof resolved.value;
+    }
+    if (resolved.kind === "named") {
+      if (isClosedUnitId(resolved.id)) return "number";
+      return `named:${resolved.id}`;
+    }
+    return resolved.kind;
+  }
+  function exprEmitterSealedCastDoc(
+    e: Expr,
+    expected: Type | undefined,
+  ): Doc | undefined {
+    if (
+      e.kind === "block" || e.kind === "if" || e.kind === "match" ||
+      e.kind === "nominal" || e.kind === "fail"
+    ) {
+      return undefined;
+    }
+    const constructsUnbranded = e.kind === "literal" || e.kind === "null" ||
+      e.kind === "record" || e.kind === "array" || e.kind === "tuple" ||
+      e.kind === "some" || e.kind === "none" || e.kind === "closure" ||
+      e.kind === "update" || e.kind === "binary";
+    const expectedSealed = exprEmitterLocalSealedId(expected);
+    const selfSealed = exprEmitterLocalSealedId(e.type);
+    if (expectedSealed !== undefined) {
+      if (constructsUnbranded || selfSealed !== expectedSealed) {
+        return exprEmitterScope.nameOf(expectedSealed);
+      }
+      return undefined;
+    }
+    if (selfSealed !== undefined && constructsUnbranded) {
+      return exprEmitterScope.nameOf(selfSealed);
+    }
+    if (expected !== undefined && selfSealed === undefined) {
+      const target = exprEmitterUnfoldNonSealed(expected);
+      if (target.kind === "union") {
+        const sourceTag = exprEmitterRuntimeTagOf(e.type);
+        const matchesPlain = target.members.some((m) =>
+          exprEmitterLocalSealedId(m) === undefined &&
+          exprEmitterRuntimeTagOf(m) === sourceTag
+        );
+        if (!matchesPlain && sourceTag !== undefined) {
+          const sealedMatch = target.members.find((m) =>
+            exprEmitterLocalSealedId(m) !== undefined &&
+            exprEmitterRuntimeTagOf(m) === sourceTag
+          );
+          const matchedId = exprEmitterLocalSealedId(sealedMatch);
+          if (matchedId !== undefined) {
+            return exprEmitterScope.nameOf(matchedId);
+          }
+        }
+      }
+    }
+    return undefined;
+  }
+  function exprEmitterAsSealed(value: Emitted, target: Doc): Emitted {
+    return emitted(
+      [at(value, PREC.relational), " as ", target],
+      PREC.relational,
+      { brace: value.brace },
+    );
+  }
+  function exprEmitterWrapSealed(
+    e: Expr,
+    expected: Type | undefined,
+    value: Emitted,
+  ): Emitted {
+    const cast = exprEmitterSealedCastDoc(e, expected);
+    return cast === undefined ? value : exprEmitterAsSealed(value, cast);
+  }
   function exprEmitterPure(e: Expr, expected: Type | undefined): Emitted {
     if (e.execution !== "pure") {
       return internal(`pure() received an effect-mode ${e.kind} node`);
     }
-    return exprEmitterTag(e, exprEmitterStructural(e, "pure", expected));
+    return exprEmitterTag(
+      e,
+      exprEmitterWrapSealed(
+        e,
+        expected,
+        exprEmitterStructural(e, "pure", expected),
+      ),
+    );
   }
   function exprEmitterInGen(e: Expr, expected: Type | undefined): Emitted {
     if (e.execution === "pure") {
@@ -847,9 +979,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return exprEmitterTag(
       e,
-      exprEmitterIsLeaf(e)
-        ? exprEmitterLeafEffect(e, true, expected)
-        : exprEmitterStructural(e, "gen", expected),
+      exprEmitterWrapSealed(
+        e,
+        expected,
+        exprEmitterIsLeaf(e)
+          ? exprEmitterLeafEffect(e, true, expected)
+          : exprEmitterStructural(e, "gen", expected),
+      ),
     );
   }
   function exprEmitterAsEffect(e: Expr, expected: Type | undefined): Emitted {
@@ -1261,12 +1397,16 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         return kid(e.value, undefined);
       }
       const declaration = exprEmitterScope.typeLevelDeclaration(e.nominal);
-      // An untagged non-record nominal type is erased: its value is the base value.
+      // An untagged non-record nominal type is erased: its value is the base value,
+      // except a local sealed type which carries a phantom unique-symbol brand.
       if (
         declaration?.kind === "type" &&
         declaration.definition.kind === "alias"
       ) {
-        return kid(e.value, undefined);
+        const inner = kid(e.value, undefined);
+        return exprEmitterScope.isLocalSealed(e.nominal)
+          ? exprEmitterAsSealed(inner, exprEmitterScope.nameOf(e.nominal))
+          : inner;
       }
       const fields = declaration?.kind === "type"
         ? taggedFields(declaration)
@@ -1295,6 +1435,16 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           fields: fields,
         }, "make")
         : argument;
+      if (exprEmitterScope.isLocalSealed(e.nominal)) {
+        return exprEmitterAsSealed(
+          plainEmitted(member(
+            exprEmitterScope.sealedSchema(e.nominal),
+            "make",
+            callArguments([value]),
+          )),
+          exprEmitterScope.nameOf(e.nominal),
+        );
+      }
       return plainEmitted(member(
         exprEmitterScope.nameOf(e.nominal),
         "make",
@@ -1707,7 +1857,10 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const alternate = arrowAlternate(otherwise);
     const brace = { brace: leadingBrace(condition, PREC.or), condChain: chain };
     if (condition.run === undefined) {
-      return emitted(condDoc(chain, 2, alternate), PREC.conditional, brace);
+      return emitted(condDoc(chain, 2, alternate), PREC.conditional, {
+        ...brace,
+        flush: condDoc(chain, 1, alternate),
+      });
     }
     return emitted(condDoc(chain, 2, alternate), PREC.conditional, {
       ...brace,
@@ -2422,7 +2575,8 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ]);
     }
     if (
-      exprEmitterIsLeaf(e) && exprEmitterLiftPlan(e, expected) === undefined
+      exprEmitterIsLeaf(e) && exprEmitterLiftPlan(e, expected) === undefined &&
+      exprEmitterSealedCastDoc(e, expected) === undefined
     ) {
       return exprEmitterLeafEffect(e, false, expected);
     }
@@ -2477,6 +2631,18 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         return [];
       }
       return [undefined, { ...transform, result: ref.element }];
+    }
+    if (e.kind === "schema-make") {
+      const schemaType = exprEmitterScope.resolve(e.schema.type);
+      return schemaType.kind === "schema"
+        ? [undefined, schemaType.makeInput ?? schemaType.decoded]
+        : [];
+    }
+    if (e.kind === "schema-encode") {
+      const schemaType = exprEmitterScope.resolve(e.schema.type);
+      return schemaType.kind === "schema"
+        ? [undefined, schemaType.decoded]
+        : [];
     }
     return [];
   }
@@ -2704,25 +2870,55 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       const checked = declared === undefined
         ? undefined
         : serviceResultCheck(exprEmitterScope, declared.type.result);
-      if (checked === undefined) {
+      const errorChecked = declared === undefined
+        ? undefined
+        : serviceErrorCheck(
+          exprEmitterScope,
+          declared.type.effects.failures,
+        );
+      if (checked === undefined && errorChecked === undefined) {
         return use;
       }
-      const check = exprEmitterScope.serviceCheck(e.capability, checked.type);
       const effect = exprEmitterScope.effect("Effect");
-      if (!checked.stream) {
-        return plainEmitted(
-          member(effect, "map", callArguments([use, plainEmitted(check)])),
+      let wrapped = use;
+      if (checked !== undefined) {
+        const check = exprEmitterScope.serviceCheck(e.capability, checked.type);
+        if (!checked.stream) {
+          wrapped = plainEmitted(
+            member(
+              effect,
+              "map",
+              callArguments([wrapped, plainEmitted(check)]),
+            ),
+          );
+        } else {
+          // The data-last `Stream.map(check)` checks each element of the result stream.
+          const mapper = plainEmitted(
+            member(
+              exprEmitterScope.effect("Stream"),
+              "map",
+              callArguments([plainEmitted(check)]),
+            ),
+          );
+          wrapped = plainEmitted(
+            member(effect, "map", callArguments([wrapped, mapper])),
+          );
+        }
+      }
+      if (errorChecked !== undefined) {
+        const errorCheck = exprEmitterScope.serviceErrorCheck(
+          e.capability,
+          errorChecked,
+        );
+        wrapped = plainEmitted(
+          member(
+            effect,
+            "mapError",
+            callArguments([wrapped, plainEmitted(errorCheck)]),
+          ),
         );
       }
-      // The data-last `Stream.map(check)` checks each element of the result stream.
-      const mapper = plainEmitted(
-        member(
-          exprEmitterScope.effect("Stream"),
-          "map",
-          callArguments([plainEmitted(check)]),
-        ),
-      );
-      return plainEmitted(member(effect, "map", callArguments([use, mapper])));
+      return wrapped;
     }
     if (
       e.kind === "schema-make" || e.kind === "schema-decode" ||

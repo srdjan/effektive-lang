@@ -17,7 +17,7 @@ type Num = number
 `;
 
 const SOURCE =
-  `${TYPES}export const roll = (a: Int, b: Int): Int ~> randomInt(a, b)
+  `${TYPES}export const roll = (a: Int, b: Int): Int ~> if (a < b) { randomInt(a, b) } else { a }
 export const unit = (): Num ~> random()
 `;
 
@@ -28,6 +28,20 @@ Deno.test("random and randomInt check with their result types", () => {
   assertEquals(
     diagnosticsOf(`${TYPES}export const f = (): Int ~> randomInt(0, 6)\n`),
     [],
+  );
+  assertEquals(
+    diagnosticsOf(`${TYPES}export const f = (): Int ~> randomInt(5, 5)\n`),
+    [
+      "type-mismatch/013 the randomInt range does not satisfy the required refinement OrderedBounds",
+    ],
+  );
+  assertEquals(
+    diagnosticsOf(
+      `${TYPES}export const f = (a: Int, b: Int): Int ~> randomInt(a, b)\n`,
+    ),
+    [
+      "type-mismatch/013 the randomInt range does not prove the required refinement OrderedBounds",
+    ],
   );
 });
 
@@ -74,17 +88,14 @@ Deno.test("random and randomInt are shadowable", () => {
 
 // ------------------------------------------------------------------- emission
 
-Deno.test("random emits Random.next and randomInt checks the range", () => {
+Deno.test("random emits Random.next and randomInt emits guardless Random.nextIntBetween", () => {
   const text = emitFiles({ "effektive.json": "{}", "m.eff": SOURCE }, ["m.eff"])
     .get("m")?.text;
   assert(text !== undefined);
   assertStringIncludes(text, "Random.next");
   assertStringIncludes(text, "Random.nextIntBetween(");
   assertStringIncludes(text, "{ halfOpen: true }");
-  assertStringIncludes(
-    text,
-    'new RangeError("randomInt needs max greater than min")',
-  );
+  assertEquals(text.includes("RangeError"), false);
 });
 
 // ------------------------------------------------------------------ validator

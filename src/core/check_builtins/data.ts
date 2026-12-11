@@ -34,6 +34,11 @@ export type DataContext =
       expected: TypeRef | undefined,
       what: string,
     ): DataContext;
+    requireNonZero(
+      node: NodeId,
+      exprType: TypeRef,
+      what: string,
+    ): DataContext;
     report(code: DiagnosticCode, message: string, node: NodeId): DataContext;
     fact(node: NodeId, fact: NodeFact): DataContext;
   };
@@ -94,6 +99,12 @@ function dataCall(
       );
     } else {
       c = c.checkFit(arg.node, info.type, parameters[i], "the argument");
+      if (
+        name === "div" && i === 1 && !c.isError(info.type) &&
+        c.assignable(info.type, table.int)
+      ) {
+        c = c.requireNonZero(arg.node, info.type, "the divisor");
+      }
     }
     return info;
   });

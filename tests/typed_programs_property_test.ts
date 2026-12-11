@@ -238,8 +238,8 @@ Deno.test("each operator over generated operand pairs gives the checker result i
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
-    accepted: 27,
-    rejected: 293,
+    accepted: 26,
+    rejected: 294,
     symmetric: 111,
     validated: 320,
   });

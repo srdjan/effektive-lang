@@ -128,7 +128,7 @@ Deno.test("BP2-35.L1: emitted text is a deno fmt fixed point and its mappings st
       }
     });
   }
-  assertEquals([modules, mapped, unmapped], [224, 1168, 24]);
+  assertEquals([modules, mapped, unmapped], [224, 1176, 40]);
 });
 
 const PROJECTS = [

@@ -846,7 +846,8 @@ const SHAPES: readonly Shape[] = [
     id: "duration",
     effect: true,
     extra: "",
-    body: (v) => `{ sleep(10ms / ${v})\n  ${v} + 1 }`,
+    body: (v) =>
+      `{ const divisor_value = ${v}\n  if (divisor_value > 0) { const wait = 10ms / divisor_value\n    if (wait >= 0ms) { sleep(wait) } else { sleep(0ms) } } else { sleep(0ms) }\n  ${v} + 1 }`,
     expected: (v) => v + 1,
   },
   {
@@ -854,7 +855,7 @@ const SHAPES: readonly Shape[] = [
     effect: true,
     extra: "",
     body: (v) =>
-      `try { sleep(0ms - 1ms)\n  ${v} } catch { Defect(d) => ${v} + 2 }`,
+      `try { sleep(0ms)\n  const _ = 9007199254740991 + 1\n  ${v} } catch { Defect(d) => ${v} + 2 }`,
     expected: (v) => v + 2,
   },
   {

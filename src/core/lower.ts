@@ -23,6 +23,7 @@ import {
   paramNodes,
   recordFieldParts,
   unaryOperatorOf,
+  unparen,
 } from "./syntax_queries.ts";
 import { solvedSignatureType } from "./signatures.ts";
 import type {
@@ -455,13 +456,12 @@ function BodyLowerer(
       if (value === null) {
         return { ...bodyLowererAnnotation(node), kind: "null" };
       }
-      const literal: Expr = {
-        ...bodyLowererAnnotation(node),
-        kind: "literal",
-        value: value,
-      };
       if (!isDurationLiteral(tree, node)) {
-        return literal;
+        return {
+          ...bodyLowererAnnotation(node),
+          kind: "literal",
+          value: value,
+        };
       }
       // A duration literal is the `Duration` of its millisecond value.
       const valueAnnotation = bodyLowererAnnotationWith(
@@ -474,11 +474,9 @@ function BodyLowerer(
         kind: "nominal",
         nominal: DURATION_ID,
         value: {
-          ...literal,
-          type: valueAnnotation.type,
-          execution: valueAnnotation.execution,
-          effects: valueAnnotation.effects,
-          span: valueAnnotation.span,
+          ...valueAnnotation,
+          kind: "literal",
+          value: value,
         },
       };
     }
@@ -828,7 +826,11 @@ function BodyLowerer(
         failures: innerSet.failures,
         requirements: innerSet.requirements,
       };
+      const listProofs = bodyLowererBody.proofs.get(
+        unparen(bodyLowererCtx.tree, listArg),
+      );
       jobs = {
+        ...(listProofs === undefined ? {} : { proofs: listProofs }),
         kind: "array",
         elements: loweredEls,
         type: {

@@ -725,7 +725,8 @@ const POSITIONS: readonly Position3[] = [
     label: "duration",
     result: "Int",
     operand: "mkDur()",
-    body: (o, d) => `{ sleep(${o})\n  ${d.a} }`,
+    body: (o, d) =>
+      `{ const w = ${o}\n  if (w >= 0ms) { sleep(w) }\n  ${d.a} }`,
     expected: (d) => d.a,
   },
   {
@@ -742,9 +743,9 @@ const POSITIONS: readonly Position3[] = [
     result: "Int",
     operand: "mkInt()",
     body: (o, d) =>
-      `{ const r = randomInt(${o}, ${
+      `{ const lo = ${o}\n  if (lo < ${d.a + 9}) { const r = randomInt(lo, ${
         d.a + 9
-      })\n  if (r >= ${d.a}) { ${d.a} } else { 0 } }`,
+      })\n    if (r >= ${d.a}) { ${d.a} } else { 0 } } else { 0 } }`,
     expected: (d) => d.a,
   },
   {
@@ -753,7 +754,7 @@ const POSITIONS: readonly Position3[] = [
     result: "Int",
     operand: "mkInt()",
     body: (o, d) =>
-      `{ const r = randomInt(0, ${o})\n  if (r <= ${d.a}) { ${d.a} } else { 0 } }`,
+      `{ const hi = ${o}\n  if (0 < hi) { const r = randomInt(0, hi)\n    if (r <= ${d.a}) { ${d.a} } else { 0 } } else { 0 } }`,
     expected: (d) => d.a,
   },
   {
@@ -873,7 +874,7 @@ const POSITIONS: readonly Position3[] = [
     name: "div",
     label: "divisor",
     result: "Int",
-    operand: "mkInt()",
+    operand: "mkPosInt()",
     body: (o) => `div(100, ${o})`,
     expected: (d) => Math.floor(100 / d.a),
   },
@@ -1012,7 +1013,8 @@ const POSITIONS: readonly Position3[] = [
     label: "duration",
     result: "Int fails TimeoutError",
     operand: "mkDur()",
-    body: (o, d) => `timeout(${d.a}, ${o})`,
+    body: (o, d) =>
+      `{ const w = ${o}\n  if (w >= 0ms) { timeout(${d.a}, w) } else { ${d.a} } }`,
     expected: (d) => d.a,
   },
   {
@@ -1112,6 +1114,7 @@ const EXEMPT: Readonly<Record<string, string>> = {
 
 const HEAD3 = (d: Draws): string =>
   `type Int = int
+type PosInt = int where (n) => n > 0
 type Bool = boolean
 type Text = string
 error E = { code: Int }
@@ -1122,6 +1125,8 @@ const live = layer(Clock, { now: () => ${d.a} })
 const failing = (): Int fails E ~> fail(E({ code: ${d.a} }))
 const mkInt = (): Int ~> { sleep(1ms)
   ${d.a} }
+const mkPosInt = (): PosInt ~> { sleep(1ms)
+  PosInt(${d.a}) }
 const mkInts = (): Int[] ~> { sleep(1ms)
   [${d.a}, ${d.b}, ${d.c}] }
 const mkText = (): Text ~> { sleep(1ms)

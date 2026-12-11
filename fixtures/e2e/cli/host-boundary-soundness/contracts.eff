@@ -1,0 +1,20 @@
+export type Text = string
+export type Count = int
+export sealed type TokenId = int where (n) => n > 0
+export sealed tagged type Receipt = { id: TokenId, label: Text }
+export sealed type Tree = { kids: Tree[] }
+export error Denied = { reason: Text }
+export type Box = { items: Count[], note: Option<{ tag: Text }> }
+export service Vault {
+  count(): Count
+  load(): Box fails Denied
+}
+
+export const makeToken = (n: Count): TokenId =>
+  if (n > 0) { TokenId(n) } else { TokenId(1) }
+export const readToken = (t: TokenId): Count => Count(t)
+export const makeReceipt = (id: TokenId, label: Text): Receipt =>
+  Receipt({ id: id, label: label })
+export const readReceipt = (r: Receipt): Text => r.label
+export const makeTree = (kids: Tree[]): Tree => Tree({ kids: kids })
+export const treeSize = (t: Tree): Count => Count(len(t.kids))

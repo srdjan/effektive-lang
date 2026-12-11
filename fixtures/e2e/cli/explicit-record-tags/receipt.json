@@ -37,8 +37,8 @@
       ],
       "exit": 0,
       "files": {
-        "domain.ts": "sha256:a3ce66b156a583d542966a7deb1a504a8da364b1be2581d2e86c89f8a78a2b44",
-        "domain.ts.map": "sha256:6628f344f47858ef2748ff429fca4a9aea8c5e598d536416e5393389c1104507",
+        "domain.ts": "sha256:fbda80675f8a873866319f4f1ac7031fe4c17dd4ce09983395b105544621e202",
+        "domain.ts.map": "sha256:28b4c2f004dd0e333f7e9608fb0c309e30e9b2de87bbb16ebaef48b37bab52a9",
         "use.ts": "sha256:8342421eee8864fd122a2ad9449cba8d003caef3d1bb44b7bd76668adccbbeb9",
         "use.ts.map": "sha256:7102cf13f4df06ed60934bf43ac0fd564405f0e2b501af78bdd57500ffe845fb"
       },
@@ -73,8 +73,8 @@
       ],
       "exit": 0,
       "files": {
-        "domain.ts": "sha256:74d0be4bb57771f7285aa40ec9e3df1073167a7232770af2ea793ed8c549c439",
-        "domain.ts.map": "sha256:afe3cc4e5c3bac4d154bacb9ae6c1b6dc93357444fb6dd0378eab745fb9290bc",
+        "domain.ts": "sha256:d073bdc29a6c7114fbc96100ffa62b47f50f97c6932ebb2bea7290bd03de4443",
+        "domain.ts.map": "sha256:42621aa6fa8ae5380992a41473cff2cf78dc398495970774ffb90b99f41002ee",
         "use.ts": "sha256:098fc3a7a4e3e7111931c94bb1df0326d2700505f9ea8dd8b7399ad56e275faf",
         "use.ts.map": "sha256:7301c89cd91d6cff9ad0fa61b7498ab3ae8e50b1dbc5778ce825fa7a6d100457"
       },

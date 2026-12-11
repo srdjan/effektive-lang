@@ -210,7 +210,7 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("an int remainder takes the sign of the dividend, never gives -0, and throws on a zero divisor", async () => {
+Deno.test("an int remainder takes the sign of the dividend and never gives -0", async () => {
   await withTemporary(async (dir) => {
     copyDirectory(new URL("emit/core-data/", FIXTURES), dir);
     build(dir, ["remainder.eff"]);
@@ -219,14 +219,6 @@ Deno.test("an int remainder takes the sign of the dividend, never gives -0, and 
       `
 import * as M from "./remainder.ts";
 
-function message(run: () => number): string {
-  try {
-    run();
-    return "no throw";
-  } catch (e) {
-    return e instanceof RangeError ? e.message : "other";
-  }
-}
 console.log(JSON.stringify({
   positive: M.rest(7, 3),
   negativeDividend: M.rest(-7, 3),
@@ -242,8 +234,8 @@ console.log(JSON.stringify({
   fractionChain: M.fractionChain(7.5, 2, 3),
   numberZeroIsNaN: Object.is(M.fraction(1, 0), NaN),
   numberNegativeZero: Object.is(M.fraction(-5.5, 5.5), -0),
-  intByZero: message(() => M.rest(7, 0)),
-  centsByZero: message(() => M.wrap(0)),
+  intByZeroGuarded: M.rest(7, 0),
+  centsByZeroGuarded: M.wrap(0),
 }));
 `,
     );
@@ -262,8 +254,8 @@ console.log(JSON.stringify({
       fractionChain: 4.5,
       numberZeroIsNaN: true,
       numberNegativeZero: true,
-      intByZero: "division by zero",
-      centsByZero: "division by zero",
+      intByZeroGuarded: 0,
+      centsByZeroGuarded: 0,
     });
   });
 });
@@ -295,6 +287,7 @@ console.log(JSON.stringify({
   share: M.share(250),
   cut: M.cut(1999),
   area: M.area(-7, 2),
+  areaZero: M.area(-7, 0),
   whole: [M.whole(-2.7), M.whole(2.7)],
   down: [M.down(-2.5), M.down(2.5)],
   up: [M.up(-2.5), M.up(2.5)],
@@ -307,8 +300,6 @@ console.log(JSON.stringify({
   floorIsPositiveZero: Object.is(M.down(-0), 0),
   roundIsPositiveZero: [Object.is(M.near(-0.4), 0), Object.is(M.near(-0), 0)],
   quotientIsPositiveZero: Object.is(M.quotient(-1, 2), 0),
-  quotientByZero: message(() => M.quotient(1, 0)),
-  zeroByZero: message(() => M.quotient(0, 0)),
   roundOverflow: message(() => M.near(1e300)),
   roundNaN: message(() => M.near(NaN)),
   roundInfinity: message(() => M.near(-Infinity)),
@@ -323,6 +314,7 @@ console.log(JSON.stringify({
       share: 225,
       cut: 19,
       area: -7,
+      areaZero: 0,
       whole: [-2, 2],
       down: [-3, 2],
       up: [-2, 3],
@@ -335,8 +327,6 @@ console.log(JSON.stringify({
       floorIsPositiveZero: true,
       roundIsPositiveZero: [true, true],
       quotientIsPositiveZero: true,
-      quotientByZero: "division by zero",
-      zeroByZero: "division by zero",
       roundOverflow: "int overflow",
       roundNaN: "int overflow",
       roundInfinity: "int overflow",
@@ -1469,24 +1459,21 @@ const getStep = (): ((acc: Int, x: Int) => Int) with Log.log ~> {
   (acc, x) => acc + x
 }
 const makeThrowingStep = (): (acc: Int, x: Int) => Int => {
-  const _boom = div(1, 0)
-  (acc, x) => acc + x
-}
-const makeOverflowStep = (): (acc: Int, x: Int) => Int => {
   const _boom = 9007199254740991 + 1
   (acc, x) => acc + x
 }
+const makeOkStep = (): (acc: Int, x: Int) => Int => (acc, x) => acc + x
 
 export const orderTwo = (xs: Int[]): Int with Log.log ~>
   fold(xs, getInit(), getStep())
 export const orderThree = (): Int with Log.log ~>
   fold(getXs(), getInit(), getStep())
 export const initThrowsFirst = (xs: Int[]): Int with Log.log ~>
-  fold(xs, div(1, 0), getStep())
+  fold(xs, 9007199254740991 + 1, getStep())
 export const initRunsBeforeStepThrows = (xs: Int[]): Int with Log.log ~>
   fold(xs, getInit(), makeThrowingStep())
 export const pureInitThrowsFirst = (xs: Int[]): Int =>
-  fold(xs, div(1, 0), makeOverflowStep())
+  fold(xs, 9007199254740991 + 1, makeOkStep())
 `,
     },
     ["main.eff"],
@@ -1555,10 +1542,10 @@ console.log(JSON.stringify({
     sumThree: 15,
     orderThreeLog: ["xs", "init", "step"],
     initThrowsLog: [],
-    initThrowsMsg: "RangeError: division by zero",
+    initThrowsMsg: "RangeError: int overflow",
     initBeforeStepLog: ["init"],
-    initBeforeStepMsg: "RangeError: division by zero",
-    pureMsg: "division by zero",
+    initBeforeStepMsg: "RangeError: int overflow",
+    pureMsg: "int overflow",
   });
 });
 
@@ -1630,12 +1617,13 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("B21: Duration / 0 throws division by zero and $int normalizes -0 to +0", async () => {
+Deno.test("B21: Duration / NonZero truncates toward zero and $int normalizes -0 to +0", async () => {
   const output = await compileStrictTarget(
     {
       "main.eff": `
 type Int = int
-export const divDur = (d: Duration, n: Int): Duration => d / n
+type NonZero = int where (n) => n !== 0
+export const divDur = (d: Duration, n: NonZero): Duration => d / n
 export const mulInt = (a: Int, b: Int): Int => a * b
 export const negInt = (a: Int): Int => -a
 `,
@@ -1644,17 +1632,6 @@ export const negInt = (a: Int): Int => -a
     `
 import { divDur, mulInt, negInt } from "./main.ts";
 
-let divZeroName = "";
-let divZeroMessage = "";
-try {
-  divDur(10, 0);
-} catch (err) {
-  if (err instanceof Error) {
-    divZeroName = err.name;
-    divZeroMessage = err.message;
-  }
-}
-
 const negDurHalf = divDur(-1, 2);
 const negDurThird = divDur(-10, 3);
 const mulNegZero = mulInt(-1, 0);
@@ -1662,8 +1639,6 @@ const mulZeroNeg = mulInt(0, -5);
 const negZero = negInt(0);
 
 console.log(JSON.stringify({
-  divZeroName,
-  divZeroMessage,
   negDurHalfIsPosZero: Object.is(negDurHalf, 0),
   negDurThird,
   mulNegZeroIsPosZero: Object.is(mulNegZero, 0),
@@ -1674,14 +1649,27 @@ console.log(JSON.stringify({
     "effektive-review-b21-",
   );
   assertEquals(JSON.parse(output), {
-    divZeroName: "RangeError",
-    divZeroMessage: "division by zero",
     negDurHalfIsPosZero: true,
     negDurThird: -3,
     mulNegZeroIsPosZero: true,
     mulZeroNegIsPosZero: true,
     negZeroIsPosZero: true,
   });
+
+  const rejected = checkProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "main.eff":
+        "type Int = int\nexport const bad = (d: Duration, n: Int): Duration => d / n\n",
+    }),
+    "",
+    ["main.eff"],
+  );
+  assert(rejected.ok);
+  assertEquals(
+    rejected.value.diagnostics.map((d) => d.code),
+    ["type-mismatch/013"],
+  );
 });
 
 Deno.test("emitted TypeScript for B6, B7, and B21 passes deno fmt --check", async () => {
@@ -1720,7 +1708,8 @@ export const b6_5 = (): Stream<Int> => unfold(effFn, (s) => {
 })
 export const b7_eff = (xs: Int[]): Int with Log.log ~> fold(xs, getInit(), getStep())
 export const b7_pure = (xs: Int[]): Int => fold(xs, div(10, 2), makeStep())
-export const b21 = (d: Duration, n: Int): Duration => d / n + (n * 1ms)
+export const b21 = (d: Duration, n: Int): Duration =>
+  if (n !== 0) { d / n + (n * 1ms) } else { d }
 `;
   const checked = checkProject(
     memoryHost({ "effektive.json": "{}", "main.eff": source }),

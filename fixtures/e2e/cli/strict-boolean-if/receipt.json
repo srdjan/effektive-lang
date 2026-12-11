@@ -15,8 +15,8 @@
       ],
       "exit": 0,
       "files": {
-        "branches.ts": "sha256:9d581d54aeec6a95152574d64e06e40a166c3a08b7c67b1b31d345d2a79ce5fa",
-        "branches.ts.map": "sha256:9cddb9e5949cbdc37105a93c632ecb26df048a6131f14a4e7a36da10a486d1b1"
+        "branches.ts": "sha256:6318b38414481000d9932660b03a1079c460c297f947f403415a5158a738ec21",
+        "branches.ts.map": "sha256:839dbe0ccdd19e939414f54fd8c4c2a6a1f7d9f349072b68e41ca62ec4bf1d4a"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
@@ -29,7 +29,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"direct\":[\"on\",\"off\"],\"invalid\":\"TypeError: a match received a value outside its type\",\"invalidFalsy\":\"TypeError: a match received a value outside its type\",\"invalidLogicalResult\":\"TypeError: a match received a value outside its type\",\"strictComparison\":\"off\",\"nullable\":\"absent\",\"on\":{\"result\":\"on\",\"events\":[\"read\",\"on\"]},\"off\":{\"result\":\"off\",\"events\":[\"read\",\"off\"]},\"defect\":{\"result\":\"a match received a value outside its type\",\"events\":[\"read\"]}}\n"
+      "stdout": "{\"direct\":[\"on\",\"off\"],\"invalid\":\"TypeError: a match received a value outside its type\",\"invalidFalsy\":\"TypeError: a match received a value outside its type\",\"invalidLogicalResult\":\"TypeError: a match received a value outside its type\",\"strictComparison\":\"off\",\"nullable\":\"absent\",\"on\":{\"result\":\"on\",\"events\":[\"read\",\"on\"]},\"off\":{\"result\":\"off\",\"events\":[\"read\",\"off\"]},\"defect\":{\"result\":\"host value of Flags.read does not match its type: Expected boolean\",\"events\":[\"read\"]}}\n"
     },
     {
       "kind": "edit",

@@ -32,6 +32,7 @@ const LIMIT = Number.MAX_SAFE_INTEGER;
 const BIG_LIMIT = BigInt(LIMIT);
 
 const PROGRAM = `type Int = int
+type NonZero = int where (n) => n !== 0
 type Num = number
 type Text = string
 type Maybe = Int | null
@@ -61,7 +62,7 @@ export const dadd = (a: Duration, b: Duration): Duration => a + b
 export const dsub = (a: Duration, b: Duration): Duration => a - b
 export const dmul = (a: Duration, n: Int): Duration => a * n
 export const imul = (n: Int, a: Duration): Duration => n * a
-export const ddiv = (a: Duration, n: Int): Duration => a / n
+export const ddiv = (a: Duration, n: NonZero): Duration => a / n
 export const near = (x: Num): Int => round(x)
 export const whole = (x: Num): Int => trunc(x)
 export const down = (x: Num): Int => floor(x)
@@ -194,8 +195,27 @@ for (const { method, specs } of input.host) {
   const exit: Exit.Exit<unknown> = method === "get"
     ? await Effect.runPromiseExit(M.get().pipe(Effect.provide(StoreLive)))
     : await Effect.runPromiseExit(M.list().pipe(Effect.provide(StoreLive)));
+  const strip = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(strip);
+    if (typeof v === "object" && v !== null) {
+      const r = v as Record<string, unknown>;
+      if (r._tag === "main#Row") return { _tag: r._tag, id: r.id, n: r.n };
+      if (r._tag === "main#Gap") return { _tag: r._tag, id: r.id };
+    }
+    return v;
+  };
+  const expected = method === "get" ? state.get : state.list;
   const result = Exit.isSuccess(exit)
-    ? { ok: true, same: exit.value === (method === "get" ? state.get : state.list) }
+    ? {
+      ok: true,
+      equal: JSON.stringify(exit.value) === JSON.stringify(strip(expected)),
+      frozen: typeof exit.value === "object" && exit.value !== null
+        ? Object.isFrozen(exit.value)
+        : true,
+      unaliased: typeof exit.value === "object" && exit.value !== null
+        ? exit.value !== expected
+        : true,
+    }
     : (() => {
       const error = Cause.squash(exit.cause);
       return {
@@ -268,7 +288,7 @@ function operand(random: Random): number {
   return randomSafeInteger(random);
 }
 
-/** The operand pairs that bring `-0`, the limits, and a zero divisor. */
+/** The operand pairs that bring `-0` and the limits. */
 const ARITHMETIC_EDGES: readonly (readonly [string, number, number])[] = [
   ["mul", 0, -5],
   ["mul", -5, 0],
@@ -276,9 +296,6 @@ const ARITHMETIC_EDGES: readonly (readonly [string, number, number])[] = [
   ["dmul", 0, -5],
   ["ddiv", 0, -5],
   ["ddiv", 0, 5],
-  ["ddiv", 5, 0],
-  ["ddiv", -5, 0],
-  ["ddiv", 0, 0],
   ["ddiv", LIMIT, -1],
   ["ddiv", -LIMIT, 7],
   ["ddiv", -1, LIMIT],
@@ -447,7 +464,9 @@ function planOf(seed: number): Plan {
     ) => [op, encode(a), encode(b)] as const),
     ...Array.from({ length: 90 }, () => {
       const op = randomPick(random, operations);
-      return [op, encode(operand(random)), encode(operand(random))] as const;
+      const a = operand(random);
+      const b = operand(random);
+      return [op, encode(a), encode(op === "ddiv" && b === 0 ? 1 : b)] as const;
     }),
     ...ROUND_EDGES.flatMap((x) =>
       ROUND_OPS.map((op) => [op, encode(x), "0"] as const)
@@ -582,7 +601,9 @@ function fitsEntry(spec: Spec): boolean {
 interface HostResult {
   readonly result: {
     readonly ok: boolean;
-    readonly same?: boolean;
+    readonly equal?: boolean;
+    readonly frozen?: boolean;
+    readonly unaliased?: boolean;
     readonly typeError?: boolean;
     readonly message?: string;
   };
@@ -753,7 +774,11 @@ for (const seed of SEEDS) {
       const found: string[] = [];
       if (is !== fits) found.push(`Schema.is gave ${is}, the model ${fits}`);
       if (result.ok !== fits) found.push(`the boundary gave ok ${result.ok}`);
-      if (fits && result.same !== true) found.push("the value changed");
+      if (fits && result.equal !== true) found.push("the value changed");
+      if (fits && result.frozen !== true) found.push("the value is not frozen");
+      if (fits && result.unaliased !== true) {
+        found.push("the value remained aliased to host memory");
+      }
       if (!fits && result.typeError !== true) {
         found.push("the defect is no TypeError");
       }
@@ -795,25 +820,21 @@ Deno.test("BP2-30.L1: each outcome occurs a literal number of times", async () =
   const tally = (list: typeof results) => ({
     exact: list.filter((r) => typeof r.expected === "number").length,
     overflow: list.filter((r) => r.expected === "int overflow").length,
-    zeroDivisor: list.filter((r) => r.expected === "division by zero").length,
     zero: list.filter((r) => r.expected === 0).length,
   });
   assertEquals(tally(arithmetic), {
     exact: 347,
     overflow: 93,
-    zeroDivisor: 12,
     zero: 59,
   });
   assertEquals(tally(duration), {
     exact: 190,
     overflow: 48,
-    zeroDivisor: 12,
     zero: 46,
   });
   assertEquals(tally(rounding), {
     exact: 367,
     overflow: 97,
-    zeroDivisor: 0,
     zero: 83,
   });
 });

@@ -138,6 +138,7 @@ const FORGES: readonly (readonly [
     assert(duration.kind === "nominal");
     (duration.value as { value: unknown }).value = "x";
   }, [
+    "validation/002 declarations[1].body.durationMs.proofs: the proof claim uses an unsupported expression",
     'validation/002 declarations[1].body.durationMs.value.type: the recomputed type "x" does not fit the recorded type int',
     'validation/002 declarations[1].body.durationMs.value: the value has type "x", which does not fit the base int',
   ]],
@@ -173,6 +174,7 @@ const FORGES: readonly (readonly [
     assert(duration.kind === "nominal");
     (duration.value as { value: unknown }).value = "x";
   }, [
+    "validation/002 declarations[2].body.durationMs.proofs: the proof claim uses an unsupported expression",
     'validation/002 declarations[2].body.durationMs.value.type: the recomputed type "x" does not fit the recorded type int',
     'validation/002 declarations[2].body.durationMs.value: the value has type "x", which does not fit the base int',
   ]],

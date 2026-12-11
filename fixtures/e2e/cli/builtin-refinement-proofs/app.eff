@@ -1,0 +1,32 @@
+export type Int = int
+export type NonZero = int where (n) => n !== 0
+export type PosInt = int where (n) => n > 0
+export type Wait = { ms: Duration } where (w) => w.ms >= 0ms
+
+const getPos = (): PosInt => PosInt(2)
+
+export const safeDiv = (a: Int, b: NonZero): Int => div(a, b)
+export const directDiv = (a: Int): Int => div(a, getPos())
+export const guardedRem = (a: Int, b: Int): Int =>
+  if (b !== 0) { a % b } else { 0 }
+export const matchedDiv = (a: Int, b: Int): Int =>
+  match b {
+    0 => 0,
+    _ => div(a, b)
+  }
+export const scaleDuration = (d: Duration, n: Int): Duration =>
+  if (n !== 0) { d / n } else { 0ms }
+export const nap = (d: Duration): Int ~>
+  if (d >= 0ms) {
+    sleep(d)
+    1
+  } else {
+    0
+  }
+export const timed = (w: Wait): Int fails TimeoutError ~>
+  timeout(7, w.ms)
+export const roll = (lo: Int, hi: Int): Int ~>
+  if (lo < hi) { randomInt(lo, hi) } else { lo }
+export const racePair = (): Int ~> race([1, 2])
+export const raceMany = (jobs: Effect<Int, never, never>[]): Int ~>
+  if (len(jobs) > 0) { race(jobs) } else { 0 }

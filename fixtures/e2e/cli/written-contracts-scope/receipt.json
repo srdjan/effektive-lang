@@ -87,8 +87,8 @@
       ],
       "exit": 0,
       "files": {
-        "methods.ts": "sha256:e60b553f1f82e511c1a3ecdc7b3fa62c4651a78cd91db409f0b54f5d4154ee26",
-        "methods.ts.map": "sha256:93a0cd18325eb30023b1fba2ab2e1e0cb4f0d17ad858731253b061aca2f032e7"
+        "methods.ts": "sha256:446b1d79ef4fb932336ccda809850c556c3b5a511bbc9c46aa676671ac0de9b0",
+        "methods.ts.map": "sha256:927b54967a575c3032b2139e171e3b48494e829f411d82368ef24143ee3e06fb"
       },
       "kind": "cli",
       "stderr": "3 modules, 0 diagnostics, wrote 2 files\n",

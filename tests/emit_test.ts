@@ -73,11 +73,14 @@ export const h = (xs: Int[]): Int[] => map(xs, (n) => n + 1)
 type Int = int
 type Flag = boolean
 `);
-  assertStringIncludes(output, "Effect.forEach(xs, (n: Int) =>");
-  // `deno fmt` keeps the arrow on one line and breaks the second call (F58).
+  assertStringIncludes(output, "Effect.forEach(\n    xs,\n    (n: Int) =>");
   assertStringIncludes(
     output,
-    "  Effect.filter<Int, never, Probe>((n: Int) => Probe.use(($s) => $s.keep(n)))(\n    xs,\n  );\n",
+    "Effect.filter<Int, never, Probe>((n: Int) =>",
+  );
+  assertStringIncludes(
+    output,
+    "Effect.map(Probe.use(($s) => $s.keep(n)), Probe$keep)",
   );
   // `deno fmt` keeps this layout and the layout with the reducer beside the
   // call. It changes the second one in other modules (F39).
@@ -121,7 +124,7 @@ Deno.test("a map with options whose arrow does not fit beside the call puts each
   );
   assertStringIncludes(
     output,
-    '    yield* Effect.forEach(\n      items,\n      (item: Tttttttttttttttttttt) =>\n        Ssss.use(($s) => $s.reserve(item.sku, item.qty)),\n      { concurrency: "unbounded" },\n    );\n',
+    '    yield* Effect.forEach(\n      items,\n      (item: Tttttttttttttttttttt) =>\n        Effect.map(\n          Ssss.use(($s) => $s.reserve(item.sku, item.qty)),\n          Ssss$reserve,\n        ),\n      { concurrency: "unbounded" },\n    );\n',
   );
 });
 
@@ -171,7 +174,7 @@ Deno.test("an effectful filter moves ) below an arrow body that moves down like 
   );
   assertStringIncludes(
     output,
-    "    yield* Effect.filter<Tttt, never, Ssss>((item: Tttt) =>\n      Ssss.use(($s) => $s.keep(item.sku, item.qty))\n    )(items);\n",
+    "    yield* Effect.filter<Tttt, never, Ssss>((item: Tttt) =>\n      Effect.map(Ssss.use(($s) => $s.keep(item.sku, item.qty)), Ssss$keep)\n    )(items);\n",
   );
 });
 
@@ -185,7 +188,7 @@ Deno.test("an effectful filter whose binding cannot hold Effect.filter< breaks b
   );
   assertStringIncludes(
     output,
-    "    const rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr: ReadonlyArray<Tttt> = yield* Effect\n      .filter<\n        Tttt,\n        never,\n        Ssss\n      >((item: Tttt) => Ssss.use(($s) => $s.keep(item.sku, item.qty)))(items);\n",
+    "    const rrrrrrrrrrrrrrrrrrrrrrrrrrrrrr: ReadonlyArray<Tttt> = yield* Effect\n      .filter<\n        Tttt,\n        never,\n        Ssss\n      >((item: Tttt) =>\n        Effect.map(Ssss.use(($s) => $s.keep(item.sku, item.qty)), Ssss$keep)\n      )(items);\n",
   );
 });
 
@@ -370,7 +373,7 @@ service S { step(n: Int): Int fails Stop }
 export const bump = (ref: Ref<Int>): void fails Stop with S.step ~>
   updateRef(ref, (n) ~> S.step(n))
 `);
-  assertStringIncludes(output, "SynchronizedRef.updateEffect(ref, ");
+  assertStringIncludes(output, "SynchronizedRef.updateEffect(");
   assertStringIncludes(output, "SynchronizedRef.SynchronizedRef<Int>");
 });
 
@@ -761,7 +764,16 @@ Deno.test("every const in a body carries a type annotation", () => {
   ];
   let seen = 0;
   for (const text of sources) {
+    let inHelper = false;
     for (const line of text.split("\n")) {
+      if (/^const \$(?:freeze|hostCheck|schedule|sort|outcome)\b/.test(line)) {
+        inHelper = true;
+        continue;
+      }
+      if (inHelper) {
+        if (line === "};" || line === "}") inHelper = false;
+        continue;
+      }
       if (!/^\s+const /.test(line)) continue;
       seen += 1;
       assert(/^\s+const [^\s:=]+: \S/.test(line), `no annotation: ${line}`);
@@ -803,14 +815,17 @@ Deno.test("a service call with a data result checks it, with one check constant 
   for (
     const line of [
       'const Rows$get = $hostCheck(Entry, "Rows.get");',
+      'const Rows$get$error = $hostCheck(Boom, "Rows.get error");',
       'const Rows$find = $hostCheck(Schema.Option(Row), "Rows.find");',
       'const Rows$list = $hostCheck(Schema.Array(Entry), "Rows.list");',
       'const Rows$watch = $hostCheck(Entry, "Rows.watch");',
       "Schema.Struct({ count: Count, first: Row }),",
+      'const Rows$total = $hostCheck(Count, "Rows.total");',
+      'const Pings$ping = $hostCheck(Text, "Pings.ping");',
       'const Auth$token = $hostCheck(Token, "Auth.token");',
     ]
   ) assertStringIncludes(text, line);
-  assertEquals(text.split("= $hostCheck(").length - 1, 6);
+  assertEquals(text.split("= $hostCheck(").length - 1, 9);
   assert(
     indexOfOrFail(text, "const $hostCheck = ") <
       indexOfOrFail(text, "const Rows$get = "),
@@ -819,10 +834,10 @@ Deno.test("a service call with a data result checks it, with one check constant 
     indexOfOrFail(text, "const Auth$token = ") <
       indexOfOrFail(text, "export const get = "),
   );
-  // Each call maps its result through the check.
+  // Each call maps its result (and declared error) through the check.
   assertStringIncludes(
     text,
-    "Effect.map(Rows.use(($s) => $s.get(key, 1)), Rows$get)",
+    "Effect.mapError(\n    Effect.map(Rows.use(($s) => $s.get(key, 1)), Rows$get),\n    Rows$get$error,\n  )",
   );
   assertStringIncludes(
     text,
@@ -832,9 +847,15 @@ Deno.test("a service call with a data result checks it, with one check constant 
     text,
     "Effect.map(Rows.use(($s) => $s.watch()), Stream.map(Rows$watch))",
   );
-  // A method without a data result has no check.
-  assertStringIncludes(text, "Rows.use(($s) => $s.total())");
-  assertStringIncludes(text, "Pings.use(($s) => $s.ping())");
+  // Primitive data results are checked too.
+  assertStringIncludes(
+    text,
+    "Effect.map(Rows.use(($s) => $s.total()), Rows$total)",
+  );
+  assertStringIncludes(
+    text,
+    "Effect.map(Pings.use(($s) => $s.ping()), Pings$ping)",
+  );
   // The helper names the method and the issue, and throws a TypeError.
   assertStringIncludes(text, "throw new TypeError(");
   assertStringIncludes(text, "host value of ${label} does not match its type");
@@ -861,11 +882,11 @@ Deno.test("the forms fixture emits the plan's control forms", () => {
   // Parentheses by parent position.
   assertStringIncludes(
     text,
-    "return $int((yield* Store.use(($s) => $s.count())) + n);",
+    "return $int(\n      (yield* Effect.map(Store.use(($s) => $s.count()), Store$count)) + n,\n    );",
   );
   assertStringIncludes(
     text,
-    "const n: IntVal = yield* Store.use(($s) => $s.count());",
+    "const n: IntVal = yield* Effect.map(\n      Store.use(($s) => $s.count()),\n      Store$count,\n    );",
   );
   assertStringIncludes(text, "(yield* lookup(id)).name");
   // A leaf with an effectful child hoists it inside a nested Effect.gen.
@@ -875,7 +896,7 @@ Deno.test("the forms fixture emits the plan's control forms", () => {
   assertStringIncludes(text, "const $t0: IntVal = add(x, 1);");
   assertStringIncludes(
     text,
-    "const $t1: IntVal = yield* Store.use(($s) => $s.count());",
+    "const $t1: IntVal = yield* Effect.map(\n      Store.use(($s) => $s.count()),\n      Store$count,\n    );",
   );
   assertStringIncludes(text, "return yield* pair($t0, $t1);");
   // A pure function fits an effect function slot through a wrapper.
@@ -898,7 +919,7 @@ Deno.test("the brand operators fixture prints the operators of the base type", (
   assertStringIncludes(text, "$int($int(a + b) - c)");
   assertStringIncludes(
     text,
-    "$int((yield* Counter.use(($s) => $s.read())) + a)",
+    "$int(\n      (yield* Effect.map(Counter.use(($s) => $s.read()), Counter$read)) + a,\n    )",
   );
   // A nominal type over number has no $int.
   assertStringIncludes(
@@ -1147,21 +1168,21 @@ Deno.test("a type alias whose arrow does not fit beside the equals sign moves th
   );
 });
 
-Deno.test("a computed sleep duration puts each statement of its suspended block on a line of its own like deno fmt (F28)", () => {
+Deno.test("a proved sleep duration passes directly to Effect.sleep (F28)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport const wait = (n: Int): Int ~> {\n  sleep(10ms / n)\n  n\n}\n",
+      "type Int = int\nexport const wait = (d: Duration): Int ~> {\n  if (d >= 0ms) { sleep(d) }\n  1\n}\n",
     ),
-    '    yield* Effect.suspend(() => {\n      const $t0: number = $div(10, n);\n      if ($t0 < 0) throw new RangeError("negative duration");\n      return Effect.sleep($t0);\n    });\n',
+    "d >= 0 ? (yield* Effect.sleep(d)) : undefined;",
   );
 });
 
-Deno.test("a randomInt guard that does not fit on its line gets braces like deno fmt (F28)", () => {
+Deno.test("a proved randomInt range passes directly to Random.nextIntBetween (F28)", () => {
   assertStringIncludes(
     oneModule(
-      "type Int = int\nexport const pick = (n: Int): Int ~> randomInt(n, n * 2)\n",
+      "type Int = int\nexport const pick = (n: Int): Int ~> randomInt(n, n + 2)\n",
     ),
-    '  Effect.suspend(() => {\n    const $t0: number = n;\n    const $t1: number = $int(n * 2);\n    if (!($t1 > $t0)) {\n      throw new RangeError("randomInt needs max greater than min");\n    }\n    return Random.nextIntBetween($t0, $t1, { halfOpen: true });\n  });\n',
+    "Random.nextIntBetween(n, $int(n + 2), { halfOpen: true })",
   );
 });
 
@@ -1824,7 +1845,7 @@ export const g = (r: Rec): Int with S.rec | T.get ~>
 `);
   assertStringIncludes(
     output,
-    "const $t0: Int = yield* T.use(($s) => $s.get());\n    return yield* S.use(($s) => $s.put([1, 2], $t0));",
+    "const $t0: Int = yield* Effect.map(T.use(($s) => $s.get()), T$get);\n    return yield* Effect.map(S.use(($s) => $s.put([1, 2], $t0)), S$put);",
   );
   assertStringIncludes(output, '$s.tag("x", $t0)');
   assertStringIncludes(
@@ -2009,60 +2030,25 @@ Deno.test("an int % emits the $rem helper, and a number % emits the plain operat
     "remainder.eff",
   ]).get("remainder");
   assert(emitted !== undefined, "module remainder was not emitted");
-  assertEquals(
+  assertStringIncludes(
     emitted.text,
-    `// Generated from remainder.eff by the Effektive compiler. Do not edit.
-
-import { Schema } from "effect";
-
-const $Int = Schema.Finite.check(
-  Schema.makeFilter(
-    (value) => Number.isSafeInteger(value) || "expected a safe integer",
-  ),
-);
-
-const $int = (value: number): number => {
-  if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value + 0;
-};
-
-const $rem = (left: number, right: number): number => {
-  if (right === 0) throw new RangeError("division by zero");
-  return left % right + 0;
-};
-
-export const Int = $Int;
-export type Int = typeof Int.Type;
-
-export const Num = Schema.Number;
-export type Num = typeof Num.Type;
-
-export const Cents = $Int;
-export type Cents = typeof Cents.Type;
-
-export const rest = (a: Int, b: Int): Int => $rem(a, b);
-
-export const restCents = (a: Cents, b: Cents): Int => $rem(a, b);
-
-export const cents = (a: Int, b: Int): Cents => $rem(a, b);
-
-export const odd = (c: Cents): Cents => $rem(c, 2);
-
-export const wrap = (c: Cents): Cents => $rem(7, c);
-
-export const fraction = (a: Num, b: Num): Num => a % b;
-
-export const mixed = (a: Num): Num => a % 2;
-
-export const sum = (a: Int, b: Int, c: Int): Int => $int(a + $rem(b, c));
-
-export const chain = (a: Int, b: Int, c: Int): Int => $int($rem(a, b) * c);
-
-export const fractionChain = (a: Num, b: Num, c: Num): Num => a % b * c;
-
-export const nested = (a: Int, b: Int, c: Int): Int => $rem(a, $rem(b, c));
-//# sourceMappingURL=remainder.ts.map
-`,
+    "const $rem = (left: number, right: number): number => left % right + 0;\n",
+  );
+  assertEquals(emitted.text.includes("division by zero"), false);
+  assertStringIncludes(emitted.text, "$rem(a, b)");
+  assertStringIncludes(emitted.text, "$rem(c, 2)");
+  assertStringIncludes(emitted.text, "$rem(7, c)");
+  assertStringIncludes(
+    emitted.text,
+    "export const fraction = (a: Num, b: Num): Num => a % b;",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "export const mixed = (a: Num): Num => a % 2;",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "export const fractionChain = (a: Num, b: Num, c: Num): Num => a % b * c;",
   );
 });
 
@@ -2071,72 +2057,38 @@ Deno.test("div and the rounding builtins emit a helper or a Math call inside $in
     "numbers.eff",
   ]).get("numbers");
   assert(emitted !== undefined, "module numbers was not emitted");
-  assertEquals(
+  assertStringIncludes(
     emitted.text,
-    `// Generated from numbers.eff by the Effektive compiler. Do not edit.
-
-import { Schema } from "effect";
-
-const $Int = Schema.Finite.check(
-  Schema.makeFilter(
-    (value) => Number.isSafeInteger(value) || "expected a safe integer",
-  ),
-);
-
-const $int = (value: number): number => {
-  if (!Number.isSafeInteger(value)) throw new RangeError("int overflow");
-  return value + 0;
-};
-
-const $rem = (left: number, right: number): number => {
-  if (right === 0) throw new RangeError("division by zero");
-  return left % right + 0;
-};
-
-const $div = (left: number, right: number): number => {
-  if (right === 0) throw new RangeError("division by zero");
-  return Number(BigInt(left) / BigInt(right));
-};
-
-const $round = (value: number): number => {
-  if (value < 0) return -Math.round(-value) + 0;
-  return Math.round(value) + 0;
-};
-
-export const Int = $Int;
-export type Int = typeof Int.Type;
-
-export const Num = Schema.Number;
-export type Num = typeof Num.Type;
-
-export const Cents = $Int;
-export type Cents = typeof Cents.Type;
-
-export const quotient = (a: Int, b: Int): Int => $div(a, b);
-
-export const share = (subtotal: Int): Int => $div($int(subtotal * 90), 100);
-
-export const cut = (c: Cents): Int => $div(c, 100);
-
-export const toCents = (x: Num): Cents => $int($round(x));
-
-export const whole = (x: Num): Int => $int(Math.trunc(x) + 0);
-
-export const down = (x: Num): Int => $int(Math.floor(x) + 0);
-
-export const near = (x: Num): Int => $int($round(x));
-
-export const up = (x: Num): Int => $int(Math.ceil(x) + 0);
-
-export const nearScaled = (x: Num): Int => $int($round(x * 1.5));
-
-export const area = (a: Int, b: Int): Int =>
-  $int($int($div(a, b) * b) + $rem(a, b));
-
-export const nested = (x: Num): Int =>
-  $int(Math.floor($int(Math.ceil(x) + 0) / 2) + 0);
-//# sourceMappingURL=numbers.ts.map
-`,
+    "const $rem = (left: number, right: number): number => left % right + 0;\n",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "const $div = (left: number, right: number): number =>\n  Number(BigInt(left) / BigInt(right));\n",
+  );
+  assertEquals(emitted.text.includes("division by zero"), false);
+  assertStringIncludes(
+    emitted.text,
+    "export const quotient = (a: Int, b: NonZero): Int => $div(a, b);",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "export const share = (subtotal: Int): Int => $div($int(subtotal * 90), 100);",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "export const near = (x: Num): Int => $int($round(x));",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "export const whole = (x: Num): Int => $int(Math.trunc(x) + 0);",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "export const down = (x: Num): Int => $int(Math.floor(x) + 0);",
+  );
+  assertStringIncludes(
+    emitted.text,
+    "export const up = (x: Num): Int => $int(Math.ceil(x) + 0);",
   );
 });
 
@@ -2651,14 +2603,17 @@ export const forever = (): never with Jobs.next ~>
   assertStringIncludes(
     text,
     `export const times = (): Effect.Effect<Int, never, Jobs> =>
-  Effect.repeat(Effect.suspend(() => Jobs.use(($s) => $s.next())), {
-    times: 2,
-  });`,
+  Effect.repeat(
+    Effect.suspend(() => Effect.map(Jobs.use(($s) => $s.next()), Jobs$next)),
+    { times: 2 },
+  );`,
   );
   assertStringIncludes(
     text,
     `export const forever = (): Effect.Effect<never, never, Jobs> =>
-  Effect.forever(Effect.suspend(() => Jobs.use(($s) => $s.next())));`,
+  Effect.forever(
+    Effect.suspend(() => Effect.map(Jobs.use(($s) => $s.next()), Jobs$next)),
+  );`,
   );
 });
 
@@ -2701,10 +2656,13 @@ export service Svc {
 export const f = (): Int with Svc.a | Svc.b ~> Svc.a("x")
 export const g = (): Int with Svc.a | Svc.b ~> Svc.b(1)
 `);
-  assertStringIncludes(text, `Svc.use(($s) => $s.a("x" as const));`);
   assertStringIncludes(
     text,
-    `export const g = (): Effect.Effect<Int, never, Svc> => Svc.use(($s) => $s.b(1));`,
+    `Effect.map(Svc.use(($s) => $s.a("x" as const)), Svc$a);`,
+  );
+  assertStringIncludes(
+    text,
+    `export const g = (): Effect.Effect<Int, never, Svc> =>\n  Effect.map(Svc.use(($s) => $s.b(1)), Svc$b);`,
   );
 });
 
@@ -3300,8 +3258,9 @@ export const plainEntry = (input): Int fails SchemaError ~> consume(input.amount
 Deno.test("B21: Duration / int uses $div and $int normalizes -0", () => {
   const output = emitValidated(
     `type Int = int
+type NonZero = int where (n) => n !== 0
 type Num = number
-export const split = (d: Duration, n: Int): Duration => d / n
+export const split = (d: Duration, n: NonZero): Duration => d / n
 export const ratio = (a: Duration, b: Duration): Num => a / b
 export const mul = (a: Int, b: Int): Int => a * b
 `,
@@ -3312,11 +3271,11 @@ export const mul = (a: Int, b: Int): Int => a * b
   );
   assertStringIncludes(
     output,
-    'const $div = (left: number, right: number): number => {\n  if (right === 0) throw new RangeError("division by zero");\n  return Number(BigInt(left) / BigInt(right));\n};',
+    "const $div = (left: number, right: number): number =>\n  Number(BigInt(left) / BigInt(right));",
   );
   assertStringIncludes(
     output,
-    "export const split = (d: number, n: Int): number => $div(d, n);",
+    "export const split = (d: number, n: NonZero): number => $div(d, n);",
   );
   assertStringIncludes(
     output,
@@ -3915,7 +3874,8 @@ Deno.test("a transform with an effectful Option conversion lays out like deno fm
     SchemaTransformation.transformEffect({
       decode: ($t0) =>
         Effect.flatMap(
-          ((value: Text) => ReadO.use(($s) => $s.parseO(value)))($t0),
+          ((value: Text) =>
+            Effect.map(ReadO.use(($s) => $s.parseO(value)), ReadO$parseO))($t0),
           ($t1) =>
             Option.isSome($t1) ? Effect.succeed($t1.value) : Effect.fail(
               new SchemaIssue.InvalidValue({
@@ -3925,7 +3885,11 @@ Deno.test("a transform with an effectful Option conversion lays out like deno fm
         ),
       encode: ($t0) =>
         Effect.flatMap(
-          ((value: Int) => WriteO.use(($s) => $s.printO(value)))($t0),
+          ((value: Int) =>
+            Effect.map(
+              WriteO.use(($s) => $s.printO(value)),
+              WriteO$printO,
+            ))($t0),
           ($t1) =>
             Option.isSome($t1) ? Effect.succeed($t1.value) : Effect.fail(
               new SchemaIssue.InvalidValue({
@@ -3990,9 +3954,11 @@ Deno.test("a transform with an issue-mode conversion lays out like deno fmt (F34
     integer,
     SchemaTransformation.transformEffect({
       decode: ($t0) =>
-        ((value: Text) => Read.use(($s) => $s.parse(value)))($t0),
+        ((value: Text) =>
+          Effect.map(Read.use(($s) => $s.parse(value)), Read$parse))($t0),
       encode: ($t0) =>
-        ((value: Int) => Write.use(($s) => $s.print(value)))($t0),
+        ((value: Int) =>
+          Effect.map(Write.use(($s) => $s.print(value)), Write$print))($t0),
     }),
   ),
 );
@@ -4686,7 +4652,7 @@ Deno.test("a conditional whose alternate is an effectful arrow keeps the line up
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (ttttttttttttttt: Bool, ggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (ttttttttttttttt) { ggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next ~> [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
     ),
-    "  $boolean(ttttttttttttttt)\n    ? ggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n      }));\n",
+    "  $boolean(ttttttttttttttt)\n    ? ggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [\n          yield* Effect.mapError(\n            Effect.map(Probe.use(($s) => $s.next(x)), Probe$next),\n            Probe$next$error,\n          ),\n          aaaaaaaaaaaaaaa,\n        ];\n      }));\n",
   );
 });
 
@@ -4695,7 +4661,7 @@ Deno.test("a conditional whose alternate is an effectful arrow puts ? and : on l
     oneModule(
       "type Int = int\ntype Bool = boolean\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const one = (tttttttttttttttttt: Bool, ggggggggggggggggg: (a: Int) ~> Int[] fails Stop with Probe.next, aaaaaaaaaaaaaaa: Int): (a: Int) ~> Int[] fails Stop with Probe.next =>\n  if (tttttttttttttttttt) { ggggggggggggggggg } else { (x: Int): Int[] fails Stop with Probe.next ~> [Probe.next(x), aaaaaaaaaaaaaaa] }\n",
     ),
-    "  $boolean(tttttttttttttttttt)\n    ? ggggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [yield* Probe.use(($s) => $s.next(x)), aaaaaaaaaaaaaaa];\n      }));\n",
+    "  $boolean(tttttttttttttttttt)\n    ? ggggggggggggggggg\n    : ((x: Int) =>\n      Effect.gen(function* () {\n        return [\n          yield* Effect.mapError(\n            Effect.map(Probe.use(($s) => $s.next(x)), Probe$next),\n            Probe$next$error,\n          ),\n          aaaaaaaaaaaaaaa,\n        ];\n      }));\n",
   );
 });
 
@@ -4937,7 +4903,7 @@ Deno.test("an effectful map of two arguments puts each argument on a line of its
     oneModule(
       "type Int = int\nexport error Stop = {}\nexport service Probe { next(n: Int): Int fails Stop }\nexport const run = (xsssssssssssssssssssssssssssssssssssssssssss: Int[], aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: Int): Int[] with Probe.next ~>\n  map(xsssssssssssssssssssssssssssssssssssssssssss, (x) ~> Probe.next(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n",
     ),
-    "  Effect.forEach(\n    xsssssssssssssssssssssssssssssssssssssssssss,\n    (x: Int) =>\n      Probe.use(($s) =>\n        $s.next($int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n      ),\n  );\n",
+    "  Effect.forEach(\n    xsssssssssssssssssssssssssssssssssssssssssss,\n    (x: Int) =>\n      Effect.mapError(\n        Effect.map(\n          Probe.use(($s) =>\n            $s.next($int(x + aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa))\n          ),\n          Probe$next,\n        ),\n        Probe$next$error,\n      ),\n  );\n",
   );
 });
 

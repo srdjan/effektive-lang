@@ -8,23 +8,23 @@ export service S {
 type Step = (acc: Int, x: Int) ~> Int with S.log
 type Pred = (x: Int) ~> Bool with S.log
 
-const makeInit = (): Int => div(1, 0)
+const makeInit = (): Int => 9007199254740991 + 1
 
 const makeStep = (): Step => {
-  const z = 9007199254740991 + 1
+  const bonus = 0
   (acc: Int, x: Int) ~> {
     S.log(x)
-    acc + x + z
+    acc + x + bonus
   }
 }
 
-const makeList = (): Int[] => [div(1, 0)]
+const makeList = (): Int[] => [9007199254740991 + 1]
 
 const makePred = (): Pred => {
-  const z = 9007199254740991 + 1
+  const threshold = 0
   (x: Int) ~> {
     S.log(x)
-    x > z
+    x > threshold
   }
 }
 
@@ -99,12 +99,12 @@ export const boundService = (reject: Bool): Int
 }
 
 export const boundDefect = (): Int with Output.choose ~> {
-  const value = div(1, 0)
+  const value = 9007199254740991 + 1
   Output.choose(value, 7)
 }
 
 export const inlinedDefect = (): Int with Output.choose ~>
-  Output.choose(div(1, 0), 7)
+  Output.choose(9007199254740991 + 1, 7)
 
 type JobBox = { job: Effect<Int> }
 

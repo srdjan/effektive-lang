@@ -11,6 +11,7 @@ import {
   ifBreak,
   indent,
   join,
+  line,
   soft,
 } from "./doc.ts";
 import type { ModuleState } from "./module_state.ts";
@@ -29,26 +30,26 @@ export function intFunctionDeclaration(scope: ModuleState): Doc {
 /** `const $rem = ...`: the remainder of an `int`, which gives no `-0` and no `NaN`. */
 export function remainderDeclaration(scope: ModuleState): Doc {
   const name = scope.remainder();
-  return [
-    `const ${name} = (left: number, right: number): number => `,
-    braces([
-      'if (right === 0) throw new RangeError("division by zero");',
-      "return left % right + 0;",
-    ]),
-    ";",
-  ];
+  return group(
+    [
+      `const ${name} = (left: number, right: number): number =>`,
+      indent([line, "left % right + 0;"]),
+    ],
+    undefined,
+    undefined,
+  );
 }
 /** `const $div = ...`: the quotient of two `int` values, truncated toward zero and exact. */
 export function divideDeclaration(scope: ModuleState): Doc {
   const name = scope.divide();
-  return [
-    `const ${name} = (left: number, right: number): number => `,
-    braces([
-      'if (right === 0) throw new RangeError("division by zero");',
-      "return Number(BigInt(left) / BigInt(right));",
-    ]),
-    ";",
-  ];
+  return group(
+    [
+      `const ${name} = (left: number, right: number): number =>`,
+      indent([line, "Number(BigInt(left) / BigInt(right));"]),
+    ],
+    undefined,
+    undefined,
+  );
 }
 /** `const $round = ...`: `Math.round` with the half rounded away from zero and no `-0`. */
 export function roundDeclaration(scope: ModuleState): Doc {
@@ -208,9 +209,88 @@ export function intSchemaDeclaration(scope: ModuleState): Doc {
     ");",
   ];
 }
-/** `const $hostCheck = ...`: the synchronous check of a service call result. */
+/** `const $sealed = ...`: attaches an unexported unique-symbol brand to a sealed Schema. */
+export function sealedDeclaration(scope: ModuleState): Doc {
+  const name = scope.sealed();
+  const schema = scope.effect("Schema");
+  return join(hard, [
+    `const ${name} = <B extends symbol>() =>`,
+    `<S extends ${schema}.Top>(`,
+    "  schema: S,",
+    "):",
+    `  & ${schema}.Codec<`,
+    '    S["Type"] & { readonly [K in B]: never },',
+    '    S["Encoded"],',
+    '    S["DecodingServices"],',
+    '    S["EncodingServices"]',
+    "  >",
+    "  & { readonly make: never } => schema as never;",
+  ]);
+}
+/** `const $freeze = ...`: deep-clones and freezes mutable JS containers at the host boundary. */
+export function freezeDeclaration(scope: ModuleState): Doc {
+  const name = scope.freeze();
+  const option = scope.effect("Option");
+  return [
+    `const ${name} = <T>(value: T): T => `,
+    braces([
+      'if (value === null || typeof value !== "object") return value;',
+      "const seen = new globalThis.WeakMap<object, unknown>();",
+      [
+        "const visit = (item: unknown): unknown => ",
+        braces([
+          'if (item === null || typeof item !== "object") return item;',
+          "const prior = seen.get(item);",
+          "if (prior !== undefined) return prior;",
+          [
+            "if (globalThis.Array.isArray(item)) ",
+            braces([
+              "const copy: unknown[] = [];",
+              "seen.set(item, copy);",
+              "for (let i = 0; i < item.length; i++) copy[i] = visit(item[i]);",
+              "return globalThis.Object.freeze(copy);",
+            ]),
+          ],
+          [
+            `if (${option}.isOption(item)) `,
+            braces([
+              `if (!${option}.isSome(item)) return item;`,
+              `return globalThis.Object.freeze(${option}.some(visit(item.value)));`,
+            ]),
+          ],
+          "const proto: unknown = globalThis.Object.getPrototypeOf(item);",
+          [
+            "if (proto !== globalThis.Object.prototype && proto !== null) ",
+            braces(["return item;"]),
+          ],
+          "const copy: object = globalThis.Object.create(proto);",
+          "seen.set(item, copy);",
+          [
+            "for (const key of globalThis.Object.keys(item)) ",
+            braces([
+              [
+                "globalThis.Object.defineProperty(copy, key, ",
+                braces([
+                  "value: visit(globalThis.Reflect.get(item, key)),",
+                  "enumerable: true,",
+                ]),
+                ");",
+              ],
+            ]),
+          ],
+          "return globalThis.Object.freeze(copy);",
+        ]),
+        ";",
+      ],
+      "return visit(value) as T;",
+    ]),
+    ";",
+  ];
+}
+/** `const $hostCheck = ...`: the synchronous check of a service call result or error. */
 export function hostCheckDeclaration(scope: ModuleState): Doc {
   const name = scope.hostCheck();
+  const freeze = scope.freeze();
   const schema = scope.effect("Schema");
   const exit = scope.effect("Exit");
   const cause = scope.effect("Cause");
@@ -233,7 +313,14 @@ export function hostCheckDeclaration(scope: ModuleState): Doc {
         "return (value: T): T => ",
         braces([
           "const fields = adapt(value);",
-          "if (is(fields)) return value;",
+          [
+            "if (is(fields)) ",
+            braces([
+              'if (fields === null || typeof fields !== "object") return fields as T;',
+              "const decoded = decode(fields);",
+              `return ${freeze}(${exit}.isSuccess(decoded) ? decoded.value : fields) as T;`,
+            ]),
+          ],
           "const exit = decode(fields);",
           `const failure = ${exit}.isFailure(exit) ? ${cause}.squash(exit.cause) : undefined;`,
           [

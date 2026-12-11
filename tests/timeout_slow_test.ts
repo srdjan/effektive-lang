@@ -2,10 +2,12 @@
 // module with independent validation, type-checks the emitted TypeScript under
 // the strict target options, and runs it.
 
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import { checkProject, memoryHost } from "../src/core/mod.ts";
 import { compileAndRun } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
+type Wait = { ms: Duration } where (w) => w.ms >= 0ms
 export service Files {
   open(): { wait: () ~> Int, close: () ~> void }
   mark(): Int
@@ -20,11 +22,14 @@ export const slow = (): Int with Files.open | Files.mark ~>
   } catch {
     TimeoutError(e) => Files.mark()
   }
-export const limit = (ms: Int): Int fails TimeoutError ~> timeout(1, ms * 1ms)
+export const limit = (wait: Wait): Int fails TimeoutError ~> timeout(1, wait.ms)
 export const hang = (): Int fails TimeoutError ~>
   timeout({ sleep(5s)
  1 }, 10ms)
-export const nap = (ms: Int): void ~> sleep(ms * 1ms)
+export const nap = (ms: Int): void ~> {
+  const wait = ms * 1ms
+  if (wait >= 0ms) { sleep(wait) } else { sleep(0ms) }
+}
 `;
 
 Deno.test("timeout returns the job value, raises TimeoutError, and finalizes before the handler", async () => {
@@ -64,32 +69,37 @@ console.log(JSON.stringify({ tag: exit._tag }));
   assertEquals(result, { tag: "TimeoutError" });
 });
 
-Deno.test("a negative duration is a defect for timeout and for sleep", async () => {
-  const result = await compileAndRun(
-    SOURCE,
-    `import { Cause, Effect, Exit } from "effect";
-import { limit, nap } from "./main.ts";
-const defect = (exit: Exit.Exit<unknown, unknown>) =>
-  Exit.isFailure(exit) && Cause.hasDies(exit.cause) &&
-  Cause.pretty(exit.cause).includes("negative duration");
-console.log(JSON.stringify({
-  timeout: defect(await Effect.runPromiseExit(limit(-1))),
-  sleep: defect(await Effect.runPromiseExit(nap(-1))),
-}));
-`,
+Deno.test("a negative or unproved duration is rejected at compile time for timeout and for sleep", () => {
+  const rejected = checkProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "main.eff": [
+        "type Int = int",
+        "export const negTimeout = (): Int fails TimeoutError ~> timeout(1, 0ms - 1ms)",
+        "export const negSleep = (): void ~> sleep(0ms - 1ms)",
+        "export const unguarded = (ms: Int): void ~> sleep(ms * 1ms)",
+      ].join("\n"),
+    }),
+    "",
+    ["main.eff"],
   );
-  assertEquals(result, { timeout: true, sleep: true });
+  assert(rejected.ok);
+  assertEquals(
+    rejected.value.diagnostics.map((d) => d.code),
+    ["type-mismatch/013", "type-mismatch/013", "type-mismatch/013"],
+  );
 });
 
 Deno.test("sleep waits for the duration and returns void", async () => {
   const result = await compileAndRun(
     SOURCE,
     `import { Effect } from "effect";
-import { nap } from "./main.ts";
+import { limit, nap } from "./main.ts";
 const start = Date.now();
 const value = await Effect.runPromise(nap(60));
-console.log(JSON.stringify({ elapsed: Date.now() - start >= 50, value: value === undefined }));
+const limited = await Effect.runPromise(limit({ ms: 1000 }));
+console.log(JSON.stringify({ elapsed: Date.now() - start >= 50, value: value === undefined, limited }));
 `,
   );
-  assertEquals(result, { elapsed: true, value: true });
+  assertEquals(result, { elapsed: true, value: true, limited: 1 });
 });

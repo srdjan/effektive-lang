@@ -394,7 +394,7 @@ function candidates(): readonly string[] {
     "const f{k} = (xs: Item[]): Item[] => sort(xs, (x) => x.qty)",
     "const f{k} = (xs: Int[]): Int => fold(xs, 0, (a, x) => a + x)",
     "const f{k} = (xs: Num[]): Num => fold(xs, 0.5, (a, x) => a + x)",
-    "const f{k} = (a: Int, b: Int): Int => div(a, b)",
+    "const f{k} = (a: Int): Int => div(a, 2)",
     "const f{k} = (x: Num): Int => floor(x)",
     "const f{k} = (x: Num): Int => ceil(x)",
     "const f{k} = (x: Num): Int => round(x)",

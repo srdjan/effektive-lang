@@ -1,12 +1,13 @@
 // A property test of `div` and `%`. One program exports a wrapper of each, and
-// one subprocess runs seeded pairs through them. For every pair of nonzero
-// divisor, BigInt checks that `div(a, b) * b + a % b === a`, that `|a % b|` is
+// one subprocess runs seeded nonzero-divisor pairs through them. For every
+// pair, BigInt checks that `div(a, b) * b + a % b === a`, that `|a % b|` is
 // less than `|b|`, and that a nonzero `a % b` has the sign of `a`. Neither
-// result is `-0`, and a zero divisor throws "division by zero" in both. The
-// seeds come from a literal table, and the test asserts literal counts.
+// result is `-0`. Zero divisors are rejected at compile time. The seeds come
+// from a literal table, and the test asserts literal counts.
 
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { makeRandom } from "../scripts/lib.ts";
+import { checkProject, memoryHost } from "../src/core/mod.ts";
 import { buildMain, withTemporary } from "./emit_slow_helpers.ts";
 import { runScript } from "./process_helpers.ts";
 
@@ -15,14 +16,15 @@ const STEPS = 40;
 const LIMIT = Number.MAX_SAFE_INTEGER;
 
 const PROGRAM = `type Int = int
+type NonZero = int where (n) => n !== 0
 
-export const quotient = (a: Int, b: Int): Int => div(a, b)
-export const remainder = (a: Int, b: Int): Int => a % b
+export const quotient = (a: Int, b: NonZero): Int => div(a, b)
+export const remainder = (a: Int, b: Int): Int => if (b !== 0) { a % b } else { 0 }
 `;
 
 type Pair = readonly [number, number];
 
-/** The safe integer limits, the units, and the zero cases, in a fixed order. */
+/** The safe integer limits and the units, in a fixed order. */
 const EDGES: readonly Pair[] = [
   [LIMIT, 1],
   [LIMIT, -1],
@@ -39,9 +41,6 @@ const EDGES: readonly Pair[] = [
   [0, -5],
   [5, -1],
   [-5, -1],
-  [5, 0],
-  [-5, 0],
-  [0, 0],
 ];
 
 function randomInt(random: () => number): number {
@@ -68,12 +67,6 @@ interface Outcome {
 
 /** The checked law of one pair: the empty string when it holds. */
 function violation(o: Outcome): string {
-  if (o.b === 0) {
-    return o.quotient === "division by zero" &&
-        o.remainder === "division by zero"
-      ? ""
-      : `zero divisor gave ${o.quotient} and ${o.remainder}`;
-  }
   if (typeof o.quotient !== "number" || typeof o.remainder !== "number") {
     return `no number: ${o.quotient} and ${o.remainder}`;
   }
@@ -92,10 +85,12 @@ function violation(o: Outcome): string {
 Deno.test("div and % keep div(a, b) * b + a % b === a on seeded pairs", async () => {
   const cases = [
     ...SEEDS.flatMap((seed) =>
-      pairsOf(seed).map((pair, step) => ({
-        label: `seed ${seed} step ${step}`,
-        pair,
-      }))
+      pairsOf(seed)
+        .filter(([, b]) => b !== 0)
+        .map((pair, step) => ({
+          label: `seed ${seed} step ${step}`,
+          pair,
+        }))
     ),
     ...EDGES.map((pair, step) => ({ label: `edge ${step}`, pair })),
   ];
@@ -136,8 +131,7 @@ console.log(JSON.stringify(pairs.map(([a, b]) => {
   });
   assertEquals(failures, []);
   const tally = {
-    zeroDivisor: results.filter((o) => o.b === 0).length,
-    exact: results.filter((o) => o.b !== 0 && o.remainder === 0).length,
+    exact: results.filter((o) => o.remainder === 0).length,
     positiveRemainder:
       results.filter((o) => typeof o.remainder === "number" && o.remainder > 0)
         .length,
@@ -146,9 +140,26 @@ console.log(JSON.stringify(pairs.map(([a, b]) => {
         .length,
   };
   assertEquals(tally, {
-    zeroDivisor: 4,
     exact: 22,
     positiveRemainder: 73,
     negativeRemainder: 79,
   });
+
+  const unproved = checkProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "main.eff": [
+        "type Int = int",
+        "export const q = (a: Int, b: Int): Int => div(a, b)",
+        "export const r = (a: Int, b: Int): Int => a % b",
+      ].join("\n"),
+    }),
+    "",
+    ["main.eff"],
+  );
+  assert(unproved.ok);
+  assertEquals(
+    unproved.value.diagnostics.map((d) => d.code),
+    ["type-mismatch/013", "type-mismatch/013"],
+  );
 });

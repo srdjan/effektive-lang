@@ -36,8 +36,8 @@
       "files": {
         "domain.ts": "sha256:82860d5bae49edade110a9355c241a70eb922fd49ac8216f1eb54ca366992e44",
         "domain.ts.map": "sha256:75e9a127b99c03e675dc920623a79412785e8b8ffaef60f3fc4b75fb1e8ea0a8",
-        "feature.ts": "sha256:e58bb8890f4fb96cf9902b3f0920295e309884429a3167d26230413035271f0a",
-        "feature.ts.map": "sha256:d7e1ff8ef448492ea7c15ee113ff51e5af4870fdfda2b20c035f64350f198111",
+        "feature.ts": "sha256:07abaa95278abb10dd145d2014b1c43002bdaa222dd773d7ac19e5d237b8c5bf",
+        "feature.ts.map": "sha256:78ac1db34f458b9f40b2da37e606df779b525d2532862a57bcefce0928bde661",
         "grants.ts": "sha256:1bddc42fb8a7ab714786263a793df7758e408eb3e2d591a3f6a22536f886e388",
         "grants.ts.map": "sha256:60d299b2e07ca6c151cc063dbe93761b200ffda9f863bde725782a86c320a5c3",
         "platform.ts": "sha256:7b281924c78d532e3352763d2fc2ec1d2a11d34ff522f74f28a09373d82cd1c6",
@@ -46,8 +46,8 @@
         "ports.ts.map": "sha256:4d7be7305af282c64f2cbbade145dc27ceb76d8b00bce10a8f07ada4abf34f19",
         "publisher.ts": "sha256:2e4e4428a061619cfb3201f0fb748b1face134c0338385ad8cda219b6593ff50",
         "publisher.ts.map": "sha256:344bf2e48a52e8d6e203fc8b90ecd1e40602cb20d3480daa35c2f16b50682c0a",
-        "storage.ts": "sha256:f8a279227740d6e9448045d460a0a6d7b5e6ab2e361a9a337946c1279dac354f",
-        "storage.ts.map": "sha256:ea6b4965d40817055b56484c90e76271e90c8cd5e9eab7db3f2bf7f86f10741c"
+        "storage.ts": "sha256:fbc6bf4f38a7b55a4af972b113cb56f8e665e729bfa6264f1259b9abfc03c9d1",
+        "storage.ts.map": "sha256:7ea90d56fe0c03a745dba69d2903692ba5ddae6859e7ac6069d435c2fb61b9e5"
       },
       "kind": "cli",
       "stderr": "7 modules, 0 diagnostics, wrote 14 files\n",

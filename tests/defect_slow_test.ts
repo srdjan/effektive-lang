@@ -24,7 +24,8 @@ export const hostDefect = (which: Int): Text with Log.boom ~>
   try { Log.boom(which)
  "fine" } catch { Defect(d) => d.message }
 export const arithmetic = (): Text ~>
-  try { sleep(0ms - 1ms)
+  try { sleep(0ms)
+ const _ = 9007199254740991 + 1
  "fine" } catch { Defect(d) => d.message }
 export const inHandler = (): Text with Log.next | Log.boom ~>
   try { Log.next()
@@ -73,8 +74,8 @@ console.log(JSON.stringify(out));
     { error: result.error, string: result.string, none: result.none },
     { error: "kaput", string: "plain", none: "fine" },
   );
-  // The message of the RangeError defect from a negative duration.
-  assertEquals(result.arithmetic, "negative duration");
+  // The message of the RangeError defect from int overflow.
+  assertEquals(result.arithmetic, "int overflow");
 });
 
 Deno.test("the Defect arm catches a defect raised in a typed handler", async () => {

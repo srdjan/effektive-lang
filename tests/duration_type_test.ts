@@ -102,7 +102,13 @@ Deno.test("Duration times an int is a Duration in either order", () => {
 
 Deno.test("Duration divided by an int is a Duration, and by a Duration is a number", () => {
   assertEquals(body("10s / 3"), []);
-  assertEquals(body("d / n"), []);
+  assertEquals(body("if (n !== 0) { d / n } else { 0ms }"), []);
+  assertEquals(body("d / n"), [
+    "type-mismatch/013 the divisor does not prove the required refinement NonZeroInt",
+  ]);
+  assertEquals(body("10s / 0"), [
+    "type-mismatch/013 the divisor does not satisfy the required refinement NonZeroInt",
+  ]);
   assertEquals(body("10s / 5s", "Num"), []);
   assertEquals(body("10s / 5s"), [
     "type-mismatch/003 the function body has type number, but Duration is expected",
@@ -247,12 +253,13 @@ function validate(
   });
 }
 
-const NOMINAL_SOURCE = `${TYPES}export const lit = (): Duration => 5s
+const NOMINAL_SOURCE = `${TYPES}type Pos = int where (n) => n > 0
+export const lit = (): Duration => 5s
 export const nap = (): void ~> sleep(5s)
 export const sum = (a: Duration, b: Duration): Duration => a + b
 export const diff = (a: Duration, b: Duration): Duration => a - b
 export const scaled = (a: Duration, n: Int): Duration => a * n
-export const halved = (a: Duration, n: Int): Duration => a / n
+export const halved = (a: Duration, n: Pos): Duration => a / n
 export const ratio = (a: Duration, b: Duration): Num => a / b
 export const before = (a: Duration, b: Duration): Flag => a < b
 `;

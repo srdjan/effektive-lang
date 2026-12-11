@@ -271,7 +271,11 @@ Deno.test("build --tsc accepts array and tuple literals", async () => {
     const emitted = Deno.readTextFileSync(`${dir}/main.ts`);
     assert(emitted.includes("readonly [Int, Text]"));
     assert(emitted.includes('[1, "a"]'));
-    assert(emitted.includes("return [yield* S.use(($s) => $s.read()), 2]"));
+    assert(
+      emitted.includes(
+        "return [yield* Effect.map(S.use(($s) => $s.read()), S$read), 2]",
+      ),
+    );
   });
 });
 

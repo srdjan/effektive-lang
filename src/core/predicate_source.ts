@@ -24,7 +24,9 @@ import {
 import {
   arrowBody,
   functionParts,
+  isDurationLiteral,
   kidsOf,
+  literalOf,
   memberAccessParts,
   nameTextOf,
   operatorOf,
@@ -184,6 +186,19 @@ function compileLinear(
 ): Result<Linear, PredicateSourceError> {
   const inner = unparen(context.tree, node);
   if (kindOf(context.tree, inner) === SyntaxKind.LiteralExpr) {
+    if (isDurationLiteral(context.tree, inner)) {
+      const millis = literalOf(context.tree, inner);
+      if (
+        typeof millis === "number" && Number.isSafeInteger(millis) &&
+        millis >= 0
+      ) {
+        return {
+          ok: true,
+          value: { terms: emptyMap(), offset: bigInteger(millis) },
+        };
+      }
+      return fail(context.tree, inner, "a refinement needs integer literals");
+    }
     const text = nodeText(context.tree, inner);
     const decimal = text.length > 0 &&
       [...text].every((character) => character >= "0" && character <= "9");

@@ -105,7 +105,7 @@ Deno.test("infers an input from a % operand as from a * operand", () => {
 type Int = int
 const remainder = (input): Int => input % 7
 const product = (input): Int => input * 7
-const flipped = (input): Int => 7 % input
+const flipped = (input): Int => if (input !== 0) { 7 % input } else { 0 }
 `);
   assertEquals(codes(project), []);
   assertEquals(parameterTypes(project, "m", "remainder"), ["Int"]);
@@ -1110,8 +1110,9 @@ const useDur = (value: Duration): Duration => value
 const toDur = (value: Int): Duration => 5s
 export const scaleRight = (d: Duration, n): Duration ~> d * n
 export const scaleLeft = (n, d: Duration): Duration ~> n * d
-export const divByScalar = (d: Duration, n): Duration ~> d / n
-const divBoth = (d, n): Duration => d / n
+export const divByScalar = (d: Duration, n): Duration ~>
+  if (n !== 0) { d / n } else { 0ms }
+const divBoth = (d, n): Duration => if (n !== 0) { d / n } else { 0ms }
 export const scaleLitLeft = (n): Duration ~> 5s * n
 export const scaleLitRight = (n): Duration ~> n * 5s
 const durFromLit = (d): Duration => d * 2

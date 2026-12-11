@@ -1,7 +1,8 @@
 // The validator-owned context of the builtin families. The families use this
 // context and never import `expr.ts`.
 
-import type { Expr, Span, Type } from "../../ir.ts";
+import type { Expr, Span, Type, TypeId } from "../../ir.ts";
+import type { Predicate } from "../../predicates.ts";
 import type {
   AreaCode,
   Report,
@@ -21,6 +22,20 @@ export type ValidatorCore = {
   readonly ctx: Ctx;
   add(area: AreaCode, path: string, what: string, span: Span): Report;
   accepts(expression: Expr, source: Type, target: Type, path: string): boolean;
+  proveBuiltinPredicate(
+    expression: Expr,
+    target: TypeId,
+    predicate: Predicate,
+    path: string,
+  ): Report;
+  proveBuiltinComparison(
+    expression: Expr,
+    left: Expr,
+    operator: "<" | "<=" | "===" | "!==" | ">=" | ">",
+    right: Expr,
+    target: TypeId,
+    path: string,
+  ): Report;
   check(e: Expr, path: string): Out;
   isolateRefinements<T>(run: () => T): T;
   poison(): Comp;

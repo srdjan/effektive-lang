@@ -111,7 +111,7 @@ Arms name the members, as in `Circle(c)`. Coverage needs one arm for each member
 A type with identity whose declaring module owns construction and the operations that can invalidate its rules.
 
 The declaration uses `sealed type Name = T`. Other modules can pass, compare, and read values. The owner exports conversions and decoders when needed. `sealed` on a transparent alias gives `declaration/017`.
-The source restriction does not isolate generated TypeScript from unsound host code.
+Emitted TypeScript attaches an unexported `unique symbol` phantom brand and disables `.make` at zero runtime cost, so type-checked foreign TypeScript cannot pass raw values or forge instances without an unsafe cast.
 _Avoid: sealed nominal type_
 
 ### Closed unit

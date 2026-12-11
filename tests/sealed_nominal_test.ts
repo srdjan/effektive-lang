@@ -57,7 +57,26 @@ export const positive = (): Positive => Positive(1)
   const openOutput = emitProject(lowerProject(open)).get("main");
   assert(sealedOutput?.ok, JSON.stringify(sealedOutput));
   assert(openOutput?.ok, JSON.stringify(openOutput));
-  assertEquals(sealedOutput.value.text, openOutput.value.text);
+  assert(
+    sealedOutput.value.text.includes(
+      "declare const $PositiveBrand: unique symbol;",
+    ),
+    sealedOutput.value.text,
+  );
+  assert(
+    sealedOutput.value.text.includes(
+      "export const Positive = $sealed<typeof $PositiveBrand>()($Int);",
+    ),
+    sealedOutput.value.text,
+  );
+  assert(
+    sealedOutput.value.text.includes("1 as Positive"),
+    sealedOutput.value.text,
+  );
+  assertEquals(
+    openOutput.value.text.includes("unique symbol"),
+    false,
+  );
 });
 
 Deno.test("a foreign module cannot construct a sealed type type", () => {

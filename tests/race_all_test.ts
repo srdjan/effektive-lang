@@ -92,6 +92,7 @@ const FORGES: readonly (readonly [
     (e as { jobs: unknown }).jobs = { ...e.jobs, ...literal };
   }, [
     "validation/002 declarations[3].body.value: race needs an array of Effect values",
+    "validation/002 declarations[3].body.$children[0].$children[0].proofs[0]: the proof has no supported obligation on this expression",
   ]],
   ["jobs that are an array of non-Effect values", (ir) => {
     const e = find(ir);
@@ -101,6 +102,7 @@ const FORGES: readonly (readonly [
     };
   }, [
     "validation/002 declarations[3].body.value: race needs an array of Effect values",
+    "validation/002 declarations[3].body.$children[0].$children[0].proofs[0]: the proof has no supported obligation on this expression",
     "validation/002 declarations[3].body.value.jobs.elements[0]: the element has type Effect<int, never, never>, which does not fit int",
   ]],
   ["a race-all with the wrong result type", (ir) => {

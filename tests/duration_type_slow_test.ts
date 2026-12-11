@@ -2,7 +2,8 @@
 // module with independent validation, type-checks the emitted TypeScript under
 // the strict target options, and runs it.
 
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import { checkProject, memoryHost } from "../src/core/mod.ts";
 import { compileAndRun } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
@@ -13,11 +14,17 @@ export const scaled = (n: Int): Duration => n * 1ms
 export const sum = (a: Duration, b: Duration): Duration => a + b
 export const ratio = (a: Duration, b: Duration): Num => a / b
 export const half = (a: Duration): Duration => a / 2
-export const limit = (n: Int): Int fails TimeoutError ~> timeout(1, n * 1ms)
+export const limit = (n: Int): Int fails TimeoutError ~> {
+  const wait = n * 1ms
+  if (wait >= 0ms) { timeout(1, wait) } else { 0 }
+}
 export const hang = (): Int fails TimeoutError ~>
   timeout({ sleep(5s)
  1 }, 10ms)
-export const nap = (n: Int): void ~> sleep(n * 1ms)
+export const nap = (n: Int): void ~> {
+  const wait = n * 1ms
+  if (wait >= 0ms) { sleep(wait) } else { sleep(0ms) }
+}
 `;
 
 Deno.test("Duration arithmetic runs on milliseconds, truncating a quotient toward zero", async () => {
@@ -44,34 +51,47 @@ console.log(JSON.stringify({
   });
 });
 
-Deno.test("timeout and sleep take a Duration made from a count of milliseconds", async () => {
+Deno.test("timeout and sleep take a non-negative Duration and reject unproved durations at compile time", async () => {
   const result = await compileAndRun(
     SOURCE,
-    `import { Cause, Effect, Exit } from "effect";
+    `import { Effect } from "effect";
 import { hang, limit, nap } from "./main.ts";
 const start = Date.now();
 await Effect.runPromise(nap(60));
 const waited = Date.now() - start >= 50;
 const flipped = await Effect.runPromise(Effect.flip(hang()));
-const defect = (exit: Exit.Exit<unknown, unknown>) =>
-  Exit.isFailure(exit) && Cause.hasDies(exit.cause) &&
-  Cause.pretty(exit.cause).includes("negative duration");
 console.log(JSON.stringify({
   waited,
   limit: await Effect.runPromise(limit(1000)),
+  negativeLimit: await Effect.runPromise(limit(-1)),
   tag: flipped._tag,
-  negativeTimeout: defect(await Effect.runPromiseExit(limit(-1))),
-  negativeSleep: defect(await Effect.runPromiseExit(nap(-1))),
 }));
 `,
   );
   assertEquals(result, {
     waited: true,
     limit: 1,
+    negativeLimit: 0,
     tag: "TimeoutError",
-    negativeTimeout: true,
-    negativeSleep: true,
   });
+
+  const rejected = checkProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "main.eff": [
+        "type Int = int",
+        "export const badTimeout = (n: Int): Int fails TimeoutError ~> timeout(1, n * 1ms)",
+        "export const badSleep = (n: Int): void ~> sleep(n * 1ms)",
+      ].join("\n"),
+    }),
+    "",
+    ["main.eff"],
+  );
+  assert(rejected.ok);
+  assertEquals(
+    rejected.value.diagnostics.map((d) => d.code),
+    ["type-mismatch/013", "type-mismatch/013"],
+  );
 });
 
 Deno.test("an int identity constructor converts a Duration, and a count times 1ms converts back", async () => {

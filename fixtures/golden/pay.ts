@@ -1,12 +1,71 @@
 // Generated from pay.eff by the Effektive compiler. Do not edit.
 
-import { Context, Effect, Option, Schema } from "effect";
+import { Cause, Context, Effect, Exit, Option, Schema } from "effect";
 
 const $Int = Schema.Finite.check(
   Schema.makeFilter(
     (value) => Number.isSafeInteger(value) || "expected a safe integer",
   ),
 );
+
+const $freeze = <T>(value: T): T => {
+  if (value === null || typeof value !== "object") return value;
+  const seen = new globalThis.WeakMap<object, unknown>();
+  const visit = (item: unknown): unknown => {
+    if (item === null || typeof item !== "object") return item;
+    const prior = seen.get(item);
+    if (prior !== undefined) return prior;
+    if (globalThis.Array.isArray(item)) {
+      const copy: unknown[] = [];
+      seen.set(item, copy);
+      for (let i = 0; i < item.length; i++) copy[i] = visit(item[i]);
+      return globalThis.Object.freeze(copy);
+    }
+    if (Option.isOption(item)) {
+      if (!Option.isSome(item)) return item;
+      return globalThis.Object.freeze(Option.some(visit(item.value)));
+    }
+    const proto: unknown = globalThis.Object.getPrototypeOf(item);
+    if (proto !== globalThis.Object.prototype && proto !== null) {
+      return item;
+    }
+    const copy: object = globalThis.Object.create(proto);
+    seen.set(item, copy);
+    for (const key of globalThis.Object.keys(item)) {
+      globalThis.Object.defineProperty(copy, key, {
+        value: visit(globalThis.Reflect.get(item, key)),
+        enumerable: true,
+      });
+    }
+    return globalThis.Object.freeze(copy);
+  };
+  return visit(value) as T;
+};
+
+const $hostCheck = <T>(
+  schema: Schema.Top & { readonly Type: T },
+  label: string,
+  adapt: (value: unknown) => unknown = (value) => value,
+) => {
+  const is = Schema.is(schema);
+  const decode = Schema.decodeUnknownExit(Schema.toType(schema));
+  return (value: T): T => {
+    const fields = adapt(value);
+    if (is(fields)) {
+      if (fields === null || typeof fields !== "object") return fields as T;
+      const decoded = decode(fields);
+      return $freeze(Exit.isSuccess(decoded) ? decoded.value : fields) as T;
+    }
+    const exit = decode(fields);
+    const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;
+    const issue = failure instanceof Error
+      ? failure.message.replace(/\s*\n\s*/g, " ")
+      : "unknown issue";
+    throw new TypeError(
+      `host value of ${label} does not match its type: ${issue}`,
+    );
+  };
+};
 
 export const Cents = $Int;
 export type Cents = typeof Cents.Type;
@@ -43,18 +102,38 @@ export class Payments extends Context.Service<Payments, {
   readonly charge: (a: Cents) => Effect.Effect<ChargeId, PaymentDeclined>;
 }>()("pay#Payments") {}
 
+const Orders$find = $hostCheck(Schema.Option(Order), "Orders.find");
+
+const Payments$charge = $hostCheck(ChargeId, "Payments.charge");
+
+const Payments$charge$error = $hostCheck(
+  PaymentDeclined,
+  "Payments.charge error",
+);
+
 const findOrder = (id: OrderId) =>
   Effect.gen(function* () {
-    return yield* Option.match(yield* Orders.use(($s) => $s.find(id)), {
-      onNone: () => Effect.fail(new OrderNotFound({ id })),
-      onSome: (order) => Effect.succeed(order),
-    });
+    return yield* Option.match(
+      yield* Effect.map(Orders.use(($s) => $s.find(id)), Orders$find),
+      {
+        onNone: () => Effect.fail(new OrderNotFound({ id })),
+        onSome: (order) => Effect.succeed(order),
+      },
+    );
   });
 
 const chargeOrder = (order: Order) =>
   Effect.gen(function* () {
     yield* Effect.retry(
-      Effect.suspend(() => Payments.use(($s) => $s.charge(order.totalCents))),
+      Effect.suspend(() =>
+        Effect.mapError(
+          Effect.map(
+            Payments.use(($s) => $s.charge(order.totalCents)),
+            Payments$charge,
+          ),
+          Payments$charge$error,
+        )
+      ),
       { times: 2 },
     );
     return order;

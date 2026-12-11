@@ -37,14 +37,14 @@ const makeStepE = (): (error: E, attempt: Int) => Option<Duration> ~> { sleep(1m
   (error: E, attempt: Int) => None }
 `;
 
-Deno.test("a timeout duration is checked before timeout while its job is suspended", () => {
+Deno.test("a timeout duration passes directly to Effect.timeout while its job is suspended", () => {
   const output = emit(
     HEAD +
       `export const main = (): Int fails TimeoutError ~> timeout(make(), 1s)\n`,
   );
   assertStringIncludes(
     output,
-    '    const $t0: number = 1000;\n    if ($t0 < 0) throw new RangeError("negative duration");\n    return Effect.timeout(Effect.suspend(() => make()), $t0);\n',
+    "Effect.timeout(Effect.suspend(() => make()), 1000)",
   );
 });
 

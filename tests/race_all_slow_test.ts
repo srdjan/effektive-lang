@@ -2,7 +2,8 @@
 // one module with independent validation, type-checks the emitted TypeScript
 // under the strict target options, and runs it.
 
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import { checkProject, memoryHost } from "../src/core/mod.ts";
 import { compileAndRun } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
@@ -27,13 +28,12 @@ export const failFast = (): Int fails Boom ~> { sleep(5ms)
  fail(Boom({})) }
 export const allFail = (): Int fails Boom ~>
   race([failSlow(), failFast()])
-const none = (): Effect<Int, never, never>[] => []
-export const noJobs = (): Int ~> race(none())
-export const noJobsLiteral = (): Int ~> race([])
+export const guardedRace = (jobs: Effect<Int, never, never>[]): Int ~>
+  if (len(jobs) > 0) { race(jobs) } else { 0 }
 `;
 
-const PRELUDE = `import { Effect, type Exit, Layer } from "effect";
-import { Log, firstWins, allFail, noJobs, noJobsLiteral } from "./main.ts";
+const PRELUDE = `import { Effect, Layer } from "effect";
+import { Log, firstWins, allFail, guardedRace } from "./main.ts";
 const events: string[] = [];
 const Live = Layer.succeed(Log)({
   seen: (name) => Effect.sync(() => { events.push(name); }),
@@ -66,24 +66,34 @@ console.log(JSON.stringify({ tag: failure._tag }));
   assertEquals(tag, "main#Boom");
 });
 
-Deno.test("race over an empty array is a RangeError defect", async () => {
+Deno.test("race over an empty or unproved array is rejected at compile time and guarded race works", async () => {
   const result = await compileAndRun(
     SOURCE,
     `${PRELUDE}
-function describe(exit: Exit.Exit<number, never>) {
-  const cause = exit._tag === "Failure" ? exit.cause : undefined;
-  const reason = cause?.reasons.find((r) => r._tag === "Die");
-  const defect = reason?.defect;
-  return defect instanceof RangeError ? defect.message : null;
-}
 console.log(JSON.stringify({
-  stored: describe(await Effect.runPromiseExit(noJobs())),
-  literal: describe(await Effect.runPromiseExit(noJobsLiteral())),
+  empty: await Effect.runPromise(guardedRace([])),
+  one: await Effect.runPromise(guardedRace([Effect.succeed(42)])),
 }));
 `,
   );
-  assertEquals(result, {
-    stored: "race of no jobs",
-    literal: "race of no jobs",
-  });
+  assertEquals(result, { empty: 0, one: 42 });
+
+  const rejected = checkProject(
+    memoryHost({
+      "effektive.json": "{}",
+      "main.eff": [
+        "type Int = int",
+        "const none = (): Effect<Int, never, never>[] => []",
+        "export const noJobs = (): Int ~> race(none())",
+        "export const noJobsLiteral = (): Int ~> race([])",
+      ].join("\n"),
+    }),
+    "",
+    ["main.eff"],
+  );
+  assert(rejected.ok);
+  assertEquals(
+    rejected.value.diagnostics.map((d) => d.code),
+    ["type-mismatch/013", "type-mismatch/013"],
+  );
 });

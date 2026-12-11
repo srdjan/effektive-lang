@@ -7,6 +7,7 @@ import {
   setFrom,
 } from "../runtime.ts";
 import {
+  DURATION_ID,
   type Expr,
   isClosedUnitId,
   type LocalId,
@@ -36,6 +37,42 @@ import { type Ctx, flag } from "./world_table.ts";
 
 const QUERY_STEPS = 8_192;
 const AGGREGATE_STEPS = 100_000;
+
+/** Independently declared builtin precondition proof targets and predicates. */
+export const NON_ZERO_INT_ID: TypeId = "type:effect/NonZeroInt";
+export const NON_NEG_DURATION_ID: TypeId = "type:effect/NonNegDuration";
+export const NON_EMPTY_JOBS_ID: TypeId = "type:effect/NonEmptyJobs";
+export const ORDERED_BOUNDS_ID: TypeId = "type:effect/OrderedBounds";
+
+export const NON_ZERO_INT_PREDICATE: Predicate = {
+  kind: "or",
+  operands: [
+    {
+      kind: "difference",
+      left: { kind: "input" },
+      right: { kind: "zero" },
+      maximum: "-1",
+    },
+    {
+      kind: "difference",
+      left: { kind: "zero" },
+      right: { kind: "input" },
+      maximum: "-1",
+    },
+  ],
+};
+export const NON_NEG_DURATION_PREDICATE: Predicate = {
+  kind: "difference",
+  left: { kind: "zero" },
+  right: { kind: "input" },
+  maximum: "0",
+};
+export const NON_EMPTY_JOBS_PREDICATE: Predicate = {
+  kind: "difference",
+  left: { kind: "zero" },
+  right: { kind: "length", path: [], unit: "utf16" },
+  maximum: "-1",
+};
 
 type Linear = {
   readonly terms: ReadonlyMap<
@@ -89,6 +126,20 @@ export type RefinementValidator = {
   readonly retain: (
     expression: Expr,
     target: Type,
+    path: string,
+  ) => RefinementValidator;
+  readonly builtinPredicate: (
+    expression: Expr,
+    target: TypeId,
+    predicate: Predicate,
+    path: string,
+  ) => RefinementValidator;
+  readonly builtinComparison: (
+    expression: Expr,
+    left: Expr,
+    operator: "<" | "<=" | "===" | "!==" | ">=" | ">",
+    right: Expr,
+    target: TypeId,
     path: string,
   ) => RefinementValidator;
   readonly audit: (
@@ -255,6 +306,48 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     return validator;
   }
 
+  /** Independently verifies a builtin precondition predicate proof on `expression`. */
+  function builtinPredicate(
+    expression: Expr,
+    target: TypeId,
+    predicate: Predicate,
+    path: string,
+  ): RefinementValidator {
+    const directGoal = substitute(
+      predicate,
+      (term) => linearAt(expression, termPath(term), term.kind === "length"),
+    );
+    if (directGoal !== undefined) {
+      ctx = verifyGoalProof(expression, target, directGoal, [], path);
+      return validator;
+    }
+    const inputFacts = inputTypeAssumptions(ctx, expression.type);
+    if (inputFacts.length === 0) {
+      ctx = verifyGoalProof(expression, target, undefined, [], path);
+      return validator;
+    }
+    ctx = verifyGoalProof(expression, target, predicate, inputFacts, path);
+    return validator;
+  }
+
+  /** Independently verifies a builtin relational comparison proof on `expression`. */
+  function builtinComparison(
+    expression: Expr,
+    left: Expr,
+    operator: "<" | "<=" | "===" | "!==" | ">=" | ">",
+    right: Expr,
+    target: TypeId,
+    path: string,
+  ): RefinementValidator {
+    const l = linear(left);
+    const r = linear(right);
+    const goal = l === undefined || r === undefined
+      ? undefined
+      : compare(l, operator, r);
+    ctx = verifyGoalProof(expression, target, goal, [], path);
+    return validator;
+  }
+
   /** Reports every proof that no independently reconstructed obligation used. */
   function audit(
     expression: Expr,
@@ -301,12 +394,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     predicate: Predicate,
     path: string,
   ): Ctx {
-    const proofs =
-      expression.proofs?.filter((proof) => proof.target === target) ?? [];
-    let consumed = consumedProofs.get(expression) ??
-      emptySet<RefinementProof>();
-    consumedProofs = consumedProofs.set(expression, consumed);
-    for (const proof of proofs) consumed = consumed.add(proof);
+    const proofs = markConsumed(expression, target);
     if (proofs.length !== 1) {
       return invalid(
         path,
@@ -316,7 +404,6 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
           : `a value adopted as ${target} has duplicate proofs`,
       );
     }
-    const proof = proofs[0];
     const declaration = ctx.world.types.get(target);
     if (
       declaration === undefined ||
@@ -334,6 +421,49 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       predicate,
       (term) => linearAt(expression, termPath(term), term.kind === "length"),
     );
+    return verifyOneProof(expression, proofs[0], goal, [], path);
+  }
+
+  function markConsumed(
+    expression: Expr,
+    target: TypeId,
+  ): readonly RefinementProof[] {
+    const proofs =
+      expression.proofs?.filter((proof) => proof.target === target) ?? [];
+    let consumed = consumedProofs.get(expression) ??
+      emptySet<RefinementProof>();
+    consumedProofs = consumedProofs.set(expression, consumed);
+    for (const proof of proofs) consumed = consumed.add(proof);
+    return proofs;
+  }
+
+  function verifyGoalProof(
+    expression: Expr,
+    target: TypeId,
+    goal: Predicate | undefined,
+    extraAssumptions: readonly Predicate[],
+    path: string,
+  ): Ctx {
+    const proofs = markConsumed(expression, target);
+    if (proofs.length !== 1) {
+      return invalid(
+        path,
+        expression,
+        proofs.length === 0
+          ? `a value adopted as ${target} needs one proof`
+          : `a value adopted as ${target} has duplicate proofs`,
+      );
+    }
+    return verifyOneProof(expression, proofs[0], goal, extraAssumptions, path);
+  }
+
+  function verifyOneProof(
+    expression: Expr,
+    proof: RefinementProof,
+    goal: Predicate | undefined,
+    extraAssumptions: readonly Predicate[],
+    path: string,
+  ): Ctx {
     if (goal === undefined) {
       return invalid(
         path,
@@ -364,6 +494,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       }),
       ...aliases,
       ...branches,
+      ...extraAssumptions,
     ]);
     const checked = verifyCertificate(
       assumptions,
@@ -458,7 +589,17 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
 
   function linear(expression: Expr): Linear | undefined {
     if (
-      expression.kind === "nominal" && !isClosedUnitId(expression.nominal) &&
+      expression.kind === "call" &&
+      expression.callee.kind === "reference" &&
+      ctx.world.builtinInfo.get(expression.callee.target)?.call === "len" &&
+      expression.arguments.length === 1
+    ) {
+      return linearAt(expression.arguments[0], [], true);
+    }
+    if (
+      expression.kind === "nominal" &&
+      (expression.nominal === DURATION_ID ||
+        !isClosedUnitId(expression.nominal)) &&
       integerType(ctx, expression.type)
     ) {
       return linear(expression.value);
@@ -550,9 +691,22 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     literalMatch: literalMatch,
     adoption: adoption,
     retain: retain,
+    builtinPredicate: builtinPredicate,
+    builtinComparison: builtinComparison,
     audit: audit,
   };
   return validator;
+}
+
+function inputTypeAssumptions(
+  ctx: Ctx,
+  type: Type,
+): readonly Predicate[] {
+  const current = unfoldTransparent(ctx.world.env, type);
+  if (current.kind !== "named" || !current.id.startsWith("type:")) return [];
+  const id: TypeId = `type:${current.id.slice("type:".length)}`;
+  const declaration = ctx.world.types.get(id);
+  return declaration?.predicate === undefined ? [] : [declaration.predicate];
 }
 
 /** Checks the shape and required base paths of one declared predicate. */

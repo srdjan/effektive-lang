@@ -241,7 +241,8 @@ const DIRECT: readonly StageRow[] = [
     name: "race",
     value: "[defer(Cfg.limit())]",
     pipe: "race",
-    call: "race(lead())",
+    call:
+      "{ const jobs = lead(); if (len(jobs) > 0) { race(jobs) } else { 0 } }",
   },
   {
     name: "repeat",
@@ -261,7 +262,12 @@ const DIRECT: readonly StageRow[] = [
     pipe: "runStream(takeSink(2))",
     call: "",
   },
-  { name: "sleep", value: "5s", pipe: "sleep", call: "sleep(lead())" },
+  {
+    name: "sleep",
+    value: "5s",
+    pipe: "sleep",
+    call: "{ const d = lead(); if (d >= 0ms) { sleep(d) } }",
+  },
   {
     name: "timeout",
     value: "defer(Cfg.limit())",

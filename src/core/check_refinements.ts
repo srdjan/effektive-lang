@@ -22,7 +22,6 @@ import { flattenMembers, isIntegerType } from "./patterns.ts";
 import type { Target } from "./resolve.ts";
 import { kindOf, type NodeId, SyntaxKind, type SyntaxTree } from "./syntax.ts";
 import {
-  isDurationLiteral,
   kidsOf,
   literalOf,
   memberAccessParts,
@@ -32,6 +31,43 @@ import {
   unparen,
 } from "./syntax_queries.ts";
 import type { TypeRef, TypeTable } from "./types.ts";
+
+/** Reserved builtin proof targets (stored in Annotation.proofs without IR wire change). */
+export const NON_ZERO_INT_ID: TypeId = "type:effect/NonZeroInt";
+export const NON_NEG_DURATION_ID: TypeId = "type:effect/NonNegDuration";
+export const NON_EMPTY_JOBS_ID: TypeId = "type:effect/NonEmptyJobs";
+export const ORDERED_BOUNDS_ID: TypeId = "type:effect/OrderedBounds";
+
+/** Canonical predicates for builtin runtime-precondition proofs. */
+export const NON_ZERO_INT_PREDICATE: Predicate = {
+  kind: "or",
+  operands: [
+    {
+      kind: "difference",
+      left: { kind: "input" },
+      right: { kind: "zero" },
+      maximum: "-1",
+    },
+    {
+      kind: "difference",
+      left: { kind: "zero" },
+      right: { kind: "input" },
+      maximum: "-1",
+    },
+  ],
+};
+export const NON_NEG_DURATION_PREDICATE: Predicate = {
+  kind: "difference",
+  left: { kind: "zero" },
+  right: { kind: "input" },
+  maximum: "0",
+};
+export const NON_EMPTY_JOBS_PREDICATE: Predicate = {
+  kind: "difference",
+  left: { kind: "zero" },
+  right: { kind: "length", path: [], unit: "utf16" },
+  maximum: "-1",
+};
 const REFINEMENT_QUERY_STEPS = 8192;
 const REFINEMENT_AGGREGATE_STEPS = 100000;
 /** A new aggregate proof budget: the steps that the bodies of one module may spend together. */
@@ -87,6 +123,18 @@ export type RefinementChecker = {
   readonly prove: (node: NodeId, expected: TypeRef) => RefinementDecision;
   readonly proveLocal: (id: LocalId, expected: TypeRef) => RefinementDecision;
   readonly proveIdentity: (node: NodeId, id: TypeId) => RefinementDecision;
+  readonly provePredicate: (
+    node: NodeId,
+    exprType: TypeRef,
+    target: TypeId,
+    predicate: Predicate,
+  ) => RefinementDecision;
+  readonly proveComparison: (
+    left: NodeId,
+    operator: ComparisonOperator,
+    right: NodeId,
+    target: TypeId,
+  ) => RefinementDecision;
 };
 export function RefinementChecker(
   tree: SyntaxTree,
@@ -270,6 +318,42 @@ export function RefinementChecker(
       (term) => linearAt(node, termPath(term), term.kind === "length"),
     );
   }
+  function provePredicate(
+    node: NodeId,
+    exprType: TypeRef,
+    target: TypeId,
+    predicate: Predicate,
+  ): RefinementDecision {
+    const directGoal = substitute(
+      predicate,
+      (term) => linearAt(node, termPath(term), term.kind === "length"),
+    );
+    if (directGoal !== undefined) {
+      return proveGoal(target, directGoal, []);
+    }
+    const inputFacts = inputTypeAssumptions(table, exprType);
+    if (inputFacts.length === 0) {
+      return { status: "failed", reason: "unknown" };
+    }
+    return proveGoal(target, predicate, inputFacts);
+  }
+  function proveComparison(
+    left: NodeId,
+    operator: ComparisonOperator,
+    right: NodeId,
+    target: TypeId,
+  ): RefinementDecision {
+    const l = linear(left);
+    const r = linear(right);
+    if (l === undefined || r === undefined) {
+      return { status: "failed", reason: "unknown" };
+    }
+    const goal = compare(l, operator, r);
+    if (goal === undefined) {
+      return { status: "failed", reason: "unknown" };
+    }
+    return proveGoal(target, goal, []);
+  }
   function proveTarget(
     target: TypeId,
     predicate: Predicate,
@@ -279,6 +363,13 @@ export function RefinementChecker(
     if (goal === undefined) {
       return { status: "failed", reason: "unknown" };
     }
+    return proveGoal(target, goal, []);
+  }
+  function proveGoal(
+    target: TypeId,
+    goal: Predicate,
+    extraAssumptions: readonly Predicate[],
+  ): RefinementDecision {
     if (budget.remaining() === 0) {
       return { status: "failed", reason: "exhausted" };
     }
@@ -289,6 +380,7 @@ export function RefinementChecker(
       ),
       ...aliases,
       ...branches,
+      ...extraAssumptions,
     ]);
     const result = entails(assumptions, canonicalPredicate(goal), {
       maxSteps: maxSteps,
@@ -434,10 +526,24 @@ export function RefinementChecker(
     if (wrapped !== undefined) {
       return linear(wrapped);
     }
-    if (kindOf(tree, inner) === SyntaxKind.LiteralExpr) {
-      if (isDurationLiteral(tree, inner)) {
-        return undefined;
+    if (kindOf(tree, inner) === SyntaxKind.CallExpr) {
+      const kids = kidsOf(tree, inner);
+      const callee = kids[0];
+      const argList = kids.find((kid) =>
+        kindOf(tree, kid) === SyntaxKind.ArgList
+      );
+      const args = argList === undefined ? [] : kidsOf(tree, argList);
+      const target = callee === undefined
+        ? undefined
+        : targets.get(unparen(tree, callee));
+      if (
+        target?.kind === "builtin" && target.name === "len" &&
+        args.length === 1
+      ) {
+        return linearAt(args[0], [], true);
       }
+    }
+    if (kindOf(tree, inner) === SyntaxKind.LiteralExpr) {
       const value = literalOf(tree, inner);
       if (
         typeof value !== "number" || !Number.isSafeInteger(value) || value < 0
@@ -581,8 +687,21 @@ export function RefinementChecker(
     prove: prove,
     proveLocal: proveLocal,
     proveIdentity: proveIdentity,
+    provePredicate: provePredicate,
+    proveComparison: proveComparison,
   };
   return self;
+}
+function inputTypeAssumptions(
+  table: TypeTable,
+  ref: TypeRef,
+): readonly Predicate[] {
+  const node = table.node(table.unfoldTransparent(ref));
+  if (node.kind !== "named" || !isTypeId(node.id)) {
+    return [];
+  }
+  const predicate = table.predicateOf(node.id);
+  return predicate === undefined ? [] : [predicate];
 }
 function typeAssumptionsAt(
   table: TypeTable,

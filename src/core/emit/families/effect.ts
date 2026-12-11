@@ -4,12 +4,10 @@ import {
   callArguments,
   type Emitted,
   emitted,
-  free,
   type Kid,
   plainEmitted,
   PREC,
 } from "../emitted.ts";
-import { alt, assignment, braces, type Doc, hard, indent } from "../doc.ts";
 import {
   type ExprOf,
   hoistedOperands,
@@ -53,64 +51,13 @@ export function effectStructural(
   }
   if (e.kind === "race-all") {
     const effect = c.scope.effect("Effect");
-    if (e.jobs.kind === "array" && e.jobs.elements.length > 0) {
-      return plainEmitted([
-        `${effect}.raceAll`,
-        callArguments([kid(e.jobs, undefined)]),
-      ]);
-    }
-    const jobs = c.scope.temp();
-    // Evaluate the array once before the empty check.
     return plainEmitted([
-      `((${jobs}) => ${jobs}.length === 0 ? ${effect}.die(new RangeError("race of no jobs")) : ${effect}.raceAll(${jobs}))(`,
-      free(kid(e.jobs, undefined)),
-      ")",
+      `${effect}.raceAll`,
+      callArguments([kid(e.jobs, undefined)]),
     ]);
   }
   const unreachable: never = e;
   return unreachable;
-}
-/**
- * Runs `build` on a duration that has passed the negative check. The check is a
- * defect (a thrown RangeError inside `Effect.suspend`), like the retry delay.
- */
-function guardedDuration(
-  c: ExprCore,
-  duration: Emitted,
-  build: (ms: Emitted) => Emitted,
-): Emitted {
-  const ms = c.scope.temp();
-  return suspendedBlock(c, [
-    numberBinding(ms, duration),
-    rangeGuard(`${ms} < 0`, "negative duration"),
-    ["return ", free(build(plainEmitted(ms))), ";"],
-  ]);
-}
-/** `Effect.suspend(() => { statements })`, one statement on each line. */
-function suspendedBlock(c: ExprCore, statements: readonly Doc[]): Emitted {
-  return plainEmitted([
-    `${c.scope.effect("Effect")}.suspend(() => `,
-    braces(statements),
-    ")",
-  ]);
-}
-function numberBinding(name: string, value: Emitted): Doc {
-  return [assignment(`const ${name}: number`, free(value), undefined), ";"];
-}
-/**
- * `if (test) throw new RangeError(message);`. `deno fmt` adds braces when the
- * statement does not fit on its line.
- */
-function rangeGuard(test: string, message: string): Doc {
-  const raise: Doc = [
-    "throw new RangeError",
-    callArguments([plainEmitted(JSON.stringify(message))]),
-    ";",
-  ];
-  return alt([
-    [`if (${test}) `, raise],
-    [`if (${test}) {`, indent([hard, raise]), hard, "}"],
-  ]);
 }
 export function effectLeaf(
   c: ExprCore,
@@ -139,24 +86,14 @@ export function effectLeaf(
     ]);
   }
   if (e.kind === "random-int") {
-    // The bound check is a defect, like the negative duration.
     const random = c.scope.effect("Random");
-    const min = c.scope.temp();
-    const max = c.scope.temp();
-    return suspendedBlock(c, [
-      numberBinding(min, children[0]),
-      numberBinding(max, children[1]),
-      rangeGuard(`!(${max} > ${min})`, "randomInt needs max greater than min"),
-      [
-        "return ",
-        `${random}.nextIntBetween`,
-        callArguments([
-          plainEmitted(min),
-          plainEmitted(max),
-          plainEmitted("{ halfOpen: true }"),
-        ]),
-        ";",
-      ],
+    return plainEmitted([
+      `${random}.nextIntBetween`,
+      callArguments([
+        children[0],
+        children[1],
+        plainEmitted("{ halfOpen: true }"),
+      ]),
     ]);
   }
   if (e.kind === "run") {
@@ -196,18 +133,13 @@ export function effectLeaf(
   }
   if (e.kind === "timeout") {
     const hoisted = e.job.execution === "effect";
-    return guardedDuration(
-      c,
-      children[hoisted ? 1 : 0],
-      (ms) =>
-        plainEmitted([
-          `${effect}.timeout`,
-          callArguments([
-            c.suspended(e.job, hoisted ? children[0] : undefined),
-            ms,
-          ]),
-        ]),
-    );
+    return plainEmitted([
+      `${effect}.timeout`,
+      callArguments([
+        c.suspended(e.job, hoisted ? children[0] : undefined),
+        children[hoisted ? 1 : 0],
+      ]),
+    ]);
   }
   if (e.kind === "uninterruptible") {
     const job = hoistedOperands([e.job], children)[0];
@@ -217,11 +149,7 @@ export function effectLeaf(
     ]);
   }
   if (e.kind === "sleep") {
-    return guardedDuration(
-      c,
-      children[0],
-      (ms) => plainEmitted([`${effect}.sleep`, callArguments([ms])]),
-    );
+    return plainEmitted([`${effect}.sleep`, callArguments([children[0]])]);
   }
   const unreachable: never = e;
   return unreachable;
