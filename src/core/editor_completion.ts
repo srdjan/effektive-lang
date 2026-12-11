@@ -492,6 +492,7 @@ export function completionsAt(
   const next = previousToken + 1;
   if (
     context === "value" && previousToken >= 0 &&
+    !nameContext.insideDeclaration &&
     !(lexed.kinds[next] === TokenKind.Newline &&
       lexed.ends[next] <= site.start)
   ) {
