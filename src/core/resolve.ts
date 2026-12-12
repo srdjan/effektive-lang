@@ -37,6 +37,7 @@ import {
 import type {
   CapabilityId,
   ErrorId,
+  LifecycleId,
   LocalId,
   ServiceId,
   TypeId,
@@ -280,6 +281,10 @@ export type Target =
     readonly id: ServiceId;
   }
   | {
+    readonly kind: "lifecycle";
+    readonly id: LifecycleId;
+  }
+  | {
     readonly kind: "value";
     readonly id: ValueId;
   }
@@ -323,8 +328,8 @@ export function targetText(target: Target): TargetText {
   }
   if (
     target.kind === "type" || target.kind === "error" ||
-    target.kind === "service" || target.kind === "value" ||
-    target.kind === "cap" ||
+    target.kind === "service" || target.kind === "lifecycle" ||
+    target.kind === "value" || target.kind === "cap" ||
     target.kind === "local"
   ) {
     return target.id;
@@ -411,6 +416,7 @@ const KIND_DESCRIPTIONS: Record<Target["kind"], string> = {
   type: "a type",
   error: "an error",
   service: "a service",
+  lifecycle: "a lifecycle",
   value: "a value",
   cap: "a service method",
   local: "a local binding",
@@ -664,6 +670,12 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       return {
         target: { kind: "service", id: id("service") },
         service: { module: module, entry: decl },
+        span: span,
+      };
+    }
+    if (decl.kind === "lifecycle") {
+      return {
+        target: { kind: "lifecycle", id: id("lifecycle") },
         span: span,
       };
     }
@@ -1294,6 +1306,21 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
             resolverSelf = resolverClause(kid);
           } else {
             resolverSelf = resolverResolveType(kid);
+          }
+        }
+      }
+    } else if (decl.kind === "lifecycle") {
+      for (const clause of kidsOf(resolverTree, node)) {
+        const ck = kindOf(resolverTree, clause);
+        if (
+          ck === SyntaxKind.LifecycleInitial ||
+          ck === SyntaxKind.LifecycleTerminal ||
+          ck === SyntaxKind.LifecycleTransition
+        ) {
+          for (
+            const state of kidsOfKind(resolverTree, clause, SyntaxKind.Name)
+          ) {
+            resolverSelf = resolverTypeRef(state);
           }
         }
       }

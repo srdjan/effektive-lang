@@ -847,6 +847,7 @@
                 "value:collections#$builtin/fold/9bf50209798a",
                 "value:collections#$builtin/map/8d563422cc9f"
               ],
+              "lifecycles": [],
               "module": "effektive:prelude",
               "services": [],
               "types": [],
@@ -1001,7 +1002,7 @@
           "sources": [
             "collections.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "collections",
@@ -1209,7 +1210,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"collections.ts\",\n  \"sources\": [\n    \"collections.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;AAAA;AAAA,oC;;AACA;AAAA,wC;;AAEA;AAAA;AAAA;AAAA;AAAA,oC;;AAEA;AAAA;AAAA;AAAA,sCACwB,KAAP,QAAc,UAAU,WAAxB,CADjB;AAAA,SAEM,MAAJ,KAAY,UAAU,SAAtB,CAFF;AAAA,E;;AAKA;AAAA,EACO,OAAL,gBAAiB,iBAAiB,WAAM,MAAN,CAAlC,EAAc,CAAd,CADF,C;;\"\n}\n",
-        "hash": "7a63e30a642b3b03"
+        "hash": "9c35f457950a63b4"
       },
       {
         "name": "log",
@@ -1397,7 +1398,7 @@
           "sources": [
             "log.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "log",
@@ -1461,7 +1462,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"log.ts\",\n  \"sources\": [\n    \"log.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAA;AAAA,0C;;AAEA;AAAA;AAAA;AAAA;AAAA,M;;AAEA;AAAA;AAAA,sB;;;;;;;AAIA;AAAA;AAAA;AAAA;AAAA;AAAA,EACE,6CAAc,OAAd,wBADF,C;;\"\n}\n",
-        "hash": "062d85203e971172"
+        "hash": "03607360f3c3e9bd"
       },
       {
         "name": "main",
@@ -1638,6 +1639,7 @@
                 "value:users#getUser",
                 "value:users#rename"
               ],
+              "lifecycles": [],
               "module": "users",
               "services": [
                 {
@@ -1995,6 +1997,7 @@
                 "type:users-service#User",
                 "type:users-service#UserId"
               ],
+              "lifecycles": [],
               "module": "users-service",
               "services": [
                 {
@@ -2186,7 +2189,7 @@
           "sources": [
             "main.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "main",
@@ -2232,7 +2235,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"main.ts\",\n  \"sources\": [\n    \"main.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;AAGA;AAAA,EAAgD,YAAY,IAAZ,CAAhD,C;;\"\n}\n",
-        "hash": "ca1dfd649b6e695b"
+        "hash": "d5e2f3e7d19516e2"
       },
       {
         "name": "pay",
@@ -3604,7 +3607,7 @@
           "sources": [
             "pay.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "pay",
@@ -4046,7 +4049,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"pay.ts\",\n  \"sources\": [\n    \"pay.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,4C;;AAEA;AAAA,0C;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA,sC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA,qB;;AAKA;AAAA;AAAA,uB;;;;;;;;;;;AAIA;AAAA,EACE;AAAA;AAAA,MAAM,6CAAY,EAAZ,gBAAN;AAAA;AAAA,sBAEU,YAAK,yBAAL,CAFV;AAAA,2BACiB,qBADjB;AAAA;AAAA;AAAA,IADF,C;;AAMA;AAAA,EAAsC;AAAA,IACpC;AAAA,qBAAM;AAAA;AAAA;AAAA,2CAAgB,gBAAhB;AAAA;AAAA;AAAA;AAAA,SAAN;AAAA;AAAA;AAAA,KADoC;AAAA,WAEpC,KAFoC;AAAA,IAAtC,C;;AAKA,oCACE,KAAK,KAAL,UAAoB,eAApB,EADF,E;;AAGA;AAAA,EAAoC;AAAA,IAClC,kCAAY,KAAZ,EADkC;AAAA,WAElC,KAFkC;AAAA,IAApC,C;;AAKA;AAAA;AAAA;AAAA;AAAA;AAAA,EACsD;AAAA,yBACtC,iBAAU,EAAV,CADsC;AAAA,2BAEpC,mBAAY,KAAZ,CAFoC;AAAA,wBAGvC,SAAS,OAAT,CAHuC;AAAA,WAIpD,iBAAU,IAAV,CAJoD;AAAA,IADtD,C;;\"\n}\n",
-        "hash": "2bd4c683bf8ff4ae"
+        "hash": "48ffd57ea98bc3a7"
       },
       {
         "name": "users",
@@ -5426,6 +5429,7 @@
                 "type:users-service#User",
                 "type:users-service#UserId"
               ],
+              "lifecycles": [],
               "module": "users-service",
               "services": [
                 {
@@ -5619,6 +5623,7 @@
                 "value:users#$builtin/filter/7a9929b94d90",
                 "value:users#$builtin/map/82c7a139cda0"
               ],
+              "lifecycles": [],
               "module": "effektive:prelude",
               "services": [],
               "types": [],
@@ -5722,7 +5727,7 @@
           "sources": [
             "users.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "users",
@@ -6110,7 +6115,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"users.ts\",\n  \"sources\": [\n    \"users.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;AASA;AAAA;AAAA;AAAA;AAAA;AAAA,EACE;AAAA;AAAA,MAAM;AAAA,6CAAW,EAAX;AAAA;AAAA,OAAN;AAAA;AAAA,sBAEU,YAAK,uBAAL,CAFV;AAAA,0BACgB,oBADhB;AAAA;AAAA;AAAA,IADF,C;;AAMA;AAAA;AAAA;AAAA;AAAA;AAAA,EAAqF;AAAA,uBACtE,eAAQ,EAAR,CADsE;AAAA,0BAEnE,KAAK,IAAL,QAFmE;AAAA,IAGnF;AAAA,gCAAW,OAAX;AAAA;AAAA,KAHmF;AAAA,WAInF,OAJmF;AAAA,IAArF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EACM;AAAA,WACF,gBAAQ,EAAR,OADE;AAAA,IAAJ;AAAA;AAAA,8CAGwB,uBAHxB;AAAA;AAAA,GADF,C;;AAOA;AAAA;AAAA;AAAA;AAAA;AAAA,EAAwD;AAAA,uCACxC;AAAA;AAAA;AAAA,KADwC;AAAA,wCAEhC,KAAP,QAAc,UAAU,WAAxB,CAFuC;AAAA,WAGlD,MAAJ,KAAY,UAAU,SAAtB,CAHsD;AAAA,IAAxD,C;;\"\n}\n",
-        "hash": "47317a0f0fffa6b7"
+        "hash": "fb22fed17adba362"
       },
       {
         "name": "users-service",
@@ -6350,7 +6355,7 @@
           "sources": [
             "users-service.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "users-service",
@@ -6414,7 +6419,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"users-service.ts\",\n  \"sources\": [\n    \"users-service.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;AAAA;AAAA,wC;;AACA;AAAA,oC;;AAEA;AAAA;AAAA;AAAA;AAAA;AAAA,oC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA,8B;;\"\n}\n",
-        "hash": "f202156e79e38c50"
+        "hash": "9c0ddebf57f898a3"
       }
     ]
   },
@@ -7736,7 +7741,7 @@
           "sources": [
             "m.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "m",
@@ -8043,7 +8048,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"m.ts\",\n  \"sources\": [\n    \"m.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;AAAA;AAAA,kC;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA,iB;;AACA;AAAA,EAAkD;AAAA,yBAAa,2BAAb;AAAA;AAAA,MAA0B;AAAA,eAAE,iBAAF;AAAA,QAA1B;AAAA;AAAA,MAAiD;AAAA,eAAE,kBAAF;AAAA,QAAjD;AAAA,GAAlD,C;;AACA;AAAA,EAAyC;AAAA,IAAgB,MAAhB;AAAA,IAAwB,iBAAxB;AAAA,GAAzC,C;;AAEA;AAAA;AAAA;AAAA,KAAkE,2BAAa,YAAb,EAA2B,KAA3B,CAAlE,C;;AACA;AAAA,EAA8D,oBAAa,YAAb,EAA2B,KAA3B,CAA9D,C;;AACA;AAAA,EAAsE,YAAX,YAAyB,KAAzB,CAA3D,C;;AAHA,2DAAkC,kBAAlC,C;;\"\n}\n",
-        "hash": "a7bef3fe5449eada"
+        "hash": "5a56c3f42921dbe3"
       }
     ]
   },
@@ -8200,7 +8205,7 @@
           "sources": [
             "empty-effect.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "empty-effect",
@@ -8273,7 +8278,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"empty-effect.ts\",\n  \"sources\": [\n    \"empty-effect.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;AAAA;AAAA,kC;;AACA;AAAA,EAAoC,eAAM,uBAAN,CAApC,C;;\"\n}\n",
-        "hash": "3bf4dafa6a0d71c2"
+        "hash": "eb0390f3045c4f3b"
       },
       {
         "name": "tagged",
@@ -8688,7 +8693,7 @@
           "sources": [
             "tagged.eff"
           ],
-          "version": 15
+          "version": 16
         },
         "emitted": {
           "module": "tagged",
@@ -8833,7 +8838,7 @@
           ]
         },
         "map": "{\n  \"version\": 3,\n  \"file\": \"tagged.ts\",\n  \"sources\": [\n    \"tagged.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,sC;;AACA;AAAA,sC;;AACA;AAAA,oC;;AACA,kCAAkC,WAAM,UAAU,EAAV,EAAN,CAAlC,C;;AACA;AAAA,EACE;AAAA;AAAA,gBACc,QADd;AAAA;AAAA,gBAEc,QAFd;AAAA,yBAAM,IAAN,CADF,C;;\"\n}\n",
-        "hash": "807656f045004c38"
+        "hash": "c93e2e03ffd80055"
       }
     ]
   }

@@ -31,6 +31,7 @@ import {
   checkServiceDecl,
   checkTypeDecl,
 } from "./declaration_checks.ts";
+import { checkLifecycleDecl } from "./lifecycle_checks.ts";
 
 function checkBuiltinShape(
   ctx: Ctx,
@@ -472,6 +473,20 @@ function checkImport(
     ctx = add(ctx, s.id, `${path}.services[${j}].id`, s.span);
     ctx = checkServiceDecl(ctx, s, `${path}.services[${j}]`, seenMethods);
   }
+  let seenLifecycleStates = emptySet<string>();
+  for (const entry of imp.lifecycles.entries()) {
+    const lc = entry[1];
+    const j = entry[0];
+    ctx = add(ctx, lc.id, `${path}.lifecycles[${j}].id`, lc.span);
+    const checked = checkLifecycleDecl(
+      ctx,
+      lc,
+      `${path}.lifecycles[${j}]`,
+      seenLifecycleStates,
+    );
+    ctx = checked.ctx;
+    seenLifecycleStates = checked.seenStates;
+  }
   for (const entry of imp.values.entries()) {
     const v = entry[1];
     const j = entry[0];
@@ -508,13 +523,14 @@ function checkImport(
   if (imp.module !== PRELUDE_MODULE) return ctx;
   if (
     imp.bindings.length > 0 || imp.types.length > 0 ||
-    imp.errors.length > 0 || imp.services.length > 0
+    imp.errors.length > 0 || imp.services.length > 0 ||
+    imp.lifecycles.length > 0
   ) {
     ctx = flag(
       ctx,
       AREA.identity,
       path,
-      "the prelude import has no bindings, types, errors, or services",
+      "the prelude import has no bindings, types, errors, services, or lifecycles",
       span,
     );
   }

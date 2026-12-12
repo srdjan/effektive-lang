@@ -885,6 +885,39 @@
       }
     ]
   },
+  "errors-lifecycle-rules": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "lifecycle-rules.eff:15:14: error lifecycle/003: non-terminal state `Stuck` in lifecycle `OrderFlow` cannot reach any terminal state\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "lifecycle-rules.eff:17:14: error lifecycle/004: state `Impossible` in lifecycle `OrderFlow` has an unsatisfiable `where` invariant\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "lifecycle-rules.eff:20:3: error lifecycle/001: terminal state `Shipped` in lifecycle `OrderFlow` cannot have outgoing transitions\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "lifecycle-rules.eff:22:3: error lifecycle/002: state `Orphan` in lifecycle `OrderFlow` is unreachable from any initial state\n"
+      },
+      {
+        "kind": "stdout",
+        "text": "lifecycle-rules.eff:30:3: error lifecycle/005: cannot construct lifecycle state `Paid` of `OrderFlow` directly; it is not an initial state and requires a predecessor state (`Pending`) in scope\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 5 diagnostics\n"
+      }
+    ]
+  },
   "errors-module-bad-specifier": {
     "args": [
       "check",

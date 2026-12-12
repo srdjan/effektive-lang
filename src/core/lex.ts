@@ -59,6 +59,7 @@ export const TokenKind = {
   KwWith: 48,
   Percent: 49,
   EffectArrow: 50,
+  ThinArrow: 51,
 } as const;
 
 export type TokenKind = (typeof TokenKind)[keyof typeof TokenKind];
@@ -99,10 +100,10 @@ export type LexerStatus = boolean;
 export type TokenDescription = string;
 export type LexerNumber = number;
 
-/** The kind that has the number `value`. The numbers run from Eof to EffectArrow without gaps. */
+/** The kind that has the number `value`. The numbers run from Eof to ThinArrow without gaps. */
 export function tokenKind(value: LexerNumber): TokenKind | undefined {
   return Number.isInteger(value) && value >= TokenKind.Eof &&
-      value <= TokenKind.EffectArrow
+      value <= TokenKind.ThinArrow
     ? value as TokenKind
     : undefined;
 }
@@ -166,6 +167,7 @@ const OPERATOR_KIND_VALUES: readonly TokenKind[] = [
   TokenKind.QuestionQuestion,
   TokenKind.Arrow,
   TokenKind.EffectArrow,
+  TokenKind.ThinArrow,
   TokenKind.EqEqEq,
   TokenKind.BangEqEq,
   TokenKind.Lt,
@@ -201,9 +203,10 @@ export const OPERATOR_KINDS: OperatorKinds = { has: hasOperatorKind };
  * position when the word acts as a keyword. Each of them reads the words of the
  * roles it needs from this table.
  *
- * - `declaration`: names the declaration form (`type`, `error`, `service`).
+ * - `declaration`: names the declaration form (`type`, `error`, `service`, `lifecycle`).
  * - `modifier`: marks a type declaration (`sealed`, `secret`, `tagged`).
  * - `method-modifier`: marks a service method replayability contract (`readonly`, `idempotent`).
+ * - `lifecycle-clause`: marks an entry or terminal clause inside a `lifecycle` declaration (`initial`, `terminal`).
  * - `clause`: starts a clause of a header (`fails`, `provides`).
  * - `positional`: a keyword only in one syntactic position (`where`, `using`).
  * - `import`: belongs to an import header (`from`, `imports`).
@@ -212,11 +215,14 @@ const CONTEXTUAL_ROLES = {
   type: "declaration",
   error: "declaration",
   service: "declaration",
+  lifecycle: "declaration",
   sealed: "modifier",
   secret: "modifier",
   tagged: "modifier",
   readonly: "method-modifier",
   idempotent: "method-modifier",
+  initial: "lifecycle-clause",
+  terminal: "lifecycle-clause",
   fails: "clause",
   provides: "clause",
   where: "positional",
@@ -247,6 +253,7 @@ const DECLARATION_START_WORDS: readonly LexerText[] = [
   "type",
   "error",
   "service",
+  "lifecycle",
   "sealed",
   "secret",
 ];
@@ -258,7 +265,7 @@ export function isDeclarationStartWord(
 ): LexerStatus {
   if (lexed.kinds[index] !== TokenKind.Ident) return false;
   const length = lexed.ends[index] - lexed.starts[index];
-  if (length < 4 || length > 8) {
+  if (length < 4 || length > 9) {
     return false;
   }
   const word = lexed.text.slice(lexed.starts[index], lexed.ends[index]);
@@ -374,6 +381,7 @@ const TOKEN_NAMES: readonly TokenDescription[] = [
   "`with`",
   "`%`",
   "`~>`",
+  "`->`",
 ];
 
 /** A short name for messages. */
@@ -462,7 +470,6 @@ function singleToken(code: LexerNumber): TokenKind | undefined {
   if (code === 0x3a) return TokenKind.Colon;
   if (code === 0x3b) return TokenKind.Semicolon;
   if (code === 0x2b) return TokenKind.Plus;
-  if (code === 0x2d) return TokenKind.Minus;
   if (code === 0x2a) return TokenKind.Star;
   if (code === 0x25) return TokenKind.Percent;
   return undefined;
@@ -974,6 +981,18 @@ export function lex(source: LexerText, text: LexerText): Lexed {
         tokenCount = appendToken(scanned.kind, index, scanned.end);
         index = scanned.end;
       }
+      continue;
+    }
+    if (code === 0x2d) {
+      const scanned = pairToken(
+        text,
+        index,
+        0x3e,
+        TokenKind.ThinArrow,
+        TokenKind.Minus,
+      );
+      tokenCount = appendToken(scanned.kind, index, scanned.end);
+      index = scanned.end;
       continue;
     }
     if (code === 0x7e && next === 0x3e) {

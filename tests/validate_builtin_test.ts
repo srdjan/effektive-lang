@@ -615,7 +615,7 @@ Deno.test("the prelude import with only a binding is rejected", () => {
       Object.assign(prelude.bindings, [{ name: "x", target: map.id }]);
     }),
     [
-      "validation/001 imports[1]: the prelude import has no bindings, types, errors, or services",
+      "validation/001 imports[1]: the prelude import has no bindings, types, errors, services, or lifecycles",
     ],
   );
 });
@@ -675,7 +675,7 @@ Deno.test("the prelude import with only a service is rejected", () => {
       Object.assign(importOf(ir, "effektive:prelude").services, [service]);
     }),
     [
-      "validation/001 imports[1]: the prelude import has no bindings, types, errors, or services",
+      "validation/001 imports[1]: the prelude import has no bindings, types, errors, services, or lifecycles",
     ],
   );
 });

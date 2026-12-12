@@ -453,10 +453,10 @@ Deno.test("BP2-28.L2: a lowered IR with deletions and null values gives an array
       threws.slice(0, 4).join("\n")
     }`,
   );
-  assertEquals(sorted(counts), [["deleted", 97], ["deleted, valid", 6], [
+  assertEquals(sorted(counts), [["deleted", 97], ["deleted, valid", 5], [
     "null",
     95,
-  ], ["null, valid", 3]]);
+  ], ["null, valid", 2]]);
 });
 
 Deno.test("BP2-28.L2: a lowered IR with wrong-kind nodes gives an array of diagnostics and no exception", () => {

@@ -106,6 +106,7 @@ function methodModifierOpeners(
 ): ReadonlySet<number> {
   let openers = emptySet<number>();
   let inService = false;
+  let inLifecycle = false;
   let braceDepth = 0;
   let parenDepth = 0;
   let methodStart = false;
@@ -117,13 +118,15 @@ function methodModifierOpeners(
       continue;
     }
     if (kind === TokenKind.LBrace) {
+      const headerWord = i >= 2 ? text.slice(starts[i - 2], ends[i - 2]) : "";
       if (
         braceDepth === 0 &&
         tokenKind(kinds[i - 1]) === TokenKind.Ident &&
-        text.slice(starts[i - 2], ends[i - 2]) === "service" &&
+        (headerWord === "service" || headerWord === "lifecycle") &&
         startsDeclarationAfter(tokenKind(kinds[i - 3]))
       ) {
-        inService = true;
+        inService = headerWord === "service";
+        inLifecycle = headerWord === "lifecycle";
         methodStart = true;
       } else {
         methodStart = false;
@@ -133,7 +136,10 @@ function methodModifierOpeners(
     }
     if (kind === TokenKind.RBrace) {
       braceDepth = Math.max(0, braceDepth - 1);
-      if (braceDepth === 0) inService = false;
+      if (braceDepth === 0) {
+        inService = false;
+        inLifecycle = false;
+      }
       methodStart = false;
       continue;
     }
@@ -147,6 +153,18 @@ function methodModifierOpeners(
         tokenKind(kinds[i + 1]) === TokenKind.Ident &&
         (text.slice(starts[i], ends[i]) === "readonly" ||
           text.slice(starts[i], ends[i]) === "idempotent")
+      ) {
+        openers = openers.add(i);
+      }
+      methodStart = false;
+    } else if (
+      inLifecycle && braceDepth === 1 && parenDepth === 0 && methodStart
+    ) {
+      if (
+        kind === TokenKind.Ident &&
+        tokenKind(kinds[i + 1]) === TokenKind.Ident &&
+        (text.slice(starts[i], ends[i]) === "initial" ||
+          text.slice(starts[i], ends[i]) === "terminal")
       ) {
         openers = openers.add(i);
       }

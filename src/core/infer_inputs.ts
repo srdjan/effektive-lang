@@ -374,6 +374,10 @@ function InputEngine(
       case SyntaxKind.RecordBinding:
       case SyntaxKind.BindingField:
       case SyntaxKind.ShorthandBinding:
+      case SyntaxKind.LifecycleDecl:
+      case SyntaxKind.LifecycleInitial:
+      case SyntaxKind.LifecycleTerminal:
+      case SyntaxKind.LifecycleTransition:
         return NO_EVIDENCE;
       default: {
         const unreachable: never = kind;

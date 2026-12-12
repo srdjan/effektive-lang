@@ -2111,3 +2111,115 @@ Deno.test("e2e cli: secret non-interference, Redacted runtime, forbidDeclassify,
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli enforces verified lifecycle state machines end to end", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "lifecycle-workflow" },
+    async (project) => {
+      const build = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(build.exit, 0, build.stdout + build.stderr);
+
+      const emittedOrders = await Deno.readTextFile(
+        `${project.root}/orders.ts`,
+      );
+      assert(
+        !emittedOrders.includes("OrderFlow"),
+        "lifecycle must emit zero runtime code or imports",
+      );
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        shippedTag: "contracts#Shipped",
+        adjustedTotal: 750,
+        tracking: "trk-42",
+        cancelledTag: "contracts#Cancelled",
+        cancelShippedFailed: true,
+        decodedTag: "contracts#Paid",
+      }]);
+
+      // Contract diff: removing a transition is MAJOR, adding one is MINOR.
+      const baseSnap = await project.cli(["interface", "."]);
+      assertEquals(baseSnap.exit, 0, baseSnap.stdout + baseSnap.stderr);
+      await project.edit("base.json", baseSnap.stdout);
+      const origContracts = await Deno.readTextFile(
+        `${project.root}/contracts.eff`,
+      );
+      await project.edit(
+        "contracts.eff",
+        origContracts.replace(
+          "Pending -> Paid | Cancelled",
+          "Pending -> Paid | Shipped | Cancelled",
+        ),
+      );
+      const minorDiff = await project.cli([
+        "diff",
+        "base.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(minorDiff.exit, 0, minorDiff.stdout + minorDiff.stderr);
+      assert(
+        minorDiff.stdout.includes("MINOR") &&
+          minorDiff.stdout.includes("Pending -> Shipped"),
+        minorDiff.stdout,
+      );
+
+      await project.edit(
+        "contracts.eff",
+        origContracts.replace(
+          "Paid -> Paid | Shipped | Cancelled",
+          "Paid -> Paid | Shipped",
+        ),
+      );
+      const origOrders = await Deno.readTextFile(`${project.root}/orders.eff`);
+      await project.edit(
+        "orders.eff",
+        origOrders.replace(
+          "Paid(p) => Cancelled({ id: p.id, reason: reason }),",
+          "Paid(p) => fail(InvalidTransition({ id: p.id })),",
+        ),
+      );
+      const majorDiff = await project.cli([
+        "diff",
+        "base.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(majorDiff.exit, 1, majorDiff.stdout + majorDiff.stderr);
+      assert(
+        majorDiff.stdout.includes("MAJOR") &&
+          majorDiff.stdout.includes("removed transition `Paid -> Cancelled`"),
+        majorDiff.stdout,
+      );
+      await project.edit("contracts.eff", origContracts);
+      await project.edit("orders.eff", origOrders);
+      await project.remove("base.json");
+
+      // Illegal transitions, in-place terminal update, and schemaMake forge fail check.
+      await project.edit(
+        "bad.eff",
+        'import { Order, OrderId, Paid, Pending, Shipped, Text } from "./contracts.eff"\n' +
+          "const paidSchema: Schema<Paid> = schema()\n" +
+          "const badForge = (id: OrderId, receipt: Text): Paid => Paid({ id: id, total: 10, receipt: receipt })\n" +
+          "const badJump = (s: Shipped, receipt: Text): Paid => Paid({ id: s.id, total: 10, receipt: receipt })\n" +
+          'const badUpdate = (s: Shipped): Shipped => ({ ...s, tracking: "x" })\n' +
+          "const badMake = (id: OrderId, receipt: Text): Paid ~> schemaMake(paidSchema, { id: id, total: 10, receipt: receipt })\n" +
+          'const badUnnarrowed = (o: Order): Shipped => Shipped({ id: "1", receipt: "r", tracking: "t" })\n',
+      );
+      const badCheck = await project.cli(["check", "."]);
+      assertEquals(badCheck.exit, 1, badCheck.stdout + badCheck.stderr);
+      assert(
+        badCheck.stdout.includes("lifecycle/005") &&
+          badCheck.stdout.includes("`Shipped` cannot transition to `Paid`") &&
+          badCheck.stdout.includes(
+            "without a `Shipped -> Shipped` transition",
+          ) &&
+          badCheck.stdout.includes("without narrowing to a predecessor state"),
+        badCheck.stdout,
+      );
+      await project.remove("bad.eff");
+    },
+  );
+  assertReceipt(receipt);
+});

@@ -122,6 +122,7 @@ function payloadEntries(imp: Import): readonly (readonly [string, Json])[] {
     ...imp.types.map((t) => [t.id, t] as const),
     ...imp.errors.map((e) => [e.id, e] as const),
     ...imp.services.map((s) => [s.id, s] as const),
+    ...imp.lifecycles.map((lc) => [lc.id, lc] as const),
     ...imp.values.map((v) => [v.id, v] as const),
   ];
 }

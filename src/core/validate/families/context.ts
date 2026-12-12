@@ -20,6 +20,7 @@ import type { Ctx } from "../world_table.ts";
 export type ValidatorCore = {
   readonly env: TypeEnv;
   readonly ctx: Ctx;
+  activeLocals(): Iterable<Type>;
   add(area: AreaCode, path: string, what: string, span: Span): Report;
   accepts(expression: Expr, source: Type, target: Type, path: string): boolean;
   proveBuiltinPredicate(

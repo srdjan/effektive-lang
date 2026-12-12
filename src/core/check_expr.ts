@@ -62,6 +62,10 @@ import {
   pattern,
   type PatternContext,
 } from "./check_patterns.ts";
+import {
+  transitionViolationMessage,
+  updateViolationMessage,
+} from "./lifecycle.ts";
 import { DURATION_ID, isClosedUnitId, SCHEMA_ERROR_ID } from "./ir.ts";
 import type {
   CapabilityId,
@@ -1849,6 +1853,19 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     noun: "tagged record" | "type with identity",
     args: readonly Arg[],
   ): NodeInfo {
+    const lifecycle = benv.env.lifecycles.get(id);
+    if (lifecycle !== undefined) {
+      const violation = transitionViolationMessage(
+        table,
+        module,
+        lifecycle,
+        id,
+        refinements.snapshot().locals.values(),
+      );
+      if (violation !== undefined) {
+        checker = report("lifecycle/005", violation, node);
+      }
+    }
     if (args.length !== 1) {
       checker = report(
         "type-mismatch/004",
@@ -2800,6 +2817,19 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         type = table.record(inferred);
       } else type = target.ref;
       if (target.kind === "construct") {
+        const lifecycle = benv.env.lifecycles.get(target.id);
+        if (lifecycle !== undefined) {
+          const violation = transitionViolationMessage(
+            table,
+            module,
+            lifecycle,
+            target.id,
+            refinements.snapshot().locals.values(),
+          );
+          if (violation !== undefined) {
+            checker = report("lifecycle/005", violation, node);
+          }
+        }
         checker = recordFact(node, {
           kind: "identity-construction",
           identity: target.id,
@@ -2898,15 +2928,21 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     }
     const result = finish(node, base.type, combine(infos));
     const identity = table.node(table.unfoldTransparent(base.type));
-    if (
-      identity.kind === "named" && isTypeId(identity.id) &&
-      table.predicateOf(identity.id) !== undefined
-    ) {
-      checker = preserveRefinementState(
-        node,
-        identity.id,
-        "the record update",
-      );
+    if (identity.kind === "named" && isTypeId(identity.id)) {
+      const lifecycle = benv.env.lifecycles.get(identity.id);
+      if (lifecycle !== undefined) {
+        const violation = updateViolationMessage(lifecycle, identity.id);
+        if (violation !== undefined) {
+          checker = report("lifecycle/005", violation, node);
+        }
+      }
+      if (table.predicateOf(identity.id) !== undefined) {
+        checker = preserveRefinementState(
+          node,
+          identity.id,
+          "the record update",
+        );
+      }
     }
     return result;
   }
@@ -3880,6 +3916,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
             if (type !== undefined) {
               refinements = refinements.addLocal(binding, type, undefined);
             }
+          } else if (patternFact.kind === "tagged") {
+            refinements = refinements.addLocal(
+              bodyLocalId(bodyTable.declaration, `$match${patternNode}`),
+              table.named(patternFact.tagged),
+              undefined,
+            );
           }
         }
       }
@@ -3925,6 +3967,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     module: module,
     targets: targets,
     services: benv.env.services,
+    lifecycles: benv.env.lifecycles,
+    activeLocals: () => refinements.snapshot().locals.values(),
     infos: bodyTable.info,
     facts: bodyTable.facts,
     valueType: valueType,

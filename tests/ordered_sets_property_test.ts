@@ -527,7 +527,7 @@ function moduleWithSets(
   };
   return {
     format: "light-functional-ir",
-    version: 15,
+    version: 16,
     module: "a",
     sources: ["a.eff"],
     imports: [],

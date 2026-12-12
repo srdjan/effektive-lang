@@ -32,6 +32,7 @@ fixtures/**/*.ts.map
 !fixtures/e2e/cli/concurrency-and-refinement-proofs/main.ts
 !fixtures/e2e/cli/total-indexing-and-host-audit/main.ts
 !fixtures/e2e/cli/secret-non-interference/main.ts
+!fixtures/e2e/cli/lifecycle-workflow/main.ts
 editors/vscode/node_modules/
 playground/dist/
 .playwright-mcp/

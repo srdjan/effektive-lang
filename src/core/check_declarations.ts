@@ -15,6 +15,9 @@ import {
   type ErrorId,
   type FunctionType,
   isClosedUnitId,
+  type LifecycleDecl,
+  type LifecycleId,
+  type LifecycleTransition,
   type MethodDecl,
   type ServiceDecl,
   type ServiceId,
@@ -24,6 +27,12 @@ import {
   type ValueId,
   type WrittenParts,
 } from "./ir.ts";
+import {
+  isLifecycleStateUnsatisfiable,
+  lifecycleStatesOf,
+  reachableLifecycleStates,
+  trapLifecycleStates,
+} from "./lifecycle.ts";
 import { isCycle, stronglyConnectedComponents } from "./graph.ts";
 import { flattenIdentityMembers } from "./patterns.ts";
 import { predicateFromSource } from "./predicate_source.ts";
@@ -127,9 +136,11 @@ function createModuleChecker(
   info: ModuleInfo,
   env: TypeEnv,
   servicesById: Map<ServiceId, ServiceDecl>,
+  lifecyclesByState: Map<TypeId, LifecycleDecl>,
 ): ModuleChecker {
   let checker: ModuleChecker;
   let serviceIndex = servicesById;
+  let lifecycleIndex = lifecyclesByState;
   const sink: Diagnostic[] = [];
   const deferredSchemas: DeferredSchema[] = [];
   let lowerer = deferredTypeLowerer(env, sink, deferredSchemas);
@@ -154,6 +165,7 @@ function createModuleChecker(
   }[] = [];
   const recordIdentities: RecordIdentity[] = [];
   const services: ServiceDecl[] = [];
+  const lifecycles: LifecycleDecl[] = [];
   let methodTypes = emptyMap<CapabilityId, TypeRef>();
   let values = emptyMap<ValueId, ValueSignature>();
   let exports: DeclarationId[] = [];
@@ -197,6 +209,18 @@ function createModuleChecker(
         checker = checkService(entry);
       }
     }
+    const localTagged = setFrom<TypeId>(
+      types
+        .filter((t) =>
+          t.definition.kind === "nominal" && Boolean(t.definition.tagged)
+        )
+        .map((t) => t.id),
+    );
+    for (const entry of entries) {
+      if (entry.kind === "lifecycle") {
+        checker = checkLifecycle(entry, localTagged);
+      }
+    }
     for (const entry of entries) {
       if (entry.kind === "const") {
         checker = checkConst(entry);
@@ -216,6 +240,7 @@ function createModuleChecker(
       types: types,
       errors: errors,
       services: services,
+      lifecycles: lifecycles,
       methodTypes: methodTypes,
       values: values,
       exports: exports,
@@ -903,6 +928,215 @@ function createModuleChecker(
     serviceIndex = serviceIndex.set(id, declaration);
     return checker;
   }
+  function checkLifecycle(
+    entry: DeclEntry,
+    localTagged: ReadonlySet<TypeId>,
+  ): ModuleChecker {
+    const id: LifecycleId = declarationIdOf("lifecycle", entry.name);
+    let initialSet = emptySet<TypeId>();
+    let terminalSet = emptySet<TypeId>();
+    let edges = emptyMap<TypeId, Set<TypeId>>();
+    let stateSpans = emptyMap<TypeId, Span>();
+    let outgoingSpans = emptyMap<TypeId, Span>();
+    let sawInitialClause = false;
+
+    function recordStateSpan(stateId: TypeId, span: Span): Map<TypeId, Span> {
+      if (!stateSpans.has(stateId)) {
+        stateSpans = stateSpans.set(stateId, span);
+      }
+      return stateSpans;
+    }
+
+    function resolveState(nameNode: NodeId): TypeId | undefined {
+      const target = env.targets.get(nameNode);
+      if (target === undefined || target.kind === "unresolved") {
+        return undefined;
+      }
+      const span = nodeSpan(tree, nameNode);
+      if (target.kind !== "type" || !localTagged.has(target.id)) {
+        const name = nodeText(tree, nameNode);
+        lowerer = lowerer.report(
+          "lifecycle/001",
+          `lifecycle state \`${name}\` must be a local \`tagged type\` declared in this module`,
+          span,
+          undefined,
+        );
+        return undefined;
+      }
+      const existingOwner = lifecycleIndex.get(target.id);
+      if (existingOwner !== undefined && existingOwner.id !== id) {
+        lowerer = lowerer.report(
+          "lifecycle/001",
+          `state \`${
+            shortName(target.id)
+          }\` already belongs to lifecycle \`${existingOwner.name}\``,
+          span,
+          undefined,
+        );
+        return undefined;
+      }
+      stateSpans = recordStateSpan(target.id, span);
+      return target.id;
+    }
+
+    for (const clause of kidsOf(tree, entry.node)) {
+      const ck = kindOf(tree, clause);
+      if (ck === SyntaxKind.LifecycleInitial) {
+        sawInitialClause = true;
+        for (const nameNode of kidsOfKind(tree, clause, SyntaxKind.Name)) {
+          const stateId = resolveState(nameNode);
+          if (stateId === undefined) continue;
+          if (initialSet.has(stateId)) {
+            lowerer = lowerer.report(
+              "lifecycle/001",
+              `duplicate initial state \`${
+                shortName(stateId)
+              }\` in lifecycle \`${entry.name}\``,
+              nodeSpan(tree, nameNode),
+              undefined,
+            );
+          } else {
+            initialSet = initialSet.add(stateId);
+          }
+        }
+      } else if (ck === SyntaxKind.LifecycleTerminal) {
+        for (const nameNode of kidsOfKind(tree, clause, SyntaxKind.Name)) {
+          const stateId = resolveState(nameNode);
+          if (stateId === undefined) continue;
+          if (terminalSet.has(stateId)) {
+            lowerer = lowerer.report(
+              "lifecycle/001",
+              `duplicate terminal state \`${
+                shortName(stateId)
+              }\` in lifecycle \`${entry.name}\``,
+              nodeSpan(tree, nameNode),
+              undefined,
+            );
+          } else {
+            terminalSet = terminalSet.add(stateId);
+          }
+        }
+      } else if (ck === SyntaxKind.LifecycleTransition) {
+        const names = kidsOfKind(tree, clause, SyntaxKind.Name);
+        if (names.length < 2) continue;
+        const fromNode = names[0];
+        const fromId = resolveState(fromNode);
+        if (fromId !== undefined && !outgoingSpans.has(fromId)) {
+          outgoingSpans = outgoingSpans.set(fromId, nodeSpan(tree, clause));
+        }
+        for (const toNode of names.slice(1)) {
+          const toId = resolveState(toNode);
+          if (fromId === undefined || toId === undefined) continue;
+          const existing = edges.get(fromId) ?? emptySet<TypeId>();
+          if (existing.has(toId)) {
+            lowerer = lowerer.report(
+              "lifecycle/001",
+              `duplicate transition \`${shortName(fromId)} -> ${
+                shortName(toId)
+              }\` in lifecycle \`${entry.name}\``,
+              nodeSpan(tree, toNode),
+              undefined,
+            );
+          } else {
+            edges = edges.set(fromId, existing.add(toId));
+          }
+        }
+      }
+    }
+
+    if (initialSet.size === 0 && !sawInitialClause) {
+      lowerer = lowerer.report(
+        "lifecycle/001",
+        `lifecycle \`${entry.name}\` must declare at least one \`initial\` state`,
+        entry.nameSpan,
+        undefined,
+      );
+    }
+
+    for (const termId of [...terminalSet].sort(compareText)) {
+      if (edges.has(termId)) {
+        lowerer = lowerer.report(
+          "lifecycle/001",
+          `terminal state \`${
+            shortName(termId)
+          }\` in lifecycle \`${entry.name}\` cannot have outgoing transitions`,
+          outgoingSpans.get(termId) ?? stateSpans.get(termId) ?? entry.nameSpan,
+          undefined,
+        );
+      }
+    }
+
+    const transitions: LifecycleTransition[] = [...edges.entries()]
+      .sort((a, b) => compareText(a[0], b[0]))
+      .map((item) => ({
+        from: item[0],
+        to: [...item[1]].sort(compareText),
+      }));
+
+    const declaration: LifecycleDecl = {
+      kind: "lifecycle",
+      id: id,
+      name: entry.name,
+      initial: [...initialSet].sort(compareText),
+      transitions: transitions,
+      terminal: [...terminalSet].sort(compareText),
+      span: entry.span,
+    };
+
+    const allStates = lifecycleStatesOf(declaration);
+    if (declaration.initial.length > 0) {
+      const reachable = reachableLifecycleStates(declaration);
+      for (const stateId of allStates) {
+        if (!reachable.has(stateId)) {
+          lowerer = lowerer.report(
+            "lifecycle/002",
+            `state \`${
+              shortName(stateId)
+            }\` in lifecycle \`${entry.name}\` is unreachable from any initial state`,
+            stateSpans.get(stateId) ?? entry.nameSpan,
+            undefined,
+          );
+        }
+      }
+    }
+
+    for (const trapId of trapLifecycleStates(declaration)) {
+      const msg = declaration.terminal.length > 0
+        ? `non-terminal state \`${
+          shortName(trapId)
+        }\` in lifecycle \`${entry.name}\` cannot reach any terminal state`
+        : `state \`${
+          shortName(trapId)
+        }\` in lifecycle \`${entry.name}\` has no outgoing transitions and is not declared \`terminal\``;
+      lowerer = lowerer.report(
+        "lifecycle/003",
+        msg,
+        stateSpans.get(trapId) ?? entry.nameSpan,
+        undefined,
+      );
+    }
+
+    for (const stateId of allStates) {
+      if (isLifecycleStateUnsatisfiable(table, stateId)) {
+        lowerer = lowerer.report(
+          "lifecycle/004",
+          `state \`${
+            shortName(stateId)
+          }\` in lifecycle \`${entry.name}\` has an unsatisfiable \`where\` invariant`,
+          stateSpans.get(stateId) ?? entry.nameSpan,
+          undefined,
+        );
+      }
+    }
+
+    lifecycles[lifecycles.length] = declaration;
+    for (const stateId of allStates) {
+      if (!lifecycleIndex.has(stateId)) {
+        lifecycleIndex = lifecycleIndex.set(stateId, declaration);
+      }
+    }
+    return checker;
+  }
   function base(entry: DeclEntry): SignatureBase {
     return {
       name: entry.name,
@@ -1176,10 +1410,18 @@ export function checkModuleDeclarations(
   imported: ReadonlyMap<string, TypeGraph>,
 ): ModuleDeclarations {
   let services = emptyMap<ServiceId, ServiceDecl>();
+  let lifecycles = emptyMap<TypeId, LifecycleDecl>();
   for (const graph of imported.values()) {
     table = loadGraph(table, graph);
     for (const service of graph.services) {
       services = services.set(service.id, service);
+    }
+    for (const lc of graph.lifecycles ?? []) {
+      for (const stateId of lifecycleStatesOf(lc)) {
+        if (!lifecycles.has(stateId)) {
+          lifecycles = lifecycles.set(stateId, lc);
+        }
+      }
     }
   }
   const env: TypeEnv = {
@@ -1189,6 +1431,7 @@ export function checkModuleDeclarations(
     defectArms: resolution.defectArms,
     table: table,
     services: services,
+    lifecycles: lifecycles,
   };
-  return createModuleChecker(info, env, services).run();
+  return createModuleChecker(info, env, services, lifecycles).run();
 }

@@ -20,6 +20,7 @@ import {
   type TypeDecl,
 } from "../ir.ts";
 import { checkRefinementDeclaration } from "./refinements.ts";
+import { checkLifecycleDecl } from "./lifecycle_checks.ts";
 import { containsSecret, dataOnly } from "./typing.ts";
 import { type Ctx, flag } from "./world_table.ts";
 import {
@@ -32,6 +33,7 @@ const KIND_PREFIX = {
   type: "type:",
   error: "error:",
   service: "service:",
+  lifecycle: "lifecycle:",
   function: "value:",
   constant: "value:",
 } as const;
@@ -273,6 +275,7 @@ export function checkErrorDecl(
 export function checkDeclarationHeaders(ctx: Ctx, ir: ModuleIR): Report {
   let seen = emptySet<string>();
   const seenMethods = emptySet<string>();
+  let seenLifecycleStates = emptySet<string>();
   for (const entry of ir.declarations.entries()) {
     const d = entry[1];
     const i = entry[0];
@@ -301,6 +304,10 @@ export function checkDeclarationHeaders(ctx: Ctx, ir: ModuleIR): Report {
     else if (d.kind === "error") ctx = checkErrorDecl(ctx, d, path);
     else if (d.kind === "service") {
       ctx = checkServiceDecl(ctx, d, path, seenMethods);
+    } else if (d.kind === "lifecycle") {
+      const checked = checkLifecycleDecl(ctx, d, path, seenLifecycleStates);
+      ctx = checked.ctx;
+      seenLifecycleStates = checked.seenStates;
     } else {
       ctx = checkDeclaredType(ctx, d.type, `${path}.type`, d.span);
     }

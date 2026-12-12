@@ -1,0 +1,18 @@
+export type OrderId = string
+export type Text = string
+export type Cents = int where (n) => n >= 0
+
+export tagged type Pending = { id: OrderId, total: Cents }
+export tagged type Paid = { id: OrderId, total: Cents, receipt: Text } where (p) => p.total > 0
+export tagged type Shipped = { id: OrderId, receipt: Text, tracking: Text }
+export tagged type Cancelled = { id: OrderId, reason: Text }
+export type Order = Pending | Paid | Shipped | Cancelled
+
+export error InvalidTransition = { id: OrderId }
+
+export lifecycle OrderFlow {
+  initial Pending
+  Pending -> Paid | Cancelled
+  Paid -> Paid | Shipped | Cancelled
+  terminal Shipped, Cancelled
+}

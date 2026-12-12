@@ -6,6 +6,7 @@ import { emptyMap, emptySet, setFrom } from "../runtime.ts";
 import type {
   ErrorDecl,
   Field,
+  LifecycleDecl,
   MethodDecl,
   ModuleIR,
   ServiceDecl,
@@ -32,6 +33,8 @@ export type World = {
   readonly types: ReadonlyMap<string, TypeDecl>;
   readonly errors: ReadonlyMap<string, ErrorDecl>;
   readonly services: ReadonlyMap<string, ServiceDecl>;
+  readonly lifecycles: ReadonlyMap<string, LifecycleDecl>;
+  readonly lifecyclesByState: ReadonlyMap<string, LifecycleDecl>;
   readonly methods: ReadonlyMap<string, MethodDecl>;
   /** The recorded type of every value a module can reference. */
   readonly values: ReadonlyMap<string, Type>;
@@ -57,6 +60,7 @@ export function buildWorld(ir: ModuleIR): World {
   let types = emptyMap<string, TypeDecl>();
   let errors = emptyMap<string, ErrorDecl>();
   let services = emptyMap<string, ServiceDecl>();
+  let lifecycles = emptyMap<string, LifecycleDecl>();
   let values = emptyMap<string, Type>();
   let builtins = emptyMap<string, string>();
   let builtinMetadata = emptyMap<string, BuiltinInfo>();
@@ -64,12 +68,16 @@ export function buildWorld(ir: ModuleIR): World {
     if (d.kind === "type") types = addFirst(types, d.id, d);
     else if (d.kind === "error") errors = addFirst(errors, d.id, d);
     else if (d.kind === "service") services = addFirst(services, d.id, d);
+    else if (d.kind === "lifecycle") lifecycles = addFirst(lifecycles, d.id, d);
     else values = addFirst(values, d.id, d.type);
   }
   for (const imp of ir.imports) {
     for (const t of imp.types) types = addFirst(types, t.id, t);
     for (const e of imp.errors) errors = addFirst(errors, e.id, e);
     for (const s of imp.services) services = addFirst(services, s.id, s);
+    for (const lc of imp.lifecycles) {
+      lifecycles = addFirst(lifecycles, lc.id, lc);
+    }
     for (const v of imp.values) {
       values = addFirst(values, v.id, v.type);
       if (imp.module === PRELUDE_MODULE && !builtins.has(v.id)) {
@@ -83,6 +91,21 @@ export function buildWorld(ir: ModuleIR): World {
   let methods = emptyMap<string, MethodDecl>();
   for (const s of services.values()) {
     for (const m of s.methods) methods = addFirst(methods, m.id, m);
+  }
+  let lifecyclesByState = emptyMap<string, LifecycleDecl>();
+  for (const lc of lifecycles.values()) {
+    for (const s of lc.initial) {
+      lifecyclesByState = addFirst(lifecyclesByState, s, lc);
+    }
+    for (const s of lc.terminal) {
+      lifecyclesByState = addFirst(lifecyclesByState, s, lc);
+    }
+    for (const edge of lc.transitions) {
+      lifecyclesByState = addFirst(lifecyclesByState, edge.from, lc);
+      for (const target of edge.to) {
+        lifecyclesByState = addFirst(lifecyclesByState, target, lc);
+      }
+    }
   }
   let aliases = emptyMap<string, Type>();
   let identities = emptySet<string>();
@@ -133,6 +156,8 @@ export function buildWorld(ir: ModuleIR): World {
     types: types,
     errors: errors,
     services: services,
+    lifecycles: lifecycles,
+    lifecyclesByState: lifecyclesByState,
     methods: methods,
     values: values,
     builtins: builtins,

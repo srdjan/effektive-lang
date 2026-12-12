@@ -25,6 +25,7 @@ import {
   isPreludeModule,
   relativeSpecifier,
 } from "../paths.ts";
+import { isLifecycleId } from "../ids.ts";
 import { compareText } from "../util.ts";
 import { internal } from "./failure.ts";
 import {
@@ -260,6 +261,7 @@ export function ModuleState(
       continue;
     }
     for (const binding of imported.bindings) {
+      if (isLifecycleId(binding.target)) continue;
       moduleStateBound = moduleStateBound.set(binding.target, binding.name);
       moduleStateForeignImports = moduleStateAddImport(
         binding.target,

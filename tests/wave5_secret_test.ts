@@ -391,7 +391,7 @@ export secret type ApiKey = string
 export const roundtrip = (s: Text): Text => declassify(ApiKey(s))
 `,
   }, "app");
-  assert(foreignOpen.ir.version === 15);
+  assert(foreignOpen.ir.version === 16);
 });
 
 // ------------------------------------------------------------------ Architecture rules, matrix, diff

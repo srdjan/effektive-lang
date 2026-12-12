@@ -87,7 +87,7 @@
       "patterns": [
         {
           "name": "storage.type.declaration.effektive",
-          "match": "\\b(?:type|error|service)\\b"
+          "match": "\\b(?:type|error|service|lifecycle)\\b"
         },
         {
           "name": "storage.modifier.effektive",
@@ -112,6 +112,10 @@
         {
           "name": "storage.modifier.effektive",
           "match": "\\b(?:readonly|idempotent)\\b(?=\\s+[A-Za-z_$][A-Za-z0-9_$]*\\s*\\()"
+        },
+        {
+          "name": "keyword.other.clause.effektive",
+          "match": "\\b(?:initial|terminal)\\b(?=\\s+[A-Z][A-Za-z0-9_$]*)"
         },
         {
           "name": "keyword.control.effektive",
@@ -156,6 +160,10 @@
         {
           "name": "keyword.control.arrow.effect.effektive",
           "match": "~>"
+        },
+        {
+          "name": "keyword.operator.transition.effektive",
+          "match": "->"
         },
         {
           "name": "keyword.operator.spread.effektive",

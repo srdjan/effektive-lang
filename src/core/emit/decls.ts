@@ -310,6 +310,9 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     if (declaration.kind === "service") {
       return declarationEmitterServiceDeclaration(declaration);
     }
+    if (declaration.kind === "lifecycle") {
+      return "";
+    }
     if (declaration.kind === "function") {
       return declarationEmitterFunctionDeclaration(declaration);
     }

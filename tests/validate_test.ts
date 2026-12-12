@@ -470,7 +470,7 @@ for (const version of [1, 2, 3, 4, 8, 9, 10, 11, 13, 14]) {
     assert(
       diagnostics.some((diagnostic) =>
         diagnostic.code === "validation/008" &&
-        diagnostic.message.includes("light-functional-ir version 15") &&
+        diagnostic.message.includes("light-functional-ir version 16") &&
         diagnostic.message.includes(`version ${version}`)
       ),
     );

@@ -1,6 +1,17 @@
 // Schema construction, directional transformations, defaults and recursion checks.
 import { shortName } from "../ids.ts";
-import { type CapabilityId, SCHEMA_ERROR_ID, SCHEMA_ISSUE_ID } from "../ir.ts";
+import {
+  type CapabilityId,
+  type LifecycleDecl,
+  SCHEMA_ERROR_ID,
+  SCHEMA_ISSUE_ID,
+  type TypeId,
+} from "../ir.ts";
+import {
+  lifecycleStatesInType,
+  transitionViolationMessage,
+} from "../lifecycle.ts";
+import { compareText } from "../util.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
 import { panic } from "../source.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
@@ -48,6 +59,8 @@ export type SchemaContext =
     report(code: DiagnosticCode, message: string, node: NodeId): SchemaContext;
     fact(node: NodeId, fact: NodeFact): SchemaContext;
     readonly infos: ReadonlyMap<NodeId, NodeInfo>;
+    readonly lifecycles: ReadonlyMap<TypeId, LifecycleDecl>;
+    activeLocals(): Iterable<TypeRef>;
     kidsOfKind(node: NodeId, kind: SyntaxKind): NodeId[];
     expr(node: NodeId, expected: TypeRef | undefined): NodeInfo;
   };
@@ -1049,6 +1062,35 @@ function schemaOperationCall(
         }\`, which cannot cross a raw schema boundary`,
         args[1].node,
       );
+    }
+  }
+  if (op === "make" && schema !== undefined) {
+    const decodedStates = lifecycleStatesInType(
+      c.table,
+      c.lifecycles,
+      schema.decoded,
+    );
+    if (decodedStates.size > 0) {
+      const inputStates = lifecycleStatesInType(
+        c.table,
+        c.lifecycles,
+        input.type,
+      );
+      for (const stateId of [...decodedStates].sort(compareText)) {
+        if (inputStates.has(stateId)) continue;
+        const lc = c.lifecycles.get(stateId);
+        if (lc === undefined) continue;
+        const violation = transitionViolationMessage(
+          c.table,
+          c.module,
+          lc,
+          stateId,
+          c.activeLocals(),
+        );
+        if (violation !== undefined) {
+          c = c.report("lifecycle/005", violation, node);
+        }
+      }
     }
   }
   if (op === "encode" && schema !== undefined) {

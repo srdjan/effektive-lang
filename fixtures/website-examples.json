@@ -127,6 +127,7 @@
         "spec-refined-entry",
         "spec-sealed-types",
         "spec-secret-types",
+        "spec-lifecycle",
         "spec-cents",
         "spec-core-data",
         "spec-text-len",

@@ -4,6 +4,7 @@ import type { Predicate, ProofCertificate } from "./predicates.ts";
 export type TypeId = `type:${string}`;
 export type ErrorId = `error:${string}`;
 export type ServiceId = `service:${string}`;
+export type LifecycleId = `lifecycle:${string}`;
 export type CapabilityId = `cap:${string}`;
 /** A reserved Effect runtime requirement, discharged by `scoped`. */
 export const SCOPE_CAPABILITY: CapabilityId = "cap:effect/Scope";
@@ -275,6 +276,21 @@ export type ServiceDecl = {
   readonly span: Span;
 };
 
+export type LifecycleTransition = {
+  readonly from: TypeId;
+  readonly to: readonly TypeId[];
+};
+
+export type LifecycleDecl = {
+  readonly kind: "lifecycle";
+  readonly id: LifecycleId;
+  readonly name: string;
+  readonly initial: readonly TypeId[];
+  readonly transitions: readonly LifecycleTransition[];
+  readonly terminal: readonly TypeId[];
+  readonly span: Span;
+};
+
 /** Which parts of a function contract are closed. A closed set bounds the body from above. An open set equals the body set. */
 export type WrittenParts = {
   readonly result: boolean;
@@ -305,8 +321,19 @@ export type ConstantDecl = {
   readonly span: Span;
 };
 
-export type Declaration = TypeDecl | ErrorDecl | ServiceDecl | FunctionDecl | ConstantDecl;
-export type DeclarationId = TypeId | ErrorId | ServiceId | ValueId;
+export type Declaration =
+  | TypeDecl
+  | ErrorDecl
+  | ServiceDecl
+  | LifecycleDecl
+  | FunctionDecl
+  | ConstantDecl;
+export type DeclarationId =
+  | TypeId
+  | ErrorId
+  | ServiceId
+  | LifecycleId
+  | ValueId;
 
 export type Import = {
   readonly module: string;
@@ -318,11 +345,12 @@ export type Import = {
   readonly types: readonly TypeDecl[];
   readonly errors: readonly ErrorDecl[];
   readonly services: readonly ServiceDecl[];
+  readonly lifecycles: readonly LifecycleDecl[];
 };
 
 export type ModuleIR = {
   readonly format: "light-functional-ir";
-  readonly version: 15;
+  readonly version: 16;
   readonly module: string;
   /** A validator also receives immutable source texts keyed by these identifiers. */
   readonly sources: readonly string[];

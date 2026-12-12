@@ -1762,7 +1762,8 @@ function targetId(target: Target | undefined): DeclarationId | undefined {
   if (target === undefined) return undefined;
   if (
     target.kind === "type" || target.kind === "error" ||
-    target.kind === "service" || target.kind === "value"
+    target.kind === "service" || target.kind === "lifecycle" ||
+    target.kind === "value"
   ) {
     return target.id;
   }
@@ -1820,6 +1821,7 @@ function lowerImports(
       types: payload.types,
       errors: payload.errors,
       services: payload.services,
+      lifecycles: payload.lifecycles,
     };
   }
   return { ok: true, value: imports };
@@ -1852,6 +1854,7 @@ function preludeImport(
     types: [],
     errors: [],
     services: [],
+    lifecycles: [],
   };
 }
 function lowerDeclarations(
@@ -1865,7 +1868,12 @@ function lowerDeclarations(
   }[] = [];
   const decls = module.declarations;
   for (
-    const declaration of [...decls.types, ...decls.errors, ...decls.services]
+    const declaration of [
+      ...decls.types,
+      ...decls.errors,
+      ...decls.services,
+      ...decls.lifecycles,
+    ]
   ) {
     found[found.length] = {
       start: declaration.span.start,
@@ -2018,7 +2026,7 @@ export function lowerModule(
     ok: true,
     value: {
       format: "light-functional-ir",
-      version: 15,
+      version: 16,
       module: module,
       sources: [checkedModule.path],
       imports: prelude === undefined

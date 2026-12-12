@@ -20,6 +20,7 @@ import {
   TriviaKind,
 } from "./lex.ts";
 import { parseFileFresh } from "./project.ts";
+import { kindOf, SyntaxKind, type SyntaxTree, walk } from "./syntax.ts";
 import type { TypeRef } from "./types.ts";
 import { emptyMap, emptySet, indices, mapFrom, setFrom } from "./runtime.ts";
 import type { Span } from "./source.ts";
@@ -66,6 +67,20 @@ function contextualModifierStarts(index: FileIndex): ReadonlySet<number> {
   return setFrom(starts);
 }
 
+/** Starts of contextual `initial` / `terminal` clauses inside `lifecycle` declarations. */
+function lifecycleClauseStarts(tree: SyntaxTree): ReadonlySet<number> {
+  const starts: number[] = [];
+  const walked = walk(tree, tree.root, (node) => {
+    const k = kindOf(tree, node);
+    if (
+      k === SyntaxKind.LifecycleInitial || k === SyntaxKind.LifecycleTerminal
+    ) {
+      starts[starts.length] = tree.starts[node];
+    }
+  });
+  return walked === undefined ? setFrom(starts) : setFrom(starts);
+}
+
 function resolvedKind(
   revision: Revision,
   occurrence: SymbolOccurrence,
@@ -78,7 +93,9 @@ function resolvedKind(
   }
   if (target.kind === "builtin-type") return "type";
   if (target.kind === "error") return "class";
-  if (target.kind === "service") return "interface";
+  if (target.kind === "service" || target.kind === "lifecycle") {
+    return "interface";
+  }
   if (target.kind === "cap") {
     return target.id === SCOPE_CAPABILITY ? "interface" : "method";
   }
@@ -136,6 +153,10 @@ export function semanticClassifications(
     : undefined;
   const moduleInfo = matching?.moduleInfoAt(path);
   const fileIndex = moduleInfo?.index ?? parsed?.index;
+  const syntaxTree = moduleInfo?.tree ?? parsed?.parsed.tree;
+  const lifecycleKeywords = syntaxTree === undefined
+    ? emptySet<number>()
+    : lifecycleClauseStarts(syntaxTree);
   const contextualModifiers = fileIndex === undefined
     ? emptySet<number>()
     : contextualModifierStarts(fileIndex);
@@ -173,6 +194,7 @@ export function semanticClassifications(
     if (
       kind === TokenKind.Ident &&
       (contextualModifiers.has(span.start) ||
+        lifecycleKeywords.has(span.start) ||
         isFromKeyword(word, tokenKind(lexed.kinds[i + 1])))
     ) return "keyword";
     if (

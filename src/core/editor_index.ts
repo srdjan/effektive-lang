@@ -35,7 +35,7 @@ export function declarationKind(
 ): DeclarationKind | undefined {
   if (kind === "type") return "type";
   if (kind === "error") return "class";
-  if (kind === "service") return "interface";
+  if (kind === "service" || kind === "lifecycle") return "interface";
   return undefined;
 }
 type DeclarationName = string;

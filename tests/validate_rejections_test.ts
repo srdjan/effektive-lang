@@ -572,7 +572,7 @@ const ROWS: readonly Row[] = [
       preludeImport(ir).types.push(structuredClone(filesImport(ir).types[0]));
     },
     expected: [
-      "validation/001 imports[1]: the prelude import has no bindings, types, errors, or services",
+      "validation/001 imports[1]: the prelude import has no bindings, types, errors, services, or lifecycles",
     ],
   },
   {
@@ -916,7 +916,7 @@ const ROWS: readonly Row[] = [
       Object.assign(ir, { format: "other-ir", version: 9 });
     },
     expected: [
-      "validation/008 format: expected the format light-functional-ir version 15, recorded other-ir version 9",
+      "validation/008 format: expected the format light-functional-ir version 16, recorded other-ir version 9",
     ],
   },
   {

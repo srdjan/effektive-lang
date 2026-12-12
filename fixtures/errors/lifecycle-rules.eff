@@ -1,0 +1,30 @@
+type Text = string
+type Pos = int where (n) => n > 0
+
+tagged type Pending = { id: Text }
+tagged type Paid = { id: Text }
+tagged type Shipped = { id: Text }
+tagged type Orphan = { id: Text }
+tagged type Stuck = { id: Text }
+tagged type Impossible = { amount: Pos } where (s) => s.amount < 0
+
+lifecycle OrderFlow {
+  initial Pending
+  Pending -> Paid
+  // error: lifecycle/003
+  Pending -> Stuck
+  // error: lifecycle/004
+  Pending -> Impossible
+  Paid -> Shipped
+  // error: lifecycle/001
+  Shipped -> Pending
+  // error: lifecycle/002
+  Orphan -> Shipped
+  Stuck -> Stuck
+  Impossible -> Shipped
+  terminal Shipped
+}
+
+const badForge = (id: Text): Paid =>
+  // error: lifecycle/005
+  Paid({ id: id })

@@ -111,6 +111,10 @@ import {
   widenType,
 } from "./typing.ts";
 import { checkTypeIds } from "./type_checks.ts";
+import {
+  allowsLifecycleUpdate,
+  hasLifecycleWitness,
+} from "./lifecycle_checks.ts";
 import { type Ctx, flag } from "./world_table.ts";
 import type { ValidatorCore } from "./families/context.ts";
 import { type Comp, derivedResult, fittedResult, type Out } from "./results.ts";
@@ -1440,6 +1444,22 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         e.span,
       );
     }
+    const baseIdentity = unfoldTransparent(env, base.type);
+    if (baseIdentity.kind === "named") {
+      const lc = ctx.world.lifecyclesByState.get(baseIdentity.id);
+      if (
+        lc !== undefined &&
+        !allowsLifecycleUpdate(lc, baseIdentity.id)
+      ) {
+        ctx = flag(
+          ctx,
+          AREA.types,
+          path,
+          `updating lifecycle state ${baseIdentity.id} in place requires a self-transition`,
+          e.span,
+        );
+      }
+    }
     const unfolded = unfold(env, base.type);
     const fields = unfolded.kind === "union" ||
         (unfolded.kind === "named" && env.errors.has(unfolded.id))
@@ -1517,6 +1537,19 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           show(decl.definition.base)
         }`,
         e.value.span,
+      );
+    }
+    const lifecycle = ctx.world.lifecyclesByState.get(e.nominal);
+    if (
+      lifecycle !== undefined &&
+      !hasLifecycleWitness(env, lifecycle, e.nominal, scope.values())
+    ) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.nominal`,
+        `constructing lifecycle state ${e.nominal} requires a declared predecessor state in scope`,
+        e.span,
       );
     }
     if (
@@ -2785,6 +2818,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
   const validator: BodyValidator = {
     ctx: ctx,
     env: env,
+    activeLocals: () => scope.values(),
     add: add,
     accepts: accepts,
     proveBuiltinPredicate: proveBuiltinPredicate,

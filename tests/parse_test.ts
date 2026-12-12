@@ -1039,7 +1039,7 @@ export const f = (): Int
 
 Deno.test("syntax: hoisted kindName returns the exact name for every SyntaxKind and fallback for unknown", () => {
   const entries = Object.entries(SyntaxKind);
-  assertEquals(entries.length, 72);
+  assertEquals(entries.length, 76);
   for (const [name, value] of entries) {
     assertEquals(kindName(value), name);
   }

@@ -17,6 +17,7 @@ type Category =
   | "module"
   | "sealed"
   | "secret"
+  | "lifecycle"
   | "validation";
 
 export type Severity = "error";
@@ -494,6 +495,36 @@ export const DIAGNOSTIC_CODES = {
       "A value containing a `secret` type flows into a forbidden sink (an `error` field, `log`, `schemaEncode`, or `unknown`).",
     repair:
       "Keep secret values out of logs, errors, wire encodings, and `unknown`; call `declassify(...)` only inside an authorized adapter.",
+  },
+  "lifecycle/001": {
+    description:
+      "A `lifecycle` declaration is malformed: it lacks an `initial` state, names a non-local or non-tagged state, reuses a state owned by another lifecycle, duplicates an entry or transition, or gives a `terminal` state outgoing transitions.",
+    repair:
+      "Declare at least one `initial` state, reference only local `tagged type` states belonging to at most one lifecycle, remove duplicates, and keep `terminal` states without outgoing edges.",
+  },
+  "lifecycle/002": {
+    description:
+      "A state declared in a `lifecycle` is unreachable from every `initial` state.",
+    repair:
+      "Add a transition path from an `initial` state to this state, or remove the unreachable state from the lifecycle.",
+  },
+  "lifecycle/003": {
+    description:
+      "A non-terminal `lifecycle` state is a dead end or cannot reach any `terminal` state.",
+    repair:
+      "Add a transition path from this state to a `terminal` state, or declare this state as `terminal`.",
+  },
+  "lifecycle/004": {
+    description:
+      "A `lifecycle` state has an unsatisfiable `where` invariant (including its field refinements), so no value of that state can ever exist.",
+    repair:
+      "Fix the contradictory `where` or field refinement predicates on the state so at least one valid value satisfies them.",
+  },
+  "lifecycle/005": {
+    description:
+      "Code constructs or updates a non-initial `lifecycle` state without a statically valid predecessor state in lexical scope.",
+    repair:
+      "Narrow or accept a declared predecessor state before constructing this state, declare the transition in the `lifecycle`, or decode from an external boundary with `schemaDecode`.",
   },
   "validation/001": {
     description:

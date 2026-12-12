@@ -84,6 +84,10 @@ export const SyntaxKind = {
   ResourceUse: 71,
   ResourceRelease: 72,
   FinallyClause: 73,
+  LifecycleDecl: 74,
+  LifecycleInitial: 75,
+  LifecycleTerminal: 76,
+  LifecycleTransition: 77,
 } as const;
 
 export type SyntaxKind = (typeof SyntaxKind)[keyof typeof SyntaxKind];

@@ -197,6 +197,29 @@ function hoverPass(
   }
   for (const occurrence of occurrences) {
     if (
+      occurrence.target.kind !== "lifecycle" ||
+      !covers(occurrence.span, offset, afterEnd)
+    ) continue;
+    const targetId = occurrence.target.id;
+    const lc = module.declarations.lifecycles.find((d) => d.id === targetId);
+    const name = revision.declEntry(targetId)?.name ??
+      shortName(targetId);
+    const parts: string[] = [];
+    if (lc !== undefined && lc.initial.length > 0) {
+      parts[parts.length] = `initial ${lc.initial.map(shortName).join(", ")}`;
+    }
+    if (lc !== undefined && lc.terminal.length > 0) {
+      parts[parts.length] = `terminal ${lc.terminal.map(shortName).join(", ")}`;
+    }
+    const detail = parts.length > 0 ? ` (${parts.join("; ")})` : "";
+    return {
+      span: occurrence.span,
+      contract: `lifecycle ${name}${detail}`,
+      declaration: undefined,
+    };
+  }
+  for (const occurrence of occurrences) {
+    if (
       occurrence.target.kind !== "cap" ||
       !covers(occurrence.span, offset, afterEnd)
     ) continue;
@@ -304,6 +327,7 @@ export type EditorSymbolKind =
   | "type"
   | "error"
   | "service"
+  | "lifecycle"
   | "method";
 
 export type EditorSymbol = {

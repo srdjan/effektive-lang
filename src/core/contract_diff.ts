@@ -16,11 +16,13 @@ import type {
   ErrorId,
   Field,
   FunctionType,
+  LifecycleDecl,
   MethodDecl,
   Replayability,
   ServiceDecl,
   Type,
   TypeDecl,
+  TypeId,
   ValueId,
 } from "./ir.ts";
 import { constant, entails, type Predicate } from "./predicates.ts";
@@ -38,6 +40,7 @@ export type ContractMethodDecl = Omit<MethodDecl, "span">;
 export type ContractServiceDecl = Omit<ServiceDecl, "span" | "methods"> & {
   readonly methods: readonly ContractMethodDecl[];
 };
+export type ContractLifecycleDecl = Omit<LifecycleDecl, "span">;
 export type ContractAmbient = {
   readonly clock?: true;
   readonly random?: true;
@@ -55,6 +58,7 @@ export type ContractPayload = {
   readonly types: readonly ContractTypeDecl[];
   readonly errors: readonly ContractErrorDecl[];
   readonly services: readonly ContractServiceDecl[];
+  readonly lifecycles?: readonly ContractLifecycleDecl[];
 };
 export type ModuleContract = {
   readonly hash: string;
@@ -67,7 +71,13 @@ export type ProjectInterface = {
 
 export type SemVerBump = "patch" | "minor" | "major";
 export type ChangeLevel = "minor" | "major";
-export type ChangeKind = "module" | "value" | "type" | "error" | "service";
+export type ChangeKind =
+  | "module"
+  | "value"
+  | "type"
+  | "error"
+  | "service"
+  | "lifecycle";
 
 export type ContractChange = {
   readonly module: string;
@@ -118,6 +128,17 @@ function stripServiceDecl(d: ServiceDecl): ContractServiceDecl {
   };
 }
 
+function stripLifecycleDecl(d: LifecycleDecl): ContractLifecycleDecl {
+  return {
+    kind: "lifecycle",
+    id: d.id,
+    name: d.name,
+    initial: d.initial,
+    transitions: d.transitions,
+    terminal: d.terminal,
+  };
+}
+
 function ambientOf(
   usage: AmbientUsage | undefined,
 ): ContractAmbient | undefined {
@@ -136,7 +157,8 @@ function stripInterfacePayload(
   payload: InterfacePayload,
   ambient: ReadonlyMap<ValueId, AmbientUsage>,
 ): ContractPayload {
-  return {
+  const lifecycles = payload.lifecycles.map(stripLifecycleDecl);
+  const base: ContractPayload = {
     exports: payload.exports,
     values: payload.values.map((v): ContractValueDecl => {
       const flags = ambientOf(ambient.get(v.id));
@@ -146,6 +168,7 @@ function stripInterfacePayload(
     errors: payload.errors.map(stripErrorDecl),
     services: payload.services.map(stripServiceDecl),
   };
+  return lifecycles.length === 0 ? base : { ...base, lifecycles: lifecycles };
 }
 
 /** Builds a span-free, canonical interface snapshot from a checked project. */
@@ -161,11 +184,8 @@ export function buildProjectInterface(
       mod.interface.value.payload,
       mod.ambient,
     );
-    const hasAmbient = payload.values.some((v) => v.ambient !== undefined);
     modules[name] = {
-      hash: hasAmbient
-        ? fnv1a64(canonicalJson(payload))
-        : mod.interface.value.hash,
+      hash: fnv1a64(canonicalJson(payload)),
       payload: payload,
     };
   }
@@ -208,7 +228,8 @@ function isContractModule(value: unknown): value is ModuleContract {
     ) &&
     Array.isArray(payload.types) &&
     Array.isArray(payload.errors) &&
-    Array.isArray(payload.services);
+    Array.isArray(payload.services) &&
+    (payload.lifecycles === undefined || Array.isArray(payload.lifecycles));
 }
 
 function isProjectInterface(value: unknown): value is ProjectInterface {
@@ -1013,6 +1034,107 @@ function diffModule(
     } else if (bs !== undefined && as !== undefined) {
       for (const item of diffServiceDecl(module, bs, as)) {
         changes[changes.length] = item;
+      }
+    }
+  }
+
+  // Lifecycles (exported or governing exported states)
+  const beforeLifecycles = mapFrom(
+    (before.payload.lifecycles ?? []).map((
+      lc,
+    ): readonly [string, ContractLifecycleDecl] => [lc.name, lc]),
+  );
+  const afterLifecycles = mapFrom(
+    (after.payload.lifecycles ?? []).map((
+      lc,
+    ): readonly [string, ContractLifecycleDecl] => [lc.name, lc]),
+  );
+  const beforeTypeIds = setFrom<string>(before.payload.types.map((t) => t.id));
+  const lifecycleNames = [
+    ...setFrom([...beforeLifecycles.keys(), ...afterLifecycles.keys()]),
+  ].sort(compareText);
+  for (const name of lifecycleNames) {
+    const bl = beforeLifecycles.get(name);
+    const al = afterLifecycles.get(name);
+    if (bl !== undefined && al === undefined) {
+      changes[changes.length] = {
+        module: module,
+        level: "major",
+        kind: "lifecycle",
+        name: name,
+        summary: "removed lifecycle",
+      };
+    } else if (bl === undefined && al !== undefined) {
+      const states: TypeId[] = [
+        ...al.initial,
+        ...al.terminal,
+        ...al.transitions.flatMap((e) => [e.from, ...e.to]),
+      ];
+      const constrainsExisting = states.some((s) => beforeTypeIds.has(s));
+      changes[changes.length] = {
+        module: module,
+        level: constrainsExisting ? "major" : "minor",
+        kind: "lifecycle",
+        name: name,
+        summary: constrainsExisting
+          ? "added lifecycle constraining existing state(s)"
+          : "added lifecycle",
+      };
+    } else if (bl !== undefined && al !== undefined) {
+      if (canonicalJson(bl.initial) !== canonicalJson(al.initial)) {
+        changes[changes.length] = {
+          module: module,
+          level: "major",
+          kind: "lifecycle",
+          name: name,
+          summary: "changed initial states",
+        };
+      }
+      if (canonicalJson(bl.terminal) !== canonicalJson(al.terminal)) {
+        changes[changes.length] = {
+          module: module,
+          level: "major",
+          kind: "lifecycle",
+          name: name,
+          summary: "changed terminal states",
+        };
+      }
+      const edgeKey = (from: TypeId, to: TypeId): string => `${from}->${to}`;
+      const beforeEdges = setFrom(
+        bl.transitions.flatMap((e) => e.to.map((t) => edgeKey(e.from, t))),
+      );
+      const afterEdges = setFrom(
+        al.transitions.flatMap((e) => e.to.map((t) => edgeKey(e.from, t))),
+      );
+      for (const e of bl.transitions) {
+        for (const t of e.to) {
+          if (!afterEdges.has(edgeKey(e.from, t))) {
+            changes[changes.length] = {
+              module: module,
+              level: "major",
+              kind: "lifecycle",
+              name: name,
+              summary: `removed transition \`${shortName(e.from)} -> ${
+                shortName(t)
+              }\``,
+            };
+          }
+        }
+      }
+      for (const e of al.transitions) {
+        for (const t of e.to) {
+          if (!beforeEdges.has(edgeKey(e.from, t))) {
+            changes[changes.length] = {
+              module: module,
+              level: "minor",
+              kind: "lifecycle",
+              name: name,
+              summary: `added transition \`${shortName(e.from)} -> ${
+                shortName(t)
+              }\``,
+            };
+          }
+        }
       }
     }
   }

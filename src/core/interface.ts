@@ -39,6 +39,7 @@ import type {
   DeclarationId,
   ErrorDecl,
   Import,
+  LifecycleDecl,
   ServiceDecl,
   Type,
   TypeDecl,
@@ -53,7 +54,7 @@ import { compareText, isRecord } from "./util.ts";
 /** The `Import` payload without `module` and `bindings`. */
 export type InterfacePayload = Pick<
   Import,
-  "exports" | "values" | "types" | "errors" | "services"
+  "exports" | "values" | "types" | "errors" | "services" | "lifecycles"
 >;
 export type ModuleInterface = {
   readonly payload: InterfacePayload;
@@ -133,23 +134,51 @@ function exportedValueIds(
   }
   return ids;
 }
-type GraphDecl = TypeDecl | ErrorDecl | ServiceDecl;
+type GraphDecl = TypeDecl | ErrorDecl | ServiceDecl | LifecycleDecl;
 function declarationsOf(graph: TypeGraph): GraphDecl[] {
-  return [...graph.types, ...graph.errors, ...graph.services];
+  return [
+    ...graph.types,
+    ...graph.errors,
+    ...graph.services,
+    ...(graph.lifecycles ?? []),
+  ];
 }
 /** Every declaration of `pool` that the seeds reach, directly or through other declarations of `pool`. */
 function reach(
   pool: ReadonlyMap<string, GraphDecl>,
   seeds: Iterable<string>,
 ): GraphDecl[] {
+  let lifecyclesByState = emptyMap<string, LifecycleDecl[]>();
+  for (const declaration of pool.values()) {
+    if (declaration.kind !== "lifecycle") continue;
+    const states = declarationReferencedIds(
+      declaration,
+      emptySet<DeclarationId>(),
+    );
+    for (const state of states) {
+      const list = lifecyclesByState.get(state) ?? [];
+      list[list.length] = declaration;
+      lifecyclesByState = lifecyclesByState.set(state, list);
+    }
+  }
   let reached = emptyMap<string, GraphDecl>();
   const pending: GraphDecl[] = [];
   function visit(ids: Iterable<string>): Map<string, GraphDecl> {
     for (const id of ids) {
       const declaration = pool.get(id);
-      if (declaration === undefined || reached.has(id)) continue;
-      reached = reached.set(id, declaration);
-      pending[pending.length] = declaration;
+      if (declaration !== undefined && !reached.has(id)) {
+        reached = reached.set(id, declaration);
+        pending[pending.length] = declaration;
+      }
+      const governing = lifecyclesByState.get(id);
+      if (governing !== undefined) {
+        for (const lc of governing) {
+          if (!reached.has(lc.id)) {
+            reached = reached.set(lc.id, lc);
+            pending[pending.length] = lc;
+          }
+        }
+      }
     }
     return reached;
   }
@@ -167,17 +196,25 @@ function graphOf(declarations: readonly GraphDecl[]): TypeGraph {
   const types: TypeDecl[] = [];
   const errors: ErrorDecl[] = [];
   const services: ServiceDecl[] = [];
+  const lifecycles: LifecycleDecl[] = [];
   for (const declaration of declarations) {
     if (declaration.kind === "type") types[types.length] = declaration;
     else if (declaration.kind === "error") errors[errors.length] = declaration;
-    else services[services.length] = declaration;
+    else if (declaration.kind === "service") {
+      services[services.length] = declaration;
+    } else lifecycles[lifecycles.length] = declaration;
   }
-  return { types: types, errors: errors, services: services };
+  return {
+    types: types,
+    errors: errors,
+    services: services,
+    lifecycles: lifecycles,
+  };
 }
 /**
  * The type graph that the exports of a module reach: the exported types, errors,
- * and services, and every private declaration of this module that they reach
- * through types, failures, and capabilities. The failures and capabilities of an
+ * services, and lifecycles, and every private declaration of this module that they reach
+ * through types, failures, capabilities, and lifecycle state bindings. The failures and capabilities of an
  * exported function are its written sets, else its solved sets from `solved`.
  */
 export function buildTypeGraph(
@@ -185,7 +222,12 @@ export function buildTypeGraph(
   solved: SolvedLookup,
 ): TypeGraph {
   const own = mapFrom<string, GraphDecl>(
-    [...declarations.types, ...declarations.errors, ...declarations.services]
+    [
+      ...declarations.types,
+      ...declarations.errors,
+      ...declarations.services,
+      ...declarations.lifecycles,
+    ]
       .map((d) => [d.id, d]),
   );
   const graph = graphOf(reach(own, [
@@ -196,6 +238,7 @@ export function buildTypeGraph(
     types: byId(graph.types),
     errors: byId(graph.errors),
     services: byId(graph.services),
+    lifecycles: byId(graph.lifecycles ?? []),
   };
 }
 /**
@@ -284,6 +327,10 @@ export function buildInterface(
     types: byId([...graph.types, ...foreign.types]),
     errors: byId([...graph.errors, ...foreign.errors]),
     services: byId([...graph.services, ...foreign.services]),
+    lifecycles: byId([
+      ...(graph.lifecycles ?? []),
+      ...(foreign.lifecycles ?? []),
+    ]),
   };
   return {
     ok: true,

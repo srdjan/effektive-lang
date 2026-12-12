@@ -206,6 +206,7 @@ const SYMBOL_KINDS: Readonly<Record<EditorSymbolKind, number>> = {
   type: SymbolKind.Struct,
   error: SymbolKind.Class,
   service: SymbolKind.Interface,
+  lifecycle: SymbolKind.Interface,
   method: SymbolKind.Method,
 };
 

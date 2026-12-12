@@ -13,6 +13,10 @@ import {
 } from "../../ir.ts";
 import { exprChildren } from "../expr_walk.ts";
 import {
+  governedLifecycleStatesIn,
+  hasLifecycleWitness,
+} from "../lifecycle_checks.ts";
+import {
   combine,
   effectOf,
   invocationOf,
@@ -969,6 +973,36 @@ export function schemaOperation(
       "schemaDecode input cannot hold a secret type",
       e.input.span,
     );
+  }
+  if (e.kind === "schema-make") {
+    const decodedStates = governedLifecycleStatesIn(
+      c.env,
+      c.ctx.world.lifecyclesByState,
+      type.decoded,
+    );
+    if (decodedStates.size > 0) {
+      const inputStates = governedLifecycleStatesIn(
+        c.env,
+        c.ctx.world.lifecyclesByState,
+        input.type,
+      );
+      for (const stateId of decodedStates) {
+        if (inputStates.has(stateId)) continue;
+        const lc = c.ctx.world.lifecyclesByState.get(stateId);
+        if (
+          lc !== undefined &&
+          !hasLifecycleWitness(c.env, lc, stateId, c.activeLocals())
+        ) {
+          c = flagCore(
+            c,
+            AREA.types,
+            path,
+            `schemaMake constructing lifecycle state ${stateId} requires a declared predecessor state in scope`,
+            e.span,
+          );
+        }
+      }
+    }
   }
   if (
     e.kind === "schema-encode" &&

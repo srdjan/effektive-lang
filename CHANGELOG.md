@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added statically verified `lifecycle` state-machine transition graphs and bumped the IR wire version to 16:
+  - Contextual `[export] lifecycle Name { initial ...; From -> To1 | To2; terminal ... }` declaration syntax with `->` (`TokenKind.ThinArrow`), keeping `lifecycle`, `initial`, and `terminal` usable as ordinary identifiers everywhere outside lifecycle headers/clauses.
+  - Declaration-time structural and graph verification (`lifecycle/001`–`004`): requires at least one `initial` state, local `tagged type` states belonging to at most one lifecycle, no duplicate entries/transitions, no outgoing edges from `terminal` states (`lifecycle/001`); proves every declared state is reachable from `initial` (`lifecycle/002`); proves liveness / freedom from dead-end traps and inescapable cycles (`lifecycle/003`, supporting both finite lifecycles with `terminal` states and cyclic terminal-free lifecycles); and proves no state's `where` invariant conjoined with required field refinements and `len >= 0` is provably unsatisfiable (`lifecycle/004`).
+  - Static transition authority (`lifecycle/005`): constructing a non-initial lifecycle state via constructor, implicit record literal, or `schemaMake` requires a lexically in-scope predecessor witness (supporting direct parameters, narrowed `match` arms including `State(_)`, unions where every member is a predecessor, and required record/tuple/untagged-identity fields); in-place record updates `{ ...state, ... }` require `initial` or a declared self-transition `State -> State`; `schemaDecode` remains the explicit external wire boundary.
+  - Cross-module contract propagation & SemVer diffing: `LifecycleDecl` and `Import.lifecycles` carry lifecycles governing exported states across modules (even without importing the lifecycle name), and `effektive diff` classifies removing a lifecycle, constraining existing states, changing `initial`/`terminal`, or removing a transition as `MAJOR` and adding a transition or brand-new lifecycle as `MINOR`.
+  - Independent IR validator parity (`src/core/validate/lifecycle_checks.ts` with independent difference-constraint UNSAT checker and `0 unfired rejection sites`), zero runtime code emission (including skipping `import { LifecycleName }` in emitted `.ts`), plus editor hover, document symbols, semantic tokens, completions, TextMate grammar, and playground highlighting.
+
 ## 0.24.0 - 2026-12-12
 
 - Added static information-flow secrecy and bumped the IR wire version to 15:

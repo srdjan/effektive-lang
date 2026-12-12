@@ -1,0 +1,45 @@
+import {
+  Cancelled,
+  Cents,
+  InvalidTransition,
+  Order,
+  OrderFlow,
+  OrderId,
+  Paid,
+  Pending,
+  Shipped,
+  Text,
+} from "./contracts.eff"
+
+const orderSchema: Schema<Order> = schema()
+
+export const createOrder = (id: OrderId, total: Cents): Pending =>
+  Pending({ id: id, total: total })
+
+export const payOrder = (order: Pending, receipt: Text): Paid ~>
+  if (order.total > 0) {
+    Paid({ id: order.id, total: order.total, receipt: receipt })
+  } else {
+    fail(InvalidTransition({ id: order.id }))
+  }
+
+export const adjustPaid = (order: Paid, amount: Cents): Paid ~>
+  if (amount > 0) {
+    { ...order, total: amount }
+  } else {
+    fail(InvalidTransition({ id: order.id }))
+  }
+
+export const shipOrder = (order: Paid, tracking: Text): Shipped =>
+  Shipped({ id: order.id, receipt: order.receipt, tracking: tracking })
+
+export const cancelOrder = (order: Order, reason: Text): Cancelled ~>
+  match order {
+    Pending(p) => Cancelled({ id: p.id, reason: reason }),
+    Paid(p) => Cancelled({ id: p.id, reason: reason }),
+    Shipped(s) => fail(InvalidTransition({ id: s.id })),
+    Cancelled(c) => fail(InvalidTransition({ id: c.id })),
+  }
+
+export const decodeOrder = (input: unknown): Order ~>
+  schemaDecode(orderSchema, input)

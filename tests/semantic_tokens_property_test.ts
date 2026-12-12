@@ -507,6 +507,7 @@ const KIND_CLASSES: readonly (readonly [
   ["KwWith", "with", "keyword"],
   ["Percent", "%", "operator"],
   ["EffectArrow", "~>", "operator"],
+  ["ThinArrow", "->", "operator"],
 ];
 
 /** The class of the semantic token editor for a one-token text. */
@@ -561,7 +562,7 @@ Deno.test("BP2-24.L3: the editor and the playground give each token kind the sam
     keyword: 13,
     string: 1,
     number: 1,
-    operator: 20,
+    operator: 21,
     none: 16,
   });
 });

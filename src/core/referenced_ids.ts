@@ -115,6 +115,15 @@ export function declarationReferencedIds<Id extends string>(
     }
     return ids;
   }
+  if (declaration.kind === "lifecycle") {
+    for (const state of declaration.initial) ids = ids.add(state);
+    for (const state of declaration.terminal) ids = ids.add(state);
+    for (const edge of declaration.transitions) {
+      ids = ids.add(edge.from);
+      for (const target of edge.to) ids = ids.add(target);
+    }
+    return ids;
+  }
   const unreachable: never = declaration;
   return unreachable;
 }

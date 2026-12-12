@@ -22,11 +22,13 @@ import type {
   ErrorId,
   Execution,
   FunctionType,
+  LifecycleDecl,
   LocalId,
   ServiceDecl,
   ServiceId,
   Type,
   TypeDecl,
+  TypeId,
   ValueId,
   WrittenParts,
 } from "./ir.ts";
@@ -48,6 +50,7 @@ export type TypeGraph = {
   readonly types: readonly TypeDecl[];
   readonly errors: readonly ErrorDecl[];
   readonly services: readonly ServiceDecl[];
+  readonly lifecycles?: readonly LifecycleDecl[];
 };
 
 /** Everything that type lowering reads about one module. */
@@ -60,6 +63,8 @@ export type TypeEnv = {
   readonly table: TypeTable;
   /** Local and imported services by identity. */
   readonly services: ReadonlyMap<ServiceId, ServiceDecl>;
+  /** Local and imported lifecycles indexed by each governed state TypeId. */
+  readonly lifecycles: ReadonlyMap<TypeId, LifecycleDecl>;
 };
 
 export type ParameterSignature = {
@@ -128,6 +133,7 @@ export type ModuleDeclarations = {
   readonly types: readonly TypeDecl[];
   readonly errors: readonly ErrorDecl[];
   readonly services: readonly ServiceDecl[];
+  readonly lifecycles: readonly LifecycleDecl[];
   readonly methodTypes: ReadonlyMap<CapabilityId, TypeRef>;
   /** Module-level consts and Layers in source order. */
   readonly values: ReadonlyMap<ValueId, ValueSignature>;

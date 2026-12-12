@@ -6,6 +6,7 @@
 import {
   type CapabilityId,
   type ErrorId,
+  type LifecycleId,
   type LocalId,
   SCHEMA_ERROR_ID,
   SCHEMA_ISSUE_ID,
@@ -22,7 +23,12 @@ const SERVICE_PREFIX = "service:";
 const CAPABILITY_PREFIX = "cap:";
 
 /** The prefixes of declaration identities. */
-export type DeclarationPrefix = "type" | "error" | "service" | "value";
+export type DeclarationPrefix =
+  | "type"
+  | "error"
+  | "service"
+  | "lifecycle"
+  | "value";
 export type IdentityText = string;
 export type ModuleName = string;
 export type DeclarationName = string;
@@ -54,6 +60,11 @@ export function isErrorId(id: IdentityText): id is ErrorId {
 /** True for an identity such as `service:users#Users`. */
 export function isServiceId(id: IdentityText): id is ServiceId {
   return id.startsWith(SERVICE_PREFIX);
+}
+
+/** True for an identity such as `lifecycle:orders#OrderFlow`. */
+export function isLifecycleId(id: IdentityText): id is LifecycleId {
+  return id.startsWith("lifecycle:");
 }
 
 /** True for one of the reserved Effect errors, which have no `#` and no source declaration. */

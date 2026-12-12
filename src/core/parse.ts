@@ -805,6 +805,9 @@ function createParser(
       } else if (word === "service") {
         kind = SyntaxKind.ServiceDecl;
         owner = parserParseServiceBody();
+      } else if (word === "lifecycle") {
+        kind = SyntaxKind.LifecycleDecl;
+        owner = parserParseLifecycleBody();
       } else {
         owner = parserMissing("a declaration");
       }
@@ -957,6 +960,58 @@ function createParser(
       owner = parserParseKeywordClause(SyntaxKind.FailsClause, false);
     }
     return parserEnd(SyntaxKind.ServiceMethod);
+  }
+
+  function parserParseLifecycleBody(): Parser {
+    owner = parserTok();
+    owner = parserParseName("binding");
+    if (parserKind() === TokenKind.LBrace) {
+      const group = parserOpen("sig");
+      owner = parserParseSeparated(() => parserParseLifecycleClause());
+      owner = parserClose(group, TokenKind.RBrace, "`}`");
+    } else {
+      owner = parserMissing("`{`");
+    }
+    return owner;
+  }
+
+  function parserParseLifecycleStateList(sep: TokenKind): Parser {
+    owner = parserParseName("type");
+    for (const _kind of parserKinds) {
+      if (sep === TokenKind.Pipe && parserLa() === TokenKind.Pipe) {
+        owner = parserSkipNl();
+      }
+      if (parserKind() !== sep) break;
+      owner = parserTok();
+      owner = parserSkipNl();
+      owner = parserParseName("type");
+    }
+    return owner;
+  }
+
+  function parserParseLifecycleClause(): Parser {
+    const nextKind = parserKinds[parserNextNonNewline(parserPos + 1)];
+    if (
+      parserIsWordAt(parserPos, "initial") && nextKind !== TokenKind.ThinArrow
+    ) {
+      owner = parserBegin();
+      owner = parserTok();
+      owner = parserParseLifecycleStateList(TokenKind.Comma);
+      return parserEnd(SyntaxKind.LifecycleInitial);
+    }
+    if (
+      parserIsWordAt(parserPos, "terminal") && nextKind !== TokenKind.ThinArrow
+    ) {
+      owner = parserBegin();
+      owner = parserTok();
+      owner = parserParseLifecycleStateList(TokenKind.Comma);
+      return parserEnd(SyntaxKind.LifecycleTerminal);
+    }
+    owner = parserBegin();
+    owner = parserParseName("type");
+    owner = parserExpectThenNl(TokenKind.ThinArrow, "`->`");
+    owner = parserParseLifecycleStateList(TokenKind.Pipe);
+    return parserEnd(SyntaxKind.LifecycleTransition);
   }
 
   function parserParseEffects(): Parser {

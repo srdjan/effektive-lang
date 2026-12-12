@@ -304,9 +304,17 @@ function nameContextAt(
     if (
       kind === SyntaxKind.ConstDecl || kind === SyntaxKind.ImportDecl ||
       kind === SyntaxKind.TypeDecl || kind === SyntaxKind.ErrorDecl ||
-      kind === SyntaxKind.ServiceDecl
+      kind === SyntaxKind.ServiceDecl || kind === SyntaxKind.LifecycleDecl
     ) {
       insideDeclaration = true;
+    }
+    if (
+      kind === SyntaxKind.LifecycleInitial ||
+      kind === SyntaxKind.LifecycleTerminal ||
+      kind === SyntaxKind.LifecycleTransition
+    ) {
+      context = "type";
+      break;
     }
     if (kind === SyntaxKind.FailsClause) {
       context = "fails";
@@ -352,7 +360,7 @@ function namespaceCompletions(
       }
       continue;
     }
-    if (context === "value" && kind === "service") {
+    if (context === "value" && (kind === "service" || kind === "lifecycle")) {
       continue;
     }
     const origin = declarationOf(revision, site.module, binding.target);
