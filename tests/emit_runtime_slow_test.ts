@@ -1088,7 +1088,7 @@ const rows = [
   { k: 2, tag: "z" },
   { k: 1, tag: "w" },
 ];
-const withNaN = M.withNaN();
+const withNaN = M.nums([2, Number.NaN, 1]);
 console.log(JSON.stringify({
   literal: M.literal(),
   ints: M.ints(input),

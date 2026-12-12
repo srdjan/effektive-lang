@@ -52,6 +52,10 @@ export type DataContext =
       exprType: TypeRef,
       what: string,
     ): DataContext;
+    tryProveSafeRound(
+      callNode: NodeId,
+      argNode: NodeId,
+    ): DataContext;
     requireInBoundsIndex(
       node: NodeId,
       array: NodeId,
@@ -137,6 +141,12 @@ function dataCall(
         c.assignable(info.type, table.int)
       ) {
         c = c.requireNonZero(arg.node, info.type, "the divisor");
+      }
+      if (
+        name !== "div" && i === 0 && !c.isError(info.type) &&
+        c.assignable(info.type, table.number)
+      ) {
+        c = c.tryProveSafeRound(node, arg.node);
       }
     }
     return info;

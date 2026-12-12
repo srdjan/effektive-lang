@@ -36,8 +36,10 @@ Deno.test("cli check reports the exact diagnostics of inferred input contracts",
           "arithmetic.eff:26:42: error type-mismatch/003: the function body has type Duration, but Instant is expected\n" +
           "arithmetic.eff:27:37: error type-mismatch/003: argument 2 has type boolean, but Duration is expected\n" +
           "arithmetic.eff:28:38: error type-mismatch/003: the function body has type number, but Duration is expected\n" +
+          "arithmetic.eff:28:42: error type-mismatch/013: the divisor does not prove the required refinement NonZeroNumber\n" +
           "arithmetic.eff:29:32: error type-mismatch/003: argument 2 has type boolean, but int is expected\n" +
           "arithmetic.eff:30:43: error type-mismatch/003: the function body has type number, but Duration is expected\n" +
+          "arithmetic.eff:30:47: error type-mismatch/013: the divisor does not prove the required refinement NonZeroNumber\n" +
           "arithmetic.eff:31:34: error type-mismatch/003: argument 1 has type boolean, but Duration is expected\n" +
           "arithmetic.eff:34:36: error type-mismatch/003: argument 1 has type boolean, but Duration is expected\n" +
           "arithmetic.eff:35:25: error type-mismatch/004: the function takes 1 argument, but 2 are given\n" +

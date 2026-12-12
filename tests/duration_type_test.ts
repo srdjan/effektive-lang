@@ -259,13 +259,14 @@ function validate(
 }
 
 const NOMINAL_SOURCE = `${TYPES}type Pos = int where (n) => n > 0
+type PosDur = Duration where (d) => d > 0ms
 export const lit = (): Duration => 5s
 export const nap = (): void ~> sleep(5s)
 export const sum = (a: Duration, b: Duration): Duration => a + b
 export const diff = (a: Duration, b: Duration): Duration => a - b
 export const scaled = (a: Duration, n: Int): Duration => a * n
 export const halved = (a: Duration, n: Pos): Duration => a / n
-export const ratio = (a: Duration, b: Duration): Num => Num(a / b)
+export const ratio = (a: Duration, b: PosDur): Num => Num(a / b)
 export const before = (a: Duration, b: Duration): Flag => a < b
 `;
 

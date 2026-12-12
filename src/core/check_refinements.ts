@@ -11,6 +11,7 @@ import { addLinear, differenceShape, type Linear } from "./linear.ts";
 import { isErrorId, isLocalId, isTypeId, type ModuleName } from "./ids.ts";
 import type { ProofBudget } from "./body_env.ts";
 import {
+  DURATION_ID,
   isClosedUnitId,
   type LocalId,
   type RefinementProof,
@@ -22,12 +23,23 @@ import {
   type ComparisonOperator,
   constant,
   entails,
+  equalsLiteral,
+  finiteFloatToScaled,
   not,
   type Predicate,
+  realComparison,
   type Term,
   termKey,
 } from "./predicates.ts";
-import { flattenMembers, isIntegerType } from "./patterns.ts";
+import {
+  finiteDiscreteDomainOf,
+  flattenIdentityMembers,
+  flattenMembers,
+  isBooleanType,
+  isIntegerType,
+  isNumberType,
+  isStringType,
+} from "./patterns.ts";
 import type { Target } from "./resolve.ts";
 import { kindOf, type NodeId, SyntaxKind, type SyntaxTree } from "./syntax.ts";
 import {
@@ -43,6 +55,7 @@ import type { TypeRef, TypeTable } from "./types.ts";
 
 /** Reserved builtin proof targets (stored in Annotation.proofs without IR wire change). */
 export const NON_ZERO_INT_ID: TypeId = "type:effect/NonZeroInt";
+export const NON_ZERO_NUMBER_ID: TypeId = "type:effect/NonZeroNumber";
 export const NON_NEG_DURATION_ID: TypeId = "type:effect/NonNegDuration";
 export const NON_EMPTY_JOBS_ID: TypeId = "type:effect/NonEmptyJobs";
 export const IN_BOUNDS_INDEX_ID: TypeId = "type:effect/InBoundsIndex";
@@ -51,6 +64,7 @@ const MIN_SAFE_INT = -9007199254740991n;
 const HALF_SAFE_INT = 4503599627370495n;
 const MIN_HALF_SAFE_INT = -4503599627370495n;
 const SQRT_SAFE_INT = 94906265n;
+const ROUND_SAFE_MAX = 9007199254740990;
 const SAFE_INT_QUERY_STEPS = 256;
 export const ORDERED_BOUNDS_ID: TypeId = "type:effect/OrderedBounds";
 
@@ -69,6 +83,25 @@ export const NON_ZERO_INT_PREDICATE: Predicate = {
       left: { kind: "zero" },
       right: { kind: "input" },
       maximum: "-1",
+    },
+  ],
+};
+export const NON_ZERO_NUMBER_PREDICATE: Predicate = {
+  kind: "or",
+  operands: [
+    {
+      kind: "real-difference",
+      left: { kind: "input" },
+      right: { kind: "zero" },
+      maximum: "0",
+      strict: true,
+    },
+    {
+      kind: "real-difference",
+      left: { kind: "zero" },
+      right: { kind: "input" },
+      maximum: "0",
+      strict: true,
     },
   ],
 };
@@ -168,6 +201,10 @@ export type RefinementChecker = {
     operator: "+" | "-" | "*",
     right: NodeId,
   ) => RefinementProof | undefined;
+  readonly tryProveSafeRound: (
+    arg: NodeId,
+    typeOfNode: (node: NodeId) => TypeRef | undefined,
+  ) => RefinementProof | undefined;
   readonly checkGuard: (
     predicate: Predicate,
   ) => "proved" | "disproved" | "unknown";
@@ -243,8 +280,23 @@ export function RefinementChecker(
   ): RefinementChecker {
     locals = locals.set(id, type);
     for (const path of proofPaths(table, type, undefined, undefined)) {
-      const left = linearForPath([id, ...path.path], path.length);
-      const right = linearForPath([record, field, ...path.path], path.length);
+      if (path.kind === "real") {
+        const left: RealOperand = {
+          kind: "term",
+          term: { kind: "field", path: [id, ...path.path] },
+        };
+        const right: RealOperand = {
+          kind: "term",
+          term: { kind: "field", path: [record, field, ...path.path] },
+        };
+        const equal = realCompare(left, "===", right);
+        if (equal !== undefined) aliases[aliases.length] = equal;
+        continue;
+      }
+      if (path.kind === "discrete") continue;
+      const isLength = path.kind === "length";
+      const left = linearForPath([id, ...path.path], isLength);
+      const right = linearForPath([record, field, ...path.path], isLength);
       const equal = compare(left, "===", right);
       if (equal !== undefined) aliases[aliases.length] = equal;
     }
@@ -270,7 +322,22 @@ export function RefinementChecker(
   }
   function condition(node: NodeId): Predicate | undefined {
     const inner = unparen(tree, node);
+    if (kindOf(tree, inner) === SyntaxKind.UnaryExpr) {
+      if (unaryOperatorOf(tree, inner)?.operator !== "!") return undefined;
+      const operand = kidsOf(tree, inner)[0];
+      if (operand === undefined) return undefined;
+      const unwrapped = unparen(tree, operand);
+      const boolPath = pathOf(unwrapped);
+      if (boolPath !== undefined && booleanPath(boolPath)) {
+        return equalsLiteral(boolPath, false);
+      }
+      return undefined;
+    }
     if (kindOf(tree, inner) !== SyntaxKind.BinaryExpr) {
+      const boolPath = pathOf(inner);
+      if (boolPath !== undefined && booleanPath(boolPath)) {
+        return equalsLiteral(boolPath, true);
+      }
       return undefined;
     }
     const operator = operatorOf(tree, inner);
@@ -296,12 +363,60 @@ export function RefinementChecker(
     ) {
       return undefined;
     }
+    if (operator === "===" || operator === "!==") {
+      const discrete = discreteCondition(left, operator, right);
+      if (discrete !== undefined) {
+        return discrete;
+      }
+    }
     const l = linear(left);
     const r = linear(right);
-    if (l === undefined || r === undefined) {
-      return undefined;
+    if (l !== undefined && r !== undefined) {
+      return compare(l, operator, r);
     }
-    return compare(l, operator, r);
+    const rl = realExpr(left);
+    const rr = realExpr(right);
+    if (rl !== undefined && rr !== undefined) {
+      return realCompare(rl, operator, rr);
+    }
+    return undefined;
+  }
+  function discreteLiteralValue(node: NodeId): string | boolean | undefined {
+    const inner = unparen(tree, node);
+    if (kindOf(tree, inner) !== SyntaxKind.LiteralExpr) return undefined;
+    const value = literalOf(tree, inner);
+    return typeof value === "string" || typeof value === "boolean"
+      ? value
+      : undefined;
+  }
+  function discreteCondition(
+    left: NodeId,
+    operator: "===" | "!==",
+    right: NodeId,
+  ): Predicate | undefined {
+    const leftLit = discreteLiteralValue(left);
+    const rightLit = discreteLiteralValue(right);
+    if (leftLit === undefined && rightLit === undefined) return undefined;
+    if (leftLit !== undefined && rightLit !== undefined) {
+      return constant(
+        operator === "===" ? leftLit === rightLit : leftLit !== rightLit,
+      );
+    }
+    const target = leftLit === undefined ? left : right;
+    const value = leftLit !== undefined ? leftLit : rightLit;
+    if (value === undefined) return undefined;
+    const path = pathOf(unparen(tree, target));
+    if (path !== undefined) {
+      if (typeof value === "string" && stringPath(path)) {
+        const atom = equalsLiteral(path, value);
+        return operator === "===" ? atom : not(atom);
+      }
+      if (typeof value === "boolean" && booleanPath(path)) {
+        const atom = equalsLiteral(path, value);
+        return operator === "===" ? atom : not(atom);
+      }
+    }
+    return undefined;
   }
   function thenCondition(node: NodeId): Predicate | undefined {
     const inner = unparen(tree, node);
@@ -335,13 +450,32 @@ export function RefinementChecker(
     subject: NodeId,
     value: string | number | boolean,
   ): Predicate | undefined {
-    if (typeof value !== "number" || !Number.isSafeInteger(value)) {
-      return undefined;
+    if (typeof value === "string") {
+      const path = pathOf(unparen(tree, subject));
+      return path !== undefined && stringPath(path)
+        ? equalsLiteral(path, value)
+        : undefined;
     }
-    const left = linear(subject);
-    return left === undefined
+    if (typeof value === "boolean") {
+      const path = pathOf(unparen(tree, subject));
+      return path !== undefined && booleanPath(path)
+        ? equalsLiteral(path, value)
+        : undefined;
+    }
+    if (Number.isSafeInteger(value)) {
+      const left = linear(subject);
+      if (left !== undefined) {
+        return compare(left, "===", {
+          terms: emptyMap(),
+          offset: bigInteger(value),
+        });
+      }
+    }
+    if (!Number.isFinite(value)) return undefined;
+    const real = realExpr(subject);
+    return real === undefined
       ? undefined
-      : compare(left, "===", { terms: emptyMap(), offset: bigInteger(value) });
+      : realCompare(real, "===", { kind: "const", value: value });
   }
   function effectivePredicate(id: TypeId): Predicate | undefined {
     const preds: Predicate[] = [];
@@ -380,6 +514,8 @@ export function RefinementChecker(
       id,
       predicate,
       (term) => linearAt(node, termPath(term), term.kind === "length"),
+      (term) => realAt(node, termPath(term), term.kind === "length"),
+      (path) => discreteAt(node, path),
       node,
     );
   }
@@ -396,13 +532,34 @@ export function RefinementChecker(
     if (!table.ownsSealed(module, target) || table.isSecret(target)) {
       return { status: "failed", reason: "unknown" };
     }
-    return proveTarget(target, predicate, (term) => {
-      const path = [id, ...termPath(term)];
-      const length = term.kind === "length";
-      return !length && !integerPath(path)
-        ? undefined
-        : linearForPath(path, length);
-    }, undefined);
+    return proveTarget(
+      target,
+      predicate,
+      (term) => {
+        const path = [id, ...termPath(term)];
+        const length = term.kind === "length";
+        return !length && !integerPath(path)
+          ? undefined
+          : linearForPath(path, length);
+      },
+      (term) => {
+        const path = [id, ...termPath(term)];
+        if (term.kind === "length") {
+          return {
+            kind: "term",
+            term: { kind: "length", path: path, unit: "utf16" },
+          };
+        }
+        return numericPath(path)
+          ? { kind: "term", term: { kind: "field", path: path } }
+          : undefined;
+      },
+      (fieldPath) => {
+        const path = [id, ...fieldPath];
+        return discretePath(path) ? { kind: "path", path: path } : undefined;
+      },
+      undefined,
+    );
   }
   function proveIdentity(node: NodeId, id: TypeId): RefinementDecision {
     const predicate = effectivePredicate(id);
@@ -410,6 +567,8 @@ export function RefinementChecker(
       id,
       predicate,
       (term) => linearAt(node, termPath(term), term.kind === "length"),
+      (term) => realAt(node, termPath(term), term.kind === "length"),
+      (path) => discreteAt(node, path),
       node,
     );
   }
@@ -422,6 +581,8 @@ export function RefinementChecker(
     const directGoal = substitute(
       predicate,
       (term) => linearAt(node, termPath(term), term.kind === "length"),
+      (term) => realAt(node, termPath(term), term.kind === "length"),
+      (path) => discreteAt(node, path),
     );
     if (directGoal !== undefined) {
       return proveGoal(target, directGoal, []);
@@ -430,6 +591,8 @@ export function RefinementChecker(
       predicate,
       (term) => nodeAtPath(node, termPath(term)),
       (term) => linearAt(node, termPath(term), term.kind === "length"),
+      (term) => realAt(node, termPath(term), term.kind === "length"),
+      (path) => discreteAt(node, path),
     );
     if (reduced !== undefined) {
       const decision = proveGoal(target, reduced, []);
@@ -549,19 +712,36 @@ export function RefinementChecker(
     budget = budget.spend(result.value.stepsUsed);
     return { target: SAFE_INT_ID, certificate: result.value.certificate };
   }
+  function tryProveSafeRound(
+    arg: NodeId,
+    typeOfNode: (node: NodeId) => TypeRef | undefined,
+  ): RefinementProof | undefined {
+    if (budget.remaining() < SAFE_INT_QUERY_STEPS) return undefined;
+    const goal = safeRoundGoal(arg, ROUND_SAFE_MAX, 0, typeOfNode);
+    if (goal === undefined) return undefined;
+    const canonicalGoal = canonicalPredicate(goal);
+    const assumptions = buildAssumptions([], canonicalGoal);
+    if (
+      canonicalGoal.kind !== "constant" &&
+      assumptions.kind === "constant" && assumptions.value
+    ) {
+      return undefined;
+    }
+    const result = entails(assumptions, canonicalGoal, {
+      maxSteps: SAFE_INT_QUERY_STEPS,
+    });
+    if (!result.ok || result.value.status !== "proved") return undefined;
+    budget = budget.spend(result.value.stepsUsed);
+    return { target: SAFE_INT_ID, certificate: result.value.certificate };
+  }
   function checkGuard(
     predicate: Predicate,
   ): "proved" | "disproved" | "unknown" {
     if (budget.remaining() === 0) return "unknown";
     const maxSteps = Math.min(REFINEMENT_QUERY_STEPS, budget.remaining());
-    const assumptions = canonicalAnd([
-      ...[...locals].flatMap((entry) =>
-        typeAssumptionsAt(table, entry[1], [entry[0]], undefined)
-      ),
-      ...aliases,
-      ...branches,
-    ]);
-    const result = entails(assumptions, canonicalPredicate(predicate), {
+    const canonicalGoal = canonicalPredicate(predicate);
+    const assumptions = buildAssumptions([], canonicalGoal);
+    const result = entails(assumptions, canonicalGoal, {
       maxSteps: maxSteps,
     });
     if (!result.ok) return "unknown";
@@ -570,13 +750,51 @@ export function RefinementChecker(
     if (result.value.status === "disproved") return "disproved";
     return "unknown";
   }
+  function buildAssumptions(
+    extraAssumptions: readonly Predicate[],
+    goal: Predicate,
+  ): Predicate {
+    const base: Predicate[] = [
+      ...[...locals].flatMap((entry) =>
+        typeAssumptionsAt(table, entry[1], [entry[0]], undefined)
+      ),
+      ...aliases,
+      ...branches,
+      ...extraAssumptions,
+    ];
+    let discretePaths = emptyMap<string, readonly string[]>();
+    for (const fact of base) {
+      discretePaths = collectDiscretePaths(fact, discretePaths);
+    }
+    discretePaths = collectDiscretePaths(goal, discretePaths);
+    const sortedKeys = [...discretePaths.keys()].sort(compareText);
+    for (const key of sortedKeys) {
+      const path = discretePaths.get(key);
+      if (path === undefined) continue;
+      const domain = finiteStringDomainAtLocalPath(path);
+      if (domain !== undefined) {
+        base[base.length] = canonicalPredicate({
+          kind: "or",
+          operands: domain.map((val) => equalsLiteral(path, val)),
+        });
+      }
+    }
+    return canonicalAnd(base);
+  }
   function proveTarget(
     target: TypeId,
     predicate: Predicate,
     resolveTerm: (term: Term) => Linear | undefined,
+    resolveReal: (term: Term) => RealOperand | undefined,
+    resolveDiscrete: (path: readonly string[]) => DiscreteOperand | undefined,
     node: NodeId | undefined,
   ): RefinementDecision {
-    const goal = substitute(predicate, resolveTerm);
+    const goal = substitute(
+      predicate,
+      resolveTerm,
+      resolveReal,
+      resolveDiscrete,
+    );
     if (goal !== undefined) {
       return proveGoal(target, goal, []);
     }
@@ -585,6 +803,8 @@ export function RefinementChecker(
         predicate,
         (term) => nodeAtPath(node, termPath(term)),
         resolveTerm,
+        resolveReal,
+        resolveDiscrete,
       );
       if (reduced !== undefined) {
         const decision = proveGoal(target, reduced, []);
@@ -610,15 +830,9 @@ export function RefinementChecker(
       return { status: "failed", reason: "exhausted" };
     }
     const maxSteps = Math.min(REFINEMENT_QUERY_STEPS, budget.remaining());
-    const assumptions = canonicalAnd([
-      ...[...locals].flatMap((entry) =>
-        typeAssumptionsAt(table, entry[1], [entry[0]], undefined)
-      ),
-      ...aliases,
-      ...branches,
-      ...extraAssumptions,
-    ]);
-    const result = entails(assumptions, canonicalPredicate(goal), {
+    const canonicalGoal = canonicalPredicate(goal);
+    const assumptions = buildAssumptions(extraAssumptions, canonicalGoal);
+    const result = entails(assumptions, canonicalGoal, {
       maxSteps: maxSteps,
     });
     if (!result.ok) {
@@ -646,17 +860,40 @@ export function RefinementChecker(
   ): Predicate[] {
     const result: Predicate[] = [];
     for (const path of proofPaths(table, type, undefined, undefined)) {
-      const right = linearAt(init, path.path, path.length);
+      if (path.kind === "real") {
+        const right = realAt(init, path.path, false);
+        if (right !== undefined) {
+          const left: RealOperand = {
+            kind: "term",
+            term: { kind: "field", path: [id, ...path.path] },
+          };
+          const equal = realCompare(left, "===", right);
+          if (equal !== undefined) result[result.length] = equal;
+        }
+        continue;
+      }
+      if (path.kind === "discrete") {
+        const right = discreteAt(init, path.path);
+        if (right?.kind === "const") {
+          result[result.length] = equalsLiteral(
+            [id, ...path.path],
+            right.value,
+          );
+        }
+        continue;
+      }
+      const isLength = path.kind === "length";
+      const right = linearAt(init, path.path, isLength);
       if (right === undefined) {
         if (path.path.length === 0) {
-          const left = linearForPath([id], path.length);
-          for (const bound of exprBounds(init, left, path.length)) {
+          const left = linearForPath([id], isLength);
+          for (const bound of exprBounds(init, left, isLength)) {
             result[result.length] = bound;
           }
         }
         continue;
       }
-      const left = linearForPath([id, ...path.path], path.length);
+      const left = linearForPath([id, ...path.path], isLength);
       const equal = compare(left, "===", right);
       if (equal !== undefined) result[result.length] = equal;
     }
@@ -822,14 +1059,36 @@ export function RefinementChecker(
     predicate: Predicate,
     resolveNode: (term: Term) => NodeId | undefined,
     resolveTerm: (term: Term) => Linear | undefined,
+    resolveReal: (term: Term) => RealOperand | undefined,
+    resolveDiscrete: (path: readonly string[]) => DiscreteOperand | undefined,
   ): Predicate | undefined {
     if (predicate.kind === "constant") return predicate;
-    if (predicate.kind === "not") return undefined;
+    if (predicate.kind === "not") {
+      return substitute(predicate, resolveTerm, resolveReal, resolveDiscrete);
+    }
+    if (predicate.kind === "equals-literal") {
+      return substitute(predicate, resolveTerm, resolveReal, resolveDiscrete);
+    }
+    if (predicate.kind === "real-difference") {
+      return substitute(predicate, resolveTerm, resolveReal, resolveDiscrete);
+    }
     if (predicate.kind === "and") {
       const parts: Predicate[] = [];
       for (const op of predicate.operands) {
-        const direct = substitute(op, resolveTerm);
-        const next = direct ?? reducePredicate(op, resolveNode, resolveTerm);
+        const direct = substitute(
+          op,
+          resolveTerm,
+          resolveReal,
+          resolveDiscrete,
+        );
+        const next = direct ??
+          reducePredicate(
+            op,
+            resolveNode,
+            resolveTerm,
+            resolveReal,
+            resolveDiscrete,
+          );
         if (next === undefined) return undefined;
         parts[parts.length] = next;
       }
@@ -838,8 +1097,20 @@ export function RefinementChecker(
     if (predicate.kind === "or") {
       const parts: Predicate[] = [];
       for (const op of predicate.operands) {
-        const direct = substitute(op, resolveTerm);
-        const next = direct ?? reducePredicate(op, resolveNode, resolveTerm);
+        const direct = substitute(
+          op,
+          resolveTerm,
+          resolveReal,
+          resolveDiscrete,
+        );
+        const next = direct ??
+          reducePredicate(
+            op,
+            resolveNode,
+            resolveTerm,
+            resolveReal,
+            resolveDiscrete,
+          );
         if (next !== undefined) parts[parts.length] = next;
       }
       if (parts.length === 0) return undefined;
@@ -1237,16 +1508,260 @@ export function RefinementChecker(
       ? undefined
       : [...path, name];
   }
-  function integerPath(path: readonly string[]): boolean {
+  function nominalArgNumeric(node: NodeId): NodeId | undefined {
+    if (kindOf(tree, node) !== SyntaxKind.CallExpr) return undefined;
+    const kids = kidsOf(tree, node);
+    const callee = kids[0];
+    const argList = kids.find((kid) =>
+      kindOf(tree, kid) === SyntaxKind.ArgList
+    );
+    if (callee === undefined || argList === undefined) return undefined;
+    const args = kidsOf(tree, argList);
+    if (args.length !== 1) return undefined;
+    const target = targets.get(unparen(tree, callee));
+    if (
+      target?.kind === "type" &&
+      (target.id === DURATION_ID || !isClosedUnitId(target.id)) &&
+      !table.isSecret(target.id) &&
+      table.nominalBodyOf(target.id) !== undefined &&
+      isNumberType(table, table.named(target.id))
+    ) {
+      return args[0];
+    }
+    return undefined;
+  }
+  function realAt(
+    node: NodeId,
+    path: readonly string[],
+    length: boolean,
+  ): RealOperand | undefined {
+    const inner = unparen(tree, node);
+    if (path.length > 0) {
+      const wrapped = nominalArg(inner, false);
+      if (wrapped !== undefined) return realAt(wrapped, path, length);
+      const field = recordField(inner, path[0]);
+      if (field !== undefined) return realAt(field, path.slice(1), length);
+      const first = kindOf(tree, inner) === SyntaxKind.RecordExpr
+        ? kidsOf(tree, inner)[0]
+        : undefined;
+      const spread = first !== undefined &&
+          kindOf(tree, first) === SyntaxKind.SpreadField
+        ? kidsOf(tree, first)[0]
+        : undefined;
+      if (spread !== undefined) return realAt(spread, path, length);
+      const base = pathOf(inner);
+      if (base === undefined) return undefined;
+      const target = [...base, ...path];
+      if (length) {
+        return {
+          kind: "term",
+          term: { kind: "length", path: target, unit: "utf16" },
+        };
+      }
+      return numericPath(target)
+        ? { kind: "term", term: { kind: "field", path: target } }
+        : undefined;
+    }
+    if (length) {
+      const lin = linearAt(inner, [], true);
+      if (lin === undefined) return undefined;
+      if (lin.terms.size === 0) {
+        const val = Number(lin.offset);
+        return Number.isFinite(val) ? { kind: "const", value: val } : undefined;
+      }
+      if (lin.terms.size === 1 && lin.offset === 0n) {
+        const entry = [...lin.terms.values()][0];
+        if (entry !== undefined && entry.coefficient === 1n) {
+          return { kind: "term", term: entry.term };
+        }
+      }
+      return undefined;
+    }
+    return realExpr(inner);
+  }
+  function realExpr(node: NodeId): RealOperand | undefined {
+    const inner = unparen(tree, node);
+    const wrapped = nominalArgNumeric(inner);
+    if (wrapped !== undefined) return realExpr(wrapped);
+    const call = builtinCallParts(inner);
+    if (call?.name === "len" && call.args.length === 1) {
+      return realAt(call.args[0], [], true);
+    }
+    if (kindOf(tree, inner) === SyntaxKind.LiteralExpr) {
+      const value = literalOf(tree, inner);
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        return undefined;
+      }
+      return { kind: "const", value: Object.is(value, -0) ? 0 : value };
+    }
+    if (kindOf(tree, inner) === SyntaxKind.UnaryExpr) {
+      if (unaryOperatorOf(tree, inner)?.operator !== "-") return undefined;
+      const operand = kidsOf(tree, inner)[0];
+      if (operand === undefined) return undefined;
+      const sub = realExpr(operand);
+      if (sub?.kind !== "const") return undefined;
+      const neg = -sub.value;
+      return { kind: "const", value: Object.is(neg, -0) ? 0 : neg };
+    }
+    const path = pathOf(inner);
+    if (path !== undefined && numericPath(path)) {
+      return { kind: "term", term: { kind: "field", path: path } };
+    }
+    return undefined;
+  }
+  function discreteAt(
+    node: NodeId,
+    path: readonly string[],
+  ): DiscreteOperand | undefined {
+    const inner = unparen(tree, node);
+    if (path.length > 0) {
+      const wrapped = nominalArg(inner, false);
+      if (wrapped !== undefined) return discreteAt(wrapped, path);
+      const field = recordField(inner, path[0]);
+      if (field !== undefined) return discreteAt(field, path.slice(1));
+      const first = kindOf(tree, inner) === SyntaxKind.RecordExpr
+        ? kidsOf(tree, inner)[0]
+        : undefined;
+      const spread = first !== undefined &&
+          kindOf(tree, first) === SyntaxKind.SpreadField
+        ? kidsOf(tree, first)[0]
+        : undefined;
+      if (spread !== undefined) return discreteAt(spread, path);
+      const base = pathOf(inner);
+      if (base === undefined) return undefined;
+      const target = [...base, ...path];
+      return discretePath(target) ? { kind: "path", path: target } : undefined;
+    }
+    const wrapped = nominalArg(inner, false);
+    if (wrapped !== undefined) return discreteAt(wrapped, path);
+    const lit = discreteLiteralValue(inner);
+    if (lit !== undefined) return { kind: "const", value: lit };
+    const base = pathOf(inner);
+    if (base !== undefined && discretePath(base)) {
+      return { kind: "path", path: base };
+    }
+    return undefined;
+  }
+  function safeRoundGoal(
+    node: NodeId,
+    bound: number,
+    depth: number,
+    typeOfNode: (node: NodeId) => TypeRef | undefined,
+  ): Predicate | undefined {
+    if (depth > 4 || bound < 1) return undefined;
+    const inner = unparen(tree, node);
+    const wrapped = nominalArgNumeric(inner);
+    if (wrapped !== undefined) {
+      return safeRoundGoal(wrapped, bound, depth, typeOfNode);
+    }
+    const nodeType = typeOfNode(inner);
+    if (
+      depth === 0 && nodeType !== undefined &&
+      isIntegerType(table, nodeType) && !isClosedUnitRef(table, nodeType)
+    ) {
+      return { kind: "constant", value: true };
+    }
+    const real = realExpr(inner);
+    if (real !== undefined) {
+      if (real.kind === "const") {
+        return Math.abs(real.value) <= bound
+          ? { kind: "constant", value: true }
+          : undefined;
+      }
+      return realInRange(real, -bound, bound);
+    }
+    if (
+      kindOf(tree, inner) === SyntaxKind.UnaryExpr &&
+      unaryOperatorOf(tree, inner)?.operator === "-"
+    ) {
+      const operand = kidsOf(tree, inner)[0];
+      return operand === undefined
+        ? undefined
+        : safeRoundGoal(operand, bound, depth + 1, typeOfNode);
+    }
+    if (kindOf(tree, inner) !== SyntaxKind.BinaryExpr) return undefined;
+    const operator = operatorOf(tree, inner);
+    const kids = kidsOf(tree, inner);
+    const leftNode = kids[0];
+    const rightNode = kids[1];
+    if (leftNode === undefined || rightNode === undefined) return undefined;
+    if (operator === "+" || operator === "-") {
+      if (operator === "-") {
+        const lReal = realExpr(leftNode);
+        if (lReal?.kind === "const" && lReal.value === 0) {
+          return safeRoundGoal(rightNode, bound, depth + 1, typeOfNode);
+        }
+      }
+      const half = Math.floor(bound / 2);
+      const l = safeRoundGoal(leftNode, half, depth + 1, typeOfNode);
+      const r = safeRoundGoal(rightNode, half, depth + 1, typeOfNode);
+      return l === undefined || r === undefined
+        ? undefined
+        : canonicalAnd([l, r]);
+    }
+    if (operator === "*") {
+      const lReal = realExpr(leftNode);
+      const rReal = realExpr(rightNode);
+      let factor: number | undefined;
+      let other: NodeId | undefined;
+      if (lReal?.kind === "const") {
+        factor = Math.abs(lReal.value);
+        other = rightNode;
+      } else if (rReal?.kind === "const") {
+        factor = Math.abs(rReal.value);
+        other = leftNode;
+      }
+      if (factor !== undefined && other !== undefined) {
+        if (factor === 0) {
+          return safeRoundGoal(other, bound, depth + 1, typeOfNode);
+        }
+        const nextBound = factor <= 1 ? bound : Math.floor(bound / factor);
+        return safeRoundGoal(other, nextBound, depth + 1, typeOfNode);
+      }
+      const sq = Math.floor(Math.sqrt(bound));
+      const l = safeRoundGoal(leftNode, sq, depth + 1, typeOfNode);
+      const r = safeRoundGoal(rightNode, sq, depth + 1, typeOfNode);
+      return l === undefined || r === undefined
+        ? undefined
+        : canonicalAnd([l, r]);
+    }
+    if (operator === "/") {
+      const rReal = realExpr(rightNode);
+      if (rReal?.kind === "const") {
+        const divisor = Math.abs(rReal.value);
+        if (divisor === 0) return undefined;
+        if (divisor >= 1) {
+          const leftType = typeOfNode(unparen(tree, leftNode));
+          if (
+            leftType !== undefined && isIntegerType(table, leftType) &&
+            !isClosedUnitRef(table, leftType) &&
+            Math.floor(Number(MAX_SAFE_INT) / divisor) <= bound
+          ) {
+            return { kind: "constant", value: true };
+          }
+          return safeRoundGoal(leftNode, bound, depth + 1, typeOfNode);
+        }
+        const shrunk = Math.floor(bound * divisor);
+        return safeRoundGoal(leftNode, shrunk, depth + 1, typeOfNode);
+      }
+      const l = safeRoundGoal(leftNode, bound, depth + 1, typeOfNode);
+      if (l === undefined || rReal === undefined) return undefined;
+      const geOne = realCompare({ kind: "const", value: 1 }, "<=", rReal);
+      const leNegOne = realCompare(rReal, "<=", { kind: "const", value: -1 });
+      if (geOne === undefined || leNegOne === undefined) return undefined;
+      return canonicalAnd([
+        l,
+        canonicalPredicate({ kind: "or", operands: [geOne, leNegOne] }),
+      ]);
+    }
+    return undefined;
+  }
+  function typesAtLocalPath(path: readonly string[]): readonly TypeRef[] {
     const id = path[0];
     const fields = path.slice(1);
-    if (id === undefined || !isLocalId(id)) {
-      return false;
-    }
+    if (id === undefined || !isLocalId(id)) return [];
     const root = locals.get(id);
-    if (root === undefined) {
-      return false;
-    }
+    if (root === undefined) return [];
     let types: readonly TypeRef[] = [root];
     for (const name of fields) {
       const next: TypeRef[] = [];
@@ -1257,22 +1772,55 @@ export function RefinementChecker(
             ? table.errorRecordOf(raw.id)
             : undefined;
           const node = resolved === undefined ? raw : table.node(resolved);
-          if (node.kind !== "record") {
-            return false;
-          }
+          if (node.kind !== "record") return [];
           const field = node.fields.find((candidate) =>
             candidate.name === name
           );
-          if (field === undefined || field.optional) {
-            return false;
-          }
+          if (field === undefined || field.optional) return [];
           next[next.length] = field.type;
         }
       }
       types = next;
     }
+    return types;
+  }
+  function integerPath(path: readonly string[]): boolean {
+    const types = typesAtLocalPath(path);
     return types.length > 0 &&
       types.every((type) => isIntegerType(table, type));
+  }
+  function numericPath(path: readonly string[]): boolean {
+    const types = typesAtLocalPath(path);
+    return types.length > 0 && types.every((type) => isNumberType(table, type));
+  }
+  function stringPath(path: readonly string[]): boolean {
+    const types = typesAtLocalPath(path);
+    return types.length > 0 && types.every((type) => isStringType(table, type));
+  }
+  function booleanPath(path: readonly string[]): boolean {
+    const types = typesAtLocalPath(path);
+    return types.length > 0 &&
+      types.every((type) => isBooleanType(table, type));
+  }
+  function discretePath(path: readonly string[]): boolean {
+    return stringPath(path) || booleanPath(path);
+  }
+  function finiteStringDomainAtLocalPath(
+    path: readonly string[],
+  ): readonly string[] | undefined {
+    const types = typesAtLocalPath(path);
+    if (types.length === 0) return undefined;
+    let combined = emptySet<string>();
+    for (const type of types) {
+      const domain = finiteDiscreteDomainOf(table, type);
+      if (domain === undefined) return undefined;
+      for (const val of domain) {
+        if (typeof val !== "string") return undefined;
+        combined = combined.add(val);
+      }
+    }
+    if (combined.size === 0 || combined.size > 16) return undefined;
+    return [...combined].sort(compareText);
   }
   function recordField(node: NodeId, name: string): NodeId | undefined {
     if (kindOf(tree, node) !== SyntaxKind.RecordExpr) {
@@ -1313,9 +1861,68 @@ export function RefinementChecker(
     proveComparison: proveComparison,
     proveIndexBounds: proveIndexBounds,
     tryProveSafeInt: tryProveSafeInt,
+    tryProveSafeRound: tryProveSafeRound,
     checkGuard: checkGuard,
   };
   return self;
+}
+type RealOperand =
+  | { readonly kind: "term"; readonly term: Term }
+  | { readonly kind: "const"; readonly value: number };
+type DiscreteOperand =
+  | { readonly kind: "const"; readonly value: string | boolean }
+  | { readonly kind: "path"; readonly path: readonly string[] };
+function isClosedUnitRef(table: TypeTable, ref: TypeRef): boolean {
+  return flattenIdentityMembers(table, ref).some((member) => {
+    let current = table.unfoldTransparent(member);
+    for (const _step of indices(table.size() + 1)) {
+      const node = table.node(current);
+      if (node.kind !== "named") return false;
+      if (isClosedUnitId(node.id)) return true;
+      if (isErrorId(node.id) || table.isSecret(node.id)) return false;
+      const base = table.nominalBodyOf(node.id);
+      if (base === undefined) return false;
+      current = table.unfoldTransparent(base);
+    }
+    return false;
+  });
+}
+function realCompare(
+  left: RealOperand,
+  operator: ComparisonOperator,
+  right: RealOperand,
+): Predicate | undefined {
+  const built = realComparison(left, operator, right);
+  return built.ok ? canonicalPredicate(built.value) : undefined;
+}
+function realInRange(
+  operand: RealOperand,
+  min: number,
+  max: number,
+): Predicate | undefined {
+  const lo = realCompare({ kind: "const", value: min }, "<=", operand);
+  const hi = realCompare(operand, "<=", { kind: "const", value: max });
+  return lo === undefined || hi === undefined
+    ? undefined
+    : canonicalAnd([lo, hi]);
+}
+function collectDiscretePaths(
+  predicate: Predicate,
+  out: Map<string, readonly string[]>,
+): Map<string, readonly string[]> {
+  let result = out;
+  if (predicate.kind === "equals-literal") {
+    return result.set(JSON.stringify(predicate.path), predicate.path);
+  }
+  if (predicate.kind === "not") {
+    return collectDiscretePaths(predicate.operand, result);
+  }
+  if (predicate.kind === "and" || predicate.kind === "or") {
+    for (const op of predicate.operands) {
+      result = collectDiscretePaths(op, result);
+    }
+  }
+  return result;
 }
 function inRangePredicate(
   expr: Linear,
@@ -1419,6 +2026,17 @@ function typeAssumptionsAt(
           predicate,
           (term) =>
             linearForPath([...path, ...termPath(term)], term.kind === "length"),
+          (term) => ({
+            kind: "term",
+            term: term.kind === "length"
+              ? {
+                kind: "length",
+                path: [...path, ...term.path],
+                unit: "utf16",
+              }
+              : { kind: "field", path: [...path, ...termPath(term)] },
+          }),
+          (fieldPath) => ({ kind: "path", path: [...path, ...fieldPath] }),
         );
         if (compiled !== undefined) assumptions[assumptions.length] = compiled;
       }
@@ -1461,7 +2079,7 @@ function proofPaths(
   seen: ReadonlySet<TypeRef> | undefined,
 ): readonly {
   readonly path: readonly string[];
-  readonly length: boolean;
+  readonly kind: "int" | "length" | "real" | "discrete";
 }[] {
   const visited = seen ?? emptySet<TypeRef>();
   if (visited.has(ref)) {
@@ -1476,21 +2094,49 @@ function proofPaths(
   const node = resolved === undefined ? raw : table.node(resolved);
   if (node.kind === "primitive") {
     if (node.name === "int") {
-      return [{ path: path, length: false }];
+      return [{ path: path, kind: "int" }];
+    }
+    if (node.name === "number") {
+      return [{ path: path, kind: "real" }];
     }
     if (node.name === "string") {
-      return [{ path: path, length: true }];
+      return [{ path: path, kind: "length" }, { path: path, kind: "discrete" }];
+    }
+    if (node.name === "boolean") {
+      return [{ path: path, kind: "discrete" }];
     }
     return [];
   }
   if (node.kind === "literal") {
-    if (typeof node.value === "number" && Number.isSafeInteger(node.value)) {
-      return [{ path: path, length: false }];
+    if (typeof node.value === "number") {
+      return Number.isSafeInteger(node.value)
+        ? [{ path: path, kind: "int" }]
+        : [{ path: path, kind: "real" }];
     }
-    return typeof node.value === "string" ? [{ path: path, length: true }] : [];
+    if (typeof node.value === "string") {
+      return [{ path: path, kind: "length" }, { path: path, kind: "discrete" }];
+    }
+    return typeof node.value === "boolean"
+      ? [{ path: path, kind: "discrete" }]
+      : [];
+  }
+  if (node.kind === "union") {
+    if (isStringType(table, ref)) {
+      return [{ path: path, kind: "length" }, { path: path, kind: "discrete" }];
+    }
+    if (isBooleanType(table, ref)) {
+      return [{ path: path, kind: "discrete" }];
+    }
+    if (isIntegerType(table, ref)) {
+      return [{ path: path, kind: "int" }];
+    }
+    if (isNumberType(table, ref)) {
+      return [{ path: path, kind: "real" }];
+    }
+    return [];
   }
   if (node.kind === "array") {
-    return [{ path: path, length: true }];
+    return [{ path: path, kind: "length" }];
   }
   if (node.kind !== "record") {
     return [];
@@ -1525,18 +2171,25 @@ function linearForPath(path: readonly string[], length: boolean): Linear {
 function substitute(
   predicate: Predicate,
   value: (term: Term) => Linear | undefined,
+  realValue: (term: Term) => RealOperand | undefined,
+  discreteValue: (path: readonly string[]) => DiscreteOperand | undefined,
 ): Predicate | undefined {
   if (predicate.kind === "constant") {
     return predicate;
   }
   if (predicate.kind === "not") {
-    const operand = substitute(predicate.operand, value);
+    const operand = substitute(
+      predicate.operand,
+      value,
+      realValue,
+      discreteValue,
+    );
     return operand === undefined ? undefined : not(operand);
   }
   if (predicate.kind === "and" || predicate.kind === "or") {
     const operands: Predicate[] = [];
     for (const item of predicate.operands) {
-      const compiled = substitute(item, value);
+      const compiled = substitute(item, value, realValue, discreteValue);
       if (compiled === undefined) {
         return undefined;
       }
@@ -1545,6 +2198,39 @@ function substitute(
     return predicate.kind === "and"
       ? canonicalAnd(operands)
       : canonicalPredicate({ kind: "or", operands: operands });
+  }
+  if (predicate.kind === "equals-literal") {
+    const resolved = discreteValue(predicate.path);
+    if (resolved === undefined) return undefined;
+    return resolved.kind === "const"
+      ? constant(resolved.value === predicate.value)
+      : equalsLiteral(resolved.path, predicate.value);
+  }
+  if (predicate.kind === "real-difference") {
+    const left: RealOperand | undefined = predicate.left.kind === "zero"
+      ? { kind: "const", value: 0 }
+      : realValue(predicate.left);
+    const right: RealOperand | undefined = predicate.right.kind === "zero"
+      ? { kind: "const", value: 0 }
+      : realValue(predicate.right);
+    if (left === undefined || right === undefined) return undefined;
+    const max = Number(predicate.maximum);
+    const op: ComparisonOperator = predicate.strict ? "<" : "<=";
+    if (left.kind === "const" && right.kind === "const") {
+      const diff = finiteFloatToScaled(left.value) -
+        finiteFloatToScaled(right.value);
+      const bound = finiteFloatToScaled(max);
+      return constant(predicate.strict ? diff < bound : diff <= bound);
+    }
+    if (left.kind === "term" && right.kind === "const") {
+      const effectiveMax = predicate.right.kind === "zero" ? max : right.value;
+      return realCompare(left, op, { kind: "const", value: effectiveMax });
+    }
+    if (left.kind === "const" && right.kind === "term") {
+      const effectiveBound = predicate.left.kind === "zero" ? -max : left.value;
+      return realCompare({ kind: "const", value: effectiveBound }, op, right);
+    }
+    return realCompare(left, op, right);
   }
   if (predicate.kind === "difference") {
     const left: Linear | undefined = predicate.left.kind === "zero"
@@ -1659,7 +2345,12 @@ function withinScope(
   if (predicate.kind === "constant") {
     return true;
   }
-  if (predicate.kind === "difference") {
+  if (predicate.kind === "equals-literal") {
+    return predicate.path.length === 0 || known.has(predicate.path[0]);
+  }
+  if (
+    predicate.kind === "difference" || predicate.kind === "real-difference"
+  ) {
     return [predicate.left, predicate.right].every((term) => {
       const path = termPath(term);
       return path.length === 0 || known.has(path[0]);

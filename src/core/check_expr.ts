@@ -103,6 +103,7 @@ import {
   flattenIdentityMembers,
   flattenMembers,
   isIntegerType,
+  isNumberType,
   type LiteralValue,
 } from "./patterns.ts";
 import {
@@ -174,6 +175,8 @@ import {
   NON_NEG_DURATION_PREDICATE,
   NON_ZERO_INT_ID,
   NON_ZERO_INT_PREDICATE,
+  NON_ZERO_NUMBER_ID,
+  NON_ZERO_NUMBER_PREDICATE,
   ORDERED_BOUNDS_ID,
   RefinementChecker,
   type RefinementDecision,
@@ -331,6 +334,10 @@ type BodyChecker =
       node: NodeId,
       exprType: TypeRef,
       what: string,
+    ) => BodyChecker;
+    readonly tryProveSafeRound: (
+      callNode: NodeId,
+      argNode: NodeId,
     ) => BodyChecker;
     readonly requireInBoundsIndex: (
       node: NodeId,
@@ -863,6 +870,49 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       )
     ) {
       return checker;
+    }
+    return checker;
+  }
+
+  function requireNonZeroNumber(
+    node: NodeId,
+    exprType: TypeRef,
+    what: string,
+  ): BodyChecker {
+    const decision = refinements.provePredicate(
+      node,
+      exprType,
+      NON_ZERO_NUMBER_ID,
+      NON_ZERO_NUMBER_PREDICATE,
+    );
+    if (
+      recordRefinement(
+        node,
+        decision,
+        what,
+        NON_ZERO_NUMBER_ID,
+        showPredicate(NON_ZERO_NUMBER_PREDICATE),
+      )
+    ) {
+      return checker;
+    }
+    return checker;
+  }
+
+  function tryProveSafeRound(
+    callNode: NodeId,
+    argNode: NodeId,
+  ): BodyChecker {
+    const safeProof = refinements.tryProveSafeRound(
+      argNode,
+      (node) => bodyTable.info.get(unparen(tree, node))?.type,
+    );
+    if (safeProof !== undefined) {
+      const target = unparen(tree, callNode);
+      const current = bodyTable.proofs.get(target) ?? [];
+      if (!current.some((proof) => proof.target === safeProof.target)) {
+        bodyBuilder = bodyBuilder.recordProofs(target, [...current, safeProof]);
+      }
     }
     return checker;
   }
@@ -3081,8 +3131,12 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         isIntegerType(table, result.type);
       const durationDivision = operator === "/" && identity.kind === "named" &&
         identity.id === DURATION_ID;
+      const floatDivision = operator === "/" && !durationDivision &&
+        isNumberType(table, result.type);
       if (integerRemainder || durationDivision) {
         checker = requireNonZero(rightNode, right, "the divisor");
+      } else if (floatDivision) {
+        checker = requireNonZeroNumber(rightNode, right, "the divisor");
       }
       if (
         (operator === "+" || operator === "-" || operator === "*") &&
@@ -4036,6 +4090,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     finish: finish,
     checkFit: checkFit,
     requireNonZero: requireNonZero,
+    tryProveSafeRound: tryProveSafeRound,
     requireInBoundsIndex: requireInBoundsIndex,
     requireNonNegDuration: requireNonNegDuration,
     requireRetryScheduleDelay: requireRetryScheduleDelay,

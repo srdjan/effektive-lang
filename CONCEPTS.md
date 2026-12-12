@@ -285,10 +285,10 @@ Its function type carries checked flags. Its body uses finalized parameter types
 
 ### Concrete refinement
 
-A contextual `where` predicate on a type with identity.
-Construction, adoption, arithmetic, and updates require proof of the predicate.
+A contextual `where` predicate on a type with identity, supporting integer difference constraints, exact IEEE-754 finite `number` ordering constraints (`Schema.Finite` + `Number.isFinite` guards), `Duration` literals, `len(x)` bounds, and discrete string-literal or boolean equality constraints (`equals-literal`).
+Construction, adoption, arithmetic, updates, and float division require proof of the predicate.
 
 ### Proof certificate
 
-A serializable record of Boolean splits and contradiction witnesses for a refinement obligation.
+A serializable record of Boolean splits and O(1)/linear-time contradiction witnesses (`false`, integer `negative-cycle`, exact binary64 `real-negative-cycle`, or discrete `literal-conflict`) for a refinement obligation.
 The independent validator reconstructs the obligation and checks the certificate with separate code.

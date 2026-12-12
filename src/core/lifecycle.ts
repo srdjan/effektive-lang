@@ -15,11 +15,20 @@ import {
   and,
   constant,
   entails,
+  equalsLiteral,
+  or,
   type Predicate,
   type Term,
   termKey,
 } from "./predicates.ts";
-import { emptyMap, emptySet, setFrom, stackValues } from "./runtime.ts";
+import { finiteDiscreteDomainOf } from "./patterns.ts";
+import {
+  emptyMap,
+  emptySet,
+  indices,
+  setFrom,
+  stackValues,
+} from "./runtime.ts";
 import type { TypeRef, TypeTable } from "./types.ts";
 import { compareText, sortedUnique } from "./util.ts";
 
@@ -167,6 +176,22 @@ function prefixPredicate(
       operands: predicate.operands.map((op) => prefixPredicate(op, prefix)),
     };
   }
+  if (predicate.kind === "equals-literal") {
+    return {
+      kind: "equals-literal",
+      path: [...prefix, ...predicate.path],
+      value: predicate.value,
+    };
+  }
+  if (predicate.kind === "real-difference") {
+    return {
+      kind: "real-difference",
+      left: prefixTerm(predicate.left, prefix),
+      right: prefixTerm(predicate.right, prefix),
+      maximum: predicate.maximum,
+      strict: predicate.strict,
+    };
+  }
   return {
     kind: "difference",
     left: prefixTerm(predicate.left, prefix),
@@ -180,7 +205,9 @@ function collectLengthTerms(
   out: Map<string, Extract<Term, { readonly kind: "length" }>>,
 ): Map<string, Extract<Term, { readonly kind: "length" }>> {
   let result = out;
-  if (predicate.kind === "difference") {
+  if (
+    predicate.kind === "difference" || predicate.kind === "real-difference"
+  ) {
     if (predicate.left.kind === "length") {
       result = result.set(termKey(predicate.left), predicate.left);
     }
@@ -198,6 +225,62 @@ function collectLengthTerms(
     }
   }
   return result;
+}
+
+function collectDiscretePaths(
+  predicate: Predicate,
+  out: Map<string, readonly string[]>,
+): Map<string, readonly string[]> {
+  let result = out;
+  if (predicate.kind === "equals-literal") {
+    return result.set(JSON.stringify(predicate.path), predicate.path);
+  }
+  if (predicate.kind === "not") {
+    return collectDiscretePaths(predicate.operand, result);
+  }
+  if (predicate.kind === "and" || predicate.kind === "or") {
+    for (const op of predicate.operands) {
+      result = collectDiscretePaths(op, result);
+    }
+  }
+  return result;
+}
+
+function typeAtFieldPath(
+  table: TypeTable,
+  root: TypeRef,
+  path: readonly string[],
+): TypeRef | undefined {
+  let current = root;
+  for (const name of path) {
+    let recordRef = current;
+    let seen = emptySet<TypeRef>();
+    for (const _step of indices(table.size() + 1)) {
+      const unfolded = table.unfoldTransparent(recordRef);
+      if (seen.has(unfolded)) return undefined;
+      seen = seen.add(unfolded);
+      const node = table.node(unfolded);
+      if (node.kind === "record") {
+        recordRef = unfolded;
+        break;
+      }
+      if (node.kind === "named" && isTypeId(node.id)) {
+        if (table.isSecret(node.id)) return undefined;
+        const base = table.taggedRecordOf(node.id) ??
+          table.identityBaseOf(node.id);
+        if (base === undefined) return undefined;
+        recordRef = base;
+        continue;
+      }
+      return undefined;
+    }
+    const record = table.node(recordRef);
+    if (record.kind !== "record") return undefined;
+    const field = record.fields.find((candidate) => candidate.name === name);
+    if (field === undefined || field.optional) return undefined;
+    current = field.type;
+  }
+  return current;
 }
 
 function collectFieldPredicates(
@@ -277,6 +360,21 @@ export function isRefinedTypeUnsatisfiable(
       right: lenTerm,
       maximum: "0",
     };
+  }
+  let discretePaths = emptyMap<string, readonly string[]>();
+  for (const clause of clauses) {
+    discretePaths = collectDiscretePaths(clause, discretePaths);
+  }
+  const rootRef = table.named(typeId);
+  for (const path of discretePaths.values()) {
+    const fieldType = typeAtFieldPath(table, rootRef, path);
+    if (fieldType === undefined) continue;
+    const domain = finiteDiscreteDomainOf(table, fieldType);
+    if (domain !== undefined) {
+      clauses[clauses.length] = or(
+        domain.map((val) => equalsLiteral(path, val)),
+      );
+    }
   }
   const combined = and(clauses);
   const checked = entails(combined, constant(false), GUARD_SOLVER_LIMITS);

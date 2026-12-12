@@ -1847,6 +1847,9 @@ export function containsUnknownPredicateInput(
       containsUnknownPredicateInput(table, source, operand)
     );
   }
+  if (predicate.kind === "equals-literal") {
+    return unknownAt(source, predicate.path, 0);
+  }
   return [predicate.left, predicate.right].some((term) =>
     term.kind !== "zero" &&
     unknownAt(source, term.kind === "input" ? [] : term.path, 0)

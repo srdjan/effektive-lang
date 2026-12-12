@@ -155,6 +155,8 @@ import {
   NON_EMPTY_JOBS_PREDICATE,
   NON_ZERO_INT_ID,
   NON_ZERO_INT_PREDICATE,
+  NON_ZERO_NUMBER_ID,
+  NON_ZERO_NUMBER_PREDICATE,
   type RefinementValidator,
 } from "./refinements.ts";
 
@@ -2050,6 +2052,17 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
       );
     }
     if (
+      (builtin === "round" || builtin === "floor" || builtin === "ceil" ||
+        builtin === "trunc") &&
+      outs.length === 1 && fits(env, outs[0].type, NUMBER) &&
+      !identityMembers(env, outs[0].type).some((member) =>
+        isDurationType(env, member) || isInstantType(env, member)
+      ) &&
+      e.proofs?.some((proof) => proof.target === SAFE_INT_ID)
+    ) {
+      refinements = refinements.builtinSafeRound(e, e.arguments[0], path);
+    }
+    if (
       builtin === "get" && outs.length === 2 &&
       unfold(env, outs[0].type).kind === "array" &&
       fits(env, outs[1].type, INT) &&
@@ -2819,13 +2832,22 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     const duration = durationArithmetic(e.operator, left.type, right.type);
     if (duration === "mismatch") return mismatch();
     if (duration !== undefined) {
-      if (e.operator === "/" && isDurationType(env, duration)) {
-        refinements = refinements.builtinPredicate(
-          e.right,
-          NON_ZERO_INT_ID,
-          NON_ZERO_INT_PREDICATE,
-          `${path}.right`,
-        );
+      if (e.operator === "/") {
+        if (isDurationType(env, duration)) {
+          refinements = refinements.builtinPredicate(
+            e.right,
+            NON_ZERO_INT_ID,
+            NON_ZERO_INT_PREDICATE,
+            `${path}.right`,
+          );
+        } else {
+          refinements = refinements.builtinPredicate(
+            e.right,
+            NON_ZERO_NUMBER_ID,
+            NON_ZERO_NUMBER_PREDICATE,
+            `${path}.right`,
+          );
+        }
       }
       return finishArithmetic(duration);
     }
@@ -2860,6 +2882,14 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           e.right,
           NON_ZERO_INT_ID,
           NON_ZERO_INT_PREDICATE,
+          `${path}.right`,
+        );
+      }
+      if (e.operator === "/") {
+        refinements = refinements.builtinPredicate(
+          e.right,
+          NON_ZERO_NUMBER_ID,
+          NON_ZERO_NUMBER_PREDICATE,
           `${path}.right`,
         );
       }

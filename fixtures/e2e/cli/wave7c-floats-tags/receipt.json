@@ -1,0 +1,74 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "domain.eff": "sha256:c3d0c751f02e35af50fdcb989fe5fbaeda4d44753c02ddf3d038572c21cdfa10",
+    "effektive.json": "sha256:187b27711d29255ea3ee33db496770d6677750fca87744f410e5a4290967f5f0",
+    "main.ts": "sha256:511f791d8cbdd72276d852ae57e4cb5d4d4c5821b3bc7aaa9b79d2ba835c195a"
+  },
+  "scenario": "cli/wave7c-floats-tags",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        "--tsc",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "domain.ts": "sha256:90cfc59658f167681f7dbb815f80cb60dc467eb7db46887787cf1fa0977e0128",
+        "domain.ts.map": "sha256:73df92d44adba7e3e2afb2bc99b5e654482210ce52dc816cc81becbd1b67977e"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {
+        "deno.lock": "sha256:e93869a42ee8deb607b4fdca3e8a6b48ac845f7cbf39b1c32a5a81dc6a475d7d"
+      },
+      "kind": "app",
+      "stdout": "{\"finiteRejectsBad\":true,\"okRate\":0.25,\"zeroOptNone\":true,\"nonZeroOptSome\":true,\"inv\":0.25,\"zeroIsUnit\":true,\"zeroIsFactor\":false,\"oneIsFactor\":true,\"pct\":38,\"pctApplied\":500,\"fixedApplied\":500,\"badPctRejected\":true,\"activeRetries\":3,\"inactiveRetries\":0,\"badRetryRejected\":true}\n"
+    },
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "7",
+        "--samples",
+        "8"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 7, 8 samples/export):\n  PASS  domain#applyDiscount (pure) — 8 samples, replay OK\n  PASS  domain#decodeDiscount (effect) — 8 samples, 8 expected fails, replay OK\n  PASS  domain#decodeRate (effect) — 8 samples, 7 expected fails, replay OK\n  PASS  domain#decodeRetry (effect) — 8 samples, 8 expected fails, replay OK\n  PASS  domain#effectiveRetries (pure) — 8 samples, replay OK\n  PASS  domain#parseRate (pure) — 8 samples, replay OK\n  PASS  domain#probabilityToPercent (pure) — 8 samples, replay OK\n  PASS  domain#reciprocal (pure) — 8 samples, replay OK\n\nSummary: 8 passed, 0 failed, 0 skipped (seed 7)\n"
+    },
+    {
+      "kind": "edit",
+      "path": "domain.eff",
+      "sha256": "sha256:ced9e98ba0d28bf26e628ceb1d5e9afbcc1a802b8a16d20a2b2f20464fa6227d"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 3 diagnostics\n",
+      "stdout": "domain.eff:50:57: error type-mismatch/013: the divisor does not prove the required refinement NonZeroNumber\ndomain.eff:51:59: error declaration/023: the refinement predicate of `ImpossibleTag` is unsatisfiable; no value can inhabit this type\ndomain.eff:52:38: error declaration/023: the refinement predicate of `ImpossibleFloat` is unsatisfiable; no value can inhabit this type\n"
+    },
+    {
+      "kind": "edit",
+      "path": "domain.eff",
+      "sha256": "sha256:c3d0c751f02e35af50fdcb989fe5fbaeda4d44753c02ddf3d038572c21cdfa10"
+    }
+  ],
+  "twins": {}
+}

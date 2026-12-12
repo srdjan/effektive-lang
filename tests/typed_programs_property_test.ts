@@ -155,12 +155,17 @@ function functionOf(ir: unknown): Record<string, unknown> {
 
 /** The body of `f` in a module of two `Num` operands, for the operator. */
 function baseBody(operator: string): unknown {
-  const built = build({
-    base: `type Num = number\nconst f = (a: Num, b: Num) => a ${operator} b\n`,
-  });
+  const source = operator === "/"
+    ? `type NonZero = number where (x) => x !== 0\nconst f = (a: NonZero, b: NonZero) => a ${operator} b\n`
+    : `type Num = number\nconst f = (a: Num, b: Num) => a ${operator} b\n`;
+  const built = build({ base: source });
   const lowered = built.lowered.get("base");
   if (lowered === undefined || !lowered.ok) throw new Error("no base IR");
-  return record(functionOf(lowered.value)).body;
+  const body = record(functionOf(lowered.value)).body;
+  delete record(body).proofs;
+  const right = record(record(body).right);
+  delete right.proofs;
+  return { ...record(body), right };
 }
 
 /** The IR of the probe module with the binary operator of `body` over the operand types. */
@@ -238,8 +243,8 @@ Deno.test("each operator over generated operand pairs gives the checker result i
   }
   assertEquals(failures.length, 0, report(failures));
   assertEquals(counts, {
-    accepted: 26,
-    rejected: 294,
+    accepted: 25,
+    rejected: 295,
     symmetric: 111,
     validated: 320,
   });

@@ -2474,17 +2474,24 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       if (args.length !== 1) {
         return internal("round needs one argument");
       }
-      return exprEmitterIntCall(plainEmitted([
+      const provedSafeInt = e.proofs?.some((proof) =>
+        proof.target === SAFE_INT_ID
+      ) ?? false;
+      const rounded = plainEmitted([
         exprEmitterScope.round(),
         callArguments([kid(args[0], undefined)]),
-      ]));
+      ]);
+      return provedSafeInt ? rounded : exprEmitterIntCall(rounded);
     }
     if (name === "trunc" || name === "floor" || name === "ceil") {
       if (args.length !== 1) {
         return internal(`${name} needs one argument`);
       }
+      const provedSafeInt = e.proofs?.some((proof) =>
+        proof.target === SAFE_INT_ID
+      ) ?? false;
       // `+ 0` turns the `-0` of `Math.ceil(-0.5)` into `0`.
-      return exprEmitterIntCall(emitted(
+      const rounded = emitted(
         [
           `Math.${name}`,
           callArguments([kid(args[0], undefined)]),
@@ -2492,7 +2499,8 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         ],
         PREC.additive,
         undefined,
-      ));
+      );
+      return provedSafeInt ? rounded : exprEmitterIntCall(rounded);
     }
     if (name === "text") {
       if (args.length !== 1) {

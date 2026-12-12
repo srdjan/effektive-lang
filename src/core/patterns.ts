@@ -94,6 +94,74 @@ export function isIntegerType(table: TypeTable, ref: TypeRef): boolean {
   });
 }
 
+export function isNumberType(table: TypeTable, ref: TypeRef): boolean {
+  const members = flattenMembers(table, ref);
+  return members.length > 0 && members.every((member) => {
+    const node = table.node(member);
+    return node.kind === "primitive"
+      ? node.name === "int" || node.name === "number"
+      : node.kind === "literal" && typeof node.value === "number" &&
+        Number.isFinite(node.value);
+  });
+}
+
+export function isStringType(table: TypeTable, ref: TypeRef): boolean {
+  const members = flattenMembers(table, ref);
+  return members.length > 0 && members.every((member) => {
+    const node = table.node(member);
+    return (node.kind === "primitive" && node.name === "string") ||
+      (node.kind === "literal" && typeof node.value === "string");
+  });
+}
+
+export function isBooleanType(table: TypeTable, ref: TypeRef): boolean {
+  const members = flattenMembers(table, ref);
+  return members.length > 0 && members.every((member) => {
+    const node = table.node(member);
+    return (node.kind === "primitive" && node.name === "boolean") ||
+      (node.kind === "literal" && typeof node.value === "boolean");
+  });
+}
+
+const MAX_FINITE_DISCRETE_DOMAIN = 16;
+
+/**
+ * Returns the closed finite set of string or boolean literal values of `ref`
+ * when `ref` has at most `MAX_FINITE_DISCRETE_DOMAIN` discrete values and no
+ * open primitive string members. Returns `undefined` otherwise.
+ */
+export function finiteDiscreteDomainOf(
+  table: TypeTable,
+  ref: TypeRef,
+): readonly (string | boolean)[] | undefined {
+  const members = flattenMembers(table, ref);
+  if (members.length === 0) return undefined;
+  let strings = emptySet<string>();
+  let booleans = emptySet<boolean>();
+  for (const member of members) {
+    const node = table.node(member);
+    if (node.kind === "literal" && typeof node.value === "string") {
+      strings = strings.add(node.value);
+    } else if (node.kind === "literal" && typeof node.value === "boolean") {
+      booleans = booleans.add(node.value);
+    } else if (node.kind === "primitive" && node.name === "boolean") {
+      booleans = booleans.add(false).add(true);
+    } else {
+      return undefined;
+    }
+  }
+  if (strings.size > 0 && booleans.size > 0) return undefined;
+  if (strings.size > 0) {
+    if (strings.size > MAX_FINITE_DISCRETE_DOMAIN) return undefined;
+    return [...strings].sort();
+  }
+  if (booleans.size === 0) return undefined;
+  const out: boolean[] = [];
+  if (booleans.has(false)) out[out.length] = false;
+  if (booleans.has(true)) out[out.length] = true;
+  return out;
+}
+
 export function domainOf(table: TypeTable, subject: TypeRef): Domain {
   const members = flattenMembers(table, subject);
   const nodes = members.map((m) => table.node(m));

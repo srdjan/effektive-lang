@@ -1326,13 +1326,14 @@ type Bool = boolean
 Deno.test("arithmetic keeps int, divides to number, and joins strings", () => {
   const project = checkText(`
 const a = (x: Int, y: Int): Int => x + y * 2 - 1
-const b = (x: Int, y: Int): Num => Num(x / y)
+const b = (x: Int, y: NonZeroInt): Num => Num(x / y)
 const c = (x: Int, y: Num): Num => x + y
 const d = (x: Text): Text => x + "!"
 const e = (x: Int, y: Int): Bool => x < y
-const f = (x: Int, y: Int): Int => x / y
+const f = (x: Int, y: NonZeroInt): Int => x / y
 const g = (x: Int, y: Text): Int => x + y
 type Int = int
+type NonZeroInt = Int where (n) => n !== 0
 type Num = number
 type Text = string
 type Bool = boolean
@@ -1393,7 +1394,7 @@ const unnamed = (a: Cents[]): Cents => fold(a, 0, (s, n) => s + n)
 const divide = (a: Cents): Num => Num(a / 2)
 const square = (a: Cents): Int => Int(a * a)
 const scaled = (r: Rate): Rate => r * 2
-const half = (r: Rate): Num => Num(r / r)
+const half = (r: Rate): Num => if (r !== 0) { Num(r / r) } else { Num(0) }
 const keep = (a: Cents, b: Cents): Cents => a + b
 const fraction = (a: Cents): Num => Num(a * 1.5)
 `);
@@ -1478,7 +1479,7 @@ type Count = int
 const other = (a: Cents): Count => a * 2
 const otherLeft = (a: Cents): Count => 2 + a
 const fraction = (a: Cents): Cents => a * 1.5
-const divide = (a: Cents, b: Cents): Cents => a / b
+const divide = (a: Cents): Cents => a / 2
 `);
   assertEquals(codes(project), Array(4).fill("type-mismatch/003"));
   assertEquals(project.diagnostics.map((d) => d.message), [

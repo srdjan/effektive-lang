@@ -183,7 +183,7 @@ const SPELLINGS: readonly (readonly [string, string, string])[] = [
   ["small", "n <= 10.0", "reject"],
   ["small", "n < 1.1e1", "reject"],
   ["small", "n < 10.5", "reject"],
-  ["small", "n < 1e-1", "reject"],
+  ["small", "n < 1e-1", "accept"],
   ["small", "n < 1e16", "reject"],
   ["pos", "n > 0", "accept"],
   ["pos", "n > 0.0", "accept"],
@@ -193,8 +193,8 @@ const SPELLINGS: readonly (readonly [string, string, string])[] = [
   ["pos", "n >= 0.1e1", "accept"],
   ["pos", "0.0 < n", "accept"],
   ["pos", "n >= 0.0", "reject"],
-  ["pos", "n >= 0.5", "reject"],
-  ["pos", "n > 0.5", "reject"],
+  ["pos", "n >= 0.5", "accept"],
+  ["pos", "n > 0.5", "accept"],
 ];
 
 Deno.test("BP2-13.L5: a proof with a decimal, float, or exponent spelling of a number agrees in both implementations", () => {
@@ -211,8 +211,8 @@ Deno.test("BP2-13.L5: a proof with a decimal, float, or exponent spelling of a n
       ];
     }, ([kind]) => kind),
     [
-      ["pos accept", 7],
-      ["pos reject", 3],
+      ["pos accept", 9],
+      ["pos reject", 1],
       ["small accept", 15],
       ["small reject", 7],
     ],

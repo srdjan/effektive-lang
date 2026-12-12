@@ -8,11 +8,12 @@ import { compileAndRun } from "./target_helpers.ts";
 
 const SOURCE = `type Int = int
 type Num = number
+type PosDur = Duration where (d) => d > 0ms
 export const third = (): Duration => 10s / 3
 export const negative = (): Duration => (0ms - 7ms) / 2
 export const scaled = (n: Int): Duration => n * 1ms
 export const sum = (a: Duration, b: Duration): Duration => a + b
-export const ratio = (a: Duration, b: Duration): Num => Num(a / b)
+export const ratio = (a: Duration, b: PosDur): Num => Num(a / b)
 export const half = (a: Duration): Duration => a / 2
 export const limit = (n: Int): Int fails TimeoutError ~> {
   const wait = n * 1ms

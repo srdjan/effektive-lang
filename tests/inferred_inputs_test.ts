@@ -1806,10 +1806,9 @@ const square = (d: Duration, x): Duration => (d * d) * x
 
 Deno.test("Duration divided by Duration has no result type and demands nothing from a later factor", () => {
   const project = checkText(`
-const ratio = (a: Duration, b: Duration, x): Duration => (a / b) * x
+const ratio = (a: Duration, x): Duration => (a / 1s) * x
 `);
   assertEquals(parameterTypes(project, "m", "ratio"), [
-    "Duration",
     "Duration",
     "unknown",
   ]);

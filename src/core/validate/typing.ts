@@ -1005,9 +1005,19 @@ function unknownPredicateInput(
           nextPredicates[nextPredicates.length] = operand;
         }
       } else if (
-        current.kind === "difference" &&
+        (current.kind === "difference" || current.kind === "real-difference") &&
         [current.left, current.right].some((term) =>
           termReachesUnknown(env, source, term)
+        )
+      ) return true;
+      else if (
+        current.kind === "equals-literal" &&
+        termReachesUnknown(
+          env,
+          source,
+          current.path.length === 0
+            ? { kind: "input" }
+            : { kind: "field", path: current.path },
         )
       ) return true;
     }

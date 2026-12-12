@@ -1876,7 +1876,7 @@ const $Int = Schema.Finite.check(
 export const Int = $Int;
 export type Int = typeof Int.Type;
 
-export const Num = Schema.Number;
+export const Num = Schema.Finite;
 export type Num = typeof Num.Type;
 
 export const Text = Schema.String;
@@ -1917,7 +1917,7 @@ const $int = (value: number): number => {
 export const Int = $Int;
 export type Int = typeof Int.Type;
 
-export const Num = Schema.Number;
+export const Num = Schema.Finite;
 export type Num = typeof Num.Type;
 
 export const Flag = Schema.Boolean;
@@ -2114,7 +2114,7 @@ const $Int = Schema.Finite.check(
 export const Int = $Int;
 export type Int = typeof Int.Type;
 
-export const Num = Schema.Number;
+export const Num = Schema.Finite;
 export type Num = typeof Num.Type;
 
 export const Text = Schema.String;
@@ -2299,7 +2299,7 @@ export type Int = typeof Int.Type;
 export const Ints = Schema.Array(Int);
 export type Ints = typeof Ints.Type;
 
-export const Num = Schema.Number;
+export const Num = Schema.Finite;
 export type Num = typeof Num.Type;
 
 export const Nums = Schema.Array(Num);
@@ -2355,8 +2355,6 @@ export const byK = (rows: Rows): Rows => $sort(rows, (r) => r.k);
 export const byTag = (rows: Rows): Rows => $sort(rows, (r) => r.tag);
 
 export const literal = (): Ints => $sort([3, 1, 2]);
-
-export const withNaN = (): Nums => $sort([2, 0 / 0, 1]);
 
 export const byNum = (ps: Points): Points => $sort(ps, (p) => p.k);
 //# sourceMappingURL=sort.ts.map
@@ -3135,9 +3133,10 @@ Deno.test("B21: Duration / int uses $div and $int normalizes -0", () => {
   const output = emitValidated(
     `type Int = int
 type NonZero = int where (n) => n !== 0
+type PosDur = Duration where (d) => d > 0ms
 type Num = number
 export const split = (d: Duration, n: NonZero): Duration => d / n
-export const ratio = (a: Duration, b: Duration): Num => Num(a / b)
+export const ratio = (a: Duration, b: PosDur): Num => Num(a / b)
 export const mul = (a: Int, b: Int): Int => Int(a * b)
 `,
   );
@@ -3155,7 +3154,7 @@ export const mul = (a: Int, b: Int): Int => Int(a * b)
   );
   assertStringIncludes(
     output,
-    "export const ratio = (a: number, b: number): Num => a / b;",
+    "export const ratio = (a: number, b: PosDur): Num => a / b;",
   );
   assert(
     !output.includes("Math.trunc"),

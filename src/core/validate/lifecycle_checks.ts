@@ -7,13 +7,20 @@ import {
   bigInteger,
   emptyMap,
   emptySet,
+  float64Bits,
   indices,
   setFrom,
   stackValues,
 } from "../runtime.ts";
 import { isTrue } from "./guards.ts";
 import { AREA, type ValidationPath } from "./report.ts";
-import { ownsSealed, type TypeEnv } from "./typing.ts";
+import {
+  fieldsOf,
+  members,
+  ownsSealed,
+  type TypeEnv,
+  unfold,
+} from "./typing.ts";
 import { type Ctx, flag } from "./world_table.ts";
 
 const MAX_FIELD_DEPTH = 16;
@@ -83,6 +90,22 @@ function prefixPredicate(p: Predicate, prefix: readonly string[]): Predicate {
       operands: p.operands.map((op) => prefixPredicate(op, prefix)),
     };
   }
+  if (p.kind === "equals-literal") {
+    return {
+      kind: "equals-literal",
+      path: [...prefix, ...p.path],
+      value: p.value,
+    };
+  }
+  if (p.kind === "real-difference") {
+    return {
+      kind: "real-difference",
+      left: prefixTerm(p.left, prefix),
+      right: prefixTerm(p.right, prefix),
+      maximum: p.maximum,
+      strict: p.strict,
+    };
+  }
   return {
     kind: "difference",
     left: prefixTerm(p.left, prefix),
@@ -96,7 +119,7 @@ function collectLengths(
   out: Map<string, Extract<Term, { readonly kind: "length" }>>,
 ): Map<string, Extract<Term, { readonly kind: "length" }>> {
   let result = out;
-  if (p.kind === "difference") {
+  if (p.kind === "difference" || p.kind === "real-difference") {
     if (p.left.kind === "length") {
       result = result.set(keyOfTerm(p.left), p.left);
     }
@@ -112,10 +135,54 @@ function collectLengths(
   return result;
 }
 
+function collectDiscretePaths(
+  p: Predicate,
+  out: Map<string, readonly string[]>,
+): Map<string, readonly string[]> {
+  let result = out;
+  if (p.kind === "equals-literal") {
+    return result.set(JSON.stringify(p.path), p.path);
+  }
+  if (p.kind === "not") return collectDiscretePaths(p.operand, result);
+  if (p.kind === "and" || p.kind === "or") {
+    for (const op of p.operands) result = collectDiscretePaths(op, result);
+  }
+  return result;
+}
+
+const FLOAT_SCALE_SHIFT = 1074n;
+const FLOAT_SIGNIFICAND_IMPLICIT = 0x10000000000000n;
+const FLOAT_FRACTION_MASK = 0xfffffffffffffn;
+
+function floatToScaled(value: number): bigint {
+  if (value === 0) return 0n;
+  const bits = float64Bits(value);
+  const sign = (bits >> 63n) !== 0n;
+  const expBits = Number((bits >> 52n) & 0x7ffn);
+  const frac = bits & FLOAT_FRACTION_MASK;
+  const scaled = expBits === 0
+    ? frac
+    : (FLOAT_SIGNIFICAND_IMPLICIT | frac) << bigInteger(expBits - 1);
+  return sign ? -scaled : scaled;
+}
+
 type DiffEdge = {
   readonly left: string;
   readonly right: string;
   readonly max: bigint;
+};
+
+type RealEdge = {
+  readonly left: string;
+  readonly right: string;
+  readonly scaled: bigint;
+  readonly strict: boolean;
+};
+
+type LiteralItem = {
+  readonly pathKey: string;
+  readonly value: string | boolean;
+  readonly negated: boolean;
 };
 
 type SignedItem = {
@@ -126,7 +193,69 @@ type SignedItem = {
 type BranchTask = {
   readonly pending: readonly SignedItem[];
   readonly edges: readonly DiffEdge[];
+  readonly realEdges: readonly RealEdge[];
+  readonly literals: readonly LiteralItem[];
 };
+
+function hasLiteralConflict(literals: readonly LiteralItem[]): boolean {
+  let byPath = emptyMap<string, LiteralItem[]>();
+  for (const item of literals) {
+    const prev = byPath.get(item.pathKey);
+    if (prev !== undefined) {
+      for (const other of prev) {
+        if (other.negated !== item.negated && other.value === item.value) {
+          return true;
+        }
+        if (!other.negated && !item.negated && other.value !== item.value) {
+          return true;
+        }
+        if (
+          other.negated && item.negated &&
+          typeof other.value === "boolean" && typeof item.value === "boolean" &&
+          other.value !== item.value
+        ) {
+          return true;
+        }
+      }
+      prev[prev.length] = item;
+    } else {
+      byPath = byPath.set(item.pathKey, [item]);
+    }
+  }
+  return false;
+}
+
+function hasRealNegativeCycle(edges: readonly RealEdge[]): boolean {
+  let nodes = emptySet<string>();
+  for (const e of edges) {
+    nodes = nodes.add(e.left).add(e.right);
+  }
+  let dist = emptyMap<
+    string,
+    { readonly scaled: bigint; readonly strict: number }
+  >();
+  const zero = { scaled: 0n, strict: 0 };
+  for (const n of nodes) dist = dist.set(n, zero);
+  const count = nodes.size;
+  for (const step of indices(count)) {
+    let changed = false;
+    for (const e of edges) {
+      const fromDist = dist.get(e.right) ?? zero;
+      const toDist = dist.get(e.left) ?? zero;
+      const candScaled = fromDist.scaled + e.scaled;
+      const candStrict = fromDist.strict + (e.strict ? 1 : 0);
+      const smaller = candScaled < toDist.scaled ||
+        (candScaled === toDist.scaled && candStrict > toDist.strict);
+      if (smaller) {
+        if (step === count - 1) return true;
+        dist = dist.set(e.left, { scaled: candScaled, strict: candStrict });
+        changed = true;
+      }
+    }
+    if (!changed) return false;
+  }
+  return false;
+}
 
 function hasNegativeCycle(edges: readonly DiffEdge[]): boolean {
   let nodes = emptySet<string>();
@@ -157,6 +286,8 @@ function conjunctionUnsat(clauses: readonly Predicate[]): boolean {
   const stack: BranchTask[] = [{
     pending: clauses.map((p) => ({ predicate: p, negated: false })),
     edges: [],
+    realEdges: [],
+    literals: [],
   }];
   let explored = 0;
   for (const task of stackValues(stack)) {
@@ -164,7 +295,11 @@ function conjunctionUnsat(clauses: readonly Predicate[]): boolean {
     if (explored > MAX_UNSAT_BRANCHES * 16) return false;
     const item = task.pending[0];
     if (item === undefined) {
-      if (!hasNegativeCycle(task.edges)) return false;
+      const closed = hasLiteralConflict(task.literals) ||
+        hasNegativeCycle(task.edges) ||
+        (task.realEdges.length > task.edges.length &&
+          hasRealNegativeCycle(task.realEdges));
+      if (!closed) return false;
       continue;
     }
     const rest = task.pending.slice(1);
@@ -172,7 +307,12 @@ function conjunctionUnsat(clauses: readonly Predicate[]): boolean {
     const neg = item.negated;
     if (p.kind === "constant") {
       if (p.value !== neg) {
-        stack[stack.length] = { pending: rest, edges: task.edges };
+        stack[stack.length] = {
+          pending: rest,
+          edges: task.edges,
+          realEdges: task.realEdges,
+          literals: task.literals,
+        };
       }
       continue;
     }
@@ -180,12 +320,19 @@ function conjunctionUnsat(clauses: readonly Predicate[]): boolean {
       stack[stack.length] = {
         pending: [{ predicate: p.operand, negated: !neg }, ...rest],
         edges: task.edges,
+        realEdges: task.realEdges,
+        literals: task.literals,
       };
       continue;
     }
     if ((p.kind === "and" && !neg) || (p.kind === "or" && neg)) {
       const extra = p.operands.map((op) => ({ predicate: op, negated: neg }));
-      stack[stack.length] = { pending: [...extra, ...rest], edges: task.edges };
+      stack[stack.length] = {
+        pending: [...extra, ...rest],
+        edges: task.edges,
+        realEdges: task.realEdges,
+        literals: task.literals,
+      };
       continue;
     }
     if ((p.kind === "or" && !neg) || (p.kind === "and" && neg)) {
@@ -194,8 +341,47 @@ function conjunctionUnsat(clauses: readonly Predicate[]): boolean {
         stack[stack.length] = {
           pending: [{ predicate: op, negated: neg }, ...rest],
           edges: task.edges,
+          realEdges: task.realEdges,
+          literals: task.literals,
         };
       }
+      continue;
+    }
+    if (p.kind === "equals-literal") {
+      const lit: LiteralItem = {
+        pathKey: JSON.stringify(p.path),
+        value: p.value,
+        negated: neg,
+      };
+      stack[stack.length] = {
+        pending: rest,
+        edges: task.edges,
+        realEdges: task.realEdges,
+        literals: [...task.literals, lit],
+      };
+      continue;
+    }
+    if (p.kind === "real-difference") {
+      const scaled = floatToScaled(Number(p.maximum));
+      const realEdge: RealEdge = neg
+        ? {
+          left: keyOfTerm(p.right),
+          right: keyOfTerm(p.left),
+          scaled: -scaled,
+          strict: !p.strict,
+        }
+        : {
+          left: keyOfTerm(p.left),
+          right: keyOfTerm(p.right),
+          scaled: scaled,
+          strict: p.strict,
+        };
+      stack[stack.length] = {
+        pending: rest,
+        edges: task.edges,
+        realEdges: [...task.realEdges, realEdge],
+        literals: task.literals,
+      };
       continue;
     }
     if (p.kind !== "difference") continue;
@@ -203,9 +389,82 @@ function conjunctionUnsat(clauses: readonly Predicate[]): boolean {
     const edge: DiffEdge = neg
       ? { left: keyOfTerm(p.right), right: keyOfTerm(p.left), max: -max - 1n }
       : { left: keyOfTerm(p.left), right: keyOfTerm(p.right), max: max };
-    stack[stack.length] = { pending: rest, edges: [...task.edges, edge] };
+    const lifted: RealEdge = {
+      left: edge.left,
+      right: edge.right,
+      scaled: edge.max << FLOAT_SCALE_SHIFT,
+      strict: false,
+    };
+    stack[stack.length] = {
+      pending: rest,
+      edges: [...task.edges, edge],
+      realEdges: [...task.realEdges, lifted],
+      literals: task.literals,
+    };
   }
   return true;
+}
+
+function typeAtStatePath(
+  env: TypeEnv,
+  root: Type,
+  path: readonly string[],
+): Type | undefined {
+  let current = root;
+  for (const name of path) {
+    let record: Type = current;
+    let seen = emptySet<string>();
+    for (const _step of indices(MAX_FIELD_DEPTH)) {
+      if (record.kind === "record") break;
+      if (record.kind === "named") {
+        if (seen.has(record.id) || env.secret.has(record.id)) return undefined;
+        seen = seen.add(record.id);
+        const base = env.taggedRecords.get(record.id) ??
+          env.aliases.get(record.id);
+        if (base === undefined) return undefined;
+        record = base;
+        continue;
+      }
+      return undefined;
+    }
+    const fields = fieldsOf(env, record);
+    if (fields === undefined) return undefined;
+    const field = fields.find((f) => f.name === name);
+    if (field === undefined || field.optional) return undefined;
+    current = field.type;
+  }
+  return current;
+}
+
+function finiteDiscreteValues(
+  env: TypeEnv,
+  type: Type,
+): readonly (string | boolean)[] | undefined {
+  const list = members(env, type);
+  if (list.length === 0) return undefined;
+  let strings = emptySet<string>();
+  let booleans = emptySet<boolean>();
+  for (const member of list) {
+    const node = unfold(env, member);
+    if (node.kind === "literal" && typeof node.value === "string") {
+      strings = strings.add(node.value);
+    } else if (node.kind === "literal" && typeof node.value === "boolean") {
+      booleans = booleans.add(node.value);
+    } else if (node.kind === "primitive" && node.name === "boolean") {
+      booleans = booleans.add(false).add(true);
+    } else {
+      return undefined;
+    }
+  }
+  if (strings.size > 0 && booleans.size > 0) return undefined;
+  if (strings.size > 0) {
+    return strings.size <= 16 ? [...strings].sort() : undefined;
+  }
+  if (booleans.size === 0) return undefined;
+  const out: boolean[] = [];
+  if (booleans.has(false)) out[out.length] = false;
+  if (booleans.has(true)) out[out.length] = true;
+  return out;
 }
 
 function collectStateClauses(
@@ -267,6 +526,26 @@ function stateUnsatisfiable(env: TypeEnv, stateId: TypeId): boolean {
       right: lenTerm,
       maximum: "0",
     };
+  }
+  let discretePaths = emptyMap<string, readonly string[]>();
+  for (const clause of clauses) {
+    discretePaths = collectDiscretePaths(clause, discretePaths);
+  }
+  const root: Type = { kind: "named", id: stateId };
+  for (const path of discretePaths.values()) {
+    const fieldType = typeAtStatePath(env, root, path);
+    if (fieldType === undefined) continue;
+    const domain = finiteDiscreteValues(env, fieldType);
+    if (domain !== undefined) {
+      clauses[clauses.length] = {
+        kind: "or",
+        operands: domain.map((val) => ({
+          kind: "equals-literal",
+          path: path,
+          value: val,
+        })),
+      };
+    }
   }
   return conjunctionUnsat(clauses);
 }

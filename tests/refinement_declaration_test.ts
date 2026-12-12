@@ -101,7 +101,7 @@ Deno.test("transparent and unsupported refinements report declaration 018", () =
 type Choice = int | string
 type Alias = Choice where (n) => n > 0
 type Optional = { value?: int } where (x) => x.value > 0
-type Float = number where (n) => n > 0.5
+type BadOrder = string where (s) => s > 0
 type Called = int where (n) => other(n) > 0
 `);
   assertEquals(
@@ -115,7 +115,7 @@ type Called = int where (n) => other(n) > 0
         "the transparent alias `Alias` cannot have a refinement",
       ],
       ["declaration/018", "the field `value` must be required"],
-      ["declaration/018", "a compared value must have type `int`"],
+      ["declaration/018", "a compared value must have type `int` or `number`"],
       ["declaration/018", "a refinement supports only the `len` call"],
     ],
   );

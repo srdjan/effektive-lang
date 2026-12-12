@@ -16,8 +16,8 @@
       "files": {
         "contracts.ts": "sha256:ad2f2f8ee62b45678f6c5aa312a6be79f7cc46d228e7f168c0c5e3ffdc94db96",
         "contracts.ts.map": "sha256:4c4908ee2c50371c8b0d86b703e1a4b0c2c43e022afdf90c1e1aba5df28c36f1",
-        "orders.ts": "sha256:f55b774bead8da43d2f3fc8ef623a020b58569f2ddbcab274dee6d3980eba449",
-        "orders.ts.map": "sha256:fc5d4f43f905a78894e8344ff918afc6c415160f6cdf59a4c7dd8248608bf777"
+        "orders.ts": "sha256:7beb76484fd79f2ff3e72aa72ba6ff335558345775df6adc28f34495f5cec83b",
+        "orders.ts.map": "sha256:ebae5a124fc4747ccc09e903ad87fd67056095239727a70dfd4c39ba7f0831de"
       },
       "kind": "watch-build",
       "line": "2 modules, 0 diagnostics, wrote 4 files"
@@ -29,8 +29,8 @@
     },
     {
       "files": {
-        "orders.ts": "sha256:0831e4549b0206d1ecf7073016b52b5c865f346f714cfd59dc39d4ea352ac2ac",
-        "orders.ts.map": "sha256:0f3f93186943c50813f16742966ff22fc7b31ea35636710476a579160685f06e"
+        "orders.ts": "sha256:b50b4fc6bfa31f134c887a82ea9f9533e5ccfa661374ff35c17e1e3a901d0a82",
+        "orders.ts.map": "sha256:ce81bb501d0417efe84846759f5a2ee39e073fe55047dbfd5f540b0fd5b177aa"
       },
       "kind": "watch-build",
       "line": "2 modules, 0 diagnostics, wrote 2 files"

@@ -280,7 +280,7 @@ export const keep = (p: Positive): Positive => p
 export const plus = (a: Int, b: Int): Int => a + b
 export const minus = (a: Int, b: Int): Int => a - b
 const times = (a: Int, b: Int) => a * b
-const over = (a: Int, b: Int) => a / b
+const over = (a: Pos, b: Pos) => a / b
 const rest = (a: Pos, b: Pos) => a % b
 `;
 
@@ -305,6 +305,7 @@ Deno.test("arithmetic rejects a foreign sealed operand in each operator", () => 
   forgeParameter(ir, "minus", 0, POSITIVE);
   forgeParameter(ir, "times", 0, POSITIVE);
   forgeParameter(ir, "over", 1, POSITIVE);
+  delete (bodyOf(ir, "over").right as { proofs?: unknown }).proofs;
   forgeParameter(ir, "rest", 0, POSITIVE);
   delete (bodyOf(ir, "rest").right as { proofs?: unknown }).proofs;
   const sources = new Map([["main.eff", SEALED_CONSUMER]]);
@@ -321,8 +322,8 @@ Deno.test("arithmetic rejects a foreign sealed operand in each operator", () => 
       "validation/002 declarations[6].body: arithmetic cannot use a foreign sealed type",
       "validation/002 declarations[6].body: the operator * does not accept operands of type type:lib#Positive and type:main#Int",
       "validation/002 declarations[7].body: arithmetic cannot use a foreign sealed type",
-      "validation/002 declarations[7].body: the operator / does not accept operands of type type:main#Int and type:lib#Positive",
-      "validation/002 declarations[7].body.right.type: expected type:lib#Positive, recorded type:main#Int",
+      "validation/002 declarations[7].body: the operator / does not accept operands of type type:main#Pos and type:lib#Positive",
+      "validation/002 declarations[7].body.right.type: expected type:lib#Positive, recorded type:main#Pos",
       "validation/002 declarations[8].body.left.type: expected type:lib#Positive, recorded type:main#Pos",
       "validation/002 declarations[8].body: arithmetic cannot use a foreign sealed type",
       "validation/002 declarations[8].body: the operator % does not accept operands of type type:lib#Positive and type:main#Pos",

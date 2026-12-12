@@ -998,7 +998,7 @@ export function schemaDoc(
       return `${schema}.Boolean`;
     }
     if (type.name === "number") {
-      return `${schema}.Number`;
+      return `${schema}.Finite`;
     }
     if (type.name === "int") {
       return scope.intSchemaName();

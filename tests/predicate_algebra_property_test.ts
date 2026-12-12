@@ -111,6 +111,8 @@ function isNormal(predicate: Predicate): boolean {
   switch (predicate.kind) {
     case "constant":
     case "difference":
+    case "real-difference":
+    case "equals-literal":
       return true;
     case "not":
       return predicate.operand.kind !== "constant" &&
@@ -129,6 +131,8 @@ function rebuild(predicate: Predicate): Predicate {
   switch (predicate.kind) {
     case "constant":
     case "difference":
+    case "real-difference":
+    case "equals-literal":
       return predicate;
     case "not":
       return not(rebuild(predicate.operand));

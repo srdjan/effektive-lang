@@ -67,6 +67,7 @@ import {
 } from "./types.ts";
 import { valueReferences } from "./walk.ts";
 import type { Predicate, Term } from "../predicates.ts";
+import { compareText } from "../util.ts";
 const LINE_WIDTH = 80;
 // ------------------------------------------------------------------ references
 /** The walk adds only type, error, and service identities, so each one is a `DeclarationId`. */
@@ -587,7 +588,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
     const input = declarationEmitterScope.temp();
     const body = fill(
       [
-        [predicateDoc(d.predicate, input), " ||"],
+        [finiteWrappedPredicateDoc(d.predicate, input), " ||"],
         line,
         JSON.stringify(d.predicateMessage ?? `expected ${d.name}`),
       ],
@@ -992,7 +993,11 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
 }
 /** True when `predicateDoc` already wraps the predicate in outer parentheses. */
 function isParenthesizedPredicate(predicate: Predicate): boolean {
-  if (predicate.kind === "difference") return true;
+  if (
+    predicate.kind === "difference" ||
+    predicate.kind === "real-difference" ||
+    predicate.kind === "equals-literal"
+  ) return true;
   if (predicate.kind === "and" || predicate.kind === "or") {
     if (predicate.operands.length === 1) {
       return isParenthesizedPredicate(predicate.operands[0]);
@@ -1001,7 +1006,81 @@ function isParenthesizedPredicate(predicate: Predicate): boolean {
   }
   return false;
 }
-/** Emits exact integer comparisons after the schema establishes each field type. */
+function pathAccessDoc(input: string, parts: readonly string[]): Doc {
+  if (parts.length === 0) return input;
+  const path: Doc[] = [input];
+  for (const part of parts) {
+    path[path.length] = group(
+      ["[", indent([soft, JSON.stringify(part)]), soft, "]"],
+      undefined,
+      undefined,
+    );
+  }
+  return path;
+}
+function rawTermDoc(value: Term, input: string): Doc {
+  if (value.kind === "zero") return "0";
+  if (value.kind === "input") return input;
+  const access = pathAccessDoc(input, value.path);
+  return value.kind === "length" ? [access, ".length"] : access;
+}
+function negateFiniteNumberDoc(value: string): string {
+  const numeric = Number(value);
+  return numeric === 0 ? "0" : String(-numeric);
+}
+function termKeyDoc(term: Term): string {
+  if (term.kind === "zero") return "z";
+  if (term.kind === "input") return "i";
+  if (term.kind === "field") return `f${JSON.stringify(term.path)}`;
+  return `l${JSON.stringify(term.path)}`;
+}
+function collectRealTerms(
+  predicate: Predicate,
+  out: Map<string, Term>,
+): Map<string, Term> {
+  let result = out;
+  if (predicate.kind === "real-difference") {
+    if (predicate.left.kind !== "zero") {
+      result = result.set(termKeyDoc(predicate.left), predicate.left);
+    }
+    if (predicate.right.kind !== "zero") {
+      result = result.set(termKeyDoc(predicate.right), predicate.right);
+    }
+    return result;
+  }
+  if (predicate.kind === "not") {
+    return collectRealTerms(predicate.operand, result);
+  }
+  if (predicate.kind === "and" || predicate.kind === "or") {
+    for (const op of predicate.operands) {
+      result = collectRealTerms(op, result);
+    }
+  }
+  return result;
+}
+function finiteWrappedPredicateDoc(predicate: Predicate, input: string): Doc {
+  const realTerms = collectRealTerms(predicate, emptyMap<string, Term>());
+  if (realTerms.size === 0) {
+    return predicateDoc(predicate, input);
+  }
+  const sortedKeys = [...realTerms.keys()].sort(compareText);
+  const items: Doc[] = [];
+  for (const key of sortedKeys) {
+    const term = realTerms.get(key);
+    if (term === undefined) continue;
+    items[items.length] = callWith("Number.isFinite", rawTermDoc(term, input));
+  }
+  items[items.length] = predicateDoc(predicate, input);
+  const parts: Doc[] = [];
+  for (const entry of items.entries()) {
+    const index = entry[0];
+    const item = entry[1];
+    if (index > 0) parts[parts.length] = line;
+    parts[parts.length] = index < items.length - 1 ? [item, " &&"] : item;
+  }
+  return ["(", fill(parts, 1), ")"];
+}
+/** Emits exact integer, finite-number, and discrete literal comparisons after the schema establishes each field type. */
 function predicateDoc(predicate: Predicate, input: string): Doc {
   function term(value: Term): Doc {
     if (value.kind === "zero") {
@@ -1050,6 +1129,61 @@ function predicateDoc(predicate: Predicate, input: string): Doc {
         : predicateDoc(operand, input);
     }
     return ["(", fill(parts, 1), ")"];
+  }
+  if (predicate.kind === "equals-literal") {
+    return [
+      "(",
+      fill(
+        [
+          [pathAccessDoc(input, predicate.path), " ==="],
+          line,
+          JSON.stringify(predicate.value),
+        ],
+        1,
+      ),
+      ")",
+    ];
+  }
+  if (predicate.kind === "real-difference") {
+    if (predicate.right.kind === "zero") {
+      const op = predicate.strict ? " <" : " <=";
+      return [
+        "(",
+        fill(
+          [[rawTermDoc(predicate.left, input), op], line, predicate.maximum],
+          1,
+        ),
+        ")",
+      ];
+    }
+    if (predicate.left.kind === "zero") {
+      const op = predicate.strict ? " >" : " >=";
+      return [
+        "(",
+        fill(
+          [
+            [rawTermDoc(predicate.right, input), op],
+            line,
+            negateFiniteNumberDoc(predicate.maximum),
+          ],
+          1,
+        ),
+        ")",
+      ];
+    }
+    const op = predicate.strict ? " <" : " <=";
+    return [
+      "(",
+      fill(
+        [
+          [rawTermDoc(predicate.left, input), op],
+          line,
+          rawTermDoc(predicate.right, input),
+        ],
+        1,
+      ),
+      ")",
+    ];
   }
   const difference = group(
     [

@@ -2,14 +2,22 @@ import type { Span } from "./ir.ts";
 import { addLinear, differenceShape, type Linear } from "./linear.ts";
 import type { Result } from "./source.ts";
 import { bigInteger, emptyMap, mapFrom } from "./runtime.ts";
-import { isIntegerType } from "./patterns.ts";
+import {
+  isBooleanType,
+  isIntegerType,
+  isNumberType,
+  isStringType,
+} from "./patterns.ts";
 import {
   and,
   comparison,
   type ComparisonOperator,
   constant,
+  equalsLiteral,
+  not,
   or,
   type Predicate,
+  realComparison,
   type Term,
   termKey,
 } from "./predicates.ts";
@@ -107,6 +115,15 @@ function compilePredicate(
   ) {
     return fail(context.tree, inner, "a refinement does not support `!`");
   }
+  if (kind === SyntaxKind.NameExpr || kind === SyntaxKind.FieldExpr) {
+    const path = pathOf(context.tree, inner, context.inputName);
+    if (path.ok) {
+      const type = typeAtPath(context, path.value, inner);
+      if (type.ok && isBooleanType(context.table, type.value)) {
+        return { ok: true, value: equalsLiteral(path.value, true) };
+      }
+    }
+  }
   if (kind !== SyntaxKind.BinaryExpr) {
     return fail(
       context.tree,
@@ -145,6 +162,29 @@ function compilePredicate(
       "a refinement comparison supports only integer addition and subtraction",
     );
   }
+  if (operator === "===" || operator === "!==") {
+    const discrete = tryCompileDiscreteComparison(
+      context,
+      operands[0],
+      operator,
+      operands[1],
+    );
+    if (discrete !== undefined) {
+      return discrete;
+    }
+  }
+  if (
+    hasNonIntegerNumericTerm(context, operands[0]) ||
+    hasNonIntegerNumericTerm(context, operands[1])
+  ) {
+    return compileRealComparison(
+      context,
+      inner,
+      operands[0],
+      operator,
+      operands[1],
+    );
+  }
   const left = compileLinear(context, operands[0]);
   if (!left.ok) {
     return left;
@@ -154,6 +194,190 @@ function compilePredicate(
     return right;
   }
   return compareLinear(context.tree, inner, left.value, operator, right.value);
+}
+function discreteLiteralOf(
+  tree: SyntaxTree,
+  node: NodeId,
+): string | boolean | undefined {
+  const inner = unparen(tree, node);
+  if (kindOf(tree, inner) !== SyntaxKind.LiteralExpr) return undefined;
+  const value = literalOf(tree, inner);
+  return typeof value === "string" || typeof value === "boolean"
+    ? value
+    : undefined;
+}
+function tryCompileDiscreteComparison(
+  context: Context,
+  leftNode: NodeId,
+  operator: "===" | "!==",
+  rightNode: NodeId,
+): Result<Predicate, PredicateSourceError> | undefined {
+  const leftLit = discreteLiteralOf(context.tree, leftNode);
+  const rightLit = discreteLiteralOf(context.tree, rightNode);
+  if (leftLit === undefined && rightLit === undefined) return undefined;
+  if (leftLit !== undefined && rightLit !== undefined) {
+    return {
+      ok: true,
+      value: constant(
+        operator === "===" ? leftLit === rightLit : leftLit !== rightLit,
+      ),
+    };
+  }
+  const targetNode = leftLit === undefined ? leftNode : rightNode;
+  const value = leftLit !== undefined ? leftLit : rightLit;
+  if (value === undefined) return undefined;
+  const path = pathOf(context.tree, targetNode, context.inputName);
+  if (!path.ok) return path;
+  const type = typeAtPath(context, path.value, targetNode);
+  if (!type.ok) return type;
+  if (typeof value === "string" && !isStringType(context.table, type.value)) {
+    return fail(
+      context.tree,
+      targetNode,
+      "a string comparison requires a `string` value",
+    );
+  }
+  if (
+    typeof value === "boolean" && !isBooleanType(context.table, type.value)
+  ) {
+    return fail(
+      context.tree,
+      targetNode,
+      "a boolean comparison requires a `boolean` value",
+    );
+  }
+  const atom = equalsLiteral(path.value, value);
+  return { ok: true, value: operator === "===" ? atom : not(atom) };
+}
+function hasNonIntegerNumericTerm(context: Context, node: NodeId): boolean {
+  const inner = unparen(context.tree, node);
+  const kind = kindOf(context.tree, inner);
+  if (kind === SyntaxKind.NameExpr || kind === SyntaxKind.FieldExpr) {
+    const path = pathOf(context.tree, inner, context.inputName);
+    if (!path.ok) return false;
+    const type = typeAtPath(context, path.value, inner);
+    return type.ok && isNumberType(context.table, type.value) &&
+      !isIntegerType(context.table, type.value);
+  }
+  if (kind === SyntaxKind.UnaryExpr) {
+    const operand = kidsOf(context.tree, inner)[0];
+    return operand !== undefined && hasNonIntegerNumericTerm(context, operand);
+  }
+  if (kind === SyntaxKind.BinaryExpr) {
+    return kidsOf(context.tree, inner).some((child) =>
+      hasNonIntegerNumericTerm(context, child)
+    );
+  }
+  return false;
+}
+type RealOperand =
+  | { readonly kind: "term"; readonly term: Term }
+  | { readonly kind: "const"; readonly value: number };
+function compileRealComparison(
+  context: Context,
+  node: NodeId,
+  leftNode: NodeId,
+  operator: ComparisonOperator,
+  rightNode: NodeId,
+): Result<Predicate, PredicateSourceError> {
+  const left = compileRealOperand(context, leftNode);
+  if (!left.ok) return left;
+  const right = compileRealOperand(context, rightNode);
+  if (!right.ok) return right;
+  const built = realComparison(left.value, operator, right.value);
+  return built.ok ? built : fail(
+    context.tree,
+    node,
+    "the floating-point comparison is not supported",
+  );
+}
+function compileRealOperand(
+  context: Context,
+  node: NodeId,
+): Result<RealOperand, PredicateSourceError> {
+  const inner = unparen(context.tree, node);
+  const kind = kindOf(context.tree, inner);
+  if (kind === SyntaxKind.LiteralExpr) {
+    if (isDurationLiteral(context.tree, inner)) {
+      return fail(
+        context.tree,
+        inner,
+        "a floating-point refinement cannot compare duration literals",
+      );
+    }
+    const value = literalOf(context.tree, inner);
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return fail(
+        context.tree,
+        inner,
+        "a refinement needs finite numeric literals",
+      );
+    }
+    return {
+      ok: true,
+      value: { kind: "const", value: Object.is(value, -0) ? 0 : value },
+    };
+  }
+  if (kind === SyntaxKind.UnaryExpr) {
+    if (unaryOperatorOf(context.tree, inner)?.operator === "!") {
+      return fail(context.tree, inner, "a refinement does not support `!`");
+    }
+    const operandNode = kidsOf(context.tree, inner)[0];
+    if (operandNode === undefined) {
+      return fail(
+        context.tree,
+        inner,
+        "the refinement expression is incomplete",
+      );
+    }
+    const operand = compileRealOperand(context, operandNode);
+    if (!operand.ok) return operand;
+    if (operand.value.kind !== "const") {
+      return fail(
+        context.tree,
+        inner,
+        "a floating-point refinement supports only direct value and constant comparisons",
+      );
+    }
+    const negated = -operand.value.value;
+    return {
+      ok: true,
+      value: { kind: "const", value: Object.is(negated, -0) ? 0 : negated },
+    };
+  }
+  if (kind === SyntaxKind.BinaryExpr) {
+    return fail(
+      context.tree,
+      inner,
+      "a floating-point refinement supports only direct value and constant comparisons",
+    );
+  }
+  if (kind === SyntaxKind.CallExpr) {
+    const lengthTerm = compileLength(context, inner);
+    return lengthTerm.ok
+      ? { ok: true, value: { kind: "term", term: lengthTerm.value } }
+      : lengthTerm;
+  }
+  const path = pathOf(context.tree, inner, context.inputName);
+  if (!path.ok) return path;
+  const type = typeAtPath(context, path.value, inner);
+  if (!type.ok) return type;
+  if (!isNumberType(context.table, type.value)) {
+    return fail(
+      context.tree,
+      inner,
+      "a compared value must have type `int` or `number`",
+    );
+  }
+  return {
+    ok: true,
+    value: {
+      kind: "term",
+      term: path.value.length === 0
+        ? { kind: "input" }
+        : { kind: "field", path: path.value },
+    },
+  };
 }
 function compareLinear(
   tree: SyntaxTree,
@@ -286,7 +510,11 @@ function compileTerm(
     return type;
   }
   if (!isIntegerType(context.table, type.value)) {
-    return fail(context.tree, node, "a compared value must have type `int`");
+    return fail(
+      context.tree,
+      node,
+      "a compared value must have type `int` or `number`",
+    );
   }
   return {
     ok: true,

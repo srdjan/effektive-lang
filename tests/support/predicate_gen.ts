@@ -89,6 +89,14 @@ export function evaluate(
     case "difference":
       return termValue(predicate.left, assignment) -
           termValue(predicate.right, assignment) <= BigInt(predicate.maximum);
+    case "real-difference": {
+      const diff = Number(termValue(predicate.left, assignment)) -
+        Number(termValue(predicate.right, assignment));
+      const max = Number(predicate.maximum);
+      return predicate.strict ? diff < max : diff <= max;
+    }
+    case "equals-literal":
+      throw new Error("the integer test evaluator cannot read equals-literal");
   }
 }
 

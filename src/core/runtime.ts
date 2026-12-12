@@ -153,3 +153,9 @@ export const timeValue = Date.parse;
 
 /** Test native property presence across the prototype chain. */
 export const hasProperty = Reflect.has;
+
+/** Return the IEEE-754 binary64 bit pattern of a JavaScript number as an unsigned 64-bit integer. */
+export function float64Bits(value: number): bigint {
+  const view = new DataView(new ArrayBuffer(8));
+  return (view.setFloat64(0, value, false) ?? view).getBigUint64(0, false);
+}

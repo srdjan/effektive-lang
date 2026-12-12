@@ -2497,3 +2497,87 @@ Deno.test("cli verifies Wave B parse, filterMap, first/last/reduce1, multi-error
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli verifies Wave C finite floats, non-zero division, bounded rounding, and tag/boolean where predicates end to end", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "wave7c-floats-tags" },
+    async (project) => {
+      const built = await project.cli(["build", "--tsc", "."]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      // Verify bounded rounding elides `$int(...)` in emitted TypeScript.
+      const domainTs = await Deno.readTextFile(`${project.root}/domain.ts`);
+      assert(
+        domainTs.includes("Schema.Finite") &&
+          domainTs.includes(
+            "export const probabilityToPercent = (p: UnitInterval): Int => $round(p * 100);",
+          ) &&
+          !domainTs.includes("$int($round("),
+        domainTs,
+      );
+
+      // Strict `deno check` accepts main.ts against emitted domain.ts.
+      const validCheck = await deno(project.root, ["check", "main.ts"]);
+      assertEquals(
+        validCheck.code,
+        0,
+        validCheck.stdout + validCheck.stderr,
+      );
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        finiteRejectsBad: true,
+        okRate: 0.25,
+        zeroOptNone: true,
+        nonZeroOptSome: true,
+        inv: 0.25,
+        zeroIsUnit: true,
+        zeroIsFactor: false,
+        oneIsFactor: true,
+        pct: 38,
+        pctApplied: 500,
+        fixedApplied: 500,
+        badPctRejected: true,
+        activeRetries: 3,
+        inactiveRetries: 0,
+        badRetryRejected: true,
+      }]);
+
+      // `effektive test` generates valid finite floats and tag-coupled Discount / RetryConfig records deterministically.
+      const tested = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "7",
+        "--samples",
+        "8",
+      ]);
+      assertEquals(tested.exit, 0, tested.stdout + tested.stderr);
+      assert(
+        tested.stdout.includes("0 failed") &&
+          tested.stdout.includes("8 passed"),
+        tested.stdout,
+      );
+
+      // Unguarded float division and uninhabited tag/float predicates fail `effektive check`.
+      const origDomain = await Deno.readTextFile(`${project.root}/domain.eff`);
+      await project.edit(
+        "domain.eff",
+        `${origDomain}\n` +
+          "export const unguardedDiv = (x: Rate): Rate => Rate(1 / x)\n" +
+          'export type ImpossibleTag = { kind: "percent" | "fixed" } where (d) => d.kind === "percent" && d.kind === "fixed"\n' +
+          "export type ImpossibleFloat = number where (x) => x > 1 && x <= 1\n",
+      );
+      const badCheck = await project.cli(["check", "."]);
+      assertEquals(badCheck.exit, 1, badCheck.stdout + badCheck.stderr);
+      assert(
+        badCheck.stdout.includes("type-mismatch/013") &&
+          badCheck.stdout.includes("declaration/023"),
+        badCheck.stdout,
+      );
+      await project.edit("domain.eff", origDomain);
+    },
+  );
+  assertReceipt(receipt);
+});

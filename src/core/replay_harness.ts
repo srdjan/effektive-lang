@@ -28,7 +28,12 @@ import {
   type Type,
   type TypeDecl,
 } from "./ir.ts";
-import type { Predicate, Term } from "./predicates.ts";
+import {
+  negateFiniteNumber,
+  type Predicate,
+  type Term,
+  termKey,
+} from "./predicates.ts";
 import {
   bigInteger,
   emptyMap,
@@ -257,14 +262,6 @@ function isSynthesizable(
   return false;
 }
 
-type Bounds = {
-  readonly min: number | undefined;
-  readonly max: number | undefined;
-  readonly minLen: number | undefined;
-  readonly maxLen: number | undefined;
-  readonly hasExtra: boolean;
-};
-
 function clampSafe(value: bigint): number | undefined {
   if (
     value < bigInteger(SAFE_BOUND_MIN) || value > bigInteger(SAFE_BOUND_MAX)
@@ -274,9 +271,19 @@ function clampSafe(value: bigint): number | undefined {
   return Number(value);
 }
 
-function extractBounds(predicate: Predicate): Bounds {
+function extractBounds(predicate: Predicate): {
+  readonly min: number | undefined;
+  readonly minStrict: boolean;
+  readonly max: number | undefined;
+  readonly maxStrict: boolean;
+  readonly minLen: number | undefined;
+  readonly maxLen: number | undefined;
+  readonly hasExtra: boolean;
+} {
   let min: number | undefined;
+  let minStrict = false;
   let max: number | undefined;
+  let maxStrict = false;
   let minLen: number | undefined;
   let maxLen: number | undefined;
   let hasExtra = false;
@@ -291,6 +298,37 @@ function extractBounds(predicate: Predicate): Bounds {
       for (const op of item.operands) stack[stack.length] = op;
       continue;
     }
+    if (item.kind === "real-difference") {
+      const num = Number(item.maximum);
+      if (
+        item.left.kind === "zero" && item.right.kind === "input" &&
+        Number.isFinite(num)
+      ) {
+        const lower = num === 0 ? 0 : -num;
+        if (
+          min === undefined || lower > min ||
+          (lower === min && item.strict && !minStrict)
+        ) {
+          min = lower;
+          minStrict = item.strict;
+        }
+      } else if (
+        item.left.kind === "input" && item.right.kind === "zero" &&
+        Number.isFinite(num)
+      ) {
+        const upper = num;
+        if (
+          max === undefined || upper < max ||
+          (upper === max && item.strict && !maxStrict)
+        ) {
+          max = upper;
+          maxStrict = item.strict;
+        }
+      } else {
+        hasExtra = true;
+      }
+      continue;
+    }
     if (item.kind !== "difference") {
       hasExtra = true;
       continue;
@@ -299,12 +337,18 @@ function extractBounds(predicate: Predicate): Bounds {
     if (item.left.kind === "zero" && item.right.kind === "input") {
       const lower = clampSafe(-bound);
       if (lower !== undefined) {
-        min = min === undefined ? lower : Math.max(min, lower);
+        if (min === undefined || lower > min) {
+          min = lower;
+          minStrict = false;
+        }
       } else hasExtra = true;
     } else if (item.left.kind === "input" && item.right.kind === "zero") {
       const upper = clampSafe(bound);
       if (upper !== undefined) {
-        max = max === undefined ? upper : Math.min(max, upper);
+        if (max === undefined || upper < max) {
+          max = upper;
+          maxStrict = false;
+        }
       } else hasExtra = true;
     } else if (
       item.left.kind === "zero" && item.right.kind === "length" &&
@@ -332,11 +376,170 @@ function extractBounds(predicate: Predicate): Bounds {
   }
   return {
     min: min,
+    minStrict: minStrict,
     max: max,
+    maxStrict: maxStrict,
     minLen: minLen,
     maxLen: maxLen,
     hasExtra: hasExtra,
   };
+}
+
+type FieldHint = {
+  readonly min: number | undefined;
+  readonly max: number | undefined;
+  readonly hints: readonly number[];
+};
+
+function extractRecordFieldHints(
+  predicate: Predicate,
+): ReadonlyMap<string, FieldHint> {
+  let mins = emptyMap<string, number>();
+  let maxs = emptyMap<string, number>();
+  let hints = emptyMap<string, number[]>();
+
+  function addHint(
+    current: Map<string, number[]>,
+    field: string,
+    value: number,
+  ): Map<string, number[]> {
+    if (!Number.isFinite(value)) return current;
+    const list = current.get(field) ?? [];
+    list[list.length] = value;
+    return current.set(field, list);
+  }
+
+  const stack: { readonly predicate: Predicate; readonly topLevel: boolean }[] =
+    [
+      { predicate: predicate, topLevel: true },
+    ];
+  for (const frame of stackValues(stack)) {
+    const p = frame.predicate;
+    const topLevel = frame.topLevel;
+    if (p.kind === "and") {
+      for (const op of p.operands) {
+        stack[stack.length] = { predicate: op, topLevel: topLevel };
+      }
+      continue;
+    }
+    if (p.kind === "or") {
+      for (const op of p.operands) {
+        stack[stack.length] = { predicate: op, topLevel: false };
+      }
+      continue;
+    }
+    if (p.kind === "not") {
+      stack[stack.length] = { predicate: p.operand, topLevel: false };
+      continue;
+    }
+    if (p.kind === "difference") {
+      const bound = bigInteger(p.maximum);
+      if (
+        p.left.kind === "zero" && p.right.kind === "field" &&
+        p.right.path.length === 1
+      ) {
+        const lower = clampSafe(-bound);
+        if (lower !== undefined) {
+          const name = p.right.path[0];
+          hints = addHint(hints, name, lower);
+          if (topLevel) {
+            const prev = mins.get(name);
+            mins = mins.set(
+              name,
+              prev === undefined ? lower : Math.max(prev, lower),
+            );
+          }
+        }
+      } else if (
+        p.left.kind === "field" && p.left.path.length === 1 &&
+        p.right.kind === "zero"
+      ) {
+        const upper = clampSafe(bound);
+        if (upper !== undefined) {
+          const name = p.left.path[0];
+          hints = addHint(hints, name, upper);
+          if (topLevel) {
+            const prev = maxs.get(name);
+            maxs = maxs.set(
+              name,
+              prev === undefined ? upper : Math.min(prev, upper),
+            );
+          }
+        }
+      }
+      continue;
+    }
+    if (p.kind === "real-difference") {
+      const num = Number(p.maximum);
+      if (!Number.isFinite(num)) continue;
+      if (
+        p.left.kind === "zero" && p.right.kind === "field" &&
+        p.right.path.length === 1
+      ) {
+        const lower = num === 0 ? 0 : -num;
+        const name = p.right.path[0];
+        hints = addHint(hints, name, lower);
+        if (topLevel) {
+          const prev = mins.get(name);
+          mins = mins.set(
+            name,
+            prev === undefined ? lower : Math.max(prev, lower),
+          );
+        }
+      } else if (
+        p.left.kind === "field" && p.left.path.length === 1 &&
+        p.right.kind === "zero"
+      ) {
+        const name = p.left.path[0];
+        hints = addHint(hints, name, num);
+        if (topLevel) {
+          const prev = maxs.get(name);
+          maxs = maxs.set(
+            name,
+            prev === undefined ? num : Math.min(prev, num),
+          );
+        }
+      }
+    }
+  }
+  let out = emptyMap<string, FieldHint>();
+  let names = emptySet<string>();
+  for (const name of mins.keys()) names = names.add(name);
+  for (const name of maxs.keys()) names = names.add(name);
+  for (const name of hints.keys()) names = names.add(name);
+  for (const name of names) {
+    out = out.set(name, {
+      min: mins.get(name),
+      max: maxs.get(name),
+      hints: hints.get(name) ?? [],
+    });
+  }
+  return out;
+}
+
+function collectRealTermsJs(
+  predicate: Predicate,
+  out: Map<string, Term>,
+): Map<string, Term> {
+  let result = out;
+  if (predicate.kind === "real-difference") {
+    if (predicate.left.kind !== "zero") {
+      result = result.set(termKey(predicate.left), predicate.left);
+    }
+    if (predicate.right.kind !== "zero") {
+      result = result.set(termKey(predicate.right), predicate.right);
+    }
+    return result;
+  }
+  if (predicate.kind === "not") {
+    return collectRealTermsJs(predicate.operand, result);
+  }
+  if (predicate.kind === "and" || predicate.kind === "or") {
+    for (const op of predicate.operands) {
+      result = collectRealTermsJs(op, result);
+    }
+  }
+  return result;
 }
 
 function emitTermJs(term: Term, rootVar: string): string {
@@ -380,12 +583,51 @@ function emitPredicateJs(predicate: Predicate, rootVar: string): string {
         )
       })`;
   }
+  if (predicate.kind === "equals-literal") {
+    const target = predicate.path.length === 0
+      ? rootVar
+      : `${rootVar}${
+        predicate.path.map((seg) => `[${JSON.stringify(seg)}]`).join("")
+      }`;
+    return `(${target} === ${JSON.stringify(predicate.value)})`;
+  }
+  if (predicate.kind === "real-difference") {
+    if (predicate.right.kind === "zero") {
+      const op = predicate.strict ? "<" : "<=";
+      return `(${
+        emitTermJs(predicate.left, rootVar)
+      } ${op} ${predicate.maximum})`;
+    }
+    if (predicate.left.kind === "zero") {
+      const op = predicate.strict ? ">" : ">=";
+      return `(${emitTermJs(predicate.right, rootVar)} ${op} ${
+        negateFiniteNumber(predicate.maximum)
+      })`;
+    }
+    const op = predicate.strict ? "<" : "<=";
+    return `(${emitTermJs(predicate.left, rootVar)} ${op} ${
+      emitTermJs(predicate.right, rootVar)
+    })`;
+  }
   const left = emitTermJs(predicate.left, rootVar);
   const right = emitTermJs(predicate.right, rootVar);
   const max = Number(predicate.maximum);
   if (predicate.right.kind === "zero") return `(${left} <= ${max})`;
   if (predicate.left.kind === "zero") return `(${right} >= ${-max})`;
   return `(${left} - ${right} <= ${max})`;
+}
+
+function emitFilterPredicateJs(predicate: Predicate, rootVar: string): string {
+  const realTerms = collectRealTermsJs(predicate, emptyMap<string, Term>());
+  const core = emitPredicateJs(predicate, rootVar);
+  if (realTerms.size === 0) return core;
+  const guards = [...realTerms.keys()].sort(compareText).map((key) => {
+    const term = realTerms.get(key);
+    return term === undefined
+      ? "true"
+      : `Number.isFinite(${emitTermJs(term, rootVar)})`;
+  });
+  return `(${guards.join(" && ")} && ${core})`;
 }
 
 function resolveNumericOrLengthBase(
@@ -423,13 +665,23 @@ function applyPredicateChecks(
   const bounds = extractBounds(predicate);
   const checks: string[] = [];
   if (baseKind === "int" || baseKind === "number") {
-    if (bounds.min !== undefined && bounds.max !== undefined) {
+    if (
+      bounds.min !== undefined && bounds.max !== undefined &&
+      !bounds.minStrict && !bounds.maxStrict
+    ) {
       checks[checks.length] =
         `Schema.isBetween({ minimum: ${bounds.min}, maximum: ${bounds.max} })`;
-    } else if (bounds.min !== undefined) {
-      checks[checks.length] = `Schema.isGreaterThanOrEqualTo(${bounds.min})`;
-    } else if (bounds.max !== undefined) {
-      checks[checks.length] = `Schema.isLessThanOrEqualTo(${bounds.max})`;
+    } else {
+      if (bounds.min !== undefined) {
+        checks[checks.length] = bounds.minStrict
+          ? `Schema.isGreaterThan(${bounds.min})`
+          : `Schema.isGreaterThanOrEqualTo(${bounds.min})`;
+      }
+      if (bounds.max !== undefined) {
+        checks[checks.length] = bounds.maxStrict
+          ? `Schema.isLessThan(${bounds.max})`
+          : `Schema.isLessThanOrEqualTo(${bounds.max})`;
+      }
     }
   } else if (baseKind === "string" || baseKind === "array") {
     if (bounds.minLen !== undefined) {
@@ -441,7 +693,7 @@ function applyPredicateChecks(
   }
   if (bounds.hasExtra || checks.length === 0) {
     checks[checks.length] = `Schema.makeFilter(($v: any) => ${
-      emitPredicateJs(predicate, "$v")
+      emitFilterPredicateJs(predicate, "$v")
     } || ${JSON.stringify(predicateMessage ?? `expected ${label}`)})`;
   }
   return `${baseExpr}.check(${checks.join(", ")})`;
@@ -508,7 +760,12 @@ function createSchemaEmitter(world: WorldDecls): SchemaEmitter {
       }
       const err = world.errors.get(type.id);
       if (err !== undefined) {
-        return emitTaggedRecord(tokenOfId(err.id), err.fields, forArbitrary);
+        return emitTaggedRecord(
+          tokenOfId(err.id),
+          err.fields,
+          forArbitrary,
+          undefined,
+        );
       }
       return "Schema.Unknown";
     }
@@ -542,6 +799,60 @@ function createSchemaEmitter(world: WorldDecls): SchemaEmitter {
     return "Schema.Unknown";
   }
 
+  function tightenFieldForArbitrary(
+    fieldType: Type,
+    hint: FieldHint | undefined,
+  ): string {
+    const base = emitType(fieldType, true);
+    if (hint === undefined) return base;
+    const kind = resolveNumericOrLengthBase(
+      fieldType,
+      world,
+      emptySet<string>(),
+    );
+    if (kind !== "int" && kind !== "number") return base;
+    let lo = hint.min;
+    let hi = hint.max;
+    if (lo === undefined || hi === undefined) {
+      if (hint.hints.length > 0) {
+        let minH = hint.hints[0];
+        let maxH = hint.hints[0];
+        for (const h of hint.hints) {
+          if (h < minH) minH = h;
+          if (h > maxH) maxH = h;
+        }
+        const pad = Math.max(50, Math.abs(maxH - minH) + 50);
+        if (lo === undefined) lo = hi !== undefined ? hi - pad : minH - pad;
+        if (hi === undefined) {
+          hi = lo !== undefined ? Math.max(lo, maxH) + pad : maxH + pad;
+        }
+      }
+    }
+    if (lo === undefined || hi === undefined || lo > hi) return base;
+    const clampedLo = kind === "int" ? Math.ceil(lo) : lo;
+    const clampedHi = kind === "int" ? Math.floor(hi) : hi;
+    if (clampedLo > clampedHi) return base;
+    return `${base}.check(Schema.isBetween({ minimum: ${clampedLo}, maximum: ${clampedHi} }))`;
+  }
+
+  function emitRecordFields(
+    fields: readonly {
+      readonly name: string;
+      readonly type: Type;
+      readonly optional: boolean;
+    }[],
+    forArbitrary: boolean,
+    fieldHints: ReadonlyMap<string, FieldHint> | undefined,
+  ): string[] {
+    return fields.map((f) => {
+      const inner = forArbitrary && fieldHints !== undefined && !f.optional
+        ? tightenFieldForArbitrary(f.type, fieldHints.get(f.name))
+        : emitType(f.type, forArbitrary);
+      const value = f.optional ? `Schema.optionalKey(${inner})` : inner;
+      return `${JSON.stringify(f.name)}: ${value}`;
+    });
+  }
+
   function emitTaggedRecord(
     tag: string,
     fields: readonly {
@@ -550,12 +861,9 @@ function createSchemaEmitter(world: WorldDecls): SchemaEmitter {
       readonly optional: boolean;
     }[],
     forArbitrary: boolean,
+    fieldHints: ReadonlyMap<string, FieldHint> | undefined,
   ): string {
-    const rendered = fields.map((f) => {
-      const inner = emitType(f.type, forArbitrary);
-      const value = f.optional ? `Schema.optionalKey(${inner})` : inner;
-      return `${JSON.stringify(f.name)}: ${value}`;
-    });
+    const rendered = emitRecordFields(fields, forArbitrary, fieldHints);
     return `Schema.TaggedStruct(${JSON.stringify(tag)}, { ${
       rendered.join(", ")
     } })`;
@@ -571,10 +879,18 @@ function createSchemaEmitter(world: WorldDecls): SchemaEmitter {
       world,
       emptySet<string>(),
     );
+    const fieldHints = forArbitrary && decl.predicate !== undefined &&
+        base.kind === "record"
+      ? extractRecordFieldHints(decl.predicate)
+      : undefined;
     let inner: string;
     if (decl.definition.tagged && base.kind === "record") {
       const tag = tokenOfId(decl.id);
-      inner = emitTaggedRecord(tag, base.fields, forArbitrary);
+      inner = emitTaggedRecord(tag, base.fields, forArbitrary, fieldHints);
+    } else if (base.kind === "record" && fieldHints !== undefined) {
+      inner = `Schema.Struct({ ${
+        emitRecordFields(base.fields, forArbitrary, fieldHints).join(", ")
+      } })`;
     } else if (
       decl.predicate !== undefined &&
       base.kind === "named" &&

@@ -1,0 +1,48 @@
+export type Int = int
+export type Rate = number
+export type NonZeroRate = Rate where (x) => x !== 0 "rate must be non-zero"
+export type InvertibleRate = NonZeroRate where (x) => x <= -0.001 || x >= 0.001 "rate magnitude must be >= 0.001"
+export type UnitInterval = Rate where (p) => p >= 0 && p <= 1
+export type DiscountFactor = Rate where (x) => x > 0 && x <= 1 "factor must be in (0, 1]"
+export type BoundedCents = int where (c) => c >= 0 && c <= 1000000000
+export type Percent = int where (p) => p >= 1 && p <= 100
+export type Positive = int where (n) => n >= 1
+
+export sealed type Discount = { kind: "percent" | "fixed", amount: int } where (d) => d.amount > 0 && (d.kind !== "percent" || d.amount <= 100) "percent discounts must be 1..100"
+
+export type RetryConfig = { active: boolean, retries: int } where (r) => r.retries >= 0 && (r.active === false || r.retries >= 1) "active retries need >= 1"
+
+export const reciprocal = (x: InvertibleRate): Rate => Rate(1 / x)
+
+export const parseRate = (raw: Rate): Option<NonZeroRate> => parse<NonZeroRate>(raw)
+
+export const probabilityToPercent = (p: UnitInterval): Int => round(Rate(p) * 100)
+
+export const applyDiscount = (base: BoundedCents, d: Discount): Int =>
+  if (d.kind === "percent") {
+    const pct: Percent = Percent(d.amount)
+    round(base * BoundedCents(pct) / 100)
+  } else {
+    Int(d.amount)
+  }
+
+export const effectiveRetries = (cfg: RetryConfig): Int =>
+  if (cfg.active) {
+    const count: Positive = Positive(cfg.retries)
+    Int(count)
+  } else {
+    0
+  }
+
+const rateSchema: Schema<Rate> = schema()
+const discountSchema: Schema<Discount> = schema()
+const retrySchema: Schema<RetryConfig> = schema()
+
+export const decodeRate = (raw: unknown): Rate fails SchemaError ~>
+  schemaDecode(rateSchema, raw)
+
+export const decodeDiscount = (raw: unknown): Discount fails SchemaError ~>
+  schemaDecode(discountSchema, raw)
+
+export const decodeRetry = (raw: unknown): RetryConfig fails SchemaError ~>
+  schemaDecode(retrySchema, raw)

@@ -264,17 +264,17 @@ Deno.test("a field path must reach a required field of a record", () => {
   }
 });
 
-Deno.test("a compared value must have an integer type", () => {
+Deno.test("a compared value must have an integer or number type", () => {
   const rows: readonly string[] = [
     `${RECORD} (r) => r > 0`,
     '{ a: "s" } where (r) => r.a > 0',
     "{ a: 1 | string } where (r) => r.a > 0",
-    "{ a: 1.5 } where (r) => r.a > 0",
+    "{ a: boolean } where (r) => r.a > 0",
     "{ a: string } where (r) => r.a > 0",
   ];
   for (const declaration of rows) {
     assertEquals(rejection(declaration), [
-      ["declaration/018", "a compared value must have type `int`"],
+      ["declaration/018", "a compared value must have type `int` or `number`"],
     ]);
   }
 });
