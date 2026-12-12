@@ -4,7 +4,7 @@
 // The signature model is in signatures.ts, and the type lowering is in
 // type_lower.ts. check_expr.ts checks the bodies, and check_project.ts drives the
 // whole project.
-import { emptyMap, emptySet, setFrom } from "./runtime.ts";
+import { emptyMap, emptySet, mapFrom, setFrom } from "./runtime.ts";
 import type { ModuleResolution } from "./resolve.ts";
 import { type Diagnostic, normalizeDiagnostics } from "./diagnostics.ts";
 import type { DeclEntry } from "./declaration_index.ts";
@@ -29,6 +29,7 @@ import {
 } from "./ir.ts";
 import {
   isLifecycleStateUnsatisfiable,
+  isRefinedTypeUnsatisfiable,
   lifecycleStatesOf,
   reachableLifecycleStates,
   trapLifecycleStates,
@@ -146,7 +147,7 @@ function createModuleChecker(
   let lowerer = deferredTypeLowerer(env, sink, deferredSchemas);
   const tree: SyntaxTree = env.tree;
   let table: TypeTable = env.table;
-  const types: TypeDecl[] = [];
+  let types: TypeDecl[] = [];
   const errors: ErrorDecl[] = [];
   const nominalFields: {
     readonly subject: string;
@@ -163,6 +164,7 @@ function createModuleChecker(
     readonly nameSpan: Span;
     readonly ref: TypeRef;
   }[] = [];
+  let refinementSpans = emptyMap<TypeId, Span>();
   const recordIdentities: RecordIdentity[] = [];
   const services: ServiceDecl[] = [];
   const lifecycles: LifecycleDecl[] = [];
@@ -181,19 +183,62 @@ function createModuleChecker(
     const index = info.index;
     return index.decls.filter((d) => index.byName.get(d.name) === d);
   }
+  /** Orders type declarations so local base types are checked before types that refine them. */
+  function orderedTypeEntries(entries: readonly DeclEntry[]): DeclEntry[] {
+    const typeEntries = entries.filter((e) => e.kind === "type");
+    const byName = mapFrom(typeEntries.map((e) => [e.name, e] as const));
+    let state = emptyMap<string, "active" | "done">();
+    const ordered: DeclEntry[] = [];
+    function visit(entry: DeclEntry): Map<string, "active" | "done"> {
+      if (state.has(entry.name)) return state;
+      state = state.set(entry.name, "active");
+      const deps: DeclEntry[] = [];
+      const _walked = walk(tree, entry.node, (node) => {
+        if (kindOf(tree, node) !== SyntaxKind.NamedType) return;
+        const nameNode = kidsOfKind(tree, node, SyntaxKind.Name)[0];
+        if (nameNode === undefined) return;
+        const target = env.targets.get(nameNode);
+        if (target?.kind !== "type") return;
+        const dep = byName.get(shortName(target.id));
+        if (
+          dep !== undefined &&
+          declarationIdOf("type", dep.name) === target.id &&
+          dep.name !== entry.name
+        ) {
+          deps[deps.length] = dep;
+        }
+      });
+      if (_walked !== undefined) {
+        return state;
+      }
+      for (const dep of deps) {
+        state = visit(dep);
+      }
+      state = state.set(entry.name, "done");
+      ordered[ordered.length] = entry;
+      return state;
+    }
+    for (const entry of typeEntries) {
+      state = visit(entry);
+    }
+    return ordered;
+  }
   function run(): ModuleDeclarations {
     const entries = declarationEntries();
-    const infos: TypeNodeInfo[] = [];
+    let infos: TypeNodeInfo[] = [];
+    for (const entry of orderedTypeEntries(entries)) {
+      infos[infos.length] = checkType(entry);
+    }
     for (const entry of entries) {
-      if (entry.kind === "type") {
-        infos[infos.length] = checkType(entry);
-      } else if (entry.kind === "error") {
+      if (entry.kind === "error") {
         infos[infos.length] = checkError(entry);
       }
     }
     for (const record of recordIdentities) {
       if (record.entry.taggedSpan !== undefined) checker = tagRecord(record);
     }
+    types = types.sort((a, b) => a.span.start - b.span.start);
+    infos = infos.sort((a, b) => a.start - b.start);
     checker = reportMissingTags(infos);
     const guarded = checkCycles(infos);
     checker = checkDepths(infos, guarded);
@@ -219,6 +264,17 @@ function createModuleChecker(
     for (const entry of entries) {
       if (entry.kind === "lifecycle") {
         checker = checkLifecycle(entry, localTagged);
+      }
+    }
+    for (const t of types) {
+      if (t.predicate === undefined || lifecycleIndex.has(t.id)) continue;
+      if (isRefinedTypeUnsatisfiable(table, t.id)) {
+        lowerer = lowerer.report(
+          "declaration/023",
+          `the refinement predicate of \`${t.name}\` is unsatisfiable; no value can inhabit this type`,
+          refinementSpans.get(t.id) ?? t.span,
+          undefined,
+        );
       }
     }
     for (const entry of entries) {
@@ -311,9 +367,9 @@ function createModuleChecker(
     } else {
       lowered = lowerer.lower(body);
     }
-    const refinedClosedUnit = refinement !== undefined &&
-      isClosedUnitBody(lowered.ref);
-    if (body !== undefined && (hasIdentity(lowered.ref) || refinedClosedUnit)) {
+    const refinedNamedBase = refinement !== undefined &&
+      isRefinableNamedBody(lowered.ref);
+    if (body !== undefined && (hasIdentity(lowered.ref) || refinedNamedBase)) {
       if (refinement !== undefined) {
         const compiled = predicateFromSource(
           tree,
@@ -423,6 +479,9 @@ function createModuleChecker(
     let declarationOptions: { readonly predicate?: Predicate } = {};
     if (predicate !== undefined) {
       declarationOptions = { predicate: predicate };
+      if (refinement !== undefined) {
+        refinementSpans = refinementSpans.set(id, nodeSpan(tree, refinement));
+      }
     }
     types[types.length] = {
       ...declarationOptions,
@@ -481,10 +540,14 @@ function createModuleChecker(
     return true;
   }
 
-  /** Returns true when the type body is a bare closed unit (`Duration` or `Instant`). */
-  function isClosedUnitBody(body: TypeRef): boolean {
-    const node = table.node(body);
-    return node.kind === "named" && isClosedUnitId(node.id);
+  /** Returns true when the type body is a non-secret nominal identity (or closed unit) that can carry a stacked refinement. */
+  function isRefinableNamedBody(body: TypeRef): boolean {
+    const unfolded = table.unfoldTransparent(body);
+    const node = table.node(unfolded);
+    if (node.kind !== "named" || !isTypeId(node.id)) return false;
+    if (table.isSecret(node.id)) return false;
+    return isClosedUnitId(node.id) ||
+      table.nominalBodyOf(node.id) !== undefined;
   }
 
   /** Report unmarked records where the old union rule would have given them tags. */

@@ -271,6 +271,14 @@ function stateUnsatisfiable(env: TypeEnv, stateId: TypeId): boolean {
   return conjunctionUnsat(clauses);
 }
 
+/** True when a refined type's own predicate, stacked bases, required field predicates, and `len >= 0` facts are unsatisfiable. */
+export function isRefinedTypeUnsatisfiable(
+  env: TypeEnv,
+  typeId: TypeId,
+): boolean {
+  return stateUnsatisfiable(env, typeId);
+}
+
 /** Validates one `LifecycleDecl` header, graph theorems, and guard satisfiability. */
 export function checkLifecycleDecl(
   ctx: Ctx,

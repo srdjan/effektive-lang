@@ -116,12 +116,12 @@ const named = (name: Text): Named => ({ name: name })
   assertEquals(proofTexts(project, source, "named"), ["{ name: name }"]);
 });
 
-Deno.test("proofs preserve identity separation and reject unsupported arithmetic", () => {
+Deno.test("proofs preserve identity separation and reject unprovable arithmetic", () => {
   const project = check(`
 type Int = int
 type Positive = int where (n) => n > 0
 const cross = (n: Int): Positive => n
-const multiply = (p: Positive): Positive => p * 2
+const sub = (a: Positive, b: Positive): Positive => a - b
 `);
   assertEquals(project.diagnostics.map((diagnostic) => diagnostic.code), [
     "type-mismatch/003",

@@ -70,8 +70,12 @@ function adoptedNumericIdentity(
     return undefined;
   }
   const unnamed = l === undefined ? left : right;
+  if (table.node(table.unfoldTransparent(unnamed)).kind === "named") {
+    return undefined;
+  }
   const body = table.identityBaseOf(named);
-  return body !== undefined && table.isAssignableIn(module, unnamed, body)
+  return body !== undefined &&
+      table.isAssignableIn(module, unnamed, table.unfold(body))
     ? named
     : undefined;
 }
@@ -128,8 +132,12 @@ function adoptedStringIdentity(
     return undefined;
   }
   const unnamed = l === undefined ? left : right;
+  if (table.node(table.unfoldTransparent(unnamed)).kind === "named") {
+    return undefined;
+  }
   const body = table.identityBaseOf(named);
-  return body !== undefined && table.isAssignableIn(module, unnamed, body)
+  return body !== undefined &&
+      table.isAssignableIn(module, unnamed, table.unfold(body))
     ? named
     : undefined;
 }
@@ -391,14 +399,17 @@ const UNIT_ARITHMETIC: readonly UnitArithmetic[] = [
   },
 ];
 function isUnit(table: TypeTable, ref: TypeRef, unit: TypeId): boolean {
-  const node = table.node(table.unfoldTransparent(ref));
-  if (node.kind !== "named") return false;
-  if (node.id === unit) return true;
-  if (!isErrorId(node.id) && table.isSecret(node.id)) return false;
-  const base = table.nominalBodyOf(node.id);
-  if (base === undefined) return false;
-  const baseNode = table.node(table.unfoldTransparent(base));
-  return baseNode.kind === "named" && baseNode.id === unit;
+  let current = table.unfoldTransparent(ref);
+  for (const _step of indices(table.size() + 1)) {
+    const node = table.node(current);
+    if (node.kind !== "named") return false;
+    if (node.id === unit) return true;
+    if (isErrorId(node.id) || table.isSecret(node.id)) return false;
+    const base = table.nominalBodyOf(node.id);
+    if (base === undefined) return false;
+    current = table.unfoldTransparent(base);
+  }
+  return false;
 }
 function fitsUnitOperand(
   table: TypeTable,

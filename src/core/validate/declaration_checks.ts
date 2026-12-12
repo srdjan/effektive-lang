@@ -21,7 +21,7 @@ import {
 } from "../ir.ts";
 import { checkRefinementDeclaration } from "./refinements.ts";
 import { checkLifecycleDecl } from "./lifecycle_checks.ts";
-import { containsSecret, dataOnly } from "./typing.ts";
+import { containsSecret, dataOnly, unfoldTransparent } from "./typing.ts";
 import { type Ctx, flag } from "./world_table.ts";
 import {
   checkDeclaredType,
@@ -97,6 +97,18 @@ export function checkServiceDecl(
     }
   }
   return ctx;
+}
+
+/** True when a named base type is a non-secret nominal identity, tagged record, or closed unit. */
+function isRefinableNamedBase(ctx: Ctx, base: Type): boolean {
+  const unfolded = unfoldTransparent(ctx.world.env, base);
+  if (unfolded.kind !== "named" || !unfolded.id.startsWith("type:")) {
+    return false;
+  }
+  if (ctx.world.env.secret.has(unfolded.id)) return false;
+  return isClosedUnitId(unfolded.id) ||
+    ctx.world.env.identities.has(unfolded.id) ||
+    ctx.world.env.taggedRecords.has(unfolded.id);
 }
 
 /** True when a type body carries its own nominal identity (everything except bare names and non-literal unions). */
@@ -177,8 +189,7 @@ export function checkTypeDecl(
     d.definition.kind === "nominal" &&
     (isTrue(sealed) || isTrue(secret) || d.predicate !== undefined) &&
     !hasIdentity(d.definition.base) &&
-    !(d.predicate !== undefined && d.definition.base.kind === "named" &&
-      isClosedUnitId(d.definition.base.id))
+    !(d.predicate !== undefined && isRefinableNamedBase(ctx, d.definition.base))
   ) {
     ctx = flag(
       ctx,

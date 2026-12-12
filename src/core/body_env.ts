@@ -9,6 +9,8 @@ export type BodyEnv = {
   /** The function type of a service method. The error type when unknown. */
   readonly methodType: (capability: CapabilityId) => TypeRef;
   readonly proofBudget: ProofBudget;
+  /** When true, reject `if` guards already guaranteed or contradicted by facts in scope. */
+  readonly forbidRedundantGuards?: true;
 };
 
 export type ProofBudget = {

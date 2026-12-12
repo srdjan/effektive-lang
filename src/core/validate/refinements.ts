@@ -3,6 +3,7 @@ import {
   bigInteger,
   emptyMap,
   emptySet,
+  indices,
   mapFrom,
   setFrom,
 } from "../runtime.ts";
@@ -20,6 +21,7 @@ import {
 } from "../ir.ts";
 import type { Predicate, Term } from "../predicates.ts";
 import { exprChildren } from "./expr_walk.ts";
+import { isRefinedTypeUnsatisfiable } from "./lifecycle_checks.ts";
 import { isNormalizedInteger, verifyCertificate } from "./predicates.ts";
 import { invocationOf, isQuiet } from "./sets.ts";
 import { MAX_DEPTH } from "./type_children.ts";
@@ -336,8 +338,8 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     if (base === undefined) return "not-required";
     const baseUnfolded = unfoldTransparent(ctx.world.env, base);
     const adoptsBase = found.kind !== "named" ||
-      (isClosedUnitId(found.id) &&
-        baseUnfolded.kind === "named" && baseUnfolded.id === found.id);
+      (baseUnfolded.kind === "named" && baseUnfolded.id === found.id &&
+        found.id.startsWith("type:") && !ctx.world.env.secret.has(found.id));
     if (!adoptsBase || !fits(ctx.world.env, found, base)) {
       return "not-required";
     }
@@ -373,12 +375,14 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       ctx = verifyGoalProof(expression, target, directGoal, [], path);
       return validator;
     }
-    if (target === NON_NEG_DURATION_ID) {
-      const reduced = nonNegReduction(expression);
-      if (reduced !== undefined) {
-        ctx = verifyGoalProof(expression, target, reduced, [], path);
-        return validator;
-      }
+    const reduced = reducePredicate(
+      predicate,
+      (term) => exprAtPath(expression, termPath(term)),
+      (term) => linearAt(expression, termPath(term), term.kind === "length"),
+    );
+    if (reduced !== undefined) {
+      ctx = verifyGoalProof(expression, target, reduced, [], path);
+      return validator;
     }
     const inputFacts = [
       ...inputTypeAssumptions(ctx, expression.type),
@@ -645,6 +649,28 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     return validator;
   }
 
+  function effectivePredicateOf(id: TypeId): Predicate | undefined {
+    const preds: Predicate[] = [];
+    let current: Type = { kind: "named", id: id };
+    let seen = emptySet<string>();
+    for (const _step of indices(MAX_DEPTH)) {
+      const unfolded = unfoldTransparent(ctx.world.env, current);
+      if (unfolded.kind !== "named" || !unfolded.id.startsWith("type:")) break;
+      if (seen.has(unfolded.id)) break;
+      seen = seen.add(unfolded.id);
+      if (unfolded.id !== id && ctx.world.env.secret.has(unfolded.id)) break;
+      const stepId: TypeId = `type:${unfolded.id.slice("type:".length)}`;
+      const decl = ctx.world.types.get(stepId);
+      if (decl?.predicate !== undefined) preds[preds.length] = decl.predicate;
+      const base = identityBody(ctx.world.env, stepId) ??
+        ctx.world.env.taggedRecords.get(stepId);
+      if (base === undefined) break;
+      current = base;
+    }
+    if (preds.length === 0) return undefined;
+    return preds.length === 1 ? preds[0] : canonicalAnd(preds);
+  }
+
   function refinedTarget(
     type: Type,
   ): { readonly id: TypeId; readonly predicate: Predicate } | undefined {
@@ -654,9 +680,11 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     }
     const id: TypeId = `type:${current.id.slice("type:".length)}`;
     const declaration = ctx.world.types.get(id);
-    return declaration?.predicate === undefined
+    if (declaration?.predicate === undefined) return undefined;
+    const predicate = effectivePredicateOf(id);
+    return predicate === undefined
       ? undefined
-      : { id: id, predicate: declaration.predicate };
+      : { id: id, predicate: predicate };
   }
 
   function checkProof(
@@ -694,6 +722,14 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     );
     if (goal !== undefined) {
       return verifyOneProof(expression, proofs[0], goal, [], path);
+    }
+    const reduced = reducePredicate(
+      predicate,
+      (term) => exprAtPath(expression, termPath(term)),
+      (term) => linearAt(expression, termPath(term), term.kind === "length"),
+    );
+    if (reduced !== undefined) {
+      return verifyOneProof(expression, proofs[0], reduced, [], path);
     }
     const inputFacts = exprInputFacts(expression);
     if (inputFacts.length === 0) {
@@ -916,17 +952,39 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     }
     if (call?.call === "concat") {
       let constLen = 0;
+      const dynArgs: Expr[] = [];
       for (const arg of call.args) {
-        if (arg.kind === "array") constLen = constLen + arg.elements.length;
+        if (arg.kind === "array") {
+          constLen = constLen + arg.elements.length;
+        } else {
+          dynArgs[dynArgs.length] = arg;
+        }
       }
+      const out: Predicate[] = [];
       if (constLen > 0) {
         const lower = compare(
           constantLinear(bigInteger(constLen.toString())),
           "<=",
           target,
         );
-        return lower === undefined ? [] : [lower];
+        if (lower !== undefined) out[out.length] = lower;
       }
+      for (const arg of dynArgs) {
+        const argLen = linearAt(arg, [], true);
+        if (argLen !== undefined) {
+          const bound = compare(
+            addLinear(
+              argLen,
+              constantLinear(bigInteger(constLen.toString())),
+              1n,
+            ),
+            "<=",
+            target,
+          );
+          if (bound !== undefined) out[out.length] = bound;
+        }
+      }
+      return out;
     }
     return [];
   }
@@ -938,51 +996,231 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     ];
   }
 
-  function nonNegReduction(expression: Expr): Predicate | undefined {
+  function exprAtPath(
+    expression: Expr,
+    path: readonly string[],
+  ): Expr | undefined {
+    if (path.length === 0) return expression;
+    if (
+      expression.kind === "nominal" && !isClosedUnitId(expression.nominal)
+    ) {
+      return exprAtPath(expression.value, path);
+    }
+    const field = recordField(expression, path[0]);
+    if (field !== undefined) return exprAtPath(field, path.slice(1));
+    return undefined;
+  }
+
+  function floorDiv(n: bigint, d: bigint): bigint {
+    return n >= 0n ? n / d : -((-n + d - 1n) / d);
+  }
+
+  function ceilDiv(n: bigint, d: bigint): bigint {
+    return n >= 0n ? (n + d - 1n) / d : -((-n) / d);
+  }
+
+  function reducePredicate(
+    predicate: Predicate,
+    resolveExpr: (term: Term) => Expr | undefined,
+    resolveTerm: (term: Term) => Linear | undefined,
+  ): Predicate | undefined {
+    if (predicate.kind === "constant") return predicate;
+    if (predicate.kind === "not") return undefined;
+    if (predicate.kind === "and") {
+      const parts: Predicate[] = [];
+      for (const op of predicate.operands) {
+        const direct = substitute(op, resolveTerm);
+        const next = direct ?? reducePredicate(op, resolveExpr, resolveTerm);
+        if (next === undefined) return undefined;
+        parts[parts.length] = next;
+      }
+      return canonicalAnd(parts);
+    }
+    if (predicate.kind === "or") {
+      const parts: Predicate[] = [];
+      for (const op of predicate.operands) {
+        const direct = substitute(op, resolveTerm);
+        const next = direct ?? reducePredicate(op, resolveExpr, resolveTerm);
+        if (next !== undefined) parts[parts.length] = next;
+      }
+      if (parts.length === 0) return undefined;
+      return parts.length === 1
+        ? parts[0]
+        : canonicalPredicate({ kind: "or", operands: parts });
+    }
+    const max = bigInteger(predicate.maximum);
+    if (
+      predicate.left.kind === "zero" &&
+      (predicate.right.kind === "input" || predicate.right.kind === "field")
+    ) {
+      const targetExpr = resolveExpr(predicate.right);
+      return targetExpr === undefined
+        ? undefined
+        : reduceBound(targetExpr, -max, "lower", 0);
+    }
+    if (
+      predicate.right.kind === "zero" &&
+      (predicate.left.kind === "input" || predicate.left.kind === "field")
+    ) {
+      const targetExpr = resolveExpr(predicate.left);
+      return targetExpr === undefined
+        ? undefined
+        : reduceBound(targetExpr, max, "upper", 0);
+    }
+    return undefined;
+  }
+
+  function reduceBound(
+    expression: Expr,
+    k: bigint,
+    dir: "lower" | "upper",
+    depth: number,
+  ): Predicate | undefined {
+    if (depth > 4) return undefined;
     if (
       expression.kind === "nominal" &&
       (expression.nominal === DURATION_ID ||
         !isClosedUnitId(expression.nominal)) &&
       integerType(ctx, expression.type)
     ) {
-      return nonNegReduction(expression.value);
+      return reduceBound(expression.value, k, dir, depth);
     }
     const lin = linear(expression);
-    if (lin !== undefined) return compare(zeroLinear(), "<=", lin);
+    if (lin !== undefined) {
+      const c = constantLinear(k);
+      const direct = dir === "lower"
+        ? compare(c, "<=", lin)
+        : compare(lin, "<=", c);
+      if (direct !== undefined) return direct;
+    }
     if (expression.kind !== "binary") return undefined;
+    if (expression.operator === "+") {
+      if (k === 0n) {
+        const l = reduceBound(expression.left, 0n, dir, depth + 1);
+        const r = reduceBound(expression.right, 0n, dir, depth + 1);
+        return l !== undefined && r !== undefined
+          ? canonicalAnd([l, r])
+          : undefined;
+      }
+      const halfLo = floorDiv(k, 2n);
+      const halfHi = k - halfLo;
+      const pairs: (readonly [bigint, bigint])[] = [[k, 0n], [0n, k]];
+      if (halfLo !== 0n && halfHi !== 0n) {
+        pairs[pairs.length] = [halfLo, halfHi];
+        if (halfLo !== halfHi) pairs[pairs.length] = [halfHi, halfLo];
+      }
+      const branchGoals: Predicate[] = [];
+      for (const pair of pairs) {
+        const l = reduceBound(expression.left, pair[0], dir, depth + 1);
+        const r = reduceBound(expression.right, pair[1], dir, depth + 1);
+        if (l !== undefined && r !== undefined) {
+          branchGoals[branchGoals.length] = canonicalAnd([l, r]);
+        }
+      }
+      if (branchGoals.length === 0) return undefined;
+      return branchGoals.length === 1
+        ? branchGoals[0]
+        : canonicalPredicate({ kind: "or", operands: branchGoals });
+    }
+    if (expression.operator === "-") {
+      const otherDir: "lower" | "upper" = dir === "lower" ? "upper" : "lower";
+      const pairs: (readonly [bigint, bigint])[] = k === 0n
+        ? [[0n, 0n]]
+        : [[k, 0n], [0n, -k]];
+      const branchGoals: Predicate[] = [];
+      for (const pair of pairs) {
+        const l = reduceBound(expression.left, pair[0], dir, depth + 1);
+        const r = reduceBound(expression.right, pair[1], otherDir, depth + 1);
+        if (l !== undefined && r !== undefined) {
+          branchGoals[branchGoals.length] = canonicalAnd([l, r]);
+        }
+      }
+      if (branchGoals.length === 0) return undefined;
+      return branchGoals.length === 1
+        ? branchGoals[0]
+        : canonicalPredicate({ kind: "or", operands: branchGoals });
+    }
     if (expression.operator === "*") {
       const leftLin = linear(expression.left);
       const rightLin = linear(expression.right);
-      if (
-        leftLin !== undefined && leftLin.terms.size === 0 &&
-        leftLin.offset >= 0n
-      ) {
-        return leftLin.offset === 0n
-          ? { kind: "constant", value: true }
-          : nonNegReduction(expression.right);
+      let factor: bigint | undefined;
+      let other: Expr | undefined;
+      if (leftLin !== undefined && leftLin.terms.size === 0) {
+        factor = leftLin.offset;
+        other = expression.right;
+      } else if (rightLin !== undefined && rightLin.terms.size === 0) {
+        factor = rightLin.offset;
+        other = expression.left;
       }
-      if (
-        rightLin !== undefined && rightLin.terms.size === 0 &&
-        rightLin.offset >= 0n
-      ) {
-        return rightLin.offset === 0n
-          ? { kind: "constant", value: true }
-          : nonNegReduction(expression.left);
+      if (factor !== undefined && other !== undefined) {
+        if (factor === 0n) {
+          return {
+            kind: "constant",
+            value: dir === "lower" ? 0n >= k : 0n <= k,
+          };
+        }
+        if (factor > 0n) {
+          return dir === "lower"
+            ? reduceBound(other, ceilDiv(k, factor), "lower", depth + 1)
+            : reduceBound(other, floorDiv(k, factor), "upper", depth + 1);
+        }
+        const d = -factor;
+        return dir === "lower"
+          ? reduceBound(other, floorDiv(-k, d), "upper", depth + 1)
+          : reduceBound(other, ceilDiv(-k, d), "lower", depth + 1);
       }
-      const l = nonNegReduction(expression.left);
-      const r = nonNegReduction(expression.right);
-      return l !== undefined && r !== undefined
-        ? canonicalAnd([l, r])
-        : undefined;
-    }
-    if (expression.operator === "+") {
-      const l = nonNegReduction(expression.left);
-      const r = nonNegReduction(expression.right);
-      return l !== undefined && r !== undefined
-        ? canonicalAnd([l, r])
-        : undefined;
+      const cases = productBoundCases(k, dir);
+      const branchGoals: Predicate[] = [];
+      for (const item of cases) {
+        const l = reduceBound(expression.left, item[0], item[1], depth + 1);
+        const r = reduceBound(expression.right, item[2], item[3], depth + 1);
+        if (l !== undefined && r !== undefined) {
+          branchGoals[branchGoals.length] = canonicalAnd([l, r]);
+        }
+      }
+      if (branchGoals.length === 0) return undefined;
+      return branchGoals.length === 1
+        ? branchGoals[0]
+        : canonicalPredicate({ kind: "or", operands: branchGoals });
     }
     return undefined;
+  }
+
+  function productBoundCases(
+    k: bigint,
+    dir: "lower" | "upper",
+  ): readonly (readonly [
+    bigint,
+    "lower" | "upper",
+    bigint,
+    "lower" | "upper",
+  ])[] {
+    if (dir === "lower") {
+      if (k <= 0n) {
+        return [[0n, "lower", 0n, "lower"], [0n, "upper", 0n, "upper"]];
+      }
+      if (k === 1n) {
+        return [[1n, "lower", 1n, "lower"], [-1n, "upper", -1n, "upper"]];
+      }
+      return [
+        [k, "lower", 1n, "lower"],
+        [1n, "lower", k, "lower"],
+        [-k, "upper", -1n, "upper"],
+        [-1n, "upper", -k, "upper"],
+      ];
+    }
+    if (k >= 0n) {
+      return [[0n, "lower", 0n, "upper"], [0n, "upper", 0n, "lower"]];
+    }
+    if (k === -1n) {
+      return [[1n, "lower", -1n, "upper"], [-1n, "upper", 1n, "lower"]];
+    }
+    return [
+      [-k, "lower", -1n, "upper"],
+      [1n, "lower", k, "upper"],
+      [k, "upper", 1n, "lower"],
+      [-1n, "upper", -k, "lower"],
+    ];
   }
 
   function linearAt(
@@ -1187,11 +1425,24 @@ function inputTypeAssumptions(
   ctx: Ctx,
   type: Type,
 ): readonly Predicate[] {
-  const current = unfoldTransparent(ctx.world.env, type);
-  if (current.kind !== "named" || !current.id.startsWith("type:")) return [];
-  const id: TypeId = `type:${current.id.slice("type:".length)}`;
-  const declaration = ctx.world.types.get(id);
-  return declaration?.predicate === undefined ? [] : [declaration.predicate];
+  const predicates: Predicate[] = [];
+  let current = unfoldTransparent(ctx.world.env, type);
+  let seen = emptySet<string>();
+  for (const _step of indices(MAX_DEPTH)) {
+    if (current.kind !== "named" || !current.id.startsWith("type:")) break;
+    if (seen.has(current.id) || ctx.world.env.secret.has(current.id)) break;
+    seen = seen.add(current.id);
+    const id: TypeId = `type:${current.id.slice("type:".length)}`;
+    const declaration = ctx.world.types.get(id);
+    if (declaration?.predicate !== undefined) {
+      predicates[predicates.length] = declaration.predicate;
+    }
+    const base = identityBody(ctx.world.env, id) ??
+      ctx.world.env.taggedRecords.get(id);
+    if (base === undefined) break;
+    current = unfoldTransparent(ctx.world.env, base);
+  }
+  return predicates;
 }
 
 /** Checks the shape and required base paths of one declared predicate. */
@@ -1220,6 +1471,17 @@ export function checkRefinementDeclaration(
   );
   if (problem !== undefined) {
     ctx = flag(ctx, AREA.types, `${path}.predicate`, problem, declaration.span);
+  } else if (
+    !ctx.world.lifecyclesByState.has(declaration.id) &&
+    isRefinedTypeUnsatisfiable(ctx.world.env, declaration.id)
+  ) {
+    ctx = flag(
+      ctx,
+      AREA.types,
+      `${path}.predicate`,
+      "the refinement predicate is unsatisfiable",
+      declaration.span,
+    );
   }
   return ctx;
 }

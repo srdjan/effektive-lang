@@ -200,7 +200,7 @@ const bump = (p: Positive): Positive => p + 1
   const unsupportedExpression = proofExpression(unsupported);
   assert(unsupportedExpression.kind === "binary");
   Object.assign(unsupportedExpression, {
-    operator: "*",
+    operator: "%",
     right: structuredClone(unsupportedExpression.left),
   });
   assert(

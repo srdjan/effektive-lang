@@ -395,7 +395,12 @@ Deno.test("accepted predicates normalize to literal difference constraints", () 
   ] as const;
   for (const [declaration, predicate] of rows) {
     const checked = refine(declaration);
-    assertEquals(checked.declarations.diagnostics, []);
+    const unsat = predicate.kind === "constant" && !predicate.value;
+    assertEquals(
+      checked.declarations.diagnostics.map((d) => d.code),
+      unsat ? ["declaration/023"] : [],
+      declaration,
+    );
     assertEquals(checked.declarations.types.map((type) => type.predicate), [
       predicate,
     ]);

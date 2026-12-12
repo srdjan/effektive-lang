@@ -2349,3 +2349,63 @@ Deno.test("cli test runs deterministic TestClock/Random/Arbitrary replay end to 
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli verifies Wave A stacked refinements, satisfiability, redundant guards, and monotone proofs end to end", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "wave7a-soundness" },
+    async (project) => {
+      const built = await project.cli(["build", "--tsc", "."]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        combined: 15,
+        split: 2,
+        product: 400,
+        joined: [0, 7, 8, 9],
+        clamped: 100,
+        sealedPos: 25,
+        rejectedZero: true,
+        rejectedTooLarge: true,
+      }]);
+
+      // `effektive test` generates valid samples for stacked refined types and monotone exports.
+      const tested = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "7",
+        "--samples",
+        "5",
+      ]);
+      assertEquals(tested.exit, 0, tested.stdout + tested.stderr);
+      assert(
+        tested.stdout.includes(
+          "Summary: 6 passed, 0 failed, 0 skipped (seed 7)",
+        ),
+        tested.stdout,
+      );
+
+      // Unsatisfiable stacked refinement (`declaration/023`) and redundant guard (`refinement/001`) fail check.
+      const origDomain = await Deno.readTextFile(`${project.root}/domain.eff`);
+      await project.edit(
+        "domain.eff",
+        `${origDomain}\n` +
+          "export type ImpossibleStacked = PositiveCents where (c) => c <= 0\n" +
+          "export const redundant = (p: PositiveCents): PositiveCents =>\n" +
+          "  if (p > 0) { p } else { PositiveCents(NonNegCents(Cents(1))) }\n",
+      );
+      const badCheck = await project.cli(["check", "."]);
+      assertEquals(badCheck.exit, 1, badCheck.stdout + badCheck.stderr);
+      assert(
+        badCheck.stdout.includes("declaration/023") &&
+          badCheck.stdout.includes("refinement/001") &&
+          badCheck.stdout.includes("else branch is unreachable"),
+        badCheck.stdout,
+      );
+      await project.edit("domain.eff", origDomain);
+    },
+  );
+  assertReceipt(receipt);
+});

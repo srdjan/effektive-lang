@@ -489,8 +489,11 @@ function adoptedNumericIdentity(
   const named = l ?? r;
   if (named?.kind !== "named") return undefined;
   const unnamed = l === undefined ? left : right;
+  if (unfoldTransparent(env, unnamed).kind === "named") return undefined;
   const body = identityBody(env, named.id);
-  return body !== undefined && fits(env, unnamed, body) ? named : undefined;
+  return body !== undefined && fits(env, unnamed, unfold(env, body))
+    ? named
+    : undefined;
 }
 
 function stringIdentityOf(env: TypeEnv, type: Type): Type | undefined {
@@ -518,8 +521,11 @@ function adoptedStringIdentity(
   const named = l ?? r;
   if (named?.kind !== "named") return undefined;
   const unnamed = l === undefined ? left : right;
+  if (unfoldTransparent(env, unnamed).kind === "named") return undefined;
   const body = identityBody(env, named.id);
-  return body !== undefined && fits(env, unnamed, body) ? named : undefined;
+  return body !== undefined && fits(env, unnamed, unfold(env, body))
+    ? named
+    : undefined;
 }
 
 /** The type of the binding of a `Defect` arm. */

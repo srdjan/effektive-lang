@@ -18,6 +18,7 @@ type Category =
   | "sealed"
   | "secret"
   | "lifecycle"
+  | "refinement"
   | "validation";
 
 export type Severity = "error";
@@ -425,6 +426,18 @@ export const DIAGNOSTIC_CODES = {
       "A union lists local record identities that need explicit `tagged type` declarations.",
     repair:
       "Mark the named records with `tagged type`. For a structural wire union, write the records inline with their own discriminator.",
+  },
+  "declaration/023": {
+    description:
+      "A refinement predicate is unsatisfiable when combined with its base type, field refinements, and non-negative length bounds, so no value can inhabit the type.",
+    repair:
+      "Relax or correct the `where` predicate so that at least one value satisfies all constraints.",
+  },
+  "refinement/001": {
+    description:
+      "A branch guard is already guaranteed or contradicted by the refined types and facts in scope under `forbidRedundantGuards`.",
+    repair:
+      "Remove the redundant or impossible `if` guard and keep only the reachable branch.",
   },
   "module/001": {
     description:

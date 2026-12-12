@@ -38,6 +38,7 @@ Deno.test("registered diagnostics use documented categories", () => {
     "sealed",
     "secret",
     "lifecycle",
+    "refinement",
   ];
   for (const code of registeredCodes()) {
     assertEquals(categories.includes(categoryOf(code)), true, code);

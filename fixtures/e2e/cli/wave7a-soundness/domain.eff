@@ -1,0 +1,27 @@
+export type SmallPositive = PositiveCents where (c) => c <= 100
+export type PositiveCents = NonNegCents where (c) => c > 0
+export type NonNegCents = Cents where (c) => c >= 0
+export type Cents = int
+export type NonEmpty = int[] where (xs) => len(xs) >= 1
+export type AtLeast2 = int[] where (xs) => len(xs) >= 2
+export type Items = int[]
+
+export sealed type SealedCents = int
+export type PositiveSealedCents = SealedCents where (c) => c > 0
+
+export const combinePositive = (a: PositiveCents, b: NonNegCents): PositiveCents =>
+  PositiveCents(NonNegCents(Cents(a + b)))
+
+export const splitEvenly = (total: Cents, a: PositiveCents, b: PositiveCents): Cents =>
+  Cents(div(total, a + b))
+
+export const scaleSquare = (a: PositiveCents, b: PositiveCents): PositiveCents =>
+  PositiveCents(NonNegCents(Cents(a * b)))
+
+export const joinItems = (head: NonEmpty, tail: Items): AtLeast2 =>
+  [0, ...head, ...tail]
+
+export const makeSmall = (p: PositiveCents): SmallPositive =>
+  if (p <= 100) { p } else { SmallPositive(PositiveCents(NonNegCents(100))) }
+
+export const makeSealedPos = (): PositiveSealedCents => PositiveSealedCents(25)

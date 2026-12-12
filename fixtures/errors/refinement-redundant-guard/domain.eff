@@ -1,0 +1,5 @@
+export type Positive = int where (n) => n > 0
+
+export const check = (p: Positive): Positive =>
+  // error: refinement/001
+  if (p > 0) { p } else { Positive(1) }

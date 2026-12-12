@@ -691,8 +691,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       ? undefined
       : table.node(table.unfoldTransparent(refinement.base));
     const adoptsBase = foundNode.kind !== "named" ||
-      (isClosedUnitId(foundNode.id) &&
-        baseNode?.kind === "named" && baseNode.id === foundNode.id);
+      (baseNode?.kind === "named" && baseNode.id === foundNode.id &&
+        !isErrorId(foundNode.id) && !table.isSecret(foundNode.id));
     if (
       !erased &&
       refinement !== undefined &&
@@ -2469,8 +2469,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (hint !== undefined && expected !== undefined) {
       checker = record(hint);
       if (elements.some(spread)) {
-        // The instance `concat` gives the unfolded array type. It has no
-        // proven length, so the caller rejects a refined expected type.
+        // The instance `concat` gives the unfolded array type; any refined
+        // expected type is adopted by the enclosing fit check.
         return finish(node, table.array(hint), combined);
       }
       if (refinementBase(expected) !== undefined) {
@@ -3561,6 +3561,28 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     let arms = createBranchArms([cond]);
     const thenFact = refinements.thenCondition(condition);
     const conditionFact = refinements.condition(condition);
+    if (
+      benv.forbidRedundantGuards !== undefined &&
+      !isError(cond.type) &&
+      conditionFact !== undefined
+    ) {
+      const verdict = refinements.checkGuard(conditionFact);
+      if (verdict === "proved") {
+        checker = report(
+          "refinement/001",
+          kids.length === 2
+            ? "redundant guard: this condition is already guaranteed by the refined types in scope"
+            : "redundant guard: this condition is already guaranteed by the refined types in scope; the else branch is unreachable",
+          condition,
+        );
+      } else if (verdict === "disproved") {
+        checker = report(
+          "refinement/001",
+          "impossible guard: this condition contradicts the refined types in scope; the then branch is unreachable",
+          condition,
+        );
+      }
+    }
     if (kids.length === 2) {
       const thenBranch = kids[1];
       const refinementScope = refinements.snapshot();

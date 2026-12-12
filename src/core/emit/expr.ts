@@ -1418,8 +1418,12 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             : made;
         }
         const inner = kid(e.value, undefined);
-        return exprEmitterScope.isLocalSealed(e.nominal)
-          ? exprEmitterAsSealed(inner, exprEmitterScope.nameOf(e.nominal))
+        const sealedTarget = exprEmitterLocalSealedId({
+          kind: "named",
+          id: e.nominal,
+        });
+        return sealedTarget !== undefined
+          ? exprEmitterAsSealed(inner, exprEmitterScope.nameOf(sealedTarget))
           : inner;
       }
       const fields = declaration?.kind === "type"

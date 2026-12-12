@@ -1777,14 +1777,14 @@ Deno.test("checkTypeDecl: rejects alias with identity body, and sealed/refined n
     );
   }
 
-  // Refined nominal wrapping a bare name
+  // Refined nominal wrapping a transparent union or secret base
   {
     const { ir, sources } = lowerSource(
-      "type Int = int\ntype Pos = int where (n) => n > 0\n",
+      "type Choice = int | string\ntype Pos = int where (n) => n > 0\n",
     );
     const pos = typeDecl(ir, "Pos");
     assert(pos.definition.kind === "nominal");
-    pos.definition.base = { kind: "named", id: "type:m#Int" };
+    pos.definition.base = { kind: "named", id: "type:m#Choice" };
     const found = messages(ir, sources);
     assert(
       found.some((m) =>
@@ -1792,6 +1792,39 @@ Deno.test("checkTypeDecl: rejects alias with identity body, and sealed/refined n
         m.includes(
           "a sealed, secret, or refined nominal definition needs a body with identity",
         )
+      ),
+      JSON.stringify(found),
+    );
+  }
+
+  // Refined nominal with unsatisfiable predicate
+  {
+    const { ir, sources } = lowerSource(
+      "type Pos = int where (n) => n > 0\n",
+    );
+    const pos = typeDecl(ir, "Pos");
+    pos.predicate = mut({
+      kind: "and" as const,
+      operands: [
+        {
+          kind: "difference" as const,
+          left: { kind: "zero" as const },
+          right: { kind: "input" as const },
+          maximum: "-10",
+        },
+        {
+          kind: "difference" as const,
+          left: { kind: "input" as const },
+          right: { kind: "zero" as const },
+          maximum: "5",
+        },
+      ],
+    });
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes("the refinement predicate is unsatisfiable")
       ),
       JSON.stringify(found),
     );

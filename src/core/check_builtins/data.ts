@@ -7,8 +7,9 @@
 
 import { combine } from "../effect_set.ts";
 import type { DiagnosticCode } from "../diagnostics.ts";
-import { type BuiltinInstanceName, shortName } from "../ids.ts";
+import { type BuiltinInstanceName, isErrorId, shortName } from "../ids.ts";
 import { isClosedUnitId } from "../ir.ts";
+import { indices } from "../runtime.ts";
 import { flattenIdentityMembers } from "../patterns.ts";
 import type { NodeId } from "../syntax.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
@@ -55,13 +56,17 @@ type DataName = "div" | "trunc" | "floor" | "round" | "ceil";
 
 function isClosedUnit(table: TypeTable, ref: TypeRef): boolean {
   return flattenIdentityMembers(table, ref).some((member) => {
-    const node = table.node(member);
-    if (node.kind !== "named") return false;
-    if (isClosedUnitId(node.id)) return true;
-    const base = table.nominalBodyOf(node.id);
-    if (base === undefined) return false;
-    const baseNode = table.node(table.unfoldTransparent(base));
-    return baseNode.kind === "named" && isClosedUnitId(baseNode.id);
+    let current = table.unfoldTransparent(member);
+    for (const _step of indices(table.size() + 1)) {
+      const node = table.node(current);
+      if (node.kind !== "named") return false;
+      if (isClosedUnitId(node.id)) return true;
+      if (isErrorId(node.id) || table.isSecret(node.id)) return false;
+      const base = table.nominalBodyOf(node.id);
+      if (base === undefined) return false;
+      current = table.unfoldTransparent(base);
+    }
+    return false;
   });
 }
 

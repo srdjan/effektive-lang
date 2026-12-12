@@ -1581,14 +1581,18 @@ export function isBooleanLike(env: TypeEnv, type: Type): ValidationFlag {
 
 /** True when the type, after transparent aliases, is `Duration` or a refined `Duration`. */
 export function isDurationType(env: TypeEnv, type: Type): ValidationFlag {
-  const unfolded = unfoldTransparent(env, type);
-  if (unfolded.kind !== "named") return false;
-  if (unfolded.id === DURATION_ID) return true;
-  if (env.secret.has(unfolded.id)) return false;
-  const base = identityBody(env, unfolded.id);
-  if (base === undefined) return false;
-  const baseUnfolded = unfoldTransparent(env, base);
-  return baseUnfolded.kind === "named" && baseUnfolded.id === DURATION_ID;
+  let current = unfoldTransparent(env, type);
+  let seen = emptySet<string>();
+  for (const _step of indices(MAX_DEPTH)) {
+    if (current.kind !== "named") return false;
+    if (current.id === DURATION_ID) return true;
+    if (env.secret.has(current.id) || seen.has(current.id)) return false;
+    seen = seen.add(current.id);
+    const base = identityBody(env, current.id);
+    if (base === undefined) return false;
+    current = unfoldTransparent(env, base);
+  }
+  return false;
 }
 
 /** The closed unit class in `cls` or its nominal base chain, if any. */
@@ -1615,14 +1619,18 @@ export function closedUnitsDiffer(
 }
 
 export function isInstantType(env: TypeEnv, type: Type): ValidationFlag {
-  const unfolded = unfoldTransparent(env, type);
-  if (unfolded.kind !== "named") return false;
-  if (unfolded.id === INSTANT_ID) return true;
-  if (env.secret.has(unfolded.id)) return false;
-  const base = identityBody(env, unfolded.id);
-  if (base === undefined) return false;
-  const baseUnfolded = unfoldTransparent(env, base);
-  return baseUnfolded.kind === "named" && baseUnfolded.id === INSTANT_ID;
+  let current = unfoldTransparent(env, type);
+  let seen = emptySet<string>();
+  for (const _step of indices(MAX_DEPTH)) {
+    if (current.kind !== "named") return false;
+    if (current.id === INSTANT_ID) return true;
+    if (env.secret.has(current.id) || seen.has(current.id)) return false;
+    seen = seen.add(current.id);
+    const base = identityBody(env, current.id);
+    if (base === undefined) return false;
+    current = unfoldTransparent(env, base);
+  }
+  return false;
 }
 
 /**

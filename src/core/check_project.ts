@@ -165,6 +165,8 @@ type CheckArguments = {
   readonly proofBudget: ProofBudget;
   /** The interfaces of the modules that this module reaches. */
   readonly interfaces: ReadonlyMap<string, ModuleInterface>;
+  /** When true, reject `if` guards already guaranteed or contradicted by facts in scope. */
+  readonly forbidRedundantGuards?: true;
 };
 type Run = {
   readonly kind: "function";
@@ -313,12 +315,15 @@ function moduleValues(
     return value;
   }
   function environment(view: SolvedLookup): BodyEnv {
-    return {
+    const base: BodyEnv = {
       env: declarations.env,
       values: values(view),
       methodType: methodType,
       proofBudget: args.proofBudget,
     };
+    return args.forbidRedundantGuards !== undefined
+      ? { ...base, forbidRedundantGuards: true }
+      : base;
   }
   function publish(run: Run, recursive: boolean): ModuleValues {
     if (!run.entry.broken) {
@@ -673,16 +678,29 @@ export function checkModuleStep(
     ...checkedDeclarations,
     values: signatures,
   };
-  const bodies = checkModuleBodies(
-    {
+  const matchingRules = config === undefined
+    ? []
+    : matchingArchitectureRules(config, name);
+  const forbidRedundantGuards = matchingRules.some((rule) =>
+    rule.forbidRedundantGuards !== undefined
+  );
+  const bodyArgs: CheckArguments = forbidRedundantGuards
+    ? {
       info: info,
       resolution: resolution,
       declarations: declarations,
       proofBudget: activeProofBudget,
       interfaces: seen.interfaces,
-    },
-    signatures,
-  );
+      forbidRedundantGuards: true,
+    }
+    : {
+      info: info,
+      resolution: resolution,
+      declarations: declarations,
+      proofBudget: activeProofBudget,
+      interfaces: seen.interfaces,
+    };
+  const bodies = checkModuleBodies(bodyArgs, signatures);
   const ambient = analyzeModuleAmbient({
     tree: info.tree,
     resolution: resolution,
@@ -706,7 +724,7 @@ export function checkModuleStep(
     ? []
     : architectureRuleDiagnostics({
       module: name,
-      rules: matchingArchitectureRules(config, name),
+      rules: matchingRules,
       info: info,
       resolution: resolution,
       table: declarations.env.table,

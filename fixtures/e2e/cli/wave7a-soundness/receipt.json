@@ -1,0 +1,72 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "domain.eff": "sha256:ac975bb2a97ff2f102087a73c23143e9f506d5f79b67b8ee42f42decf6471f82",
+    "effektive.json": "sha256:187b27711d29255ea3ee33db496770d6677750fca87744f410e5a4290967f5f0",
+    "main.ts": "sha256:bb9bea8b54f1c94f21d9cef10ea36444b06149bca675ac520cf245670e0ccd8a"
+  },
+  "scenario": "cli/wave7a-soundness",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        "--tsc",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "domain.ts": "sha256:002ccd1564079f1e729a33f6278a78f0c429f0cb8d180e30fcdac0bdf268459b",
+        "domain.ts.map": "sha256:694477897b41dca0706728eededee9d1f199440d8188153c8feac79e98539f6d"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"combined\":15,\"split\":2,\"product\":400,\"joined\":[0,7,8,9],\"clamped\":100,\"sealedPos\":25,\"rejectedZero\":true,\"rejectedTooLarge\":true}\n"
+    },
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "7",
+        "--samples",
+        "5"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 7, 5 samples/export):\n  PASS  domain#combinePositive (pure) — 5 samples, replay OK\n  PASS  domain#joinItems (pure) — 5 samples, replay OK\n  PASS  domain#makeSealedPos (pure) — 1 sample, replay OK\n  PASS  domain#makeSmall (pure) — 5 samples, replay OK\n  PASS  domain#scaleSquare (pure) — 5 samples, replay OK\n  PASS  domain#splitEvenly (pure) — 5 samples, replay OK\n\nSummary: 6 passed, 0 failed, 0 skipped (seed 7)\n"
+    },
+    {
+      "kind": "edit",
+      "path": "domain.eff",
+      "sha256": "sha256:f90cb022c85e5767deabcb6a8bf081b758b31d8cff07355b82b303925043c176"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 2 diagnostics\n",
+      "stdout": "domain.eff:29:47: error declaration/023: the refinement predicate of `ImpossibleStacked` is unsatisfiable; no value can inhabit this type\ndomain.eff:31:7: error refinement/001: redundant guard: this condition is already guaranteed by the refined types in scope; the else branch is unreachable\n"
+    },
+    {
+      "kind": "edit",
+      "path": "domain.eff",
+      "sha256": "sha256:ac975bb2a97ff2f102087a73c23143e9f506d5f79b67b8ee42f42decf6471f82"
+    }
+  ],
+  "twins": {}
+}

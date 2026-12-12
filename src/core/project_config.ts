@@ -39,6 +39,8 @@ export type ArchitectureRuleConfig = {
   readonly forbidDeclassify?: true;
   /** Require every exported function in matching modules to write its `fails` clause. */
   readonly writtenContracts?: true;
+  /** Reject `if` guards already guaranteed or contradicted by refined types and facts in scope. */
+  readonly forbidRedundantGuards?: true;
 };
 export type ProjectConfig = {
   /** The first matching rule controls a module. No rules leave imports unrestricted. */
@@ -63,6 +65,7 @@ export function configKey(config: ProjectConfig): ConfigKey {
       rule.forbidRandom ?? false,
       rule.forbidDeclassify ?? false,
       rule.writtenContracts ?? false,
+      rule.forbidRedundantGuards ?? false,
     ]) ?? null,
   ]);
 }
@@ -118,6 +121,7 @@ const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "forbidRandom",
   "forbidDeclassify",
   "writtenContracts",
+  "forbidRedundantGuards",
 ];
 const MODULE_SEGMENT_CHARACTERS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-";
@@ -376,6 +380,17 @@ export function parseConfig(
           `architecture entry ${i + 1} \`writtenContracts\` must be boolean`,
         );
       }
+      const forbidRedundantGuards = entry["forbidRedundantGuards"];
+      if (
+        forbidRedundantGuards !== undefined &&
+        typeof forbidRedundantGuards !== "boolean"
+      ) {
+        return invalid(
+          `architecture entry ${
+            i + 1
+          } \`forbidRedundantGuards\` must be boolean`,
+        );
+      }
       const parseServiceList = (
         field: "allowServices" | "forbidServices",
       ): Result<readonly string[] | undefined, string> => {
@@ -432,6 +447,9 @@ export function parseConfig(
       if (forbidRandom) built = { ...built, forbidRandom: true };
       if (forbidDeclassify) built = { ...built, forbidDeclassify: true };
       if (writtenContracts) built = { ...built, writtenContracts: true };
+      if (forbidRedundantGuards) {
+        built = { ...built, forbidRedundantGuards: true };
+      }
       rules[rules.length] = built;
     }
     architecture = rules;

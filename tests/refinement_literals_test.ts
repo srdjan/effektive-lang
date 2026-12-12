@@ -24,6 +24,7 @@ const badArray: Pair = [1]
 const badTuple: Empty = [1]
 `);
   assertEquals(checked.diagnostics.map((diagnostic) => diagnostic.code), [
+    "declaration/023",
     "type-mismatch/013",
     "type-mismatch/013",
   ]);

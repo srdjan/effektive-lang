@@ -1,0 +1,2 @@
+// error: declaration/023
+export type Impossible = int where (n) => n > 10 && n < 5

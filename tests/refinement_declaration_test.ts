@@ -98,8 +98,8 @@ export type Large = int where (n) => n > 9007199254740993
 
 Deno.test("transparent and unsupported refinements report declaration 018", () => {
   const checked = checkDeclarations(`
-type Int = int
-type Alias = Int where (n) => n > 0
+type Choice = int | string
+type Alias = Choice where (n) => n > 0
 type Optional = { value?: int } where (x) => x.value > 0
 type Float = number where (n) => n > 0.5
 type Called = int where (n) => other(n) > 0

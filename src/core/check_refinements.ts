@@ -1,4 +1,11 @@
-import { bigInteger, emptyMap, emptySet, mapFrom, setFrom } from "./runtime.ts";
+import {
+  bigInteger,
+  emptyMap,
+  emptySet,
+  indices,
+  mapFrom,
+  setFrom,
+} from "./runtime.ts";
 import { compareText } from "./util.ts";
 import { addLinear, differenceShape, type Linear } from "./linear.ts";
 import { isErrorId, isLocalId, isTypeId, type ModuleName } from "./ids.ts";
@@ -161,6 +168,9 @@ export type RefinementChecker = {
     operator: "+" | "-" | "*",
     right: NodeId,
   ) => RefinementProof | undefined;
+  readonly checkGuard: (
+    predicate: Predicate,
+  ) => "proved" | "disproved" | "unknown";
 };
 export function RefinementChecker(
   tree: SyntaxTree,
@@ -333,13 +343,33 @@ export function RefinementChecker(
       ? undefined
       : compare(left, "===", { terms: emptyMap(), offset: bigInteger(value) });
   }
+  function effectivePredicate(id: TypeId): Predicate | undefined {
+    const preds: Predicate[] = [];
+    let current: TypeRef = table.named(id);
+    let seen = emptySet<TypeRef>();
+    for (const _step of indices(table.size() + 1)) {
+      const unfolded = table.unfoldTransparent(current);
+      if (seen.has(unfolded)) break;
+      seen = seen.add(unfolded);
+      const node = table.node(unfolded);
+      if (node.kind !== "named" || !isTypeId(node.id)) break;
+      if (node.id !== id && table.isSecret(node.id)) break;
+      const pred = table.predicateOf(node.id);
+      if (pred !== undefined) preds[preds.length] = pred;
+      const base = table.nominalBodyOf(node.id);
+      if (base === undefined) break;
+      current = base;
+    }
+    if (preds.length === 0) return undefined;
+    return preds.length === 1 ? preds[0] : canonicalAnd(preds);
+  }
   function prove(node: NodeId, expected: TypeRef): RefinementDecision {
     const named = table.node(table.unfoldTransparent(expected));
     if (named.kind !== "named" || !isTypeId(named.id)) {
       return { status: "not-required" };
     }
     const id = named.id;
-    const predicate = table.predicateOf(id);
+    const predicate = effectivePredicate(id);
     if (predicate === undefined) {
       return { status: "not-required" };
     }
@@ -359,7 +389,7 @@ export function RefinementChecker(
       return { status: "not-required" };
     }
     const target = named.id;
-    const predicate = table.predicateOf(target);
+    const predicate = effectivePredicate(target);
     if (predicate === undefined) {
       return { status: "not-required" };
     }
@@ -375,7 +405,7 @@ export function RefinementChecker(
     }, undefined);
   }
   function proveIdentity(node: NodeId, id: TypeId): RefinementDecision {
-    const predicate = table.predicateOf(id);
+    const predicate = effectivePredicate(id);
     return predicate === undefined ? { status: "not-required" } : proveTarget(
       id,
       predicate,
@@ -396,11 +426,18 @@ export function RefinementChecker(
     if (directGoal !== undefined) {
       return proveGoal(target, directGoal, []);
     }
-    if (target === NON_NEG_DURATION_ID) {
-      const reduced = nonNegReduction(node);
-      if (reduced !== undefined) {
-        return proveGoal(target, reduced, []);
+    const reduced = reducePredicate(
+      predicate,
+      (term) => nodeAtPath(node, termPath(term)),
+      (term) => linearAt(node, termPath(term), term.kind === "length"),
+    );
+    if (reduced !== undefined) {
+      const decision = proveGoal(target, reduced, []);
+      if (decision.status === "proved") return decision;
+      if (decision.status === "failed" && decision.reason === "disproved") {
+        return { status: "failed", reason: "unknown" };
       }
+      return decision;
     }
     const inputFacts = [
       ...inputTypeAssumptions(table, exprType),
@@ -512,6 +549,27 @@ export function RefinementChecker(
     budget = budget.spend(result.value.stepsUsed);
     return { target: SAFE_INT_ID, certificate: result.value.certificate };
   }
+  function checkGuard(
+    predicate: Predicate,
+  ): "proved" | "disproved" | "unknown" {
+    if (budget.remaining() === 0) return "unknown";
+    const maxSteps = Math.min(REFINEMENT_QUERY_STEPS, budget.remaining());
+    const assumptions = canonicalAnd([
+      ...[...locals].flatMap((entry) =>
+        typeAssumptionsAt(table, entry[1], [entry[0]], undefined)
+      ),
+      ...aliases,
+      ...branches,
+    ]);
+    const result = entails(assumptions, canonicalPredicate(predicate), {
+      maxSteps: maxSteps,
+    });
+    if (!result.ok) return "unknown";
+    budget = budget.spend(result.value.stepsUsed);
+    if (result.value.status === "proved") return "proved";
+    if (result.value.status === "disproved") return "disproved";
+    return "unknown";
+  }
   function proveTarget(
     target: TypeId,
     predicate: Predicate,
@@ -521,6 +579,21 @@ export function RefinementChecker(
     const goal = substitute(predicate, resolveTerm);
     if (goal !== undefined) {
       return proveGoal(target, goal, []);
+    }
+    if (node !== undefined) {
+      const reduced = reducePredicate(
+        predicate,
+        (term) => nodeAtPath(node, termPath(term)),
+        resolveTerm,
+      );
+      if (reduced !== undefined) {
+        const decision = proveGoal(target, reduced, []);
+        if (decision.status === "proved") return decision;
+        if (decision.status === "failed" && decision.reason === "disproved") {
+          return { status: "failed", reason: "unknown" };
+        }
+        return decision;
+      }
     }
     const inputFacts = node === undefined ? [] : exprInputFacts(node);
     if (inputFacts.length === 0) {
@@ -689,17 +762,38 @@ export function RefinementChecker(
       return out;
     }
     if (kindOf(tree, inner) === SyntaxKind.ListExpr) {
-      const nonSpreads = kidsOf(tree, inner).filter((kid) =>
+      const items = kidsOf(tree, inner);
+      const nonSpreads = items.filter((kid) =>
         kindOf(tree, kid) !== SyntaxKind.SpreadElement
       ).length;
+      const out: Predicate[] = [];
       if (nonSpreads > 0) {
         const lower = compare(
           { terms: emptyMap(), offset: bigInteger(nonSpreads) },
           "<=",
           target,
         );
-        return lower === undefined ? [] : [lower];
+        if (lower !== undefined) out[out.length] = lower;
       }
+      for (const kid of items) {
+        if (kindOf(tree, kid) !== SyntaxKind.SpreadElement) continue;
+        const spreadArg = kidsOf(tree, kid)[0];
+        if (spreadArg === undefined) continue;
+        const spreadLen = linearAt(spreadArg, [], true);
+        if (spreadLen !== undefined) {
+          const bound = compare(
+            addLinear(
+              spreadLen,
+              { terms: emptyMap(), offset: bigInteger(nonSpreads) },
+              1n,
+            ),
+            "<=",
+            target,
+          );
+          if (bound !== undefined) out[out.length] = bound;
+        }
+      }
+      return out;
     }
     return [];
   }
@@ -709,13 +803,91 @@ export function RefinementChecker(
       ...exprBounds(node, linearForInput(true), true),
     ];
   }
-  function nonNegReduction(node: NodeId): Predicate | undefined {
+  function nodeAtPath(
+    node: NodeId,
+    path: readonly string[],
+  ): NodeId | undefined {
+    const inner = unparen(tree, node);
+    if (path.length === 0) return inner;
+    const wrapped = nominalArg(inner, false);
+    if (wrapped !== undefined) return nodeAtPath(wrapped, path);
+    const field = recordField(inner, path[0]);
+    if (field !== undefined) return nodeAtPath(field, path.slice(1));
+    return undefined;
+  }
+  function reducePredicate(
+    predicate: Predicate,
+    resolveNode: (term: Term) => NodeId | undefined,
+    resolveTerm: (term: Term) => Linear | undefined,
+  ): Predicate | undefined {
+    if (predicate.kind === "constant") return predicate;
+    if (predicate.kind === "not") return undefined;
+    if (predicate.kind === "and") {
+      const parts: Predicate[] = [];
+      for (const op of predicate.operands) {
+        const direct = substitute(op, resolveTerm);
+        const next = direct ?? reducePredicate(op, resolveNode, resolveTerm);
+        if (next === undefined) return undefined;
+        parts[parts.length] = next;
+      }
+      return canonicalAnd(parts);
+    }
+    if (predicate.kind === "or") {
+      const parts: Predicate[] = [];
+      for (const op of predicate.operands) {
+        const direct = substitute(op, resolveTerm);
+        const next = direct ?? reducePredicate(op, resolveNode, resolveTerm);
+        if (next !== undefined) parts[parts.length] = next;
+      }
+      if (parts.length === 0) return undefined;
+      return parts.length === 1
+        ? parts[0]
+        : canonicalPredicate({ kind: "or", operands: parts });
+    }
+    const max = bigInteger(predicate.maximum);
+    if (
+      predicate.left.kind === "zero" &&
+      (predicate.right.kind === "input" || predicate.right.kind === "field")
+    ) {
+      const targetNode = resolveNode(predicate.right);
+      return targetNode === undefined
+        ? undefined
+        : reduceBound(targetNode, -max, "lower", 0);
+    }
+    if (
+      predicate.right.kind === "zero" &&
+      (predicate.left.kind === "input" || predicate.left.kind === "field")
+    ) {
+      const targetNode = resolveNode(predicate.left);
+      return targetNode === undefined
+        ? undefined
+        : reduceBound(targetNode, max, "upper", 0);
+    }
+    return undefined;
+  }
+  function floorDiv(n: bigint, d: bigint): bigint {
+    return n >= 0n ? n / d : -((-n + d - 1n) / d);
+  }
+  function ceilDiv(n: bigint, d: bigint): bigint {
+    return n >= 0n ? (n + d - 1n) / d : -((-n) / d);
+  }
+  function reduceBound(
+    node: NodeId,
+    k: bigint,
+    dir: "lower" | "upper",
+    depth: number,
+  ): Predicate | undefined {
+    if (depth > 4) return undefined;
     const inner = unparen(tree, node);
     const wrapped = nominalArg(inner, true);
-    if (wrapped !== undefined) return nonNegReduction(wrapped);
+    if (wrapped !== undefined) return reduceBound(wrapped, k, dir, depth);
     const lin = linear(inner);
     if (lin !== undefined) {
-      return compare({ terms: emptyMap(), offset: 0n }, "<=", lin);
+      const c: Linear = { terms: emptyMap(), offset: k };
+      const direct = dir === "lower"
+        ? compare(c, "<=", lin)
+        : compare(lin, "<=", c);
+      if (direct !== undefined) return direct;
     }
     if (kindOf(tree, inner) !== SyntaxKind.BinaryExpr) return undefined;
     const operator = operatorOf(tree, inner);
@@ -723,39 +895,129 @@ export function RefinementChecker(
     const leftNode = kids[0];
     const rightNode = kids[1];
     if (leftNode === undefined || rightNode === undefined) return undefined;
+    if (operator === "+") {
+      if (k === 0n) {
+        const l = reduceBound(leftNode, 0n, dir, depth + 1);
+        const r = reduceBound(rightNode, 0n, dir, depth + 1);
+        return l !== undefined && r !== undefined
+          ? canonicalAnd([l, r])
+          : undefined;
+      }
+      const halfLo = floorDiv(k, 2n);
+      const halfHi = k - halfLo;
+      const pairs: (readonly [bigint, bigint])[] = [[k, 0n], [0n, k]];
+      if (halfLo !== 0n && halfHi !== 0n) {
+        pairs[pairs.length] = [halfLo, halfHi];
+        if (halfLo !== halfHi) pairs[pairs.length] = [halfHi, halfLo];
+      }
+      const branches: Predicate[] = [];
+      for (const pair of pairs) {
+        const l = reduceBound(leftNode, pair[0], dir, depth + 1);
+        const r = reduceBound(rightNode, pair[1], dir, depth + 1);
+        if (l !== undefined && r !== undefined) {
+          branches[branches.length] = canonicalAnd([l, r]);
+        }
+      }
+      if (branches.length === 0) return undefined;
+      return branches.length === 1
+        ? branches[0]
+        : canonicalPredicate({ kind: "or", operands: branches });
+    }
+    if (operator === "-") {
+      const otherDir: "lower" | "upper" = dir === "lower" ? "upper" : "lower";
+      const pairs: (readonly [bigint, bigint])[] = k === 0n
+        ? [[0n, 0n]]
+        : [[k, 0n], [0n, -k]];
+      const branches: Predicate[] = [];
+      for (const pair of pairs) {
+        const l = reduceBound(leftNode, pair[0], dir, depth + 1);
+        const r = reduceBound(rightNode, pair[1], otherDir, depth + 1);
+        if (l !== undefined && r !== undefined) {
+          branches[branches.length] = canonicalAnd([l, r]);
+        }
+      }
+      if (branches.length === 0) return undefined;
+      return branches.length === 1
+        ? branches[0]
+        : canonicalPredicate({ kind: "or", operands: branches });
+    }
     if (operator === "*") {
       const leftLin = linear(leftNode);
       const rightLin = linear(rightNode);
-      if (
-        leftLin !== undefined && leftLin.terms.size === 0 &&
-        leftLin.offset >= 0n
-      ) {
-        return leftLin.offset === 0n
-          ? constant(true)
-          : nonNegReduction(rightNode);
+      let factor: bigint | undefined;
+      let other: NodeId | undefined;
+      if (leftLin !== undefined && leftLin.terms.size === 0) {
+        factor = leftLin.offset;
+        other = rightNode;
+      } else if (rightLin !== undefined && rightLin.terms.size === 0) {
+        factor = rightLin.offset;
+        other = leftNode;
       }
-      if (
-        rightLin !== undefined && rightLin.terms.size === 0 &&
-        rightLin.offset >= 0n
-      ) {
-        return rightLin.offset === 0n
-          ? constant(true)
-          : nonNegReduction(leftNode);
+      if (factor !== undefined && other !== undefined) {
+        if (factor === 0n) {
+          return constant(dir === "lower" ? 0n >= k : 0n <= k);
+        }
+        if (factor > 0n) {
+          return dir === "lower"
+            ? reduceBound(other, ceilDiv(k, factor), "lower", depth + 1)
+            : reduceBound(other, floorDiv(k, factor), "upper", depth + 1);
+        }
+        const d = -factor;
+        return dir === "lower"
+          ? reduceBound(other, floorDiv(-k, d), "upper", depth + 1)
+          : reduceBound(other, ceilDiv(-k, d), "lower", depth + 1);
       }
-      const l = nonNegReduction(leftNode);
-      const r = nonNegReduction(rightNode);
-      return l !== undefined && r !== undefined
-        ? canonicalAnd([l, r])
-        : undefined;
-    }
-    if (operator === "+") {
-      const l = nonNegReduction(leftNode);
-      const r = nonNegReduction(rightNode);
-      return l !== undefined && r !== undefined
-        ? canonicalAnd([l, r])
-        : undefined;
+      const cases = productBoundCases(k, dir);
+      const branches: Predicate[] = [];
+      for (const item of cases) {
+        const l = reduceBound(leftNode, item[0], item[1], depth + 1);
+        const r = reduceBound(rightNode, item[2], item[3], depth + 1);
+        if (l !== undefined && r !== undefined) {
+          branches[branches.length] = canonicalAnd([l, r]);
+        }
+      }
+      if (branches.length === 0) return undefined;
+      return branches.length === 1
+        ? branches[0]
+        : canonicalPredicate({ kind: "or", operands: branches });
     }
     return undefined;
+  }
+  function productBoundCases(
+    k: bigint,
+    dir: "lower" | "upper",
+  ): readonly (readonly [
+    bigint,
+    "lower" | "upper",
+    bigint,
+    "lower" | "upper",
+  ])[] {
+    if (dir === "lower") {
+      if (k <= 0n) {
+        return [[0n, "lower", 0n, "lower"], [0n, "upper", 0n, "upper"]];
+      }
+      if (k === 1n) {
+        return [[1n, "lower", 1n, "lower"], [-1n, "upper", -1n, "upper"]];
+      }
+      return [
+        [k, "lower", 1n, "lower"],
+        [1n, "lower", k, "lower"],
+        [-k, "upper", -1n, "upper"],
+        [-1n, "upper", -k, "upper"],
+      ];
+    }
+    if (k >= 0n) {
+      return [[0n, "lower", 0n, "upper"], [0n, "upper", 0n, "lower"]];
+    }
+    if (k === -1n) {
+      return [[1n, "lower", -1n, "upper"], [-1n, "upper", 1n, "lower"]];
+    }
+    return [
+      [-k, "lower", -1n, "upper"],
+      [1n, "lower", k, "upper"],
+      [k, "upper", 1n, "lower"],
+      [-1n, "upper", -k, "lower"],
+    ];
   }
   function nominalArg(
     node: NodeId,
@@ -1048,6 +1310,7 @@ export function RefinementChecker(
     proveComparison: proveComparison,
     proveIndexBounds: proveIndexBounds,
     tryProveSafeInt: tryProveSafeInt,
+    checkGuard: checkGuard,
   };
   return self;
 }
@@ -1115,12 +1378,22 @@ function inputTypeAssumptions(
   table: TypeTable,
   ref: TypeRef,
 ): readonly Predicate[] {
-  const node = table.node(table.unfoldTransparent(ref));
-  if (node.kind !== "named" || !isTypeId(node.id)) {
-    return [];
+  const predicates: Predicate[] = [];
+  let current = table.unfoldTransparent(ref);
+  let seen = emptySet<TypeRef>();
+  for (const _step of indices(table.size() + 1)) {
+    if (seen.has(current)) break;
+    seen = seen.add(current);
+    const node = table.node(current);
+    if (node.kind !== "named" || !isTypeId(node.id)) break;
+    if (table.isSecret(node.id)) break;
+    const predicate = table.predicateOf(node.id);
+    if (predicate !== undefined) predicates[predicates.length] = predicate;
+    const base = table.nominalBodyOf(node.id);
+    if (base === undefined) break;
+    current = table.unfoldTransparent(base);
   }
-  const predicate = table.predicateOf(node.id);
-  return predicate === undefined ? [] : [predicate];
+  return predicates;
 }
 function typeAssumptionsAt(
   table: TypeTable,

@@ -249,16 +249,17 @@ function collectFieldPredicates(
 }
 
 /**
- * True when the conjunction of a lifecycle state's `where` invariant, its
- * required field refinements, and `len >= 0` facts is provably unsatisfiable.
+ * True when the conjunction of a type's `where` invariant, its stacked base
+ * refinements, required field refinements, and `len >= 0` facts is provably
+ * unsatisfiable.
  */
-export function isLifecycleStateUnsatisfiable(
+export function isRefinedTypeUnsatisfiable(
   table: TypeTable,
-  stateId: TypeId,
+  typeId: TypeId,
 ): boolean {
   const clauses = collectFieldPredicates(
     table,
-    table.named(stateId),
+    table.named(typeId),
     [],
     emptySet<TypeRef>(),
     0,
@@ -280,6 +281,17 @@ export function isLifecycleStateUnsatisfiable(
   const combined = and(clauses);
   const checked = entails(combined, constant(false), GUARD_SOLVER_LIMITS);
   return checked.ok && checked.value.status === "proved";
+}
+
+/**
+ * True when the conjunction of a lifecycle state's `where` invariant, its
+ * required field refinements, and `len >= 0` facts is provably unsatisfiable.
+ */
+export function isLifecycleStateUnsatisfiable(
+  table: TypeTable,
+  stateId: TypeId,
+): boolean {
+  return isRefinedTypeUnsatisfiable(table, stateId);
 }
 
 function witnessesPredecessor(

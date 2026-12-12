@@ -557,7 +557,7 @@
     "events": [
       {
         "kind": "stdout",
-        "text": "declaration-refinement.eff:4:18: error declaration/018: the transparent alias `Alias` cannot have a refinement\n"
+        "text": "declaration-refinement.eff:4:21: error declaration/018: the transparent alias `Alias` cannot have a refinement\n"
       },
       {
         "kind": "stderr",
@@ -646,6 +646,23 @@
       {
         "kind": "stdout",
         "text": "declaration-type-too-deep.eff:3:6: error declaration/012: the type `A0` is nested deeper than 128 levels, counting the levels inside its aliases\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-declaration-unsatisfiable-refinement": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "declaration-unsatisfiable-refinement.eff:2:30: error declaration/023: the refinement predicate of `Impossible` is unsatisfiable; no value can inhabit this type\n"
       },
       {
         "kind": "stderr",
@@ -1244,6 +1261,23 @@
       {
         "kind": "stderr",
         "text": "2 modules, 1 diagnostic\n"
+      }
+    ]
+  },
+  "errors-refinement-redundant-guard": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "domain.eff:5:7: error refinement/001: redundant guard: this condition is already guaranteed by the refined types in scope; the else branch is unreachable\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
       }
     ]
   },
