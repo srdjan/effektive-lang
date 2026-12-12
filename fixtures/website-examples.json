@@ -126,6 +126,7 @@
         "spec-account",
         "spec-refined-entry",
         "spec-sealed-types",
+        "spec-secret-types",
         "spec-cents",
         "spec-core-data",
         "spec-text-len",
