@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.24.0 - 2026-12-12
+
 - Added static information-flow secrecy and bumped the IR wire version to 15:
   - Contextual `secret` type modifier (`[export] [sealed] secret type Name = Base [where ...]`, or `secret sealed type`) for non-tagged data-only identities (`declaration/017` on aliases, non-literal unions, bare names, `secret tagged type`, or non-data bases; `declaration/007` on self-recursion).
   - Strict opacity and non-interference: `unfold` stops at `secret`, blocking implicit widening, implicit adoption, field reads, record updates, arithmetic, ordering, `===`/`!==`, `if`, `match`, and collection/data builtins without `declassify`, while allowing services and `schemaDecode`/`schemaMake` to forward `secret` values untouched.
