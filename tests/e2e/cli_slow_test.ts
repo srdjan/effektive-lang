@@ -3,6 +3,8 @@
 // in fixtures/e2e/cli/<name>/. `deno task e2e:update` rewrites the receipts.
 
 import { assert, assertEquals } from "@std/assert";
+import { denoIo } from "../../src/host/deno_io.ts";
+import { tscConfig, tscLock } from "../../src/cli/tsc.ts";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
 import { runApplication } from "../support/e2e_applications.ts";
 import { withWatch } from "../support/e2e_cli.ts";
@@ -2219,6 +2221,130 @@ Deno.test("cli enforces verified lifecycle state machines end to end", async () 
         badCheck.stdout,
       );
       await project.remove("bad.eff");
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli test runs deterministic TestClock/Random/Arbitrary replay end to end", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "replay-harness" },
+    async (project) => {
+      const human = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "6",
+      ]);
+      assertEquals(human.exit, 0, human.stdout + human.stderr);
+      assert(
+        human.stdout.includes(
+          "PASS  workflow#waitDayAndRoll (effect, Clock, Random) — 6 samples, replay OK, virtual 24h 0m 0s",
+        ),
+        human.stdout,
+      );
+      assert(
+        human.stdout.includes("PASS  workflow#activateWithLookup (effect)"),
+        human.stdout,
+      );
+      assert(
+        human.stdout.includes("PASS  workflow#checkSpan (effect)"),
+        human.stdout,
+      );
+      assert(
+        human.stdout.includes("PASS  workflow#purePort (pure)"),
+        human.stdout,
+      );
+      assert(
+        human.stdout.includes(
+          "Summary: 4 passed, 0 failed, 0 skipped (seed 42)",
+        ),
+        human.stdout,
+      );
+
+      // JSON output is bit-for-bit identical across repeated runs with the same seed.
+      const json1 = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "6",
+        "--json",
+      ]);
+      const json2 = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "6",
+        "--json",
+      ]);
+      assertEquals(json1.exit, 0, json1.stderr);
+      assertEquals(json2.exit, 0, json2.stderr);
+      assertEquals(json1.stdout, json2.stdout);
+      const report = JSON.parse(json1.stdout);
+      assertEquals(report.passed, 4);
+      assertEquals(report.failed, 0);
+      assertEquals(report.skipped, 0);
+      const dayEntry = report.results.find((r: { name: string }) =>
+        r.name === "waitDayAndRoll"
+      );
+      assertEquals(dayEntry.maxVirtualMs, 86_400_000);
+      assertEquals(dayEntry.replayed, true);
+      assertEquals(dayEntry.ambient, { clock: true, random: true });
+
+      // `--emit` generates a standalone harness that passes strict `deno check`.
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const emitted = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "4",
+        "--emit",
+        "replay_check.ts",
+      ]);
+      assertEquals(emitted.exit, 0, emitted.stdout + emitted.stderr);
+      const tsc = await denoIo().denoCheck({
+        cwd: project.root,
+        config: tscConfig(),
+        lock: tscLock(),
+        files: ["replay_check.ts"],
+      });
+      assert(tsc.ok, tsc.ok ? "" : tsc.error.message);
+      assertEquals(tsc.value.code, 0, tsc.value.stderr);
+      await project.remove("replay_check.ts");
+
+      // A runtime defect (safe integer overflow) fails with a reproducible seed.
+      const origWorkflow = await Deno.readTextFile(
+        `${project.root}/workflow.eff`,
+      );
+      await project.edit(
+        "workflow.eff",
+        `${origWorkflow}\nexport const badOverflow = (n: Int): Int => Int(n * 1000000000000000)\n`,
+      );
+      const defectRun = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "1",
+        "--samples",
+        "6",
+      ]);
+      assertEquals(defectRun.exit, 1, defectRun.stdout + defectRun.stderr);
+      assert(
+        defectRun.stdout.includes("FAIL  workflow#badOverflow (pure)") &&
+          defectRun.stdout.includes("int overflow") &&
+          defectRun.stdout.includes("reproduce with: --seed "),
+        defectRun.stdout,
+      );
+      await project.edit("workflow.eff", origWorkflow);
     },
   );
   assertReceipt(receipt);

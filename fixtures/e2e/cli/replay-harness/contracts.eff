@@ -1,0 +1,23 @@
+export type Int = int
+export type Text = string
+export type Flag = boolean
+export type Port = int where (p) => p >= 8000 && p <= 8080
+export type NonEmpty = string where (s) => len(s) >= 1 && len(s) <= 24
+export type BoundedRange = { lo: Int, hi: Int } where (r) => r.lo <= r.hi
+export sealed secret type ApiToken = string where (s) => len(s) >= 4
+
+export tagged type Draft = { id: NonEmpty }
+export tagged type Active = { id: NonEmpty, port: Port }
+
+export lifecycle ServiceFlow {
+  initial Draft
+  Draft -> Active
+  terminal Active
+}
+
+export error SpanTooWide = { span: Int }
+
+export service Directory {
+  readonly lookup(id: NonEmpty): Option<Int>
+  record(id: NonEmpty, port: Port): void
+}

@@ -1,0 +1,124 @@
+{
+  "inputs": {
+    "contracts.eff": "sha256:5577d5e50be1870ebc7f293695eac1dad07817a0cdfc327490606033d97d3a03",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "workflow.eff": "sha256:1de7163e36a501f8fe60e04a40e5f7d50eb95cd3ee22683f9dfcb4eb8d763475"
+  },
+  "scenario": "cli/replay-harness",
+  "steps": [
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "6"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 42, 6 samples/export):\n  PASS  workflow#activateWithLookup (effect) — 6 samples, replay OK\n  PASS  workflow#checkSpan (effect) — 6 samples, 5 expected fails, replay OK\n  PASS  workflow#purePort (pure) — 6 samples, replay OK\n  PASS  workflow#waitDayAndRoll (effect, Clock, Random) — 6 samples, replay OK, virtual 24h 0m 0s\n\nSummary: 4 passed, 0 failed, 0 skipped (seed 42)\n"
+    },
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "6",
+        "--json"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"seed\": 42,\n  \"samplesPerExport\": 6,\n  \"passed\": 4,\n  \"failed\": 0,\n  \"skipped\": 0,\n  \"results\": [\n    {\n      \"module\": \"workflow\",\n      \"name\": \"activateWithLookup\",\n      \"execution\": \"effect\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 0,\n      \"replayed\": true,\n      \"maxVirtualMs\": 0,\n      \"ambient\": {\n        \"clock\": false,\n        \"random\": false\n      }\n    },\n    {\n      \"module\": \"workflow\",\n      \"name\": \"checkSpan\",\n      \"execution\": \"effect\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 5,\n      \"replayed\": true,\n      \"maxVirtualMs\": 0,\n      \"ambient\": {\n        \"clock\": false,\n        \"random\": false\n      }\n    },\n    {\n      \"module\": \"workflow\",\n      \"name\": \"purePort\",\n      \"execution\": \"pure\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 0,\n      \"replayed\": true,\n      \"maxVirtualMs\": 0,\n      \"ambient\": {\n        \"clock\": false,\n        \"random\": false\n      }\n    },\n    {\n      \"module\": \"workflow\",\n      \"name\": \"waitDayAndRoll\",\n      \"execution\": \"effect\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 0,\n      \"replayed\": true,\n      \"maxVirtualMs\": 86400000,\n      \"ambient\": {\n        \"clock\": true,\n        \"random\": true\n      }\n    }\n  ]\n}\n"
+    },
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "6",
+        "--json"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"seed\": 42,\n  \"samplesPerExport\": 6,\n  \"passed\": 4,\n  \"failed\": 0,\n  \"skipped\": 0,\n  \"results\": [\n    {\n      \"module\": \"workflow\",\n      \"name\": \"activateWithLookup\",\n      \"execution\": \"effect\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 0,\n      \"replayed\": true,\n      \"maxVirtualMs\": 0,\n      \"ambient\": {\n        \"clock\": false,\n        \"random\": false\n      }\n    },\n    {\n      \"module\": \"workflow\",\n      \"name\": \"checkSpan\",\n      \"execution\": \"effect\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 5,\n      \"replayed\": true,\n      \"maxVirtualMs\": 0,\n      \"ambient\": {\n        \"clock\": false,\n        \"random\": false\n      }\n    },\n    {\n      \"module\": \"workflow\",\n      \"name\": \"purePort\",\n      \"execution\": \"pure\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 0,\n      \"replayed\": true,\n      \"maxVirtualMs\": 0,\n      \"ambient\": {\n        \"clock\": false,\n        \"random\": false\n      }\n    },\n    {\n      \"module\": \"workflow\",\n      \"name\": \"waitDayAndRoll\",\n      \"execution\": \"effect\",\n      \"status\": \"pass\",\n      \"samples\": 6,\n      \"passed\": 6,\n      \"expectedFailures\": 0,\n      \"replayed\": true,\n      \"maxVirtualMs\": 86400000,\n      \"ambient\": {\n        \"clock\": true,\n        \"random\": true\n      }\n    }\n  ]\n}\n"
+    },
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "contracts.ts": "sha256:ccd509f1fc9b7665f26d3047f238cf050e27635f10d23e1962f9fb449c46b787",
+        "contracts.ts.map": "sha256:206bd9effd92adace87b4609d3e4b202839d00a993153acea00f1c920de22450",
+        "workflow.ts": "sha256:a9a04dd5579446fc454b80ee865f2f3f245b77484054f662f428edab3a29403f",
+        "workflow.ts.map": "sha256:55288a49eb5ecf754909d117d8282e641e1316ca67612a54f46e37201eb8f443"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "42",
+        "--samples",
+        "4",
+        "--emit",
+        "replay_check.ts"
+      ],
+      "exit": 0,
+      "files": {
+        "replay_check.ts": "sha256:7e78352e4abd8cd1a1de2f72cdf1f0615b5505022e153a2c05175932884a8b31"
+      },
+      "kind": "cli",
+      "stderr": "wrote replay harness to replay_check.ts (4 runnable, 0 skipped)\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "replay_check.ts",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "workflow.eff",
+      "sha256": "sha256:1d250d54e5a6d10be46f1534b179f8deba5147dc31eed895ca7ae5ef06ee01b8"
+    },
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "1",
+        "--samples",
+        "6"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 6 samples/export):\n  PASS  workflow#activateWithLookup (effect) — 6 samples, replay OK\n  FAIL  workflow#badOverflow (pure) — defect: int overflow\n        reproduce with: --seed 1  input: [-40]\n  PASS  workflow#checkSpan (effect) — 6 samples, 3 expected fails, replay OK\n  PASS  workflow#purePort (pure) — 6 samples, replay OK\n  PASS  workflow#waitDayAndRoll (effect, Clock, Random) — 6 samples, replay OK, virtual 24h 0m 0s\n\nSummary: 4 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "kind": "edit",
+      "path": "workflow.eff",
+      "sha256": "sha256:1de7163e36a501f8fe60e04a40e5f7d50eb95cd3ee22683f9dfcb4eb8d763475"
+    }
+  ],
+  "twins": {}
+}

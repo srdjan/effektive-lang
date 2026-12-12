@@ -45,6 +45,26 @@ export type DenoCheckRun = {
   readonly stderr: string;
 };
 
+/** One isolated run of a generated TypeScript harness via `deno run`. */
+export type DenoRunRequest = {
+  /** Root-relative files to write inside an isolated temporary directory. */
+  readonly files: Readonly<Record<string, string>>;
+  /** Entry point file (relative to the temporary directory) to execute. */
+  readonly entry: string;
+  /** The text of the configuration file (`deno.json`). */
+  readonly config: string;
+  /** The text of the lockfile that pins offline dependencies (`deno.lock`). */
+  readonly lock: string;
+};
+
+export type DenoRunResult = {
+  readonly code: number;
+  /** Standard output without color codes. */
+  readonly stdout: string;
+  /** Standard error without color codes. */
+  readonly stderr: string;
+};
+
 export type HostIo = {
   /** Writes text as given. The caller adds the line ends. */
   stdout(text: string): undefined;
@@ -53,6 +73,9 @@ export type HostIo = {
   denoCheck(
     request: DenoCheckRequest,
   ): Promise<Result<DenoCheckRun, FileFailure>>;
+  denoRun?(
+    request: DenoRunRequest,
+  ): Promise<Result<DenoRunResult, FileFailure>>;
   /**
    * Batches of root-relative paths that changed, already debounced. The
    * sequence ends when the watcher stops.

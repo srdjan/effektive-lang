@@ -1,5 +1,5 @@
 // @light-fp adapter
-// The command line: `effektive check|build|watch|interface|diff [root] [flags]`.
+// The command line: `effektive check|build|watch|interface|diff|test [root] [flags]`.
 
 import type { Result } from "../core/mod.ts";
 
@@ -27,6 +27,14 @@ export type ProjectCommand =
   | {
     readonly kind: "interface";
     readonly root: string;
+  }
+  | {
+    readonly kind: "test";
+    readonly root: string;
+    readonly seed: number;
+    readonly samples: number;
+    readonly emit: string | undefined;
+    readonly json: boolean;
   };
 
 export type DiffCommand = {
@@ -49,9 +57,11 @@ export const USAGE = [
   "  interface [root]                      print the canonical JSON contract interface snapshot",
   "  diff <before> [after] [--fail-on-major]",
   "                                        compare two projects or interface snapshots and classify SemVer changes",
+  "  test [root] [--seed <N>] [--samples <N>] [--emit <path>] [--json]",
+  "                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions",
   "",
   "root is the project directory with effektive.json. The default is the current directory.",
-  "exit codes: 0 no diagnostics, 1 at least one diagnostic or breaking diff, 2 usage or configuration error, 3 internal error",
+  "exit codes: 0 no diagnostics, 1 at least one diagnostic, failing test, or breaking diff, 2 usage or configuration error, 3 internal error",
   "",
 ].join("\n");
 
@@ -59,6 +69,13 @@ export const USAGE = [
 const TSC_FLAG = "--tsc";
 const PRETTY_FLAG = "--pretty";
 const AUDIT_HOST_FLAG = "--audit-host";
+const SEED_FLAG = "--seed";
+const SAMPLES_FLAG = "--samples";
+const EMIT_FLAG = "--emit";
+const JSON_FLAG = "--json";
+
+const DEFAULT_TEST_SEED = 1;
+const DEFAULT_TEST_SAMPLES = 12;
 
 const FLAGS: Readonly<Record<string, readonly string[]>> = {
   check: ["--fix", "--matrix", PRETTY_FLAG, AUDIT_HOST_FLAG],
@@ -66,7 +83,14 @@ const FLAGS: Readonly<Record<string, readonly string[]>> = {
   watch: [TSC_FLAG, PRETTY_FLAG],
   interface: [],
   diff: ["--fail-on-major"],
+  test: [JSON_FLAG],
 };
+
+function parseWholeNumber(text: string): number | undefined {
+  if (text.length === 0 || !/^\d+$/.test(text)) return undefined;
+  const parsed = Number(text);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
 
 /** Parses the arguments. An error value holds the message for the user. */
 export function parseArgs(args: readonly string[]): Result<Command, string> {
@@ -81,14 +105,69 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
   }
   if (
     name !== "check" && name !== "build" && name !== "watch" &&
-    name !== "interface" && name !== "diff"
+    name !== "interface" && name !== "diff" && name !== "test"
   ) {
     return fail(`unknown command \`${name}\``);
   }
   const allowed = FLAGS[name];
   const flags = new Set<string>();
   const positional: string[] = [];
-  for (const arg of rest) {
+  let seed = DEFAULT_TEST_SEED;
+  let samples = DEFAULT_TEST_SAMPLES;
+  let emit: string | undefined;
+
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i]!;
+    if (name === "test") {
+      const valueFlag = (flag: string): string | undefined | null => {
+        if (arg === flag) {
+          const next = rest[i + 1];
+          if (next === undefined) return null;
+          i++;
+          return next;
+        }
+        if (arg.startsWith(`${flag}=`)) {
+          return arg.slice(flag.length + 1);
+        }
+        return undefined;
+      };
+      const seedRaw = valueFlag(SEED_FLAG);
+      if (seedRaw !== undefined) {
+        if (seedRaw === null || seedRaw.length === 0) {
+          return fail("`--seed` requires a non-negative integer");
+        }
+        const parsed = parseWholeNumber(seedRaw);
+        if (parsed === undefined) {
+          return fail(
+            `invalid \`--seed\` value \`${seedRaw}\`: expected a non-negative integer`,
+          );
+        }
+        seed = parsed;
+        continue;
+      }
+      const samplesRaw = valueFlag(SAMPLES_FLAG);
+      if (samplesRaw !== undefined) {
+        if (samplesRaw === null || samplesRaw.length === 0) {
+          return fail("`--samples` requires a positive integer");
+        }
+        const parsed = parseWholeNumber(samplesRaw);
+        if (parsed === undefined || parsed < 1) {
+          return fail(
+            `invalid \`--samples\` value \`${samplesRaw}\`: expected a positive integer`,
+          );
+        }
+        samples = parsed;
+        continue;
+      }
+      const emitRaw = valueFlag(EMIT_FLAG);
+      if (emitRaw !== undefined) {
+        if (emitRaw === null || emitRaw.length === 0) {
+          return fail("`--emit` requires a file path or `-`");
+        }
+        emit = emitRaw;
+        continue;
+      }
+    }
     if (arg.startsWith("-") && arg.length > 1) {
       if (!allowed.includes(arg)) {
         return fail(`unknown flag \`${arg}\` for \`${name}\``);
@@ -134,6 +213,18 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
       };
     case "interface":
       return { ok: true, value: { kind: "interface", root } };
+    case "test":
+      return {
+        ok: true,
+        value: {
+          kind: "test",
+          root,
+          seed,
+          samples,
+          emit,
+          json: flags.has(JSON_FLAG),
+        },
+      };
     case "build":
     case "watch":
       return {

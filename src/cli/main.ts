@@ -38,6 +38,7 @@ import { denoIo } from "../host/deno_io.ts";
 import { containedProjectPath } from "../host/workspace.ts";
 import type { HostIo } from "../host/io.ts";
 import { Session, type SyncResult } from "./session.ts";
+import { runReplayTest } from "./test_runner.ts";
 
 const EXIT_OK = 0;
 const EXIT_DIAGNOSTICS = 1;
@@ -281,7 +282,7 @@ async function runProject(
   const root = command.root;
   const session = new Session(io, root);
   let options: BuildOptions;
-  if (command.kind === "interface") {
+  if (command.kind === "interface" || command.kind === "test") {
     options = { write: false, tsc: false };
   } else if (command.kind === "check") {
     options = { write: false, tsc: false, pretty: command.pretty };
@@ -318,6 +319,18 @@ async function runProject(
     }
     io.stdout(serializeProjectInterface(revision.projectInterface()));
     return EXIT_OK;
+  }
+  if (command.kind === "test") {
+    if (outcome.failed) {
+      printOutcome(io, outcome, revision.moduleNames().length);
+      return EXIT_DIAGNOSTICS;
+    }
+    return await runReplayTest(io, root, revision, {
+      seed: command.seed,
+      samples: command.samples,
+      emit: command.emit,
+      json: command.json,
+    });
   }
   if (
     command.kind === "check" && command.matrix &&

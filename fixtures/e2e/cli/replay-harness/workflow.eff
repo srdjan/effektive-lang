@@ -1,0 +1,53 @@
+import {
+  Active,
+  ApiToken,
+  BoundedRange,
+  Directory,
+  Draft,
+  Flag,
+  Int,
+  Port,
+  SpanTooWide,
+} from "./contracts.eff"
+
+export const waitDayAndRoll = (
+  port: Port,
+): { port: Port, elapsed: Instant, roll: Int } ~> {
+  sleep(24h)
+  const elapsed = now()
+  const roll = Int(randomInt(1, 100))
+  { port: port, elapsed: elapsed, roll: roll }
+}
+
+export const activateWithLookup = (
+  draft: Draft,
+  port: Port,
+  token: ApiToken,
+): { active: Active, sameLookup: Flag, token: ApiToken } with Directory.lookup | Directory.record ~> {
+  const first = Directory.lookup(draft.id)
+  const second = Directory.lookup(draft.id)
+  Directory.record(draft.id, port)
+  const sameLookup = match (first) {
+    Some(a) => match (second) {
+      Some(b) => Flag(a === b),
+      None => Flag(false),
+    },
+    None => match (second) {
+      Some(_) => Flag(false),
+      None => Flag(true),
+    },
+  }
+  const active = Active({ id: draft.id, port: port })
+  { active: active, sameLookup: sameLookup, token: token }
+}
+
+export const checkSpan = (r: BoundedRange): Int fails SpanTooWide ~> {
+  const span = r.hi - r.lo
+  if (span > 25) {
+    fail(SpanTooWide({ span: Int(span) }))
+  } else {
+    Int(span)
+  }
+}
+
+export const purePort = (port: Port): Port => port

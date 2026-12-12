@@ -13,6 +13,8 @@ import {
 import type {
   DenoCheckRequest,
   DenoCheckRun,
+  DenoRunRequest,
+  DenoRunResult,
   DirectoryEntry,
   EntryKind,
   HostFs,
@@ -185,6 +187,67 @@ async function denoCheck(
   return run;
 }
 
+/**
+ * Runs a generated TypeScript entry file in an isolated temporary directory
+ * with no OS permissions (`--no-prompt`) and a pinned offline lockfile.
+ */
+async function denoRun(
+  request: DenoRunRequest,
+): Promise<Result<DenoRunResult, FileFailure>> {
+  const made = attempt(() =>
+    Deno.makeTempDirSync({ prefix: "effektive-test-" })
+  );
+  if (!made.ok) return made;
+  const dir = made.value;
+  const config = join(dir, "deno.json");
+  const lock = join(dir, "deno.lock");
+  const entry = join(dir, request.entry);
+  const started = attempt(() => {
+    Deno.writeTextFileSync(config, request.config);
+    Deno.writeTextFileSync(lock, request.lock);
+    for (const [relPath, text] of Object.entries(request.files)) {
+      const target = join(dir, relPath);
+      const parent = dirname(target);
+      if (parent !== dir) {
+        Deno.mkdirSync(parent, { recursive: true });
+      }
+      Deno.writeTextFileSync(target, text);
+    }
+    return new Deno.Command("deno", {
+      args: [
+        "run",
+        "--no-prompt",
+        `--lock=${lock}`,
+        "--config",
+        config,
+        entry,
+      ],
+      cwd: dir,
+      env: { NO_COLOR: "1" },
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+  });
+  const run = started.ok
+    ? await started.value.then(
+      (output): Result<DenoRunResult, FileFailure> => ({
+        ok: true,
+        value: {
+          code: output.code,
+          stdout: decoder.decode(output.stdout),
+          stderr: decoder.decode(output.stderr),
+        },
+      }),
+      (e: unknown): Result<DenoRunResult, FileFailure> => ({
+        ok: false,
+        error: { message: errorMessage(e) },
+      }),
+    )
+    : started;
+  attempt(() => Deno.removeSync(dir, { recursive: true }));
+  return run;
+}
+
 /** The quiet time after the last file event before a rebuild starts. */
 const WATCH_DEBOUNCE_MS = 100;
 /** A fallback rescan when the platform does not deliver file system events. */
@@ -323,6 +386,7 @@ export function denoIo(): HostIo {
     },
     fs: denoFs,
     denoCheck,
+    denoRun,
     watch: (root) => debounceBatches(sourceEvents(root), WATCH_DEBOUNCE_MS),
   };
 }

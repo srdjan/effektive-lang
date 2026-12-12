@@ -62,6 +62,17 @@ export type {
   ProjectInterface,
   SemVerBump,
 } from "./contract_diff.ts";
+export {
+  formatReplayReport,
+  generateReplayHarness,
+  parseReplayReport,
+} from "./replay_harness.ts";
+export type {
+  GeneratedReplayHarness,
+  ReplayExportResult,
+  ReplayHarnessOptions,
+  ReplayReport,
+} from "./replay_harness.ts";
 export { lowerModule, lowerProject } from "./lower.ts";
 export type { LowerError } from "./lower.ts";
 export { serializeModule } from "./serialize.ts";
