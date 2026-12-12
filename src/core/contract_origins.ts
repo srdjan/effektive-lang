@@ -279,7 +279,8 @@ function collectOuterRefNotes(
     if (
       fact?.kind === "builtin" &&
       (fact.name === "map" || fact.name === "traverse" ||
-        fact.name === "filter" || fact.name === "fold")
+        fact.name === "filter" || fact.name === "filterMap" ||
+        fact.name === "fold" || fact.name === "reduce1")
     ) {
       const callbackIndex = fact.name === "fold" ? 2 : 1;
       let current = out;

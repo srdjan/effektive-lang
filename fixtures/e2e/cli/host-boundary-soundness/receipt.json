@@ -16,7 +16,7 @@
       ],
       "exit": 0,
       "files": {
-        "app.ts": "sha256:6660626f567a80c182dbf6aa56c5f57c6819c7b7a03568b99ebb029a12270a9a",
+        "app.ts": "sha256:0bc022460f1ce3dff00036aa1dc2c887782c99a5ad42cdf445a301e5d7810f83",
         "app.ts.map": "sha256:db1a50452cceb69599f6e1cb069ffc72eda97a66de7631dbdbd29cef911138f7",
         "contracts.ts": "sha256:d185c9f6cfcf3be9720fd3d7b15899c0cb5ce42e70de315cce443f02b03dcd9e",
         "contracts.ts.map": "sha256:0233e86f5c3ac211b8a0ea77c689827d5cd8e9a808de54454d4d20f7e9896a24"

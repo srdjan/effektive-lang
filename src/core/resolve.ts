@@ -128,7 +128,9 @@ const PRELUDE = {
   None: { shadowable: false, role: "option-none" },
   map: { shadowable: false, retiredStage: true },
   filter: { shadowable: false, retiredStage: true },
+  filterMap: { shadowable: true },
   fold: { shadowable: false, retiredStage: true },
+  reduce1: { shadowable: true },
   all: { shadowable: true, retiredStage: true },
   div: { shadowable: true, retiredStage: true },
   trunc: { shadowable: true, retiredStage: true },
@@ -139,7 +141,10 @@ const PRELUDE = {
   len: { shadowable: true, retiredStage: true },
   at: { shadowable: true, retiredStage: true },
   get: { shadowable: true },
+  first: { shadowable: true },
+  last: { shadowable: true },
   tryInt: { shadowable: true },
+  parse: { shadowable: true },
   declassify: { shadowable: false },
   sort: { shadowable: true, retiredStage: true },
 } as const;
@@ -1359,14 +1364,21 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       if (kids.length > 0) {
         resolverSelf = resolverExpr(kids[0], "callee");
       }
+      for (const kid of kids.slice(1)) {
+        if (kindOf(resolverTree, kid) === SyntaxKind.TypeArgs) {
+          resolverSelf = resolverResolveType(kid);
+        }
+      }
+      const argList = kids.find((kid) =>
+        kindOf(resolverTree, kid) === SyntaxKind.ArgList
+      );
       if (
         kids[0] !== undefined &&
         kindOf(resolverTree, kids[0]) === SyntaxKind.NameExpr &&
         takesServiceArgument(nodeText(resolverTree, kids[0])) &&
-        kids[1] !== undefined &&
-        kindOf(resolverTree, kids[1]) === SyntaxKind.ArgList
+        argList !== undefined
       ) {
-        const args = kidsOf(resolverTree, kids[1]);
+        const args = kidsOf(resolverTree, argList);
         const first = args[0];
         if (first !== undefined) {
           const service = kindOf(resolverTree, first) === SyntaxKind.NameExpr
@@ -1382,7 +1394,9 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
         return resolverSelf;
       }
       for (const arg of kids.slice(1)) {
-        resolverSelf = resolverExpr(arg, "value");
+        if (kindOf(resolverTree, arg) !== SyntaxKind.TypeArgs) {
+          resolverSelf = resolverExpr(arg, "value");
+        }
       }
       return resolverSelf;
     }

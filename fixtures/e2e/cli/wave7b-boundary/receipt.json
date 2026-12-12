@@ -1,0 +1,87 @@
+{
+  "inputs": {
+    "boundary.eff": "sha256:c274b5b290a3781f96d5b6193436b41c3be55523d0c33e1b46cb105051f82e0a",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "domain.eff": "sha256:228fa18d21e95c6fafcbfa8dfba24f575777b57693f0952dccaac3ceab3cfd59",
+    "effektive.json": "sha256:a9e370846724c06a1e074fbb317654b46520b7829b33fddfd9682066e3b997cb",
+    "main.ts": "sha256:1a0d724db2ddb717f1c836adaffda83bc21ba086b20e61cb97bb00de1a8dc3af"
+  },
+  "scenario": "cli/wave7b-boundary",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        "--tsc",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "boundary.ts": "sha256:5a8d6d3cc77f810f852e94073843e20f1ddc2fae55e252ee2beac1c7e29f39dd",
+        "boundary.ts.map": "sha256:fc2aaa4ff9bb389fe87075196bd90956fc9d7bb9197cd395f7d1f712cdfec106",
+        "domain.ts": "sha256:099ab8af5c5bfa5b28cb6a86b07cce0015962f578137fc12dfbbd6638caa8736",
+        "domain.ts.map": "sha256:f4d26a4b33ad22a7e520c9c62bd20055a39534a269273263a301d305e450ccf3"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {
+        "deno.lock": "sha256:e93869a42ee8deb607b4fdca3e8a6b48ac845f7cbf39b1c32a5a81dc6a475d7d"
+      },
+      "kind": "app",
+      "stdout": "{\"user\":\"u_42\",\"validPorts\":[80,443],\"goodEp\":{\"host\":\"example.com\",\"port\":443},\"badEpNone\":true,\"goodRangeOk\":true,\"badRangeNone\":true,\"goodKeyOk\":true,\"badKeyNone\":true,\"bounds\":{\"first\":80,\"last\":443,\"max\":8080},\"allErrorsBoth\":true,\"checkedExportsBoth\":true,\"checkedOk\":8443}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "main.ts",
+      "sha256": "sha256:13db52fa3dc08a0b51a16a80b9f8c1de559a108b048ee4d6e65e749d284cb5e0"
+    },
+    {
+      "kind": "edit",
+      "path": "main.ts",
+      "sha256": "sha256:1a0d724db2ddb717f1c836adaffda83bc21ba086b20e61cb97bb00de1a8dc3af"
+    },
+    {
+      "argv": [
+        "test",
+        ".",
+        "--seed",
+        "7",
+        "--samples",
+        "5"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 7, 5 samples/export):\n  PASS  boundary#decodeEndpointAll (effect) — 5 samples, 5 expected fails, replay OK\n  PASS  boundary#registerEndpoint (effect) — 5 samples, replay OK\n  PASS  domain#describeUser (pure) — 5 samples, replay OK\n  PASS  domain#parseEndpoint (pure) — 5 samples, replay OK\n  PASS  domain#parseKey (pure) — 5 samples, replay OK\n  PASS  domain#parseRange (pure) — 5 samples, replay OK\n  PASS  domain#parseValidPorts (pure) — 5 samples, replay OK\n  PASS  domain#portBounds (pure) — 5 samples, replay OK\n\nSummary: 8 passed, 0 failed, 0 skipped (seed 7)\n"
+    },
+    {
+      "kind": "edit",
+      "path": "domain.eff",
+      "sha256": "sha256:349113b6cdbaccee6c3d66c00927401e26e1bd8683da55d587ec306484298799"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 2 diagnostics\n",
+      "stdout": "domain.eff:33:25: error requirement-contract/004: `rawLeak` parameter `raw` accepts `unknown`, which the `architecture` rule for `domain` forbids; parse raw input at the boundary\ndomain.eff:35:14: error requirement-contract/004: `decodeLeak` calls `schemaDecode`, which the `architecture` rule for `domain` forbids\ndomain.eff:35:63: note: calls `schemaDecode` here\n"
+    },
+    {
+      "kind": "edit",
+      "path": "domain.eff",
+      "sha256": "sha256:228fa18d21e95c6fafcbfa8dfba24f575777b57693f0952dccaac3ceab3cfd59"
+    }
+  ],
+  "twins": {}
+}

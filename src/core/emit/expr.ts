@@ -1,7 +1,7 @@
 // The expression scheme: `pure`, `inGen`, and `asEffect`, the leaf and hoist
 // rules, the control forms, and the parentheses around `yield*`.
 
-import { emptySet, indices } from "../runtime.ts";
+import { emptySet, indices, setFrom } from "../runtime.ts";
 import {
   fieldKey,
   needsFieldAdapter,
@@ -848,7 +848,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       if (current === undefined || current.kind !== "named") {
         return undefined;
       }
-      if (exprEmitterScope.isLocalSealed(current.id)) {
+      if (exprEmitterScope.isBrandedNominal(current.id)) {
         return current.id;
       }
       if (seen.has(current.id)) {
@@ -870,7 +870,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     for (const _step of indices(64)) {
       if (
         current.kind !== "named" ||
-        exprEmitterScope.isLocalSealed(current.id) ||
+        exprEmitterScope.isBrandedNominal(current.id) ||
         exprEmitterScope.isSecret(current.id) ||
         seen.has(current.id)
       ) {
@@ -886,6 +886,89 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return current;
   }
+  function exprEmitterContainsBranded(
+    type: Type,
+    seen: ReadonlySet<DeclarationId>,
+    depth: number,
+  ): boolean {
+    if (depth > 32) return false;
+    if (type.kind === "named") {
+      if (exprEmitterScope.isBrandedNominal(type.id)) return true;
+      if (seen.has(type.id)) return false;
+      const decl = exprEmitterScope.typeLevelDeclaration(type.id);
+      const nextSeen = setFrom(seen).add(type.id);
+      if (decl?.kind === "type" && decl.definition.kind === "alias") {
+        return exprEmitterContainsBranded(
+          decl.definition.type,
+          nextSeen,
+          depth + 1,
+        );
+      }
+      if (decl?.kind === "type" && decl.definition.kind === "nominal") {
+        return exprEmitterContainsBranded(
+          decl.definition.base,
+          nextSeen,
+          depth + 1,
+        );
+      }
+      return false;
+    }
+    if (type.kind === "array" || type.kind === "option") {
+      return exprEmitterContainsBranded(type.element, seen, depth + 1);
+    }
+    if (type.kind === "tuple") {
+      return type.elements.some((el) =>
+        exprEmitterContainsBranded(el, seen, depth + 1)
+      );
+    }
+    if (type.kind === "record") {
+      return type.fields.some((f) =>
+        exprEmitterContainsBranded(f.type, seen, depth + 1)
+      );
+    }
+    if (type.kind === "union") {
+      return type.members.some((m) =>
+        exprEmitterContainsBranded(m, seen, depth + 1)
+      );
+    }
+    return false;
+  }
+  function exprEmitterSameBranded(a: Type, b: Type, depth: number): boolean {
+    if (depth > 32) return true;
+    const ua = exprEmitterUnfoldNonSealed(a);
+    const ub = exprEmitterUnfoldNonSealed(b);
+    if (ua.kind === "named" && ub.kind === "named") {
+      return ua.id === ub.id;
+    }
+    if (ua.kind !== ub.kind) return false;
+    if (ua.kind === "array" && ub.kind === "array") {
+      return exprEmitterSameBranded(ua.element, ub.element, depth + 1);
+    }
+    if (ua.kind === "option" && ub.kind === "option") {
+      return exprEmitterSameBranded(ua.element, ub.element, depth + 1);
+    }
+    if (ua.kind === "tuple" && ub.kind === "tuple") {
+      return ua.elements.length === ub.elements.length &&
+        ua.elements.every((el, i) =>
+          exprEmitterSameBranded(el, ub.elements[i], depth + 1)
+        );
+    }
+    if (ua.kind === "record" && ub.kind === "record") {
+      return ua.fields.length === ub.fields.length &&
+        ua.fields.every((f, i) =>
+          f.name === ub.fields[i].name &&
+          f.optional === ub.fields[i].optional &&
+          exprEmitterSameBranded(f.type, ub.fields[i].type, depth + 1)
+        );
+    }
+    if (ua.kind === "union" && ub.kind === "union") {
+      return ua.members.length === ub.members.length &&
+        ua.members.every((m, i) =>
+          exprEmitterSameBranded(m, ub.members[i], depth + 1)
+        );
+    }
+    return true;
+  }
   function exprEmitterRuntimeTagOf(type: Type): string | undefined {
     const resolved = exprEmitterScope.resolve(type);
     if (resolved.kind === "primitive") {
@@ -900,13 +983,35 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return resolved.kind;
   }
+  function exprEmitterIsBrandedSubtype(
+    sub: DeclarationId,
+    sup: DeclarationId,
+  ): boolean {
+    if (sub === sup) return true;
+    let current: DeclarationId = sub;
+    let seen = emptySet<DeclarationId>();
+    for (const _step of indices(64)) {
+      if (seen.has(current)) return false;
+      seen = seen.add(current);
+      const decl = exprEmitterScope.typeLevelDeclaration(current);
+      if (decl?.kind !== "type" || decl.definition.kind !== "alias") {
+        return false;
+      }
+      const next = decl.definition.type;
+      if (next.kind !== "named") return false;
+      if (next.id === sup) return true;
+      current = next.id;
+    }
+    return false;
+  }
   function exprEmitterSealedCastDoc(
     e: Expr,
     expected: Type | undefined,
-  ): Doc | undefined {
+  ): { readonly doc: Doc; readonly viaUnknown: boolean } | undefined {
     if (
       e.kind === "block" || e.kind === "if" || e.kind === "match" ||
-      e.kind === "nominal" || e.kind === "declassify" || e.kind === "fail"
+      e.kind === "nominal" || e.kind === "declassify" || e.kind === "parse" ||
+      e.kind === "fail"
     ) {
       return undefined;
     }
@@ -917,13 +1022,23 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const expectedSealed = exprEmitterLocalSealedId(expected);
     const selfSealed = exprEmitterLocalSealedId(e.type);
     if (expectedSealed !== undefined) {
+      if (
+        !constructsUnbranded && selfSealed !== undefined &&
+        exprEmitterIsBrandedSubtype(selfSealed, expectedSealed)
+      ) {
+        return undefined;
+      }
       if (constructsUnbranded || selfSealed !== expectedSealed) {
-        return exprEmitterScope.nameOf(expectedSealed);
+        return {
+          doc: exprEmitterScope.nameOf(expectedSealed),
+          viaUnknown: !constructsUnbranded && selfSealed !== undefined &&
+            !exprEmitterIsBrandedSubtype(expectedSealed, selfSealed),
+        };
       }
       return undefined;
     }
     if (selfSealed !== undefined && constructsUnbranded) {
-      return exprEmitterScope.nameOf(selfSealed);
+      return { doc: exprEmitterScope.nameOf(selfSealed), viaUnknown: false };
     }
     if (expected !== undefined && selfSealed === undefined) {
       const target = exprEmitterUnfoldNonSealed(expected);
@@ -940,16 +1055,38 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           );
           const matchedId = exprEmitterLocalSealedId(sealedMatch);
           if (matchedId !== undefined) {
-            return exprEmitterScope.nameOf(matchedId);
+            return {
+              doc: exprEmitterScope.nameOf(matchedId),
+              viaUnknown: false,
+            };
           }
         }
+      } else if (
+        !constructsUnbranded &&
+        exprEmitterContainsBranded(expected, emptySet<DeclarationId>(), 0) &&
+        !exprEmitterSameBranded(e.type, expected, 0)
+      ) {
+        return {
+          doc: typeDoc(exprEmitterScope, expected, undefined),
+          viaUnknown: exprEmitterContainsBranded(
+            e.type,
+            emptySet<DeclarationId>(),
+            0,
+          ),
+        };
       }
     }
     return undefined;
   }
-  function exprEmitterAsSealed(value: Emitted, target: Doc): Emitted {
+  function exprEmitterAsSealed(
+    value: Emitted,
+    target: Doc,
+    viaUnknown: boolean,
+  ): Emitted {
     return emitted(
-      [at(value, PREC.relational), " as ", target],
+      viaUnknown
+        ? [at(value, PREC.relational), " as unknown as ", target]
+        : [at(value, PREC.relational), " as ", target],
       PREC.relational,
       { brace: value.brace },
     );
@@ -960,7 +1097,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     value: Emitted,
   ): Emitted {
     const cast = exprEmitterSealedCastDoc(e, expected);
-    return cast === undefined ? value : exprEmitterAsSealed(value, cast);
+    return cast === undefined
+      ? value
+      : exprEmitterAsSealed(value, cast.doc, cast.viaUnknown);
   }
   function exprEmitterPure(e: Expr, expected: Type | undefined): Emitted {
     if (e.execution !== "pure") {
@@ -1413,8 +1552,12 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             ...plainEmitted([`${redacted}.make`, tail]),
             assigned: member(redacted, "make", tail),
           };
-          return exprEmitterScope.isLocalSealed(e.nominal)
-            ? exprEmitterAsSealed(made, exprEmitterScope.nameOf(e.nominal))
+          return exprEmitterScope.isBrandedNominal(e.nominal)
+            ? exprEmitterAsSealed(
+              made,
+              exprEmitterScope.nameOf(e.nominal),
+              false,
+            )
             : made;
         }
         const inner = kid(e.value, undefined);
@@ -1422,9 +1565,18 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           kind: "named",
           id: e.nominal,
         });
-        return sealedTarget !== undefined
-          ? exprEmitterAsSealed(inner, exprEmitterScope.nameOf(sealedTarget))
-          : inner;
+        if (sealedTarget !== undefined) {
+          const sourceSealed = exprEmitterLocalSealedId(e.value.type);
+          const viaUnknown = sourceSealed !== undefined &&
+            !exprEmitterIsBrandedSubtype(sourceSealed, sealedTarget) &&
+            !exprEmitterIsBrandedSubtype(sealedTarget, sourceSealed);
+          return exprEmitterAsSealed(
+            inner,
+            exprEmitterScope.nameOf(sealedTarget),
+            viaUnknown,
+          );
+        }
+        return inner;
       }
       const fields = declaration?.kind === "type"
         ? taggedFields(declaration)
@@ -1461,6 +1613,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             callArguments([value]),
           )),
           exprEmitterScope.nameOf(e.nominal),
+          false,
         );
       }
       return plainEmitted(member(
@@ -1473,6 +1626,72 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       const redacted = exprEmitterScope.effect("Redacted");
       const inner = kid(e.value, undefined);
       return plainEmitted(member(redacted, "value", callArguments([inner])));
+    }
+    if (e.kind === "parse") {
+      const parseHelper = exprEmitterScope.parse();
+      const targetName = exprEmitterScope.nameOf(e.target);
+      const declaration = exprEmitterScope.typeLevelDeclaration(e.target);
+      let candidate: Emitted;
+      if (exprEmitterScope.isSecret(e.target)) {
+        const redacted = exprEmitterScope.effect("Redacted");
+        const inner = kid(e.value, undefined);
+        candidate = plainEmitted(
+          member(redacted, "make", callArguments([inner])),
+        );
+      } else {
+        const fields = declaration?.kind === "type"
+          ? taggedFields(declaration)
+          : undefined;
+        if (fields !== undefined) {
+          const raw = e.value.kind !== "record"
+            ? plainEmitted([
+              exprEmitterScope.fieldHelper("untagged"),
+              "<",
+              typeDoc(exprEmitterScope, e.value.type, undefined),
+              ">",
+              callArguments([kid(e.value, undefined)]),
+            ])
+            : kid(e.value, undefined);
+          const adapted = fields.some((f) =>
+              needsFieldAdapter(exprEmitterScope, f.type)
+            )
+            ? exprEmitterAdaptedInput(raw, e.value.type, "make")
+            : raw;
+          const tagEntry: Doc = [
+            "_tag: ",
+            JSON.stringify(tokenOfId(e.target)),
+          ];
+          if (
+            fields.some((f) =>
+              sensitiveField(f.name) ||
+              needsFieldAdapter(exprEmitterScope, f.type)
+            )
+          ) {
+            candidate = plainEmitted([
+              "globalThis.Object.assign(",
+              "globalThis.Object.create(null), ",
+              free(adapted),
+              ", { ",
+              tagEntry,
+              " })",
+            ]);
+          } else {
+            candidate = exprEmitterObjectLiteral(
+              [tagEntry],
+              [["...", free(adapted)]],
+            );
+          }
+        } else {
+          const raw = kid(e.value, undefined);
+          candidate = needsFieldAdapter(exprEmitterScope, e.value.type)
+            ? exprEmitterAdaptedInput(raw, e.value.type, "make")
+            : raw;
+        }
+      }
+      return plainEmitted([
+        parseHelper,
+        callArguments([plainEmitted(targetName), candidate]),
+      ]);
     }
     if (e.kind === "some") {
       const option = exprEmitterScope.effect("Option");
@@ -2153,6 +2372,30 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         callArguments([exprEmitterCallback(args[1], kid, undefined)]),
       ]);
     }
+    if (name === "filterMap") {
+      if (args.length !== 2) {
+        return internal("filterMap needs two arguments");
+      }
+      return plainEmitted([
+        exprEmitterScope.filterMap(),
+        callArguments([
+          kid(args[0], undefined),
+          exprEmitterCallback(args[1], kid, undefined),
+        ]),
+      ]);
+    }
+    if (name === "reduce1") {
+      if (args.length !== 2) {
+        return internal("reduce1 needs two arguments");
+      }
+      const parameters = exprEmitterFunctionTypeOf(e.callee.type)?.parameters;
+      const stepType = parameters === undefined ? undefined : parameters[1];
+      return plainEmitted([
+        at(kid(args[0], undefined), PREC.member),
+        ".reduce",
+        callArguments([exprEmitterCallback(args[1], kid, stepType)]),
+      ]);
+    }
     if (name === "fold") {
       if (args.length !== 3) {
         return internal("fold needs three arguments");
@@ -2278,6 +2521,24 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         "[",
         flush(kid(args[1], undefined)),
         "]!",
+      ]);
+    }
+    if (name === "first") {
+      if (args.length !== 1) {
+        return internal("first needs one argument");
+      }
+      return plainEmitted([
+        at(kid(args[0], undefined), PREC.member),
+        "[0]!",
+      ]);
+    }
+    if (name === "last") {
+      if (args.length !== 1) {
+        return internal("last needs one argument");
+      }
+      return plainEmitted([
+        exprEmitterScope.last(),
+        callArguments([kid(args[0], undefined)]),
       ]);
     }
     if (name === "tryInt") {
@@ -2784,6 +3045,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             builtin === "div" || builtin === "trunc" || builtin === "floor" ||
             builtin === "round" || builtin === "ceil" || builtin === "text" ||
             builtin === "len" || builtin === "at" || builtin === "get" ||
+            builtin === "first" || builtin === "last" ||
             builtin === "tryInt" || builtin === "sort" ||
             builtin === "concat"
           ) {
@@ -2795,7 +3057,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             traverse: [2, 3],
             map: [2],
             filter: [2],
+            filterMap: [2, 3],
             fold: [3],
+            reduce1: [2],
           };
           if (!counts[builtin].includes(children.length)) {
             return internal(`${builtin} has an invalid argument count`);
@@ -2803,6 +3067,20 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           const first = children[0];
           const second = children[1];
           const third = children[2];
+          if (builtin === "filterMap") {
+            return plainEmitted([
+              exprEmitterScope.filterMapEffect(),
+              callArguments(
+                third === undefined ? [first, second] : [first, second, third],
+              ),
+            ]);
+          }
+          if (builtin === "reduce1") {
+            return plainEmitted([
+              exprEmitterScope.reduce1Effect(),
+              callArguments([first, second]),
+            ]);
+          }
           if (builtin === "filter") {
             // Effect 4 has only the curried form for an effectful
             // predicate. Its element type is not inferable, so name it.

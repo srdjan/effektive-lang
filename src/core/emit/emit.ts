@@ -20,16 +20,23 @@ import {
   type HelperKey,
   type ImportGroup,
   ModuleState,
+  ModuleStateWithBrands,
 } from "./module_state.ts";
 import {
   atDeclaration,
   booleanConditionDeclaration,
   divideDeclaration,
+  filterMapDeclaration,
+  filterMapEffectDeclaration,
   freezeDeclaration,
   hostCheckDeclaration,
   intFunctionDeclaration,
   intSchemaDeclaration,
+  lastDeclaration,
+  nominalDeclaration,
   outcomeDeclaration,
+  parseDeclaration,
+  reduce1EffectDeclaration,
   remainderDeclaration,
   roundDeclaration,
   scheduleDeclaration,
@@ -103,15 +110,56 @@ function secretIds(source: ModuleIR): ReadonlySet<DeclarationId> {
   }
   return ids;
 }
-function build(source: ModuleIR): EmittedModule {
+export type EmitOptions = {
+  readonly nominalBrands?: boolean;
+};
+function nominalBrandedIds(
+  source: ModuleIR,
+): {
+  readonly local: ReadonlySet<DeclarationId>;
+  readonly all: ReadonlySet<DeclarationId>;
+} {
+  let local = emptySet<DeclarationId>();
+  let all = emptySet<DeclarationId>();
+  for (const d of source.declarations) {
+    if (
+      d.kind === "type" && d.definition.kind === "nominal" &&
+      !trueFlag(d.definition.sealed) && !trueFlag(d.definition.tagged)
+    ) {
+      local = local.add(d.id);
+      all = all.add(d.id);
+    }
+  }
+  for (const imp of source.imports) {
+    for (const t of imp.types) {
+      if (
+        t.definition.kind === "nominal" &&
+        !trueFlag(t.definition.sealed) && !trueFlag(t.definition.tagged)
+      ) {
+        all = all.add(t.id);
+      }
+    }
+  }
+  return { local: local, all: all };
+}
+function build(source: ModuleIR, options: EmitOptions): EmittedModule {
   const sealed = localSealedIds(source);
   const secret = secretIds(source);
+  const branded = options.nominalBrands
+    ? nominalBrandedIds(source)
+    : { local: emptySet<DeclarationId>(), all: emptySet<DeclarationId>() };
   const ir: ModuleIR = {
     ...source,
     imports: source.imports.map((i) => ({ ...i, types: i.types.map(erased) })),
     declarations: source.declarations.map(erased),
   };
-  const scope = ModuleState(ir, sealed, secret);
+  const scope = ModuleStateWithBrands(
+    ir,
+    sealed,
+    secret,
+    branded.local,
+    branded.all,
+  );
   const emitter = DeclarationEmitter(scope);
   const typeLevel = orderTypeLevel(ir);
   const functions = ir.declarations.filter((d) => d.kind === "function");
@@ -138,12 +186,18 @@ function build(source: ModuleIR): EmittedModule {
     ["divide", () => divideDeclaration(scope)],
     ["round", () => roundDeclaration(scope)],
     ["tryInt", () => tryIntDeclaration(scope)],
+    ["parse", () => parseDeclaration(scope)],
     ["at", () => atDeclaration(scope)],
+    ["last", () => lastDeclaration(scope)],
+    ["filterMap", () => filterMapDeclaration(scope)],
+    ["filterMapEffect", () => filterMapEffectDeclaration(scope)],
+    ["reduce1Effect", () => reduce1EffectDeclaration(scope)],
     ["sort", () => sortDeclaration(scope)],
     ["schedule", () => scheduleDeclaration(scope)],
     ["unmatched", () => unmatchedDeclaration(scope)],
     ["booleanCondition", () => booleanConditionDeclaration(scope)],
     ["sealed", () => sealedDeclaration(scope)],
+    ["nominal", () => nominalDeclaration(scope)],
     ["freeze", () => freezeDeclaration(scope)],
     ["hostCheck", () => hostCheckDeclaration(scope)],
     ["outcome", () => outcomeDeclaration(scope)],
@@ -187,9 +241,15 @@ function build(source: ModuleIR): EmittedModule {
 export function emitModule(
   ir: ModuleIR,
 ): Result<EmittedModule, EmitError> {
+  return emitModuleWithOptions(ir, {});
+}
+export function emitModuleWithOptions(
+  ir: ModuleIR,
+  options: EmitOptions,
+): Result<EmittedModule, EmitError> {
   return emitFailureAsResult(
     ir.module,
-    () => ({ ok: true, value: build(ir) }),
+    () => ({ ok: true, value: build(ir, options) }),
   );
 }
 /** Returns an emitter invariant failure as an `EmitError` and rethrows other failures. */

@@ -974,6 +974,18 @@ export function schemaOperation(
       e.input.span,
     );
   }
+  if (
+    e.kind === "schema-decode" && e.allErrors !== undefined &&
+    typeof e.allErrors !== "boolean"
+  ) {
+    c = flagCore(
+      c,
+      AREA.types,
+      `${path}.allErrors`,
+      "schemaDecode allErrors must be true when present",
+      e.span,
+    );
+  }
   if (e.kind === "schema-make") {
     const decodedStates = governedLifecycleStatesIn(
       c.env,

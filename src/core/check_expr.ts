@@ -338,6 +338,12 @@ type BodyChecker =
       arrayType: TypeRef,
       index: NodeId,
     ) => BodyChecker;
+    readonly requireNonEmptyArray: (
+      node: NodeId,
+      exprType: TypeRef,
+      what: string,
+    ) => BodyChecker;
+    readonly lowerType: (node: NodeId) => TypeRef;
     readonly inlineStreamCallback: (name: string, arg: Arg) => BodyChecker;
     readonly noPipeline: (name: string, args: readonly Arg[]) => BodyChecker;
     readonly bindLocal: (
@@ -1154,9 +1160,10 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     );
   }
 
-  function requireNonEmptyJobs(
+  function requireNonEmptyArray(
     node: NodeId,
     exprType: TypeRef,
+    what: string,
   ): BodyChecker {
     const decision = refinements.provePredicate(
       node,
@@ -1168,7 +1175,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       recordRefinement(
         node,
         decision,
-        "the race jobs",
+        what,
         NON_EMPTY_JOBS_ID,
         showPredicate(NON_EMPTY_JOBS_PREDICATE),
       )
@@ -1176,6 +1183,17 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       return checker;
     }
     return checker;
+  }
+
+  function requireNonEmptyJobs(
+    node: NodeId,
+    exprType: TypeRef,
+  ): BodyChecker {
+    return requireNonEmptyArray(node, exprType, "the race jobs");
+  }
+
+  function lowerType(node: NodeId): TypeRef {
+    return lowerer.lower(node).ref;
   }
 
   /** Literal types of a fresh value become their primitive. Declared types stay. */
@@ -1488,6 +1506,17 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
         calleeKind === SyntaxKind.FieldExpr
       ? targets.get(callee)
       : undefined;
+    const typeArgs = childrenOfKind(node, SyntaxKind.TypeArgs)[0];
+    if (
+      typeArgs !== undefined &&
+      !(target?.kind === "builtin" && target.name === "parse")
+    ) {
+      checker = report(
+        "type-mismatch/010",
+        "explicit type arguments `<...>` are only supported on `parse`",
+        typeArgs,
+      );
+    }
     // A callee without a target is an ordinary expression that evaluates to a function.
     return target === undefined
       ? apply(node, expr(callee, undefined), args)
@@ -4012,6 +4041,8 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     requireRetryScheduleDelay: requireRetryScheduleDelay,
     requireOrderedBounds: requireOrderedBounds,
     requireNonEmptyJobs: requireNonEmptyJobs,
+    requireNonEmptyArray: requireNonEmptyArray,
+    lowerType: lowerType,
     fact: recordFact,
     assignable: assignable,
     widen: widen,

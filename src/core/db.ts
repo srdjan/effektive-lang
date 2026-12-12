@@ -480,7 +480,8 @@ export function Program(root: ProgramRoot | undefined): Program {
           .some((rule) =>
             rule.forbidClock !== undefined ||
             rule.forbidRandom !== undefined ||
-            rule.forbidDeclassify !== undefined
+            rule.forbidDeclassify !== undefined ||
+            rule.forbidSchemaDecode !== undefined
           );
         const keys = {
           rest: JSON.stringify([

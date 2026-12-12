@@ -4508,10 +4508,10 @@ const ARITY_CASES: readonly SchemaCase[] = [
     ],
   },
   {
-    name: "schemaDecode: schemaDecode(text, 1, 2)",
-    tail: "const bad = schemaDecode(text, 1, 2)",
+    name: "schemaDecode: schemaDecode(text, 1, {}, 2)",
+    tail: "const bad = schemaDecode(text, 1, {}, 2)",
     expected: [
-      "type-mismatch/004 | `schemaDecode` takes 2 arguments, but 3 are given | schemaDecode(text, 1, 2)",
+      "type-mismatch/004 | `schemaDecode` takes 2 arguments, but 4 are given | schemaDecode(text, 1, {}, 2)",
     ],
   },
   {

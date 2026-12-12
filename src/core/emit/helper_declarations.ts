@@ -75,6 +75,22 @@ export function tryIntDeclaration(scope: ModuleState): Doc {
     ";",
   ];
 }
+/** `const $parse = ...`: synchronous Schema.is parse into `Option<S["Type"]>`. */
+export function parseDeclaration(scope: ModuleState): Doc {
+  const name = scope.parse();
+  const option = scope.effect("Option");
+  const schema = scope.effect("Schema");
+  return [
+    `const ${name} = <S extends ${schema}.Top>(`,
+    indent([hard, "schema: S,", hard, "value: unknown,"]),
+    hard,
+    `): ${option}.Option<S["Type"]> =>`,
+    indent([
+      hard,
+      `${schema}.is(schema)(value) ? ${option}.some(value) : ${option}.none();`,
+    ]),
+  ];
+}
 /** `const $at = ...`: `Some` of the element at an index in range, else `None`. An element can be `null`. */
 export function atDeclaration(scope: ModuleState): Doc {
   const name = scope.at();
@@ -85,6 +101,109 @@ export function atDeclaration(scope: ModuleState): Doc {
       `return i >= 0 && i < xs.length ? ${option}.some(xs[i]!) : ${option}.none();`,
     ]),
     ";",
+  ];
+}
+/** `const $last = ...`: the last element of a statically non-empty array. */
+export function lastDeclaration(scope: ModuleState): Doc {
+  const name = scope.last();
+  return group(
+    [
+      `const ${name} = <T>(xs: ReadonlyArray<T>): T =>`,
+      indent([line, "xs[xs.length - 1]!;"]),
+    ],
+    undefined,
+    undefined,
+  );
+}
+/** `const $filterMap = ...`: maps elements to `Option<B>` and keeps `Some` payloads. */
+export function filterMapDeclaration(scope: ModuleState): Doc {
+  const name = scope.filterMap();
+  const option = scope.effect("Option");
+  return [
+    `const ${name} = <A, B>(`,
+    indent([
+      hard,
+      "xs: ReadonlyArray<A>,",
+      hard,
+      `f: (x: A) => ${option}.Option<B>,`,
+    ]),
+    hard,
+    "): B[] => ",
+    braces([
+      "const out: B[] = [];",
+      [
+        "for (const x of xs) ",
+        braces([
+          "const item = f(x);",
+          `if (${option}.isSome(item)) out.push(item.value);`,
+        ]),
+      ],
+      "return out;",
+    ]),
+    ";",
+  ];
+}
+/** `const $filterMapEffect = ...`: effectful `filterMap` with optional concurrency. */
+export function filterMapEffectDeclaration(scope: ModuleState): Doc {
+  const name = scope.filterMapEffect();
+  const effect = scope.effect("Effect");
+  const option = scope.effect("Option");
+  return [
+    `const ${name} = <A, B, E, R>(`,
+    indent([
+      hard,
+      "xs: ReadonlyArray<A>,",
+      hard,
+      `f: (x: A) => ${effect}.Effect<${option}.Option<B>, E, R>,`,
+      hard,
+      'options?: { readonly concurrency: number | "unbounded" },',
+    ]),
+    hard,
+    `): ${effect}.Effect<B[], E, R> =>`,
+    indent([
+      hard,
+      `${effect}.map(`,
+      indent([
+        hard,
+        "options === undefined",
+        indent([
+          hard,
+          `? ${effect}.forEach(xs, f)`,
+          hard,
+          `: ${effect}.forEach(xs, f, options),`,
+        ]),
+        hard,
+        "(items) => ",
+        braces([
+          "const out: B[] = [];",
+          [
+            "for (const item of items) ",
+            braces([`if (${option}.isSome(item)) out.push(item.value);`]),
+          ],
+          "return out;",
+        ]),
+        ",",
+      ]),
+      hard,
+      ");",
+    ]),
+  ];
+}
+/** `const $reduce1 = ...`: effectful left reduction over a statically non-empty array. */
+export function reduce1EffectDeclaration(scope: ModuleState): Doc {
+  const name = scope.reduce1Effect();
+  const effect = scope.effect("Effect");
+  return [
+    `const ${name} = <A, E, R>(`,
+    indent([
+      hard,
+      "xs: ReadonlyArray<A>,",
+      hard,
+      `f: (acc: A, item: A) => ${effect}.Effect<A, E, R>,`,
+    ]),
+    hard,
+    `): ${effect}.Effect<A, E, R> =>`,
+    indent([hard, `${effect}.reduce(xs.slice(1), () => xs[0]!, f);`]),
   ];
 }
 /**
@@ -236,6 +355,28 @@ export function sealedDeclaration(scope: ModuleState): Doc {
     '    S["EncodingServices"]',
     "  >",
     "  & { readonly make: never } => schema as never;",
+  ]);
+}
+/** `const $nominal = ...`: attaches an unexported unique-symbol brand to a nominal Schema while preserving `.make`. */
+export function nominalDeclaration(scope: ModuleState): Doc {
+  const name = scope.nominal();
+  const schema = scope.effect("Schema");
+  return join(hard, [
+    `const ${name} = <B extends symbol>() =>`,
+    `<S extends ${schema}.Top>(`,
+    "  schema: S,",
+    "):",
+    `  & ${schema}.Codec<`,
+    '    S["Type"] & { readonly [K in B]: never },',
+    '    S["Encoded"],',
+    '    S["DecodingServices"],',
+    '    S["EncodingServices"]',
+    "  >",
+    "  & {",
+    "    readonly make: (",
+    '      input: S["Type"],',
+    '    ) => S["Type"] & { readonly [K in B]: never };',
+    "  } => schema as never;",
   ]);
 }
 /** `const $freeze = ...`: deep-clones and freezes mutable JS containers at the host boundary. */

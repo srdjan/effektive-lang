@@ -19,7 +19,7 @@ export type Arg = {
 };
 
 /** The builtins that take a concurrency option record. */
-type ConcurrencyOperation = "map" | "all";
+type ConcurrencyOperation = "map" | "filterMap" | "all";
 
 export type BuiltinContext = {
   readonly table: TypeTable;

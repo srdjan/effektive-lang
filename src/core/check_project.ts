@@ -30,7 +30,7 @@ import {
   type ValueSignature,
 } from "./signatures.ts";
 import { arrowDiagnostics } from "./arrow_modes.ts";
-import { checkModuleDeclarations } from "./check_declarations.ts";
+import { checkModuleDeclarationsWithOptions } from "./check_declarations.ts";
 import {
   checkConstantBody,
   checkFunctionBody,
@@ -665,12 +665,19 @@ export function checkModuleStep(
   config: ProjectConfig | undefined,
 ): ModuleStep {
   const activeProofBudget = proofBudget ?? newProofBudget();
-  const checkedDeclarations = checkModuleDeclarations(
+  const matchingRules = config === undefined
+    ? []
+    : matchingArchitectureRules(config, name);
+  const checkedExports = matchingRules.some((rule) =>
+    rule.checkedExports !== undefined
+  );
+  const checkedDeclarations = checkModuleDeclarationsWithOptions(
     info,
     resolution,
     name,
     table,
     seen.graphs,
+    checkedExports,
   );
   // A revision owns its finalized signatures. Never mutate a reused revision.
   const signatures = mapFrom(checkedDeclarations.values);
@@ -678,9 +685,6 @@ export function checkModuleStep(
     ...checkedDeclarations,
     values: signatures,
   };
-  const matchingRules = config === undefined
-    ? []
-    : matchingArchitectureRules(config, name);
   const forbidRedundantGuards = matchingRules.some((rule) =>
     rule.forbidRedundantGuards !== undefined
   );

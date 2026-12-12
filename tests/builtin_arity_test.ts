@@ -131,7 +131,7 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("schemaUnion", 1),
   ...fixed("schemaTransform", 4),
   ...fixed("schemaRecursive", 1),
-  ...fixed("schemaDecode", 2),
+  ...schemaWithOptions("schemaDecode"),
   ...fixed("schemaEncode", 2),
   ...fixed("schemaMake", 2),
   ...fixed("Some", 1),
@@ -141,7 +141,13 @@ const ARITY_ROWS: readonly ArityRow[] = [
     "`map` takes a collection, a callback, and an optional concurrency record",
   ),
   ...fixed("filter", 2),
+  ...bounded(
+    "filterMap",
+    2,
+    "`filterMap` takes an array, a callback, and an optional concurrency record",
+  ),
   ...fixed("fold", 3),
+  ...fixed("reduce1", 2),
   ...bounded(
     "all",
     1,
@@ -156,8 +162,11 @@ const ARITY_ROWS: readonly ArityRow[] = [
   ...fixed("len", 1),
   ...fixed("at", 2),
   ...fixed("get", 2),
+  ...fixed("first", 1),
+  ...fixed("last", 1),
   ...fixed("tryInt", 1),
   ...fixed("declassify", 1),
+  ...fixed("parse", 1),
   ...bounded(
     "sort",
     1,
@@ -208,6 +217,7 @@ Deno.test("the optional concurrency record accepts both of its counts", () => {
   const counts: Record<string, readonly number[]> = {
     all: [1, 2],
     map: [2, 3],
+    filterMap: [2, 3],
   };
   for (const [name, accepted] of Object.entries(counts)) {
     for (const count of accepted) {

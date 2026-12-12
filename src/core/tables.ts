@@ -85,6 +85,7 @@ export type NodeFact =
   | { readonly kind: "error-construction"; readonly error: ErrorId }
   /** A constructor call or a record literal at a type with identity. */
   | { readonly kind: "identity-construction"; readonly identity: TypeId }
+  | { readonly kind: "parse"; readonly target: TypeId }
   | { readonly kind: "declassify"; readonly secret: TypeId }
   | { readonly kind: "some" }
   | { readonly kind: "none" }
@@ -136,6 +137,8 @@ export type NodeFact =
      * option `on`, because the operation already records its value.
      */
     readonly options: boolean;
+    /** True when `schemaDecode` passes `{ errors: "all" }`. */
+    readonly allErrors?: true;
   }
   /**
    * A bracket literal, classified by its checked contextual type. A literal

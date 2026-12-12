@@ -1,0 +1,14 @@
+{
+  "nominalBrands": true,
+  "architecture": [
+    {
+      "from": "domain",
+      "forbidUnknownInput": true,
+      "forbidSchemaDecode": true
+    },
+    {
+      "from": "boundary",
+      "checkedExports": true
+    }
+  ]
+}

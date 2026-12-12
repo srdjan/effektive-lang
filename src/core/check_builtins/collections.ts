@@ -25,6 +25,7 @@ import {
   type SyntaxView,
 } from "./context.ts";
 import {
+  direct,
   optionalLast,
   piped,
   type PreludeCallName,
@@ -64,6 +65,11 @@ export type CollectionContext =
       related: readonly RelatedSpan[],
     ): CollectionContext;
     outerRefSets(root: NodeId): readonly RelatedSpan[];
+    requireNonEmptyArray(
+      node: NodeId,
+      exprType: TypeRef,
+      what: string,
+    ): CollectionContext;
     fact(node: NodeId, fact: NodeFact): CollectionContext;
     inlineStreamCallback(name: string, arg: Arg): CollectionContext;
     suspendNonEffect(
@@ -73,7 +79,13 @@ export type CollectionContext =
   };
 
 /** The collection builtins that take an array first. */
-type CollectionName = "map" | "filter" | "fold" | "traverse";
+type CollectionName =
+  | "map"
+  | "filter"
+  | "filterMap"
+  | "fold"
+  | "reduce1"
+  | "traverse";
 
 /** True when a concurrency bound runs more than one fiber at a time. */
 function isParallelConcurrency(
@@ -127,6 +139,7 @@ function checkConcurrentMapRefSets(
   c: CollectionContext,
   node: NodeId,
   callbackArg: Arg,
+  name: "map" | "filterMap",
 ): CollectionContext {
   if (callbackArg.pre !== undefined) return c;
   const inner = unparen(c.tree, callbackArg.node);
@@ -137,7 +150,7 @@ function checkConcurrentMapRefSets(
   if (sets.length > 0) {
     c = c.reportRelated(
       "requirement-contract/003",
-      "concurrent `map` cannot use `setRef` on an outer `Ref`; use atomic `updateRef` or create the `Ref` inside the callback",
+      `concurrent \`${name}\` cannot use \`setRef\` on an outer \`Ref\`; use atomic \`updateRef\` or create the \`Ref\` inside the callback`,
       node,
       sets,
     );
@@ -472,7 +485,7 @@ function mapStreamCall(
   c = concurrencyResult.state;
   const concurrency = concurrencyResult.bound;
   if (isParallelConcurrency(concurrency)) {
-    c = checkConcurrentMapRefSets(c, node, args[1]);
+    c = checkConcurrentMapRefSets(c, node, args[1], "map");
   }
   c = c.inlineStreamCallback("map", args[1]);
   const transform = c.callback(
@@ -483,7 +496,7 @@ function mapStreamCall(
     true,
   );
   if (isParallelConcurrency(concurrency)) {
-    c = checkConcurrentMapRefSets(c, node, args[1]);
+    c = checkConcurrentMapRefSets(c, node, args[1], "map");
   }
   const fn = c.functionOf(transform.info.type);
   // Only a pure callback without options compiles to the pure operation.
@@ -559,7 +572,7 @@ function mapCall(
   c = concurrencyResult.state;
   const concurrency = concurrencyResult.bound;
   if (isParallelConcurrency(concurrency)) {
-    c = checkConcurrentMapRefSets(c, node, args[1]);
+    c = checkConcurrentMapRefSets(c, node, args[1], "map");
   }
   const opt = c.argInfo(args[2], undefined);
   const fn = c.functionOf(cb.info.type);
@@ -799,9 +812,154 @@ function callbackFunction(
   });
 }
 
+function filterMapCall(
+  c: CollectionContext,
+  node: NodeId,
+  args: readonly Arg[],
+  expected: TypeRef | undefined,
+): NodeInfo {
+  const input = collectionInput(c, "filterMap", args);
+  const xs = input.xs;
+  const element = input.element;
+  const table = c.table;
+  const expectedShape = expected === undefined
+    ? undefined
+    : table.node(table.unfold(expected));
+  const expectedElement = expectedShape?.kind === "array"
+    ? expectedShape.element
+    : undefined;
+  const expectedCallbackResult = expectedElement === undefined
+    ? undefined
+    : table.option(expectedElement);
+  const cb = c.callback(
+    "filterMap",
+    args[1],
+    [element],
+    expectedCallbackResult,
+    true,
+  );
+  const optionElement = table.optionElementOf(cb.result);
+  let outElement: TypeRef;
+  if (optionElement !== undefined) {
+    outElement = optionElement;
+  } else {
+    if (!c.isError(cb.result)) {
+      c = c.report(
+        "type-mismatch/003",
+        `the callback result has type ${
+          showType(table, cb.result)
+        }, but an Option is expected`,
+        args[1].node,
+      );
+    }
+    outElement = table.error;
+  }
+  const result = table.array(outElement);
+  const callbackResult = table.option(outElement);
+  if (args[2] === undefined) {
+    const specialized = callbackFunction(
+      c,
+      cb.info,
+      [element],
+      callbackResult,
+      (cbType) => [table.array(element), cbType],
+      result,
+    );
+    return finishCollection(
+      c,
+      node,
+      "filterMap",
+      [xs, cb.info],
+      result,
+      specialized,
+    );
+  }
+  const concurrencyResult = concurrencyBound(c, args[2], "filterMap");
+  c = concurrencyResult.state;
+  const concurrency = concurrencyResult.bound;
+  if (isParallelConcurrency(concurrency)) {
+    c = checkConcurrentMapRefSets(c, node, args[1], "filterMap");
+  }
+  const opt = c.argInfo(args[2], undefined);
+  const fn = c.functionOf(cb.info.type);
+  const failures = fn?.failures ?? [];
+  const requirements = fn?.requirements ?? [];
+  const callbackType = table.function({
+    execution: "effect",
+    parameters: [element],
+    result: callbackResult,
+    failures: failures,
+    requirements: requirements,
+  });
+  const specialized = table.function({
+    execution: "effect",
+    parameters: [
+      table.array(element),
+      callbackType,
+      concurrencyParameter(table, concurrency),
+    ],
+    result: result,
+    failures: failures,
+    requirements: requirements,
+  });
+  return finishCollection(
+    c,
+    node,
+    "filterMap",
+    [xs, cb.info, opt],
+    result,
+    specialized,
+  );
+}
+
+function reduce1Call(
+  c: CollectionContext,
+  node: NodeId,
+  args: readonly Arg[],
+): NodeInfo {
+  const input = collectionInput(c, "reduce1", args);
+  const xs = input.xs;
+  const element = input.element;
+  const table = c.table;
+  const unfolded = table.unfold(xs.type);
+  const isValidArray = table.node(unfolded).kind === "array" &&
+    c.assignable(xs.type, unfolded);
+  if (isValidArray && args[0].pre === undefined) {
+    c = c.requireNonEmptyArray(
+      args[0].node,
+      xs.type,
+      "the argument of `reduce1`",
+    );
+  }
+  const cb = c.callback(
+    "reduce1",
+    args[1],
+    [element, element],
+    element,
+    true,
+  );
+  c = c.checkFit(args[1].node, cb.result, element, "the callback result");
+  const specialized = callbackFunction(
+    c,
+    cb.info,
+    [element, element],
+    element,
+    (cbType) => [table.array(element), cbType],
+    element,
+  );
+  return finishCollection(
+    c,
+    node,
+    "reduce1",
+    [xs, cb.info],
+    element,
+    specialized,
+  );
+}
+
 export function collectionRows(): Pick<
   Rows<PreludeCallName, CollectionContext>,
-  "all" | "map" | "sort" | "filter" | "fold"
+  "all" | "map" | "sort" | "filter" | "filterMap" | "fold" | "reduce1"
 > {
   return {
     all: {
@@ -830,10 +988,25 @@ export function collectionRows(): Pick<
       prologue: piped(2, "pure", {}),
       handle: (c, node, _name, args) => filterCall(c, node, args),
     },
+    filterMap: {
+      prologue: {
+        ...optionalLast(
+          2,
+          "`filterMap` takes an array, a callback, and an optional concurrency record",
+        ),
+        pipeline: "direct",
+      },
+      handle: (c, node, _name, args, expected) =>
+        filterMapCall(c, node, args, expected),
+    },
     fold: {
       prologue: piped(3, "pure", {}),
       handle: (c, node, _name, args, expected) =>
         foldCall(c, node, args, expected),
+    },
+    reduce1: {
+      prologue: direct(2, "pure", {}),
+      handle: (c, node, _name, args) => reduce1Call(c, node, args),
     },
   };
 }

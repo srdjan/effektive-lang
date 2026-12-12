@@ -1002,7 +1002,7 @@
           "sources": [
             "collections.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "collections",
@@ -1398,7 +1398,7 @@
           "sources": [
             "log.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "log",
@@ -2189,7 +2189,7 @@
           "sources": [
             "main.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "main",
@@ -3607,7 +3607,7 @@
           "sources": [
             "pay.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "pay",
@@ -5727,7 +5727,7 @@
           "sources": [
             "users.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "users",
@@ -6355,7 +6355,7 @@
           "sources": [
             "users-service.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "users-service",
@@ -7741,7 +7741,7 @@
           "sources": [
             "m.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "m",
@@ -8205,7 +8205,7 @@
           "sources": [
             "empty-effect.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "empty-effect",
@@ -8693,7 +8693,7 @@
           "sources": [
             "tagged.eff"
           ],
-          "version": 16
+          "version": 17
         },
         "emitted": {
           "module": "tagged",

@@ -37,6 +37,7 @@ import {
 } from "./lex.ts";
 import {
   byteArrayFrom,
+  indices,
   int32Array,
   int32ArrayFrom,
   uint32ArrayFrom,
@@ -870,6 +871,9 @@ function createParser(
       owner = parserBegin();
       owner = parserTok();
       owner = parserParseExpr();
+      if (parserKind() === TokenKind.String) {
+        owner = parserTok();
+      }
       owner = parserEnd(SyntaxKind.RefinementClause);
     }
 
@@ -1373,16 +1377,85 @@ function createParser(
     return parserLeave();
   }
 
+  const MAX_CALL_TYPE_ARG_TOKENS = 256;
+
+  function parserLooksLikeCallTypeArgs(start: number): boolean {
+    if (parserKinds[start] !== TokenKind.Lt) return false;
+    const first = parserNextNonNewline(start + 1);
+    const firstKind = tokenKind(parserKinds[first]);
+    if (
+      firstKind !== TokenKind.Ident &&
+      firstKind !== TokenKind.LBrace &&
+      firstKind !== TokenKind.LBracket &&
+      firstKind !== TokenKind.LParen &&
+      firstKind !== TokenKind.String &&
+      firstKind !== TokenKind.Number &&
+      firstKind !== TokenKind.KwTrue &&
+      firstKind !== TokenKind.KwFalse &&
+      firstKind !== TokenKind.Gt
+    ) {
+      return false;
+    }
+    let angle = 1;
+    let other = 0;
+    let p = start + 1;
+    for (const _step of indices(MAX_CALL_TYPE_ARG_TOKENS)) {
+      if (p >= parserKinds.length) return false;
+      const k = tokenKind(parserKinds[p]);
+      if (k === TokenKind.Gt) {
+        if (other === 0) {
+          angle = angle - 1;
+          if (angle === 0) {
+            return parserKinds[p + 1] === TokenKind.LParen;
+          }
+        }
+      } else if (k === TokenKind.Lt) {
+        if (other === 0) angle = angle + 1;
+      } else if (
+        k === TokenKind.LParen || k === TokenKind.LBracket ||
+        k === TokenKind.LBrace
+      ) {
+        other = other + 1;
+      } else if (
+        k === TokenKind.RParen || k === TokenKind.RBracket ||
+        k === TokenKind.RBrace
+      ) {
+        if (other === 0) return false;
+        other = other - 1;
+      } else if (
+        k !== TokenKind.Ident && k !== TokenKind.Dot &&
+        k !== TokenKind.Comma && k !== TokenKind.Colon &&
+        k !== TokenKind.Question && k !== TokenKind.Pipe &&
+        k !== TokenKind.Arrow && k !== TokenKind.EffectArrow &&
+        k !== TokenKind.String && k !== TokenKind.Number &&
+        k !== TokenKind.KwTrue && k !== TokenKind.KwFalse &&
+        k !== TokenKind.KwWith && k !== TokenKind.Newline
+      ) {
+        return false;
+      }
+      p = p + 1;
+    }
+    return false;
+  }
+
   function parserParsePostfix(): Parser {
     const cp = parserCheckpoint();
     owner = parserParsePrimary();
     let links = 0;
     for (const _kind of parserKinds) {
       const k = parserKind();
-      if (k !== TokenKind.LParen && k !== TokenKind.Dot) break;
+      const hasTypeArgs = k === TokenKind.Lt &&
+        parserLooksLikeCallTypeArgs(parserPos);
+      if (k !== TokenKind.LParen && k !== TokenKind.Dot && !hasTypeArgs) break;
       if (!parserEnterLink()) break;
       links = links + 1;
-      if (k === TokenKind.LParen) {
+      if (hasTypeArgs) {
+        owner = parserBegin();
+        owner = parserParseDelimited(TokenKind.Gt, () => parserParseType());
+        owner = parserEnd(SyntaxKind.TypeArgs);
+        owner = parserParseArgList();
+        owner = parserWrap(cp, SyntaxKind.CallExpr);
+      } else if (k === TokenKind.LParen) {
         owner = parserParseArgList();
         owner = parserWrap(cp, SyntaxKind.CallExpr);
       } else {

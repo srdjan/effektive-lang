@@ -78,6 +78,8 @@ export type ParameterSignature = {
   readonly inferred: boolean;
   /** The written annotation when omission supplies the same `unknown` type. */
   readonly omittableUnknown?: Span;
+  /** True when `checkedExports` marks an explicitly-annotated parameter for entry validation. */
+  readonly checkedEntry?: true;
   /** Covers the name and its annotation. */
   readonly span: Span;
 };
@@ -233,8 +235,9 @@ export function checkedInputFlags(
   table: TypeTable,
 ): InputFlags {
   return signature.parameters.map((parameter) =>
-    signature.exported && parameter.inferred &&
-    parameter.type.ref !== table.unknown
+    signature.exported &&
+    (parameter.checkedEntry !== undefined ||
+      (parameter.inferred && parameter.type.ref !== table.unknown))
   );
 }
 

@@ -439,11 +439,19 @@ export function schemaLeaf(
     inputType,
     e.kind === "schema-decode" ? "encoded" : "decoded",
   );
+  const decodeArgs: Emitted[] = e.kind === "schema-decode" && e.allErrors
+    ? [
+      children[0],
+      emitted(bracketed("{", "}", ['errors: "all"'], true), PREC.member, {
+        huggable: true,
+      }),
+    ]
+    : [children[0]];
   return plainEmitted(
     member(
       schema,
       e.kind === "schema-decode" ? "decodeUnknownEffect" : "encodeEffect",
-      [callArguments([children[0]]), callArguments([input])],
+      [callArguments(decodeArgs), callArguments([input])],
     ),
   );
 }

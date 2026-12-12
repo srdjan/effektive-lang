@@ -243,7 +243,7 @@ Unannotated methods default to non-idempotent writes; `retry`, `race`, and repla
 
 ### Architecture rule
 
-A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, `forbidClock`, `forbidRandom`, `forbidDeclassify`, `writtenContracts`, or `forbidRedundantGuards` across matching modules (`requirement-contract/004`; `refinement/001` for redundant or impossible `if` guards). `writtenContracts: true` requires each exported function to write its `fails` clause.
+A project policy rule in `effektive.json` (`architecture` array) matching modules by `from` pattern to enforce `pure`, `allowServices`, `forbidServices`, `forbidScope`, `forbidClock`, `forbidRandom`, `forbidDeclassify`, `writtenContracts`, `forbidRedundantGuards`, `forbidUnknownInput`, `forbidSchemaDecode`, or `checkedExports` across matching modules (`requirement-contract/004`; `refinement/001` for redundant or impossible `if` guards). `writtenContracts: true` requires each exported function to write its `fails` clause. Top-level `nominalBrands: true` emits phantom TypeScript `unique symbol` brands via `$nominal` for unsealed untagged data-only nominal types.
 
 ### Design matrix
 

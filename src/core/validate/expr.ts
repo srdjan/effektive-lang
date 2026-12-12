@@ -43,6 +43,7 @@ import {
   type FunctionDecl,
   type FunctionType,
   INSTANT_ID,
+  isClosedUnitId,
   type Parameter,
   type Pattern,
   SAFE_INT_ID,
@@ -150,6 +151,8 @@ import { refOperation } from "./families/ref.ts";
 import {
   createRefinementValidator,
   negateRefinement,
+  NON_EMPTY_JOBS_ID,
+  NON_EMPTY_JOBS_PREDICATE,
   NON_ZERO_INT_ID,
   NON_ZERO_INT_PREDICATE,
   type RefinementValidator,
@@ -1153,6 +1156,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     if (e.kind === "sleep") return sleep(validator, e, path);
     if (e.kind === "log") return log(validator, e, path);
     if (e.kind === "declassify") return declassify(e, path);
+    if (e.kind === "parse") return parseExpr(e, path);
     if (e.kind === "random") return derivedResult(NUMBER, EFFECT_ONLY);
     if (e.kind === "random-int") return randomInt(validator, e, path);
     if (e.kind === "now") {
@@ -1600,6 +1604,137 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     return derivedResult(base ?? v.type, combine([v]));
   }
 
+  function peelForParseIr(
+    type: Type,
+    seen: ReadonlySet<string>,
+    depth: number,
+  ): Type {
+    if (depth > MAX_DEPTH) return type;
+    const unfolded = unfoldTransparent(env, type);
+    if (unfolded.kind === "named") {
+      const decl = ctx.world.types.get(unfolded.id);
+      if (
+        decl === undefined || decl.definition.kind !== "nominal" ||
+        isClosedUnitId(unfolded.id) || seen.has(unfolded.id) ||
+        isTrue(decl.definition.secret) || isTrue(decl.definition.tagged) ||
+        !ownsSealed(env, unfolded.id)
+      ) {
+        return unfolded;
+      }
+      const nextSeen = setFrom(seen).add(unfolded.id);
+      return peelForParseIr(decl.definition.base, nextSeen, depth + 1);
+    }
+    if (unfolded.kind === "record") {
+      return {
+        kind: "record",
+        fields: unfolded.fields.map((field) => ({
+          ...field,
+          type: peelForParseIr(field.type, seen, depth + 1),
+        })),
+      };
+    }
+    if (unfolded.kind === "array") {
+      return {
+        kind: "array",
+        element: peelForParseIr(unfolded.element, seen, depth + 1),
+      };
+    }
+    if (unfolded.kind === "tuple") {
+      return {
+        kind: "tuple",
+        elements: unfolded.elements.map((element) =>
+          peelForParseIr(element, seen, depth + 1)
+        ),
+      };
+    }
+    if (unfolded.kind === "option") {
+      return {
+        kind: "option",
+        element: peelForParseIr(unfolded.element, seen, depth + 1),
+      };
+    }
+    if (unfolded.kind === "union") {
+      return {
+        kind: "union",
+        members: unfolded.members.map((member) =>
+          peelForParseIr(member, seen, depth + 1)
+        ),
+      };
+    }
+    return unfolded;
+  }
+
+  function isClosedUnitIr(type: Type): boolean {
+    return identityMembers(env, type).some((member) =>
+      isDurationType(env, member) || isInstantType(env, member)
+    );
+  }
+
+  function parseExpr(
+    e: Extract<Expr, { kind: "parse" }>,
+    path: string,
+  ): Comp {
+    const v = check(e.value, `${path}.value`);
+    const decl = ctx.world.types.get(e.target);
+    const namedTarget: Type = { kind: "named", id: e.target };
+    if (
+      decl === undefined || decl.definition.kind !== "nominal" ||
+      isClosedUnitId(e.target) || !entrySchemaDerivable(env, namedTarget)
+    ) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.target`,
+        `parse target ${e.target} must be a data-only nominal type`,
+        e.span,
+      );
+      return checkedResult(combine([v]));
+    }
+    if (!ownsSealed(env, e.target)) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        path,
+        `the module cannot parse into the foreign sealed type ${e.target}`,
+        e.span,
+      );
+    }
+    const lifecycle = ctx.world.lifecyclesByState.get(e.target);
+    if (
+      lifecycle !== undefined &&
+      !hasLifecycleWitness(env, lifecycle, e.target, scope.values())
+    ) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.target`,
+        `parsing into lifecycle state ${e.target} requires a declared predecessor state in scope`,
+        e.span,
+      );
+    }
+    const inputType = peelForParseIr(
+      decl.definition.base,
+      setFrom([e.target]),
+      0,
+    );
+    if (
+      !fits(env, v.type, inputType) ||
+      (isClosedUnitIr(v.type) && !isClosedUnitIr(inputType))
+    ) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.value`,
+        `parse value of type ${show(v.type)} does not fit ${show(inputType)}`,
+        e.value.span,
+      );
+    }
+    return derivedResult(
+      { kind: "option", element: namedTarget },
+      combine([v]),
+    );
+  }
+
   function errorConstruction(
     e: Extract<Expr, { kind: "error" }>,
     path: string,
@@ -1815,7 +1950,9 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         env,
         outs[CALLBACK_SHAPES[builtin].index].type,
       );
-      const effectful = builtin === "traverse" ||
+      const concurrent = builtin === "traverse" ||
+        (builtin === "filterMap" && outs.length === 3);
+      const effectful = concurrent ||
         (callback !== undefined && !isQuiet(invocationOf(callback)));
       if (
         fn.execution !== (effectful ? "effect" : "pure") ||
@@ -1831,7 +1968,10 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
           e.span,
         );
       }
-      if (builtin === "traverse" && outs.length === 3) {
+      if (
+        (builtin === "traverse" || builtin === "filterMap") &&
+        outs.length === 3
+      ) {
         ctx = checkConcurrencyLiteral(builtin, 2, e, path);
         if (
           isParallelConcurrencyOption(e.arguments[2]) &&
@@ -1842,7 +1982,9 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
             ctx,
             AREA.contracts,
             `${path}.arguments[1]`,
-            "concurrent map cannot use setRef on an outer Ref",
+            `concurrent ${
+              builtin === "traverse" ? "map" : builtin
+            } cannot use setRef on an outer Ref`,
             e.span,
           );
         }
@@ -1922,6 +2064,18 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         path,
       );
     }
+    if (
+      (builtin === "first" || builtin === "last" || builtin === "reduce1") &&
+      outs.length >= 1 &&
+      unfold(env, outs[0].type).kind === "array"
+    ) {
+      refinements = refinements.builtinPredicate(
+        e.arguments[0],
+        NON_EMPTY_JOBS_ID,
+        NON_EMPTY_JOBS_PREDICATE,
+        `${path}.arguments[0]`,
+      );
+    }
     return derivedResult(
       fn.result,
       combine([callee, ...outs, invocationOf(fn)]),
@@ -1930,7 +2084,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
 
   /** Reports an options argument that is not a concurrency literal. */
   function checkConcurrencyLiteral(
-    name: "traverse" | "all",
+    name: "traverse" | "filterMap" | "all",
     index: number,
     e: Extract<Expr, { kind: "call" }>,
     path: string,

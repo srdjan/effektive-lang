@@ -8,6 +8,7 @@ import { tscConfig, tscLock } from "../../src/cli/tsc.ts";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
 import { runApplication } from "../support/e2e_applications.ts";
 import { withWatch } from "../support/e2e_cli.ts";
+import { deno } from "../process_helpers.ts";
 
 Deno.test("cli check reports a repeated field in a record type", async () => {
   const receipt = await runScenario(
@@ -2402,6 +2403,93 @@ Deno.test("cli verifies Wave A stacked refinements, satisfiability, redundant gu
         badCheck.stdout.includes("declaration/023") &&
           badCheck.stdout.includes("refinement/001") &&
           badCheck.stdout.includes("else branch is unreachable"),
+        badCheck.stdout,
+      );
+      await project.edit("domain.eff", origDomain);
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli verifies Wave B parse, filterMap, first/last/reduce1, multi-error decode, architecture rules, and nominalBrands end to end", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "wave7b-boundary" },
+    async (project) => {
+      const built = await project.cli(["build", "--tsc", "."]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      // Strict `deno check` accepts valid branded host code in main.ts.
+      const validCheck = await deno(project.root, ["check", "main.ts"]);
+      assertEquals(
+        validCheck.code,
+        0,
+        validCheck.stdout + validCheck.stderr,
+      );
+
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        user: "u_42",
+        validPorts: [80, 443],
+        goodEp: { host: "example.com", port: 443 },
+        badEpNone: true,
+        goodRangeOk: true,
+        badRangeNone: true,
+        goodKeyOk: true,
+        badKeyNone: true,
+        bounds: { first: 80, last: 443, max: 8080 },
+        allErrorsBoth: true,
+        checkedExportsBoth: true,
+        checkedOk: 8443,
+      }]);
+
+      // Verify nominalBrands: true causes TypeScript to reject swapping OrderId for UserId.
+      const origMain = await Deno.readTextFile(`${project.root}/main.ts`);
+      await project.edit(
+        "main.ts",
+        `import { describeUser, OrderId } from "./domain.ts";\n` +
+          `const oid = OrderId.make("o_1");\n` +
+          `console.log(describeUser(oid));\n`,
+      );
+      const swapCheck = await deno(project.root, ["check", "main.ts"]);
+      assertEquals(swapCheck.code, 1, swapCheck.stdout + swapCheck.stderr);
+      assert(
+        (swapCheck.stdout + swapCheck.stderr).includes("OrderId") &&
+          (swapCheck.stdout + swapCheck.stderr).includes("UserId"),
+        swapCheck.stdout + swapCheck.stderr,
+      );
+      await project.edit("main.ts", origMain);
+
+      // `effektive test` runs cleanly with nominalBrands and checkedExports enabled.
+      const tested = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "7",
+        "--samples",
+        "5",
+      ]);
+      assertEquals(tested.exit, 0, tested.stdout + tested.stderr);
+      assert(
+        tested.stdout.includes("0 failed"),
+        tested.stdout,
+      );
+
+      // Verify architecture rules forbidUnknownInput and forbidSchemaDecode on domain.eff.
+      const origDomain = await Deno.readTextFile(`${project.root}/domain.eff`);
+      await project.edit(
+        "domain.eff",
+        `${origDomain}\n` +
+          "export const rawLeak = (raw: unknown): Int => 1\n" +
+          "const ps: Schema<Port> = schema()\n" +
+          "export const decodeLeak = (n: Int): Port fails SchemaError ~> schemaDecode(ps, n)\n",
+      );
+      const badCheck = await project.cli(["check", "."]);
+      assertEquals(badCheck.exit, 1, badCheck.stdout + badCheck.stderr);
+      assert(
+        badCheck.stdout.includes("requirement-contract/004") &&
+          badCheck.stdout.includes("accepts `unknown`") &&
+          badCheck.stdout.includes("calls `schemaDecode`"),
         badCheck.stdout,
       );
       await project.edit("domain.eff", origDomain);

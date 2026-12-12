@@ -916,7 +916,7 @@ const ROWS: readonly Row[] = [
       Object.assign(ir, { format: "other-ir", version: 9 });
     },
     expected: [
-      "validation/008 format: expected the format light-functional-ir version 16, recorded other-ir version 9",
+      "validation/008 format: expected the format light-functional-ir version 17, recorded other-ir version 9",
     ],
   },
   {
@@ -2072,6 +2072,228 @@ Deno.test("serialization: rejects unsorted or duplicate ir.sources and caps deep
       found.some((m) =>
         m.includes("validation/008") &&
         m.includes("IR nesting exceeds 2048 levels")
+      ),
+      JSON.stringify(found),
+    );
+  }
+});
+
+// ------------------------------------------------------------------ 11. Wave B parse, boundary builtins, and predicateMessage rejections
+
+Deno.test("parse: rejects non-nominal target, foreign sealed, missing lifecycle witness, and mismatched input", () => {
+  // Non-nominal target (transparent alias)
+  {
+    const { ir, sources } = lowerSource(`type Int = int
+type Text = string
+type Port = int where (p) => p >= 1
+type Alias = Port | Text
+const f = (n: Int): Option<Port> => parse<Port>(n)
+`);
+    const [p] = allExprs(ir as unknown as ModuleIR, "parse");
+    (p as unknown as { target: string }).target = "type:m#Alias";
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes("parse target type:m#Alias must be a data-only nominal type")
+      ),
+      JSON.stringify(found),
+    );
+  }
+
+  // Foreign sealed target
+  {
+    const { ir, sources } = lowerFiles({
+      "a.eff": "export sealed type SecretPort = int where (p) => p >= 1\n",
+      "m.eff": `import { SecretPort } from "./a.eff"
+type Int = int
+type LocalPort = int where (p) => p >= 1
+export const keep = (p: SecretPort): SecretPort => p
+const f = (n: Int): Option<LocalPort> => parse<LocalPort>(n)
+`,
+    });
+    const [p] = allExprs(ir as unknown as ModuleIR, "parse");
+    (p as unknown as { target: string }).target = "type:a#SecretPort";
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes(
+          "cannot parse into the foreign sealed type type:a#SecretPort",
+        )
+      ),
+      JSON.stringify(found),
+    );
+  }
+
+  // Missing lifecycle predecessor witness
+  {
+    const { ir, sources } = lowerSource(`type Int = int
+tagged type Draft = { id: Int }
+tagged type Paid = { id: Int } where (r) => r.id > 0
+lifecycle Order {
+  initial Draft
+  Draft -> Paid
+  terminal Paid
+}
+const f = (d: Draft): Option<Paid> => parse<Paid>({ id: d.id })
+`);
+    const func = fn(ir, "f");
+    func.parameters = [];
+    func.type.parameters = [];
+    const [p] = allExprs(ir as unknown as ModuleIR, "parse");
+    const rec = (p as unknown as { value: Mutable<Expr> }).value;
+    assert(rec.kind === "record");
+    rec.fields[0].value = mut({
+      kind: "literal",
+      value: 1,
+      type: INT,
+      execution: "pure",
+      effects: { failures: [], requirements: [] },
+      span: rec.fields[0].value.span,
+    });
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes(
+          "parsing into lifecycle state type:m#Paid requires a declared predecessor state in scope",
+        )
+      ),
+      JSON.stringify(found),
+    );
+  }
+
+  // Value type does not fit peeled input type
+  {
+    const { ir, sources } = lowerSource(`type Int = int
+type Port = int where (p) => p >= 1
+const f = (n: Int): Option<Port> => parse<Port>(n)
+`);
+    const [p] = allExprs(ir as unknown as ModuleIR, "parse");
+    (p as unknown as { value: Expr }).value = {
+      kind: "literal",
+      value: "bad",
+      type: STRING,
+      execution: "pure",
+      effects: { failures: [], requirements: [] },
+      span: p.value.span,
+    };
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes("parse value of type") &&
+        m.includes("does not fit")
+      ),
+      JSON.stringify(found),
+    );
+  }
+});
+
+Deno.test("Wave B forged IR: schema-decode allErrors, predicateMessage, and first/last/reduce1/filterMap shapes", () => {
+  // Forged non-boolean allErrors on schema-decode
+  {
+    const { ir, sources } = lowerSource(`type Port = int where (p) => p >= 1
+const s: Schema<Port> = schema()
+const f = (raw: unknown): Port fails SchemaError ~> schemaDecode(s, raw, { errors: "all" })
+`);
+    const [dec] = allExprs(ir as unknown as ModuleIR, "schema-decode");
+    (dec as unknown as { allErrors: unknown }).allErrors = "yes";
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes("schemaDecode allErrors must be true when present")
+      ),
+      JSON.stringify(found),
+    );
+  }
+
+  // Forged predicateMessage on unrefined type
+  {
+    const { ir, sources } = lowerSource("type Plain = int\n");
+    const decl = typeDecl(ir, "Plain");
+    (decl as unknown as { predicateMessage: string }).predicateMessage = "nope";
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes(
+          "a predicateMessage requires a non-empty string on a refined type",
+        )
+      ),
+      JSON.stringify(found),
+    );
+  }
+
+  // Forged first builtin import shapes (non-array parameter and wrong result)
+  {
+    const { ir, sources } = lowerSource(`type Int = int
+const f = (): Int => first([1, 2])
+`);
+    const prelude = preludeImport(ir);
+    const firstImport = prelude.values.find((v) =>
+      v.id.includes("$builtin/first/")
+    );
+    assert(firstImport !== undefined && firstImport.type.kind === "function");
+    firstImport.type.parameters = [INT];
+    const foundParam = messages(ir, sources);
+    assert(
+      foundParam.some((m) =>
+        m.includes("validation/002") && m.includes("takes one array parameter")
+      ),
+      JSON.stringify(foundParam),
+    );
+    firstImport.type.parameters = [{ kind: "array", element: INT }];
+    firstImport.type.result = STRING;
+    const foundResult = messages(ir, sources);
+    assert(
+      foundResult.some((m) =>
+        m.includes("validation/002") &&
+        m.includes("returns the array element type")
+      ),
+      JSON.stringify(foundResult),
+    );
+  }
+
+  // Forged reduce1 builtin import shape (mismatched callback accumulator type)
+  {
+    const { ir, sources } = lowerSource(`type Int = int
+const f = (): Int => reduce1([1, 2], (a: Int, b: Int): Int => a + b)
+`);
+    const prelude = preludeImport(ir);
+    const reduceImport = prelude.values.find((v) =>
+      v.id.includes("$builtin/reduce1/")
+    );
+    assert(reduceImport !== undefined && reduceImport.type.kind === "function");
+    reduceImport.type.result = STRING;
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes("does not keep one element accumulator type")
+      ),
+      JSON.stringify(found),
+    );
+  }
+
+  // Forged filterMap builtin import shape (non-Option callback result)
+  {
+    const { ir, sources } = lowerSource(`type Int = int
+const f = (xs: Int[]): Int[] => filterMap(xs, (n: Int): Option<Int> => Some(n))
+`);
+    const prelude = preludeImport(ir);
+    const fmImport = prelude.values.find((v) =>
+      v.id.includes("$builtin/filterMap/")
+    );
+    assert(fmImport !== undefined && fmImport.type.kind === "function");
+    fmImport.type.result = { kind: "array", element: STRING };
+    const found = messages(ir, sources);
+    assert(
+      found.some((m) =>
+        m.includes("validation/002") &&
+        m.includes("returns an array of the callback Option element")
       ),
       JSON.stringify(found),
     );

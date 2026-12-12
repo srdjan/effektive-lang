@@ -34,6 +34,7 @@ fixtures/**/*.ts.map
 !fixtures/e2e/cli/secret-non-interference/main.ts
 !fixtures/e2e/cli/lifecycle-workflow/main.ts
 !fixtures/e2e/cli/wave7a-soundness/main.ts
+!fixtures/e2e/cli/wave7b-boundary/main.ts
 editors/vscode/node_modules/
 playground/dist/
 .playwright-mcp/

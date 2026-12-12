@@ -171,6 +171,7 @@ export type Expr =
   | Node<{ readonly kind: "get"; readonly record: Expr; readonly field: string }>
   | Node<{ readonly kind: "update"; readonly record: Expr; readonly fields: readonly { readonly name: string; readonly value: Expr }[] }>
   | Node<{ readonly kind: "nominal"; readonly nominal: TypeId; readonly value: Expr }>
+  | Node<{ readonly kind: "parse"; readonly target: TypeId; readonly value: Expr }>
   | Node<{ readonly kind: "declassify"; readonly value: Expr }>
   | Node<{ readonly kind: "some"; readonly value: Expr }>
   | Node<{ readonly kind: "none" }>
@@ -201,7 +202,7 @@ export type Expr =
   | Node<{ readonly kind: "retry-schedule"; readonly step: Expr }>
   | Node<{ readonly kind: "retry-with-schedule"; readonly job: Expr; readonly options: Expr }>
   | Node<{ readonly kind: "schema"; readonly op: "identity" | "array" | "struct" | "optional-key" | "nullable" | "null-to-missing-key" | "option-from-optional-key" | "default-key" | "constructor-default" | "default-null-key" | "default-encoded-key" | "optional-transform" | "optional-from-required" | "union" | "transform" | "recursive"; readonly arguments: readonly Expr[] }>
-  | Node<{ readonly kind: "schema-decode"; readonly schema: Expr; readonly input: Expr }>
+  | Node<{ readonly kind: "schema-decode"; readonly schema: Expr; readonly input: Expr; readonly allErrors?: true }>
   | Node<{ readonly kind: "schema-encode"; readonly schema: Expr; readonly input: Expr }>
   | Node<{ readonly kind: "schema-make"; readonly schema: Expr; readonly input: Expr }>
   | Node<{ readonly kind: "perform"; readonly capability: CapabilityId; readonly arguments: readonly Expr[] }>
@@ -246,6 +247,7 @@ export type TypeDecl = {
       readonly secret?: true;
     };
   readonly predicate?: Predicate;
+  readonly predicateMessage?: string;
   readonly span: Span;
 };
 
@@ -350,7 +352,7 @@ export type Import = {
 
 export type ModuleIR = {
   readonly format: "light-functional-ir";
-  readonly version: 16;
+  readonly version: 17;
   readonly module: string;
   /** A validator also receives immutable source texts keyed by these identifiers. */
   readonly sources: readonly string[];

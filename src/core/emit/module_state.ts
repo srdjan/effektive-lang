@@ -65,12 +65,18 @@ export type HelperKey =
   | "divide"
   | "round"
   | "tryInt"
+  | "parse"
   | "at"
+  | "last"
+  | "filterMap"
+  | "filterMapEffect"
+  | "reduce1Effect"
   | "sort"
   | "schedule"
   | "unmatched"
   | "booleanCondition"
   | "sealed"
+  | "nominal"
   | "freeze"
   | "hostCheck"
   | "outcome";
@@ -82,12 +88,18 @@ const HELPER_NAMES: Readonly<Record<NamedHelperKey, string>> = {
   divide: "$div",
   round: "$round",
   tryInt: "$tryInt",
+  parse: "$parse",
   at: "$at",
+  last: "$last",
+  filterMap: "$filterMap",
+  filterMapEffect: "$filterMapEffect",
+  reduce1Effect: "$reduce1",
   sort: "$sort",
   schedule: "$schedule",
   unmatched: "$unmatched",
   booleanCondition: "$boolean",
   sealed: "$sealed",
+  nominal: "$nominal",
   freeze: "$freeze",
   hostCheck: "$hostCheck",
 };
@@ -119,12 +131,18 @@ export interface EmitNames {
   divide(): string;
   round(): string;
   tryInt(): string;
+  parse(): string;
   at(): string;
+  last(): string;
+  filterMap(): string;
+  filterMapEffect(): string;
+  reduce1Effect(): string;
   sort(): string;
   schedule(): string;
   unmatched(): string;
   booleanCondition(): string;
   sealed(): string;
+  nominal(): string;
   freeze(): string;
   outcome(): OutcomeNames;
   hostCheck(): string;
@@ -132,6 +150,8 @@ export interface EmitNames {
   fieldHelper(key: FieldHelperKey): string;
   fieldAdapter(type: Type): string;
   isLocalSealed(id: DeclarationId): boolean;
+  isLocalNominalBranded(id: DeclarationId): boolean;
+  isBrandedNominal(id: DeclarationId): boolean;
   isSecret(id: DeclarationId): boolean;
   containsSecret(type: Type): boolean;
   sealedBrand(id: DeclarationId): string;
@@ -192,9 +212,26 @@ export function ModuleState(
   localSealed: ReadonlySet<DeclarationId>,
   secretIds: ReadonlySet<DeclarationId>,
 ): ModuleState {
+  return ModuleStateWithBrands(
+    ir,
+    localSealed,
+    secretIds,
+    emptySet<DeclarationId>(),
+    emptySet<DeclarationId>(),
+  );
+}
+export function ModuleStateWithBrands(
+  ir: ModuleIR,
+  localSealed: ReadonlySet<DeclarationId>,
+  secretIds: ReadonlySet<DeclarationId>,
+  localNominalBranded: ReadonlySet<DeclarationId>,
+  allNominalBranded: ReadonlySet<DeclarationId>,
+): ModuleState {
   const moduleStateIr = ir;
   const moduleStateLocalSealed = localSealed;
   const moduleStateSecretIds = secretIds;
+  const moduleStateLocalNominalBranded = localNominalBranded;
+  const moduleStateAllNominalBranded = allNominalBranded;
   const moduleStateSource = ir.sources[0] ?? `${ir.module}.eff`;
   const moduleStatePath = generatedPathOf(moduleStateSource);
   let moduleStateTaken = emptySet<string>();
@@ -637,6 +674,10 @@ export function ModuleState(
     serviceErrorCheck: moduleStateServiceErrorCheck,
     serviceChecks: moduleStateServiceCheckList,
     isLocalSealed: moduleStateIsLocalSealed,
+    isLocalNominalBranded: (id: DeclarationId) =>
+      moduleStateLocalNominalBranded.has(id),
+    isBrandedNominal: (id: DeclarationId) =>
+      moduleStateLocalSealed.has(id) || moduleStateAllNominalBranded.has(id),
     isSecret: moduleStateIsSecret,
     containsSecret: moduleStateContainsSecret,
     sealedBrand: moduleStateSealedBrand,
@@ -653,13 +694,19 @@ export function ModuleState(
     remainder: () => moduleStateHelper("remainder"),
     divide: () => moduleStateHelper("divide"),
     at: () => moduleStateHelper("at"),
+    last: () => moduleStateHelper("last"),
+    filterMap: () => moduleStateHelper("filterMap"),
+    filterMapEffect: () => moduleStateHelper("filterMapEffect"),
+    reduce1Effect: () => moduleStateHelper("reduce1Effect"),
     sort: () => moduleStateHelper("sort"),
     schedule: () => moduleStateHelper("schedule"),
     round: () => moduleStateHelper("round"),
     tryInt: () => moduleStateHelper("tryInt"),
+    parse: () => moduleStateHelper("parse"),
     unmatched: () => moduleStateHelper("unmatched"),
     booleanCondition: () => moduleStateHelper("booleanCondition"),
     sealed: () => moduleStateHelper("sealed"),
+    nominal: () => moduleStateHelper("nominal"),
     freeze: () => moduleStateHelper("freeze"),
     outcome: moduleStateOutcome,
     hostCheck: () => {

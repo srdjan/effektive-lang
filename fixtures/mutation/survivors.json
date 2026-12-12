@@ -632,7 +632,7 @@
   {
     "file": "src/core/resolve.ts",
     "declaration": "Resolver.resolverExpr",
-    "offset": 1762,
+    "offset": 2057,
     "text": "kids.length > 0",
     "operator": "comparison",
     "class": "equivalent",
@@ -641,7 +641,7 @@
   {
     "file": "src/core/resolve.ts",
     "declaration": "Resolver.resolverExpr",
-    "offset": 2353,
+    "offset": 2648,
     "text": "kids.length > 0",
     "operator": "comparison",
     "class": "equivalent",

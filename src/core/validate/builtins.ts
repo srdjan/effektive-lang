@@ -7,7 +7,9 @@ import { INT, same, STRING, type TypeEnv, unfold } from "./typing.ts";
 const BUILTIN_NAMES = [
   "map",
   "filter",
+  "filterMap",
   "fold",
+  "reduce1",
   "all",
   "traverse",
   "div",
@@ -19,6 +21,8 @@ const BUILTIN_NAMES = [
   "len",
   "at",
   "get",
+  "first",
+  "last",
   "tryInt",
   "sort",
   "concat",
@@ -84,14 +88,23 @@ type CallbackShape = {
   readonly counts: readonly number[];
 };
 
-export type CallbackBuiltin = "map" | "filter" | "sort" | "fold" | "traverse";
+export type CallbackBuiltin =
+  | "map"
+  | "filter"
+  | "filterMap"
+  | "sort"
+  | "fold"
+  | "reduce1"
+  | "traverse";
 
 export const CALLBACK_SHAPES: Readonly<Record<CallbackBuiltin, CallbackShape>> =
   {
     map: { index: 1, counts: [2] },
     filter: { index: 1, counts: [2] },
+    filterMap: { index: 1, counts: [2, 3] },
     sort: { index: 1, counts: [2] },
     fold: { index: 2, counts: [3] },
+    reduce1: { index: 1, counts: [2] },
     traverse: { index: 1, counts: [2, 3] },
   };
 

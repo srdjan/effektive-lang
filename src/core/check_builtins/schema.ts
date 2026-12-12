@@ -233,6 +233,7 @@ const SCHEMA_BUILTINS: Readonly<Record<SchemaBuiltinName, SchemaBuiltin>> = {
   schemaDecode: {
     op: "decode",
     arity: 2,
+    acceptsOptions: true,
     acceptsDefault: false,
     preservesMakeInput: true,
     recursion: "reject",
@@ -1022,6 +1023,21 @@ function schemaDefaultKeyCall(c: SchemaContext, call: SchemaCall, variant: {
   );
 }
 
+/** True when `record` is the literal options record `{ errors: "all" }`. */
+function isDecodeAllErrorsOption(c: SchemaContext, record: NodeId): boolean {
+  if (kindOf(c.tree, record) !== SyntaxKind.RecordExpr) return false;
+  const fields = c.kids(record);
+  if (fields.length !== 1) return false;
+  const field = fields[0];
+  const parts = kindOf(c.tree, field) === SyntaxKind.RecordField
+    ? recordFieldParts(c.tree, field)
+    : undefined;
+  return parts !== undefined && parts.label === "errors" &&
+    parts.value !== undefined &&
+    kindOf(c.tree, parts.value) === SyntaxKind.LiteralExpr &&
+    literalOf(c.tree, parts.value) === "all";
+}
+
 /** `schemaDecode`, `schemaEncode`, and `schemaMake`: run a Schema on a value. */
 function schemaOperationCall(
   c: SchemaContext,
@@ -1040,6 +1056,18 @@ function schemaOperationCall(
     args[1],
     inputHint,
   );
+  let optionInfo: NodeInfo | undefined;
+  if (op === "decode" && args[2] !== undefined) {
+    optionInfo = c.argInfo(args[2], undefined);
+    if (!isDecodeAllErrorsOption(c, unparen(c.tree, args[2].node))) {
+      c = c.report(
+        "type-mismatch/010",
+        '`schemaDecode` options record accepts only `{ errors: "all" }`',
+        args[2].node,
+      );
+      c = c.fact(node, { kind: "schema", op: "decode", options: false });
+    }
+  }
   if (
     op !== "encode" && schema !== undefined &&
     c.table.containsForeignSealed(c.module, schema.decoded)
@@ -1129,11 +1157,16 @@ function schemaOperationCall(
   return c.finish(
     node,
     result,
-    combine([first, input, {
-      failures: [op === "make" ? SCHEMA_ISSUE_ID : SCHEMA_ERROR_ID],
-      requirements: requirements,
-      mode: "effect",
-    }]),
+    combine([
+      first,
+      input,
+      ...(optionInfo === undefined ? [] : [optionInfo]),
+      {
+        failures: [op === "make" ? SCHEMA_ISSUE_ID : SCHEMA_ERROR_ID],
+        requirements: requirements,
+        mode: "effect",
+      },
+    ]),
   );
 }
 
@@ -1505,6 +1538,14 @@ function schemaRow<Name extends SchemaBuiltinName>(): BuiltinRow<
     fact: (c, name, args) => {
       const builtin: SchemaBuiltin = SCHEMA_BUILTINS[name];
       if (builtin.acceptsOptions && args.length === 3) {
+        if (name === "schemaDecode") {
+          return {
+            kind: "schema",
+            op: "decode",
+            options: true,
+            allErrors: true,
+          };
+        }
         const op = defaultKeyChoice(c, name, args[2]);
         return {
           kind: "schema",

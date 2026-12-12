@@ -1,0 +1,31 @@
+export type Int = int
+export type Text = string
+export type UserId = string
+export type OrderId = string
+export type Port = int where (p) => p >= 1 && p <= 65535 "port must be 1..65535"
+export type NonEmptyHost = string where (h) => len(h) > 0 "host cannot be empty"
+export type Endpoint = { host: NonEmptyHost, port: Port }
+export tagged type Range = { lo: Port, hi: Port } where (r) => r.lo <= r.hi "lo must be <= hi"
+export secret type ApiKey = string where (s) => len(s) >= 8 "api key too short"
+export type NonEmptyPorts = Port[] where (xs) => len(xs) > 0
+
+export const describeUser = (u: UserId): Text => Text(u)
+
+export const parseValidPorts = (xs: Int[]): Port[] =>
+  filterMap(xs, (n: Int) => parse(n))
+
+export const parseEndpoint = (host: Text, port: Int): Option<Endpoint> =>
+  parse<Endpoint>({ host: host, port: port })
+
+export const parseRange = (lo: Int, hi: Int): Option<Range> =>
+  parse<Range>({ lo: lo, hi: hi })
+
+export const parseKey = (raw: Text): Option<ApiKey> => parse<ApiKey>(raw)
+
+export const portBounds = (
+  xs: NonEmptyPorts,
+): { first: Port, last: Port, max: Port } => ({
+  first: first(xs),
+  last: last(xs),
+  max: reduce1(xs, (a: Port, b: Port): Port => if (a >= b) { a } else { b }),
+})

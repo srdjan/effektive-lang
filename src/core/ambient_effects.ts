@@ -17,12 +17,14 @@ export type AmbientUsage = {
   readonly clock: readonly Span[];
   readonly random: readonly Span[];
   readonly declassify: readonly Span[];
+  readonly schemaDecode: readonly Span[];
 };
 
 export type AmbientSummary = {
   readonly clock: boolean;
   readonly random: boolean;
   readonly declassify: boolean;
+  readonly schemaDecode: boolean;
 };
 
 export type AmbientDeclaration = {
@@ -37,6 +39,7 @@ type DirectAmbient = {
   readonly clock: readonly Span[];
   readonly random: readonly Span[];
   readonly declassify: readonly Span[];
+  readonly schemaDecode: readonly Span[];
   readonly refs: readonly { readonly target: ValueId; readonly span: Span }[];
 };
 
@@ -68,6 +71,7 @@ function collectDirect(
   const clock: Span[] = [];
   const random: Span[] = [];
   const declassify: Span[] = [];
+  const schemaDecode: Span[] = [];
   const refs: { readonly target: ValueId; readonly span: Span }[] = [];
   for (const entry of decl.table.facts) {
     const node = entry[0];
@@ -81,6 +85,8 @@ function collectDirect(
       random[random.length] = nodeSpan(tree, node);
     } else if (fact.kind === "declassify") {
       declassify[declassify.length] = nodeSpan(tree, node);
+    } else if (fact.kind === "schema" && fact.op === "decode") {
+      schemaDecode[schemaDecode.length] = nodeSpan(tree, node);
     }
   }
   if (decl.root !== undefined) {
@@ -100,6 +106,7 @@ function collectDirect(
     clock: clock,
     random: random,
     declassify: declassify,
+    schemaDecode: schemaDecode,
     refs: refs,
   };
 }
@@ -124,6 +131,7 @@ export function analyzeModuleAmbient(input: {
       clock: item.clock.length > 0,
       random: item.random.length > 0,
       declassify: item.declassify.length > 0,
+      schemaDecode: item.schemaDecode.length > 0,
     });
   }
   function summaryOf(id: ValueId): AmbientSummary | undefined {
@@ -136,24 +144,29 @@ export function analyzeModuleAmbient(input: {
         clock: false,
         random: false,
         declassify: false,
+        schemaDecode: false,
       };
       let clock = current.clock;
       let random = current.random;
       let declassify = current.declassify;
+      let schemaDecode = current.schemaDecode;
       for (const ref of item.refs) {
         const target = summaryOf(ref.target);
         if (target?.clock) clock = true;
         if (target?.random) random = true;
         if (target?.declassify) declassify = true;
+        if (target?.schemaDecode) schemaDecode = true;
       }
       if (
         clock !== current.clock || random !== current.random ||
-        declassify !== current.declassify
+        declassify !== current.declassify ||
+        schemaDecode !== current.schemaDecode
       ) {
         flags = flags.set(item.id, {
           clock: clock,
           random: random,
           declassify: declassify,
+          schemaDecode: schemaDecode,
         });
         changed = true;
       }
@@ -165,17 +178,23 @@ export function analyzeModuleAmbient(input: {
     const clock: Span[] = [...item.clock];
     const random: Span[] = [...item.random];
     const declassify: Span[] = [...item.declassify];
+    const schemaDecode: Span[] = [...item.schemaDecode];
     for (const ref of item.refs) {
       const target = summaryOf(ref.target);
       if (target?.clock) clock[clock.length] = ref.span;
       if (target?.random) random[random.length] = ref.span;
       if (target?.declassify) declassify[declassify.length] = ref.span;
+      if (target?.schemaDecode) schemaDecode[schemaDecode.length] = ref.span;
     }
-    if (clock.length > 0 || random.length > 0 || declassify.length > 0) {
+    if (
+      clock.length > 0 || random.length > 0 || declassify.length > 0 ||
+      schemaDecode.length > 0
+    ) {
       result = result.set(item.id, {
         clock: uniqueSortedSpans(clock),
         random: uniqueSortedSpans(random),
         declassify: uniqueSortedSpans(declassify),
+        schemaDecode: uniqueSortedSpans(schemaDecode),
       });
     }
   }
@@ -195,6 +214,7 @@ export function ambientSummaryOf(
         clock: entry.clock.length > 0,
         random: entry.random.length > 0,
         declassify: entry.declassify.length > 0,
+        schemaDecode: entry.schemaDecode.length > 0,
       });
     }
   }
@@ -213,6 +233,7 @@ export function ambientKeyOf(
       entry[1].clock,
       entry[1].random,
       entry[1].declassify,
+      entry[1].schemaDecode,
     ]);
   return JSON.stringify(entries);
 }

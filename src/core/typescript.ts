@@ -7,6 +7,8 @@ import {
   declarationTypeText,
   type EmitError,
   emitModule,
+  emitModuleWithOptions,
+  type EmitOptions,
 } from "./emit/emit.ts";
 import type { EmittedModule } from "./emit/emitted_module.ts";
 import { buildSpanTable, type SpanTable } from "./emit/spans.ts";
@@ -32,6 +34,7 @@ export type EmitProjectError =
  */
 export function emitProject(
   lowered: ReadonlyMap<string, Result<ModuleIR, LowerError>>,
+  options?: EmitOptions,
 ): ReadonlyMap<string, Result<EmittedModule, EmitProjectError>> {
   const results = new Map<string, Result<EmittedModule, EmitProjectError>>();
   for (const [name, result] of lowered) {
@@ -42,7 +45,12 @@ export function emitProject(
       });
       continue;
     }
-    results.set(name, emitModule(result.value));
+    results.set(
+      name,
+      options === undefined
+        ? emitModule(result.value)
+        : emitModuleWithOptions(result.value, options),
+    );
   }
   return results;
 }
@@ -76,6 +84,7 @@ export class TypeScriptOutputs {
   ): {
     readonly lowered: Result<ModuleIR, LowerError>;
     readonly output: OutputEntry;
+    readonly options: EmitOptions;
   } | undefined {
     const lowered = revision.lowered(name);
     if (lowered === undefined) return undefined;
@@ -84,7 +93,10 @@ export class TypeScriptOutputs {
       output = {};
       this.entries.set(lowered, output);
     }
-    return { lowered, output };
+    const options: EmitOptions = revision.config.nominalBrands
+      ? { nominalBrands: true }
+      : {};
+    return { lowered, output, options };
   }
 
   private emittedFor(
@@ -92,15 +104,18 @@ export class TypeScriptOutputs {
     found: {
       readonly lowered: Result<ModuleIR, LowerError>;
       readonly output: OutputEntry;
+      readonly options: EmitOptions;
     },
   ): Result<EmittedModule, EmitProjectError> {
-    const { lowered, output: entry } = found;
+    const { lowered, output: entry, options } = found;
     if (entry.emitted === undefined) {
       this.emits++;
-      entry.emitted = lowered.ok ? emitModule(lowered.value) : {
-        ok: false,
-        error: { tag: "lowering", module: name, error: lowered.error },
-      };
+      entry.emitted = lowered.ok
+        ? emitModuleWithOptions(lowered.value, options)
+        : {
+          ok: false,
+          error: { tag: "lowering", module: name, error: lowered.error },
+        };
     }
     return entry.emitted;
   }
@@ -119,6 +134,7 @@ export class TypeScriptOutputs {
     found: {
       readonly lowered: Result<ModuleIR, LowerError>;
       readonly output: OutputEntry;
+      readonly options: EmitOptions;
     },
   ): Result<SpanTable, EmitProjectError> {
     const entry = found.output;
@@ -237,7 +253,11 @@ export function hoverAt(
   };
 }
 
-export { emitModule } from "./emit/emit.ts";
+export {
+  emitModule,
+  emitModuleWithOptions,
+  type EmitOptions,
+} from "./emit/emit.ts";
 export type { EmittedModule } from "./emit/emitted_module.ts";
 export {
   buildSpanTable,

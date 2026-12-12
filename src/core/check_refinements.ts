@@ -750,7 +750,10 @@ export function RefinementChecker(
     ) {
       return exprBounds(call.args[0], target, true);
     }
-    if (call?.name === "filter" && call.args.length >= 1) {
+    if (
+      (call?.name === "filter" || call?.name === "filterMap") &&
+      call.args.length >= 1
+    ) {
       const out: Predicate[] = [];
       const lower = compare(zero, "<=", target);
       if (lower !== undefined) out[out.length] = lower;

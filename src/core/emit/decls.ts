@@ -522,6 +522,36 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
         ";",
       ];
     }
+    if (declarationEmitterScope.isLocalNominalBranded(d.id)) {
+      const brand = declarationEmitterScope.sealedBrand(d.id);
+      const nominal = declarationEmitterScope.nominal();
+      return [
+        `declare const ${brand}: unique symbol;`,
+        hard,
+        assignment(
+          [keyword, "const ", d.name],
+          [
+            `${nominal}<typeof ${brand}>()`,
+            callArguments([plainEmitted(schemaExpr)]),
+          ],
+          undefined,
+        ),
+        ";",
+        hard,
+        group(
+          [
+            keyword,
+            "type ",
+            d.name,
+            " =",
+            indent([line, `typeof ${d.name}.Type`]),
+          ],
+          undefined,
+          undefined,
+        ),
+        ";",
+      ];
+    }
     return [
       assignment(
         [keyword, "const ", d.name],
@@ -559,7 +589,7 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       [
         [predicateDoc(d.predicate, input), " ||"],
         line,
-        JSON.stringify(`expected ${d.name}`),
+        JSON.stringify(d.predicateMessage ?? `expected ${d.name}`),
       ],
       0,
     );
@@ -838,7 +868,12 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       const argumentsDoc: Doc[] = [];
       const statements: Doc[] = [];
       const decodeOptions = emitted(
-        bracketed("{", "}", ['onExcessProperty: "error"'], true),
+        bracketed(
+          "{",
+          "}",
+          ['errors: "all"', 'onExcessProperty: "error"'],
+          true,
+        ),
         PREC.member,
         { huggable: true },
       );

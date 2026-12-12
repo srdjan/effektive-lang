@@ -421,9 +421,18 @@ export function transferredRequirements(
     } else if (fact.kind === "builtin") {
       if (
         fact.name === "map" || fact.name === "filter" ||
-        fact.name === "traverse" || fact.name === "sort"
+        fact.name === "filterMap" || fact.name === "traverse" ||
+        fact.name === "sort" || fact.name === "first" ||
+        fact.name === "last"
       ) {
         into = addValue(argsOf(node)[0], emptySet<NodeId>(), undefined);
+        if (fact.name === "filterMap") {
+          into = addCallbackResult(argsOf(node)[1]);
+        }
+      } else if (fact.name === "reduce1") {
+        const args = argsOf(node);
+        into = addValue(args[0], emptySet<NodeId>(), undefined);
+        into = addCallbackResult(args[1]);
       } else if (fact.name === "fold") {
         const args = argsOf(node);
         into = addValue(args[0], emptySet<NodeId>(), undefined);

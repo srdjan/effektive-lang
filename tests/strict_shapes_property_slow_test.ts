@@ -968,6 +968,48 @@ const POSITIONS: readonly Position3[] = [
     expected: (d) => d.a,
   },
   {
+    name: "first",
+    label: "array",
+    result: "Int",
+    operand: "mkPairInts()",
+    body: (o) => `first(${o})`,
+    expected: (d) => d.a,
+  },
+  {
+    name: "last",
+    label: "array",
+    result: "Int",
+    operand: "mkPairInts()",
+    body: (o) => `last(${o})`,
+    expected: (d) => d.c,
+  },
+  {
+    name: "parse",
+    label: "value",
+    result: "Int",
+    operand: "mkInt()",
+    body: (o) =>
+      `match parse<PosInt>(${o}) { Some(value) => Int(value), None => 0 }`,
+    expected: (d) => d.a,
+  },
+  {
+    name: "filterMap",
+    label: "array",
+    result: "Int[]",
+    operand: "mkInts()",
+    body: (o, d) =>
+      `filterMap(${o}, (x: Int) => if (x >= ${d.a}) { Some(x) } else { None })`,
+    expected: (d) => [d.a, d.b, d.c].filter((x) => x >= d.a),
+  },
+  {
+    name: "reduce1",
+    label: "array",
+    result: "Int",
+    operand: "mkPairInts()",
+    body: (o) => `reduce1(${o}, (acc: Int, x: Int) => acc + x)`,
+    expected: (d) => d.a + d.b + d.c,
+  },
+  {
     name: "declassify",
     label: "secret",
     result: "Int",
@@ -1227,7 +1269,7 @@ const L3_SEEDS = [3] as const;
 for (const seed of L3_SEEDS) {
   Deno.test(`BP2-33.L3: seed ${seed} an effectful operand gives the value of its bind-first form`, async () => {
     const programs = operandPrograms(makeRandom(seed));
-    assertEquals(programs.length, 96);
+    assertEquals(programs.length, 106);
     const ran = await runPrograms(programs, "effektive-shapes-l3-");
     assertValues(seed, ran);
   });

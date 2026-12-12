@@ -41,12 +41,20 @@ export type ArchitectureRuleConfig = {
   readonly writtenContracts?: true;
   /** Reject `if` guards already guaranteed or contradicted by refined types and facts in scope. */
   readonly forbidRedundantGuards?: true;
+  /** Reject exported functions whose parameters accept `unknown` (raw unparsed data). */
+  readonly forbidUnknownInput?: true;
+  /** Reject exported declarations that call `schemaDecode` directly or transitively. */
+  readonly forbidSchemaDecode?: true;
+  /** Apply checked entry validation to every explicitly-annotated data parameter of exported effectful functions. */
+  readonly checkedExports?: true;
 };
 export type ProjectConfig = {
   /** The first matching rule controls a module. No rules leave imports unrestricted. */
   readonly imports?: readonly ImportRuleConfig[];
   /** Architectural constraints enforced across matching module globs. */
   readonly architecture?: readonly ArchitectureRuleConfig[];
+  /** Emit phantom unique-symbol TypeScript brands on unsealed untagged nominal types. */
+  readonly nominalBrands?: true;
 };
 type ConfigKey = string;
 type ImportPermission = boolean;
@@ -66,7 +74,11 @@ export function configKey(config: ProjectConfig): ConfigKey {
       rule.forbidDeclassify ?? false,
       rule.writtenContracts ?? false,
       rule.forbidRedundantGuards ?? false,
+      rule.forbidUnknownInput ?? false,
+      rule.forbidSchemaDecode ?? false,
+      rule.checkedExports ?? false,
     ]) ?? null,
+    config.nominalBrands ?? false,
   ]);
 }
 export type ConfigError = {
@@ -109,7 +121,11 @@ function keySpan(text: string, name: string, from: number): Span {
     ? { source: CONFIG_FILE, start: 0, end: 0 }
     : { source: CONFIG_FILE, start: at, end: at + quoted.length };
 }
-const TOP_KEYS: readonly string[] = ["imports", "architecture"];
+const TOP_KEYS: readonly string[] = [
+  "imports",
+  "architecture",
+  "nominalBrands",
+];
 const IMPORT_RULE_KEYS: readonly string[] = ["from", "allow"];
 const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "from",
@@ -122,6 +138,9 @@ const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "forbidDeclassify",
   "writtenContracts",
   "forbidRedundantGuards",
+  "forbidUnknownInput",
+  "forbidSchemaDecode",
+  "checkedExports",
 ];
 const MODULE_SEGMENT_CHARACTERS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-";
@@ -391,6 +410,33 @@ export function parseConfig(
           } \`forbidRedundantGuards\` must be boolean`,
         );
       }
+      const forbidUnknownInput = entry["forbidUnknownInput"];
+      if (
+        forbidUnknownInput !== undefined &&
+        typeof forbidUnknownInput !== "boolean"
+      ) {
+        return invalid(
+          `architecture entry ${i + 1} \`forbidUnknownInput\` must be boolean`,
+        );
+      }
+      const forbidSchemaDecode = entry["forbidSchemaDecode"];
+      if (
+        forbidSchemaDecode !== undefined &&
+        typeof forbidSchemaDecode !== "boolean"
+      ) {
+        return invalid(
+          `architecture entry ${i + 1} \`forbidSchemaDecode\` must be boolean`,
+        );
+      }
+      const checkedExports = entry["checkedExports"];
+      if (
+        checkedExports !== undefined &&
+        typeof checkedExports !== "boolean"
+      ) {
+        return invalid(
+          `architecture entry ${i + 1} \`checkedExports\` must be boolean`,
+        );
+      }
       const parseServiceList = (
         field: "allowServices" | "forbidServices",
       ): Result<readonly string[] | undefined, string> => {
@@ -450,14 +496,32 @@ export function parseConfig(
       if (forbidRedundantGuards) {
         built = { ...built, forbidRedundantGuards: true };
       }
+      if (forbidUnknownInput) {
+        built = { ...built, forbidUnknownInput: true };
+      }
+      if (forbidSchemaDecode) {
+        built = { ...built, forbidSchemaDecode: true };
+      }
+      if (checkedExports) {
+        built = { ...built, checkedExports: true };
+      }
       rules[rules.length] = built;
     }
     architecture = rules;
+  }
+  const nominalBrandsData = data["nominalBrands"];
+  if (
+    nominalBrandsData !== undefined && typeof nominalBrandsData !== "boolean"
+  ) {
+    return invalid("`nominalBrands` must be boolean");
   }
   let config: ProjectConfig = {};
   if (imports !== undefined) config = { ...config, imports: imports };
   if (architecture !== undefined) {
     config = { ...config, architecture: architecture };
+  }
+  if (nominalBrandsData) {
+    config = { ...config, nominalBrands: true };
   }
   return { ok: true, value: { config: config, diagnostics: diagnostics } };
 }

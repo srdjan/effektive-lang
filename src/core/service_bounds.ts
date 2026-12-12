@@ -180,6 +180,37 @@ function containsEffectOrFailure(
   }
 }
 
+function containsUnknownData(
+  table: TypeReader,
+  ref: TypeRef,
+  seen: Set<TypeRef> | undefined,
+): boolean {
+  let visited = seen ?? emptySet<TypeRef>();
+  if (visited.has(ref)) return false;
+  visited = visited.add(ref);
+  const node = table.node(ref);
+  if (node.kind === "primitive") return node.name === "unknown";
+  if (node.kind === "named") {
+    const target = isTypeId(node.id)
+      ? table.aliasOf(node.id) ?? table.nominalBodyOf(node.id)
+      : undefined;
+    return target !== undefined &&
+      containsUnknownData(table, target, visited);
+  }
+  if (
+    node.kind === "array" || node.kind === "tuple" || node.kind === "record" ||
+    node.kind === "union" || node.kind === "option"
+  ) {
+    return childTypes(node).some((child) =>
+      containsUnknownData(table, child, visited)
+    );
+  }
+  if (node.kind === "ref") {
+    return containsUnknownData(table, node.element, visited);
+  }
+  return false;
+}
+
 /** Evaluates `effektive.json` `architecture` rules against exported declarations. */
 export function architectureRuleDiagnostics(
   input: ArchitectureRuleInput,
@@ -302,6 +333,20 @@ export function architectureRuleDiagnostics(
           })),
         );
       }
+      if (
+        rule.forbidSchemaDecode !== undefined && ambient !== undefined &&
+        ambient.schemaDecode.length > 0
+      ) {
+        found[found.length] = makeDiagnosticWithRelated(
+          "requirement-contract/004",
+          `\`${name}\` calls \`schemaDecode\`, which the \`architecture\` rule for \`${input.module}\` forbids`,
+          nameSpan,
+          ambient.schemaDecode.map((span) => ({
+            span: span,
+            message: "calls `schemaDecode` here",
+          })),
+        );
+      }
     }
     return found;
   }
@@ -349,6 +394,20 @@ export function architectureRuleDiagnostics(
           fn.signature.nameSpan,
           related,
         );
+      }
+    }
+    const forbidsUnknownInput = input.rules.some((rule) =>
+      rule.forbidUnknownInput !== undefined
+    );
+    if (forbidsUnknownInput) {
+      for (const parameter of fn.signature.parameters) {
+        if (containsUnknownData(input.table, parameter.type.ref, undefined)) {
+          diagnostics[diagnostics.length] = makeDiagnostic(
+            "requirement-contract/004",
+            `\`${fn.signature.name}\` parameter \`${parameter.name}\` accepts \`unknown\`, which the \`architecture\` rule for \`${input.module}\` forbids; parse raw input at the boundary`,
+            parameter.span,
+          );
+        }
       }
     }
     if (requiresWrittenContracts) {

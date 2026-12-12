@@ -289,6 +289,31 @@ const DIRECT: readonly StageRow[] = [
     call: "{ const xs = lead(); if (len(xs) > 0) { get(xs, 0) } else { 0 } }",
   },
   {
+    name: "first",
+    value: LIST,
+    pipe: "first",
+    call: "{ const xs = lead(); if (len(xs) > 0) { first(xs) } else { 0 } }",
+  },
+  {
+    name: "last",
+    value: LIST,
+    pipe: "last",
+    call: "{ const xs = lead(); if (len(xs) > 0) { last(xs) } else { 0 } }",
+  },
+  {
+    name: "reduce1",
+    value: LIST,
+    pipe: "reduce1((a: Int, b: Int) => a + b)",
+    call:
+      "{ const xs = lead(); if (len(xs) > 0) { reduce1(xs, (a: Int, b: Int) => a + b) } else { 0 } }",
+  },
+  {
+    name: "filterMap",
+    value: LIST,
+    pipe: "filterMap((x: Int) => Some(x))",
+    call: "filterMap(lead(), (x: Int) => Some(x))",
+  },
+  {
     name: "tryInt",
     value: "1",
     pipe: "tryInt",
@@ -327,6 +352,10 @@ const OTHER: readonly (readonly [string, readonly string[]])[] = [
     "type-mismatch/004 `mergeLayers` takes 2 arguments, but 1 is given",
   ]],
   ["now", ["type-mismatch/004 `now` takes 0 arguments, but 1 is given"]],
+  ["parse", [
+    "type-mismatch/010 `parse` requires direct call syntax",
+    "type-mismatch/010 `parse` needs a target type argument `parse<T>(value)` or an expected `Option<T>` type",
+  ]],
   ["random", ["type-mismatch/004 `random` takes 0 arguments, but 1 is given"]],
   ["randomInt", [
     "type-mismatch/004 `randomInt` takes 2 arguments, but 1 is given",
@@ -519,8 +548,8 @@ for (
       rows: DIRECT,
       message: (name: string) =>
         `type-mismatch/010 \`${name}\` requires direct call syntax`,
-      accepted: 104,
-      rejected: 112,
+      accepted: 136,
+      rejected: 144,
     },
     {
       label: "retired",
@@ -588,7 +617,7 @@ Deno.test("BP2-20.L1: each other prelude name gives its exact diagnostics as a s
       tally(counts, "other rejected");
     }
   }
-  assertEquals(sorted(counts), [["other rejected", 240]]);
+  assertEquals(sorted(counts), [["other rejected", 248]]);
 });
 
 Deno.test("BP2-20.L1: the tables cover each prelude name once", () => {

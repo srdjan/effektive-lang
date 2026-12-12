@@ -1,0 +1,12 @@
+import { Endpoint, Int } from "./domain.eff"
+
+const endpointSchema: Schema<Endpoint> = schema()
+
+export const decodeEndpointAll = (
+  raw: unknown,
+): Endpoint fails SchemaError ~>
+  schemaDecode(endpointSchema, raw, { errors: "all" })
+
+export const registerEndpoint = (
+  ep: Endpoint,
+): Int fails SchemaError ~> Int(ep.port)

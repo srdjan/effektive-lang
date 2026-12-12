@@ -162,7 +162,8 @@ export function hasOuterRefWrite(
     const builtin = builtinPrefixOf(expr.callee);
     if (
       builtin === "map" || builtin === "traverse" ||
-      builtin === "filter" || builtin === "fold"
+      builtin === "filter" || builtin === "filterMap" ||
+      builtin === "fold" || builtin === "reduce1"
     ) {
       const callbackIndex = builtin === "fold" ? 2 : 1;
       return expr.arguments.some((arg, index) =>

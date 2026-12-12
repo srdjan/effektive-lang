@@ -71,7 +71,9 @@ function checkBuiltinShape(
   else if (name === "len") report = checkLenShape(report, env, type, wrong);
   else if (name === "at") report = checkAtShape(report, env, type, wrong);
   else if (name === "get") report = checkGetShape(report, env, type, wrong);
-  else if (name === "tryInt") {
+  else if (name === "first" || name === "last") {
+    report = checkEdgeElementShape(report, env, type, wrong);
+  } else if (name === "tryInt") {
     report = checkTryIntShape(report, env, type, wrong);
   } else if (name === "concat") {
     report = checkConcatShape(report, env, type, wrong);
@@ -195,6 +197,23 @@ function checkGetShape(
     array?.kind !== "array" ||
     !same(env, type.result, array.element)
   ) report = wrong(report, "returns the array element type");
+  return requirePure(report, type, wrong);
+}
+
+/** `first` and `last` are `(E[]) => E`, pure with no failure or requirement. */
+function checkEdgeElementShape(
+  report: Report,
+  env: World["env"],
+  type: FunctionType,
+  wrong: Wrong,
+): Report {
+  const array = type.parameters[0];
+  if (type.parameters.length !== 1 || array.kind !== "array") {
+    report = wrong(report, "takes one array parameter");
+  }
+  if (array?.kind !== "array" || !same(env, type.result, array.element)) {
+    report = wrong(report, "returns the array element type");
+  }
   return requirePure(report, type, wrong);
 }
 
@@ -325,7 +344,7 @@ function checkAllShape(
 function checkCallbackShape(
   report: Report,
   env: World["env"],
-  name: "map" | "filter" | "fold" | "traverse",
+  name: "map" | "filter" | "filterMap" | "fold" | "reduce1" | "traverse",
   type: FunctionType,
   path: string,
   span: Span,
@@ -335,7 +354,7 @@ function checkCallbackShape(
   if (!CALLBACK_SHAPES[name].counts.includes(count)) {
     return wrong(report, `has an invalid parameter count ${count}`);
   }
-  if (name === "traverse" && count === 3) {
+  if ((name === "traverse" || name === "filterMap") && count === 3) {
     if (!isConcurrencyType(env, type.parameters[2])) {
       report = wrong(
         report,
@@ -352,19 +371,21 @@ function checkCallbackShape(
   if (callback.kind !== "function") {
     return wrong(report, "takes a function as its last parameter");
   }
-  const effectful = name === "traverse" ||
+  const concurrent = name === "traverse" ||
+    (name === "filterMap" && count === 3);
+  const effectful = concurrent ||
     !isQuiet(invocationOf(callback));
   if (
     type.execution !== (effectful ? "effect" : "pure") ||
-    (name === "traverse" && callback.execution !== "effect") ||
+    (concurrent && callback.execution !== "effect") ||
     !sameSet(type.effects.failures, callback.effects.failures) ||
     !sameSet(type.effects.requirements, callback.effects.requirements)
   ) {
     report = report.add(
       AREA.contracts,
       path,
-      name === "traverse"
-        ? "traverse invokes an effect callback and carries its failures and requirements"
+      concurrent
+        ? `${name} invokes an effect callback and carries its failures and requirements`
         : `${name} invokes its callback and carries its failures and requirements`,
       span,
     );
@@ -378,6 +399,17 @@ function checkCallbackShape(
       same(env, type.result, accumulator);
     if (!ok) {
       return wrong(report, "does not keep one accumulator type");
+    }
+    return report;
+  }
+  if (name === "reduce1") {
+    const ok = callback.parameters.length === 2 &&
+      same(env, callback.parameters[0], first.element) &&
+      same(env, callback.parameters[1], first.element) &&
+      same(env, callback.result, first.element) &&
+      same(env, type.result, first.element);
+    if (!ok) {
+      return wrong(report, "does not keep one element accumulator type");
     }
     return report;
   }
@@ -395,6 +427,19 @@ function checkCallbackShape(
       result.kind !== "array" || !same(env, result.element, callback.result)
     ) {
       return wrong(report, "returns an array of the callback result");
+    }
+    return report;
+  }
+  if (name === "filterMap") {
+    const cbResult = unfold(env, callback.result);
+    if (
+      result.kind !== "array" || cbResult.kind !== "option" ||
+      !same(env, result.element, cbResult.element)
+    ) {
+      return wrong(
+        report,
+        "returns an array of the callback Option element",
+      );
     }
     return report;
   }

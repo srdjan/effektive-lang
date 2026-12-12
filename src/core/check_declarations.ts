@@ -40,7 +40,10 @@ import { predicateFromSource } from "./predicate_source.ts";
 import type { Predicate } from "./predicates.ts";
 import type { ModuleInfo } from "./project.ts";
 import type { Span } from "./source.ts";
+import { TokenKind } from "./lex.ts";
 import {
+  childrenOf,
+  decodeString,
   kindOf,
   type NodeId,
   nodeSpan,
@@ -75,11 +78,13 @@ import {
   shortName,
 } from "./ids.ts";
 import {
+  arrowTokenOf,
   functionParts,
   initOf,
   isTypeKind,
   kidsOf,
   kidsOfKind,
+  tokenKindOf,
 } from "./syntax_queries.ts";
 import { compareText } from "./util.ts";
 import {
@@ -138,6 +143,7 @@ function createModuleChecker(
   env: TypeEnv,
   servicesById: Map<ServiceId, ServiceDecl>,
   lifecyclesByState: Map<TypeId, LifecycleDecl>,
+  checkedExports: boolean,
 ): ModuleChecker {
   let checker: ModuleChecker;
   let serviceIndex = servicesById;
@@ -352,6 +358,7 @@ function createModuleChecker(
     let definition: TypeDecl["definition"];
     let record = false;
     let predicate: TypeDecl["predicate"];
+    let predicateMessage: string | undefined;
     const refinement =
       kidsOfKind(tree, entry.node, SyntaxKind.RefinementClause)[0];
     // A literal record keeps its field spans, for the tag checks.
@@ -379,6 +386,22 @@ function createModuleChecker(
         );
         if (compiled.ok) {
           predicate = compiled.value;
+          const messageToken = [...childrenOf(tree, refinement)].find((child) =>
+            tokenKindOf(tree, child) === TokenKind.String
+          );
+          if (messageToken !== undefined) {
+            const decoded = decodeString(nodeText(tree, messageToken));
+            if (decoded !== undefined && decoded.length === 0) {
+              lowerer = lowerer.report(
+                "declaration/018",
+                "a refinement failure message cannot be empty",
+                nodeSpan(tree, messageToken),
+                undefined,
+              );
+            } else if (decoded !== undefined) {
+              predicateMessage = decoded;
+            }
+          }
         } else {
           lowerer = lowerer.report(
             "declaration/018",
@@ -476,9 +499,14 @@ function createModuleChecker(
       }
       definition = { kind: "alias", type: lowered.ir };
     }
-    let declarationOptions: { readonly predicate?: Predicate } = {};
+    let declarationOptions: {
+      readonly predicate?: Predicate;
+      readonly predicateMessage?: string;
+    } = {};
     if (predicate !== undefined) {
-      declarationOptions = { predicate: predicate };
+      declarationOptions = predicateMessage === undefined
+        ? { predicate: predicate }
+        : { predicate: predicate, predicateMessage: predicateMessage };
       if (refinement !== undefined) {
         refinementSpans = refinementSpans.set(id, nodeSpan(tree, refinement));
       }
@@ -1266,19 +1294,35 @@ function createModuleChecker(
     const bindingFn = bindingFunction?.node.parameters.length === written.length
       ? bindingFunction
       : undefined;
+    const arrowToken = arrowTokenOf(tree, arrow);
+    const enforceCheckedExport = checkedExports && entry.exported &&
+      arrowToken !== undefined &&
+      tokenKindOf(tree, arrowToken) === TokenKind.EffectArrow &&
+      bindingFn?.ir.execution !== "pure";
     const parameters: ParameterSignature[] = written.map((p, i) => {
       if (p.annotated) {
-        return entry.exported && p.inferred &&
-            (bindingFn === undefined ||
-              bindingFn.node.parameters[i] === table.unknown)
-          ? {
+        if (
+          entry.exported && p.inferred &&
+          (bindingFn === undefined ||
+            bindingFn.node.parameters[i] === table.unknown)
+        ) {
+          return {
             ...p,
             omittableUnknown: {
               ...p.span,
               start: p.span.start + p.name.length,
             },
-          }
-          : p;
+          };
+        }
+        if (
+          enforceCheckedExport && !p.inferred &&
+          p.type.ref !== table.unknown &&
+          dataOnly(table, p.type.ref, "entry", false) &&
+          table.foreignSealedOf(env.module, p.type.ref) === undefined
+        ) {
+          return { ...p, checkedEntry: true };
+        }
+        return p;
       }
       if (bindingFn === undefined) return p;
       return {
@@ -1472,6 +1516,24 @@ export function checkModuleDeclarations(
   table: TypeTable,
   imported: ReadonlyMap<string, TypeGraph>,
 ): ModuleDeclarations {
+  return checkModuleDeclarationsWithOptions(
+    info,
+    resolution,
+    module,
+    table,
+    imported,
+    false,
+  );
+}
+
+export function checkModuleDeclarationsWithOptions(
+  info: ModuleInfo,
+  resolution: ModuleResolution,
+  module: ModuleName,
+  table: TypeTable,
+  imported: ReadonlyMap<string, TypeGraph>,
+  checkedExports: boolean,
+): ModuleDeclarations {
   let services = emptyMap<ServiceId, ServiceDecl>();
   let lifecycles = emptyMap<TypeId, LifecycleDecl>();
   for (const graph of imported.values()) {
@@ -1496,5 +1558,11 @@ export function checkModuleDeclarations(
     services: services,
     lifecycles: lifecycles,
   };
-  return createModuleChecker(info, env, services, lifecycles).run();
+  return createModuleChecker(
+    info,
+    env,
+    services,
+    lifecycles,
+    checkedExports,
+  ).run();
 }

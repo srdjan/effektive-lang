@@ -3116,6 +3116,7 @@ export const readEntry = (input): Option<Text> fails SchemaError ~> readOpt(inpu
   assertStringIncludes(
     sensitive,
     `Schema.decodeUnknownEffect(Schema.toType(HasToString), {
+      errors: "all",
       onExcessProperty: "error",
     })($fields(input))`,
   );

@@ -418,6 +418,7 @@ function applyPredicateChecks(
   baseKind: "int" | "number" | "string" | "array" | "other",
   predicate: Predicate,
   label: string,
+  predicateMessage: string | undefined,
 ): string {
   const bounds = extractBounds(predicate);
   const checks: string[] = [];
@@ -441,7 +442,7 @@ function applyPredicateChecks(
   if (bounds.hasExtra || checks.length === 0) {
     checks[checks.length] = `Schema.makeFilter(($v: any) => ${
       emitPredicateJs(predicate, "$v")
-    } || ${JSON.stringify(`expected ${label}`)})`;
+    } || ${JSON.stringify(predicateMessage ?? `expected ${label}`)})`;
   }
   return `${baseExpr}.check(${checks.join(", ")})`;
 }
@@ -589,7 +590,13 @@ function createSchemaEmitter(world: WorldDecls): SchemaEmitter {
       inner = emitType(base, forArbitrary);
     }
     if (decl.predicate !== undefined) {
-      inner = applyPredicateChecks(inner, baseKind, decl.predicate, decl.name);
+      inner = applyPredicateChecks(
+        inner,
+        baseKind,
+        decl.predicate,
+        decl.name,
+        decl.predicateMessage,
+      );
     }
     if (decl.definition.secret) {
       return `Schema.RedactedFromValue(${inner})`;

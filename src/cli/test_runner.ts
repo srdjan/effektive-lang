@@ -4,7 +4,7 @@
 // isolated temporary directory (or emit it via `--emit <path>`).
 
 import {
-  emitModule,
+  emitModuleWithOptions,
   formatReplayReport,
   generateReplayHarness,
   type ModuleIR,
@@ -70,7 +70,10 @@ export async function runReplayTest(
     checkedModules.set(name, checked);
     irModules.set(name, lowered.value);
     if (options.emit === undefined) {
-      const emitted = emitModule(lowered.value);
+      const emitted = emitModuleWithOptions(
+        lowered.value,
+        revision.config.nominalBrands ? { nominalBrands: true } : {},
+      );
       if (!emitted.ok) {
         io.stderr(
           `effektive: cannot emit module \`${name}\`: ${emitted.error.message}\n`,

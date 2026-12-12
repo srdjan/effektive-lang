@@ -454,7 +454,12 @@ export function emitFilesWithProject(
       `diagnostics: ${project.diagnostics.map((d) => d.code).join(", ")}`,
     );
   }
-  const emitted = emitProject(lowerProject(project));
+  const emitted = emitProject(
+    lowerProject(project),
+    project.analysis.project.config.nominalBrands
+      ? { nominalBrands: true }
+      : undefined,
+  );
   const result = new Map<string, EmittedModule>();
   for (const [name, module] of emitted) {
     if (!module.ok) throw new Error(JSON.stringify(module.error));

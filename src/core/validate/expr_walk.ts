@@ -24,6 +24,7 @@ export function exprChildren(e: Expr): readonly Expr[] {
   }
   if (e.kind === "nominal") return [e.value];
   if (e.kind === "declassify") return [e.value];
+  if (e.kind === "parse") return [e.value];
   if (e.kind === "some") return [e.value];
   if (e.kind === "run") return [e.value];
   if (e.kind === "scoped") return [e.value];

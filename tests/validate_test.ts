@@ -458,7 +458,7 @@ function codesOf(ir: unknown, sources: ReadonlyMap<string, string>): string[] {
   ].sort();
 }
 
-for (const version of [1, 2, 3, 4, 8, 9, 10, 11, 13, 14]) {
+for (const version of [1, 2, 3, 4, 8, 9, 10, 11, 13, 14, 15, 16]) {
   Deno.test(`version ${version} IR is rejected with the required wire version`, () => {
     const lowered = lowerText("type Count = int\nconst one = (): Count => 1");
     const previous = copy(lowered.ir) as unknown as { version: number };
@@ -470,7 +470,7 @@ for (const version of [1, 2, 3, 4, 8, 9, 10, 11, 13, 14]) {
     assert(
       diagnostics.some((diagnostic) =>
         diagnostic.code === "validation/008" &&
-        diagnostic.message.includes("light-functional-ir version 16") &&
+        diagnostic.message.includes("light-functional-ir version 17") &&
         diagnostic.message.includes(`version ${version}`)
       ),
     );

@@ -256,6 +256,11 @@ type PositionalBuilders = {
 };
 const POSITIONAL_BUILDERS: PositionalBuilders = {
   "declassify": (arg) => ({ kind: "declassify", value: arg(0) }),
+  "parse": (arg, fact) => ({
+    kind: "parse",
+    target: fact.target,
+    value: arg(0),
+  }),
   "some": (arg) => ({ kind: "some", value: arg(0) }),
   "fail": (arg) => ({ kind: "fail", error: arg(0) }),
   "retry-schedule": (arg) => ({ kind: "retry-schedule", step: arg(0) }),
@@ -1186,12 +1191,20 @@ function BodyLowerer(
     annotation: Annotation,
   ): Expr {
     if (fact.op === "decode") {
-      return {
-        ...annotation,
-        kind: "schema-decode",
-        schema: arg(0),
-        input: arg(1),
-      };
+      return fact.allErrors
+        ? {
+          ...annotation,
+          kind: "schema-decode",
+          schema: arg(0),
+          input: arg(1),
+          allErrors: true,
+        }
+        : {
+          ...annotation,
+          kind: "schema-decode",
+          schema: arg(0),
+          input: arg(1),
+        };
     }
     if (fact.op === "encode") {
       return {
@@ -2026,7 +2039,7 @@ export function lowerModule(
     ok: true,
     value: {
       format: "light-functional-ir",
-      version: 16,
+      version: 17,
       module: module,
       sources: [checkedModule.path],
       imports: prelude === undefined

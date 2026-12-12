@@ -168,7 +168,7 @@ export const makePaidExisting = (paid: Paid): Paid ~>
 `,
   };
   const { ir } = lowerValid(files);
-  assertEquals(ir.version, 16);
+  assertEquals(ir.version, 17);
   const lc = ir.declarations.find((d): d is LifecycleDecl =>
     d.kind === "lifecycle"
   );

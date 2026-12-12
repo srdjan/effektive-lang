@@ -939,7 +939,10 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
     ) {
       return exprBounds(call.args[0], target, true);
     }
-    if (call?.call === "filter" && call.args.length >= 1) {
+    if (
+      (call?.call === "filter" || call?.call === "filterMap") &&
+      call.args.length >= 1
+    ) {
       const out: Predicate[] = [];
       const lower = compare(zero, "<=", target);
       if (lower !== undefined) out[out.length] = lower;
@@ -1452,6 +1455,21 @@ export function checkRefinementDeclaration(
   path: ValidationPath,
 ): Ctx {
   const predicate = declaration.predicate;
+  if (declaration.predicateMessage !== undefined) {
+    if (
+      predicate === undefined ||
+      typeof declaration.predicateMessage !== "string" ||
+      declaration.predicateMessage.length === 0
+    ) {
+      ctx = flag(
+        ctx,
+        AREA.types,
+        `${path}.predicateMessage`,
+        "a predicateMessage requires a non-empty string on a refined type",
+        declaration.span,
+      );
+    }
+  }
   if (predicate === undefined) return ctx;
   if (declaration.definition.kind !== "nominal") {
     ctx = flag(
