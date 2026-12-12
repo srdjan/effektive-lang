@@ -176,6 +176,8 @@
         "book-nominal-states",
         "book-nominal-match",
         "book-nominal-rules",
+        "book-secret-types",
+        "book-lifecycle",
         "book-core1-scope",
         "book-core1-stream",
         "book-core1-schema",
