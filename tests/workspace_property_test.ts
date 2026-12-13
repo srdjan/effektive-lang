@@ -574,7 +574,7 @@ Deno.test("BP2-38.L4: a transient inspection failure gives an error or the full 
     }
   }
   assertEquals(tallyOf(counts), {
-    "absolute error": 504,
+    "absolute error": 438,
     "entryKind error": 406,
     "list error": 214,
     "readText error": 66,

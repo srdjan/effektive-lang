@@ -50,6 +50,15 @@ export function containedProjectPath(
   root: string,
   relative: string,
 ): Result<string, FileFailure> {
+  return containedPath(fs, root, relative);
+}
+
+function containedPath(
+  fs: HostFs,
+  root: string,
+  relative: string,
+  knownRoot?: string,
+): Result<string, FileFailure> {
   const parts = relative.split("/");
   if (
     relative.includes("\\") ||
@@ -60,7 +69,7 @@ export function containedProjectPath(
       error: { message: "path is not relative to the project root" },
     };
   }
-  const resolvedRoot = realPath(fs, root);
+  const resolvedRoot = knownRoot ?? realPath(fs, root);
   if (resolvedRoot === undefined) {
     return { ok: false, error: { message: "project root cannot be resolved" } };
   }
@@ -145,7 +154,7 @@ export function readWorkspace(
         if (kind.value === "symlink") deferred.push(child);
         else visit(child);
       } else if (accepts(child)) {
-        const contained = containedProjectPath(fs, root, child);
+        const contained = containedPath(fs, root, child, realRoot);
         if (!contained.ok) {
           failure = `${child} cannot be read: ${contained.error.message}`;
           return;
