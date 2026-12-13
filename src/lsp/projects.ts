@@ -103,6 +103,8 @@ type ProjectPhase =
 interface DiskSession {
   readonly disk: DiskProgram;
   readonly outputs: TypeScriptOutputs;
+  /** The result for the last disk texts, including a configuration error. */
+  last: Result<Revision, ConfigError> | undefined;
   /** The module names of the last successful round, plus names whose removal failed. */
   modules: readonly string[];
   /** The reason last logged for each held module, so that a repeat stays silent. */
@@ -601,6 +603,7 @@ export class ProjectSet {
     const session = project.diskSession ??= {
       disk: new DiskProgram(project.root),
       outputs: new TypeScriptOutputs(),
+      last: undefined,
       modules: [],
       heldReasons: new Map(),
     };
@@ -618,7 +621,15 @@ export class ProjectSet {
       project.disk = workspace;
       project.dirty = true;
     }
-    const updated = disk.update(read.value);
+    if (
+      session.last === undefined || read.value.set.size > 0 ||
+      read.value.remove.length > 0
+    ) {
+      // A thrown update must leave the next save eligible to retry.
+      session.last = undefined;
+      session.last = disk.update(read.value);
+    }
+    const updated = session.last;
     if (!updated.ok) {
       log(1, describeConfigError(updated.error));
       return;
