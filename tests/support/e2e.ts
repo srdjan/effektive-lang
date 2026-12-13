@@ -320,7 +320,9 @@ async function runCli(
   argv: readonly string[],
   deadlineMs: number,
   before: ReadonlyMap<string, string>,
-): Promise<CliStep> {
+): Promise<
+  { readonly step: CliStep; readonly after: ReadonlyMap<string, string> }
+> {
   const result = await runProcess(
     {
       args: [
@@ -339,14 +341,16 @@ async function runCli(
     deadlineMs,
     `step ${argv.join(" ")}`,
   );
-  return {
+  const after = await hashFiles(dir);
+  const step: CliStep = {
     kind: "cli",
     argv,
     exit: result.exit,
     stdout: scrub(result.stdout, roots),
     stderr: scrub(result.stderr, roots),
-    files: changedFiles(before, await hashFiles(dir)),
+    files: changedFiles(before, after),
   };
+  return { step, after };
 }
 
 /**
@@ -383,7 +387,7 @@ export function runScenario(
     const project: Project = {
       root: dir,
       async cli(argv) {
-        const step = await runCli(
+        const { step, after } = await runCli(
           dir,
           roots,
           argv,
@@ -391,7 +395,7 @@ export function runScenario(
           state,
         );
         steps.push(step);
-        state = await hashFiles(dir);
+        state = after;
         return step;
       },
       async edit(path, text) {
