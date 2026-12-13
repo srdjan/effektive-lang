@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.25.0 - 2026-12-12
+## Unreleased
 
 - Completed Wave C of the Six First Principles type-driven soundness plan (stays on IR wire version 17 in the same release cycle, synced to `../effektive/public/typed-ir.ts`):
   - **Finite floating-point soundness & `real-difference` refinements (`P4a`, `P4b`)**: `number` schemas now emit `Schema.Finite` (rejecting `NaN`, `Infinity`, and `-Infinity` at every decoded boundary, checked entry, and `$hostCheck`); `where` clauses now support finite `number` order comparisons (`<`, `<=`, `>`, `>=`, `===`, `!==`) against exact IEEE-754 binary64 constants and numeric fields (e.g. `NonZeroRate = Rate where (x) => x !== 0`, `UnitInterval = Rate where (p) => p >= 0 && p <= 1`, `DiscountFactor = Rate where (x) => x > 0 && x <= 1`, `FloatBand = { lo: number, hi: number } where (r) => r.lo <= r.hi`, and mixed `int`/`number` comparisons), solved with exact $2^{1074}$-scaled `BigInt` binary64 arithmetic and lexicographic infinitesimal `(scaled, strictCount)` Bellman-Ford (`real-negative-cycle` certificates) while emitting `Number.isFinite(...) && <predicate>` filters and `Schema.isGreaterThan`/`Schema.isLessThan` bounds in `effektive test`.
@@ -20,6 +20,8 @@
   - **Uninhabited refinement rejection (`P3a`, `declaration/023`)**: every refined type declaration (outside `lifecycle` states, which continue reporting `lifecycle/004`) is statically checked for satisfiability against its stacked base predicates, required field refinements, and implicit `len >= 0` bounds in both the checker and the independent IR validator (`validate/refinements.ts` + `validate/lifecycle_checks.ts`).
   - **Anti-shotgun redundant-guard enforcement (`P3b`, `refinement/001`)**: added opt-in `forbidRedundantGuards: true` to `effektive.json` `architecture` rules, rejecting `if` branch guards already guaranteed (`else` unreachable) or contradicted (`then` unreachable) by refined types and facts in scope.
   - **Generalized monotone arithmetic & multi-spread length proofs (`P7a/b`)**: generalized scalar bound reduction across `+`, `-`, and `*` (proving `Positive + Positive : Positive`, `Positive + NonNeg : Positive`, `Positive * Positive : Positive`, `NonZero * NonZero : NonZero`, `HalfPercent + HalfPercent : Percent`, `p * 2 : Positive`, and `div(x, a + b)` / `div(x, a * b)` with independently verified proof certificates) and added per-spread lower bounds for multi-spread list concatenations (`[...nonEmpty, ...more]`, `[x, ...nonEmpty, ...more]`).
+
+## 0.25.0 - 2026-12-12
 
 - Added zero-boilerplate deterministic `TestClock` / `Random` / `Arbitrary` replay testing via `effektive test [root] [--seed <N>] [--samples <N>] [--emit <path>] [--json]`:
   - Pure IR-to-Effect-4.1.2 harness generator (`src/core/replay_harness.ts`, exported via `src/core/frontend.ts` and `src/core/mod.ts`) that extracts tight numeric interval (`isBetween` / `isGreaterThanOrEqualTo` / `isLessThanOrEqualTo`) and length (`isMinLength` / `isMaxLength`) bounds directly from IR `where` predicates, supports `secret` (`Schema.RedactedFromValue`), `sealed`, `tagged` records, `Option`, `Tuple`, `Union`, `optionalKey`, `Duration`/`Instant`, recursive `Schema.suspend`, and fallback `Schema.makeFilter` predicates.
