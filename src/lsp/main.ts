@@ -3,7 +3,7 @@
 // write. Log text goes to stderr and never to stdout. The end of stdin ends
 // the process: code 0 after `shutdown`, else 1.
 
-import { denoFs } from "../host/deno_io.ts";
+import { denoFs, writeAll } from "../host/deno_io.ts";
 import {
   encodeMessage,
   FrameDecoder,
@@ -12,17 +12,6 @@ import {
 import { LanguageServer } from "./server.ts";
 
 const textEncoder = new TextEncoder();
-
-/** Writes every byte. `writeSync` can return a short count on a pipe. */
-function writeAll(
-  stream: { writeSync(bytes: Uint8Array): number },
-  bytes: Uint8Array,
-): void {
-  let written = 0;
-  while (written < bytes.length) {
-    written += stream.writeSync(bytes.subarray(written));
-  }
-}
 
 const server = new LanguageServer({
   send: (message: OutgoingMessage) => {
