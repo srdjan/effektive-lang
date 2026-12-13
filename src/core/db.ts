@@ -493,7 +493,7 @@ export function Program(root: ProgramRoot | undefined): Program {
           entry === undefined || entry.text !== info.tree.text ||
           entry.rest !== keys.rest
         ) {
-          nextTable = nextTable.pruneModule(name);
+          if (entry !== undefined) nextTable = nextTable.pruneModule(name);
           return { kind: "check", keys: keys };
         }
         return {
