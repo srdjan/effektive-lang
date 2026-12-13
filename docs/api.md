@@ -351,12 +351,18 @@ equal. The lowering memo keeps the IR when the lowering key is equal.
 The output cache uses the reused lowering-result object as a weak key, keeping
 text and maps reusable without retaining old revisions.
 
-The check key holds five items: the text of the module, its path, the project
-configuration, and the analysis diagnostics of its file. The fifth item is the
-interface hash of each module that it reaches. The program calls the same
-per-module steps as `checkAnalysis`, in the same order. A revision therefore
-equals a run from scratch. The test `tests/db_test.ts` compares both after each
-edit of a sequence.
+The check key includes the module text, path, project configuration, and
+analysis diagnostics for that file. It also includes the interface hashes and
+exported ambient effects of the modules it reaches. A function can pass an
+ambient effect to a caller even when its own module has no architecture rule.
+For example, adding `sleep(1ms)` to a helper can cause a `forbidClock` diagnostic
+in an indirect caller without changing the helper's signature.
+
+The program calls the same per-module steps as `checkAnalysis`, in the same
+order. The test `tests/db_test.ts` compares incremental and fresh checks after
+each edit in a sequence. The CLI watch scenario in
+`tests/e2e/cli_slow_test.ts` checks that the indirect Clock diagnostic appears
+after an edit and clears after the repair.
 
 The lowering key holds the hash of the full interface payload of each reached
 module. The IR import of a module carries source spans of the imported
@@ -679,16 +685,15 @@ creates. The server does nothing when `writeOnSave` is false. `writeOnSave`
 comes from the initialization options, so a change takes effect after a restart
 of the server.
 
-The round uses the disk texts only. Unsaved text of an open document never
-reaches a generated file. The server reads the whole project from disk and
-updates a second `Program`, the disk program, which it creates on the first
-round. Then it writes the modules that `build` would write: each module without
-an error whose imported `.eff` modules are also written. It writes a file only
-when its text differs from the disk, so a deleted or partly written output is
-repaired on the next round. The first round of a session therefore writes every
-module whose generated files are missing or stale. A later round writes only the
-files whose text changed, for example the saved module and the importers whose
-generated code changed.
+The round uses disk texts only. Unsaved text of an open document never reaches
+a generated file. On the first round, the server creates a second `Program`
+for disk texts. It reads the whole project on every round. If the inputs
+are unchanged, it reuses the last disk result and still checks the generated
+files. It writes the modules that `build` would write. A module must have no
+errors, and its imported `.eff` modules must also be writable. The server
+writes a file when the generated text differs from the file on disk or the file
+is missing. This lets an unchanged save repair a deleted or partly written
+output.
 
 A module with an error keeps its last good `.ts` and `.ts.map` files, as `build`
 does. When a module left the project since an earlier round of the session, the
@@ -750,11 +755,12 @@ separate.
 
 ## Playground
 
-The playground is a static page in `playground/`. It runs the core in the
-browser. The examples are editable tabs. The page shows the problems, the
-generated TypeScript of each `.eff` file, and a hover with the
-contract and the backend type. It does not run the generated code. A reload
-discards the edits.
+The playground is a static page in `playground/`. It runs the compiler in the
+browser. Edit an example to see diagnostics and generated TypeScript. Hover
+over a name to see its contract and backend type. If a module has errors, the
+TypeScript pane keeps any previous successful output and identifies it as stale.
+The page does not run the generated code. File switches preserve edits and
+undo history. A reload discards them.
 
 Run `deno task playground:serve` and open `http://127.0.0.1:8790/`. The task
 builds the page first. `deno task playground:build [outDir]` only writes the
@@ -763,29 +769,29 @@ The build removes the output directory first, so it refuses every directory of
 the repository except `playground/dist/`.
 
 The build uses `deno bundle` with the CodeMirror 6 packages that `deno.json`
-pins. The highlighter uses the core lexer, so the page and the compiler agree on
-each token. The page is a dark workbench with a status bar that shows the
-cursor position, the contract at the cursor, and the compile time. For a
-`.eff` file with current output, the status bar also compares the code
-characters of the source with the generated TypeScript. Whitespace and
-whole-line comments do not count. Below 720
-pixels, the page shows one region at a time, and a bottom bar switches between
-them. From 720 pixels, the source and the TypeScript sit side by side above
-the problems. From 1024 pixels, the file tabs become an explorer in a left
-sidebar. The URL hash holds the active file, for example
-`#users.eff`.
+pins. Highlighting uses the compiler's tokens. Comments and valid line breaks
+in a refinement do not prevent the page from highlighting `where`.
 
-Fast tests cover the compile facade, the highlighter, and the page model without
-a browser. The slow test `tests/playground_build_slow_test.ts` runs the build.
-The headless browser scenario `tests/e2e/playground_browser.ts` checks that the
-page shows a diagnostic for a bad edit, recovers after the fix, and shows a
-hover. `deno task test:browser` runs it. On 2026-10-16, a manual browser
-review at 375 and 1280 pixels passed the playground acceptance checks (in git
-history). Three later commits changed the page: the 720 pixel threshold, the
-hover feedback, and the wrap indent. An automated browser review on 2026-10-21
-passed at 375, 720, and 1280 pixels after them, and the workbench layout passed
-an automated browser review at 375, 800, and 1280 pixels on 2026-10-26 (both
-recorded in git history). These reviews do not replace a manual review.
+The status bar shows the cursor position, the contract at the cursor, and the
+compile time. From 720 pixels, it also compares the source with its current
+generated TypeScript by counting code characters. Whitespace and whole-line
+comments do not count.
+
+Below 720 pixels, use the bottom tabs to switch between Source, Problems, and
+TypeScript. The status bar reserves two lines for the contract, which keeps the
+editor height steady when the contract changes. When a contract is visible,
+press Tab from the source editor to focus it. Scroll to read a longer contract.
+From 720 pixels, the source and TypeScript panes sit side by side. The Problems
+panel appears below them when there are diagnostics. From 1024 pixels, the file
+tabs sit in a left sidebar. The URL hash selects a file, such as `#users.eff`.
+Use browser Back to return to an earlier file selection.
+
+Fast tests cover the compile facade, the highlighter, and the page model
+without a browser. The slow test `tests/playground_build_slow_test.ts` runs
+the build. Run `deno task test:browser` for the headless Chromium scenarios.
+They check diagnostics, recovery, hover, keyboard focus, refinement
+highlighting, layout, and file history. See [testing](testing.md#end-to-end-scenarios)
+for the evidence and its limits.
 
 Historical API migration notes between earlier versions of the frontend,
 TypeScript, and IR APIs are preserved in git history (see also

@@ -100,7 +100,9 @@ deno task playground:serve
 ```
 
 Open <http://127.0.0.1:8790> to edit source and inspect diagnostics and generated
-TypeScript.
+TypeScript. Each file keeps its edits and undo history until you reload.
+See the [playground guide](docs/api.md#playground) for keyboard controls and
+mobile layout.
 
 ## Documentation
 

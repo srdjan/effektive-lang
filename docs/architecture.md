@@ -22,16 +22,17 @@ below are under `src/core/` unless a path starts with another directory.
 | Validation | `validate/`, `validate_project.ts` | The independent validator recomputes types, effects, and proofs from the IR alone. It is a test oracle: no entry point exports it, and the CLI, the language server, and the playground do not load it. |
 | Emission | `emit/`, `typescript.ts` | Effect-TS text, source maps, and the mapping of `deno check` errors to Effektive spans. |
 | Editor queries | `editor.ts`, `editor_*.ts`, `diagnostic_delta.ts` | Hover, definition, symbols, references, rename, completion, tokens, hints, actions, and signature help. |
-| Program | `db.ts`, `frontend.ts`, `mod.ts` | `Program` memoizes the queries by revision, with a cutoff at the module interface hash. `frontend.ts` and `typescript.ts` are the two narrow entry points, and `mod.ts` is the whole API. |
+| Program | `db.ts`, `frontend.ts`, `mod.ts` | `Program` reuses checked modules when their inputs and dependency summaries match. `frontend.ts` and `typescript.ts` are the two narrow entry points, and `mod.ts` is the whole API. |
 
 The host adapters are in `src/host/`. They read and write files and run
 `deno check` for the command-line tool and the language server. The
 command-line tool is in `src/cli/`, the language server in `src/lsp/`, and the
 browser playground in `playground/`. The VS Code client is in `editors/vscode/`.
 
-`readWorkspace` returns a complete snapshot or an error for a required inspection.
-Directory resolution and symlink target inspection cannot silently omit a subtree from a successful result.
-Confirmed missing targets, cycles, and links outside the root retain their documented skip behavior.
+`readWorkspace` resolves the root once per scan. It checks candidate input
+paths against that root. It skips directories that resolve outside the root
+or that it already visited. If inspection of a required path fails, the scan
+returns an error. An input that disappears before the read is skipped.
 CLI watch and LSP save retain their last complete inputs and generated outputs after a read error.
 Nested ownership checks preserve the output boundary when configuration inspection fails.
 
@@ -76,6 +77,8 @@ The table reuses a reference when it already holds the same structure.
 
 Each successful `Program.update` forks the current type table before checking modules.
 The fork copies alias definitions and error-record definitions.
+It removes old definitions when a module is replaced or removed.
+New modules have no old definitions to remove.
 All forks share append-only interned nodes, intern keys, and canonical IR keys.
 Shared storage keeps `TypeRef` values valid in reused modules.
 The public `TypeReader.size()` reports the cumulative count of shared nodes.
@@ -89,7 +92,11 @@ The changed files remain available for a later recovery update.
 An unchanged module can retain its checked object and cached lowering.
 Its `declarations.env.table` remains the table from its last check.
 That environment describes the module's last check; `Revision.types` describes the current revision.
-Interface hashes, span invalidation, lazy lowering, and weak output caches retain their existing roles.
+The project driver computes one exported ambient effect summary for each module
+in the check. It gives that summary to reached-module analysis and the
+incremental cache. A dependency can change its ambient effects with the same
+interface hash. Such a change can invalidate a cached caller.
+Span invalidation, lazy lowering, and weak output caches retain their existing roles.
 The independent validator and the IR contract remain unchanged.
 
 ## Layering rules

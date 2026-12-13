@@ -69,11 +69,18 @@ end-to-end plan, in git history). The plan measured that the end-to-end suite
 alone kills fewer sampled mutants than the fast suite: 3 of 20 against 18 of
 20 in `src/lsp/features.ts`.
 
-No scenario covers these behaviors yet: a diagnostic in a dependent module, a
-hover on an unsaved buffer, and a playground tab switch that keeps an edit. The
-scenarios run on macOS only. The receipt census matches test files by text.
-The playground scenario binds port 8790, so two browser runs cannot run at the
-same time.
+The CLI watch scenario checks that a Clock diagnostic appears in an indirect
+caller after an edit and clears after repair. The playground scenarios check
+diagnostics, recovery, hover, focus, refinement highlighting, and mobile
+layout. They also check that a file switch and browser Back preserve an edit.
+A hover on an unsaved buffer in the language server remains outside these
+scenarios.
+
+The recorded browser runs use Chromium on macOS. The mobile scenario checks
+keyboard scrolling at 375 pixels and at 200% CSS zoom. It does not establish
+browser-native zoom or behavior in another browser engine. The receipt census
+matches test files by text. The playground binds port 8790, so run one browser
+suite at a time.
 
 ## Time in tests
 
@@ -285,7 +292,8 @@ Native Windows validation is outside this reset's acceptance scope and remains u
 The POSIX LSP process checks must pass from a checkout path that contains spaces.
 The 2026-11-05 codebase reset plan (in git history) records the portable checks and their limits.
 
-The public playground facade checks last-good output, stale output, and recovery after an invalid edit.
-A real browser session must also check source selection, output selection, and hover.
-Facade tests do not establish DOM behavior or browser acceptance.
+The public playground facade checks last-good output, stale output, and
+recovery after an invalid edit. The browser scenarios exercise the DOM and
+keyboard interaction. See [end-to-end scenarios](#end-to-end-scenarios) for
+their scope.
 Concurrent filesystem replacement remains unmeasured.
