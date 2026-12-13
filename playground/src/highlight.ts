@@ -46,49 +46,34 @@ function isCapitalized(word: string): boolean {
   return first >= 0x41 && first <= 0x5a;
 }
 
-function skipWhitespace(text: string, start: number): number {
-  for (const offset of indices(text.length - start)) {
-    const index = start + offset;
-    if (text[index].trim().length > 0) return index;
+// Declaration words and clause words have different positions.
+// deno-lint-ignore light-fp/pure-module -- A pure factory builds this fixed lookup table.
+const DECLARATION_WORDS = contextualWordsOf(["declaration"]);
+// deno-lint-ignore light-fp/pure-module -- A pure factory builds this fixed lookup table.
+const CLAUSE_WORDS = contextualWordsOf(["clause"]);
+
+function afterNewlines(kinds: ArrayLike<number>, index: number): number {
+  for (const offset of indices(kinds.length - index)) {
+    const current = index + offset;
+    if (kinds[current] !== TokenKind.Newline) return current;
   }
-  return text.length;
+  return kinds.length;
 }
 
-function isIdentifierStart(code: number): boolean {
-  return (code >= 0x41 && code <= 0x5a) ||
-    (code >= 0x61 && code <= 0x7a) || code === 0x24 || code === 0x5f;
-}
-
-function isIdentifierPart(code: number): boolean {
-  return isIdentifierStart(code) || (code >= 0x30 && code <= 0x39);
-}
-
-function identifierEnd(text: string, start: number): number | undefined {
-  if (!isIdentifierStart(text.charCodeAt(start))) return undefined;
-  for (const offset of indices(text.length - start - 1)) {
-    const index = start + offset + 1;
-    if (!isIdentifierPart(text.charCodeAt(index))) return index;
-  }
-  return text.length;
-}
-
-function isWhereFunctionSuffix(text: string): boolean {
-  let index = skipWhitespace(text, 0);
-  if (index === 0) return false;
-  if (text[index] === "(") {
-    index = skipWhitespace(text, index + 1);
-    const end = identifierEnd(text, index);
-    if (end === undefined) return false;
-    index = skipWhitespace(text, end);
-    if (text[index] !== ")") return false;
-    index = skipWhitespace(text, index + 1);
-  } else {
-    const end = identifierEnd(text, index);
-    if (end === undefined) return false;
-    index = skipWhitespace(text, end);
-  }
-  const arrow = text.slice(index, index + 2);
-  return arrow === "=>" || arrow === "~>";
+function isWhereFunctionSuffix(
+  kinds: ArrayLike<number>,
+  start: number,
+): boolean {
+  let end = start;
+  if (kinds[start] === TokenKind.LParen) {
+    const parameter = afterNewlines(kinds, start + 1);
+    if (kinds[parameter] !== TokenKind.Ident) return false;
+    end = afterNewlines(kinds, parameter + 1);
+    if (kinds[end] !== TokenKind.RParen) return false;
+  } else if (kinds[start] !== TokenKind.Ident) return false;
+  // The parser permits a newline before the arrow, and comments are trivia.
+  const arrow = kinds[afterNewlines(kinds, end + 1)];
+  return arrow === TokenKind.Arrow || arrow === TokenKind.EffectArrow;
 }
 
 function startsDeclarationAfter(kind: TokenKind | undefined): boolean {
@@ -177,12 +162,6 @@ function methodModifierOpeners(
 /** The ranges of `text`, sorted by `from`. */
 export function highlightTokens(text: HighlightText): HighlightRange[] {
   const lexed = lex("", text);
-  // Keywords at the start of a line, after `;`, or after `export`.
-  const declaration = contextualWordsOf(["declaration"]);
-  // Keywords wherever they appear as a name: the clause words. The positional
-  // words `where` and `using`, the modifiers, and `from` have their
-  // own rules below.
-  const clause = contextualWordsOf(["clause"]);
   const methodModifiers = methodModifierOpeners(
     text,
     lexed.kinds,
@@ -254,7 +233,7 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       else if (
         isFromKeyword(word, tokenKind(lexed.kinds[i + 1]))
       ) result = "keyword";
-      else if (clause.has(word)) result = "keyword";
+      else if (CLAUSE_WORDS.has(word)) result = "keyword";
       else if (
         word === "sealed" &&
         ((startsDeclaration &&
@@ -281,10 +260,10 @@ export function highlightTokens(text: HighlightText): HighlightRange[] {
       ) result = "keyword";
       else if (
         word === "where" &&
-        isWhereFunctionSuffix(text.slice(lexed.ends[i]))
+        isWhereFunctionSuffix(lexed.kinds, i + 1)
       ) result = "keyword";
       else if (
-        declaration.has(word) &&
+        DECLARATION_WORDS.has(word) &&
         (startsDeclaration ||
           word === "type" && (afterTypeModifier || afterTaggedModifier))
       ) {

@@ -195,3 +195,34 @@ Deno.test("playground shows a diagnostic for a bad edit and recovers when the ed
   );
   assertReceipt(receipt);
 });
+
+Deno.test("playground highlights refinements with comments", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "playground",
+      name: "refinement-highlighting",
+      source: "examples",
+    },
+    async (project) => {
+      await withPlayground(10_000, async (page) => {
+        await replaceSource(
+          page,
+          "export type Before = int where /* units */ (n) => n > 0\n" +
+            "export type After = int where (n) /* units */ => n > 0\n" +
+            "export type Multiline = int where (\nn\n)\n=> n > 0\n",
+        );
+        await page.locator("#problems-region").waitFor({ state: "hidden" });
+        const keywords = await page.locator("#source-pane .pg-keyword", {
+          hasText: /^where$/,
+        }).allTextContents();
+        assertEquals(keywords, ["where", "where", "where"]);
+        project.record({
+          kind: "browser",
+          action: "read refinement keywords next to comments and line breaks",
+          keywords,
+        });
+      });
+    },
+  );
+  assertReceipt(receipt);
+});
