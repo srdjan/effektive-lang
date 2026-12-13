@@ -398,7 +398,9 @@ export class ProjectSet {
   #detach({ project, path }: DocumentRef): void {
     project.open.delete(path);
     project.publishedVersions.delete(path);
-    this.#reread(project, path);
+    const disk = new Map(project.disk);
+    this.#reread(project.root, path, disk);
+    project.disk = disk;
     project.dirty = true;
   }
 
@@ -432,18 +434,13 @@ export class ProjectSet {
     this.#forgetCleared(this.#removeDeadProjects());
   }
 
-  /** Reads one file of a project from disk again. A missing file leaves `disk`. */
-  #reread(project: ProjectState, path: string): void {
-    const absolute = joinPath(project.root, path);
+  /** Updates one disk entry. A missing file removes the entry. */
+  #reread(root: string, path: string, disk: Map<string, string>): void {
+    const absolute = joinPath(root, path);
     const read = this.ports.fs.readText(absolute);
-    const disk = new Map(project.disk);
     if (read.ok) disk.set(path, read.value);
     else if (read.error.tag === "not-found") disk.delete(path);
-    else {
-      this.ports.stderr(`cannot read ${absolute}: ${read.error.message}`);
-      return;
-    }
-    project.disk = disk;
+    else this.ports.stderr(`cannot read ${absolute}: ${read.error.message}`);
   }
 
   /**
@@ -455,6 +452,8 @@ export class ProjectSet {
    */
   didChangeWatchedFiles(events: readonly FileEvent[]): void {
     const configEvents = new Map<string, number>();
+    // Copy each disk snapshot once. A save session can still hold the old map.
+    const disks = new Map<ProjectState, Map<string, string>>();
     for (const event of events) {
       const absolute = uriToPath(event.uri, this.#platform);
       if (absolute === undefined) continue;
@@ -465,15 +464,21 @@ export class ProjectSet {
         const path = sourcePathUnder(project.root, absolute, this.#path);
         if (path === undefined) continue;
         if (project.open.has(path)) continue;
-        if (event.type === FileChangeType.Deleted) {
-          const disk = new Map(project.disk);
-          disk.delete(path);
-          project.disk = disk;
-        } else {
-          this.#reread(project, path);
+        let disk = disks.get(project);
+        if (disk === undefined) {
+          disk = new Map(project.disk);
+          disks.set(project, disk);
         }
-        project.dirty = true;
+        if (event.type === FileChangeType.Deleted) {
+          disk.delete(path);
+        } else {
+          this.#reread(project.root, path, disk);
+        }
       }
+    }
+    for (const [project, disk] of disks) {
+      project.disk = disk;
+      project.dirty = true;
     }
     if (configEvents.size > 0) {
       this.#rebind();
