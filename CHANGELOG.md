@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed stale architecture diagnostics after edits to indirect ambient dependencies.
+
+## 0.27.0 - 2026-12-13
+
+- Advanced the package version to 0.27.0.
+
 ## 0.26.0 - 2026-12-13
 
 - Completed Wave C of the Six First Principles type-driven soundness plan (stays on IR wire version 17 in the same release cycle, synced to `../effektive/public/typed-ir.ts`):
