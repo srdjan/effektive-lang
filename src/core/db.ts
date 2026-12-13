@@ -37,7 +37,7 @@
 // its interface again from the reused declarations and lowers it again. The IR
 // then carries the new spans.
 
-import { ambientKeyOf, ambientSummaryOf } from "./ambient_effects.ts";
+import { ambientKeyOf } from "./ambient_effects.ts";
 import { buildSymbolIndex, type SymbolIndex } from "./editor_index.ts";
 import { type Analysis, analyzeProject } from "./analyze.ts";
 import type { Solved } from "./modes.ts";
@@ -79,7 +79,7 @@ import type { ModuleResolution } from "./resolve.ts";
 import { memoryHost, type Result } from "./source.ts";
 import { type TypeReader, TypeTable } from "./types.ts";
 import { compareText } from "./util.ts";
-import { deleteMapEntry, emptyMap, emptySet, mapFrom } from "./runtime.ts";
+import { deleteMapEntry, emptyMap, mapFrom } from "./runtime.ts";
 
 /** A change set. Paths are relative to the project root. */
 export type ProgramChanges = {
@@ -465,13 +465,6 @@ export function Program(root: ProgramRoot | undefined): Program {
       group[group.length] = diagnostic;
       diagnosticsBySource = diagnosticsBySource.set(source, group);
     }
-    function stepAmbientKey(step: ModuleStep): string {
-      let exported = emptySet<ValueId>();
-      for (const item of step.checked.declarations.values.values()) {
-        if (item.exported) exported = exported.add(item.id);
-      }
-      return ambientKeyOf(ambientSummaryOf(step.checked.ambient, exported));
-    }
     const policy: ModulePolicy<MemoDecision> = {
       decide: (name, info, seen) => {
         const reached = seen.reached;
@@ -502,7 +495,7 @@ export function Program(root: ProgramRoot | undefined): Program {
           keys: keys,
         };
       },
-      settled: (name, step, decision) => {
+      settled: (name, step, decision, ambient) => {
         const keys = decision.keys;
         const previous = entries.get(name);
         const text = step.checked.tree.text;
@@ -516,7 +509,7 @@ export function Program(root: ProgramRoot | undefined): Program {
             step: step,
             signature: signature,
             payload: payloadOf(step, signature),
-            ambientKey: stepAmbientKey(step),
+            ambientKey: ambientKeyOf(ambient),
             lowerKey: keys.lowerKey,
             lowered: LoweredQuery(),
           };

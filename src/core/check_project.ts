@@ -837,11 +837,12 @@ export type ModuleDecision =
 export interface ModulePolicy<D extends ModuleDecision = ModuleDecision> {
   /** Called before each module, with the modules that it reaches among those done. */
   decide(name: ModuleName, info: ModuleInfo, seen: ReachedModules): D;
-  /** Called after each module with the step that the module ends with and the decision for it. */
+  /** Called after each module with its result, decision, and exported ambient usage. */
   settled(
     name: ModuleName,
     step: ModuleStep,
     decision: D,
+    ambient: ReadonlyMap<ValueId, AmbientSummary>,
   ): ModulePolicy<D>;
 }
 const CHECK_EVERY_MODULE: ModulePolicy = {
@@ -898,7 +899,6 @@ export function driveProject<D extends ModuleDecision>(
     } else {
       step = decision.step;
     }
-    policy = policy.settled(name, step, decision);
     graphs = graphs.set(name, step.graph);
     if (step.checked.interface.ok) {
       interfaces = interfaces.set(name, step.checked.interface.value);
@@ -907,10 +907,9 @@ export function driveProject<D extends ModuleDecision>(
     for (const entry of step.checked.declarations.values.values()) {
       if (entry.exported) exportedValues = exportedValues.add(entry.id);
     }
-    ambientSummaries = ambientSummaries.set(
-      name,
-      ambientSummaryOf(step.checked.ambient, exportedValues),
-    );
+    const ambient = ambientSummaryOf(step.checked.ambient, exportedValues);
+    policy = policy.settled(name, step, decision, ambient);
+    ambientSummaries = ambientSummaries.set(name, ambient);
     for (const diagnostic of step.checked.diagnostics) {
       diagnostics[diagnostics.length] = diagnostic;
     }
