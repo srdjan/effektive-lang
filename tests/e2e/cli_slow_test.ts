@@ -477,6 +477,33 @@ Deno.test("cli watch rebuilds the application after a source edit and ends on SI
   assertReceipt(receipt);
 });
 
+Deno.test("cli watch reports and clears a forbidden clock use through an intermediate module", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "watch-transitive-clock" },
+    async (project) => {
+      const original = Deno.readTextFileSync(`${project.root}/helper.eff`);
+      const exit = await withWatch(project, ["watch", "."], async (watch) => {
+        const initial = await watch.build(/^\d+ modules?, /);
+        assertEquals(initial.line, "3 modules, 0 diagnostics, wrote 6 files");
+        await watch.waitFor(/^watching /);
+
+        await project.edit(
+          "helper.eff",
+          original.replace('log("ok")', "sleep(1ms)"),
+        );
+        const forbidden = await watch.build(/^\d+ modules?, /);
+        assertEquals(forbidden.line, "3 modules, 1 diagnostic, wrote 2 files");
+
+        await project.edit("helper.eff", original);
+        const repaired = await watch.build(/^\d+ modules?, /);
+        assertEquals(repaired.line, "3 modules, 0 diagnostics, wrote 2 files");
+      });
+      assertEquals(exit, { code: 143, signal: "SIGTERM" });
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check reports exact contract origins without blaming uninvoked closures, and attaches retry callback notes", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "contract-origins-and-retry-notes" },

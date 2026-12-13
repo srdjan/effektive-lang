@@ -1,0 +1,71 @@
+{
+  "inputs": {
+    "core.eff": "sha256:fdbdf6f3e491eed54229c8e0eaecb9965671ce10fdae814101b4a18f81823828",
+    "effektive.json": "sha256:2aec9961c7f36d057e03d039233a3be743059dfa34503ce0d6c2517e24c0f0b2",
+    "helper.eff": "sha256:336ce24a337ab3a61b4cb749b75977c1d03263d3d9e6bca80eff966dcb6c9d53",
+    "mid.eff": "sha256:ae399a53eaf024000d4dae2463fea625d9bf3fb84c5ec80db275d674f926e06c"
+  },
+  "scenario": "cli/watch-transitive-clock",
+  "steps": [
+    {
+      "files": {
+        "core.ts": "sha256:958e67204a5aa382892bf7099967ce62dc394ae97ba602bd7be3b4c4f5f6dbd3",
+        "core.ts.map": "sha256:648ab849807edbcc10000566e4452592f8c5aa4dbb254d8a9a3ef2f3fbc7f5b8",
+        "helper.ts": "sha256:b46cc8a2f1b6b72f82e6a84799409f6b231e00a01e7e58984733d749ff9fb333",
+        "helper.ts.map": "sha256:bc5b22765ee69da0388027d71b742ef089ff63dfe1052e993e2b3e44d117f756",
+        "mid.ts": "sha256:accf43a158d538e1214471b53c8bd8543b6962c81c2f7a6be1861f64e336074c",
+        "mid.ts.map": "sha256:567f5a7204194b7c01cd975a0bc134f17e41756d3c76023668b22d9dcbc062d5"
+      },
+      "kind": "watch-build",
+      "line": "3 modules, 0 diagnostics, wrote 6 files"
+    },
+    {
+      "kind": "edit",
+      "path": "helper.eff",
+      "sha256": "sha256:95f4f09b20146b0b993b528a726c73c65e9b5c1ab2a58fa425950a4cf0050e0c"
+    },
+    {
+      "files": {
+        "helper.ts": "sha256:81707509727d9336e4ec50d53d12c03936325d7eabb288a67176eb51acc85d22",
+        "helper.ts.map": "sha256:991638d6a954f8f4a4e179a6fa107979773051f810213b9552d760e897ba57cb"
+      },
+      "kind": "watch-build",
+      "line": "3 modules, 1 diagnostic, wrote 2 files"
+    },
+    {
+      "kind": "edit",
+      "path": "helper.eff",
+      "sha256": "sha256:336ce24a337ab3a61b4cb749b75977c1d03263d3d9e6bca80eff966dcb6c9d53"
+    },
+    {
+      "files": {
+        "helper.ts": "sha256:b46cc8a2f1b6b72f82e6a84799409f6b231e00a01e7e58984733d749ff9fb333",
+        "helper.ts.map": "sha256:bc5b22765ee69da0388027d71b742ef089ff63dfe1052e993e2b3e44d117f756"
+      },
+      "kind": "watch-build",
+      "line": "3 modules, 0 diagnostics, wrote 2 files"
+    },
+    {
+      "argv": [
+        "watch",
+        "."
+      ],
+      "events": [
+        "rechecked: helper, mid, core",
+        "3 modules, 0 diagnostics, wrote 6 files",
+        "watching .",
+        "rechecked: helper, mid, core",
+        "3 modules, 1 diagnostic, wrote 2 files",
+        "rechecked: helper, mid, core",
+        "3 modules, 0 diagnostics, wrote 2 files"
+      ],
+      "exit": {
+        "code": 143,
+        "signal": "SIGTERM"
+      },
+      "kind": "watch",
+      "stdout": "core.eff:4:14: error requirement-contract/004: `run` uses runtime `Clock`, which the `architecture` rule for `core` forbids\ncore.eff:4:31: note: uses runtime `Clock` here\n"
+    }
+  ],
+  "twins": {}
+}

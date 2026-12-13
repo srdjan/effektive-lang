@@ -72,7 +72,6 @@ import {
 import {
   type ConfigError,
   configKey,
-  matchingArchitectureRules,
   type ProjectConfig,
 } from "./project_config.ts";
 import { isRetiredInterfacePath, isSourcePath, joinPath } from "./paths.ts";
@@ -476,22 +475,13 @@ export function Program(root: ProgramRoot | undefined): Program {
     const policy: ModulePolicy<MemoDecision> = {
       decide: (name, info, seen) => {
         const reached = seen.reached;
-        const checksAmbient = matchingArchitectureRules(project.config, name)
-          .some((rule) =>
-            rule.forbidClock !== undefined ||
-            rule.forbidRandom !== undefined ||
-            rule.forbidDeclassify !== undefined ||
-            rule.forbidSchemaDecode !== undefined
-          );
         const keys = {
           rest: JSON.stringify([
             info.path,
             config,
             diagnosticsBySource.get(info.path) ?? [],
             reached.map((other) => [other, signatures.get(other) ?? null]),
-            checksAmbient
-              ? reached.map((other) => [other, ambientKeys.get(other) ?? ""])
-              : null,
+            reached.map((other) => [other, ambientKeys.get(other) ?? ""]),
           ]),
           lowerKey: JSON.stringify([
             project.cyclic.has(name),
