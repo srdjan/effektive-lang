@@ -77,11 +77,6 @@ export type CoverageValidationError = {
   readonly message: string;
 };
 
-/** The accounting result of a valid LCOV report. */
-export type ValidatedCoverage = {
-  readonly recordCount: number;
-};
-
 type ManifestCategory = {
   readonly reason: string;
   readonly owner: string;
@@ -310,18 +305,18 @@ function missingCounter(
   return validationError("report", `${rawPath} has no ${counter} counter`);
 }
 
-/** Validates complete LCOV records against the production ownership manifest. */
+/** Validates complete LCOV records against the ownership manifest and summarizes them. */
 export function validateCoverageReport(
   lcov: string,
   root: string,
   ownership: CoverageOwnership,
-): Result<ValidatedCoverage, CoverageValidationError> {
+): Result<Summary, CoverageValidationError> {
   const classified = new Set([
     ...ownership.runtimePaths,
     ...ownership.typeOnlyPaths,
     ...ownership.separatePaths,
   ]);
-  const reported = new Set<string>();
+  const reported = new Map<string, Counts>();
   let current: PendingRecord | undefined;
   for (const line of lcov.split(/\r?\n/)) {
     const colon = line.indexOf(":");
@@ -372,7 +367,14 @@ export function validateCoverageReport(
           `duplicate LCOV path or alias: ${relativePath.value}`,
         );
       }
-      reported.add(relativePath.value);
+      reported.set(relativePath.value, {
+        linesFound: counts.LF,
+        linesHit: counts.LH,
+        branchesFound: counts.BRF,
+        branchesHit: counts.BRH,
+        functionsFound: counts.FNF,
+        functionsHit: counts.FNH,
+      });
       current = undefined;
       continue;
     }
@@ -413,7 +415,7 @@ export function validateCoverageReport(
       } (list a type-only module in fixtures/coverage/ownership.json)`,
     );
   }
-  return { ok: true, value: { recordCount: reported.size } };
+  return { ok: true, value: summarizeFiles(reported) };
 }
 
 const ZERO: Counts = {
@@ -464,32 +466,6 @@ export function includePattern(root: string): string {
   return `^${base}/(src|playground/src)/`;
 }
 
-/** The counts of each file in the lcov text, keyed by the `SF:` path. */
-function parseLcovCounts(lcov: string): Record<string, Counts> {
-  const result: Record<string, Counts> = {};
-  let path: string | undefined;
-  let counts = ZERO;
-  for (const line of lcov.split(/\r?\n/)) {
-    const colon = line.indexOf(":");
-    const key = colon === -1 ? line : line.slice(0, colon);
-    const value = Number(line.slice(colon + 1));
-    if (key === "SF") {
-      path = line.slice(3);
-      counts = ZERO;
-    } else if (key === "LF") counts = { ...counts, linesFound: value };
-    else if (key === "LH") counts = { ...counts, linesHit: value };
-    else if (key === "BRF") counts = { ...counts, branchesFound: value };
-    else if (key === "BRH") counts = { ...counts, branchesHit: value };
-    else if (key === "FNF") counts = { ...counts, functionsFound: value };
-    else if (key === "FNH") counts = { ...counts, functionsHit: value };
-    else if (key === "end_of_record" && path !== undefined) {
-      result[path] = counts;
-      path = undefined;
-    }
-  }
-  return result;
-}
-
 function groupOf(relativePath: string): string {
   for (const group of GROUPS) {
     if (relativePath.startsWith(`${group}/`)) return group;
@@ -497,20 +473,7 @@ function groupOf(relativePath: string): string {
   return OTHER;
 }
 
-function relativeTo(root: string, path: string): string {
-  const plain = path.startsWith("file://") ? fromFileUrl(path) : path;
-  return relative(root, plain).replaceAll("\\", "/");
-}
-
-/**
- * Summarizes the lcov text: one row for each directory of `GROUPS` that has
- * files, the lowest files by line percent, and the total. The paths are
- * relative to `root`.
- */
-export function summarizeLcov(lcov: string, root: string): Summary {
-  const files = Object.entries(parseLcovCounts(lcov)).map(([path, counts]) =>
-    [relativeTo(root, path), counts] as const
-  );
+function summarizeFiles(files: ReadonlyMap<string, Counts>): Summary {
   const byGroup = new Map<string, Counts>();
   let total = ZERO;
   for (const [path, counts] of files) {
@@ -521,7 +484,10 @@ export function summarizeLcov(lcov: string, root: string): Summary {
   const groups = [...GROUPS, OTHER].filter((name) => byGroup.has(name)).map(
     (name) => row(name, byGroup.get(name) ?? ZERO),
   );
-  const lowest = files.map(([path, counts]) => row(path, counts)).sort((a, b) =>
+  const lowest = [...files].map(([path, counts]) => row(path, counts)).sort((
+    a,
+    b,
+  ) =>
     a.linePct - b.linePct || a.branchPct - b.branchPct ||
     (a.name === b.name ? 0 : a.name < b.name ? -1 : 1)
   ).slice(0, LOWEST_COUNT);
@@ -641,7 +607,7 @@ async function main(): Promise<number> {
       );
       return 1;
     }
-    console.log(formatSummary(summarizeLcov(report.stdout, ROOT)).join("\n"));
+    console.log(formatSummary(validated.value).join("\n"));
     if (outcome === "floor") {
       console.error(`coverage: ${report.stderr.trim()}`);
       return 1;

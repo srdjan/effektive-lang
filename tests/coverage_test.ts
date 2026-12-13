@@ -10,13 +10,20 @@ import {
   parseCoverageOwnership,
   productionSourcePaths,
   reportOutcome,
-  summarizeLcov,
   validateCoverageReport,
 } from "../scripts/coverage.ts";
 
+const TEST_ROOT = resolve(Deno.cwd(), ".coverage-test-root");
+const LCOV_PATHS = [
+  "src/core/a.ts",
+  "src/core/b.ts",
+  "src/cli/c.ts",
+  "playground/src/d.ts",
+];
+
 const LCOV = [
   "TN:",
-  "SF:file:///repo/src/core/a.ts",
+  `SF:${toFileUrl(testPath("src/core/a.ts")).href}`,
   "FNF:2",
   "FNH:2",
   "BRF:4",
@@ -24,7 +31,7 @@ const LCOV = [
   "LF:10",
   "LH:10",
   "end_of_record",
-  "SF:file:///repo/src/core/b.ts",
+  `SF:${toFileUrl(testPath("src/core/b.ts")).href}`,
   "FNF:2",
   "FNH:1",
   "BRF:4",
@@ -32,7 +39,7 @@ const LCOV = [
   "LF:10",
   "LH:5",
   "end_of_record",
-  "SF:/repo/src/cli/c.ts",
+  `SF:${testPath("src/cli/c.ts")}`,
   "FNF:1",
   "FNH:1",
   "BRF:0",
@@ -40,7 +47,7 @@ const LCOV = [
   "LF:4",
   "LH:4",
   "end_of_record",
-  "SF:file:///repo/playground/src/d.ts",
+  `SF:${toFileUrl(testPath("playground/src/d.ts")).href}`,
   "FNF:1",
   "FNH:1",
   "BRF:2",
@@ -50,8 +57,8 @@ const LCOV = [
   "end_of_record",
 ].join("\n");
 
-Deno.test("summarizeLcov gives one row for each directory with files", () => {
-  const { groups } = summarizeLcov(LCOV, "/repo");
+Deno.test("the coverage summary gives one row for each directory with files", () => {
+  const { groups } = summaryOf(LCOV, LCOV_PATHS);
   assertEquals(
     groups.map((g) => [g.name, g.linePct, g.branchPct]),
     [
@@ -62,8 +69,8 @@ Deno.test("summarizeLcov gives one row for each directory with files", () => {
   );
 });
 
-Deno.test("summarizeLcov totals the counts of every file", () => {
-  const { total } = summarizeLcov(LCOV, "/repo");
+Deno.test("the coverage summary totals the counts of every file", () => {
+  const { total } = summaryOf(LCOV, LCOV_PATHS);
   assertEquals(
     [total.linesHit, total.linesFound, total.linePct],
     [25, 30, 83.33],
@@ -78,8 +85,8 @@ Deno.test("summarizeLcov totals the counts of every file", () => {
   );
 });
 
-Deno.test("summarizeLcov lists the lowest files first with relative paths", () => {
-  const { lowest } = summarizeLcov(LCOV, "/repo");
+Deno.test("the coverage summary lists the lowest files first with relative paths", () => {
+  const { lowest } = summaryOf(LCOV, LCOV_PATHS);
   assertEquals(lowest.map((r) => [r.name, r.linePct]), [
     ["src/core/b.ts", 50],
     ["src/core/a.ts", 100],
@@ -88,64 +95,36 @@ Deno.test("summarizeLcov lists the lowest files first with relative paths", () =
   ]);
 });
 
-Deno.test("summarizeLcov keeps input order when normalized names tie", () => {
-  const report = [
-    "SF:/repo/src/core/a.ts",
-    "FNF:2",
-    "FNH:1",
-    "BRF:0",
-    "BRH:0",
-    "LF:1",
-    "LH:1",
-    "end_of_record",
-    "SF:file:///repo/src/core/a.ts",
-    "FNF:2",
-    "FNH:2",
-    "BRF:0",
-    "BRH:0",
-    "LF:1",
-    "LH:1",
-    "end_of_record",
-  ].join("\n");
-  assertEquals(
-    summarizeLcov(report, "/repo").lowest.map((row) => row.functionsHit),
-    [1, 2],
+Deno.test("the coverage summary keeps at most 20 lowest files", () => {
+  const paths = Array.from(
+    { length: 25 },
+    (_, i) => `src/host/f${String(i).padStart(2, "0")}.ts`,
   );
-});
-
-Deno.test("summarizeLcov keeps at most 20 lowest files", () => {
-  const files = Array.from({ length: 25 }, (_, i) =>
-    [
-      `SF:/repo/src/host/f${String(i).padStart(2, "0")}.ts`,
-      "LF:1",
-      "LH:1",
-      "end_of_record",
-    ].join("\n"));
-  const { lowest } = summarizeLcov(files.join("\n"), "/repo");
+  const lcov = paths.map((path) => completeRecord(testPath(path))).join("\n");
+  const { lowest } = summaryOf(lcov, paths);
   assertEquals(lowest.length, 20);
   assertEquals(lowest[0].name, "src/host/f00.ts");
   assertEquals(lowest[19].name, "src/host/f19.ts");
 });
 
-Deno.test("summarizeLcov reports 100 percent for a file without branches", () => {
-  const { groups } = summarizeLcov(
-    "SF:/repo/src/lsp/x.ts\nLF:2\nLH:1\nend_of_record",
-    "/repo",
-  );
+Deno.test("the coverage summary reports 100 percent for a file without branches", () => {
+  const path = "src/lsp/x.ts";
+  const lcov = completeRecord(testPath(path), { LF: "2" });
+  const { groups } = summaryOf(lcov, [path]);
   assertEquals(groups.map((g) => [g.name, g.linePct, g.branchPct]), [
     ["src/lsp", 50, 100],
   ]);
 });
 
-Deno.test("summarizeLcov returns an empty summary for empty text", () => {
-  const summary = summarizeLcov("", "/repo");
+Deno.test("the coverage summary returns an empty summary for empty text", () => {
+  const summary = summaryOf("", []);
   assertEquals(summary.groups, []);
   assertEquals(summary.lowest, []);
   assertEquals(summary.total.linePct, 100);
 });
 
 Deno.test("formatSummary prints the tables and the total", () => {
-  assertEquals(formatSummary(summarizeLcov(LCOV, "/repo")), [
+  assertEquals(formatSummary(summaryOf(LCOV, LCOV_PATHS)), [
     "Directory       Lines %  Branch %",
     "src/core          75.00     50.00",
     "src/cli          100.00    100.00",
@@ -201,8 +180,6 @@ const category = (
   paths,
 });
 
-const TEST_ROOT = resolve(Deno.cwd(), ".coverage-test-root");
-
 function testPath(path: string): string {
   return join(TEST_ROOT, ...path.split("/"));
 }
@@ -241,6 +218,12 @@ const completeRecord = (
 function ownershipFor(paths: readonly string[]) {
   const result = parseCoverageOwnership(ownershipText(), paths);
   assert(result.ok);
+  return result.value;
+}
+
+function summaryOf(lcov: string, paths: readonly string[]) {
+  const result = validateCoverageReport(lcov, TEST_ROOT, ownershipFor(paths));
+  assert(result.ok, result.ok ? undefined : result.error.message);
   return result.value;
 }
 
@@ -370,8 +353,11 @@ Deno.test("coverage validation accepts complete CRLF records and zero totals", (
   ].join("\n").replaceAll("\n", "\r\n");
   const result = validateCoverageReport(report, TEST_ROOT, ownershipFor(paths));
   assert(result.ok);
-  assertEquals(result.value.recordCount, 2);
-  assertEquals(summarizeLcov(report, TEST_ROOT).total.linesFound, 1);
+  assertEquals(result.value.lowest.map((row) => [row.name, row.linesFound]), [
+    ["src/core/a.ts", 1],
+    ["src/core/b.ts", 0],
+  ]);
+  assertEquals(result.value.total.linesFound, 1);
 });
 
 Deno.test("coverage validation rejects an absent required runtime module", () => {
