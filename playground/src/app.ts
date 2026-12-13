@@ -31,7 +31,6 @@ import {
   outputState,
   type ProblemItem,
   problemItems,
-  tabCounts,
   tabFromHash,
 } from "./model.ts";
 
@@ -199,6 +198,8 @@ async function main(): Promise<void> {
   const filesNav = element("files");
   const fileTabs = element("file-tabs");
   const viewsNav = element("views");
+  const viewList = element("view-tabs");
+  const problemsLabel = element("view-problems-label");
   const app = element("app");
   const sourcePane = element("source-pane");
   const cursorPosition = element("cursor-position");
@@ -207,7 +208,6 @@ async function main(): Promise<void> {
   const outputFile = element("output-file");
   const problemsTitle = element("problems-title");
   const problemsList = element("problems");
-  const noProblems = element("no-problems");
   const staleBanner = element("stale-banner");
   const outputMessage = element("output-message");
   const outputPane = element("output-pane");
@@ -244,15 +244,13 @@ async function main(): Promise<void> {
   let latest: PlaygroundResult = first.value;
   let active = tabFromHash(location.hash, paths);
   let currentView: ViewName = "source";
-  let narrow = false;
   let cursorTimer: ReturnType<typeof setTimeout> | undefined;
   let outputPath: string | undefined;
-  const texts: Record<string, string> = { ...files };
   const states = new Map<string, EditorState>();
   const fileButtons = new Map<string, HTMLButtonElement>();
   const badges = new Map<string, HTMLElement>();
-  const viewTabs = new Map<ViewName, HTMLButtonElement>();
-  let problemCount = 0;
+  const wideQuery = globalThis.matchMedia(WIDE_QUERY);
+  const explorerQuery = globalThis.matchMedia(EXPLORER_QUERY);
 
   function showError(message: string): void {
     failureMessage.textContent = message;
@@ -272,9 +270,7 @@ async function main(): Promise<void> {
     hover: (offset) => session.hover(active, offset),
     onUpdate: (update: ViewUpdate) => {
       if (update.docChanged) {
-        clearTimeout(cursorTimer);
         const text = update.state.doc.toString();
-        texts[active] = text;
         applyResult(session.update(active, text));
       }
       if (update.docChanged || update.selectionSet) {
@@ -312,7 +308,20 @@ async function main(): Promise<void> {
   function refreshCursorLine(): void {
     const offset = sourceView.state.selection.main.head;
     const text = hoverLines(session.hover(active, offset)).cursor;
-    if (text !== cursorLine.textContent) cursorLine.textContent = text;
+    setCursorLine(text);
+  }
+
+  function setCursorLine(text: string): void {
+    if (text !== cursorLine.textContent) {
+      cursorLine.textContent = text;
+      cursorLine.scrollTop = 0;
+    }
+    updateCursorLineFocus();
+  }
+
+  function updateCursorLineFocus(): void {
+    const tabIndex = !wideQuery.matches && cursorLine.textContent ? 0 : -1;
+    if (cursorLine.tabIndex !== tabIndex) cursorLine.tabIndex = tabIndex;
   }
 
   function scheduleCursorLine(): void {
@@ -336,23 +345,27 @@ async function main(): Promise<void> {
     if (path !== undefined) goTo(path);
   });
 
-  function renderFileTabs(): void {
-    const counts = tabCounts(latest);
+  function renderBadges(): void {
     for (const [path, badge] of badges) {
-      const count = counts[path] ?? 0;
+      const count = latest.diagnostics[path]?.length ?? 0;
+      const label = count === 0 ? "" : String(count);
+      if ((badge.firstChild?.textContent ?? "") === label) continue;
       badge.hidden = count === 0;
       if (count === 0) {
         badge.replaceChildren();
         continue;
       }
       badge.replaceChildren(
-        String(count),
+        label,
         Object.assign(document.createElement("span"), {
           className: "sr-only",
           textContent: ` ${count === 1 ? "error" : "errors"}`,
         }),
       );
     }
+  }
+
+  function markActiveFile(): void {
     const button = fileButtons.get(active);
     if (button !== undefined) markSelected(fileTabs, button);
   }
@@ -365,14 +378,12 @@ async function main(): Promise<void> {
   }
 
   function renderProblems(): void {
-    const items = problemItems(latest, texts);
-    problemsTitle.textContent = `Problems (${items.length})`;
-    regions.problems.dataset.empty = String(items.length === 0);
-    noProblems.hidden = items.length > 0;
-    problemsList.hidden = items.length === 0;
+    const items = problemItems(latest, session.textOf);
+    if (items.length === 0 && problemsList.firstChild === null) return;
+    const label = `Problems (${items.length})`;
+    problemsTitle.textContent = label;
+    problemsLabel.textContent = label;
     problemsList.replaceChildren(...items.map(problemElement));
-    problemCount = items.length;
-    updateProblemsLabel();
   }
 
   function problemElement(item: ProblemItem): HTMLElement {
@@ -380,7 +391,6 @@ async function main(): Promise<void> {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "problem";
-    button.dataset.severity = item.severity;
     const where = document.createElement("span");
     where.className = "problem-where";
     where.textContent = `${item.path}:${item.line}:${item.column}`;
@@ -395,7 +405,7 @@ async function main(): Promise<void> {
 
   function openProblem(item: ProblemItem): void {
     goTo(item.path);
-    if (narrow) setView("source");
+    if (!wideQuery.matches) setView("source");
     const length = sourceView.state.doc.length;
     sourceView.dispatch({
       selection: { anchor: Math.min(item.from, length) },
@@ -409,7 +419,7 @@ async function main(): Promise<void> {
   function renderOutput(): void {
     const state = outputState(latest, active);
     staleBanner.hidden = state.tag !== "stale";
-    saving.textContent = outputSaving(state, texts[active] ?? "");
+    saving.textContent = outputSaving(state, session.textOf(active) ?? "");
     saving.hidden = saving.textContent === "";
     switch (state.tag) {
       case "text":
@@ -454,7 +464,7 @@ async function main(): Promise<void> {
       saving.hidden = true;
       status.textContent = "";
       latest = { ...latest, diagnostics: {} };
-      renderFileTabs();
+      renderBadges();
       renderProblems();
       showDiagnostics(sourceView, []);
       return;
@@ -462,7 +472,7 @@ async function main(): Promise<void> {
     clearError();
     latest = result.value;
     status.textContent = `compiled in ${latest.elapsedMs.toFixed(1)} ms`;
-    renderFileTabs();
+    renderBadges();
     renderProblems();
     renderOutput();
     showDiagnostics(sourceView, latest.diagnostics[active] ?? []);
@@ -472,12 +482,11 @@ async function main(): Promise<void> {
     if (path === active) return;
     const state = states.get(path);
     if (state === undefined) throw new Error(`no state for ${path}`);
-    clearTimeout(cursorTimer);
-    cursorLine.textContent = "";
+    setCursorLine("");
     states.set(active, sourceView.state);
     active = path;
     sourceView.setState(state);
-    renderFileTabs();
+    markActiveFile();
     renderFileNames();
     renderCursorPosition();
     revealActiveTab();
@@ -498,82 +507,41 @@ async function main(): Promise<void> {
 
   // The narrow layout: a switch between the three regions.
 
-  function viewLabel(name: ViewName): string {
-    switch (name) {
-      case "source":
-        return "Source";
-      case "problems":
-        return `Problems (${problemCount})`;
-      case "output":
-        return "TypeScript";
-    }
-  }
-
-  function updateProblemsLabel(): void {
-    const label = viewTabs.get("problems")?.querySelector(".tab-name");
-    if (label !== null && label !== undefined) {
-      label.textContent = viewLabel("problems");
-    }
-  }
+  wireTablist(viewList, (tab) => {
+    const name = VIEW_NAMES.find((view) => tab.id === `view-tab-${view}`);
+    if (name !== undefined) setView(name);
+  });
 
   function setView(name: ViewName): void {
     currentView = name;
     for (const view of VIEW_NAMES) {
-      const region = regions[view];
-      region.hidden = view !== name;
-      region.setAttribute("role", "tabpanel");
-      region.setAttribute("aria-labelledby", `view-tab-${view}`);
+      regions[view].hidden = view !== name;
     }
-    const tab = viewTabs.get(name);
-    if (tab !== undefined) markSelected(viewsNav, tab);
+    markSelected(viewList, element(`view-tab-${name}`));
     sourceView.requestMeasure();
     outputView.requestMeasure();
   }
-
-  function enterNarrow(): void {
-    narrow = true;
-    const list = document.createElement("div");
-    list.setAttribute("role", "tablist");
-    list.setAttribute("aria-label", "Views");
-    list.id = "view-tabs";
-    viewTabs.clear();
-    for (const name of VIEW_NAMES) {
-      const tab = makeTab(`view-tab-${name}`, viewLabel(name));
-      viewTabs.set(name, tab);
-      list.append(tab);
-    }
-    wireTablist(list, (tab) => {
-      const name = VIEW_NAMES.find((view) => `view-tab-${view}` === tab.id);
-      if (name === undefined) return;
-      setView(name);
-    });
-    viewsNav.replaceChildren(list);
-    viewsNav.hidden = false;
-    setView(currentView);
-  }
-
-  function enterWide(): void {
-    narrow = false;
-    viewTabs.clear();
-    viewsNav.replaceChildren();
-    viewsNav.hidden = true;
-    for (const view of VIEW_NAMES) {
-      const region = regions[view];
-      region.hidden = false;
-      region.removeAttribute("role");
-      // The heading names the region again: "Source users.eff", and so on.
-      region.setAttribute("aria-labelledby", `${view}-title`);
-    }
-    sourceView.requestMeasure();
-    outputView.requestMeasure();
-  }
-
-  const wideQuery = globalThis.matchMedia(WIDE_QUERY);
-  const explorerQuery = globalThis.matchMedia(EXPLORER_QUERY);
 
   function applyMode(): void {
-    if (wideQuery.matches) enterWide();
-    else enterNarrow();
+    const wide = wideQuery.matches;
+    for (const view of VIEW_NAMES) {
+      const region = regions[view];
+      if (wide) {
+        region.hidden = false;
+        region.removeAttribute("role");
+        region.setAttribute("aria-labelledby", `${view}-title`);
+      } else {
+        region.setAttribute("role", "tabpanel");
+        region.setAttribute("aria-labelledby", `view-tab-${view}`);
+      }
+    }
+    updateCursorLineFocus();
+    if (wide) {
+      sourceView.requestMeasure();
+      outputView.requestMeasure();
+    } else {
+      setView(currentView);
+    }
   }
   wideQuery.addEventListener("change", () => {
     applyMode();
@@ -594,7 +562,8 @@ async function main(): Promise<void> {
   status.textContent = `compiled in ${latest.elapsedMs.toFixed(1)} ms`;
   applyMode();
   applyOrientation();
-  renderFileTabs();
+  markActiveFile();
+  renderBadges();
   renderFileNames();
   renderCursorPosition();
   filesNav.hidden = false;
@@ -604,6 +573,7 @@ async function main(): Promise<void> {
   showDiagnostics(sourceView, latest.diagnostics[active] ?? []);
   loading.hidden = true;
   app.hidden = false;
+  viewsNav.hidden = false;
   sourceView.requestMeasure();
   outputView.requestMeasure();
   scheduleCursorLine();

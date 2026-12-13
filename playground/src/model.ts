@@ -1,5 +1,5 @@
 // The page logic of the playground that needs no DOM: the tab from
-// the URL hash, the Problems list, the error count of each tab, the state of
+// the URL hash, the Problems list, the state of
 // the TypeScript pane, and the hover texts. Fast tests cover each function.
 
 import {
@@ -60,18 +60,19 @@ function compareProblemItems(left: ProblemItem, right: ProblemItem): number {
 
 /**
  * Every diagnostic of every file, sorted by path, then `from`, then `to`.
- * `texts` maps a path to the text that the diagnostic offsets index. A path
+ * `textOf` reads the text that the diagnostic offsets index. A path
  * without text gets line 1 and column 1.
  */
 export function problemItems(
   result: PlaygroundResult,
-  texts: Readonly<Record<string, string>>,
+  textOf: (path: SourcePath) => SourceText | undefined,
 ): ProblemItem[] {
   const items: ProblemItem[] = [];
   for (const entry of Object.entries(result.diagnostics)) {
     const path = entry[0];
     const diagnostics = entry[1];
-    const text = texts[path] ?? "";
+    if (diagnostics.length === 0) continue;
+    const text = textOf(path) ?? "";
     const starts = lineStarts(text);
     for (const d of diagnostics) {
       const position = positionOf(starts, text, d.from);
@@ -88,20 +89,6 @@ export function problemItems(
     }
   }
   return items.sort(compareProblemItems);
-}
-
-/**
- * The number of diagnostics in each file. Every path of
- * `result.diagnostics` has an entry, also with count 0.
- */
-export function tabCounts(result: PlaygroundResult): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const entry of Object.entries(result.diagnostics)) {
-    const path = entry[0];
-    const diagnostics = entry[1];
-    counts[path] = diagnostics.length;
-  }
-  return counts;
 }
 
 /**

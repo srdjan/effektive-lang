@@ -98,6 +98,8 @@ export interface Playground {
     path: string,
     text: string,
   ): Result<PlaygroundResult, PlaygroundError>;
+  /** The source text that the compiler receives for this path. */
+  textOf(path: string): string | undefined;
   /** Hover on the last good revision. Undefined after an error result. */
   hover(path: string, offset: number): PlaygroundHover | undefined;
 }
@@ -196,6 +198,7 @@ export function createPlayground(
       texts = texts.set(path, text);
       return run(path);
     },
+    textOf: (path) => texts.get(path),
     hover: (path, offset) => {
       if (lastGood === undefined) return undefined;
       const hit = hoverAt(lastGood, path, offset, outputCache);

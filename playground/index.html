@@ -48,7 +48,7 @@
         class="region"
         aria-labelledby="problems-title"
       >
-        <h2 id="problems-title">Problems</h2>
+        <h2 id="problems-title">Problems (0)</h2>
         <ol id="problems" class="problems"></ol>
         <p id="no-problems" class="empty">No problems</p>
       </section>
@@ -73,7 +73,22 @@
       <p id="saving" hidden></p>
       <p id="status"></p>
     </footer>
-    <nav id="views" aria-label="Views" hidden></nav>
+    <nav id="views" aria-label="Views" hidden>
+      <div id="view-tabs" role="tablist" aria-label="Views">
+        <button type="button" id="view-tab-source" role="tab"
+          aria-selected="true" aria-controls="source-region">
+          <span class="tab-name">Source</span>
+        </button>
+        <button type="button" id="view-tab-problems" role="tab"
+          aria-selected="false" aria-controls="problems-region" tabindex="-1">
+          <span id="view-problems-label" class="tab-name">Problems (0)</span>
+        </button>
+        <button type="button" id="view-tab-output" role="tab"
+          aria-selected="false" aria-controls="output-region" tabindex="-1">
+          <span class="tab-name">TypeScript</span>
+        </button>
+      </div>
+    </nav>
     <script type="module" src="app.js"></script>
   </body>
 </html>

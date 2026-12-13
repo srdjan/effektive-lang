@@ -14,7 +14,6 @@ import {
   outputState,
   problemItems,
   savingLabel,
-  tabCounts,
   tabFromHash,
   WRAP_HANG,
   wrapIndent,
@@ -70,11 +69,11 @@ Deno.test("tabFromHash falls back to main.eff", () => {
 });
 
 Deno.test("problemItems sorts by path and position with one-based line and column", () => {
-  const texts = {
+  const texts: Readonly<Record<string, string>> = {
     "main.eff": "x\n",
     "users.eff": "ab\ncd\nef\n",
   };
-  const items = problemItems(RESULT, texts);
+  const items = problemItems(RESULT, (path) => texts[path]);
   assertEquals(
     items.map((i) => [i.path, i.from, i.to, i.line, i.column, i.code]),
     [
@@ -89,19 +88,11 @@ Deno.test("problemItems sorts by path and position with one-based line and colum
 });
 
 Deno.test("problemItems gives line 1 column 1 to a path without text", () => {
-  const items = problemItems(RESULT, {});
+  const items = problemItems(RESULT, () => undefined);
   assertEquals(
     items.map((i) => [i.line, i.column]).every(([l, c]) => l === 1 && c === 1),
     true,
   );
-});
-
-Deno.test("tabCounts counts the diagnostics of each path", () => {
-  assertEquals(tabCounts(RESULT), {
-    "users.eff": 3,
-    "main.eff": 1,
-    "host/providers.effi": 0,
-  });
 });
 
 Deno.test("outputState covers text, stale, and none", () => {

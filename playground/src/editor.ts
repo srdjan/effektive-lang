@@ -13,7 +13,11 @@ import {
   HighlightStyle,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { type Diagnostic, setDiagnostics } from "@codemirror/lint";
+import {
+  type Diagnostic,
+  diagnosticCount,
+  setDiagnostics,
+} from "@codemirror/lint";
 import { EditorState, type Extension, type Range } from "@codemirror/state";
 import {
   Decoration,
@@ -488,6 +492,7 @@ export function showDiagnostics(
   view: EditorView,
   list: readonly PlaygroundDiagnostic[],
 ): void {
+  if (list.length === 0 && diagnosticCount(view.state) === 0) return;
   view.dispatch(
     setDiagnostics(
       view.state,

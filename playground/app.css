@@ -404,6 +404,11 @@ main {
   list-style: none;
 }
 
+#problems:empty,
+#problems:not(:empty) + #no-problems {
+  display: none;
+}
+
 .problem {
   display: block;
   inline-size: 100%;
@@ -502,8 +507,13 @@ main[hidden] + .statusbar {
   overflow-wrap: anywhere;
 }
 
-.cursor-line:empty {
-  display: none;
+@media (width < 720px) {
+  .cursor-line {
+    order: 1;
+    flex-basis: 100%;
+    block-size: 2lh;
+    overflow: auto;
+  }
 }
 
 #status {
@@ -545,16 +555,14 @@ main[hidden] + .statusbar {
     grid-row: 2;
   }
 
-  #problems-region[data-empty="true"] {
+  #problems-region:has(> #problems:empty),
+  #views,
+  .cursor-line:empty {
     display: none;
   }
 
   .problems {
     max-block-size: 11rem;
-  }
-
-  #problems-region .empty {
-    padding-block: 0.5rem;
   }
 
   /* Quiet pane title bars; the file list owns the orange active mark. */
