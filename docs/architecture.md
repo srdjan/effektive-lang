@@ -98,7 +98,7 @@ The core has no I/O. Adapters supply file access through `SourceHost`.
 Use the package entry points to cross the core boundary.
 The independent validator is a test oracle.
 
-The [core boundary tests](../tests/core_boundary_test.ts) enforce dependency direction and public imports.
+The [core boundary tests](../tests/core_boundary_ast_slow_test.ts) enforce dependency direction and public imports.
 The [product graph tests](../tests/core_boundary_slow_test.ts) keep the validator outside product paths.
 The [validator tests](../tests/validate_test.ts) and [emitter tests](../tests/emit_families_test.ts) check their imports.
 

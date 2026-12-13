@@ -1,165 +1,124 @@
-// Guard test for the rule "src/core does no I/O". The core library may not use
-// Deno or global host APIs, and it may import only relative files. Without this
-// test, a regression of the boundary shows up only when a consumer breaks.
-//
-// The test walks src/core with Deno.readDir, not with git, because the tests
-// can run in an exported tree that has no .git directory.
+// Guard the core and its entry points with the pinned TypeScript parser.
+// TypeScript reads environment variables at import time, so this file runs in
+// the slow suite. Walk the source tree so the guard also works without git.
 
 import { assertEquals } from "@std/assert";
+import ts from "typescript";
 
-/** The forbidden names. Each pattern runs on code with comments and literals blanked. */
-const FORBIDDEN: readonly (readonly [name: string, pattern: RegExp])[] = [
-  ["Deno.", /\bDeno\./],
-  ["console.", /\bconsole\./],
-  ["Date.now", /\bDate\.now\b/],
-  ["Math.random", /\bMath\.random\b/],
-  ["performance.now", /\bperformance\.now\b/],
-  ["setTimeout", /\bsetTimeout\b/],
-  ["setInterval", /\bsetInterval\b/],
-  ["fetch(", /(?<![.\w])fetch\s*\(/],
-  ["globalThis", /\bglobalThis\b/],
-];
+const ROOT = new URL("../", import.meta.url);
 
-/** A module specifier follows `from`, `import`, or `import(` and is a string literal. */
-const SPECIFIER = /\b(?:from|import)\s*\(?\s*$/;
+function sourceOf(path: string, text: string): ts.SourceFile {
+  return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+}
 
-/** The characters after which a `/` starts a regular expression and not a division. */
-const REGEX_PRECEDERS = "(,=:[!&|?{};+-*%<>~^";
+function relativeSpecifier(specifier: string): boolean {
+  return specifier.startsWith("./") || specifier.startsWith("../");
+}
+
+/** The module expression of a static, dynamic, or type-only import or export. */
+function moduleExpression(node: ts.Node): ts.Node | undefined {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    return node.moduleSpecifier;
+  }
+  if (ts.isExternalModuleReference(node)) return node.expression;
+  if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+    return node.argument.literal;
+  }
+  if (ts.isCallExpression(node)) {
+    const target = node.expression;
+    if (
+      target.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(target) && target.text === "require")
+    ) return node.arguments[0] ?? target;
+  }
+  return undefined;
+}
+
+function unwrap(expression: ts.Expression): ts.Expression {
+  if (
+    ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression) ||
+    ts.isTypeAssertionExpression(expression) ||
+    ts.isNonNullExpression(expression) || ts.isSatisfiesExpression(expression)
+  ) return unwrap(expression.expression);
+  return expression;
+}
+
+function hostUse(node: ts.Node): string | undefined {
+  if (ts.isIdentifier(node)) {
+    const parent = node.parent;
+    if (
+      (ts.isPropertyAccessExpression(parent) ||
+        ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent) ||
+        ts.isMethodSignature(parent)) &&
+      parent.name === node
+    ) return undefined;
+    switch (node.text) {
+      case "Deno":
+      case "console":
+        return `${node.text}.`;
+      case "setTimeout":
+      case "setInterval":
+      case "globalThis":
+        return node.text;
+      case "fetch":
+        return "fetch(";
+    }
+  }
+  if (
+    ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)
+  ) {
+    const base = unwrap(node.expression);
+    if (!ts.isIdentifier(base)) return undefined;
+    const key = ts.isPropertyAccessExpression(node) ? node.name.text : (
+      ts.isStringLiteralLike(node.argumentExpression)
+        ? node.argumentExpression.text
+        : undefined
+    );
+    const member = `${base.text}.${key}`;
+    if (["Date.now", "Math.random", "performance.now"].includes(member)) {
+      return member;
+    }
+  }
+  return undefined;
+}
 
 interface Scan {
-  /** The source with every comment and literal body replaced by spaces. Line breaks stay. */
-  readonly code: string;
-  /** Each string literal that follows `from`, `import`, or `import(`. */
   readonly specifiers: readonly string[];
+  readonly violations: readonly string[];
 }
 
-/**
- * Splits TypeScript text into code and non-code. The scan is a small state
- * machine, not a parser. It blanks line comments, block comments, string
- * literals, template literal text, and regular expression literals, so a name
- * inside emitted code (the `.await` text of emit/explicit_scope.ts, for
- * example) is not a violation. Code inside `${...}` of a template stays code.
- * It records the string literals in import position, to check their specifiers.
- */
-function scanCode(text: string): Scan {
-  const out: string[] = [];
+function scanSource(path: string, text: string): Scan {
+  const source = sourceOf(path, text);
   const specifiers: string[] = [];
-  // Each entry is the brace depth at which a template literal resumes.
-  const templates: number[] = [];
-  let braces = 0;
-  let i = 0;
-  const blank = (c: string) => (c === "\n" || c === "\r" ? c : " ");
-  const lastCode = () => {
-    for (let k = out.length - 1; k >= 0; k--) {
-      if (out[k] !== " " && out[k] !== "\n" && out[k] !== "\r") return out[k];
-    }
-    return "";
-  };
-  const readTemplate = () => {
-    // The caller consumed the opening backtick or the closing brace of `${}`.
-    while (i < text.length) {
-      const c = text[i];
-      if (c === "\\") {
-        out.push(" ", blank(text[i + 1] ?? ""));
-        i += 2;
-      } else if (c === "`") {
-        out.push("`");
-        i++;
-        return;
-      } else if (c === "$" && text[i + 1] === "{") {
-        out.push("$", "{");
-        i += 2;
-        templates.push(braces);
-        braces++;
-        return;
-      } else {
-        out.push(blank(c));
-        i++;
-      }
-    }
-  };
-  while (i < text.length) {
-    const c = text[i];
-    const next = text[i + 1];
-    if (c === "/" && next === "/") {
-      while (i < text.length && text[i] !== "\n") out.push(" "), i++;
-    } else if (c === "/" && next === "*") {
-      const end = text.indexOf("*/", i + 2);
-      const stop = end === -1 ? text.length : end + 2;
-      while (i < stop) out.push(blank(text[i])), i++;
-    } else if (c === '"' || c === "'") {
-      const start = i;
-      // Only the tail matters, and a full join per literal would be quadratic.
-      const before = out.slice(-40).join("");
-      out.push(c);
-      i++;
-      while (i < text.length && text[i] !== c && text[i] !== "\n") {
-        if (text[i] === "\\") out.push(" "), i++;
-        out.push(blank(text[i] ?? ""));
-        i++;
-      }
-      if (text[i] === c) out.push(c), i++;
-      if (SPECIFIER.test(before)) {
-        specifiers.push(text.slice(start + 1, i - 1));
-      }
-    } else if (c === "`") {
-      out.push("`");
-      i++;
-      readTemplate();
-    } else if (
-      c === "/" && (lastCode() === "" || REGEX_PRECEDERS.includes(lastCode()))
-    ) {
-      // A regular expression literal: read to the closing slash outside a class.
-      out.push("/");
-      i++;
-      let inClass = false;
-      while (i < text.length && text[i] !== "\n") {
-        const r = text[i];
-        if (r === "\\") out.push(" "), i++;
-        else if (r === "[") inClass = true;
-        else if (r === "]") inClass = false;
-        else if (r === "/" && !inClass) break;
-        out.push(blank(text[i] ?? ""));
-        i++;
-      }
-      if (text[i] === "/") out.push("/"), i++;
-    } else {
-      if (c === "{") braces++;
-      if (c === "}") {
-        braces--;
-        if (
-          templates.length > 0 && templates[templates.length - 1] === braces
-        ) {
-          templates.pop();
-          out.push("}");
-          i++;
-          readTemplate();
-          continue;
+  const violations = new Set<string>();
+  function visit(node: ts.Node): void {
+    const imported = moduleExpression(node);
+    if (imported !== undefined) {
+      if (ts.isStringLiteralLike(imported)) {
+        specifiers.push(imported.text);
+        if (!relativeSpecifier(imported.text)) {
+          violations.add(`${path} imports non-relative "${imported.text}"`);
         }
+      } else {
+        const line =
+          source.getLineAndCharacterOfPosition(imported.getStart()).line + 1;
+        violations.add(`${path}:${line} imports a non-literal module`);
       }
-      out.push(c);
-      i++;
     }
+    const host = hostUse(node);
+    if (host !== undefined) {
+      const line = source.getLineAndCharacterOfPosition(node.getStart()).line +
+        1;
+      violations.add(`${path}:${line} uses ${host}`);
+    }
+    ts.forEachChild(node, visit);
   }
-  return { code: out.join(""), specifiers };
+  visit(source);
+  return { specifiers, violations: [...violations] };
 }
 
-/** The violations of the boundary in one file, as readable lines. */
-function violationsOf(path: string, text: string): string[] {
-  const { code, specifiers } = scanCode(text);
-  const found: string[] = [];
-  const lines = code.split("\n");
-  lines.forEach((line, index) => {
-    for (const [name, pattern] of FORBIDDEN) {
-      if (pattern.test(line)) found.push(`${path}:${index + 1} uses ${name}`);
-    }
-  });
-  for (const specifier of specifiers) {
-    if (!specifier.startsWith("./") && !specifier.startsWith("../")) {
-      found.push(`${path} imports non-relative "${specifier}"`);
-    }
-  }
-  return found;
+function violationsOf(path: string, text: string): readonly string[] {
+  return scanSource(path, text).violations;
 }
 
 async function sourceFiles(directory: string, found: string[]): Promise<void> {
@@ -169,8 +128,6 @@ async function sourceFiles(directory: string, found: string[]): Promise<void> {
     else if (entry.isFile && path.endsWith(".ts")) found.push(path);
   }
 }
-
-const ROOT = new URL("../", import.meta.url);
 
 Deno.test("src/core uses no host API, no global API, and no non-relative import", async () => {
   const files: string[] = [];
@@ -246,6 +203,57 @@ Deno.test("the boundary scan skips comments, string literals, templates, and reg
   );
 });
 
+Deno.test("the boundary scan recognizes commented host access", () => {
+  assertEquals(
+    violationsOf("a.ts", "Deno /* note */ .readTextFile(path);"),
+    ["a.ts:1 uses Deno."],
+  );
+});
+
+Deno.test("the boundary scan recognizes external import assignments", () => {
+  assertEquals(
+    violationsOf("a.ts", 'import fs = require("node:fs");'),
+    ['a.ts imports non-relative "node:fs"'],
+  );
+});
+
+Deno.test("the boundary scan ignores returned regular expressions", () => {
+  assertEquals(
+    violationsOf("a.ts", "function f() { return /setTimeout/; }"),
+    [],
+  );
+});
+
+Deno.test("the boundary scan ignores host names used as type members", () => {
+  assertEquals(
+    violationsOf(
+      "a.ts",
+      "type Reader = { fetch: () => string; Deno: string; console(): string };",
+    ),
+    [],
+  );
+});
+
+Deno.test("the boundary scan finds nested and indirect syntax", () => {
+  assertEquals(
+    violationsOf(
+      "a.ts",
+      [
+        "function f() {",
+        '  const time = `now: ${(Date)["now"]()}`;',
+        "  return () => import(specifier);",
+        "}",
+        'type Source = import("node:fs").Dir;',
+      ].join("\n"),
+    ),
+    [
+      "a.ts:2 uses Date.now",
+      "a.ts:3 imports a non-literal module",
+      'a.ts imports non-relative "node:fs"',
+    ],
+  );
+});
+
 Deno.test("the frontend and source queries cannot reach TypeScript output or host adapters", async () => {
   const visited = new Set<string>();
   async function visit(file: URL): Promise<void> {
@@ -256,7 +264,10 @@ Deno.test("the frontend and source queries cannot reach TypeScript output or hos
       false,
       file.pathname,
     );
-    const { specifiers } = scanCode(await Deno.readTextFile(file));
+    const { specifiers } = scanSource(
+      file.pathname,
+      await Deno.readTextFile(file),
+    );
     for (const specifier of specifiers) await visit(new URL(specifier, file));
   }
   await visit(new URL("src/core/frontend.ts", ROOT));
@@ -265,7 +276,10 @@ Deno.test("the frontend and source queries cannot reach TypeScript output or hos
   await sourceFiles("src/core/", files);
   for (const path of files.filter((p) => /\/editor[^/]*\.ts$/.test(p))) {
     for (
-      const specifier of scanCode(await Deno.readTextFile(new URL(path, ROOT)))
+      const specifier of scanSource(
+        path,
+        await Deno.readTextFile(new URL(path, ROOT)),
+      )
         .specifiers
     ) {
       assertEquals(
@@ -282,16 +296,19 @@ Deno.test("host, CLI, LSP and playground adapters use public core entry points",
   for (
     const directory of ["src/host/", "src/cli/", "src/lsp/", "playground/src/"]
   ) await sourceFiles(directory, files);
+  const core = new URL("src/core/", ROOT).href;
   let checked = 0;
   for (const path of files) {
+    const file = new URL(path, ROOT);
     for (
-      const specifier of scanCode(await Deno.readTextFile(new URL(path, ROOT)))
+      const specifier of scanSource(path, await Deno.readTextFile(file))
         .specifiers
     ) {
-      if (!specifier.includes("core/")) continue;
+      const imported = new URL(specifier, file).href;
+      if (!imported.startsWith(core)) continue;
       checked++;
       assertEquals(
-        /core\/(?:frontend|typescript|mod)\.ts$/.test(specifier),
+        /^(?:frontend|typescript|mod)\.ts$/.test(imported.slice(core.length)),
         true,
         `${path}: ${specifier}`,
       );
@@ -313,52 +330,64 @@ const ALLOWED_MODULES: ReadonlySet<string> = new Set([
   "validate_project.ts",
 ]);
 
-const NAME_START = "[A-Za-z_$][\\w$]*";
-
-/** The exported name of one list item: drop `type `, and take the name after `as`. */
-function listedName(item: string): string {
-  const bare = item.trim().replace(/^type\s+/, "");
-  const alias = bare.split(/\s+as\s+/);
-  return (alias[alias.length - 1] ?? "").trim();
-}
-
-/** The names that one entry point file exports, in file order. */
+/** The names declared or listed by an entry point file, in file order. */
 function entryNamesOf(text: string): string[] {
   const names: string[] = [];
-  const lists = /^export\s+(?:type\s+)?\{([^}]*)\}/gm;
-  for (const match of text.matchAll(lists)) {
-    for (const item of (match[1] ?? "").split(",")) {
-      const name = listedName(item);
-      if (name !== "") names.push(name);
+  for (const node of sourceOf("entry.ts", text).statements) {
+    if (ts.isExportDeclaration(node)) {
+      const clause = node.exportClause;
+      if (clause && ts.isNamedExports(clause)) {
+        names.push(...clause.elements.map((element) => element.name.text));
+      }
+      continue;
+    }
+    const exported = ts.canHaveModifiers(node) &&
+      ts.getModifiers(node)?.some((item) =>
+        item.kind === ts.SyntaxKind.ExportKeyword
+      );
+    if (!exported) continue;
+    if (ts.isVariableStatement(node)) {
+      for (const declaration of node.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) {
+          names.push(declaration.name.text);
+        }
+      }
+    } else if (
+      ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) ||
+      ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) ||
+      ts.isEnumDeclaration(node)
+    ) {
+      if (node.name !== undefined) names.push(node.name.text);
     }
   }
-  const declarations = new RegExp(
-    `^export\\s+(?:declare\\s+)?(?:async\\s+)?(?:function\\*?|class|interface|const|let|type|enum)\\s+(${NAME_START})`,
-    "gm",
-  );
-  for (const match of text.matchAll(declarations)) names.push(match[1] ?? "");
   return names;
 }
 
-/** The imports in one file that take an entry-point name from a private core module. */
 function privateImportsOf(
   path: string,
   text: string,
   entry: ReadonlySet<string>,
 ): string[] {
   const found: string[] = [];
-  const base = new URL(path, "file:///r/");
-  const imports = /^import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*"([^"]+)";/gm;
-  for (const match of text.matchAll(imports)) {
-    const specifier = match[2] ?? "";
-    if (!specifier.startsWith(".")) continue;
-    const resolved = new URL(specifier, base).pathname.slice("/r/".length);
-    if (!resolved.startsWith("src/core/")) continue;
-    const module = resolved.slice("src/core/".length);
+  const file = new URL(path, ROOT);
+  const core = new URL("src/core/", ROOT).href;
+  for (const node of sourceOf(path, text).statements) {
+    if (
+      !ts.isImportDeclaration(node) ||
+      !ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      continue;
+    }
+    const specifier = node.moduleSpecifier.text;
+    if (!relativeSpecifier(specifier)) continue;
+    const resolved = new URL(specifier, file).href;
+    if (!resolved.startsWith(core)) continue;
+    const module = resolved.slice(core.length);
     if (ALLOWED_MODULES.has(module)) continue;
-    for (const item of (match[1] ?? "").split(",")) {
-      const name = item.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]
-        ?.trim() ?? "";
+    const bindings = node.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const item of bindings.elements) {
+      const name = (item.propertyName ?? item.name).text;
       if (entry.has(name)) found.push(`${path} imports ${name} from ${module}`);
     }
   }
