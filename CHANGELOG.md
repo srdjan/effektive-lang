@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.26.0 - 2026-12-13
+
 - Completed Wave C of the Six First Principles type-driven soundness plan (stays on IR wire version 17 in the same release cycle, synced to `../effektive/public/typed-ir.ts`):
   - **Finite floating-point soundness & `real-difference` refinements (`P4a`, `P4b`)**: `number` schemas now emit `Schema.Finite` (rejecting `NaN`, `Infinity`, and `-Infinity` at every decoded boundary, checked entry, and `$hostCheck`); `where` clauses now support finite `number` order comparisons (`<`, `<=`, `>`, `>=`, `===`, `!==`) against exact IEEE-754 binary64 constants and numeric fields (e.g. `NonZeroRate = Rate where (x) => x !== 0`, `UnitInterval = Rate where (p) => p >= 0 && p <= 1`, `DiscountFactor = Rate where (x) => x > 0 && x <= 1`, `FloatBand = { lo: number, hi: number } where (r) => r.lo <= r.hi`, and mixed `int`/`number` comparisons), solved with exact $2^{1074}$-scaled `BigInt` binary64 arithmetic and lexicographic infinitesimal `(scaled, strictCount)` Bellman-Ford (`real-negative-cycle` certificates) while emitting `Number.isFinite(...) && <predicate>` filters and `Schema.isGreaterThan`/`Schema.isLessThan` bounds in `effektive test`.
   - **Non-zero float division precondition (`P4c`)**: float `/` (covering `number`, `int`, and `Duration / Duration`) now requires a compile-time `type:effect/NonZeroNumber` proof (`type-mismatch/013` on unguarded `1 / x`, `0 / 0`, `1 / 0`, or unguarded `Duration / Duration`), independently verified by the IR validator.
