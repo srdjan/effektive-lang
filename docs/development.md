@@ -132,17 +132,20 @@ The history shows this path for each version. It has no release tag.
 3. Run `deno task release X.Y.Z`. The version must rise above `version` in
    `deno.json`, and "Unreleased" must have entries. The task moves the entries
    under the heading `## X.Y.Z - YYYY-MM-DD` with the UTC date of today. It sets
-   `version` in `deno.json` and `src/host/version.ts`. It runs `deno task check`,
-   which must exit 0. Then it runs `deno task coverage` and
-   `deno task test:browser`, which must exit 0. When one of these tasks fails,
-   the task restores `CHANGELOG.md`, `deno.json`, and `src/host/version.ts`, and
-   exits 1.
+   `version` in `deno.json` and `src/host/version.ts`. It runs
+   `deno task check:static`, then `deno task coverage`, then
+   `deno task test:browser`. Each task must exit 0.
+   The coverage task runs the fast and slow suites once with coverage enabled.
+   When one of these tasks fails, the release task restores `CHANGELOG.md`,
+   `deno.json`, and `src/host/version.ts`. It exits 1.
    `tests/docs_test.ts` fails when the newest versioned heading of
    `CHANGELOG.md` differs from `version`.
 4. Commit with the subject `vX.Y.Z`. The task never commits. Never push: the
    maintainer pushes.
 
-`deno task check:agent-rules` runs `scripts/check_agent_rules.ts`, the first step of `deno task check`.
+`deno task check:static` runs the agent rules, format, lint, and type checks.
+`deno task check` runs these checks before it runs the fast and slow suites.
+`deno task check:agent-rules` runs `scripts/check_agent_rules.ts`.
 It fails for a Deno version other than the pinned one, and for a fast test file in `tests/e2e/`.
 The lint configuration loads `jsr:@srdjan/light-fp-lint@0.8.2` from JSR.
 

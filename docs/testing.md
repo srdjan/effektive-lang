@@ -10,12 +10,13 @@ This file describes the test system. It states what each oracle proves and what 
 | Slow | `deno task test:slow` | A test file is named `*_slow_test.ts`. A test can start a subprocess. |
 | End-to-end | `deno task test:slow` runs `tests/e2e/` | A scenario starts a public surface as a separate process and compares its receipt. See [End-to-end scenarios](#end-to-end-scenarios). |
 | Headless browser | `deno task test:browser` | The playground scenarios run in headless Chromium. Neither suite runs them, and `deno task release` does. |
-| Gate | `deno task check` | The task runs the format check, the lint, the type check, and both suites. Run it before each commit. |
+| Gate | `deno task check` | The task runs `deno task check:static` and then both suites. Run it before each commit. |
 | Installation | `deno task test:installation` | The task checks reproducible packaging and offline installation. |
 | Editor | `deno task test:vscode` | The task runs installed VSIX acceptance in a local VS Code application. |
 | Browser | Browser automation or a manual session | A person or an agent runs a real user flow against the running page. |
 
 A fast test time varies with machine load, so one run proves little. To check the one-second rule, run the fast suite three times, and keep the minimum of each test.
+The core boundary tests run in the slow suite because the TypeScript parser reads environment variables when it loads.
 
 ## End-to-end scenarios
 
@@ -236,7 +237,7 @@ These percentages cover only `src/` and `playground/src/`.
 Scripts remain outside that percentage scope.
 Public API tests, subprocess tests, and directed mutation check the coverage command itself.
 
-The gate does not run this task, because it takes several minutes. `deno task release` runs it. A floor can rise. A change that lowers a floor needs a reason in the commit.
+`deno task check` runs both suites without coverage. `deno task release` runs them through the coverage task after the static checks. A floor can rise. A change that lowers a floor needs a reason in the commit.
 
 Two solver files have sites that no input can reach, so these sites have no test. Each site guards a case that the code around it rules out, and the type checker needs most of them.
 
