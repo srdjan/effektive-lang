@@ -103,7 +103,8 @@ async function run() {
     for (
       const body of [
         "error Failed = {}\nexport const broken = (): Count => fail(Failed({}))\n",
-        "service Clock { now(): Count }\nexport const read = (): Count => Clock.now()\n",
+        "error Failed = {}\nexport const closed = (): Count fails never ~> fail(Failed({}))\n",
+        "service Clock { now(): Count }\nexport const read = (): Count ~> Clock.now()\n",
       ]
     ) {
       await replace(document, text + body);
