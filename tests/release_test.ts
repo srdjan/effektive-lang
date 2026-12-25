@@ -1,9 +1,5 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import {
-  compareEntryName,
-  guardBundle,
-  REQUIRED_DENO_VERSION,
-} from "../scripts/package.ts";
+import { compareEntryName, guardBundle } from "../scripts/package.ts";
 import {
   describe,
   releaseTexts,
@@ -237,12 +233,20 @@ Deno.test("guardBundle places the Deno version check as the first static import"
     -2,
   );
   const decoded = decodeURIComponent(encoded);
-  assert(
-    decoded.includes(
-      `Deno.version.deno !== ${JSON.stringify(REQUIRED_DENO_VERSION)}`,
-    ),
-  );
-  assert(decoded.includes("Deno.exit(2)"));
+  const exitCodes = (version: string): readonly number[] => {
+    const codes: number[] = [];
+    new Function("Deno", "console", decoded)(
+      { version: { deno: version }, exit: (code: number) => codes.push(code) },
+      { error: () => {} },
+    );
+    return codes;
+  };
+  for (const version of ["2.9.9", "2.9.10", "2.9.42"]) {
+    assertEquals(exitCodes(version), [], version);
+  }
+  for (const version of ["2.9.8", "2.8.12", "2.10.9", "3.0.0", "2.9.10-rc.1"]) {
+    assertEquals(exitCodes(version), [2], version);
+  }
 
   const withShebang = `#!/usr/bin/env -S deno run\n${sample}`;
   const guardedShebang = guardBundle(withShebang);

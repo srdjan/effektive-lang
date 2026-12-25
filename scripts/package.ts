@@ -2,10 +2,10 @@
 // so identical source and locked dependencies produce identical VSIX bytes.
 import { join, resolve } from "@std/path";
 import { errorMessage } from "../src/core/mod.ts";
-import { REQUIRED_DENO_VERSION } from "./check_agent_rules.ts";
+import { MINIMUM_DENO_VERSION, SUPPORTED_DENO } from "./check_agent_rules.ts";
 import { prettyJson, ROOT, runProcess } from "./lib.ts";
 
-export { REQUIRED_DENO_VERSION };
+export { MINIMUM_DENO_VERSION, SUPPORTED_DENO };
 const encoder = new TextEncoder();
 
 /** The release version. `deno.json` is its only source. */
@@ -63,13 +63,9 @@ export function compareEntryName(a: string, b: string): number {
  * keeping the bundle a single offline-runnable file and preserving
  * `import.meta.main`.
  */
-export function guardBundle(
-  bundled: string,
-  requiredVersion: string = REQUIRED_DENO_VERSION,
-): string {
-  const check =
-    `if (Deno.version.deno !== ${JSON.stringify(requiredVersion)}) {\n` +
-    `  console.error("Effektive requires Deno ${requiredVersion}; found " + Deno.version.deno + ".");\n` +
+export function guardBundle(bundled: string): string {
+  const check = `if (!${SUPPORTED_DENO}.test(Deno.version.deno)) {\n` +
+    `  console.error("Effektive requires Deno ${MINIMUM_DENO_VERSION} or a later 2.9 version; found " + Deno.version.deno + ".");\n` +
     `  Deno.exit(2);\n` +
     `}\n`;
   const guardImport = `import "data:application/javascript,${
@@ -162,9 +158,9 @@ function xml(value: string): string {
 export async function packageRelease(
   outputDirectory: string,
 ): Promise<string[]> {
-  if (Deno.version.deno !== REQUIRED_DENO_VERSION) {
+  if (!SUPPORTED_DENO.test(Deno.version.deno)) {
     throw new Error(
-      `Packaging requires Deno ${REQUIRED_DENO_VERSION}; found ${Deno.version.deno}.`,
+      `Packaging requires Deno ${MINIMUM_DENO_VERSION} or a later 2.9 version; found ${Deno.version.deno}.`,
     );
   }
   const out = resolve(outputDirectory);

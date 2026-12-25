@@ -5,7 +5,9 @@
 const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
-const REQUIRED_DENO_VERSION = "2.9.9";
+const MINIMUM_DENO_VERSION = "2.9.9";
+// This pattern must equal SUPPORTED_DENO of scripts/check_agent_rules.ts.
+const SUPPORTED_DENO = /^2\.9\.(?:9|[1-9]\d+)$/;
 const vscode = require("vscode");
 const { LanguageClient, State } = require("vscode-languageclient/node");
 
@@ -145,18 +147,18 @@ function checkDeno(executable) {
         if (error) {
           reject(
             new Error(
-              `Cannot run Deno at "${executable}": ${error.message}. Install Deno ${REQUIRED_DENO_VERSION} and set effektive.server.deno to its executable.`,
+              `Cannot run Deno at "${executable}": ${error.message}. Install Deno ${MINIMUM_DENO_VERSION} or a later 2.9 version and set effektive.server.deno to its executable.`,
             ),
           );
           return;
         }
         const version = /^deno (\S+)/m.exec(stdout)?.[1];
-        if (version !== REQUIRED_DENO_VERSION) {
+        if (!SUPPORTED_DENO.test(version)) {
           reject(
             new Error(
-              `Deno ${REQUIRED_DENO_VERSION} is required; "${executable}" reports ${
+              `Deno ${MINIMUM_DENO_VERSION} or a later 2.9 version is required; "${executable}" reports ${
                 version || "an unknown version"
-              }. Set effektive.server.deno to Deno ${REQUIRED_DENO_VERSION}.`,
+              }. Set effektive.server.deno to a supported Deno.`,
             ),
           );
           return;

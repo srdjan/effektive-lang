@@ -146,7 +146,7 @@ The history shows this path for each version. It has no release tag.
 `deno task check:static` runs the agent rules, format, lint, and type checks.
 `deno task check` runs these checks before it runs the fast and slow suites.
 `deno task check:agent-rules` runs `scripts/check_agent_rules.ts`.
-It fails for a Deno version other than the pinned one, and for a fast test file in `tests/e2e/`.
+It fails for a Deno version that the project does not support, and for a fast test file in `tests/e2e/`.
 The lint configuration loads `jsr:@srdjan/light-fp-lint@0.8.2` from JSR.
 
 ## Root lock

@@ -1,6 +1,9 @@
 const ROOT = new URL("../", import.meta.url);
 
-export const REQUIRED_DENO_VERSION = "2.9.9";
+export const MINIMUM_DENO_VERSION = "2.9.9";
+
+/** The minimum version and each later patch version of Deno 2.9. */
+export const SUPPORTED_DENO = /^2\.9\.(?:9|[1-9]\d+)$/;
 
 const TEST_FILE = /(?:^|[_.])test\.(?:[cm]?[jt]s|[jt]sx)$/;
 
@@ -19,9 +22,9 @@ function misplacedTests(directory: URL): string[] {
 }
 
 if (import.meta.main) {
-  if (Deno.version.deno !== REQUIRED_DENO_VERSION) {
+  if (!SUPPORTED_DENO.test(Deno.version.deno)) {
     console.error(
-      `Deno ${REQUIRED_DENO_VERSION} is required; found ${Deno.version.deno}`,
+      `Deno ${MINIMUM_DENO_VERSION} or a later 2.9 version is required; found ${Deno.version.deno}`,
     );
     Deno.exit(1);
   }

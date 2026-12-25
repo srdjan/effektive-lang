@@ -2,9 +2,10 @@ import { assert, assertEquals } from "@std/assert";
 import { runInNewContext } from "node:vm";
 import * as path from "node:path";
 import {
+  MINIMUM_DENO_VERSION,
   releaseManifest,
   releaseVersion,
-  REQUIRED_DENO_VERSION,
+  SUPPORTED_DENO,
 } from "../scripts/package.ts";
 import {
   BUILTIN_TYPE_NAMES,
@@ -261,13 +262,17 @@ Deno.test("extension.js uses the method names and scheme of the server", () => {
   }
 });
 
-Deno.test("extension.js requires the Deno version of the packager", () => {
+Deno.test("extension.js supports the Deno versions of the packager", () => {
   const source = Deno.readTextFileSync(new URL("extension.js", CLIENT));
   assert(
     source.includes(
-      `const REQUIRED_DENO_VERSION = "${REQUIRED_DENO_VERSION}";`,
+      `const MINIMUM_DENO_VERSION = "${MINIMUM_DENO_VERSION}";`,
     ),
-    "extension.js must require the Deno version of scripts/package.ts",
+    "extension.js must hold the minimum Deno version of scripts/package.ts",
+  );
+  assert(
+    source.includes(`const SUPPORTED_DENO = ${SUPPORTED_DENO};`),
+    "extension.js must hold the Deno pattern of scripts/package.ts",
   );
 });
 
@@ -551,7 +556,7 @@ function fakeUri(parts: Omit<FakeUri, "toString">): FakeUri {
 }
 
 Deno.test("the installed client starts its bundled server without checkout configuration", async () => {
-  const { errors, launches } = await activateClient({}, REQUIRED_DENO_VERSION);
+  const { errors, launches } = await activateClient({}, MINIMUM_DENO_VERSION);
   assertEquals(errors, []);
   assertEquals(launches.length, 1);
   assertEquals(launches[0].command, "deno");
@@ -570,7 +575,7 @@ Deno.test("the client keeps an explicit checkout development override", async ()
   const { errors, launches } = await activateClient({
     "server.repository": "/work/effektive",
     "server.deno": "/tools/deno",
-  }, REQUIRED_DENO_VERSION);
+  }, MINIMUM_DENO_VERSION);
   assertEquals(errors, []);
   assertEquals(launches[0].command, "/tools/deno");
   assertEquals(Array.from(launches[0].args), [
@@ -583,12 +588,30 @@ Deno.test("the client keeps an explicit checkout development override", async ()
   ]);
 });
 
+Deno.test("a later patch version of Deno 2.9 starts the server", async () => {
+  for (const version of ["2.9.10", "2.9.42"]) {
+    const { errors, launches } = await activateClient({}, version);
+    assertEquals(errors, []);
+    assertEquals(launches.length, 1);
+  }
+});
+
 Deno.test("missing or incompatible Deno prevents startup with an actionable error", async () => {
-  for (const version of ["2.9.6", "2.9.7", "3.0.0", new Error("ENOENT")]) {
+  for (
+    const version of [
+      "2.9.6",
+      "2.9.8",
+      "2.8.12",
+      "2.10.9",
+      "3.0.0",
+      "2.9.10-rc.1",
+      new Error("ENOENT"),
+    ]
+  ) {
     const { errors, launches } = await activateClient({}, version);
     assertEquals(launches, []);
     assertEquals(errors.length, 1);
-    assert(errors[0].includes(REQUIRED_DENO_VERSION));
+    assert(errors[0].includes(MINIMUM_DENO_VERSION));
     assert(errors[0].includes("effektive.server.deno"));
     if (version instanceof Error) assert(errors[0].includes("ENOENT"));
   }
@@ -614,7 +637,7 @@ Deno.test("the Show command opens a not-running view when Deno is missing", asyn
 });
 
 Deno.test("the generated view maps .eff to .ts", async () => {
-  const client = await activateClient({}, REQUIRED_DENO_VERSION);
+  const client = await activateClient({}, MINIMUM_DENO_VERSION);
   const show = client.commands.get("effektive.showGeneratedTypeScript");
   assert(show !== undefined, "the command must be registered");
   for (
@@ -642,7 +665,7 @@ Deno.test("the generated view maps .eff to .ts", async () => {
 });
 
 Deno.test("a generatedChanged notification refreshes the generated view", async () => {
-  const client = await activateClient({}, REQUIRED_DENO_VERSION);
+  const client = await activateClient({}, MINIMUM_DENO_VERSION);
   const changed = client.notifications.get(GENERATED_CHANGED_METHOD);
   assert(changed !== undefined, "the notification must have a handler");
   changed({ uri: "/work/app/log.eff" });
@@ -650,7 +673,7 @@ Deno.test("a generatedChanged notification refreshes the generated view", async 
 });
 
 Deno.test("a restarted server makes each open generated view fetch again", async () => {
-  const client = await activateClient({}, REQUIRED_DENO_VERSION);
+  const client = await activateClient({}, MINIMUM_DENO_VERSION);
   client.textDocuments.push(
     {
       uri: fakeUri({
@@ -668,7 +691,7 @@ Deno.test("a restarted server makes each open generated view fetch again", async
 });
 
 Deno.test("the client sends the initialization defaults of the server", async () => {
-  const { clientOptions } = await activateClient({}, REQUIRED_DENO_VERSION);
+  const { clientOptions } = await activateClient({}, MINIMUM_DENO_VERSION);
   assertEquals(clientOptions.length, 1);
   // The client runs in another realm, so compare the JSON the server receives.
   assertEquals(
@@ -694,7 +717,7 @@ Deno.test("the setting defaults of package.json equal the server defaults", () =
 Deno.test("the virtual URI of the client matches the generated path of the core", async () => {
   const { notifications, fired } = await activateClient(
     {},
-    REQUIRED_DENO_VERSION,
+    MINIMUM_DENO_VERSION,
   );
   const changed = notifications.get(GENERATED_CHANGED_METHOD);
   assert(changed !== undefined);
@@ -713,7 +736,7 @@ Deno.test("the virtual URI of the client matches the generated path of the core"
 Deno.test("server.repository is trimmed and whitespace-only uses the bundled server", async () => {
   const blank = await activateClient(
     { "server.repository": "   \t  " },
-    REQUIRED_DENO_VERSION,
+    MINIMUM_DENO_VERSION,
   );
   assertEquals(blank.errors, []);
   assertEquals(
@@ -723,7 +746,7 @@ Deno.test("server.repository is trimmed and whitespace-only uses the bundled ser
 
   const padded = await activateClient(
     { "server.repository": "  /work/effektive  " },
-    REQUIRED_DENO_VERSION,
+    MINIMUM_DENO_VERSION,
   );
   assertEquals(padded.errors, []);
   assertEquals(
@@ -733,7 +756,7 @@ Deno.test("server.repository is trimmed and whitespace-only uses the bundled ser
 });
 
 Deno.test("Show Generated TypeScript skips non-file URIs and shows the language-switched document", async () => {
-  const client = await activateClient({}, REQUIRED_DENO_VERSION, {
+  const client = await activateClient({}, MINIMUM_DENO_VERSION, {
     openLanguageId: "plaintext",
   });
   const show = client.commands.get("effektive.showGeneratedTypeScript");
@@ -759,7 +782,7 @@ Deno.test("Show Generated TypeScript skips non-file URIs and shows the language-
 
 Deno.test("provideTextDocumentContent respects CancellationToken and passes it to sendRequest", async () => {
   const startGate = Promise.withResolvers<void>();
-  const client = await activateClient({}, REQUIRED_DENO_VERSION, {
+  const client = await activateClient({}, MINIMUM_DENO_VERSION, {
     startPromise: () => startGate.promise,
     sendRequest: (_method, _params, token) => {
       if (token !== undefined) token.isCancellationRequested = true;
@@ -801,7 +824,7 @@ Deno.test("provideTextDocumentContent respects CancellationToken and passes it t
 });
 
 Deno.test("deactivate resets client and started state cleanly", async () => {
-  const client = await activateClient({}, REQUIRED_DENO_VERSION);
+  const client = await activateClient({}, MINIMUM_DENO_VERSION);
   const provider = client.providers.get(GENERATED_SCHEME);
   assert(provider !== undefined);
   const virtual = fakeUri({
@@ -822,7 +845,7 @@ Deno.test("deactivate resets client and started state cleanly", async () => {
 });
 
 Deno.test("PRU5: activate registers both file system watchers in context.subscriptions", async () => {
-  const client = await activateClient({}, REQUIRED_DENO_VERSION);
+  const client = await activateClient({}, MINIMUM_DENO_VERSION);
   assertEquals(
     client.watchers.map((w) => w.pattern),
     ["**/*.eff", "**/effektive.json"],
@@ -836,7 +859,7 @@ Deno.test("PRU5: activate registers both file system watchers in context.subscri
 });
 
 Deno.test("closing a generated preview sends effektive/closeGenerated and registers its disposable", async () => {
-  const client = await activateClient({}, REQUIRED_DENO_VERSION);
+  const client = await activateClient({}, MINIMUM_DENO_VERSION);
   assertEquals(client.closeDisposables.length, 1);
   assert(client.subscriptions.includes(client.closeDisposables[0]));
 
@@ -862,7 +885,7 @@ Deno.test("closing a generated preview sends effektive/closeGenerated and regist
 
 Deno.test("checkDeno runs asynchronously before starting the language client", async () => {
   let finishCheck: (() => void) | undefined;
-  const client = startClient({}, REQUIRED_DENO_VERSION, {
+  const client = startClient({}, MINIMUM_DENO_VERSION, {
     deferCheckDeno: (deliver) => {
       finishCheck = deliver;
     },
@@ -876,7 +899,7 @@ Deno.test("checkDeno runs asynchronously before starting the language client", a
 
   // Deactivating while checkDeno is still pending prevents launching a client.
   let finishCancelled: (() => void) | undefined;
-  const cancelled = startClient({}, REQUIRED_DENO_VERSION, {
+  const cancelled = startClient({}, MINIMUM_DENO_VERSION, {
     deferCheckDeno: (deliver) => {
       finishCancelled = deliver;
     },
