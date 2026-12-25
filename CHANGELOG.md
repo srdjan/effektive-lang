@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.27.1 - 2026-12-13
+
 - Fixed stale architecture diagnostics after edits to indirect ambient dependencies.
 
 ## 0.27.0 - 2026-12-13
