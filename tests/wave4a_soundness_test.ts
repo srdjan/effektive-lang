@@ -99,13 +99,12 @@ function corruptProof(expr: Mutable<Expr>): void {
 
 // ========================================================================= E1
 
-Deno.test("E1: race allows readonly/idempotent methods, scoped Scope, and local Ref writes", () => {
+Deno.test("E1: race allows readonly methods, scoped Scope, and local Ref writes", () => {
   checkAndValidate(`type Int = int
 service ReadSvc { readonly get(): Int }
-service IdemSvc { idempotent put(n: Int): Int }
 
-export const safeMethods = (): Int with ReadSvc.get | IdemSvc.put ~>
-  race([ReadSvc.get(), IdemSvc.put(1)])
+export const safeMethods = (): Int with ReadSvc.get ~>
+  race([ReadSvc.get(), 1])
 
 export const safeScoped = (): Int ~>
   race([scoped({ forkScoped(1); 1 }), 2])
@@ -123,7 +122,7 @@ export const safeLocalRef = (): Int ~>
 `);
 });
 
-Deno.test("E1: race rejects unannotated service methods, unscoped Scope, and outer Ref writes", () => {
+Deno.test("E1: race rejects unannotated and idempotent service methods, unscoped Scope, and outer Ref writes", () => {
   const nonReplayableInline = `type Int = int
 service Writer { write(): Int }
 export const bad = (): Int with Writer.write ~> race([Writer.write(), 2])
@@ -134,6 +133,13 @@ export const bad = (): Int with Writer.write ~> race([Writer.write(), 2])
     ["requirement-contract/003"],
   );
   assert(nonReplayableDiag[0].message.includes("race"));
+
+  const idempotentPair = `type Int = int
+service Left { idempotent put(n: Int): Int }
+service Right { idempotent put(n: Int): Int }
+export const bad = (): Int with Left.put | Right.put ~> race([Left.put(1), Right.put(1)])
+`;
+  assertEquals(codesOf(idempotentPair), ["requirement-contract/003"]);
 
   const nonReplayableThree = `type Int = int
 service Writer { write(): Int }
@@ -313,8 +319,8 @@ export const f = (): Int with Scope ~> {
     );
   }
 
-  // 2. Non-replayable service method in race-all (strip readonly from method decl)
-  {
+  // 2. Service method that is not readonly in race-all (change the method decl)
+  for (const replayability of [undefined, "idempotent"] as const) {
     const { ir, sources } = lowerSource(`type Int = int
 service S { readonly get(): Int }
 export const f = (): Int with S.get ~> race([S.get(), 2])
@@ -322,11 +328,13 @@ export const f = (): Int with S.get ~> race([S.get(), 2])
     const svc = ir.declarations.find((d) => d.kind === "service");
     assert(svc?.kind === "service");
     const method = svc.methods[0] as Mutable<typeof svc.methods[0]>;
-    delete method.replayability;
+    if (replayability === undefined) delete method.replayability;
+    else method.replayability = replayability;
     const reports = validateModule(ir, sources);
     assert(
       reports.some((r) =>
-        r.message.includes("is not declared readonly or idempotent")
+        r.message.includes("race cannot cancel") &&
+        r.message.endsWith("is not declared readonly")
       ),
       JSON.stringify(reports),
     );

@@ -8,6 +8,7 @@ import {
   INSTANT_ID,
   LOG_LEVELS,
   type LogLevel,
+  type Replayability,
   SCOPE_CAPABILITY,
   type ServiceDecl,
   type ServiceId,
@@ -158,9 +159,10 @@ function failCall(
   return c.finish(node, c.table.never, combine([...infos, own]));
 }
 
-function unsafeReplayCapabilities(
+function unsafeCapabilities(
   c: EffectContext,
   requirements: readonly CapabilityId[],
+  safe: readonly Replayability[],
 ): {
   readonly hasScope: boolean;
   readonly unsafeMethods: readonly CapabilityId[];
@@ -173,7 +175,8 @@ function unsafeReplayCapabilities(
       ? undefined
       : c.services.get(serviceId);
     const method = service?.methods.find((candidate) => candidate.id === cap);
-    return method === undefined || method.replayability === undefined;
+    return method?.replayability === undefined ||
+      !safe.includes(method.replayability);
   });
   return { hasScope: hasScope, unsafeMethods: unsafeMethods };
 }
@@ -184,7 +187,10 @@ function checkRetrySafety(
   bodyRoot: NodeId,
   requirements: readonly CapabilityId[],
 ): EffectContext {
-  const unsafe = unsafeReplayCapabilities(c, requirements);
+  const unsafe = unsafeCapabilities(c, requirements, [
+    "readonly",
+    "idempotent",
+  ]);
   const hasScope = unsafe.hasScope;
   const unsafeMethods = unsafe.unsafeMethods;
   const refWrites = c.outerRefWrites(bodyRoot);
@@ -239,7 +245,8 @@ function checkRaceSafety(
   requirements: readonly CapabilityId[],
 ): EffectContext {
   const uniqueReqs = [...setFrom(requirements)];
-  const unsafe = unsafeReplayCapabilities(c, uniqueReqs);
+  // `idempotent` covers a repeated call, not a cancelled call beside another success.
+  const unsafe = unsafeCapabilities(c, uniqueReqs, ["readonly"]);
   const hasScope = unsafe.hasScope;
   const unsafeMethods = unsafe.unsafeMethods;
   const refWrites = inlineBranches === undefined
@@ -262,7 +269,7 @@ function checkRaceSafety(
       "requirement-contract/003",
       `\`race\` cannot cancel ${
         unsafeMethods.map(shortName).join(", ")
-      }, which ${verb} not declared \`readonly\` or \`idempotent\``,
+      }, which ${verb} not declared \`readonly\``,
       node,
       related,
     );

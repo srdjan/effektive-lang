@@ -259,9 +259,9 @@ export const DIAGNOSTIC_CODES = {
   },
   "requirement-contract/003": {
     description:
-      "A `retry` body or callback, or a `readonly`/`idempotent` `layer` method, requires a capability that does not satisfy its replayability rule, requires an unscoped `Scope`, or writes an outer `Ref`.",
+      "A `retry` body or callback, a `race` job, or a `readonly`/`idempotent` `layer` method requires a capability that does not satisfy its replayability rule, requires an unscoped `Scope`, or writes an outer `Ref`. A `race` job can call only `readonly` methods.",
     repair:
-      "Mark the method `readonly` or `idempotent` only if its adapter keeps that guarantee. Else move the call or outer `Ref` write out of `retry` or out of the `readonly`/`idempotent` `layer` method.",
+      "Mark the method `readonly` or `idempotent` only if its adapter keeps that guarantee. Else move the call or outer `Ref` write out of `retry`, out of `race`, or out of the `readonly`/`idempotent` `layer` method.",
   },
   "requirement-contract/004": {
     description:

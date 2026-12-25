@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restricted `race` to `readonly` service methods (`requirement-contract/003`, with independent IR validator parity). Before, a race of two `idempotent` methods passed the check, although a cancelled call and a successful call could both take effect.
+
 - Accepted Deno 2.9.9 and each later 2.9 version in the project check, the packaged tools, and the VS Code extension. Before, each one required 2.9.9 exactly.
 
 ## 0.27.1 - 2026-12-13

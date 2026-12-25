@@ -5,14 +5,15 @@
 import { assertEquals } from "@std/assert";
 import { compileAndRun } from "./target_helpers.ts";
 
+// `race` accepts only `readonly` methods, so the recorder methods have that marker.
 const SOURCE = `type Int = int
 type Text = string
 export error Stop = { n: Int }
 type Outcome = { _tag: "Success", success: Int } | { _tag: "Failure", failure: Stop } | { _tag: "Defect", message: Text } | { _tag: "Interrupted" }
 type Settled = { _tag: "Success", success: Int } | { _tag: "Defect", message: Text } | { _tag: "Interrupted" }
 export service Log {
-  idempotent seen(tag: Text, n: Int): void
-  idempotent defect(message: Text): void
+  readonly seen(tag: Text, n: Int): void
+  readonly defect(message: Text): void
   next(): Int fails Stop
   boom(which: Int): Int
 }

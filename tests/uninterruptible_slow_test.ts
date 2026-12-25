@@ -5,9 +5,10 @@
 import { assertEquals } from "@std/assert";
 import { compileAndRun } from "./target_helpers.ts";
 
+// `race` accepts only `readonly` methods, so the recorder `Log.seen` has that marker.
 const SOURCE = `type Int = int
 type Name = string
-export service Log { idempotent seen(name: Name): void }
+export service Log { readonly seen(name: Name): void }
 export const guarded = (): Int fails TimeoutError with Log.seen ~>
   timeout(uninterruptible({ sleep(40ms)
  Log.seen("done")

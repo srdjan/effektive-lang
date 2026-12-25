@@ -245,16 +245,12 @@ function checkRaceSafety(
       continue;
     }
     const method = c.ctx.world.methods.get(cap);
-    if (
-      method === undefined ||
-      (method.replayability !== "readonly" &&
-        method.replayability !== "idempotent")
-    ) {
+    if (method === undefined || method.replayability !== "readonly") {
       c = flagCore(
         c,
         AREA.contracts,
         path,
-        `race cannot cancel ${cap}, which is not declared readonly or idempotent`,
+        `race cannot cancel ${cap}, which is not declared readonly`,
         span,
       );
     }

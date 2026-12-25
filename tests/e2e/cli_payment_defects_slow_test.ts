@@ -24,23 +24,25 @@ async function typeCheck(project: Project, name: string): Promise<number> {
   return result.exit;
 }
 
+/** The file and the diagnostic code of each error in the output of `effektive check`. */
+function refusals(stdout: string): readonly string[] {
+  return stdout.split("\n").filter((line) => line.includes(": error "))
+    .map((line) => line.replace(/^(\S+?):.*?: error (\S+):.*$/, "$1 $2"));
+}
+
 Deno.test("cli check refuses five payment defects, and strict Effect TypeScript refuses one of them", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "payment-defects" },
     async (project) => {
       const defects = await project.cli(["check", "."]);
       assertEquals(defects.exit, 1, defects.stderr);
-      assertEquals(
-        defects.stdout.split("\n").filter((line) => line.includes(": error "))
-          .map((line) => line.replace(/^(\S+?):.*?: error (\S+):.*$/, "$1 $2")),
-        [
-          "audit.eff requirement-contract/004",
-          "hidden.eff requirement-contract/001",
-          "race.eff requirement-contract/003",
-          "retry.eff requirement-contract/003",
-          "ship.eff lifecycle/005",
-        ],
-      );
+      assertEquals(refusals(defects.stdout), [
+        "audit.eff requirement-contract/004",
+        "hidden.eff requirement-contract/001",
+        "race.eff requirement-contract/003",
+        "retry.eff requirement-contract/003",
+        "ship.eff lifecycle/005",
+      ]);
 
       assertEquals(
         {
@@ -53,14 +55,25 @@ Deno.test("cli check refuses five payment defects, and strict Effect TypeScript 
         { audit: 0, hidden: 1, race: 0, retry: 0, ship: 0 },
       );
 
-      // The repaired programs pass, so the refusals name the defects and not the forms.
+      // `idempotent` covers a repeated call on one gateway. It does not cover a
+      // cancelled charge on one gateway beside a successful charge on another.
       const contracts = await Deno.readTextFile(
         `${project.root}/contracts.eff`,
       );
       await project.edit(
         "contracts.eff",
-        contracts.replace("  charge(", "  idempotent charge("),
+        contracts.replaceAll("  charge(", "  idempotent charge("),
       );
+      const idempotent = await project.cli(["check", "."]);
+      assertEquals(idempotent.exit, 1, idempotent.stderr);
+      assertEquals(refusals(idempotent.stdout), [
+        "audit.eff requirement-contract/004",
+        "hidden.eff requirement-contract/001",
+        "race.eff requirement-contract/003",
+        "ship.eff lifecycle/005",
+      ]);
+
+      // The repaired programs pass, so the refusals name the defects and not the forms.
       await project.edit(
         "audit.eff",
         `import { OrderId } from "./contracts.eff"

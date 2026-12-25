@@ -18,6 +18,8 @@ Pass a pipeline input as the first argument of a direct call. Bind it at its ori
 
 Use `race([left, right])` for two jobs. Put each effectful operand directly in the literal. Use `run(job)` to execute a stored `Effect` inside `retry`, `repeat`, `timeout`, or `uninterruptible`.
 
+Call only `readonly` service methods in a `race` branch. Race the reads, then call the `idempotent` method once with the result.
+
 Use `while` in `retry` and `repeat`. Replace a lone `until: stop` with a predicate that returns `!stop(value)`. When both predicates occur, preserve their order with `keep(value) && !stop(value)`.
 
 ## Services and tags

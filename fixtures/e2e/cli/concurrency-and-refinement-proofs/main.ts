@@ -20,7 +20,7 @@ const LiveCache = Layer.succeed(Cache)({
         ? Effect.fail(new Transient({ attempt: reads }))
         : Effect.succeed(99);
     }),
-  warm: (n) => Effect.succeed(n),
+  peek: (n) => Effect.succeed(n),
 });
 
 const retried = await Effect.runPromise(
