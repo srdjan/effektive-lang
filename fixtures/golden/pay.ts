@@ -99,7 +99,10 @@ export class Orders extends Context.Service<Orders, {
 }>()("pay#Orders") {}
 
 export class Payments extends Context.Service<Payments, {
-  readonly charge: (a: Cents) => Effect.Effect<ChargeId, PaymentDeclined>;
+  readonly charge: (a: OrderId, b: Cents) => Effect.Effect<
+    ChargeId,
+    PaymentDeclined
+  >;
 }>()("pay#Payments") {}
 
 const Orders$find = $hostCheck(Schema.Option(Order), "Orders.find");
@@ -128,7 +131,7 @@ const chargeOrder = (order: Order) =>
       Effect.suspend(() =>
         Effect.mapError(
           Effect.map(
-            Payments.use(($s) => $s.charge(order.totalCents)),
+            Payments.use(($s) => $s.charge(order.id, order.totalCents)),
             Payments$charge,
           ),
           Payments$charge$error,

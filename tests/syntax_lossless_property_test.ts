@@ -310,7 +310,7 @@ Deno.test("the printed tree of each transformed or cut program equals the input"
       else counts.clean++;
     }
   }
-  assertEquals(counts, { broken: 311, clean: 585 });
+  assertEquals(counts, { broken: 310, clean: 586 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -326,7 +326,7 @@ Deno.test("each node span equals the span of its content children, and an empty 
       }
     }
   }
-  assertEquals(stats, { empty: 62, newlineOutside: 801, withContent: 75745 });
+  assertEquals(stats, { empty: 75, newlineOutside: 800, withContent: 76014 });
   assertEquals(problems.slice(0, 5), []);
 });
 
@@ -360,7 +360,7 @@ Deno.test("two parses of one program give the same tree and diagnostics, with a 
     });
   }
   assertEquals(problems.slice(0, 5), []);
-  assertEquals(counts, { broken: 93, clean: 291 });
+  assertEquals(counts, { broken: 92, clean: 292 });
 });
 
 /** The lexer outcome for the generated literals of one seed. */

@@ -842,9 +842,10 @@ Deno.test("field reads and block bindings are recorded", () => {
   const fields = factsOf(project, "pay", "chargeOrder").filter((f) =>
     f.kind === "field"
   );
-  assertEquals(fields.length, 1);
-  assert(fields[0].kind === "field");
-  assertEquals(fields[0].name, "totalCents");
+  assertEquals(fields.map((f) => f.kind === "field" && f.name), [
+    "id",
+    "totalCents",
+  ]);
   const bindings = factsOf(project, "users", "rename").filter((f) =>
     f.kind === "binding"
   );

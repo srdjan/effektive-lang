@@ -72,12 +72,12 @@
       {
         "kind": "write",
         "path": "/proj/pay.ts",
-        "sha256": "572c8c57b08ad6e2ec77743d2cc13e82866175cb73bf2ce276bd59c60cc60431"
+        "sha256": "6882d922eeaa731179b895028f01ed6c37a1a70248c8cb32ee69a433d13adc69"
       },
       {
         "kind": "write",
         "path": "/proj/pay.ts.map",
-        "sha256": "5232e006122ac7140bbd2c633db4489de185d7e1fe7370ca7ea17ddeec9c4774"
+        "sha256": "52e19a71d9ba352bf0f7974212b209586eb213cb4f9006900b5828fe4ac47bf1"
       },
       {
         "kind": "stderr",

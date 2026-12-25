@@ -807,8 +807,8 @@ const OrdersMemory = Layer.succeed(Orders)({
 });
 const charges: number[] = [];
 const PaymentsMemory = Layer.succeed(Payments)({
-  charge: (amount) => Effect.sync(() => {
-    events.push("charge:" + amount);
+  charge: (order, amount) => Effect.sync(() => {
+    events.push("charge:" + order + ":" + amount);
     charges.push(amount);
     return "ok";
   }),
@@ -845,7 +845,7 @@ console.log(JSON.stringify({
       stored: "paid",
       charges: [250],
       missing: "pay#OrderNotFound",
-      events: ["find:o1", "charge:250", "save:o1", "find:missing"],
+      events: ["find:o1", "charge:o1:250", "save:o1", "find:missing"],
     });
   });
 });

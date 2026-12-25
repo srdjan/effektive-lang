@@ -5,7 +5,7 @@
       "collections.eff": "type Name = string\ntype Amount = int\n\ntype User = { name: string, active: boolean }\n\nexport const activeNames = (users: User[]): Name[] => {\n  const active = filter(users, (user) => user.active)\n  map(active, (user) => user.name)\n}\n\nexport const total = (amounts: Amount[]): Amount =>\n  fold(amounts, 0, (sum, amount) => sum + amount)\n",
       "log.eff": "type Message = string\n\nerror ConsoleUnavailable = { message: string }\n\nservice Console {\n  print(message: Message): void fails ConsoleUnavailable\n}\n\nexport const log = (message: Message): void with Console.print ~>\n  Console.print(message)\n",
       "main.eff": "import { displayName } from \"./users.eff\"\nimport { Name, Users } from \"./users-service.eff\"\n\nexport const main = (): Name with Users.find ~> displayName(\"u1\")\n",
-      "pay.eff": "type Cents = int\ntype ChargeId = string\n\ntype OrderId = string\ntype Order = {\n  id: OrderId,\n  totalCents: int,\n  status: \"pending\" | \"paid\"\n}\n\nerror OrderNotFound = { id: OrderId }\nerror PaymentDeclined = { reason: string }\n\nservice Orders {\n  readonly find(id: OrderId): Option<Order>\n  idempotent save(order: Order): void\n}\n\nservice Payments {\n  idempotent charge(amount: Cents): ChargeId fails PaymentDeclined\n}\n\nconst findOrder = (id: OrderId) ~>\n  match Orders.find(id) {\n    Some(order) => order,\n    None => fail(OrderNotFound({ id: id }))\n  }\n\nconst chargeOrder = (order: Order) ~> {\n  retry(Payments.charge(order.totalCents), { times: 2 })\n  order\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) ~> {\n  Orders.save(order)\n  order\n}\n\nexport const pay = (id: OrderId): Order\n  with Orders.find | Orders.save | Payments.charge ~> {\n  const order = findOrder(id)\n  const charged = chargeOrder(order)\n  const paid = markPaid(charged)\n  saveOrder(paid)\n}\n",
+      "pay.eff": "type Cents = int\ntype ChargeId = string\n\ntype OrderId = string\ntype Order = {\n  id: OrderId,\n  totalCents: int,\n  status: \"pending\" | \"paid\"\n}\n\nerror OrderNotFound = { id: OrderId }\nerror PaymentDeclined = { reason: string }\n\nservice Orders {\n  readonly find(id: OrderId): Option<Order>\n  idempotent save(order: Order): void\n}\n\nservice Payments {\n  idempotent charge(order: OrderId, amount: Cents): ChargeId fails PaymentDeclined\n}\n\nconst findOrder = (id: OrderId) ~>\n  match Orders.find(id) {\n    Some(order) => order,\n    None => fail(OrderNotFound({ id: id }))\n  }\n\nconst chargeOrder = (order: Order) ~> {\n  retry(Payments.charge(order.id, order.totalCents), { times: 2 })\n  order\n}\n\nconst markPaid = (order: Order) =>\n  { ...order, status: \"paid\" }\n\nconst saveOrder = (order: Order) ~> {\n  Orders.save(order)\n  order\n}\n\nexport const pay = (id: OrderId): Order\n  with Orders.find | Orders.save | Payments.charge ~> {\n  const order = findOrder(id)\n  const charged = chargeOrder(order)\n  const paid = markPaid(charged)\n  saveOrder(paid)\n}\n",
       "users-service.eff": "export type UserId = string\nexport type Name = string\n\nexport type User = {\n  id: string,\n  name: string,\n  active: boolean\n}\n\nexport error UserMissing = { id: string }\nexport error StoreUnavailable = { message: string }\n\nexport service Users {\n  readonly find(id: UserId): Option<User> fails StoreUnavailable\n  idempotent save(user: User): void fails StoreUnavailable\n  readonly all(): User[] fails StoreUnavailable\n}\n",
       "users.eff": "import {\n  Name,\n  StoreUnavailable,\n  User,\n  UserId,\n  UserMissing,\n  Users\n} from \"./users-service.eff\"\n\nexport const getUser = (id: UserId): User with Users.find ~>\n  match Users.find(id) {\n    Some(user) => user,\n    None => fail(UserMissing({ id: id }))\n  }\n\nexport const rename = (id: UserId, name: Name): User with Users.find | Users.save ~> {\n  const user = getUser(id)\n  const renamed = { ...user, name: name }\n  Users.save(renamed)\n  renamed\n}\n\nexport const displayName = (id: UserId): Name with Users.find ~>\n  try {\n    getUser(id).name\n  } catch {\n    UserMissing(error) => \"Guest\"\n  }\n\nexport const activeNames = (): Name[] with Users.all ~> {\n  const users = Users.all()\n  const active = filter(users, (user) => user.active)\n  map(active, (user) => user.name)\n}\n\n"
     },
@@ -2463,7 +2463,7 @@
                   "name": "charge",
                   "replayability": "idempotent",
                   "span": {
-                    "end": 413,
+                    "end": 429,
                     "source": "pay.eff",
                     "start": 349
                   },
@@ -2478,6 +2478,10 @@
                     "kind": "function",
                     "parameters": [
                       {
+                        "id": "type:pay#OrderId",
+                        "kind": "named"
+                      },
+                      {
                         "id": "type:pay#Cents",
                         "kind": "named"
                       }
@@ -2491,7 +2495,7 @@
               ],
               "name": "Payments",
               "span": {
-                "end": 415,
+                "end": 431,
                 "source": "pay.eff",
                 "start": 328
               }
@@ -2508,9 +2512,9 @@
                       "execution": "pure",
                       "kind": "reference",
                       "span": {
-                        "end": 502,
+                        "end": 518,
                         "source": "pay.eff",
-                        "start": 497
+                        "start": 513
                       },
                       "target": "local:pay#findOrder/order",
                       "type": {
@@ -2523,9 +2527,9 @@
                         "id": "local:pay#findOrder/order",
                         "name": "order",
                         "span": {
-                          "end": 492,
+                          "end": 508,
                           "source": "pay.eff",
-                          "start": 487
+                          "start": 503
                         },
                         "type": {
                           "id": "type:pay#Order",
@@ -2534,9 +2538,9 @@
                       },
                       "kind": "some",
                       "span": {
-                        "end": 493,
+                        "end": 509,
                         "source": "pay.eff",
-                        "start": 482
+                        "start": 498
                       }
                     }
                   },
@@ -2566,9 +2570,9 @@
                               "execution": "pure",
                               "kind": "reference",
                               "span": {
-                                "end": 543,
+                                "end": 559,
                                 "source": "pay.eff",
-                                "start": 541
+                                "start": 557
                               },
                               "target": "local:pay#findOrder/id",
                               "type": {
@@ -2580,9 +2584,9 @@
                         ],
                         "kind": "error",
                         "span": {
-                          "end": 546,
+                          "end": 562,
                           "source": "pay.eff",
-                          "start": 521
+                          "start": 537
                         },
                         "type": {
                           "id": "error:pay#OrderNotFound",
@@ -2592,9 +2596,9 @@
                       "execution": "effect",
                       "kind": "fail",
                       "span": {
-                        "end": 547,
+                        "end": 563,
                         "source": "pay.eff",
-                        "start": 516
+                        "start": 532
                       },
                       "type": {
                         "kind": "primitive",
@@ -2604,9 +2608,9 @@
                     "pattern": {
                       "kind": "none",
                       "span": {
-                        "end": 512,
+                        "end": 528,
                         "source": "pay.eff",
-                        "start": 508
+                        "start": 524
                       }
                     }
                   }
@@ -2622,9 +2626,9 @@
                 "execution": "effect",
                 "kind": "match",
                 "span": {
-                  "end": 551,
+                  "end": 567,
                   "source": "pay.eff",
-                  "start": 454
+                  "start": 470
                 },
                 "subject": {
                   "arguments": [
@@ -2636,9 +2640,9 @@
                       "execution": "pure",
                       "kind": "reference",
                       "span": {
-                        "end": 474,
+                        "end": 490,
                         "source": "pay.eff",
-                        "start": 472
+                        "start": 488
                       },
                       "target": "local:pay#findOrder/id",
                       "type": {
@@ -2657,9 +2661,9 @@
                   "execution": "effect",
                   "kind": "perform",
                   "span": {
-                    "end": 475,
+                    "end": 491,
                     "source": "pay.eff",
-                    "start": 460
+                    "start": 476
                   },
                   "type": {
                     "element": {
@@ -2682,9 +2686,9 @@
                   "id": "local:pay#findOrder/id",
                   "name": "id",
                   "span": {
-                    "end": 447,
+                    "end": 463,
                     "source": "pay.eff",
-                    "start": 436
+                    "start": 452
                   },
                   "type": {
                     "id": "type:pay#OrderId",
@@ -2693,9 +2697,9 @@
                 }
               ],
               "span": {
-                "end": 551,
+                "end": 567,
                 "source": "pay.eff",
-                "start": 417
+                "start": 433
               },
               "type": {
                 "effects": {
@@ -2745,9 +2749,9 @@
                   "execution": "pure",
                   "kind": "reference",
                   "span": {
-                    "end": 657,
+                    "end": 683,
                     "source": "pay.eff",
-                    "start": 652
+                    "start": 678
                   },
                   "target": "local:pay#chargeOrder/order",
                   "type": {
@@ -2756,9 +2760,9 @@
                   }
                 },
                 "span": {
-                  "end": 659,
+                  "end": 685,
                   "source": "pay.eff",
-                  "start": 591
+                  "start": 607
                 },
                 "steps": [
                   {
@@ -2782,6 +2786,42 @@
                                 "requirements": []
                               },
                               "execution": "pure",
+                              "field": "id",
+                              "kind": "get",
+                              "record": {
+                                "effects": {
+                                  "failures": [],
+                                  "requirements": []
+                                },
+                                "execution": "pure",
+                                "kind": "reference",
+                                "span": {
+                                  "end": 638,
+                                  "source": "pay.eff",
+                                  "start": 633
+                                },
+                                "target": "local:pay#chargeOrder/order",
+                                "type": {
+                                  "id": "type:pay#Order",
+                                  "kind": "named"
+                                }
+                              },
+                              "span": {
+                                "end": 641,
+                                "source": "pay.eff",
+                                "start": 633
+                              },
+                              "type": {
+                                "id": "type:pay#OrderId",
+                                "kind": "named"
+                              }
+                            },
+                            {
+                              "effects": {
+                                "failures": [],
+                                "requirements": []
+                              },
+                              "execution": "pure",
                               "field": "totalCents",
                               "kind": "get",
                               "record": {
@@ -2792,9 +2832,9 @@
                                 "execution": "pure",
                                 "kind": "reference",
                                 "span": {
-                                  "end": 622,
+                                  "end": 648,
                                   "source": "pay.eff",
-                                  "start": 617
+                                  "start": 643
                                 },
                                 "target": "local:pay#chargeOrder/order",
                                 "type": {
@@ -2803,9 +2843,9 @@
                                 }
                               },
                               "span": {
-                                "end": 633,
+                                "end": 659,
                                 "source": "pay.eff",
-                                "start": 617
+                                "start": 643
                               },
                               "type": {
                                 "kind": "primitive",
@@ -2825,9 +2865,9 @@
                           "execution": "effect",
                           "kind": "perform",
                           "span": {
-                            "end": 634,
+                            "end": 660,
                             "source": "pay.eff",
-                            "start": 601
+                            "start": 617
                           },
                           "type": {
                             "id": "type:pay#ChargeId",
@@ -2842,9 +2882,9 @@
                         "kind": "closure",
                         "parameters": [],
                         "span": {
-                          "end": 634,
+                          "end": 660,
                           "source": "pay.eff",
-                          "start": 601
+                          "start": 617
                         },
                         "type": {
                           "effects": {
@@ -2866,9 +2906,9 @@
                       },
                       "kind": "retry",
                       "span": {
-                        "end": 649,
+                        "end": 675,
                         "source": "pay.eff",
-                        "start": 595
+                        "start": 611
                       },
                       "times": 2,
                       "type": {
@@ -2891,9 +2931,9 @@
                   "id": "local:pay#chargeOrder/order",
                   "name": "order",
                   "span": {
-                    "end": 586,
+                    "end": 602,
                     "source": "pay.eff",
-                    "start": 574
+                    "start": 590
                   },
                   "type": {
                     "id": "type:pay#Order",
@@ -2902,9 +2942,9 @@
                 }
               ],
               "span": {
-                "end": 659,
+                "end": 685,
                 "source": "pay.eff",
-                "start": 553
+                "start": 569
               },
               "type": {
                 "effects": {
@@ -2952,9 +2992,9 @@
                       "execution": "pure",
                       "kind": "literal",
                       "span": {
-                        "end": 724,
+                        "end": 750,
                         "source": "pay.eff",
-                        "start": 718
+                        "start": 744
                       },
                       "type": {
                         "kind": "literal",
@@ -2973,9 +3013,9 @@
                   "execution": "pure",
                   "kind": "reference",
                   "span": {
-                    "end": 708,
+                    "end": 734,
                     "source": "pay.eff",
-                    "start": 703
+                    "start": 729
                   },
                   "target": "local:pay#markPaid/order",
                   "type": {
@@ -2984,9 +3024,9 @@
                   }
                 },
                 "span": {
-                  "end": 726,
+                  "end": 752,
                   "source": "pay.eff",
-                  "start": 698
+                  "start": 724
                 },
                 "type": {
                   "id": "type:pay#Order",
@@ -3001,9 +3041,9 @@
                   "id": "local:pay#markPaid/order",
                   "name": "order",
                   "span": {
-                    "end": 691,
+                    "end": 717,
                     "source": "pay.eff",
-                    "start": 679
+                    "start": 705
                   },
                   "type": {
                     "id": "type:pay#Order",
@@ -3012,9 +3052,9 @@
                 }
               ],
               "span": {
-                "end": 726,
+                "end": 752,
                 "source": "pay.eff",
-                "start": 661
+                "start": 687
               },
               "type": {
                 "effects": {
@@ -3058,9 +3098,9 @@
                   "execution": "pure",
                   "kind": "reference",
                   "span": {
-                    "end": 794,
+                    "end": 820,
                     "source": "pay.eff",
-                    "start": 789
+                    "start": 815
                   },
                   "target": "local:pay#saveOrder/order",
                   "type": {
@@ -3069,9 +3109,9 @@
                   }
                 },
                 "span": {
-                  "end": 796,
+                  "end": 822,
                   "source": "pay.eff",
-                  "start": 764
+                  "start": 790
                 },
                 "steps": [
                   {
@@ -3086,9 +3126,9 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 785,
+                            "end": 811,
                             "source": "pay.eff",
-                            "start": 780
+                            "start": 806
                           },
                           "target": "local:pay#saveOrder/order",
                           "type": {
@@ -3107,9 +3147,9 @@
                       "execution": "effect",
                       "kind": "perform",
                       "span": {
-                        "end": 786,
+                        "end": 812,
                         "source": "pay.eff",
-                        "start": 768
+                        "start": 794
                       },
                       "type": {
                         "kind": "primitive",
@@ -3131,9 +3171,9 @@
                   "id": "local:pay#saveOrder/order",
                   "name": "order",
                   "span": {
-                    "end": 759,
+                    "end": 785,
                     "source": "pay.eff",
-                    "start": 747
+                    "start": 773
                   },
                   "type": {
                     "id": "type:pay#Order",
@@ -3142,9 +3182,9 @@
                 }
               ],
               "span": {
-                "end": 796,
+                "end": 822,
                 "source": "pay.eff",
-                "start": 728
+                "start": 754
               },
               "type": {
                 "effects": {
@@ -3197,9 +3237,9 @@
                       "execution": "pure",
                       "kind": "reference",
                       "span": {
-                        "end": 1010,
+                        "end": 1036,
                         "source": "pay.eff",
-                        "start": 1006
+                        "start": 1032
                       },
                       "target": "local:pay#pay/paid",
                       "type": {
@@ -3216,9 +3256,9 @@
                     "execution": "pure",
                     "kind": "reference",
                     "span": {
-                      "end": 1005,
+                      "end": 1031,
                       "source": "pay.eff",
-                      "start": 996
+                      "start": 1022
                     },
                     "target": "value:pay#saveOrder",
                     "type": {
@@ -3251,9 +3291,9 @@
                   "execution": "effect",
                   "kind": "call",
                   "span": {
-                    "end": 1011,
+                    "end": 1037,
                     "source": "pay.eff",
-                    "start": 996
+                    "start": 1022
                   },
                   "type": {
                     "id": "type:pay#Order",
@@ -3261,9 +3301,9 @@
                   }
                 },
                 "span": {
-                  "end": 1013,
+                  "end": 1039,
                   "source": "pay.eff",
-                  "start": 892
+                  "start": 918
                 },
                 "steps": [
                   {
@@ -3271,9 +3311,9 @@
                       "id": "local:pay#pay/order",
                       "name": "order",
                       "span": {
-                        "end": 907,
+                        "end": 933,
                         "source": "pay.eff",
-                        "start": 902
+                        "start": 928
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3291,9 +3331,9 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 922,
+                            "end": 948,
                             "source": "pay.eff",
-                            "start": 920
+                            "start": 946
                           },
                           "target": "local:pay#pay/id",
                           "type": {
@@ -3310,9 +3350,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 919,
+                          "end": 945,
                           "source": "pay.eff",
-                          "start": 910
+                          "start": 936
                         },
                         "target": "value:pay#findOrder",
                         "type": {
@@ -3349,9 +3389,9 @@
                       "execution": "effect",
                       "kind": "call",
                       "span": {
-                        "end": 923,
+                        "end": 949,
                         "source": "pay.eff",
-                        "start": 910
+                        "start": 936
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3364,9 +3404,9 @@
                       "id": "local:pay#pay/charged",
                       "name": "charged",
                       "span": {
-                        "end": 939,
+                        "end": 965,
                         "source": "pay.eff",
-                        "start": 932
+                        "start": 958
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3384,9 +3424,9 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 959,
+                            "end": 985,
                             "source": "pay.eff",
-                            "start": 954
+                            "start": 980
                           },
                           "target": "local:pay#pay/order",
                           "type": {
@@ -3403,9 +3443,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 953,
+                          "end": 979,
                           "source": "pay.eff",
-                          "start": 942
+                          "start": 968
                         },
                         "target": "value:pay#chargeOrder",
                         "type": {
@@ -3442,9 +3482,9 @@
                       "execution": "effect",
                       "kind": "call",
                       "span": {
-                        "end": 960,
+                        "end": 986,
                         "source": "pay.eff",
-                        "start": 942
+                        "start": 968
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3457,9 +3497,9 @@
                       "id": "local:pay#pay/paid",
                       "name": "paid",
                       "span": {
-                        "end": 973,
+                        "end": 999,
                         "source": "pay.eff",
-                        "start": 969
+                        "start": 995
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3477,9 +3517,9 @@
                           "execution": "pure",
                           "kind": "reference",
                           "span": {
-                            "end": 992,
+                            "end": 1018,
                             "source": "pay.eff",
-                            "start": 985
+                            "start": 1011
                           },
                           "target": "local:pay#pay/charged",
                           "type": {
@@ -3496,9 +3536,9 @@
                         "execution": "pure",
                         "kind": "reference",
                         "span": {
-                          "end": 984,
+                          "end": 1010,
                           "source": "pay.eff",
-                          "start": 976
+                          "start": 1002
                         },
                         "target": "value:pay#markPaid",
                         "type": {
@@ -3527,9 +3567,9 @@
                       "execution": "pure",
                       "kind": "call",
                       "span": {
-                        "end": 993,
+                        "end": 1019,
                         "source": "pay.eff",
-                        "start": 976
+                        "start": 1002
                       },
                       "type": {
                         "id": "type:pay#Order",
@@ -3551,9 +3591,9 @@
                   "id": "local:pay#pay/id",
                   "name": "id",
                   "span": {
-                    "end": 829,
+                    "end": 855,
                     "source": "pay.eff",
-                    "start": 818
+                    "start": 844
                   },
                   "type": {
                     "id": "type:pay#OrderId",
@@ -3562,9 +3602,9 @@
                 }
               ],
               "span": {
-                "end": 1013,
+                "end": 1039,
                 "source": "pay.eff",
-                "start": 798
+                "start": 824
               },
               "type": {
                 "effects": {
@@ -3612,7 +3652,7 @@
         "emitted": {
           "module": "pay",
           "path": "pay.ts",
-          "text": "// Generated from pay.eff by the Effektive compiler. Do not edit.\n\nimport { Cause, Context, Effect, Exit, Option, Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $freeze = <T>(value: T): T => {\n  if (value === null || typeof value !== \"object\") return value;\n  const seen = new globalThis.WeakMap<object, unknown>();\n  const visit = (item: unknown): unknown => {\n    if (item === null || typeof item !== \"object\") return item;\n    const prior = seen.get(item);\n    if (prior !== undefined) return prior;\n    if (globalThis.Array.isArray(item)) {\n      const copy: unknown[] = [];\n      seen.set(item, copy);\n      for (let i = 0; i < item.length; i++) copy[i] = visit(item[i]);\n      return globalThis.Object.freeze(copy);\n    }\n    if (Option.isOption(item)) {\n      if (!Option.isSome(item)) return item;\n      return globalThis.Object.freeze(Option.some(visit(item.value)));\n    }\n    const proto: unknown = globalThis.Object.getPrototypeOf(item);\n    if (proto !== globalThis.Object.prototype && proto !== null) {\n      return item;\n    }\n    const copy: object = globalThis.Object.create(proto);\n    seen.set(item, copy);\n    for (const key of globalThis.Object.keys(item)) {\n      globalThis.Object.defineProperty(copy, key, {\n        value: visit(globalThis.Reflect.get(item, key)),\n        enumerable: true,\n      });\n    }\n    return globalThis.Object.freeze(copy);\n  };\n  return visit(value) as T;\n};\n\nconst $hostCheck = <T>(\n  schema: Schema.Top & { readonly Type: T },\n  label: string,\n  adapt: (value: unknown) => unknown = (value) => value,\n) => {\n  const is = Schema.is(schema);\n  const decode = Schema.decodeUnknownExit(Schema.toType(schema));\n  return (value: T): T => {\n    const fields = adapt(value);\n    if (is(fields)) {\n      if (fields === null || typeof fields !== \"object\") return fields as T;\n      const decoded = decode(fields);\n      return $freeze(Exit.isSuccess(decoded) ? decoded.value : fields) as T;\n    }\n    const exit = decode(fields);\n    const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;\n    const issue = failure instanceof Error\n      ? failure.message.replace(/\\s*\\n\\s*/g, \" \")\n      : \"unknown issue\";\n    throw new TypeError(\n      `host value of ${label} does not match its type: ${issue}`,\n    );\n  };\n};\n\nexport const Cents = $Int;\nexport type Cents = typeof Cents.Type;\n\nexport const ChargeId = Schema.String;\nexport type ChargeId = typeof ChargeId.Type;\n\nexport const OrderId = Schema.String;\nexport type OrderId = typeof OrderId.Type;\n\nexport const Order = Schema.Struct({\n  id: OrderId,\n  totalCents: $Int,\n  status: Schema.Literals([\"pending\", \"paid\"]),\n});\nexport type Order = typeof Order.Type;\n\nexport class OrderNotFound extends Schema.TaggedError<OrderNotFound>()(\n  \"pay#OrderNotFound\",\n  { id: OrderId },\n) {}\n\nexport class PaymentDeclined extends Schema.TaggedError<PaymentDeclined>()(\n  \"pay#PaymentDeclined\",\n  { reason: Schema.String },\n) {}\n\nexport class Orders extends Context.Service<Orders, {\n  readonly find: (a: OrderId) => Effect.Effect<Option.Option<Order>>;\n  readonly save: (a: Order) => Effect.Effect<void>;\n}>()(\"pay#Orders\") {}\n\nexport class Payments extends Context.Service<Payments, {\n  readonly charge: (a: Cents) => Effect.Effect<ChargeId, PaymentDeclined>;\n}>()(\"pay#Payments\") {}\n\nconst Orders$find = $hostCheck(Schema.Option(Order), \"Orders.find\");\n\nconst Payments$charge = $hostCheck(ChargeId, \"Payments.charge\");\n\nconst Payments$charge$error = $hostCheck(\n  PaymentDeclined,\n  \"Payments.charge error\",\n);\n\nconst findOrder = (id: OrderId) =>\n  Effect.gen(function* () {\n    return yield* Option.match(\n      yield* Effect.map(Orders.use(($s) => $s.find(id)), Orders$find),\n      {\n        onNone: () => Effect.fail(new OrderNotFound({ id })),\n        onSome: (order) => Effect.succeed(order),\n      },\n    );\n  });\n\nconst chargeOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Effect.retry(\n      Effect.suspend(() =>\n        Effect.mapError(\n          Effect.map(\n            Payments.use(($s) => $s.charge(order.totalCents)),\n            Payments$charge,\n          ),\n          Payments$charge$error,\n        )\n      ),\n      { times: 2 },\n    );\n    return order;\n  });\n\nconst markPaid = (order: Order) => ({ ...order, status: \"paid\" as const });\n\nconst saveOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Orders.use(($s) => $s.save(order));\n    return order;\n  });\n\nexport const pay = (id: OrderId): Effect.Effect<\n  Order,\n  OrderNotFound | PaymentDeclined,\n  Orders | Payments\n> =>\n  Effect.gen(function* () {\n    const order: Order = yield* findOrder(id);\n    const charged: Order = yield* chargeOrder(order);\n    const paid: Order = markPaid(charged);\n    return yield* saveOrder(paid);\n  });\n//# sourceMappingURL=pay.ts.map\n",
+          "text": "// Generated from pay.eff by the Effektive compiler. Do not edit.\n\nimport { Cause, Context, Effect, Exit, Option, Schema } from \"effect\";\n\nconst $Int = Schema.Finite.check(\n  Schema.makeFilter(\n    (value) => Number.isSafeInteger(value) || \"expected a safe integer\",\n  ),\n);\n\nconst $freeze = <T>(value: T): T => {\n  if (value === null || typeof value !== \"object\") return value;\n  const seen = new globalThis.WeakMap<object, unknown>();\n  const visit = (item: unknown): unknown => {\n    if (item === null || typeof item !== \"object\") return item;\n    const prior = seen.get(item);\n    if (prior !== undefined) return prior;\n    if (globalThis.Array.isArray(item)) {\n      const copy: unknown[] = [];\n      seen.set(item, copy);\n      for (let i = 0; i < item.length; i++) copy[i] = visit(item[i]);\n      return globalThis.Object.freeze(copy);\n    }\n    if (Option.isOption(item)) {\n      if (!Option.isSome(item)) return item;\n      return globalThis.Object.freeze(Option.some(visit(item.value)));\n    }\n    const proto: unknown = globalThis.Object.getPrototypeOf(item);\n    if (proto !== globalThis.Object.prototype && proto !== null) {\n      return item;\n    }\n    const copy: object = globalThis.Object.create(proto);\n    seen.set(item, copy);\n    for (const key of globalThis.Object.keys(item)) {\n      globalThis.Object.defineProperty(copy, key, {\n        value: visit(globalThis.Reflect.get(item, key)),\n        enumerable: true,\n      });\n    }\n    return globalThis.Object.freeze(copy);\n  };\n  return visit(value) as T;\n};\n\nconst $hostCheck = <T>(\n  schema: Schema.Top & { readonly Type: T },\n  label: string,\n  adapt: (value: unknown) => unknown = (value) => value,\n) => {\n  const is = Schema.is(schema);\n  const decode = Schema.decodeUnknownExit(Schema.toType(schema));\n  return (value: T): T => {\n    const fields = adapt(value);\n    if (is(fields)) {\n      if (fields === null || typeof fields !== \"object\") return fields as T;\n      const decoded = decode(fields);\n      return $freeze(Exit.isSuccess(decoded) ? decoded.value : fields) as T;\n    }\n    const exit = decode(fields);\n    const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;\n    const issue = failure instanceof Error\n      ? failure.message.replace(/\\s*\\n\\s*/g, \" \")\n      : \"unknown issue\";\n    throw new TypeError(\n      `host value of ${label} does not match its type: ${issue}`,\n    );\n  };\n};\n\nexport const Cents = $Int;\nexport type Cents = typeof Cents.Type;\n\nexport const ChargeId = Schema.String;\nexport type ChargeId = typeof ChargeId.Type;\n\nexport const OrderId = Schema.String;\nexport type OrderId = typeof OrderId.Type;\n\nexport const Order = Schema.Struct({\n  id: OrderId,\n  totalCents: $Int,\n  status: Schema.Literals([\"pending\", \"paid\"]),\n});\nexport type Order = typeof Order.Type;\n\nexport class OrderNotFound extends Schema.TaggedError<OrderNotFound>()(\n  \"pay#OrderNotFound\",\n  { id: OrderId },\n) {}\n\nexport class PaymentDeclined extends Schema.TaggedError<PaymentDeclined>()(\n  \"pay#PaymentDeclined\",\n  { reason: Schema.String },\n) {}\n\nexport class Orders extends Context.Service<Orders, {\n  readonly find: (a: OrderId) => Effect.Effect<Option.Option<Order>>;\n  readonly save: (a: Order) => Effect.Effect<void>;\n}>()(\"pay#Orders\") {}\n\nexport class Payments extends Context.Service<Payments, {\n  readonly charge: (a: OrderId, b: Cents) => Effect.Effect<\n    ChargeId,\n    PaymentDeclined\n  >;\n}>()(\"pay#Payments\") {}\n\nconst Orders$find = $hostCheck(Schema.Option(Order), \"Orders.find\");\n\nconst Payments$charge = $hostCheck(ChargeId, \"Payments.charge\");\n\nconst Payments$charge$error = $hostCheck(\n  PaymentDeclined,\n  \"Payments.charge error\",\n);\n\nconst findOrder = (id: OrderId) =>\n  Effect.gen(function* () {\n    return yield* Option.match(\n      yield* Effect.map(Orders.use(($s) => $s.find(id)), Orders$find),\n      {\n        onNone: () => Effect.fail(new OrderNotFound({ id })),\n        onSome: (order) => Effect.succeed(order),\n      },\n    );\n  });\n\nconst chargeOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Effect.retry(\n      Effect.suspend(() =>\n        Effect.mapError(\n          Effect.map(\n            Payments.use(($s) => $s.charge(order.id, order.totalCents)),\n            Payments$charge,\n          ),\n          Payments$charge$error,\n        )\n      ),\n      { times: 2 },\n    );\n    return order;\n  });\n\nconst markPaid = (order: Order) => ({ ...order, status: \"paid\" as const });\n\nconst saveOrder = (order: Order) =>\n  Effect.gen(function* () {\n    yield* Orders.use(($s) => $s.save(order));\n    return order;\n  });\n\nexport const pay = (id: OrderId): Effect.Effect<\n  Order,\n  OrderNotFound | PaymentDeclined,\n  Orders | Payments\n> =>\n  Effect.gen(function* () {\n    const order: Order = yield* findOrder(id);\n    const charged: Order = yield* chargeOrder(order);\n    const paid: Order = markPaid(charged);\n    return yield* saveOrder(paid);\n  });\n//# sourceMappingURL=pay.ts.map\n",
           "spans": [
             {
               "start": 2400,
@@ -3679,377 +3719,395 @@
             },
             {
               "start": 3253,
-              "end": 3409,
+              "end": 3433,
               "span": {
                 "source": "pay.eff",
                 "start": 328,
-                "end": 415
+                "end": 431
               }
             },
             {
-              "start": 3785,
-              "end": 3787,
+              "start": 3809,
+              "end": 3811,
               "span": {
                 "source": "pay.eff",
-                "start": 472,
-                "end": 474
+                "start": 488,
+                "end": 490
               }
             },
             {
-              "start": 3740,
-              "end": 3803,
+              "start": 3764,
+              "end": 3827,
               "span": {
                 "source": "pay.eff",
-                "start": 460,
-                "end": 475
+                "start": 476,
+                "end": 491
               }
             },
             {
-              "start": 3847,
-              "end": 3872,
+              "start": 3871,
+              "end": 3896,
               "span": {
                 "source": "pay.eff",
-                "start": 521,
-                "end": 546
+                "start": 537,
+                "end": 562
               }
             },
             {
-              "start": 3835,
-              "end": 3873,
+              "start": 3859,
+              "end": 3897,
               "span": {
                 "source": "pay.eff",
-                "start": 516,
-                "end": 547
+                "start": 532,
+                "end": 563
               }
             },
             {
-              "start": 3917,
-              "end": 3922,
-              "span": {
-                "source": "pay.eff",
-                "start": 497,
-                "end": 502
-              }
-            },
-            {
-              "start": 3902,
-              "end": 3923,
-              "span": {
-                "source": "pay.eff",
-                "start": 497,
-                "end": 502
-              }
-            },
-            {
-              "start": 3713,
-              "end": 3939,
-              "span": {
-                "source": "pay.eff",
-                "start": 454,
-                "end": 551
-              }
-            },
-            {
-              "start": 3676,
-              "end": 3945,
-              "span": {
-                "source": "pay.eff",
-                "start": 454,
-                "end": 551
-              }
-            },
-            {
-              "start": 3639,
+              "start": 3941,
               "end": 3946,
               "span": {
                 "source": "pay.eff",
-                "start": 417,
-                "end": 551
+                "start": 513,
+                "end": 518
               }
             },
             {
-              "start": 4156,
-              "end": 4161,
+              "start": 3926,
+              "end": 3947,
               "span": {
                 "source": "pay.eff",
-                "start": 617,
-                "end": 622
+                "start": 513,
+                "end": 518
               }
             },
             {
-              "start": 4156,
-              "end": 4172,
+              "start": 3737,
+              "end": 3963,
               "span": {
                 "source": "pay.eff",
-                "start": 617,
-                "end": 633
+                "start": 470,
+                "end": 567
               }
             },
             {
-              "start": 4074,
-              "end": 4260,
+              "start": 3700,
+              "end": 3969,
               "span": {
                 "source": "pay.eff",
-                "start": 601,
-                "end": 634
+                "start": 470,
+                "end": 567
               }
             },
             {
-              "start": 4060,
-              "end": 4260,
+              "start": 3663,
+              "end": 3970,
               "span": {
                 "source": "pay.eff",
-                "start": 601,
-                "end": 634
+                "start": 433,
+                "end": 567
               }
             },
             {
-              "start": 4018,
-              "end": 4295,
+              "start": 4180,
+              "end": 4185,
               "span": {
                 "source": "pay.eff",
-                "start": 595,
-                "end": 649
+                "start": 633,
+                "end": 638
               }
             },
             {
-              "start": 4308,
-              "end": 4313,
+              "start": 4180,
+              "end": 4188,
               "span": {
                 "source": "pay.eff",
-                "start": 652,
-                "end": 657
+                "start": 633,
+                "end": 641
               }
             },
             {
-              "start": 3988,
-              "end": 4319,
+              "start": 4190,
+              "end": 4195,
               "span": {
                 "source": "pay.eff",
-                "start": 591,
+                "start": 643,
+                "end": 648
+              }
+            },
+            {
+              "start": 4190,
+              "end": 4206,
+              "span": {
+                "source": "pay.eff",
+                "start": 643,
                 "end": 659
               }
             },
             {
-              "start": 3948,
-              "end": 4320,
+              "start": 4098,
+              "end": 4294,
               "span": {
                 "source": "pay.eff",
-                "start": 553,
-                "end": 659
+                "start": 617,
+                "end": 660
               }
             },
             {
-              "start": 4363,
-              "end": 4368,
+              "start": 4084,
+              "end": 4294,
               "span": {
                 "source": "pay.eff",
-                "start": 703,
-                "end": 708
+                "start": 617,
+                "end": 660
               }
             },
             {
-              "start": 4378,
-              "end": 4393,
+              "start": 4042,
+              "end": 4329,
               "span": {
                 "source": "pay.eff",
-                "start": 718,
-                "end": 724
+                "start": 611,
+                "end": 675
               }
             },
             {
-              "start": 4358,
-              "end": 4395,
+              "start": 4342,
+              "end": 4347,
               "span": {
                 "source": "pay.eff",
-                "start": 698,
-                "end": 726
+                "start": 678,
+                "end": 683
               }
             },
             {
-              "start": 4322,
-              "end": 4397,
+              "start": 4012,
+              "end": 4353,
               "span": {
                 "source": "pay.eff",
-                "start": 661,
-                "end": 726
+                "start": 607,
+                "end": 685
               }
             },
             {
-              "start": 4501,
-              "end": 4506,
+              "start": 3972,
+              "end": 4354,
               "span": {
                 "source": "pay.eff",
-                "start": 780,
-                "end": 785
+                "start": 569,
+                "end": 685
               }
             },
             {
-              "start": 4467,
-              "end": 4508,
+              "start": 4397,
+              "end": 4402,
               "span": {
                 "source": "pay.eff",
-                "start": 768,
-                "end": 786
+                "start": 729,
+                "end": 734
               }
             },
             {
-              "start": 4521,
-              "end": 4526,
+              "start": 4412,
+              "end": 4427,
               "span": {
                 "source": "pay.eff",
-                "start": 789,
-                "end": 794
+                "start": 744,
+                "end": 750
               }
             },
             {
-              "start": 4437,
-              "end": 4532,
+              "start": 4392,
+              "end": 4429,
               "span": {
                 "source": "pay.eff",
-                "start": 764,
-                "end": 796
+                "start": 724,
+                "end": 752
               }
             },
             {
-              "start": 4399,
-              "end": 4533,
+              "start": 4356,
+              "end": 4431,
               "span": {
                 "source": "pay.eff",
-                "start": 728,
-                "end": 796
-              }
-            },
-            {
-              "start": 4713,
-              "end": 4722,
-              "span": {
-                "source": "pay.eff",
-                "start": 910,
-                "end": 919
-              }
-            },
-            {
-              "start": 4723,
-              "end": 4725,
-              "span": {
-                "source": "pay.eff",
-                "start": 920,
-                "end": 922
-              }
-            },
-            {
-              "start": 4706,
-              "end": 4726,
-              "span": {
-                "source": "pay.eff",
-                "start": 910,
-                "end": 923
-              }
-            },
-            {
-              "start": 4762,
-              "end": 4773,
-              "span": {
-                "source": "pay.eff",
-                "start": 942,
-                "end": 953
-              }
-            },
-            {
-              "start": 4774,
-              "end": 4779,
-              "span": {
-                "source": "pay.eff",
-                "start": 954,
-                "end": 959
-              }
-            },
-            {
-              "start": 4755,
-              "end": 4780,
-              "span": {
-                "source": "pay.eff",
-                "start": 942,
-                "end": 960
-              }
-            },
-            {
-              "start": 4806,
-              "end": 4814,
-              "span": {
-                "source": "pay.eff",
-                "start": 976,
-                "end": 984
-              }
-            },
-            {
-              "start": 4815,
-              "end": 4822,
-              "span": {
-                "source": "pay.eff",
-                "start": 985,
-                "end": 992
-              }
-            },
-            {
-              "start": 4806,
-              "end": 4823,
-              "span": {
-                "source": "pay.eff",
-                "start": 976,
-                "end": 993
-              }
-            },
-            {
-              "start": 4843,
-              "end": 4852,
-              "span": {
-                "source": "pay.eff",
-                "start": 996,
-                "end": 1005
-              }
-            },
-            {
-              "start": 4853,
-              "end": 4857,
-              "span": {
-                "source": "pay.eff",
-                "start": 1006,
-                "end": 1010
-              }
-            },
-            {
-              "start": 4836,
-              "end": 4858,
-              "span": {
-                "source": "pay.eff",
-                "start": 996,
-                "end": 1011
-              }
-            },
-            {
-              "start": 4655,
-              "end": 4864,
-              "span": {
-                "source": "pay.eff",
-                "start": 892,
-                "end": 1013
+                "start": 687,
+                "end": 752
               }
             },
             {
               "start": 4535,
-              "end": 4865,
+              "end": 4540,
               "span": {
                 "source": "pay.eff",
-                "start": 798,
-                "end": 1013
+                "start": 806,
+                "end": 811
+              }
+            },
+            {
+              "start": 4501,
+              "end": 4542,
+              "span": {
+                "source": "pay.eff",
+                "start": 794,
+                "end": 812
+              }
+            },
+            {
+              "start": 4555,
+              "end": 4560,
+              "span": {
+                "source": "pay.eff",
+                "start": 815,
+                "end": 820
+              }
+            },
+            {
+              "start": 4471,
+              "end": 4566,
+              "span": {
+                "source": "pay.eff",
+                "start": 790,
+                "end": 822
+              }
+            },
+            {
+              "start": 4433,
+              "end": 4567,
+              "span": {
+                "source": "pay.eff",
+                "start": 754,
+                "end": 822
+              }
+            },
+            {
+              "start": 4747,
+              "end": 4756,
+              "span": {
+                "source": "pay.eff",
+                "start": 936,
+                "end": 945
+              }
+            },
+            {
+              "start": 4757,
+              "end": 4759,
+              "span": {
+                "source": "pay.eff",
+                "start": 946,
+                "end": 948
+              }
+            },
+            {
+              "start": 4740,
+              "end": 4760,
+              "span": {
+                "source": "pay.eff",
+                "start": 936,
+                "end": 949
+              }
+            },
+            {
+              "start": 4796,
+              "end": 4807,
+              "span": {
+                "source": "pay.eff",
+                "start": 968,
+                "end": 979
+              }
+            },
+            {
+              "start": 4808,
+              "end": 4813,
+              "span": {
+                "source": "pay.eff",
+                "start": 980,
+                "end": 985
+              }
+            },
+            {
+              "start": 4789,
+              "end": 4814,
+              "span": {
+                "source": "pay.eff",
+                "start": 968,
+                "end": 986
+              }
+            },
+            {
+              "start": 4840,
+              "end": 4848,
+              "span": {
+                "source": "pay.eff",
+                "start": 1002,
+                "end": 1010
+              }
+            },
+            {
+              "start": 4849,
+              "end": 4856,
+              "span": {
+                "source": "pay.eff",
+                "start": 1011,
+                "end": 1018
+              }
+            },
+            {
+              "start": 4840,
+              "end": 4857,
+              "span": {
+                "source": "pay.eff",
+                "start": 1002,
+                "end": 1019
+              }
+            },
+            {
+              "start": 4877,
+              "end": 4886,
+              "span": {
+                "source": "pay.eff",
+                "start": 1022,
+                "end": 1031
+              }
+            },
+            {
+              "start": 4887,
+              "end": 4891,
+              "span": {
+                "source": "pay.eff",
+                "start": 1032,
+                "end": 1036
+              }
+            },
+            {
+              "start": 4870,
+              "end": 4892,
+              "span": {
+                "source": "pay.eff",
+                "start": 1022,
+                "end": 1037
+              }
+            },
+            {
+              "start": 4689,
+              "end": 4898,
+              "span": {
+                "source": "pay.eff",
+                "start": 918,
+                "end": 1039
+              }
+            },
+            {
+              "start": 4569,
+              "end": 4899,
+              "span": {
+                "source": "pay.eff",
+                "start": 824,
+                "end": 1039
               }
             }
           ]
         },
-        "map": "{\n  \"version\": 3,\n  \"file\": \"pay.ts\",\n  \"sources\": [\n    \"pay.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,4C;;AAEA;AAAA,0C;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA,sC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA,qB;;AAKA;AAAA;AAAA,uB;;;;;;;;;;;AAIA;AAAA,EACE;AAAA;AAAA,MAAM,6CAAY,EAAZ,gBAAN;AAAA;AAAA,sBAEU,YAAK,yBAAL,CAFV;AAAA,2BACiB,qBADjB;AAAA;AAAA;AAAA,IADF,C;;AAMA;AAAA,EAAsC;AAAA,IACpC;AAAA,qBAAM;AAAA;AAAA;AAAA,2CAAgB,gBAAhB;AAAA;AAAA;AAAA;AAAA,SAAN;AAAA;AAAA;AAAA,KADoC;AAAA,WAEpC,KAFoC;AAAA,IAAtC,C;;AAKA,oCACE,KAAK,KAAL,UAAoB,eAApB,EADF,E;;AAGA;AAAA,EAAoC;AAAA,IAClC,kCAAY,KAAZ,EADkC;AAAA,WAElC,KAFkC;AAAA,IAApC,C;;AAKA;AAAA;AAAA;AAAA;AAAA;AAAA,EACsD;AAAA,yBACtC,iBAAU,EAAV,CADsC;AAAA,2BAEpC,mBAAY,KAAZ,CAFoC;AAAA,wBAGvC,SAAS,OAAT,CAHuC;AAAA,WAIpD,iBAAU,IAAV,CAJoD;AAAA,IADtD,C;;\"\n}\n",
-        "hash": "48ffd57ea98bc3a7"
+        "map": "{\n  \"version\": 3,\n  \"file\": \"pay.ts\",\n  \"sources\": [\n    \"pay.eff\"\n  ],\n  \"names\": [],\n  \"mappings\": \";;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAA;AAAA,sC;;AACA;AAAA,4C;;AAEA;AAAA,0C;;AACA;AAAA;AAAA;AAAA;AAAA;AAAA,sC;;AAMA;AAAA;AAAA;AAAA,I;;AACA;AAAA;AAAA;AAAA,I;;AAEA;AAAA;AAAA;AAAA,qB;;AAKA;AAAA;AAAA;AAAA;AAAA;AAAA,uB;;;;;;;;;;;AAIA;AAAA,EACE;AAAA;AAAA,MAAM,6CAAY,EAAZ,gBAAN;AAAA;AAAA,sBAEU,YAAK,yBAAL,CAFV;AAAA,2BACiB,qBADjB;AAAA;AAAA;AAAA,IADF,C;;AAMA;AAAA,EAAsC;AAAA,IACpC;AAAA,qBAAM;AAAA;AAAA;AAAA,2CAAgB,QAAhB,EAA0B,gBAA1B;AAAA;AAAA;AAAA;AAAA,SAAN;AAAA;AAAA;AAAA,KADoC;AAAA,WAEpC,KAFoC;AAAA,IAAtC,C;;AAKA,oCACE,KAAK,KAAL,UAAoB,eAApB,EADF,E;;AAGA;AAAA,EAAoC;AAAA,IAClC,kCAAY,KAAZ,EADkC;AAAA,WAElC,KAFkC;AAAA,IAApC,C;;AAKA;AAAA;AAAA;AAAA;AAAA;AAAA,EACsD;AAAA,yBACtC,iBAAU,EAAV,CADsC;AAAA,2BAEpC,mBAAY,KAAZ,CAFoC;AAAA,wBAGvC,SAAS,OAAT,CAHuC;AAAA,WAIpD,iBAAU,IAAV,CAJoD;AAAA,IADtD,C;;\"\n}\n",
+        "hash": "1bc40aeed9c43f83"
       },
       {
         "name": "users",

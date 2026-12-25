@@ -495,7 +495,7 @@ const L2_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
   5: {
     cases: 25,
     corrupted: 14,
-    withDiagnostics: 9,
+    withDiagnostics: 10,
     shifted: 13,
     comments: 12,
     hashes: 106,
@@ -614,7 +614,7 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 20,
     "renamed": 20,
     "corrupted": 12,
-    "withDiagnostics": 9,
+    "withDiagnostics": 8,
     "interfaces": 120,
   },
   2: {
@@ -628,7 +628,7 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 20,
     "renamed": 20,
     "corrupted": 10,
-    "withDiagnostics": 7,
+    "withDiagnostics": 6,
     "interfaces": 120,
   },
   4: {
@@ -663,7 +663,7 @@ const L3_COUNTS: Readonly<Record<number, Readonly<Record<string, number>>>> = {
     "cases": 20,
     "renamed": 20,
     "corrupted": 11,
-    "withDiagnostics": 9,
+    "withDiagnostics": 10,
     "interfaces": 120,
   },
 };
