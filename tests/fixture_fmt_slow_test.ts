@@ -28,6 +28,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/parenthesized-arrow-parameters/legacy",
   "e2e/cli/explicit-record-fields/legacy",
   "e2e/cli/explicit-record-tags",
+  "e2e/cli/payment-defects",
   "e2e/cli/retry-outer-ref-write",
   "e2e/cli/pretty-diagnostics-and-hints",
   "e2e/lsp/arrow-quick-fix",

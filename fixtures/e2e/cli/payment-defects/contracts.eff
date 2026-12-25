@@ -1,0 +1,27 @@
+export type Cents = int where (c) => c > 0
+export type OrderId = string
+export type TrackingId = string
+export secret type CardNumber = string
+
+export tagged type Unpaid = { id: OrderId }
+export tagged type Paid = { id: OrderId, cents: Cents }
+export tagged type Shipped = { id: OrderId, tracking: TrackingId }
+
+export lifecycle OrderFlow {
+  initial Unpaid
+  Unpaid -> Paid
+  Paid -> Shipped
+  terminal Shipped
+}
+
+export error GatewayDown = { order: OrderId }
+
+export service Gateway {
+  readonly fee(order: OrderId): Cents fails GatewayDown
+  charge(order: OrderId, cents: Cents): Paid fails GatewayDown
+}
+
+export service BackupGateway {
+  readonly fee(order: OrderId): Cents fails GatewayDown
+  charge(order: OrderId, cents: Cents): Paid fails GatewayDown
+}

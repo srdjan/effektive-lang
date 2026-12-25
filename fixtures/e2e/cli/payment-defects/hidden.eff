@@ -1,0 +1,4 @@
+import { Cents, Gateway, OrderId, Paid } from "./contracts.eff"
+
+export const pay = (order: OrderId, cents: Cents): Paid ~>
+  Gateway.charge(order, cents)

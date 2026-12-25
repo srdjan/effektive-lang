@@ -1,0 +1,4 @@
+import { Shipped, TrackingId, Unpaid } from "./contracts.eff"
+
+export const ship = (order: Unpaid, tracking: TrackingId): Shipped =>
+  Shipped({ id: order.id, tracking: tracking })

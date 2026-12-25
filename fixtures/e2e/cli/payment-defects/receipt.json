@@ -1,0 +1,94 @@
+{
+  "inputs": {
+    "audit.eff": "sha256:05365f00ca7741877fa32957ca5446ef3ca1b87184a2ca0f5ac16f1b1740f71f",
+    "contracts.eff": "sha256:f488aac2b67eea7e133bf9bf0adb5000a7417f4fc02174dd013db186a792199c",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:678b9befa21862654ddef8d33816dce3d44a7382eb5b2490cd77f882835db2ed",
+    "hidden.eff": "sha256:bcbfc26f7ef7da1066e2ef1747835a3cf96595cedee82e39ef9d0305ecf11752",
+    "race.eff": "sha256:d2f9eb2c01bb01d0379a5f05d63dad23f7bdc2eb0a3f23a94eb039b452fccee5",
+    "retry.eff": "sha256:7c54260fe33ee38a45003869c6c5bb7a9b4700ec475fa051b87a265fd7f09e55",
+    "ship.eff": "sha256:bc213bc70e13cc1e6544bba30de790423c31cf9e06bdf015090495b63564937e",
+    "typescript/audit.ts": "sha256:1e4e973496cfa6b27735403949d99d269418828e7ed945c97743e1d006c20b48",
+    "typescript/contracts.ts": "sha256:4838b160f56de4b90e5a04e0b4d53dcb9029d4a34bbb7f6d0b49c8a80856b177",
+    "typescript/hidden.ts": "sha256:e3262755fdbbd5746b5fd42411ba7aef5be43dc2b1bf1404fbab06bcdeb76c6c",
+    "typescript/race.ts": "sha256:34f07c8cee6fdbbcd05f5484ac45fa0c61b0c01efd6d0795dacaf7b54fb55fa5",
+    "typescript/retry.ts": "sha256:c43acfcd2d00f7da81b93e409b9c9028a82b1ffd457a1d749c31c02808866eef",
+    "typescript/ship.ts": "sha256:a6c95519c5cde1477ddab9710509016a46599e3d93b2f70e2db97e9060c7f080"
+  },
+  "scenario": "cli/payment-defects",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "6 modules, 5 diagnostics\n",
+      "stdout": "audit.eff:3:14: error requirement-contract/004: `audit` calls `declassify`, which the `architecture` rule for `audit` forbids\naudit.eff:4:25: note: calls `declassify` here\nhidden.eff:4:3: error requirement-contract/001: the body requires Gateway.charge, which the `with` clause does not list\nhidden.eff:4:3: note: requires `Gateway.charge` here\nrace.eff:4:3: error requirement-contract/003: `race` cannot cancel Gateway.charge, BackupGateway.charge, which are not declared `readonly` or `idempotent`\nrace.eff:4:9: note: requires `Gateway.charge` here\nrace.eff:4:39: note: requires `BackupGateway.charge` here\nretry.eff:4:3: error requirement-contract/003: `retry` cannot replay Gateway.charge, which is not declared `readonly` or `idempotent`\nretry.eff:4:9: note: requires `Gateway.charge` here\nship.eff:4:3: error lifecycle/005: illegal lifecycle transition in `OrderFlow`: `Unpaid` cannot transition to `Shipped` (allowed predecessors: `Paid`)\n"
+    },
+    {
+      "exit": 0,
+      "kind": "typescript",
+      "path": "typescript/audit.ts"
+    },
+    {
+      "exit": 1,
+      "kind": "typescript",
+      "path": "typescript/hidden.ts"
+    },
+    {
+      "exit": 0,
+      "kind": "typescript",
+      "path": "typescript/race.ts"
+    },
+    {
+      "exit": 0,
+      "kind": "typescript",
+      "path": "typescript/retry.ts"
+    },
+    {
+      "exit": 0,
+      "kind": "typescript",
+      "path": "typescript/ship.ts"
+    },
+    {
+      "kind": "edit",
+      "path": "contracts.eff",
+      "sha256": "sha256:7049cebe84cabd900da177dc87a0721b2a1b81dc878e49b14c812f9166bcd8f7"
+    },
+    {
+      "kind": "edit",
+      "path": "audit.eff",
+      "sha256": "sha256:4d0a6d0ca6ba6749c0e7162211f4b4e849fe802cbf4a5a74b24a0d1663de1a68"
+    },
+    {
+      "kind": "edit",
+      "path": "hidden.eff",
+      "sha256": "sha256:13f6ee220293148683e277c8a757f9f8bd4a05f90496cba1c92e2205ed79cdc8"
+    },
+    {
+      "kind": "edit",
+      "path": "race.eff",
+      "sha256": "sha256:9812016ed045c2f8f159aac5bee5b0bcb5037f42d42aeeff039e120e8d02294a"
+    },
+    {
+      "kind": "edit",
+      "path": "ship.eff",
+      "sha256": "sha256:d93633d7c3e68db08ce5f367155bcb1548c2f35f31bbac9565f30de128779d46"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "6 modules, 0 diagnostics\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

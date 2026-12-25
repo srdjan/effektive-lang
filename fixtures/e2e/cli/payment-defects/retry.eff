@@ -1,0 +1,4 @@
+import { Cents, Gateway, OrderId, Paid } from "./contracts.eff"
+
+export const payWithRetry = (order: OrderId, cents: Cents): Paid with Gateway.charge ~>
+  retry(Gateway.charge(order, cents), { times: 3 })

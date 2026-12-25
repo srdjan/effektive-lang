@@ -1,0 +1,5 @@
+{
+  "architecture": [
+    { "from": "audit", "forbidDeclassify": true }
+  ]
+}

@@ -1,0 +1,4 @@
+import { CardNumber } from "./contracts.eff"
+
+export const audit = (card: CardNumber): void ~>
+  log("charged card " + declassify(card))

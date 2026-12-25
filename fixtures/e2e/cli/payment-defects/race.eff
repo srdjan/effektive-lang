@@ -1,0 +1,4 @@
+import { BackupGateway, Cents, Gateway, OrderId, Paid } from "./contracts.eff"
+
+export const payFastest = (order: OrderId, cents: Cents): Paid with BackupGateway.charge | Gateway.charge ~>
+  race([Gateway.charge(order, cents), BackupGateway.charge(order, cents)])
