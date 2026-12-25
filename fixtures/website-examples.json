@@ -200,7 +200,8 @@
         "book-core1-constructor-order",
         "book-core1-recursive-adapters",
         "book-modules"
-      ]
+      ],
+      "payment-defects.html": ["defect-retry", "defect-gateway"]
     },
     "configuration": {},
     "companions": [],
@@ -219,7 +220,9 @@
       "book-contracts": "users.eff",
       "book-blocks": "users.eff",
       "book-modules": "users.eff",
-      "book-retry-safety": "retry-safety.eff"
+      "book-retry-safety": "retry-safety.eff",
+      "defect-gateway": "contracts.eff",
+      "defect-retry": "retry.eff"
     },
     "preludes": {
       "deferred-check.eff": "import { OrderId } from \"./payment-services.eff\"\nimport { pay } from \"./pay.eff\"\n\nconst checkDeferred = (id: OrderId) ~>\n  ",
@@ -230,6 +233,9 @@
       "spec-pipe": [],
       "spec-diagnostics": [
         "users.eff:10:45: error failure-contract/001: the body can fail with UserMissing, which the `fails` clause does not list"
+      ],
+      "defect-retry": [
+        "retry.eff:4:3: error requirement-contract/003: `retry` cannot replay Gateway.charge, which is not declared `readonly` or `idempotent`"
       ]
     }
   }
