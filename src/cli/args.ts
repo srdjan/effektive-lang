@@ -8,6 +8,7 @@ export type ProjectCommand =
     readonly kind: "check";
     readonly root: string;
     readonly fix: boolean;
+    readonly json: boolean;
     readonly matrix: boolean;
     readonly pretty: boolean;
     readonly auditHost: boolean;
@@ -51,8 +52,8 @@ export const USAGE = [
   "usage: effektive <command> [root] [flags]",
   "",
   "commands:",
-  "  check [root] [--fix] [--matrix] [--pretty] [--audit-host]",
-  "                                        print diagnostics; --fix repairs arrows, record fields, requirement lists, and `unknown` annotations and writes missing contracts; --matrix prints the Axiomatic Design matrix; --pretty prints source excerpts and hints; --audit-host checks hand-written host TypeScript files for FFI type escapes",
+  "  check [root] [--fix] [--json] [--matrix] [--pretty] [--audit-host]",
+  "                                        print diagnostics; --fix repairs arrows, record fields, requirement lists, and `unknown` annotations and writes missing contracts; --json prints the diagnostics as one JSON object; --matrix prints the Axiomatic Design matrix; --pretty prints source excerpts and hints; --audit-host checks hand-written host TypeScript files for FFI type escapes",
   "  build [root] [--tsc] [--pretty]       also write <module>.ts and <module>.ts.map",
   "  watch [root] [--tsc] [--pretty]       build, then rebuild when a source changes",
   "  interface [root]                      print the canonical JSON contract interface snapshot",
@@ -80,7 +81,7 @@ const DEFAULT_TEST_SEED = 1;
 const DEFAULT_TEST_SAMPLES = 12;
 
 const FLAGS: Readonly<Record<string, readonly string[]>> = {
-  check: ["--fix", "--matrix", PRETTY_FLAG, AUDIT_HOST_FLAG],
+  check: ["--fix", JSON_FLAG, "--matrix", PRETTY_FLAG, AUDIT_HOST_FLAG],
   build: [TSC_FLAG, PRETTY_FLAG],
   watch: [TSC_FLAG, PRETTY_FLAG],
   interface: [],
@@ -200,6 +201,15 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
     return fail(`too many arguments: \`${positional.join(" ")}\``);
   }
   const root = positional[0] ?? ".";
+  if (name === "check" && flags.has(JSON_FLAG)) {
+    // Each of these flags writes its own text to stdout.
+    const other = [PRETTY_FLAG, "--matrix", AUDIT_HOST_FLAG].find((flag) =>
+      flags.has(flag)
+    );
+    if (other !== undefined) {
+      return fail(`\`${JSON_FLAG}\` cannot be combined with \`${other}\``);
+    }
+  }
   switch (name) {
     case "check":
       return {
@@ -208,6 +218,7 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
           kind: "check",
           root,
           fix: flags.has("--fix"),
+          json: flags.has(JSON_FLAG),
           matrix: flags.has("--matrix"),
           pretty: flags.has(PRETTY_FLAG),
           auditHost: flags.has(AUDIT_HOST_FLAG),

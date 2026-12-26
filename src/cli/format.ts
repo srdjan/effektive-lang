@@ -165,6 +165,54 @@ function spanSnippet(
   return out;
 }
 
+/** The diagnostics with their positions, in the order of the output. */
+function inOrder(
+  positions: Positions,
+  diagnostics: readonly Diagnostic[],
+): { readonly diagnostic: Diagnostic; readonly located: Located }[] {
+  return diagnostics.map((d) => ({
+    diagnostic: d,
+    located: locate(positions, d.span, d.code, d.message, d.related),
+  })).sort((a, b) => compareLocated(a.located, b.located));
+}
+
+/** The repair hint that a diagnostic shows. */
+function hintOf(diagnostic: Diagnostic): string {
+  return oneLine(diagnostic.hint ?? repairCode(diagnostic.code));
+}
+
+/** A span as the file and the one-based positions of its start and its end. */
+function rangeOf(positions: Positions, span: Span) {
+  const start = positions.of(span.source, span.start);
+  const end = positions.of(span.source, span.end);
+  return {
+    path: span.source,
+    line: start.line,
+    column: start.column,
+    endLine: end.line,
+    endColumn: end.column,
+  };
+}
+
+/** Formats the diagnostics as one JSON object, in the order of the text output. */
+export function formatDiagnosticsJson(
+  diagnostics: readonly Diagnostic[],
+  textOf: TextOf,
+): string {
+  const positions = new Positions(textOf);
+  const entries = inOrder(positions, diagnostics).map(({ diagnostic: d }) => ({
+    code: d.code,
+    message: oneLine(d.message),
+    ...rangeOf(positions, d.span),
+    hint: hintOf(d),
+    related: (d.related ?? []).map((rel) => ({
+      ...rangeOf(positions, rel.span),
+      message: oneLine(rel.message),
+    })),
+  }));
+  return JSON.stringify({ diagnostics: entries }, null, 2);
+}
+
 /**
  * Formats diagnostics in an Elm-style multi-line layout with source excerpts,
  * carets, inline related locations, and specific or code-level repair hints.
@@ -174,10 +222,7 @@ export function formatDiagnosticsPretty(
   textOf: TextOf,
 ): string[] {
   const positions = new Positions(textOf);
-  const ordered = diagnostics.map((d) => ({
-    diagnostic: d,
-    located: locate(positions, d.span, d.code, d.message, d.related),
-  })).sort((a, b) => compareLocated(a.located, b.located));
+  const ordered = inOrder(positions, diagnostics);
   const out: string[] = [];
   for (const [index, entry] of ordered.entries()) {
     if (index > 0) out.push("");
@@ -203,9 +248,8 @@ export function formatDiagnosticsPretty(
         out.push(line);
       }
     }
-    const hint = d.hint ?? repairCode(d.code);
     out.push("");
-    out.push(`Hint: ${oneLine(hint)}`);
+    out.push(`Hint: ${hintOf(d)}`);
   }
   return out;
 }

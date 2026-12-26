@@ -399,6 +399,7 @@ task runs in the repository directory, so pass an explicit root, for example
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `deno task effektive check [root]`            | Prints the diagnostics of the project. Add `--pretty` to print source excerpts, carets, inline related notes, and repair/typo hints. |
 | `deno task effektive check [root] --fix`      | Adds the missing entries to the written `fails` and `with` clauses of functions. Adds parentheses around a bare arrow parameter. Writes an explicit value for a shorthand record field. Lists the methods of a bare service in a `with` clause. Removes an `unknown` annotation that `type-mismatch/016` reports. Replaces each wrong arrow: `=>` on a function that runs effects becomes `~>`, and `~>` on a function that runs no effect becomes `=>`. Writes the changed `.eff` files, then prints the remaining diagnostics. It writes no `.ts` file. It writes only names that the module can see, and it adds no import. |
+| `deno task effektive check [root] --json`     | Prints the diagnostics of the project as one JSON object, and nothing else on stdout. See [JSON diagnostics](#json-diagnostics). `--fix` is allowed. `--pretty`, `--matrix`, and `--audit-host` are a usage error. |
 | `deno task effektive check [root] --matrix`   | Checks the project and, when no diagnostic is reported, prints the checked-contract Axiomatic Design FR × DP coupling matrix. |
 | `deno task effektive check [root] --audit-host` | Audits hand-written host TypeScript files in the project for FFI type escapes (`as any`, `as never`, `as unknown as`, `@ts-ignore`/`@ts-expect-error`/`@ts-nocheck`). |
 | `deno task effektive build [root] [--pretty]`  | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks. |
@@ -535,6 +536,37 @@ gives the stdout and stderr writers, the file system, the `deno check` runner,
 and the watch source. The fast tests in `tests/cli_test.ts` run `main` with
 in-memory doubles from `tests/cli_helpers.ts`. The slow tests in
 `tests/cli_slow_test.ts` run the real tool.
+
+### JSON diagnostics
+
+`check --json` writes one object to stdout. Stderr and the exit codes are the same as for `check`.
+
+```json
+{
+  "diagnostics": [{
+    "code": "requirement-contract/001",
+    "message": "the body requires S.op, which the `with` clause does not list",
+    "path": "a.eff",
+    "line": 8,
+    "column": 3,
+    "endLine": 8,
+    "endColumn": 9,
+    "hint": "Add the listed service methods to the `with` clause, or remove their use.",
+    "related": [{
+      "path": "a.eff",
+      "line": 8,
+      "column": 3,
+      "endLine": 8,
+      "endColumn": 9,
+      "message": "requires `S.op` here"
+    }]
+  }]
+}
+```
+
+The diagnostics have the order of the text output. `hint` is the text that `--pretty` prints after `Hint:`. A path is relative to
+the root. Lines and columns are one-based, and a column counts UTF-16 code units. `endLine` and `endColumn` give the position
+after the last character. A project without diagnostics gives `{"diagnostics": []}`.
 
 ## Language server
 

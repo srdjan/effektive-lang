@@ -1,0 +1,7 @@
+export type Text = string
+
+export const label = (): Text => { const mark = "𝔸"; mark + 1 }
+export const spread = (): Text => (
+  1 +
+    2
+)

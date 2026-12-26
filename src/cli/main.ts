@@ -285,7 +285,12 @@ async function runProject(
   if (command.kind === "interface" || command.kind === "test") {
     options = { write: false, tsc: false };
   } else if (command.kind === "check") {
-    options = { write: false, tsc: false, pretty: command.pretty };
+    options = {
+      write: false,
+      tsc: false,
+      pretty: command.pretty,
+      json: command.json,
+    };
   } else {
     options = { write: true, tsc: command.tsc, pretty: command.pretty };
   }

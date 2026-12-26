@@ -4,7 +4,11 @@
 
 import type { TypeScriptOutputs } from "../core/typescript.ts";
 import type { Revision, SpanTable } from "../core/mod.ts";
-import { formatDiagnostics, formatDiagnosticsPretty } from "./format.ts";
+import {
+  formatDiagnostics,
+  formatDiagnosticsJson,
+  formatDiagnosticsPretty,
+} from "./format.ts";
 import {
   type ModuleRemoval,
   ownedByRoot,
@@ -19,6 +23,8 @@ export interface BuildOptions {
   readonly tsc: boolean;
   /** Format Effektive diagnostics with source excerpts, carets, and hints. */
   readonly pretty?: boolean;
+  /** Format all Effektive diagnostics as one JSON object. */
+  readonly json?: boolean;
 }
 
 export interface BuildContext extends TscContext {
@@ -87,7 +93,9 @@ export async function buildRevision(
   }
 
   // A loop, because a spread of a very large array overflows the call stack.
-  const formatted = options.pretty
+  const formatted = options.json
+    ? [formatDiagnosticsJson(diagnostics, textOf)]
+    : options.pretty
     ? formatDiagnosticsPretty(diagnostics, textOf)
     : formatDiagnostics(diagnostics, textOf);
   for (const line of formatted) lines.push(line);

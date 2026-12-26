@@ -1,0 +1,2 @@
+export type Int = int
+export const one = (): Int => 1

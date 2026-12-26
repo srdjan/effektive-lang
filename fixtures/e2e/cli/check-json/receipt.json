@@ -1,0 +1,104 @@
+{
+  "inputs": {
+    "broken/a.eff": "sha256:92b1e1e748d0c31f1f8e0a588b46f4ea761aa61dd984dbdef9ce8e1cef49c701",
+    "broken/b.eff": "sha256:33014363c66bea232d318a3e8987f18bb0044b644cd4fd0b49b05d3b7648835a",
+    "broken/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "clean/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "clean/m.eff": "sha256:ce8c166f001fe5483ae99f526be51beb2c17561c1b2022de6d76efc668221f88",
+    "fixable/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "fixable/m.eff": "sha256:21c9c1d9f6db76d63c3a93f33582b323b59d29fdbe32a99ddc59da6f6b5539f8"
+  },
+  "scenario": "cli/check-json",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "clean",
+        "--json"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\n",
+      "stdout": "{\n  \"diagnostics\": []\n}\n"
+    },
+    {
+      "argv": [
+        "check",
+        "broken"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 5 diagnostics\n",
+      "stdout": "a.eff:8:3: error requirement-contract/001: the body requires S.op, which the `with` clause does not list\na.eff:8:3: note: requires `S.op` here\na.eff:10:32: error unknown-name/001: unknown name `cout`\na.eff:11:14: error declaration/006: the exported constant `count` needs a type annotation\nb.eff:3:55: error type-mismatch/007: the operator `+` does not accept operands of type string and int\nb.eff:4:35: error type-mismatch/003: the function body has type int, but Text is expected\n"
+    },
+    {
+      "argv": [
+        "check",
+        "broken",
+        "--json"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 5 diagnostics\n",
+      "stdout": "{\n  \"diagnostics\": [\n    {\n      \"code\": \"requirement-contract/001\",\n      \"message\": \"the body requires S.op, which the `with` clause does not list\",\n      \"path\": \"a.eff\",\n      \"line\": 8,\n      \"column\": 3,\n      \"endLine\": 8,\n      \"endColumn\": 9,\n      \"hint\": \"Add the listed service methods to the `with` clause, or remove their use.\",\n      \"related\": [\n        {\n          \"path\": \"a.eff\",\n          \"line\": 8,\n          \"column\": 3,\n          \"endLine\": 8,\n          \"endColumn\": 9,\n          \"message\": \"requires `S.op` here\"\n        }\n      ]\n    },\n    {\n      \"code\": \"unknown-name/001\",\n      \"message\": \"unknown name `cout`\",\n      \"path\": \"a.eff\",\n      \"line\": 10,\n      \"column\": 32,\n      \"endLine\": 10,\n      \"endColumn\": 36,\n      \"hint\": \"did you mean `count`?\",\n      \"related\": []\n    },\n    {\n      \"code\": \"declaration/006\",\n      \"message\": \"the exported constant `count` needs a type annotation\",\n      \"path\": \"a.eff\",\n      \"line\": 11,\n      \"column\": 14,\n      \"endLine\": 11,\n      \"endColumn\": 19,\n      \"hint\": \"Write a type annotation on the exported constant.\",\n      \"related\": []\n    },\n    {\n      \"code\": \"type-mismatch/007\",\n      \"message\": \"the operator `+` does not accept operands of type string and int\",\n      \"path\": \"b.eff\",\n      \"line\": 3,\n      \"column\": 55,\n      \"endLine\": 3,\n      \"endColumn\": 63,\n      \"hint\": \"Give the operator an operand of the type that it needs, and use a boolean condition.\",\n      \"related\": []\n    },\n    {\n      \"code\": \"type-mismatch/003\",\n      \"message\": \"the function body has type int, but Text is expected\",\n      \"path\": \"b.eff\",\n      \"line\": 4,\n      \"column\": 35,\n      \"endLine\": 7,\n      \"endColumn\": 2,\n      \"hint\": \"Change the value, or the expected type, so that the value fits.\",\n      \"related\": []\n    }\n  ]\n}\n"
+    },
+    {
+      "argv": [
+        "check",
+        "fixable",
+        "--fix",
+        "--json"
+      ],
+      "exit": 0,
+      "files": {
+        "fixable/m.eff": "sha256:ce8c166f001fe5483ae99f526be51beb2c17561c1b2022de6d76efc668221f88"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, fixed 1 function in 1 file\n",
+      "stdout": "{\n  \"diagnostics\": []\n}\n"
+    },
+    {
+      "argv": [
+        "check",
+        "clean",
+        "--json",
+        "--pretty"
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: `--json` cannot be combined with `--pretty`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--json] [--matrix] [--pretty] [--audit-host]\n                                        print diagnostics; --fix repairs arrows, record fields, requirement lists, and `unknown` annotations and writes missing contracts; --json prints the diagnostics as one JSON object; --matrix prints the Axiomatic Design matrix; --pretty prints source excerpts and hints; --audit-host checks hand-written host TypeScript files for FFI type escapes\n  build [root] [--tsc] [--pretty]       also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc] [--pretty]       build, then rebuild when a source changes\n  interface [root]                      print the canonical JSON contract interface snapshot\n  diff <before> [after] [--fail-on-major]\n                                        compare two projects or interface snapshots and classify SemVer changes\n  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--json]\n                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, failing test, or breaking diff, 2 usage or configuration error, 3 internal error\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "check",
+        "clean",
+        "--json",
+        "--matrix"
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: `--json` cannot be combined with `--matrix`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--json] [--matrix] [--pretty] [--audit-host]\n                                        print diagnostics; --fix repairs arrows, record fields, requirement lists, and `unknown` annotations and writes missing contracts; --json prints the diagnostics as one JSON object; --matrix prints the Axiomatic Design matrix; --pretty prints source excerpts and hints; --audit-host checks hand-written host TypeScript files for FFI type escapes\n  build [root] [--tsc] [--pretty]       also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc] [--pretty]       build, then rebuild when a source changes\n  interface [root]                      print the canonical JSON contract interface snapshot\n  diff <before> [after] [--fail-on-major]\n                                        compare two projects or interface snapshots and classify SemVer changes\n  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--json]\n                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, failing test, or breaking diff, 2 usage or configuration error, 3 internal error\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "check",
+        "clean",
+        "--json",
+        "--audit-host"
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: `--json` cannot be combined with `--audit-host`\nusage: effektive <command> [root] [flags]\n\ncommands:\n  check [root] [--fix] [--json] [--matrix] [--pretty] [--audit-host]\n                                        print diagnostics; --fix repairs arrows, record fields, requirement lists, and `unknown` annotations and writes missing contracts; --json prints the diagnostics as one JSON object; --matrix prints the Axiomatic Design matrix; --pretty prints source excerpts and hints; --audit-host checks hand-written host TypeScript files for FFI type escapes\n  build [root] [--tsc] [--pretty]       also write <module>.ts and <module>.ts.map\n  watch [root] [--tsc] [--pretty]       build, then rebuild when a source changes\n  interface [root]                      print the canonical JSON contract interface snapshot\n  diff <before> [after] [--fail-on-major]\n                                        compare two projects or interface snapshots and classify SemVer changes\n  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--json]\n                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs\n\nroot is the project directory with effektive.json. The default is the current directory.\nexit codes: 0 no diagnostics, 1 at least one diagnostic, failing test, or breaking diff, 2 usage or configuration error, 3 internal error\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

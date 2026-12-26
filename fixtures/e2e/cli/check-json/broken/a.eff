@@ -1,0 +1,11 @@
+export type Int = int
+
+export service S {
+  op(): Int
+}
+
+export const call = (): Int with never ~>
+  S.op()
+
+export const typo = (): Int => cout + 1
+export const count = 1
