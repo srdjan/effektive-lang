@@ -86,7 +86,7 @@ suite at a time.
 
 A test must not assert wall-clock time. The result of such a test depends on machine load, and a failure then does not mean a defect. A test that measures a delay runs under `TestClock` from `effect/testing`, and it asserts the exact value. See `tests/retry_options_slow_test.ts` and `tests/repeat_slow_test.ts`.
 
-A real timer is acceptable in one case: two timers race, and they start together. Their order then stays the same under load. A lower bound on elapsed time is also acceptable, because a timer does not fire early.
+A race between two real timers can change its result when a stall is longer than the difference between the delays. Run such a race under `TestClock`, as `tests/uninterruptible_slow_test.ts` does. Real timers are acceptable when the longer delay exceeds the shorter one by several seconds, as in `tests/outcome_slow_test.ts`. A lower bound on elapsed time is also acceptable, because a timer does not fire early.
 
 ## Oracles
 
