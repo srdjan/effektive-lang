@@ -4,6 +4,8 @@
 
 - Fixed the file selection of `check --audit-host`. Before, a hand-written file that started with `// Generated from` escaped the audit. The audit now exempts only the complete generated header. It reads the same directories as the compiler, so it now scans `dist/` and skips each directory whose name starts with `.`.
 
+- Rejected a service pattern that names a method, such as `"m#Store.save"`, in `allowServices` and `forbidServices`. Before, the pattern matched no service: `forbidServices` reported nothing, and `allowServices` refused the permitted method too. The project file is now invalid, and the command exits 2.
+
 ## 0.27.2 - 2026-12-25
 
 - Gave the payment method of the playground example `pay.eff` an order identifier. Before, no gateway could recognize a repeated `idempotent` charge.

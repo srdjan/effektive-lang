@@ -2638,3 +2638,30 @@ Deno.test("cli verifies Wave C finite floats, non-zero division, bounded roundin
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli check rejects an architecture service pattern that names a method", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "architecture-service-pattern" },
+    async (project) => {
+      const method = await project.cli(["check", "."]);
+      assertEquals(method.exit, 2, method.stdout + method.stderr);
+      assertEquals(
+        method.stderr,
+        "effektive: effektive.json is not a valid project file: architecture entry 1 has an invalid `forbidServices` pattern `m#Store.save`\n",
+      );
+      await project.edit(
+        "effektive.json",
+        '{ "architecture": [{ "from": "m", "forbidServices": ["m#Store"] }] }\n',
+      );
+      const service = await project.cli(["check", "."]);
+      assertEquals(service.exit, 1, service.stdout + service.stderr);
+      assert(
+        service.stdout.startsWith(
+          "m.eff:8:14: error requirement-contract/004: `query` requires `Store.load`, `Store.save`, which the `architecture` rule for `m` forbids\n",
+        ),
+        service.stdout,
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

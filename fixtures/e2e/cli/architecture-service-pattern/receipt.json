@@ -1,0 +1,37 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:8a65665b4e7661a87c1de5c396ade3e60dadb6c07aca904b39b3569c2b43077f",
+    "m.eff": "sha256:5ad6f61aad52542126d243c8ebef2c512b7d644e69a3ba7718c7ace1e67a8312"
+  },
+  "scenario": "cli/architecture-service-pattern",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: effektive.json is not a valid project file: architecture entry 1 has an invalid `forbidServices` pattern `m#Store.save`\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "effektive.json",
+      "sha256": "sha256:ef3a63acbeecb821794f912b9dc2b095eb88ca86fcc9ba6c3a0b8ce68d08d5d5"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 1 diagnostic\n",
+      "stdout": "m.eff:8:14: error requirement-contract/004: `query` requires `Store.load`, `Store.save`, which the `architecture` rule for `m` forbids\nm.eff:10:3: note: requires `Store.load` here\nm.eff:9:3: note: requires `Store.save` here\n"
+    }
+  ],
+  "twins": {}
+}

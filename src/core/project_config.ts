@@ -2,6 +2,7 @@
 // patterns of the import rules. The module loader in `project.ts` uses it.
 import type { ModuleName } from "./ids.ts";
 import type { ServiceId } from "./ir.ts";
+import { isIdentifier } from "./lex.ts";
 import { emptyMap } from "./runtime.ts";
 import { type Diagnostic, makeDiagnostic } from "./diagnostics.ts";
 import { isSourcePath, joinPath, type PathText } from "./paths.ts";
@@ -200,7 +201,7 @@ function validServicePattern(pattern: string): boolean {
   const modPattern = pattern.slice(0, hash);
   const servicePart = pattern.slice(hash + 1);
   if (!validModulePattern(modPattern)) return false;
-  return servicePart === "*" || validModuleSegment(servicePart);
+  return servicePart === "*" || isIdentifier(servicePart);
 }
 export function servicePatternMatches(
   pattern: string,

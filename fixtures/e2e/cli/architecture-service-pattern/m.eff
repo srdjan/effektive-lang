@@ -1,0 +1,11 @@
+export type Key = string
+
+export service Store {
+  readonly load(id: Key): Key
+  idempotent save(id: Key): void
+}
+
+export const query = (id: Key): Key with Store.load | Store.save ~> {
+  Store.save(id)
+  Store.load(id)
+}
