@@ -14,7 +14,7 @@
   ],
   "tasks": {
     "check": "deno task check:static && deno task test && deno task test:slow",
-    "check:static": "deno task check:agent-rules && deno fmt --check && deno lint && deno check 'src/**/*.ts' 'playground/**/*.ts' 'tests/**/*.ts' 'scripts/**/*.ts'",
+    "check:static": "deno task check:agent-rules && deno fmt --check && deno task lint && deno check 'src/**/*.ts' 'playground/**/*.ts' 'tests/**/*.ts' 'scripts/**/*.ts'",
     "check:agent-rules": "deno run --allow-read scripts/check_agent_rules.ts",
     "test": "deno test --allow-read --parallel --ignore='**/*_slow_test.ts' tests/",
     "test:slow": "deno run --allow-run --allow-read --allow-write scripts/test_slow.ts",
@@ -32,7 +32,7 @@
     "playground:build": "deno run --allow-read --allow-write --allow-run=deno playground/build.ts",
     "playground:serve": "deno run --allow-read --allow-write --allow-run=deno --allow-net=127.0.0.1:8790 playground/serve.ts",
     "fmt": "deno fmt",
-    "lint": "deno lint",
+    "lint": "deno run --allow-read --allow-write=scripts/lint_baseline.json --allow-run=deno scripts/lint_baseline.ts",
     "release": "deno run --allow-read --allow-write --allow-run=git,deno scripts/release.ts",
     "package": "deno run --allow-read --allow-write --allow-run=deno,npm scripts/package.ts",
     "test:installation": "deno test --allow-all tests/installation_slow_test.ts",
@@ -71,7 +71,7 @@
     ]
   },
   "lint": {
-    "plugins": ["jsr:@srdjan/light-fp-lint@0.8.2"],
+    "plugins": ["../light-fp-lint/src/mod.ts"],
     "exclude": [
       "docs/",
       "fixtures/golden/",

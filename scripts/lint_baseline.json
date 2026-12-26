@@ -1,0 +1,167 @@
+{
+  "playground/src/editor.ts": {
+    "light-fp/no-oo": 35
+  },
+  "playground/src/highlight.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "playground/src/model.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "scripts/coverage.ts": {
+    "light-fp/no-hidden-rejection": 1
+  },
+  "src/cli/format.ts": {
+    "light-fp/no-oo": 3
+  },
+  "src/cli/session.ts": {
+    "light-fp/no-oo": 11
+  },
+  "src/core/arrow_modes.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/contract_origins.ts": {
+    "light-fp/readonly-data": 5
+  },
+  "src/core/diagnostics.ts": {
+    "light-fp/no-unsafe-cast": 2,
+    "light-fp/readonly-data": 3
+  },
+  "src/core/editor.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/effect_set.ts": {
+    "light-fp/readonly-data": 2
+  },
+  "src/core/emit/decls.ts": {
+    "light-fp/readonly-data": 2
+  },
+  "src/core/emit/emitted.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/emit/fields.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/emit/identity.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/emit/shape.ts": {
+    "light-fp/readonly-data": 4
+  },
+  "src/core/emit/types.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/emit/walk.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/ir.ts": {
+    "light-fp/no-oo": 1
+  },
+  "src/core/lex.ts": {
+    "light-fp/no-unsafe-cast": 3
+  },
+  "src/core/lifecycle.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/lower.ts": {
+    "light-fp/no-oo": 1
+  },
+  "src/core/patterns.ts": {
+    "light-fp/readonly-data": 4
+  },
+  "src/core/referenced_ids.ts": {
+    "light-fp/readonly-data": 6
+  },
+  "src/core/requirement_provenance.ts": {
+    "light-fp/readonly-data": 5
+  },
+  "src/core/resolve.ts": {
+    "light-fp/no-unsafe-cast": 1,
+    "light-fp/function-forms": 2
+  },
+  "src/core/service_bounds.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/syntax.ts": {
+    "light-fp/no-unsafe-cast": 1
+  },
+  "src/core/syntax_queries.ts": {
+    "light-fp/readonly-data": 4
+  },
+  "src/core/type_lower.ts": {
+    "light-fp/readonly-data": 3
+  },
+  "src/core/types.ts": {
+    "light-fp/readonly-data": 1,
+    "light-fp/no-unsafe-cast": 1
+  },
+  "src/core/typescript.ts": {
+    "light-fp/no-oo": 11
+  },
+  "src/core/util.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/validate/declaration_checks.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/validate/families/effect.ts": {
+    "light-fp/readonly-data": 13
+  },
+  "src/core/validate/families/layer.ts": {
+    "light-fp/readonly-data": 2
+  },
+  "src/core/validate/families/ref.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/validate/families/schema.ts": {
+    "light-fp/readonly-data": 1
+  },
+  "src/core/validate/families/scope.ts": {
+    "light-fp/readonly-data": 4
+  },
+  "src/core/validate/families/stream.ts": {
+    "light-fp/readonly-data": 6
+  },
+  "src/core/validate/lifecycle_checks.ts": {
+    "light-fp/readonly-data": 3
+  },
+  "src/core/validate/sets.ts": {
+    "light-fp/readonly-data": 2
+  },
+  "src/core/validate/world_table.ts": {
+    "light-fp/readonly-data": 2
+  },
+  "src/host/disk_program.ts": {
+    "light-fp/no-oo": 6
+  },
+  "src/lsp/generated_texts.ts": {
+    "light-fp/no-oo": 16
+  },
+  "src/lsp/jsonrpc.ts": {
+    "light-fp/no-oo": 57
+  },
+  "src/lsp/projects.ts": {
+    "light-fp/no-oo": 122
+  },
+  "src/lsp/server.ts": {
+    "light-fp/no-oo": 64
+  },
+  "tests/db_test.ts": {
+    "light-fp/no-oo": 6
+  },
+  "tests/incremental_property_test.ts": {
+    "light-fp/no-oo": 44
+  },
+  "tests/support/e2e_cli.ts": {
+    "light-fp/no-oo": 1
+  },
+  "tests/support/lsp_client.ts": {
+    "light-fp/no-oo": 69
+  },
+  "tests/support/lsp_project_gen.ts": {
+    "light-fp/no-oo": 51
+  },
+  "tests/support/revisions.ts": {
+    "light-fp/no-oo": 66
+  }
+}

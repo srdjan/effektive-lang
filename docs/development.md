@@ -147,7 +147,11 @@ The history shows this path for each version. It has no release tag.
 `deno task check` runs these checks before it runs the fast and slow suites.
 `deno task check:agent-rules` runs `scripts/check_agent_rules.ts`.
 It fails for a Deno version that the project does not support, and for a fast test file in `tests/e2e/`.
-The lint configuration loads `jsr:@srdjan/light-fp-lint@0.8.2` from JSR.
+The lint configuration loads the plugin from its source in
+`../light-fp-lint`. Clone https://github.com/srdjan/light-fp-lint beside this
+repository. A worktree needs that sibling folder too.
+`deno task lint` fails when a file has more reports of a rule than
+`scripts/lint_baseline.json`. After a cleanup, run `deno task lint --write`.
 
 ## Root lock
 
