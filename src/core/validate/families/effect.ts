@@ -4,6 +4,7 @@ import { AREA, type ValidationPath } from "../report.ts";
 import { emptySet, setFrom } from "../../runtime.ts";
 import {
   DURATION_ID,
+  type Effects,
   type Expr,
   LOG_LEVELS,
   SCOPE_CAPABILITY,
@@ -178,13 +179,320 @@ export function hasOuterRefWrite(
   );
 }
 
+/** One attempt so far. An empty list means none. */
+type Attempt = {
+  /** The idempotent methods of the first call that may have succeeded. */
+  readonly wrote: readonly string[];
+  /** The methods that a retry can run again after they succeed. */
+  readonly repeated: readonly string[];
+};
+
+const NO_EFFECTS: Effects = { failures: [], requirements: [] };
+
+/** The builtins that run their callback one time for each item. */
+const LOOP_BUILTINS: readonly string[] = [
+  "map",
+  "traverse",
+  "filter",
+  "filterMap",
+  "fold",
+  "reduce1",
+];
+
+/**
+ * The idempotent methods that can succeed in the retry body `body` before a
+ * later failure of the same attempt. The walk follows the evaluation order.
+ */
+function repeatedSuccess(c: ValidatorCore, body: Expr): readonly string[] {
+  function idempotentOf(effects: Effects): readonly string[] {
+    return effects.requirements.filter((cap) =>
+      c.ctx.world.methods.get(cap)?.replayability === "idempotent"
+    );
+  }
+  function canFail(effects: Effects, handled: ReadonlySet<string>): boolean {
+    return effects.failures.some((error) => !handled.has(error));
+  }
+  /** One node that runs once: first its failure, then its success. */
+  function step(
+    effects: Effects,
+    handled: ReadonlySet<string>,
+    state: Attempt,
+  ): Attempt {
+    if (state.repeated.length > 0) return state;
+    if (state.wrote.length === 0) {
+      return { wrote: idempotentOf(effects), repeated: [] };
+    }
+    return canFail(effects, handled)
+      ? { wrote: state.wrote, repeated: state.wrote }
+      : state;
+  }
+  /** One node that runs its effects one time for each item. */
+  function loop(
+    effects: Effects,
+    handled: ReadonlySet<string>,
+    state: Attempt,
+  ): Attempt {
+    const methods = idempotentOf(effects);
+    return state.repeated.length === 0 && methods.length > 0 &&
+        canFail(effects, handled)
+      ? { wrote: state.wrote, repeated: methods }
+      : step(effects, handled, state);
+  }
+  /** The effects that a value of this type has when it runs. */
+  function valueEffects(type: Type): Effects {
+    const shape = unfold(c.env, type);
+    return shape.kind === "function" || shape.kind === "effect" ||
+        shape.kind === "stream" || shape.kind === "sink"
+      ? shape.effects
+      : NO_EFFECTS;
+  }
+  /** The effects of a node without the effects of its evaluated children. */
+  function ownEffects(expr: Expr, children: readonly Expr[]): Effects {
+    return {
+      failures: expr.effects.failures.filter((error) =>
+        !children.some((child) => child.effects.failures.includes(error))
+      ),
+      requirements: expr.effects.requirements.filter((cap) =>
+        !children.some((child) => child.effects.requirements.includes(cap))
+      ),
+    };
+  }
+  function jobBody(job: Expr): Expr {
+    return job.kind === "closure" ? job.body : job;
+  }
+  function joined(before: Attempt, branches: readonly Attempt[]): Attempt {
+    return branches.find((branch) => branch.repeated.length > 0) ??
+      branches.find((branch) => branch.wrote.length > 0) ?? before;
+  }
+  function visitAll(
+    exprs: readonly Expr[],
+    handled: ReadonlySet<string>,
+    state: Attempt,
+  ): Attempt {
+    return exprs.reduce(
+      (current, expr) => visit(expr, handled, current),
+      state,
+    );
+  }
+  /** A value that its parent runs: a `defer` job, or an Effect value. */
+  function run(
+    expr: Expr,
+    handled: ReadonlySet<string>,
+    state: Attempt,
+  ): Attempt {
+    if (expr.kind === "defer") {
+      return visit(jobBody(expr.job), handled, state);
+    }
+    const after = visit(expr, handled, state);
+    return unfold(c.env, expr.type).kind === "effect"
+      ? step(valueEffects(expr.type), handled, after)
+      : after;
+  }
+  /** The members of an inline `all` argument, which `all` runs one by one. */
+  function inlineMembers(
+    container: Expr | undefined,
+  ): readonly Expr[] | undefined {
+    if (container?.kind === "array" || container?.kind === "tuple") {
+      return container.elements;
+    }
+    return container?.kind === "record"
+      ? container.fields.map((field) => field.value)
+      : undefined;
+  }
+  /** The children that run when the node runs. A job runs its closure body. */
+  function evaluated(expr: Expr): readonly Expr[] {
+    if (expr.kind === "retry" || expr.kind === "uninterruptible") {
+      return [jobBody(expr.job)];
+    }
+    return expr.kind === "retry-with-schedule"
+      ? [jobBody(expr.job), expr.options]
+      : exprChildren(expr);
+  }
+  function all(
+    expr: Extract<Expr, { kind: "call" }>,
+    handled: ReadonlySet<string>,
+    state: Attempt,
+  ): Attempt {
+    const members = inlineMembers(expr.arguments[0]);
+    if (members === undefined) {
+      return loop(
+        valueEffects(expr.callee.type),
+        handled,
+        visitAll(expr.arguments, handled, state),
+      );
+    }
+    const options = expr.arguments[1];
+    const start = visitAll(expr.arguments.slice(1), handled, state);
+    function inOrder(order: readonly Expr[]): Attempt {
+      return order.reduce(
+        (current, member) => run(member, handled, current),
+        start,
+      );
+    }
+    const written = inOrder(members);
+    const concurrent = options !== undefined &&
+      !(options.kind === "record" &&
+        options.fields.some((field) =>
+          field.value.kind === "literal" && field.value.value === 1
+        ));
+    if (written.repeated.length > 0 || !concurrent) return written;
+    // A later member can succeed before an earlier one fails.
+    return {
+      wrote: written.wrote,
+      repeated: inOrder(members.toReversed()).repeated,
+    };
+  }
+  function visit(
+    expr: Expr,
+    handled: ReadonlySet<string>,
+    state: Attempt,
+  ): Attempt {
+    if (
+      state.repeated.length > 0 || expr.kind === "closure" ||
+      expr.kind === "defer" || expr.kind === "layer" ||
+      expr.kind === "retry-schedule"
+    ) {
+      return state;
+    }
+    if (expr.kind === "catch") {
+      const attempted = visit(
+        expr.body,
+        setFrom([...handled, ...expr.handlers.map((h) => h.error)]),
+        state,
+      );
+      const arms = [
+        ...expr.handlers.map((h) => h.body),
+        ...(expr.defect === undefined ? [] : [expr.defect.body]),
+      ];
+      return joined(
+        attempted,
+        arms.map((arm) => visit(arm, handled, attempted)),
+      );
+    }
+    if (expr.kind === "ensure") {
+      return visit(
+        expr.finalizer.body,
+        handled,
+        visit(expr.body, handled, state),
+      );
+    }
+    if (expr.kind === "with-resource") {
+      // The release returns the resource, so a new acquisition repeats nothing.
+      const acquired = visit(expr.acquire.body, handled, state);
+      const used = visit(expr.use.body, handled, {
+        wrote: state.wrote,
+        repeated: acquired.repeated,
+      });
+      return visit(expr.release.body, handled, used);
+    }
+    if (expr.kind === "if") {
+      const before = visit(expr.condition, handled, state);
+      return joined(before, [
+        visit(expr.then, handled, before),
+        visit(expr.else, handled, before),
+      ]);
+    }
+    if (expr.kind === "match") {
+      const before = visit(expr.subject, handled, state);
+      return joined(
+        before,
+        expr.arms.map((arm) => visit(arm.body, handled, before)),
+      );
+    }
+    if (expr.kind === "run" || expr.kind === "scoped") {
+      return run(expr.value, handled, state);
+    }
+    if (expr.kind === "fork-scoped") return run(expr.job, handled, state);
+    if (expr.kind === "timeout") {
+      const after = visit(
+        expr.durationMs,
+        handled,
+        visit(jobBody(expr.job), handled, state),
+      );
+      // A timeout around one write stays legal.
+      return after.repeated.length === 0 && state.wrote.length > 0 &&
+          !handled.has(TIMEOUT_ERROR_ID)
+        ? { wrote: state.wrote, repeated: state.wrote }
+        : after;
+    }
+    if (expr.kind === "repeat") {
+      const options = expr.options === null
+        ? state
+        : visit(expr.options, handled, state);
+      return loop(jobBody(expr.job).effects, handled, options);
+    }
+    const builtin = expr.kind === "call" && expr.callee.kind === "reference"
+      ? c.ctx.world.builtinInfo.get(expr.callee.target)?.identity?.name
+      : undefined;
+    if (expr.kind === "call" && builtin === "all") {
+      return all(expr, handled, state);
+    }
+    const children = evaluated(expr);
+    const after = visitAll(children, handled, state);
+    if (expr.kind === "perform") {
+      const signature =
+        c.ctx.world.methods.get(expr.capability)?.type.effects ??
+          NO_EFFECTS;
+      return step(
+        {
+          failures: signature.failures,
+          requirements: [expr.capability, ...signature.requirements],
+        },
+        handled,
+        after,
+      );
+    }
+    if (expr.kind === "run-stream") {
+      const stream = valueEffects(expr.stream.type);
+      const sink = valueEffects(expr.sink.type);
+      return loop(
+        {
+          failures: [...stream.failures, ...sink.failures],
+          requirements: [...stream.requirements, ...sink.requirements],
+        },
+        handled,
+        after,
+      );
+    }
+    if (expr.kind === "call") {
+      const effects = valueEffects(expr.callee.type);
+      return builtin !== undefined && LOOP_BUILTINS.includes(builtin)
+        ? loop(effects, handled, after)
+        : step(effects, handled, after);
+    }
+    return step(ownEffects(expr, children), handled, after);
+  }
+
+  return visit(body, emptySet<string>(), { wrote: [], repeated: [] }).repeated;
+}
+
 function checkRetrySafety(
   c: ValidatorCore,
   fn: Extract<Type, { kind: "function" }>,
   expr: Expr,
   path: ValidationPath,
   span: Span,
+  isJob: boolean,
 ): ValidatorCore {
+  // An unmarked method comes first: the retry cannot run it even one time more.
+  const marked = fn.effects.requirements.every((cap) =>
+    cap === SCOPE_CAPABILITY ||
+    c.ctx.world.methods.get(cap)?.replayability !== undefined
+  );
+  const repeated = isJob && marked && expr.kind === "closure"
+    ? repeatedSuccess(c, expr.body)
+    : [];
+  if (repeated.length > 0) {
+    c = flagCore(
+      c,
+      AREA.contracts,
+      path,
+      `retry can repeat a successful ${
+        repeated.join(", ")
+      } before a later failure`,
+      span,
+    );
+  }
   for (const cap of fn.effects.requirements) {
     if (cap === SCOPE_CAPABILITY) {
       c = flagCore(
@@ -288,7 +596,7 @@ export function retry(
     );
   }
   if (fn === undefined) return c.poison();
-  c = checkRetrySafety(c, fn, e.job, `${path}.job`, e.span);
+  c = checkRetrySafety(c, fn, e.job, `${path}.job`, e.span, true);
   return derivedResult(
     fn.result,
     combine([job, invocationOf(fn), EFFECT_ONLY]),
@@ -713,7 +1021,7 @@ function optionExtras(
         );
       }
       if (call === "retry") {
-        c = checkRetrySafety(c, cb, field.value, at, field.value.span);
+        c = checkRetrySafety(c, cb, field.value, at, field.value.span, false);
       }
       extras[extras.length] = invocationOf(cb);
     }
@@ -737,7 +1045,7 @@ export function retryWithSchedule(
     })),
   });
   if (fn === undefined) return c.poison();
-  c = checkRetrySafety(c, fn, e.job, `${path}.job`, e.span);
+  c = checkRetrySafety(c, fn, e.job, `${path}.job`, e.span, true);
   return derivedResult(
     fn.result,
     combine([job, options, invocationOf(fn), EFFECT_ONLY, ...extras]),

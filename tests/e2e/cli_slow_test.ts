@@ -1059,6 +1059,43 @@ Deno.test("cli check rejects outer Ref writes in retry and accepts retry-local R
   assertReceipt(receipt);
 });
 
+Deno.test("cli check refuses a retry that can repeat a successful write and accepts one retry per call", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "retry-repeated-success" },
+    async (project) => {
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assertEquals(
+        bad.stdout,
+        "m.eff:14:3: error requirement-contract/003: `retry` can repeat Store.save after it succeeds, because a later call can fail; give each call its own `retry`\n" +
+          "m.eff:15:21: note: can succeed here\n" +
+          "m.eff:16:5: note: can fail after that here\n",
+      );
+      await project.edit(
+        "m.eff",
+        "export type Text = string\n" +
+          "export type Order = { sku: Text }\n" +
+          "export error StoreFailure = { message: string }\n\n" +
+          "export service Store {\n" +
+          "  idempotent save(order: Order): Text fails StoreFailure\n" +
+          "}\n\n" +
+          "export service Ack {\n" +
+          "  readonly read(sku: Text): void fails StoreFailure\n" +
+          "}\n\n" +
+          "export const record = (order: Order): Text fails StoreFailure with Store.save | Ack.read ~> {\n" +
+          "  const receipt = retry(Store.save(order), { times: 1 })\n" +
+          "  retry(Ack.read(order.sku), { times: 1 })\n" +
+          "  receipt\n" +
+          "}\n",
+      );
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      assertEquals(built.stderr, "1 module, 0 diagnostics, wrote 2 files\n");
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract changes", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "contract-diff-semver" },

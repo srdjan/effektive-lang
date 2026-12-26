@@ -54,7 +54,6 @@ export const ok = (count: Ref<Int>, flag: Bool): Int fails TimeoutError with Sto
     const deferred = () ~> setRef(count, 99)
     const _d = deferred
     updateRef(alias, (n) => n + 1)
-    Store.write(getRef(count) + r)
     setRef(chosen, Store.read() + Store.idempotent())
     const child = scoped({
       forkScoped({
@@ -63,10 +62,81 @@ export const ok = (count: Ref<Int>, flag: Bool): Int fails TimeoutError with Sto
       })
       1
     })
-    timeout(Store.read() + child, 5ms)
+    const total = timeout(Store.read() + child, 5ms)
+    Store.write(getRef(count) + r)
+    total
   }, { times: 2, while: (_e) => true && !false, schedule: policy })
 `;
   assertEquals(validatedDiagnostics(source), []);
+});
+
+const REPEATED_PRELUDE = `type Int = int
+type Bool = boolean
+error Boom = { message: string }
+error Late = { message: string }
+service Store {
+  idempotent save(n: Int): Int fails Boom
+  idempotent open(): { next: () => Int } fails Boom
+  idempotent put(n: Int): void
+  readonly read(): Int fails Boom
+}
+const both = (): Int ~> {
+  const saved = Store.save(1)
+  saved + Store.read()
+}
+`;
+
+function repeatedSource(body: string): string {
+  return `${REPEATED_PRELUDE}const job = (xs: Int[], flag: Bool) ~>
+  retry(${body}, { times: 1 })
+`;
+}
+
+Deno.test("retry refuses a body that can fail after an idempotent call succeeds", () => {
+  const rows: readonly (readonly [string, string])[] = [
+    ["{\n const a = Store.save(1)\n a + Store.read()\n }", "Store.save"],
+    ["{\n const a = Store.save(1)\n a + Store.save(2)\n }", "Store.save"],
+    ["all([Store.save(1), Store.save(2)])", "Store.save"],
+    ["all([Store.read(), Store.save(1)], { concurrency: 2 })", "Store.save"],
+    ["map(xs, (x) ~> Store.save(x))", "Store.save"],
+    ["repeat(Store.save(1), { times: 2 })", "Store.save"],
+    [
+      '{\n Store.put(1)\n fail(Late({ message: "late" }))\n }',
+      "Store.put",
+    ],
+    ["{\n Store.put(1)\n timeout(Store.read(), 1s)\n }", "Store.put"],
+    [
+      'try {\n const a = Store.save(1)\n a + Store.read()\n } catch {\n Boom(_e) => fail(Late({ message: "late" }))\n }',
+      "Store.save",
+    ],
+  ];
+  for (const [body, methods] of rows) {
+    assertEquals(
+      singleDiagnostics(repeatedSource(body)).map((d) => d.message),
+      [
+        `\`retry\` can repeat ${methods} after it succeeds, because a later call can fail; give each call its own \`retry\``,
+      ],
+      body,
+    );
+  }
+});
+
+Deno.test("retry accepts a body in which no failure can follow an idempotent success", () => {
+  const rows: readonly string[] = [
+    "{\n const a = Store.read()\n a + Store.save(1)\n }",
+    "all([Store.read(), Store.save(1)])",
+    "Store.save(1)",
+    "{\n const a = Store.save(1)\n Store.put(a)\n a\n }",
+    "{\n const a = Store.save(1)\n const b = try {\n Store.read()\n } catch {\n Boom(_e) => 0\n }\n a + b\n }",
+    "if (flag) { Store.save(1) } else { Store.save(2) }",
+    "timeout(Store.save(1), 1s)",
+    'using (handle = Store.open()) {\n handle.next() + Store.read()\n } finally {\n log("released")\n }',
+    // The documented limit: the rule does not look into a called function.
+    "both()",
+  ];
+  for (const body of rows) {
+    assertEquals(validatedDiagnostics(repeatedSource(body)), [], body);
+  }
 });
 
 Deno.test("retry rejects direct, transitive, indirect, parameter, piped, and multi-option unannotated capabilities with related spans", () => {

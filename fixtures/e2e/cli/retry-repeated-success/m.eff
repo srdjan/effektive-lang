@@ -1,0 +1,18 @@
+export type Text = string
+export type Order = { sku: Text }
+export error StoreFailure = { message: string }
+
+export service Store {
+  idempotent save(order: Order): Text fails StoreFailure
+}
+
+export service Ack {
+  readonly read(sku: Text): void fails StoreFailure
+}
+
+export const record = (order: Order): Text fails StoreFailure with Store.save | Ack.read ~>
+  retry({
+    const receipt = Store.save(order)
+    Ack.read(order.sku)
+    receipt
+  }, { times: 1 })

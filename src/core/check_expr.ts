@@ -54,6 +54,7 @@ import {
   outerRefSetNotes,
   outerRefWriteNotes,
 } from "./contract_origins.ts";
+import { type RepeatedSuccess, repeatedSuccess } from "./repeated_success.ts";
 import {
   checkCoverage,
   createMatchState,
@@ -138,6 +139,7 @@ import {
   isErrorId,
   isReservedErrorId,
   isTypeId,
+  serviceOfCapability,
   shortName,
 } from "./ids.ts";
 import {
@@ -471,6 +473,24 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
   /** The related locations of outer `Ref` writes evaluated inside a `retry` body. */
   function outerRefWrites(root: NodeId): RelatedSpan[] {
     return outerRefWriteNotes(tree, bodyTable, targets, root);
+  }
+
+  /** The first call in a `retry` body that the retry can repeat after it succeeds. */
+  function repeatedWrite(root: NodeId): RepeatedSuccess | undefined {
+    return repeatedSuccess(
+      tree,
+      bodyTable,
+      table,
+      (capability) => {
+        const service = serviceOfCapability(capability);
+        return service === undefined
+          ? undefined
+          : benv.env.services.get(service)?.methods.find((method) =>
+            method.id === capability
+          );
+      },
+      root,
+    );
   }
 
   /** The related locations of outer `Ref` writes inside a `race` branch (unwrapping `defer`). */
@@ -4091,6 +4111,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     reportRelated: reportRelated,
     originsOf: originsOf,
     outerRefWrites: outerRefWrites,
+    repeatedWrite: repeatedWrite,
     outerRefDeferredWrites: outerRefDeferredWrites,
     outerRefSets: outerRefSets,
     deferBodyOrSelf: deferBodyOrSelf,

@@ -15,6 +15,7 @@ import {
   TIMEOUT_ERROR_ID,
 } from "../ir.ts";
 import type { ContractEntry } from "../contract_origins.ts";
+import type { RepeatedSuccess } from "../repeated_success.ts";
 import { kindOf, type NodeId, SyntaxKind } from "../syntax.ts";
 import {
   arrowBodyOrSelf,
@@ -90,6 +91,7 @@ export type EffectContext =
     ): readonly RelatedSpan[];
     outerRefWrites(root: NodeId): readonly RelatedSpan[];
     outerRefDeferredWrites(root: NodeId): readonly RelatedSpan[];
+    repeatedWrite(root: NodeId): RepeatedSuccess | undefined;
     deferBodyOrSelf(root: NodeId): NodeId;
     readonly services: Pick<ReadonlyMap<ServiceId, ServiceDecl>, "get">;
     fact(node: NodeId, fact: NodeFact): EffectContext;
@@ -186,6 +188,7 @@ function checkRetrySafety(
   node: NodeId,
   bodyRoot: NodeId,
   requirements: readonly CapabilityId[],
+  isJob: boolean,
 ): EffectContext {
   const unsafe = unsafeCapabilities(c, requirements, [
     "readonly",
@@ -194,7 +197,14 @@ function checkRetrySafety(
   const hasScope = unsafe.hasScope;
   const unsafeMethods = unsafe.unsafeMethods;
   const refWrites = c.outerRefWrites(bodyRoot);
-  if (unsafeMethods.length === 0 && !hasScope && refWrites.length === 0) {
+  // An unmarked method comes first: the retry cannot run it even one time more.
+  const repeated = isJob && unsafeMethods.length === 0
+    ? c.repeatedWrite(bodyRoot)
+    : undefined;
+  if (
+    unsafeMethods.length === 0 && !hasScope && refWrites.length === 0 &&
+    repeated === undefined
+  ) {
     return c;
   }
   if (unsafeMethods.length > 0) {
@@ -233,6 +243,16 @@ function checkRetrySafety(
       "`retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`",
       node,
       refWrites,
+    );
+  }
+  if (repeated !== undefined) {
+    c = c.reportRelated(
+      "requirement-contract/003",
+      `\`retry\` can repeat ${
+        repeated.methods.map(shortName).join(", ")
+      } after it succeeds, because a later call can fail; give each call its own \`retry\``,
+      node,
+      repeated.related,
     );
   }
   return c;
@@ -306,7 +326,7 @@ function retryCall(
   expected: TypeRef | undefined,
 ): NodeInfo {
   const job = c.suspendExpr(args[0].node, expected);
-  c = checkRetrySafety(c, node, args[0].node, job.requirements);
+  c = checkRetrySafety(c, node, args[0].node, job.requirements, true);
   if (!timesOnlyOption(c, args[1])) {
     const failures = job.failures;
     const options = callOptions(c, args[1], {
@@ -522,6 +542,7 @@ function callOptions(
               value,
               arrowBodyOrSelf(c.tree, value) ?? value,
               cb.requirements,
+              false,
             );
           }
           own[own.length] = invocationOf(cb);

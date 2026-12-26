@@ -2721,3 +2721,37 @@ export const ok = (outer: Ref<Int>): void ~>
     JSON.stringify(msgs),
   );
 });
+
+Deno.test("validator rejects a forged retry job that can repeat a successful write", () => {
+  const rows: readonly string[] = [
+    `{
+    const saved = Store.save(1)
+    saved + Store.read()
+  }`,
+    "map([1, 2], (x) ~> Store.save(x))",
+    "all([Store.save(1), Store.save(2)])",
+  ];
+  for (const body of rows) {
+    // A `readonly` method is legal here. The forged IR calls it `idempotent`.
+    const source = `type Int = int
+error Boom = { message: string }
+service Store {
+  readonly save(n: Int): Int fails Boom
+  readonly read(): Int fails Boom
+}
+const job = () ~>
+  retry(${body}, { times: 1 })
+`;
+    const ir = structuredClone(loweredModule(source));
+    const service = ir.declarations.find((d) => d.kind === "service");
+    assert(service !== undefined && service.kind === "service");
+    (service.methods[0] as { replayability: string }).replayability =
+      "idempotent";
+    const msgs = validateModule(ir, new Map([["m.eff", source]])).map((d) =>
+      `${d.code} ${d.message}`
+    );
+    assertEquals(msgs, [
+      "validation/003 declarations[3].body.job: retry can repeat a successful cap:m#Store.save before a later failure",
+    ], body);
+  }
+});
