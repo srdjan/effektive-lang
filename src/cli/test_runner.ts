@@ -4,11 +4,15 @@
 // isolated temporary directory (or emit it via `--emit <path>`).
 
 import {
+  caught,
   emitModuleWithOptions,
   formatReplayReport,
   generateReplayHarness,
+  isRecord,
   type ModuleIR,
   parseReplayReport,
+  type ReplayCase,
+  type Result,
   type Revision,
 } from "../core/mod.ts";
 import type { CheckedProject } from "../core/mod.ts";
@@ -24,6 +28,7 @@ export interface TestRunOptions {
   readonly emit: string | undefined;
   readonly json: boolean;
   readonly paths: boolean;
+  readonly caseFile: string | undefined;
 }
 
 const EXIT_OK = 0;
@@ -42,6 +47,41 @@ function modulePrefixForEmit(emitRelative: string): string {
   const depth = parts.length - 1;
   if (depth <= 0) return ".";
   return Array.from({ length: depth }, () => "..").join("/");
+}
+
+/** The case of a case file, or the reason that the file cannot be used. */
+function readReplayCase(
+  io: HostIo,
+  path: string,
+): Result<ReplayCase, string> {
+  const read = io.fs.readText(path);
+  if (!read.ok) {
+    const error = read.error.tag === "not-found"
+      ? "the file does not exist"
+      : read.error.message;
+    return { ok: false, error: error };
+  }
+  const parsed = caught((): unknown => JSON.parse(read.value));
+  if (!parsed.ok) return { ok: false, error: "it is not valid JSON" };
+  const value = parsed.value;
+  if (
+    !isRecord(value) || Object.keys(value).length !== 2 ||
+    typeof value.export !== "string" || !Array.isArray(value.arguments)
+  ) {
+    return {
+      ok: false,
+      error:
+        'it must hold only {"export": "<module>#<name>", "arguments": [...]}',
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      export: value.export,
+      json: read.value,
+      argumentCount: value.arguments.length,
+    },
+  };
 }
 
 /**
@@ -89,10 +129,22 @@ export async function runReplayTest(
     modules: checkedModules,
   };
 
+  const refuseCase = (reason: string): number => {
+    io.stderr(`effektive: cannot use case ${options.caseFile}: ${reason}\n`);
+    return EXIT_USAGE;
+  };
+  let replayCase: ReplayCase | undefined;
+  if (options.caseFile !== undefined) {
+    const read = readReplayCase(io, options.caseFile);
+    if (!read.ok) return refuseCase(read.error);
+    replayCase = read.value;
+  }
+
   const harnessOptions = {
     seed: options.seed,
     samples: options.samples,
     paths: options.paths,
+    replayCase,
     modulePrefix: ".",
   };
 
@@ -143,6 +195,7 @@ export async function runReplayTest(
     irModules,
     harnessOptions,
   );
+  if (harness.problem !== undefined) return refuseCase(harness.problem);
   emittedFiles[HARNESS_ENTRY] = `${harness.code}\n`;
 
   const run = await io.denoRun({

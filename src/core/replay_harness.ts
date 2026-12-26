@@ -56,6 +56,17 @@ export type ReplayHarnessOptions = {
   readonly modulePrefix?: string;
   /** Also run each service failure and the decoded inputs. Default: false. */
   readonly paths?: boolean;
+  /** Run one export once, with the arguments of a case file. */
+  readonly replayCase?: ReplayCase | undefined;
+};
+
+/** The case of `effektive test --case`: one export and its arguments. */
+export type ReplayCase = {
+  /** `<module>#<name>`. */
+  readonly export: string;
+  /** The text of the case file. Its `arguments` array holds the arguments. */
+  readonly json: string;
+  readonly argumentCount: number;
 };
 
 export type ReplayExportResult = {
@@ -95,6 +106,8 @@ export type ReplayExportResult = {
   };
   /** The added case that failed, such as `with decoded input`. */
   readonly failingPath?: string;
+  /** Present for a case file. `failure` is the declared failure of the run. */
+  readonly case?: { readonly failure?: string };
 };
 
 export type ReplayReport = {
@@ -113,6 +126,8 @@ export type GeneratedReplayHarness = {
   readonly runnableCount: number;
   /** Number of exported functions skipped with a static reason. */
   readonly skippedCount: number;
+  /** The reason that the export of `replayCase` cannot run. */
+  readonly problem: string | undefined;
 };
 
 type WorldDecls = {
@@ -1044,6 +1059,22 @@ function classifyExport(
   };
 }
 
+/** The reason that the export of `replayCase` cannot run, or undefined. */
+function replayCaseProblem(
+  replayCase: ReplayCase,
+  spec: ExportSpec | undefined,
+): string | undefined {
+  const name = `\`${replayCase.export}\``;
+  if (spec === undefined) return `${name} is not an exported function`;
+  if (spec.skipReason !== undefined) {
+    return `${name} cannot run: ${spec.skipReason}`;
+  }
+  const expected = spec.fn.parameters.length;
+  if (expected === replayCase.argumentCount) return undefined;
+  const word = expected === 1 ? "argument" : "arguments";
+  return `${name} takes ${expected} ${word}, but the case has ${replayCase.argumentCount}`;
+}
+
 function emitMethodStub(
   method: MethodDecl,
   emitter: SchemaEmitter,
@@ -1119,7 +1150,10 @@ export function generateReplayHarness(
 ): GeneratedReplayHarness {
   const resolved = options ?? {};
   const seed = resolved.seed ?? DEFAULT_SEED;
-  const samples = resolved.samples ?? DEFAULT_SAMPLES;
+  const replayCase = resolved.replayCase;
+  const samples = replayCase === undefined
+    ? resolved.samples ?? DEFAULT_SAMPLES
+    : 1;
   const maxClockSteps = resolved.maxClockSteps ?? DEFAULT_MAX_CLOCK_STEPS;
   const modulePrefix = resolved.modulePrefix ?? ".";
 
@@ -1139,6 +1173,10 @@ export function generateReplayHarness(
       )
       .sort((a, b) => compareText(a.name, b.name));
     for (const fn of fns) {
+      if (
+        replayCase !== undefined &&
+        `${modName}#${fn.name}` !== replayCase.export
+      ) continue;
       const spec = classifyExport(modName, fn, world, checked);
       specs[specs.length] = spec;
       if (spec.skipReason === undefined) {
@@ -1178,8 +1216,9 @@ export function generateReplayHarness(
 
     runnableCount = runnableCount + 1;
     const fnRef = `${modAlias(spec.module)}.${spec.fn.name}`;
+    // Sampling needs the generator schemas. A given argument needs the check.
     const paramSchemas = spec.fn.parameters.map((p) =>
-      emitter.expr(p.type, true)
+      emitter.expr(p.type, replayCase === undefined)
     );
     const resultSchema = emitter.expr(spec.fn.type.result, false);
     const allowedFailures = JSON.stringify(
@@ -1204,7 +1243,7 @@ export function generateReplayHarness(
         : `Layer.mergeAll(${stubLayers.join(", ")})`;
     }
 
-    const tupleExpr = paramSchemas.length === 0
+    const tupleExpr = replayCase !== undefined || paramSchemas.length === 0
       ? "null"
       : `Schema.Tuple([${paramSchemas.join(", ")}])`;
 
@@ -1215,6 +1254,18 @@ export function generateReplayHarness(
         let callIdx = 1;
         return ${layerExpr};
       }`;
+
+    let givenField = "";
+    if (replayCase !== undefined) {
+      const parameters = spec.fn.parameters.map((p, index) =>
+        `[${JSON.stringify(p.name)}, ${paramSchemas[index]}]`
+      );
+      // `JSON.parse` keeps a `__proto__` key, which an object literal does not.
+      givenField = `
+    given: { args: JSON.parse(${
+        JSON.stringify(replayCase.json)
+      }).arguments, parameters: [${parameters.join(", ")}] },`;
+    }
 
     let pathsField = "";
     if (resolved.paths) {
@@ -1284,7 +1335,7 @@ export function generateReplayHarness(
     makeLayer: ${buildLayerFn},
     sampleCount: ${sampleCount},
     baseSeed: BASE_SEED,
-    ambient: ${ambientLit},${pathsField}
+    ambient: ${ambientLit},${givenField}${pathsField}
   }));`;
   }
 
@@ -1470,6 +1521,10 @@ async function runExport(spec: {
   readonly sampleCount: number;
   readonly baseSeed: number;
   readonly ambient: { readonly clock: boolean; readonly random: boolean };
+  readonly given?: {
+    readonly args: readonly unknown[];
+    readonly parameters: readonly (readonly [string, Schema.Top])[];
+  };
   readonly paths?: {
     readonly decodedSchema: Schema.Top | null;
     readonly failures: readonly {
@@ -1483,7 +1538,9 @@ async function runExport(spec: {
 }) {
   let sampled: readonly (readonly unknown[])[];
   try {
-    sampled = drawSamples(spec.argsSchema, spec.sampleCount, spec.baseSeed);
+    sampled = spec.given === undefined
+      ? drawSamples(spec.argsSchema, spec.sampleCount, spec.baseSeed)
+      : [spec.given.args];
   } catch (e) {
     return {
       module: spec.module,
@@ -1519,9 +1576,18 @@ async function runExport(spec: {
     reason,
     failingSeed: caseSeed,
     failingInput: safeJsonValue(args),
+    case: spec.given === undefined ? undefined : {},
   });
   const run = (args: readonly unknown[], caseSeed: number, fault: Fault | undefined) =>
     runOnce(spec.execution, spec.fn, args, caseSeed, spec.usesScope, spec.makeLayer, fault);
+
+  if (spec.given !== undefined) {
+    for (const [i, [name, schema]] of spec.given.parameters.entries()) {
+      if (!Schema.is(schema as never)(spec.given.args[i])) {
+        return failed(1, "argument \`" + name + "\` does not match its type", spec.baseSeed, spec.given.args);
+      }
+    }
+  }
 
   for (let i = 0; i < sampled.length; i++) {
     const args = sampled[i]!;
@@ -1561,6 +1627,9 @@ async function runExport(spec: {
     maxVirtualMs,
     ambient: spec.ambient,
   };
+  if (spec.given !== undefined) {
+    return { ...passing, case: { failure: firstOutcome?.kind === "fail" ? firstOutcome.tag : undefined } };
+  }
   if (spec.paths === undefined) return passing;
 
   let decodedInputs: readonly (readonly unknown[])[] | undefined;
@@ -1647,6 +1716,9 @@ await main();
     ).join("\n"),
     runnableCount: runnableCount,
     skippedCount: skippedCount,
+    problem: replayCase === undefined
+      ? undefined
+      : replayCaseProblem(replayCase, specs[0]),
   };
 }
 
@@ -1690,7 +1762,12 @@ function isReplayExportResult(value: unknown): value is ReplayExportResult {
     typeof value.maxVirtualMs === "number" &&
     isAmbientRecord(value.ambient) &&
     (value.paths === undefined || isReplayPaths(value.paths)) &&
-    (value.failingPath === undefined || typeof value.failingPath === "string");
+    (value.failingPath === undefined ||
+      typeof value.failingPath === "string") &&
+    (value.case === undefined ||
+      (isRecord(value.case) &&
+        (value.case.failure === undefined ||
+          typeof value.case.failure === "string")));
 }
 
 /** Parses and validates the JSON report emitted by a generated replay harness. */
@@ -1761,8 +1838,11 @@ function formatFailurePath(
 
 /** Formats a deterministic replay test report for human-readable CLI output. */
 export function formatReplayReport(report: ReplayReport): string {
+  const inputs = report.results.some((item) => item.case !== undefined)
+    ? "one case"
+    : `${report.samplesPerExport} samples/export`;
   const lines: string[] = [
-    `Deterministic replay (seed ${report.seed}, ${report.samplesPerExport} samples/export):`,
+    `Deterministic replay (seed ${report.seed}, ${inputs}):`,
   ];
   for (const item of report.results) {
     const tags: string[] = [item.execution];
@@ -1781,10 +1861,15 @@ export function formatReplayReport(report: ReplayReport): string {
           ? ", no sample succeeded"
           : "";
       const replayNote = item.replayed ? ", replay OK" : "";
-      lines[lines.length] =
-        `  ${badge}  ${label} — ${item.samples} ${sampleWord}${failNote}${noneNote}${replayNote}${
-          formatVirtualMs(item.maxVirtualMs)
-        }`;
+      let outcome = `${item.samples} ${sampleWord}${failNote}${noneNote}`;
+      if (item.case !== undefined) {
+        outcome = item.case.failure === undefined
+          ? "succeeded"
+          : `failed with ${item.case.failure}`;
+      }
+      lines[lines.length] = `  ${badge}  ${label} — ${outcome}${replayNote}${
+        formatVirtualMs(item.maxVirtualMs)
+      }`;
       const decoded = item.paths?.decoded;
       if (decoded !== undefined) {
         const word = decoded.samples === 1 ? "sample" : "samples";
@@ -1807,7 +1892,11 @@ export function formatReplayReport(report: ReplayReport): string {
       lines[lines.length] = `  ${badge}  ${label} — ${
         [`${reason[0]}${added}`, ...reason.slice(1)].join("\n")
       }`;
-      if (item.failingSeed !== undefined) {
+      if (item.case !== undefined) {
+        lines[lines.length] = `        input: ${
+          JSON.stringify(item.failingInput)
+        }`;
+      } else if (item.failingSeed !== undefined) {
         const flag = item.failingPath === undefined ? "" : "--paths ";
         lines[lines.length] =
           `        reproduce with: ${flag}--seed ${report.seed} --samples ${

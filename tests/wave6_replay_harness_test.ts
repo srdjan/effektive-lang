@@ -62,6 +62,7 @@ Deno.test("parseArgs parses `test` defaults and all flag forms", () => {
       emit: undefined,
       json: false,
       paths: false,
+      caseFile: undefined,
     },
   });
   assertEquals(
@@ -86,6 +87,7 @@ Deno.test("parseArgs parses `test` defaults and all flag forms", () => {
         emit: "tests/replay.ts",
         json: true,
         paths: false,
+        caseFile: undefined,
       },
     },
   );
@@ -107,6 +109,7 @@ Deno.test("parseArgs parses `test` defaults and all flag forms", () => {
         emit: "-",
         json: false,
         paths: false,
+        caseFile: undefined,
       },
     },
   );

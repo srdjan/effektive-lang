@@ -37,6 +37,7 @@ export type ProjectCommand =
     readonly emit: string | undefined;
     readonly json: boolean;
     readonly paths: boolean;
+    readonly caseFile: string | undefined;
   };
 
 export type DiffCommand = {
@@ -60,8 +61,8 @@ export const USAGE = [
   "  interface [root]                      print the canonical JSON contract interface snapshot",
   "  diff <before> [after] [--fail-on-major] [--host]",
   "                                        compare two projects or interface snapshots and classify SemVer changes; --host also reports as MAJOR a change that stops a TypeScript caller of the generated files",
-  "  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--json]",
-  "                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs",
+  "  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--case <file>] [--json]",
+  "                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs; --case runs one export with the JSON arguments of a file",
   "",
   "root is the project directory with effektive.json. The default is the current directory.",
   "exit codes: 0 no diagnostics, 1 at least one diagnostic, failing test, or breaking diff, 2 usage or configuration error, 3 internal error",
@@ -77,6 +78,7 @@ const SAMPLES_FLAG = "--samples";
 const EMIT_FLAG = "--emit";
 const JSON_FLAG = "--json";
 const PATHS_FLAG = "--paths";
+const CASE_FLAG = "--case";
 
 const DEFAULT_TEST_SEED = 1;
 const DEFAULT_TEST_SAMPLES = 12;
@@ -117,8 +119,9 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
   const flags = new Set<string>();
   const positional: string[] = [];
   let seed = DEFAULT_TEST_SEED;
-  let samples = DEFAULT_TEST_SAMPLES;
+  let samples: number | undefined;
   let emit: string | undefined;
+  let caseFile: string | undefined;
 
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
@@ -169,6 +172,14 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
           return fail("`--emit` requires a file path or `-`");
         }
         emit = emitRaw;
+        continue;
+      }
+      const caseRaw = valueFlag(CASE_FLAG);
+      if (caseRaw !== undefined) {
+        if (caseRaw === null || caseRaw.length === 0) {
+          return fail("`--case` requires a file path");
+        }
+        caseFile = caseRaw;
         continue;
       }
     }
@@ -228,19 +239,33 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
       };
     case "interface":
       return { ok: true, value: { kind: "interface", root } };
-    case "test":
+    case "test": {
+      if (caseFile !== undefined) {
+        const conflict = [
+          flags.has(PATHS_FLAG) ? PATHS_FLAG : undefined,
+          samples === undefined ? undefined : SAMPLES_FLAG,
+          emit === undefined ? undefined : EMIT_FLAG,
+        ].find((flag) => flag !== undefined);
+        if (conflict !== undefined) {
+          return fail(
+            `\`${CASE_FLAG}\` cannot be combined with \`${conflict}\``,
+          );
+        }
+      }
       return {
         ok: true,
         value: {
           kind: "test",
           root,
           seed,
-          samples,
+          samples: samples ?? DEFAULT_TEST_SAMPLES,
           emit,
           json: flags.has(JSON_FLAG),
           paths: flags.has(PATHS_FLAG),
+          caseFile,
         },
       };
+    }
     case "build":
     case "watch":
       return {

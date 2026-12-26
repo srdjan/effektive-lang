@@ -1,0 +1,189 @@
+{
+  "inputs": {
+    "count.json": "sha256:30e7ef9d29b38f274e357711b640703e3210ebb87a66daab63356ab2d435c932",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "invalid.json": "sha256:fef5ceb7c8635f5f55b906dd41df47bf54f3c2f6eb7eb4de90a4e4105a7545be",
+    "m.eff": "sha256:02a359838f84a2abae8396fe63eacd02b2eeabb6c357f639084ea23ecc231a8e",
+    "mismatch.json": "sha256:22ba6beed73eb6be5f436d878aeeb8908ab6b8834d51acb37d20ac7ea20cd83a",
+    "ok.json": "sha256:743570c3ff5528ef0f6a29c975550447d0e49772f36c20339dfecb91c80656ed",
+    "overflow.json": "sha256:0786ad1ab98b6fed95c88317633d67fcfb406f543cd224b66574a917048ea7b9",
+    "shape.json": "sha256:f7840f0113d638aa048b4c49b7ca27b09800739133b07616af68c20fa6bb45eb",
+    "skipped.json": "sha256:d01079de1a7ba07bbe1d214bcbe929985f1ddc07d74ec3a3dc6e6fdc6c959f24",
+    "text.json": "sha256:2d76b6befcc3423cbb27adac3ae30db5ac02bdc4742e8e8ecb8254966be4a6ff",
+    "unknown.json": "sha256:bdda6dc885d63fad8170f35d1741b008abf348d225506ef353522bd53a1cf360"
+  },
+  "scenario": "cli/replay-case",
+  "steps": [
+    {
+      "argv": [
+        "test",
+        "--case",
+        "ok.json"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, one case):\n  PASS  m#run (effect) — succeeded, replay OK\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "invalid.json"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, one case):\n  PASS  m#run (effect) — failed with SchemaError, replay OK\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "overflow.json"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, one case):\n  FAIL  m#run (effect) — defect: RangeError: int overflow\n    at $int (m.ts:12:43)\n    at m.ts:104:44\n        input: [{\"n\":9007199254740991}]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "mismatch.json"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, one case):\n  FAIL  m#next (pure) — argument `n` does not match its type\n        input: [\"a\",null,\"1\"]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "text.json"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, one case):\n  FAIL  m#next (pure) — defect: int overflow\n        input: [\"</script> \\\" \\\\  \",{\"__proto__\":1,\"list\":[1.5,null]},9007199254740991]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "ok.json",
+        "--json",
+        "--seed",
+        "5"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"seed\": 5,\n  \"samplesPerExport\": 1,\n  \"passed\": 1,\n  \"failed\": 0,\n  \"skipped\": 0,\n  \"results\": [\n    {\n      \"module\": \"m\",\n      \"name\": \"run\",\n      \"execution\": \"effect\",\n      \"status\": \"pass\",\n      \"samples\": 1,\n      \"passed\": 1,\n      \"expectedFailures\": 0,\n      \"replayed\": true,\n      \"maxVirtualMs\": 0,\n      \"ambient\": {\n        \"clock\": false,\n        \"random\": false\n      },\n      \"case\": {}\n    }\n  ]\n}\n"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "none.json"
+      ],
+      "error": "effektive: cannot use case none.json: the file does not exist",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "m.eff"
+      ],
+      "error": "effektive: cannot use case m.eff: it is not valid JSON",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "shape.json"
+      ],
+      "error": "effektive: cannot use case shape.json: it must hold only {\"export\": \"<module>#<name>\", \"arguments\": [...]}",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "unknown.json"
+      ],
+      "error": "effektive: cannot use case unknown.json: `m#walk` is not an exported function",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "skipped.json"
+      ],
+      "error": "effektive: cannot use case skipped.json: `m#call` cannot run: parameter `step` has non-data type",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "count.json"
+      ],
+      "error": "effektive: cannot use case count.json: `m#run` takes 1 argument, but the case has 0",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "ok.json",
+        "--paths"
+      ],
+      "error": "effektive: `--case` cannot be combined with `--paths`",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "ok.json",
+        "--samples",
+        "3"
+      ],
+      "error": "effektive: `--case` cannot be combined with `--samples`",
+      "exit": 2,
+      "kind": "refusal"
+    },
+    {
+      "argv": [
+        "test",
+        "--case",
+        "ok.json",
+        "--emit",
+        "-"
+      ],
+      "error": "effektive: `--case` cannot be combined with `--emit`",
+      "exit": 2,
+      "kind": "refusal"
+    }
+  ],
+  "twins": {}
+}

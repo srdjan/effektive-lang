@@ -69,6 +69,7 @@ export {
 } from "./replay_harness.ts";
 export type {
   GeneratedReplayHarness,
+  ReplayCase,
   ReplayExportResult,
   ReplayHarnessOptions,
   ReplayReport,

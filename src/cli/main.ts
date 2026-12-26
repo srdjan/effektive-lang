@@ -338,6 +338,7 @@ async function runProject(
       emit: command.emit,
       json: command.json,
       paths: command.paths,
+      caseFile: command.caseFile,
     });
   }
   if (
