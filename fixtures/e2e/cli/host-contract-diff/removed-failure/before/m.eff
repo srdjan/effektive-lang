@@ -1,0 +1,8 @@
+export type Text = string
+export error Empty = { id: Text }
+export error Missing = { id: Text }
+export const find = (id: Text): Text fails Empty | Missing ~> {
+  if (id === "") { fail(Empty({ id: id })) }
+  if (id === "none") { fail(Missing({ id: id })) }
+  id
+}

@@ -1,0 +1,377 @@
+{
+  "inputs": {
+    "effect-to-pure/after/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "effect-to-pure/after/m.eff": "sha256:8f8a582322f2a16fd7040dccc90d13e57bc2f160a8d8ba6f152f0529f4236f0f",
+    "effect-to-pure/after/main.ts": "sha256:14d8da8ad17e859d3607055760747d00a001292bb13120d4b1d3ff19b0d3cb19",
+    "effect-to-pure/before/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "effect-to-pure/before/m.eff": "sha256:366266dc89debe1c1b3f2b3d6805cfc0d46c3020df297a17c609742156ec569f",
+    "effect-to-pure/before/main.ts": "sha256:14d8da8ad17e859d3607055760747d00a001292bb13120d4b1d3ff19b0d3cb19",
+    "nominal-brands/after/effektive.json": "sha256:7e5060f87a1578c9e0d2c32da47d8f3c2df6269f1d30a44d6e25372b7ab1d468",
+    "nominal-brands/after/m.eff": "sha256:cbf5b1eef044d40ad4c0df454c98c3fbaba1d2a3b764643c519cdd7e8952f288",
+    "nominal-brands/after/main.ts": "sha256:7237c99042da879312f4ba8b5780abcfc9b5f5b7d2956e9b19bbd793db57456e",
+    "nominal-brands/before/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "nominal-brands/before/m.eff": "sha256:cbf5b1eef044d40ad4c0df454c98c3fbaba1d2a3b764643c519cdd7e8952f288",
+    "nominal-brands/before/main.ts": "sha256:7237c99042da879312f4ba8b5780abcfc9b5f5b7d2956e9b19bbd793db57456e",
+    "removed-failure/after/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "removed-failure/after/m.eff": "sha256:d2d7a72f6cc742f1a2f9708761c7aeda4c070e72239709bf2fe75e3771409fa6",
+    "removed-failure/after/main.ts": "sha256:5ae397ed2b416470ef309f18ac8ebcb06ab27fa2269015acddcefed312721fb6",
+    "removed-failure/before/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "removed-failure/before/m.eff": "sha256:845f0c88f824138ccc692dd3b07624ee7e287a6af57be2a3e06c75574c6ecde1",
+    "removed-failure/before/main.ts": "sha256:5ae397ed2b416470ef309f18ac8ebcb06ab27fa2269015acddcefed312721fb6"
+  },
+  "scenario": "cli/host-contract-diff",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        "effect-to-pure/before"
+      ],
+      "exit": 0,
+      "files": {
+        "effect-to-pure/before/m.ts": "sha256:0ece6d653969048cfdc0d538576c8d9ced678075a1651a8adb3bd4d25196276e",
+        "effect-to-pure/before/m.ts.map": "sha256:ae3ab0298b683867f53cd48e3451b63902980a183da765230b4982a5f99ade5c"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "build",
+        "effect-to-pure/after"
+      ],
+      "exit": 0,
+      "files": {
+        "effect-to-pure/after/m.ts": "sha256:019ba2ab662512dcff8d4404e6c4cb70a09831f04400a9b4ead63da11504c19c",
+        "effect-to-pure/after/m.ts.map": "sha256:6a8ca149da1b3e5606991fcfbc7adea3a4444a4fedd7ca2b02ea771e942ca7de"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "codes": [],
+      "exit": 0,
+      "file": "effect-to-pure/before/main.ts",
+      "kind": "deno check"
+    },
+    {
+      "codes": [
+        "TS2345"
+      ],
+      "exit": 1,
+      "file": "effect-to-pure/after/main.ts",
+      "kind": "deno check"
+    },
+    {
+      "argv": [
+        "diff",
+        "effect-to-pure/before",
+        "effect-to-pure/after",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 1 compatible)\n\nmodule m:\n  MAJOR  value read: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n  MINOR  value read: removed ambient Clock dependency\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "effect-to-pure/before",
+        "effect-to-pure/after",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MINOR (0 breaking, 2 compatible)\n\nmodule m:\n  MINOR  value read: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n  MINOR  value read: removed ambient Clock dependency\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "effect-to-pure/before",
+        "effect-to-pure/before",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "effect-to-pure/after",
+        "effect-to-pure/after",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "argv": [
+        "build",
+        "removed-failure/before"
+      ],
+      "exit": 0,
+      "files": {
+        "removed-failure/before/m.ts": "sha256:3f71833d6e97a8e32efa295ffc15fd5c384d371182082acf5c77cd01bfe2f601",
+        "removed-failure/before/m.ts.map": "sha256:67f6ab9b2bcacf38b8a0fd6c8f758bf1b70772b26f3ede5f81e5de8280dd7435"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "build",
+        "removed-failure/after"
+      ],
+      "exit": 0,
+      "files": {
+        "removed-failure/after/m.ts": "sha256:d8d931b46cadff29ae73b025aedccf7f2bea2873f9cfbf4fe4c1e909e9e87ad3",
+        "removed-failure/after/m.ts.map": "sha256:759c15befc93ac5a1da9cd8dec5811c485a4e11f5f73919598f11320e0d26e93"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "codes": [],
+      "exit": 0,
+      "file": "removed-failure/before/main.ts",
+      "kind": "deno check"
+    },
+    {
+      "codes": [
+        "TS2345"
+      ],
+      "exit": 1,
+      "file": "removed-failure/after/main.ts",
+      "kind": "deno check"
+    },
+    {
+      "argv": [
+        "diff",
+        "removed-failure/before",
+        "removed-failure/after",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 0 compatible)\n\nmodule m:\n  MAJOR  value find: removed failure `Missing`; a TypeScript caller that handles this tag stops compiling\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "removed-failure/before",
+        "removed-failure/after",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MINOR (0 breaking, 1 compatible)\n\nmodule m:\n  MINOR  value find: removed failure `Missing`\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "removed-failure/before",
+        "removed-failure/before",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "removed-failure/after",
+        "removed-failure/after",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "argv": [
+        "build",
+        "nominal-brands/before"
+      ],
+      "exit": 0,
+      "files": {
+        "nominal-brands/before/m.ts": "sha256:37efad9fdc1a58c092aefcddd7d842aa457735c92f7239fb0241884b5b1fcd00",
+        "nominal-brands/before/m.ts.map": "sha256:66e8386ec70ba239d26bf53ddca92b79c042322427acc2ec12b8dd8b7d842a78"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "build",
+        "nominal-brands/after"
+      ],
+      "exit": 0,
+      "files": {
+        "nominal-brands/after/m.ts": "sha256:eadd15dfc8be25f9ba564172d0a3012ca00fa70529f4029466c9a6d5d6913e38",
+        "nominal-brands/after/m.ts.map": "sha256:a11e81e52fb9219dfeee30979d3d91005360f5a8440a473e44a95008f4c9a406"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "codes": [],
+      "exit": 0,
+      "file": "nominal-brands/before/main.ts",
+      "kind": "deno check"
+    },
+    {
+      "codes": [
+        "TS2345"
+      ],
+      "exit": 1,
+      "file": "nominal-brands/after/main.ts",
+      "kind": "deno check"
+    },
+    {
+      "argv": [
+        "diff",
+        "nominal-brands/before",
+        "nominal-brands/after",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 0 compatible)\n\nmodule m:\n  MAJOR  type UserId: branded by `nominalBrands`; a TypeScript caller that passes a plain value stops compiling\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "nominal-brands/before",
+        "nominal-brands/after",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "nominal-brands/before",
+        "nominal-brands/before",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "nominal-brands/after",
+        "nominal-brands/after",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "argv": [
+        "interface",
+        "nominal-brands/before"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"modules\": {\n    \"m\": {\n      \"hash\": \"9b35870212e60d9e\",\n      \"payload\": {\n        \"errors\": [],\n        \"exports\": [\n          \"type:m#Folder\",\n          \"type:m#Rename\",\n          \"type:m#UserId\",\n          \"value:m#describe\"\n        ],\n        \"services\": [],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"fields\": [\n                  {\n                    \"name\": \"folders\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"element\": {\n                        \"id\": \"type:m#Folder\",\n                        \"kind\": \"named\"\n                      },\n                      \"kind\": \"array\"\n                    }\n                  }\n                ],\n                \"kind\": \"record\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:m#Folder\",\n            \"kind\": \"type\",\n            \"name\": \"Folder\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"effects\": {\n                  \"failures\": [],\n                  \"requirements\": []\n                },\n                \"execution\": \"pure\",\n                \"kind\": \"function\",\n                \"parameters\": [\n                  {\n                    \"kind\": \"primitive\",\n                    \"name\": \"string\"\n                  }\n                ],\n                \"result\": {\n                  \"kind\": \"primitive\",\n                  \"name\": \"string\"\n                }\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:m#Rename\",\n            \"kind\": \"type\",\n            \"name\": \"Rename\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:m#UserId\",\n            \"kind\": \"type\",\n            \"name\": \"UserId\"\n          }\n        ],\n        \"values\": [\n          {\n            \"id\": \"value:m#describe\",\n            \"name\": \"describe\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:m#UserId\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:m#UserId\",\n                \"kind\": \"named\"\n              }\n            }\n          }\n        ]\n      }\n    }\n  },\n  \"version\": 1\n}\n"
+    },
+    {
+      "argv": [
+        "interface",
+        "nominal-brands/after"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"modules\": {\n    \"m\": {\n      \"hash\": \"9b35870212e60d9e\",\n      \"payload\": {\n        \"errors\": [],\n        \"exports\": [\n          \"type:m#Folder\",\n          \"type:m#Rename\",\n          \"type:m#UserId\",\n          \"value:m#describe\"\n        ],\n        \"services\": [],\n        \"types\": [\n          {\n            \"definition\": {\n              \"base\": {\n                \"fields\": [\n                  {\n                    \"name\": \"folders\",\n                    \"optional\": false,\n                    \"type\": {\n                      \"element\": {\n                        \"id\": \"type:m#Folder\",\n                        \"kind\": \"named\"\n                      },\n                      \"kind\": \"array\"\n                    }\n                  }\n                ],\n                \"kind\": \"record\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:m#Folder\",\n            \"kind\": \"type\",\n            \"name\": \"Folder\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"effects\": {\n                  \"failures\": [],\n                  \"requirements\": []\n                },\n                \"execution\": \"pure\",\n                \"kind\": \"function\",\n                \"parameters\": [\n                  {\n                    \"kind\": \"primitive\",\n                    \"name\": \"string\"\n                  }\n                ],\n                \"result\": {\n                  \"kind\": \"primitive\",\n                  \"name\": \"string\"\n                }\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:m#Rename\",\n            \"kind\": \"type\",\n            \"name\": \"Rename\"\n          },\n          {\n            \"definition\": {\n              \"base\": {\n                \"kind\": \"primitive\",\n                \"name\": \"string\"\n              },\n              \"kind\": \"nominal\"\n            },\n            \"id\": \"type:m#UserId\",\n            \"kind\": \"type\",\n            \"name\": \"UserId\"\n          }\n        ],\n        \"values\": [\n          {\n            \"id\": \"value:m#describe\",\n            \"name\": \"describe\",\n            \"type\": {\n              \"effects\": {\n                \"failures\": [],\n                \"requirements\": []\n              },\n              \"execution\": \"pure\",\n              \"kind\": \"function\",\n              \"parameters\": [\n                {\n                  \"id\": \"type:m#UserId\",\n                  \"kind\": \"named\"\n                }\n              ],\n              \"result\": {\n                \"id\": \"type:m#UserId\",\n                \"kind\": \"named\"\n              }\n            }\n          }\n        ]\n      }\n    }\n  },\n  \"nominalBrands\": true,\n  \"version\": 1\n}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "off.json",
+      "sha256": "sha256:5f087916aac49551a2dde3184249e17a3b736357abe6894b791a777e633e6957"
+    },
+    {
+      "kind": "edit",
+      "path": "on.json",
+      "sha256": "sha256:58f0b08aecb9e66940805efc58cb73fbb86acbda375ce91921c028c4b14dc7a8"
+    },
+    {
+      "argv": [
+        "diff",
+        "off.json",
+        "on.json",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 0 compatible)\n\nmodule m:\n  MAJOR  type UserId: branded by `nominalBrands`; a TypeScript caller that passes a plain value stops compiling\n"
+    },
+    {
+      "argv": [
+        "diff",
+        "on.json",
+        "nominal-brands/after",
+        "--host",
+        "--fail-on-major"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    }
+  ],
+  "twins": {}
+}

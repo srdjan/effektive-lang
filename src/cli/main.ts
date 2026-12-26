@@ -14,6 +14,7 @@ import {
   applySourceEdits,
   compareText,
   contractActionsAt,
+  diffHostInterfaces,
   diffProjectInterfaces,
   errorMessage,
   formatArchitectureMatrix,
@@ -262,7 +263,8 @@ async function runDiff(io: HostIo, command: DiffCommand): Promise<number> {
   if (!before.ok) return before.code;
   const after = await loadInterfaceSource(io, command.after);
   if (!after.ok) return after.code;
-  const diff = diffProjectInterfaces(before.value, after.value);
+  const compare = command.host ? diffHostInterfaces : diffProjectInterfaces;
+  const diff = compare(before.value, after.value);
   io.stdout(formatContractDiff(diff));
   return command.failOnMajor && diff.bump === "major"
     ? EXIT_DIAGNOSTICS

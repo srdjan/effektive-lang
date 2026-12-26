@@ -361,7 +361,11 @@ export function Revision(state: RevisionState): Revision {
   }
 
   function projectInterface(): ProjectInterface {
-    return buildProjectInterface(checked);
+    const snapshot = buildProjectInterface(checked);
+    const nominalBrands = project.config.nominalBrands;
+    return nominalBrands === undefined
+      ? snapshot
+      : { ...snapshot, nominalBrands: nominalBrands };
   }
 
   const revision: Revision = {

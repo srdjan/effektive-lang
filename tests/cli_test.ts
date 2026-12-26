@@ -87,6 +87,7 @@ Deno.test("parseArgs reads the commands, the root, and the flags", () => {
       before: "base.json",
       after: ".",
       failOnMajor: false,
+      host: false,
     },
   });
   assertEquals(parseArgs(["diff", "v1", "v2", "--fail-on-major"]), {
@@ -96,6 +97,7 @@ Deno.test("parseArgs reads the commands, the root, and the flags", () => {
       before: "v1",
       after: "v2",
       failOnMajor: true,
+      host: false,
     },
   });
 });

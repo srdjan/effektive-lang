@@ -1,7 +1,10 @@
 // End-to-end scenarios for the command-line output that a program reads.
 
 import { assert, assertEquals } from "@std/assert";
-import { assertReceipt, runScenario } from "../support/e2e.ts";
+import { withTempDir } from "../../scripts/lib.ts";
+import { tscConfig, tscLock } from "../../src/cli/tsc.ts";
+import { deno } from "../process_helpers.ts";
+import { assertReceipt, type Project, runScenario } from "../support/e2e.ts";
 
 Deno.test("cli check --json prints the diagnostics as one JSON object", async () => {
   const receipt = await runScenario(
@@ -118,6 +121,130 @@ Deno.test("cli check --json prints the diagnostics as one JSON object", async ()
           refused.stderr,
         );
       }
+    },
+  );
+  assertReceipt(receipt);
+});
+
+/**
+ * Type-checks a TypeScript caller of the project under the configuration and
+ * the lock of the generated files. Records only the exit code and the error
+ * codes, because the full output holds absolute paths.
+ */
+async function checkCaller(project: Project, file: string): Promise<number> {
+  const run = await withTempDir("effektive-host-", (dir) => {
+    Deno.writeTextFileSync(`${dir}/deno.json`, tscConfig());
+    Deno.writeTextFileSync(`${dir}/deno.lock`, tscLock());
+    return deno(project.root, [
+      "check",
+      "--config",
+      `${dir}/deno.json`,
+      `--lock=${dir}/deno.lock`,
+      file,
+    ]);
+  });
+  const codes = [...new Set(run.stderr.match(/\bTS\d+\b/g))].sort();
+  project.record({ kind: "deno check", file, exit: run.code, codes });
+  return run.code;
+}
+
+Deno.test("cli diff --host reports a change that stops a TypeScript caller", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "host-contract-diff" },
+    async (project) => {
+      const classes = [
+        {
+          name: "effect-to-pure",
+          compatible: 2,
+          report: "Contract diff: MAJOR (1 breaking, 1 compatible)\n\n" +
+            "module m:\n" +
+            "  MAJOR  value read: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n" +
+            "  MINOR  value read: removed ambient Clock dependency\n",
+        },
+        {
+          name: "removed-failure",
+          compatible: 1,
+          report: "Contract diff: MAJOR (1 breaking, 0 compatible)\n\n" +
+            "module m:\n" +
+            "  MAJOR  value find: removed failure `Missing`; a TypeScript caller that handles this tag stops compiling\n",
+        },
+        {
+          name: "nominal-brands",
+          compatible: 0,
+          report: "Contract diff: MAJOR (1 breaking, 0 compatible)\n\n" +
+            "module m:\n" +
+            "  MAJOR  type UserId: branded by `nominalBrands`; a TypeScript caller that passes a plain value stops compiling\n",
+        },
+      ];
+      for (const { name, compatible, report } of classes) {
+        const before = `${name}/before`;
+        const after = `${name}/after`;
+        for (const root of [before, after]) {
+          const built = await project.cli(["build", root]);
+          assertEquals(built.exit, 0, built.stdout + built.stderr);
+        }
+        assertEquals(await checkCaller(project, `${before}/main.ts`), 0);
+        assertEquals(await checkCaller(project, `${after}/main.ts`), 1);
+
+        const host = await project.cli([
+          "diff",
+          before,
+          after,
+          "--host",
+          "--fail-on-major",
+        ]);
+        assertEquals(host.exit, 1, host.stdout + host.stderr);
+        assertEquals(host.stdout, report);
+
+        const plain = await project.cli([
+          "diff",
+          before,
+          after,
+          "--fail-on-major",
+        ]);
+        assertEquals(plain.exit, 0, plain.stdout + plain.stderr);
+        assertEquals(
+          plain.stdout.split("\n")[0],
+          compatible === 0
+            ? "Contract diff: PATCH (no public contract changes)"
+            : `Contract diff: MINOR (0 breaking, ${compatible} compatible)`,
+        );
+
+        for (const root of [before, after]) {
+          const same = await project.cli([
+            "diff",
+            root,
+            root,
+            "--host",
+            "--fail-on-major",
+          ]);
+          assertEquals(same.exit, 0, same.stdout + same.stderr);
+        }
+      }
+
+      // The snapshot records the setting only when it is on.
+      const off = await project.cli(["interface", "nominal-brands/before"]);
+      assert(!off.stdout.includes("nominalBrands"), off.stdout);
+      const on = await project.cli(["interface", "nominal-brands/after"]);
+      assert(on.stdout.includes('"nominalBrands": true'), on.stdout);
+      await project.edit("off.json", off.stdout);
+      await project.edit("on.json", on.stdout);
+      const turnedOn = await project.cli([
+        "diff",
+        "off.json",
+        "on.json",
+        "--host",
+        "--fail-on-major",
+      ]);
+      assertEquals(turnedOn.exit, 1, turnedOn.stdout + turnedOn.stderr);
+      const stayedOn = await project.cli([
+        "diff",
+        "on.json",
+        "nominal-brands/after",
+        "--host",
+        "--fail-on-major",
+      ]);
+      assertEquals(stayedOn.exit, 0, stayedOn.stdout + stayedOn.stderr);
     },
   );
   assertReceipt(receipt);

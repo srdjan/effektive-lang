@@ -6,7 +6,7 @@
 import type { AmbientUsage } from "./ambient_effects.ts";
 import type { CheckedProject } from "./check_project.ts";
 import { canonicalJson, canonicalJsonIndented } from "./content_id.ts";
-import { shortName } from "./ids.ts";
+import { moduleOfId, shortName } from "./ids.ts";
 import { fnv1a64, type InterfacePayload } from "./interface.ts";
 import type {
   CapabilityId,
@@ -28,6 +28,7 @@ import type {
 import { constant, entails, type Predicate } from "./predicates.ts";
 import { emptySet, indices, mapFrom, setFrom } from "./runtime.ts";
 import { parseJson, type Result } from "./source.ts";
+import { childTypes, isContainerKind, isDeferredKind } from "./type_kinds.ts";
 import { compareText, isRecord } from "./util.ts";
 
 const INTERFACE_SNAPSHOT_VERSION = 1;
@@ -67,6 +68,8 @@ export type ModuleContract = {
 export type ProjectInterface = {
   readonly version: 1;
   readonly modules: Readonly<Record<string, ModuleContract>>;
+  /** Present when the project sets `nominalBrands`, which changes the generated types. */
+  readonly nominalBrands?: true;
 };
 
 export type SemVerBump = "patch" | "minor" | "major";
@@ -236,6 +239,10 @@ function isProjectInterface(value: unknown): value is ProjectInterface {
   if (!isRecord(value) || value.version !== INTERFACE_SNAPSHOT_VERSION) {
     return false;
   }
+  const brands = value.nominalBrands;
+  if (brands !== undefined && (typeof brands !== "boolean" || !brands)) {
+    return false;
+  }
   if (!isRecord(value.modules)) return false;
   for (const key of Object.keys(value.modules)) {
     if (!isContractModule(value.modules[key])) return false;
@@ -291,6 +298,15 @@ function effectsFit(sub: Effects, sup: Effects): boolean {
 }
 
 type TypeMap = ReadonlyMap<string, ContractTypeDecl>;
+
+function typeMapOf(contract: ModuleContract): TypeMap {
+  return mapFrom(
+    contract.payload.types.map((t): readonly [string, ContractTypeDecl] => [
+      t.id,
+      t,
+    ]),
+  );
+}
 
 function unfoldAlias(type: Type, types: TypeMap): Type {
   let current = type;
@@ -412,6 +428,7 @@ function diffFunctionValue(
   after: FunctionType,
   beforeTypes: TypeMap,
   afterTypes: TypeMap,
+  host: boolean,
 ): ContractChange[] {
   const changes: ContractChange[] = [];
   if (before.execution !== after.execution) {
@@ -425,7 +442,7 @@ function diffFunctionValue(
       )
       : makeChange(
         module,
-        "minor",
+        host ? "major" : "minor",
         "value",
         name,
         "changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling",
@@ -444,13 +461,16 @@ function diffFunctionValue(
       `added failure \`${shortName(err)}\``,
     );
   }
+  const lostTag = host
+    ? "; a TypeScript caller that handles this tag stops compiling"
+    : "";
   for (const err of failDiff.removed) {
     changes[changes.length] = makeChange(
       module,
-      "minor",
+      host ? "major" : "minor",
       "value",
       name,
-      `removed failure \`${shortName(err)}\``,
+      `removed failure \`${shortName(err)}\`${lostTag}`,
     );
   }
   const reqDiff = compareEffectLists(
@@ -772,23 +792,14 @@ function diffModule(
   module: string,
   before: ModuleContract,
   after: ModuleContract,
+  host: boolean,
 ): ContractChange[] {
   if (before.hash === after.hash) return [];
   const changes: ContractChange[] = [];
   const beforeExportSet = setFrom<string>(before.payload.exports);
   const afterExportSet = setFrom<string>(after.payload.exports);
-  const beforeTypeMap: TypeMap = mapFrom(
-    before.payload.types.map((t): readonly [string, ContractTypeDecl] => [
-      t.id,
-      t,
-    ]),
-  );
-  const afterTypeMap: TypeMap = mapFrom(
-    after.payload.types.map((t): readonly [string, ContractTypeDecl] => [
-      t.id,
-      t,
-    ]),
-  );
+  const beforeTypeMap = typeMapOf(before);
+  const afterTypeMap = typeMapOf(after);
 
   // Exported values
   const beforeValues = mapFrom(
@@ -835,6 +846,7 @@ function diffModule(
             av.type,
             beforeTypeMap,
             afterTypeMap,
+            host,
           )
         ) {
           changes[changes.length] = item;
@@ -1155,11 +1167,78 @@ function compareChanges(a: ContractChange, b: ContractChange): number {
     compareText(a.summary, b.summary);
 }
 
-/** Computes the semantic contract diff and required SemVer bump between two project interfaces. */
-export function diffProjectInterfaces(
+/** The types directly inside a data type: the parts of a container, or the definition of a named type. */
+function dataParts(type: Type, types: TypeMap): readonly Type[] {
+  if (isContainerKind(type)) return childTypes(type);
+  const target = type.kind === "named" ? types.get(type.id) : undefined;
+  if (target === undefined) return [];
+  return [
+    target.definition.kind === "alias"
+      ? target.definition.type
+      : target.definition.base,
+  ];
+}
+
+/**
+ * True for a type that `nominalBrands` brands: a declared type that is not
+ * sealed and not tagged. The generated files hold a type without a brand when
+ * it holds a function, an `Effect`, or a similar kind, or when it refers to itself.
+ */
+function isBrandable(decl: ContractTypeDecl, types: TypeMap): boolean {
+  const definition = decl.definition;
+  if (
+    definition.kind !== "nominal" || isFlag(definition.sealed) ||
+    isFlag(definition.tagged)
+  ) return false;
+  let seen = emptySet<string>();
+  let level: readonly Type[] = [definition.base];
+  for (const _depth of indices(Number.MAX_SAFE_INTEGER)) {
+    if (level.length === 0) break;
+    const next: Type[] = [];
+    for (const type of level) {
+      if (isDeferredKind(type)) return false;
+      if (type.kind === "named") {
+        if (type.id === decl.id) return false;
+        if (seen.has(type.id)) continue;
+        seen = setFrom(seen).add(type.id);
+      }
+      for (const part of dataParts(type, types)) next[next.length] = part;
+    }
+    level = next;
+  }
+  return true;
+}
+
+/** The types of `module` that a caller could pass a plain value to before `nominalBrands`. */
+function diffBrands(
+  module: string,
+  before: ModuleContract,
+  after: ModuleContract,
+): ContractChange[] {
+  const beforeTypes = typeMapOf(before);
+  const afterTypes = typeMapOf(after);
+  return after.payload.types.filter((t) => {
+    const old = beforeTypes.get(t.id);
+    return moduleOfId(t.id) === module && old !== undefined &&
+      isBrandable(old, beforeTypes) && isBrandable(t, afterTypes);
+  }).map((t) =>
+    makeChange(
+      module,
+      "major",
+      "type",
+      t.name,
+      "branded by `nominalBrands`; a TypeScript caller that passes a plain value stops compiling",
+    )
+  );
+}
+
+function diffInterfaces(
   before: ProjectInterface,
   after: ProjectInterface,
+  host: boolean,
 ): ContractDiff {
+  const brandsTurnedOn = host && before.nominalBrands === undefined &&
+    after.nominalBrands !== undefined;
   const moduleNames = [
     ...setFrom([
       ...Object.keys(before.modules),
@@ -1191,8 +1270,13 @@ export function diffProjectInterfaces(
         };
       }
     } else if (bm !== undefined && am !== undefined) {
-      for (const item of diffModule(mod, bm, am)) {
+      for (const item of diffModule(mod, bm, am, host)) {
         changes[changes.length] = item;
+      }
+      if (brandsTurnedOn) {
+        for (const item of diffBrands(mod, bm, am)) {
+          changes[changes.length] = item;
+        }
       }
     }
   }
@@ -1204,6 +1288,22 @@ export function diffProjectInterfaces(
     bump = "minor";
   }
   return { bump: bump, changes: sorted };
+}
+
+/** Computes the semantic contract diff and required SemVer bump between two project interfaces. */
+export function diffProjectInterfaces(
+  before: ProjectInterface,
+  after: ProjectInterface,
+): ContractDiff {
+  return diffInterfaces(before, after, false);
+}
+
+/** As `diffProjectInterfaces`, but a change that stops a TypeScript caller of the generated files is also major. */
+export function diffHostInterfaces(
+  before: ProjectInterface,
+  after: ProjectInterface,
+): ContractDiff {
+  return diffInterfaces(before, after, true);
 }
 
 /** Formats a contract diff in Elm-style SemVer report form. */

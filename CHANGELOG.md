@@ -22,6 +22,8 @@
 
 - Added `check --json`, which prints the diagnostics as one JSON object with positions, hints, and related locations.
 
+- Added `diff --host`, which reports as `MAJOR` three changes that stop a TypeScript caller of the generated files: effect to pure, a removed failure, and `nominalBrands` turned on. The interface snapshot now records `nominalBrands` when it is on.
+
 - Fixed the file selection of `check --audit-host`. Before, a hand-written file that started with `// Generated from` escaped the audit. The audit now exempts only the complete generated header. It reads the same directories as the compiler, so it now scans `dist/` and skips each directory whose name starts with `.`.
 
 - Rejected a service pattern that names a method, such as `"m#Store.save"`, in `allowServices` and `forbidServices`. Before, the pattern matched no service: `forbidServices` reported nothing, and `allowServices` refused the permitted method too. The project file is now invalid, and the command exits 2.

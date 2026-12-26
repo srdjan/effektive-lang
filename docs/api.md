@@ -406,7 +406,7 @@ task runs in the repository directory, so pass an explicit root, for example
 | `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files, and maps each error to the source.    |
 | `deno task effektive watch [root] [--tsc] [--pretty]` | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
 | `deno task effektive interface [root]`        | Checks the project and prints its canonical span-free JSON contract interface snapshot to stdout.         |
-| `deno task effektive diff <before> [after] [--fail-on-major]` | Compares two project directories or JSON interface snapshots and classifies every exported contract change as `PATCH`, `MINOR`, or `MAJOR`. With `--fail-on-major`, exits 1 on any `MAJOR` breaking change. |
+| `deno task effektive diff <before> [after] [--fail-on-major] [--host]` | Compares two project directories or JSON interface snapshots and classifies every exported contract change as `PATCH`, `MINOR`, or `MAJOR`. With `--fail-on-major`, exits 1 on any `MAJOR` breaking change. `--host` also reports as `MAJOR` the [TypeScript caller changes](#typescript-caller-changes). |
 | `deno task effektive test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--json]` | Generates and runs an isolated, offline Effect 4.1.2 deterministic replay harness over all exported functions using virtual `TestClock`, seeded `Random.withSeed`, `Arbitrary.schema` (with tight interval/length bounds from IR `where` predicates), and deterministic `readonly`-memoized service stubs. Verifies zero defects, closed declared `fails` tags, `Schema.is` conformance, and bit-for-bit replay determinism (`Equal.equals` + identical virtual elapsed milliseconds). `--emit <path>` (or `-` for stdout) writes the standalone TypeScript harness without executing it; `--json` outputs the machine-readable report. Exits `1` if any export fails, printing the `--seed` and `--samples` flags that reproduce the failure and the failing input. A passing export whose samples all gave a declared failure prints `no sample succeeded`. `--paths` adds cases after the samples. Each required service method fails with each error in its `fails` clause. After 1000 failures in one run, the service recovers. A failure case that reaches the clock limit is a note, not a failed export. `--paths` reports `not generated` for an error without a project declaration or with a non-data field. If the body decodes an `unknown` parameter with one schema type, `--paths` also draws inputs from the encoded type. The printed flags of an added case include `--paths`. |
 
 Two `MINOR` changes of `diff` also affect the host. For a change from effect (`~>`) to pure (`=>`), the summary says that a
@@ -536,6 +536,18 @@ gives the stdout and stderr writers, the file system, the `deno check` runner,
 and the watch source. The fast tests in `tests/cli_test.ts` run `main` with
 in-memory doubles from `tests/cli_helpers.ts`. The slow tests in
 `tests/cli_slow_test.ts` run the real tool.
+
+### TypeScript caller changes
+
+`diff --host` reports these three changes as `MAJOR`. A strict TypeScript caller of the generated files does not compile after
+each of them:
+
+1. A function changes from effect (`~>`) to pure (`=>`). A caller that runs the result as an Effect stops compiling.
+2. A function loses a failure. A caller that handles the tag, for example with `Effect.catchTag`, stops compiling.
+3. The project turns on `nominalBrands`. A caller that passes a plain value for a branded type stops compiling.
+
+These three classes are the whole scope. `--host` is not a full TypeScript analysis. The interface snapshot records
+`nominalBrands` only when it is on. A snapshot from an older version does not hold the setting, so `--host` treats it as off.
 
 ### JSON diagnostics
 

@@ -44,6 +44,7 @@ export type DiffCommand = {
   readonly before: string;
   readonly after: string;
   readonly failOnMajor: boolean;
+  readonly host: boolean;
 };
 
 export type Command = { readonly kind: "help" } | ProjectCommand | DiffCommand;
@@ -57,8 +58,8 @@ export const USAGE = [
   "  build [root] [--tsc] [--pretty]       also write <module>.ts and <module>.ts.map",
   "  watch [root] [--tsc] [--pretty]       build, then rebuild when a source changes",
   "  interface [root]                      print the canonical JSON contract interface snapshot",
-  "  diff <before> [after] [--fail-on-major]",
-  "                                        compare two projects or interface snapshots and classify SemVer changes",
+  "  diff <before> [after] [--fail-on-major] [--host]",
+  "                                        compare two projects or interface snapshots and classify SemVer changes; --host also reports as MAJOR a change that stops a TypeScript caller of the generated files",
   "  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--json]",
   "                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs",
   "",
@@ -85,7 +86,7 @@ const FLAGS: Readonly<Record<string, readonly string[]>> = {
   build: [TSC_FLAG, PRETTY_FLAG],
   watch: [TSC_FLAG, PRETTY_FLAG],
   interface: [],
-  diff: ["--fail-on-major"],
+  diff: ["--fail-on-major", "--host"],
   test: [JSON_FLAG, PATHS_FLAG],
 };
 
@@ -194,6 +195,7 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
         before: positional[0]!,
         after: positional[1] ?? ".",
         failOnMajor: flags.has("--fail-on-major"),
+        host: flags.has("--host"),
       },
     };
   }

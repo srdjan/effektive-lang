@@ -1,0 +1,4 @@
+export type UserId = string
+export type Rename = (name: string) => string
+export type Folder = { folders: Folder[] }
+export const describe = (id: UserId): UserId => id

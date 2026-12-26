@@ -41,6 +41,7 @@ export type {
 } from "./architecture_matrix.ts";
 export {
   buildProjectInterface,
+  diffHostInterfaces,
   diffProjectInterfaces,
   formatContractDiff,
   parseProjectInterface,

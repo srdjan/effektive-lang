@@ -1,0 +1,5 @@
+export type Text = string
+export const read = (x: Text): Text ~> {
+  sleep(0ms)
+  x
+}
