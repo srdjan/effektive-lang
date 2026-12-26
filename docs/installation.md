@@ -48,6 +48,39 @@ Open an `.eff` file. The extension uses its own bundled server. If Deno is outsi
 
 The **Effektive: Show Generated TypeScript** command opens a read-only output document. `effektive.writeOnSave` controls generated `.ts` and `.ts.map` writes on save, and defaults to true. The first save of a session writes every module whose generated files are missing or stale. `effektive.debounceMs` defaults to zero. Reload the window after changing a server setting.
 
+## Use the generated files on Node.js
+
+The generated files are ES modules that import each other with `.ts` extensions. With `"module": "NodeNext"`, `tsc` rejects these imports with error TS5097. With `"rewriteRelativeImportExtensions": true` (TypeScript 5.7 or later), `tsc` accepts them and writes `.js` imports.
+
+In the project directory, install the packages and mark the package as ES modules:
+
+```sh
+npm install effect@4.1.2
+npm install --save-dev typescript@5.9.3
+npm pkg set type=module
+```
+
+Create `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "rewriteRelativeImportExtensions": true,
+    "strict": true,
+    "outDir": "out"
+  }
+}
+```
+
+Build the generated files, compile the project, and run your host file. For the [tutorial](tutorial.md) project, the host file is `main.ts`:
+
+```sh
+effektive build .
+npx tsc
+node out/main.js
+```
+
 ## Verification
 
 ```sh
