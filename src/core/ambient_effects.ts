@@ -1,6 +1,6 @@
 // Ambient runtime effect analysis (`Clock`, `Random`, and `Declassify`).
 // Tracks direct and transitive uses of wall-clock operations (`now`, `sleep`,
-// `timeout`, scheduled `retry`), nondeterministic randomness (`random`,
+// `timeout`, `retry` with a `schedule`), nondeterministic randomness (`random`,
 // `randomInt`), and secret declassification (`declassify`) across module-level
 // functions and constants without reserving user service names such as
 // `service Clock`.
@@ -78,7 +78,8 @@ function collectDirect(
     const fact = entry[1];
     if (
       fact.kind === "now" || fact.kind === "sleep" ||
-      fact.kind === "timeout" || fact.kind === "retry-with-schedule"
+      fact.kind === "timeout" ||
+      (fact.kind === "retry-with-schedule" && fact.schedule)
     ) {
       clock[clock.length] = nodeSpan(tree, node);
     } else if (fact.kind === "random" || fact.kind === "random-int") {

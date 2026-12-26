@@ -123,7 +123,12 @@ export type NodeFact =
   | { readonly kind: "make-ref" | "get-ref" | "set-ref" | "update-ref" }
   | { readonly kind: "layer"; readonly service: ServiceId | undefined }
   | { readonly kind: "merge-layers" }
-  | { readonly kind: "retry-schedule" | "retry-with-schedule" }
+  | { readonly kind: "retry-schedule" }
+  | {
+    readonly kind: "retry-with-schedule";
+    /** Whether the options hold a `schedule`. Without one, no attempt waits. */
+    readonly schedule: boolean;
+  }
   | {
     readonly kind: "schema";
     /** The IR operations, and the three that lower to their own kinds. */

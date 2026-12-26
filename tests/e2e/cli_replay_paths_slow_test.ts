@@ -39,14 +39,20 @@ Deno.test("cli test --paths runs service failures and decoded inputs", async () 
       }
 
       // An endless retry ends, because the service recovers.
-      const endless = HEADER +
-        "  PASS  m#run (effect, Clock) — 12 samples, replay OK\n" +
-        "        Store.save fails Down: occurred in 12 samples, called more than 1000 times\n" +
-        PASSED;
-      for (const root of ["while", "forever"]) {
+      const endless = [
+        { root: "while", ambient: "effect" },
+        { root: "forever", ambient: "effect, Clock" },
+      ];
+      for (const { root, ambient } of endless) {
         const run = await project.cli(["test", root, "--paths"]);
         assertEquals(run.exit, 0, run.stdout + run.stderr);
-        assertEquals(run.stdout, endless);
+        assertEquals(
+          run.stdout,
+          HEADER +
+            `  PASS  m#run (${ambient}) — 12 samples, replay OK\n` +
+            "        Store.save fails Down: occurred in 12 samples, called more than 1000 times\n" +
+            PASSED,
+        );
       }
 
       // An export that decodes its input.

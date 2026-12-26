@@ -43,6 +43,33 @@ Deno.test("cli check keeps the service methods of a query module readonly", asyn
   assertReceipt(receipt);
 });
 
+Deno.test("cli check lets a clock-free module choose which failure to retry", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "clock-free-retry" },
+    async (project) => {
+      const immediate = await project.cli(["check", "."]);
+      assertEquals(
+        immediate.stdout + immediate.stderr,
+        "1 module, 0 diagnostics\n",
+      );
+      assertEquals(immediate.exit, 0);
+      const source = await Deno.readTextFile(`${project.root}/desk.eff`);
+      await project.edit(
+        "desk.eff",
+        source.replace("times: 3", "schedule: backoff") +
+          "\nconst backoff: RetrySchedule<LedgerRefused> =\n" +
+          "  retrySchedule((_error, attempt) => if (attempt <= 3) { Some(5ms) } else { None })\n",
+      );
+      const delayed = await project.cli(["check", "."]);
+      assertEquals(delayed.exit, 1, delayed.stdout + delayed.stderr);
+      assertEquals(errorLines(delayed.stdout), [
+        "desk.eff:8:14: error requirement-contract/004: `purchase` uses runtime `Clock`, which the `architecture` rule for `desk` forbids",
+      ]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check requires a proof of safe integer arithmetic", async () => {
   const receipt = await runScenario(
     {

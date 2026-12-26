@@ -1,0 +1,9 @@
+export type OrderId = string
+export error LedgerRefused = { kind: "Conflict" | "Unavailable" }
+
+export service Ledger {
+  idempotent submit(id: OrderId): void fails LedgerRefused
+}
+
+export const purchase = (id: OrderId): void with Ledger.submit ~>
+  retry(Ledger.submit(id), { times: 3, while: (error) => error.kind === "Unavailable" })

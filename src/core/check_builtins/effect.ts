@@ -314,7 +314,12 @@ function retryCall(
       inputs: failures.map((f) => ({ label: f, type: c.table.named(f) })),
       element: c.table.union(failures.map((f) => c.table.named(f))),
     });
-    c = c.fact(node, { kind: "retry-with-schedule" });
+    const record = c.table.node(options.info.type);
+    c = c.fact(node, {
+      kind: "retry-with-schedule",
+      schedule: record.kind === "record" &&
+        record.fields.some((field) => field.name === "schedule"),
+    });
     return c.finish(
       node,
       job.type,

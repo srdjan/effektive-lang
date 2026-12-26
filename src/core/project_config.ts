@@ -32,7 +32,7 @@ export type ArchitectureRuleConfig = {
   readonly forbidServices?: readonly string[];
   /** Reject any exported declaration in matching modules that requires `Scope`. */
   readonly forbidScope?: true;
-  /** Reject any exported declaration in matching modules that uses runtime `Clock` (`now`, `sleep`, `timeout`, scheduled `retry`). */
+  /** Reject any exported declaration in matching modules that uses runtime `Clock` (`now`, `sleep`, `timeout`, `retry` with a `schedule`). */
   readonly forbidClock?: true;
   /** Reject any exported declaration in matching modules that uses runtime `Random` (`random`, `randomInt`). */
   readonly forbidRandom?: true;

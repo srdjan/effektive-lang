@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.
+
 ## 0.28.0 - 2026-12-26
 
 - Added the `architecture` rule `readonlyServices: true`. An exported declaration in a matching module that requires a service method without the `readonly` marker reports `requirement-contract/004`. The rule trusts the marker.

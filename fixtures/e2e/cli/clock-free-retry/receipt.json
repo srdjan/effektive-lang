@@ -1,0 +1,37 @@
+{
+  "inputs": {
+    "desk.eff": "sha256:c860c5260b7c2c7069f937226d9b389a1cd855ea673135d21f4f15b5ed4c1f49",
+    "effektive.json": "sha256:821245964b7d4054eabd98c2d5dda8640c6c7307b80f38487b3910b23c95e5a6"
+  },
+  "scenario": "cli/clock-free-retry",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "desk.eff",
+      "sha256": "sha256:6022d26c1f66b89e4ef80d31aa4275a87a83766d08e2231a88f9549b2be5e6fd"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 1 diagnostic\n",
+      "stdout": "desk.eff:8:14: error requirement-contract/004: `purchase` uses runtime `Clock`, which the `architecture` rule for `desk` forbids\ndesk.eff:9:3: note: uses runtime `Clock` here\n"
+    }
+  ],
+  "twins": {}
+}

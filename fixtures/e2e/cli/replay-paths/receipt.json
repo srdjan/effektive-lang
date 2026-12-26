@@ -90,7 +90,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect, Clock) — 12 samples, replay OK\n        Store.save fails Down: occurred in 12 samples, called more than 1000 times\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect) — 12 samples, replay OK\n        Store.save fails Down: occurred in 12 samples, called more than 1000 times\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
     },
     {
       "argv": [
