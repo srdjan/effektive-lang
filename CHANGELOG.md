@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.28.0 - 2026-12-26
+
 - Added the `architecture` rule `readonlyServices: true`. An exported declaration in a matching module that requires a service method without the `readonly` marker reports `requirement-contract/004`. The rule trusts the marker.
 
 - Added the `architecture` rule `requireSafeIntArithmetic: true` and the code `refinement/002`. An integer `+`, `-`, or `*` in a matching module is an error when the compiler cannot prove its result safe. Unary minus is outside the rule.

@@ -1,2 +1,2 @@
 // The release version, kept in sync with `deno.json` by `scripts/release.ts`.
-export const VERSION = "0.27.2";
+export const VERSION = "0.28.0";
