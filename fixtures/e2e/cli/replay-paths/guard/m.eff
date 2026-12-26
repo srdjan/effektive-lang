@@ -1,0 +1,8 @@
+export type Int = int
+export error Missing = {}
+export service Store {
+  idempotent find(n: Int): Int fails Missing | TimeoutError
+}
+
+export const run = (n: Int): Int fails Missing | TimeoutError with Store.find ~>
+  if (n === 123456789) { Store.find(n) } else { n }

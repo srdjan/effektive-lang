@@ -23,6 +23,7 @@ export interface TestRunOptions {
   readonly samples: number;
   readonly emit: string | undefined;
   readonly json: boolean;
+  readonly paths: boolean;
 }
 
 const EXIT_OK = 0;
@@ -88,13 +89,20 @@ export async function runReplayTest(
     modules: checkedModules,
   };
 
+  const harnessOptions = {
+    seed: options.seed,
+    samples: options.samples,
+    paths: options.paths,
+    modulePrefix: ".",
+  };
+
   if (options.emit !== undefined) {
     if (options.emit === "-") {
-      const harness = generateReplayHarness(checkedView, irModules, {
-        seed: options.seed,
-        samples: options.samples,
-        modulePrefix: ".",
-      });
+      const harness = generateReplayHarness(
+        checkedView,
+        irModules,
+        harnessOptions,
+      );
       io.stdout(`${harness.code}\n`);
       return EXIT_OK;
     }
@@ -107,8 +115,7 @@ export async function runReplayTest(
       return EXIT_USAGE;
     }
     const harness = generateReplayHarness(checkedView, irModules, {
-      seed: options.seed,
-      samples: options.samples,
+      ...harnessOptions,
       modulePrefix: modulePrefixForEmit(cleanRelative),
     });
     const written = io.fs.writeText(target.value, `${harness.code}\n`);
@@ -131,11 +138,11 @@ export async function runReplayTest(
     return EXIT_INTERNAL;
   }
 
-  const harness = generateReplayHarness(checkedView, irModules, {
-    seed: options.seed,
-    samples: options.samples,
-    modulePrefix: ".",
-  });
+  const harness = generateReplayHarness(
+    checkedView,
+    irModules,
+    harnessOptions,
+  );
   emittedFiles[HARNESS_ENTRY] = `${harness.code}\n`;
 
   const run = await io.denoRun({

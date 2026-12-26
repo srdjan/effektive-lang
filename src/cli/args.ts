@@ -35,6 +35,7 @@ export type ProjectCommand =
     readonly samples: number;
     readonly emit: string | undefined;
     readonly json: boolean;
+    readonly paths: boolean;
   };
 
 export type DiffCommand = {
@@ -57,8 +58,8 @@ export const USAGE = [
   "  interface [root]                      print the canonical JSON contract interface snapshot",
   "  diff <before> [after] [--fail-on-major]",
   "                                        compare two projects or interface snapshots and classify SemVer changes",
-  "  test [root] [--seed <N>] [--samples <N>] [--emit <path>] [--json]",
-  "                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions",
+  "  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--json]",
+  "                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs",
   "",
   "root is the project directory with effektive.json. The default is the current directory.",
   "exit codes: 0 no diagnostics, 1 at least one diagnostic, failing test, or breaking diff, 2 usage or configuration error, 3 internal error",
@@ -73,6 +74,7 @@ const SEED_FLAG = "--seed";
 const SAMPLES_FLAG = "--samples";
 const EMIT_FLAG = "--emit";
 const JSON_FLAG = "--json";
+const PATHS_FLAG = "--paths";
 
 const DEFAULT_TEST_SEED = 1;
 const DEFAULT_TEST_SAMPLES = 12;
@@ -83,7 +85,7 @@ const FLAGS: Readonly<Record<string, readonly string[]>> = {
   watch: [TSC_FLAG, PRETTY_FLAG],
   interface: [],
   diff: ["--fail-on-major"],
-  test: [JSON_FLAG],
+  test: [JSON_FLAG, PATHS_FLAG],
 };
 
 function parseWholeNumber(text: string): number | undefined {
@@ -223,6 +225,7 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
           samples,
           emit,
           json: flags.has(JSON_FLAG),
+          paths: flags.has(PATHS_FLAG),
         },
       };
     case "build":

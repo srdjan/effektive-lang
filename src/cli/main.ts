@@ -330,6 +330,7 @@ async function runProject(
       samples: command.samples,
       emit: command.emit,
       json: command.json,
+      paths: command.paths,
     });
   }
   if (

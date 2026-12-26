@@ -77,6 +77,9 @@ deno task effektive build fixtures/tutorial --tsc
 `--tsc` checks the generated TypeScript. The first target check needs network
 access to download dependencies.
 
+To test each export with generated inputs and service failures, run
+`deno task effektive test fixtures/tutorial --paths`.
+
 ```mermaid
 flowchart LR
   A["Effektive source"] --> B["Checked contracts"]

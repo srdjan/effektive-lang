@@ -46,7 +46,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 7, 8 samples/export):\n  PASS  domain#applyDiscount (pure) — 8 samples, replay OK\n  PASS  domain#decodeDiscount (effect) — 8 samples, 8 expected fails, replay OK\n  PASS  domain#decodeRate (effect) — 8 samples, 7 expected fails, replay OK\n  PASS  domain#decodeRetry (effect) — 8 samples, 8 expected fails, replay OK\n  PASS  domain#effectiveRetries (pure) — 8 samples, replay OK\n  PASS  domain#parseRate (pure) — 8 samples, replay OK\n  PASS  domain#probabilityToPercent (pure) — 8 samples, replay OK\n  PASS  domain#reciprocal (pure) — 8 samples, replay OK\n\nSummary: 8 passed, 0 failed, 0 skipped (seed 7)\n"
+      "stdout": "Deterministic replay (seed 7, 8 samples/export):\n  PASS  domain#applyDiscount (pure) — 8 samples, replay OK\n  PASS  domain#decodeDiscount (effect) — 8 samples, 8 expected fails, no sample succeeded, replay OK\n  PASS  domain#decodeRate (effect) — 8 samples, 7 expected fails, replay OK\n  PASS  domain#decodeRetry (effect) — 8 samples, 8 expected fails, no sample succeeded, replay OK\n  PASS  domain#effectiveRetries (pure) — 8 samples, replay OK\n  PASS  domain#parseRate (pure) — 8 samples, replay OK\n  PASS  domain#probabilityToPercent (pure) — 8 samples, replay OK\n  PASS  domain#reciprocal (pure) — 8 samples, replay OK\n\nSummary: 8 passed, 0 failed, 0 skipped (seed 7)\n"
     },
     {
       "kind": "edit",

@@ -1,0 +1,23 @@
+export type Int = int
+export error Down = { code: Int }
+export service Store {
+  readonly q1(n: Int): Int fails Down
+  readonly q2(n: Int): Int fails Down
+  readonly q3(n: Int): Int fails Down
+  readonly q4(n: Int): Int fails Down
+  readonly q5(n: Int): Int fails Down
+  readonly q6(n: Int): Int fails Down
+  readonly q7(n: Int): Int fails Down
+  readonly q8(n: Int): Int fails Down
+  readonly q9(n: Int): Int fails Down
+  readonly q10(n: Int): Int fails Down
+  readonly q11(n: Int): Int fails Down
+  idempotent save(n: Int): Int fails Down
+}
+
+export const run = (n: Int): Int with Store.save ~>
+  try {
+    retry(Store.save(n), { times: 2 })
+  } catch {
+    Down(error) => Int(9007199254740991 + n * n + 1)
+  }

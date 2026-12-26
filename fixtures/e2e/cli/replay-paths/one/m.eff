@@ -1,0 +1,7 @@
+export type Int = int
+export error Down = {}
+export service S { idempotent ping(): Int fails Down }
+export const run = (x: Int): Int with S.ping ~> {
+  const n = S.ping()
+  if (x === 100) { Int(9007199254740991) + 1 } else { n }
+}

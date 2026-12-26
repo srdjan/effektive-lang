@@ -12,6 +12,12 @@
 
 - Added the Node.js section to the installation guide: the `tsc` setting that accepts the `.ts` imports of the generated files.
 
+- Added `effektive test --paths`. After the samples, each required service method fails with each error that it declares. An `unknown` parameter that the body decodes also gets inputs of the encoded type of the schema.
+
+- Made `effektive test` print `no sample succeeded` when every sample gave a declared failure. Before, the line showed only the number of expected fails.
+
+- Fixed the defect text of `effektive test`, which held the temporary directory. Before, two equal runs printed different text. It also no longer shows the stack frames of dependencies.
+
 - Fixed the file selection of `check --audit-host`. Before, a hand-written file that started with `// Generated from` escaped the audit. The audit now exempts only the complete generated header. It reads the same directories as the compiler, so it now scans `dist/` and skips each directory whose name starts with `.`.
 
 - Rejected a service pattern that names a method, such as `"m#Store.save"`, in `allowServices` and `forbidServices`. Before, the pattern matched no service: `forbidServices` reported nothing, and `allowServices` refused the permitted method too. The project file is now invalid, and the command exits 2.

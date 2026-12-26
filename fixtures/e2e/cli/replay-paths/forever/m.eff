@@ -1,0 +1,9 @@
+export type Int = int
+export error Down = { code: Int }
+export service Store {
+  idempotent save(n: Int): Int fails Down
+}
+const forever: RetrySchedule<Down> = retrySchedule((error, attempt) => Some(5ms))
+
+export const run = (n: Int): Int with Store.save ~>
+  retry(Store.save(n), { schedule: forever })

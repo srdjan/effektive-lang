@@ -59,7 +59,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 7, 5 samples/export):\n  PASS  boundary#decodeEndpointAll (effect) — 5 samples, 5 expected fails, replay OK\n  PASS  boundary#registerEndpoint (effect) — 5 samples, replay OK\n  PASS  domain#describeUser (pure) — 5 samples, replay OK\n  PASS  domain#parseEndpoint (pure) — 5 samples, replay OK\n  PASS  domain#parseKey (pure) — 5 samples, replay OK\n  PASS  domain#parseRange (pure) — 5 samples, replay OK\n  PASS  domain#parseValidPorts (pure) — 5 samples, replay OK\n  PASS  domain#portBounds (pure) — 5 samples, replay OK\n\nSummary: 8 passed, 0 failed, 0 skipped (seed 7)\n"
+      "stdout": "Deterministic replay (seed 7, 5 samples/export):\n  PASS  boundary#decodeEndpointAll (effect) — 5 samples, 5 expected fails, no sample succeeded, replay OK\n  PASS  boundary#registerEndpoint (effect) — 5 samples, replay OK\n  PASS  domain#describeUser (pure) — 5 samples, replay OK\n  PASS  domain#parseEndpoint (pure) — 5 samples, replay OK\n  PASS  domain#parseKey (pure) — 5 samples, replay OK\n  PASS  domain#parseRange (pure) — 5 samples, replay OK\n  PASS  domain#parseValidPorts (pure) — 5 samples, replay OK\n  PASS  domain#portBounds (pure) — 5 samples, replay OK\n\nSummary: 8 passed, 0 failed, 0 skipped (seed 7)\n"
     },
     {
       "kind": "edit",

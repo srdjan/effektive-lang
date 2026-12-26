@@ -1,0 +1,144 @@
+{
+  "inputs": {
+    "decode/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "decode/m.eff": "sha256:33b773391083a6cad66655f64d38fad9b5bc1ee90cfc61298d1ed2e651fabd6a",
+    "dilute/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "dilute/m.eff": "sha256:c26eba59168b8362159201d37e558204ea82d0174ac4c87e8bcf68a651a94d37",
+    "forever/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "forever/m.eff": "sha256:a39c727390508ea72e773c55fef42516b9c88f2577d396188d388443104e8961",
+    "guard/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "guard/m.eff": "sha256:b1f5d926a2fad1724fd6be78b07b69a527a3ff9b19c72d00a71b1463355dbae7",
+    "one/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "one/m.eff": "sha256:d0d0f4601554dcbef6715998fd062a84ae5d26fc1ff6a8ea940fd08b534998b6",
+    "rej/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "rej/m.eff": "sha256:ad0344c3bbedcee45c5137feecba690c40311d3355b6ba0211c6740b3eacbe72",
+    "while/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "while/m.eff": "sha256:03c8bfb29be35ae6c8707b202c37d313399e3c10006cacbb307ea8fbbd600b47"
+  },
+  "scenario": "cli/replay-paths",
+  "steps": [
+    {
+      "argv": [
+        "test",
+        "dilute"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect) — 12 samples, replay OK\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "dilute",
+        "--paths"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow, while Store.save fails Down\n    at $int (m.ts:12:43)\n    at Object.m#Down (m.ts:113:29)\n        reproduce with: --paths --seed 1 --samples 1  input: [-40]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "dilute",
+        "--paths",
+        "--seed",
+        "1",
+        "--samples",
+        "1"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 1 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow, while Store.save fails Down\n    at $int (m.ts:12:43)\n    at Object.m#Down (m.ts:113:29)\n        reproduce with: --paths --seed 1 --samples 1  input: [-40]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "one",
+        "--paths"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow\n    at $int (m.ts:12:43)\n    at m.ts:94:24\n        reproduce with: --seed 1 --samples 2  input: [100]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "rej",
+        "--paths"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  FAIL  m#badReject (effect) — defect: RangeError: int overflow\n    at $int (m.ts:12:43)\n    at Object.SchemaError (m.ts:27:44)\n        reproduce with: --seed 1 --samples 1  input: [false]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "while",
+        "--paths"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect, Clock) — 12 samples, replay OK\n        Store.save fails Down: occurred in 12 samples, called more than 1000 times\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "forever",
+        "--paths"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect, Clock) — 12 samples, replay OK\n        Store.save fails Down: occurred in 12 samples, called more than 1000 times\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "decode"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect) — 12 samples, 12 expected fails, no sample succeeded, replay OK\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "decode",
+        "--paths"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect) — 12 samples, 12 expected fails, no sample succeeded, replay OK\n        decoded input: 12 samples, 7 succeeded\n        Store.save fails Down: occurred in 7 samples\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    },
+    {
+      "argv": [
+        "test",
+        "guard",
+        "--paths"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#run (effect) — 12 samples, replay OK\n        Store.find fails TimeoutError: not generated\n        Store.find fails Missing: did not occur\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    }
+  ],
+  "twins": {}
+}

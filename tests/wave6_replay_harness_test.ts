@@ -61,6 +61,7 @@ Deno.test("parseArgs parses `test` defaults and all flag forms", () => {
       samples: 12,
       emit: undefined,
       json: false,
+      paths: false,
     },
   });
   assertEquals(
@@ -84,6 +85,7 @@ Deno.test("parseArgs parses `test` defaults and all flag forms", () => {
         samples: 25,
         emit: "tests/replay.ts",
         json: true,
+        paths: false,
       },
     },
   );
@@ -104,6 +106,7 @@ Deno.test("parseArgs parses `test` defaults and all flag forms", () => {
         samples: 5,
         emit: "-",
         json: false,
+        paths: false,
       },
     },
   );
@@ -424,7 +427,11 @@ Deno.test("parseReplayReport parses valid JSON with leading noise and rejects in
       },
     ],
   });
-  assert(subAndHours.includes("2 expected fails, virtual 250ms"));
+  assert(
+    subAndHours.includes(
+      "2 expected fails, no sample succeeded, virtual 250ms",
+    ),
+  );
   assert(subAndHours.includes("virtual 1h 1m 1s"));
 
   assertEquals(parseReplayReport("not json").ok, false);

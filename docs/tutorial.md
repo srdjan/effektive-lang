@@ -351,6 +351,40 @@ The first checkout takes one copy of Dune and writes one ledger line. Then the l
 
 This run demonstrates cleanup after a successful write. `Ledger` declares no typed failures, and this host implementation always succeeds. The `using` cleanup guarantee also covers failures and interruptions during use, but this run does not exercise them.
 
+## Step 11: test the exports
+
+`test` runs each export with generated inputs. A generated service returns generated results. Add `--paths` to also run the service failures:
+
+```sh
+deno task effektive test "$tutorial_dir" --paths
+```
+
+The output is:
+
+```text
+Deterministic replay (seed 1, 12 samples/export):
+  PASS  library#findBook (effect) — 12 samples, 8 expected fails, replay OK
+        Shelf.find fails StoreDown: occurred in 12 samples
+  PASS  library#inStock (pure) — 12 samples, replay OK
+  PASS  library#lend (effect) — 12 samples, 9 expected fails, replay OK
+        Shelf.find fails StoreDown: occurred in 12 samples
+        Shelf.save fails StoreDown: occurred in 3 samples
+  PASS  library#titleOf (effect) — 12 samples, replay OK
+        Shelf.find fails StoreDown: occurred in 12 samples
+        Shelf.all fails StoreDown: did not occur
+        Shelf.save fails StoreDown: did not occur
+  PASS  loans#checkout (effect) — 12 samples, 9 expected fails, replay OK
+        Shelf.find fails StoreDown: occurred in 12 samples
+        Shelf.all fails StoreDown: did not occur
+        Shelf.save fails StoreDown: occurred in 3 samples
+
+Summary: 5 passed, 0 failed, 0 skipped (seed 1)
+```
+
+An expected fail is a failure that the export declares. With `--paths`, each method in the requirements fails with each error in its `fails` clause. `Ledger` methods declare no failure, so they have no line.
+
+`occurred in 3 samples` means that three samples called `save`. The other samples failed before that call. `did not occur` means that no sample called the method. `titleOf` lists `Shelf.all` and `Shelf.save` in `with`, but its body does not call them.
+
 ## Work in an editor
 
 `watch` builds the project again after each change to a source file:

@@ -1,7 +1,11 @@
 // Runs the tutorial commands on a copy of `fixtures/tutorial/`: build with
 // target checking, type-check the entry point, and run it.
 
-import { assertEquals, assertNotEquals } from "@std/assert";
+import {
+  assertEquals,
+  assertNotEquals,
+  assertStringIncludes,
+} from "@std/assert";
 import { tscLock } from "../src/cli/tsc.ts";
 import { copyDirectory, FIXTURES } from "./helpers.ts";
 import { withTempDir } from "../scripts/lib.ts";
@@ -47,6 +51,11 @@ Deno.test("the tutorial project builds, type-checks, and prints the shown output
       '{"dune":1,"emma":"no copies of b2","lines":["lent Dune","closed"]}',
     );
     assertEquals(tutorial.includes(`\`\`\`text\n${output}\`\`\``), true);
+    const report = await run(
+      ["task", "effektive", "test", dir, "--paths"],
+      root,
+    );
+    assertStringIncludes(tutorial, `\`\`\`text\n${report}\`\`\``);
 
     const host = Deno.readTextFileSync(`${dir}/main.ts`);
     const negativeInventory = host.replace(

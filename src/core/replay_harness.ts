@@ -16,6 +16,7 @@ import { moduleOfId, serviceOfCapability, tokenOfId } from "./ids.ts";
 import {
   DURATION_ID,
   type ErrorDecl,
+  type Expr,
   type FunctionDecl,
   INSTANT_ID,
   type MethodDecl,
@@ -53,6 +54,8 @@ export type ReplayHarnessOptions = {
   readonly maxClockSteps?: number;
   /** Relative module import prefix for generated `.ts` files. Default: ".". */
   readonly modulePrefix?: string;
+  /** Also run each service failure and the decoded inputs. Default: false. */
+  readonly paths?: boolean;
 };
 
 export type ReplayExportResult = {
@@ -72,6 +75,26 @@ export type ReplayExportResult = {
   readonly reason?: string;
   readonly failingSeed?: number;
   readonly failingInput?: unknown;
+  /** The cases that `paths` added to a passing export. */
+  readonly paths?: {
+    readonly decoded?: {
+      readonly samples: number;
+      readonly successes: number;
+    };
+    readonly failures: readonly {
+      readonly method: string;
+      readonly error: string;
+      readonly generated: boolean;
+      /** The number of samples in which the failure occurred. */
+      readonly samples: number;
+      /** The number of samples in which the service recovered. */
+      readonly recovered: number;
+      /** The number of samples that reached the clock limit. */
+      readonly unfinished: number;
+    }[];
+  };
+  /** The added case that failed, such as `with decoded input`. */
+  readonly failingPath?: string;
 };
 
 export type ReplayReport = {
@@ -102,6 +125,8 @@ type WorldDecls = {
 const DEFAULT_SEED = 1;
 const DEFAULT_SAMPLES = 12;
 const DEFAULT_MAX_CLOCK_STEPS = 64;
+/** The failures of one method in one run, before the service recovers. */
+const FAILURE_BUDGET = 1000;
 const SAFE_BOUND_MIN = -100_000;
 const SAFE_BOUND_MAX = 100_000;
 
@@ -1047,6 +1072,37 @@ function emitMethodStub(
   }: () => Effect.sync(() => drawOne(${resultSchema}, seed + (callIdx++)) as never)`;
 }
 
+function isSchemaDecode(
+  node: unknown,
+): node is Extract<Expr, { readonly kind: "schema-decode" }> {
+  return isRecord(node) && node.kind === "schema-decode";
+}
+
+/**
+ * The encoded type of the schema that decodes `parameter`, when each direct
+ * `schema-decode` of it in `body` uses the same schema type.
+ */
+function decodedInputType(body: Expr, parameter: string): Type | undefined {
+  let found: Type | undefined;
+  let key: string | undefined;
+  const stack: unknown[] = [body];
+  for (const node of stackValues(stack)) {
+    if (typeof node !== "object" || node === null) continue;
+    for (const child of Object.values(node)) stack[stack.length] = child;
+    if (
+      !isSchemaDecode(node) || node.input.kind !== "reference" ||
+      node.input.target !== parameter
+    ) continue;
+    const schema = node.schema.type;
+    if (schema.kind !== "schema") return undefined;
+    const text = JSON.stringify(schema);
+    if (key !== undefined && key !== text) return undefined;
+    key = text;
+    found = schema.encoded;
+  }
+  return found;
+}
+
 function moduleImportPath(prefix: string, moduleName: string): string {
   const clean = prefix.endsWith("/") ? prefix.slice(0, -1) : prefix;
   return `${clean}/${moduleName}.ts`;
@@ -1096,16 +1152,6 @@ export function generateReplayHarness(
   }
 
   const modAlias = (name: string): string => `$M_${safeIdentifier(name)}`;
-  const imports: string[] = [
-    'import { Arbitrary, Cause, Clock, Effect, Equal, Exit, Fiber, Layer, Option, Random, Schema } from "effect";',
-    'import { TestClock } from "effect/testing";',
-  ];
-  for (const modName of [...importedModules].sort(compareText)) {
-    imports[imports.length] = `import * as ${modAlias(modName)} from ${
-      JSON.stringify(moduleImportPath(modulePrefix, modName))
-    };`;
-  }
-
   const caseBlocks: string[] = [];
   let runnableCount = 0;
   let skippedCount = 0;
@@ -1149,9 +1195,9 @@ export function generateReplayHarness(
       const stubLayers = spec.requiredServices.map((svc) => {
         const owner = moduleOfId(svc.id) ?? spec.module;
         const methods = svc.methods.map((m) => emitMethodStub(m, emitter));
-        return `Layer.succeed(${modAlias(owner)}.${svc.name}, { ${
-          methods.join(", ")
-        } } as never)`;
+        return `Layer.succeed(${modAlias(owner)}.${svc.name}, withFault(${
+          JSON.stringify(svc.id)
+        }, { ${methods.join(", ")} }, fault) as never)`;
       });
       layerExpr = stubLayers.length === 1
         ? stubLayers[0]
@@ -1164,11 +1210,67 @@ export function generateReplayHarness(
 
     const buildLayerFn = spec.requiredServices.length === 0
       ? "(_seed: number) => Layer.empty"
-      : `(seed: number) => {
+      : `(seed: number, fault: Fault | undefined) => {
         const memo: Array<readonly [readonly unknown[], unknown]> = [];
         let callIdx = 1;
         return ${layerExpr};
       }`;
+
+    let pathsField = "";
+    if (resolved.paths) {
+      const decodedTypes = spec.fn.parameters.map((p) => {
+        if (p.type.kind !== "primitive" || p.type.name !== "unknown") {
+          return undefined;
+        }
+        const encoded = decodedInputType(spec.fn.body, p.id);
+        return encoded !== undefined &&
+            isSynthesizable(encoded, world, emptySet<string>())
+          ? encoded
+          : undefined;
+      });
+      const decodedSchema = decodedTypes.some((type) => type !== undefined)
+        ? `Schema.Tuple([${
+          spec.fn.parameters.map((p, index) =>
+            emitter.expr(decodedTypes[index] ?? p.type, true)
+          ).join(", ")
+        }])`
+        : "null";
+      const failures: string[] = [];
+      for (const svc of spec.requiredServices) {
+        for (const method of svc.methods) {
+          for (const errorId of method.type.effects.failures) {
+            const error = world.errors.get(errorId);
+            const owner = moduleOfId(errorId);
+            let make = "null";
+            if (
+              error !== undefined && owner !== undefined &&
+              modules.has(owner) &&
+              error.fields.every((f) =>
+                isSynthesizable(f.type, world, emptySet<string>())
+              )
+            ) {
+              importedModules = importedModules.add(owner);
+              make = `(seed: number) => new ${
+                modAlias(owner)
+              }.${error.name}(drawOne(${
+                emitter.expr({ kind: "record", fields: error.fields }, true)
+              }, seed) as never)`;
+            }
+            failures[failures.length] = `{ service: ${
+              JSON.stringify(svc.id)
+            }, name: ${JSON.stringify(method.name)}, method: ${
+              JSON.stringify(`${svc.name}.${method.name}`)
+            }, error: ${
+              JSON.stringify(error?.name ?? errorTagOf(errorId))
+            }, make: ${make} }`;
+          }
+        }
+      }
+      pathsField = `
+    paths: { decodedSchema: ${decodedSchema}, failures: [${
+        failures.join(", ")
+      }] },`;
+    }
 
     caseBlocks[caseBlocks.length] = `  results.push(await runExport({
     module: ${JSON.stringify(spec.module)},
@@ -1182,8 +1284,18 @@ export function generateReplayHarness(
     makeLayer: ${buildLayerFn},
     sampleCount: ${sampleCount},
     baseSeed: BASE_SEED,
-    ambient: ${ambientLit},
+    ambient: ${ambientLit},${pathsField}
   }));`;
+  }
+
+  const imports: string[] = [
+    'import { Arbitrary, Cause, Clock, Effect, Equal, Exit, Fiber, Layer, Option, Random, Schema } from "effect";',
+    'import { TestClock } from "effect/testing";',
+  ];
+  for (const modName of [...importedModules].sort(compareText)) {
+    imports[imports.length] = `import * as ${modAlias(modName)} from ${
+      JSON.stringify(moduleImportPath(modulePrefix, modName))
+    };`;
   }
 
   const schemaDefs = emitter.definitions();
@@ -1194,6 +1306,8 @@ export function generateReplayHarness(
     `const BASE_SEED = ${seed};`,
     `const SAMPLES_PER_EXPORT = ${samples};`,
     `const MAX_CLOCK_STEPS = ${maxClockSteps};`,
+    `const FAILURE_BUDGET = ${FAILURE_BUDGET};`,
+    'const HARNESS_DIRECTORY = new URL(".", import.meta.url).href;',
     "",
     ...schemaDefs,
     schemaDefs.length > 0 ? "" : "",
@@ -1221,7 +1335,53 @@ function errorTagOf(err: unknown): string {
 type RunOutcome =
   | { readonly kind: "ok"; readonly value: unknown; readonly virtualMs: number }
   | { readonly kind: "fail"; readonly error: unknown; readonly tag: string; readonly virtualMs: number }
-  | { readonly kind: "defect"; readonly message: string; readonly virtualMs: number };
+  | { readonly kind: "defect"; readonly message: string; readonly virtualMs: number; readonly unfinished?: true };
+
+/** The one method that fails in a run, and the number of its calls. */
+type Fault = {
+  readonly service: string;
+  readonly method: string;
+  readonly error: unknown;
+  calls: number;
+};
+
+type Methods = Readonly<Record<string, (...input: readonly unknown[]) => Effect.Effect<unknown, unknown>>>;
+
+/** Fails the selected method until the budget is used. Then the normal stub runs again. */
+function withFault(service: string, methods: Methods, fault: Fault | undefined): Methods {
+  if (fault === undefined || fault.service !== service) return methods;
+  const stub = methods[fault.method]!;
+  return {
+    ...methods,
+    [fault.method]: (...input: readonly unknown[]) =>
+      Effect.suspend(() => {
+        fault.calls += 1;
+        return fault.calls > FAILURE_BUDGET ? stub(...input) : Effect.fail(fault.error);
+      }),
+  };
+}
+
+/** The text of a defect, without the frames of dependencies and the directory of the harness. */
+function defectText(cause: Cause.Cause<unknown>): string {
+  return Cause.pretty(cause)
+    .replaceAll(HARNESS_DIRECTORY, "")
+    .split("\\n")
+    .filter((line) => !(line.startsWith("    at ") && (line.includes("/npm/registry.npmjs.org/") || line.includes("/node_modules/"))))
+    .join("\\n");
+}
+
+/** The reason that a run breaks the contract of the export, or undefined. */
+function brokenContract(
+  out: RunOutcome,
+  allowedFailures: ReadonlySet<string>,
+  checkResult: (value: unknown) => boolean,
+): string | undefined {
+  if (out.kind === "defect") return \`defect: \${out.message}\`;
+  if (out.kind === "fail") {
+    return allowedFailures.has(out.tag) ? undefined : \`undeclared failure tag \${out.tag}\`;
+  }
+  return checkResult(out.value) ? undefined : "result violated declared Schema contract";
+}
 
 async function runOnce(
   execution: "pure" | "effect",
@@ -1229,7 +1389,8 @@ async function runOnce(
   args: readonly unknown[],
   caseSeed: number,
   usesScope: boolean,
-  makeLayer: (seed: number) => Layer.Layer<never, never, never>,
+  makeLayer: (seed: number, fault: Fault | undefined) => Layer.Layer<never, never, never>,
+  fault: Fault | undefined,
 ): Promise<RunOutcome> {
   if (execution === "pure") {
     try {
@@ -1244,7 +1405,7 @@ async function runOnce(
     const raw = fn(...args) as Effect.Effect<unknown, unknown, unknown>;
     const scoped = usesScope ? Effect.scoped(raw) : raw;
     const provided = scoped.pipe(
-      Effect.provide(makeLayer(caseSeed) as never),
+      Effect.provide(makeLayer(caseSeed, fault) as never),
       Random.withSeed(caseSeed),
     ) as Effect.Effect<unknown, unknown, never>;
     const fiber = yield* Effect.forkChild(
@@ -1268,6 +1429,7 @@ async function runOnce(
         kind: "defect" as const,
         message: \`effect did not complete within \${MAX_CLOCK_STEPS} virtual clock steps\`,
         virtualMs: endMs - startMs,
+        unfinished: true as const,
       };
     }
     const { exit, doneMs } = yield* Fiber.join(fiber);
@@ -1276,13 +1438,13 @@ async function runOnce(
       return { kind: "ok" as const, value: exit.value, virtualMs };
     }
     if (Cause.hasDies(exit.cause)) {
-      return { kind: "defect" as const, message: Cause.pretty(exit.cause), virtualMs };
+      return { kind: "defect" as const, message: defectText(exit.cause), virtualMs };
     }
     const found = Cause.findErrorOption(exit.cause);
     if (Option.isSome(found)) {
       return { kind: "fail" as const, error: found.value, tag: errorTagOf(found.value), virtualMs };
     }
-    return { kind: "defect" as const, message: Cause.pretty(exit.cause), virtualMs };
+    return { kind: "defect" as const, message: defectText(exit.cause), virtualMs };
   }).pipe(Effect.scoped, Effect.provide(TestClock.layer()));
   return await Effect.runPromise(program);
 }
@@ -1304,10 +1466,20 @@ async function runExport(spec: {
   readonly resultSchema: Schema.Top;
   readonly allowedFailures: ReadonlySet<string>;
   readonly usesScope: boolean;
-  readonly makeLayer: (seed: number) => Layer.Layer<never, never, never>;
+  readonly makeLayer: (seed: number, fault: Fault | undefined) => Layer.Layer<never, never, never>;
   readonly sampleCount: number;
   readonly baseSeed: number;
   readonly ambient: { readonly clock: boolean; readonly random: boolean };
+  readonly paths?: {
+    readonly decodedSchema: Schema.Top | null;
+    readonly failures: readonly {
+      readonly service: string;
+      readonly name: string;
+      readonly method: string;
+      readonly error: string;
+      readonly make: ((seed: number) => unknown) | null;
+    }[];
+  };
 }) {
   let sampled: readonly (readonly unknown[])[];
   try {
@@ -1333,114 +1505,51 @@ async function runExport(spec: {
   let maxVirtualMs = 0;
   let firstOutcome: RunOutcome | undefined;
 
+  const failed = (samples: number, reason: string, caseSeed: number, args: readonly unknown[]) => ({
+    module: spec.module,
+    name: spec.name,
+    execution: spec.execution,
+    status: "fail" as const,
+    samples,
+    passed,
+    expectedFailures,
+    replayed: false,
+    maxVirtualMs,
+    ambient: spec.ambient,
+    reason,
+    failingSeed: caseSeed,
+    failingInput: safeJsonValue(args),
+  });
+  const run = (args: readonly unknown[], caseSeed: number, fault: Fault | undefined) =>
+    runOnce(spec.execution, spec.fn, args, caseSeed, spec.usesScope, spec.makeLayer, fault);
+
   for (let i = 0; i < sampled.length; i++) {
     const args = sampled[i]!;
     const caseSeed = spec.baseSeed + i;
-    const out = await runOnce(
-      spec.execution,
-      spec.fn,
-      args,
-      caseSeed,
-      spec.usesScope,
-      spec.makeLayer,
-    );
+    const out = await run(args, caseSeed, undefined);
     if (out.virtualMs > maxVirtualMs) maxVirtualMs = out.virtualMs;
     if (i === 0) firstOutcome = out;
-    if (out.kind === "defect") {
-      return {
-        module: spec.module,
-        name: spec.name,
-        execution: spec.execution,
-        status: "fail" as const,
-        samples: i + 1,
-        passed,
-        expectedFailures,
-        replayed: false,
-        maxVirtualMs,
-        ambient: spec.ambient,
-        reason: \`defect: \${out.message}\`,
-        failingSeed: caseSeed,
-        failingInput: safeJsonValue(args),
-      };
-    }
-    if (out.kind === "fail") {
-      if (!spec.allowedFailures.has(out.tag)) {
-        return {
-          module: spec.module,
-          name: spec.name,
-          execution: spec.execution,
-          status: "fail" as const,
-          samples: i + 1,
-          passed,
-          expectedFailures,
-          replayed: false,
-          maxVirtualMs,
-          ambient: spec.ambient,
-          reason: \`undeclared failure tag \${out.tag}\`,
-          failingSeed: caseSeed,
-          failingInput: safeJsonValue(args),
-        };
-      }
-      expectedFailures = expectedFailures + 1;
-      passed = passed + 1;
-    } else {
-      if (!checkResult(out.value)) {
-        return {
-          module: spec.module,
-          name: spec.name,
-          execution: spec.execution,
-          status: "fail" as const,
-          samples: i + 1,
-          passed,
-          expectedFailures,
-          replayed: false,
-          maxVirtualMs,
-          ambient: spec.ambient,
-          reason: "result violated declared Schema contract",
-          failingSeed: caseSeed,
-          failingInput: safeJsonValue(args),
-        };
-      }
-      passed = passed + 1;
-    }
+    const reason = brokenContract(out, spec.allowedFailures, checkResult);
+    if (reason !== undefined) return failed(i + 1, reason, caseSeed, args);
+    if (out.kind === "fail") expectedFailures = expectedFailures + 1;
+    passed = passed + 1;
   }
 
   let replayed = false;
   if (sampled.length > 0 && firstOutcome !== undefined) {
-    const replay = await runOnce(
-      spec.execution,
-      spec.fn,
-      sampled[0]!,
-      spec.baseSeed,
-      spec.usesScope,
-      spec.makeLayer,
-    );
+    const replay = await run(sampled[0]!, spec.baseSeed, undefined);
     const sameKind = replay.kind === firstOutcome.kind;
     const sameTime = replay.virtualMs === firstOutcome.virtualMs;
     const samePayload =
       (replay.kind === "ok" && firstOutcome.kind === "ok" && Equal.equals(replay.value, firstOutcome.value)) ||
       (replay.kind === "fail" && firstOutcome.kind === "fail" && replay.tag === firstOutcome.tag && Equal.equals(replay.error, firstOutcome.error));
     if (!sameKind || !sameTime || !samePayload) {
-      return {
-        module: spec.module,
-        name: spec.name,
-        execution: spec.execution,
-        status: "fail" as const,
-        samples: sampled.length,
-        passed,
-        expectedFailures,
-        replayed: false,
-        maxVirtualMs,
-        ambient: spec.ambient,
-        reason: "non-deterministic replay under identical seed and TestClock",
-        failingSeed: spec.baseSeed,
-        failingInput: safeJsonValue(sampled[0]!),
-      };
+      return failed(sampled.length, "non-deterministic replay under identical seed and TestClock", spec.baseSeed, sampled[0]!);
     }
     replayed = true;
   }
 
-  return {
+  const passing = {
     module: spec.module,
     name: spec.name,
     execution: spec.execution,
@@ -1451,6 +1560,63 @@ async function runExport(spec: {
     replayed,
     maxVirtualMs,
     ambient: spec.ambient,
+  };
+  if (spec.paths === undefined) return passing;
+
+  let decodedInputs: readonly (readonly unknown[])[] | undefined;
+  try {
+    decodedInputs = spec.paths.decodedSchema === null
+      ? undefined
+      : drawSamples(spec.paths.decodedSchema, spec.sampleCount, spec.baseSeed);
+  } catch {
+    decodedInputs = undefined;
+  }
+  let successes = 0;
+  for (const [i, args] of (decodedInputs ?? []).entries()) {
+    const caseSeed = spec.baseSeed + i;
+    const out = await run(args, caseSeed, undefined);
+    const reason = brokenContract(out, spec.allowedFailures, checkResult);
+    if (reason !== undefined) {
+      return { ...failed(sampled.length, reason, caseSeed, args), failingPath: "with decoded input" };
+    }
+    if (out.kind === "ok") successes = successes + 1;
+  }
+
+  const failures = [];
+  for (const path of spec.paths.failures) {
+    const tally = { method: path.method, error: path.error, generated: path.make !== null, samples: 0, recovered: 0, unfinished: 0 };
+    for (const [i, args] of (decodedInputs ?? sampled).entries()) {
+      if (path.make === null) break;
+      const caseSeed = spec.baseSeed + i;
+      let error: unknown;
+      try {
+        error = path.make(caseSeed);
+      } catch {
+        tally.generated = false;
+        break;
+      }
+      const fault: Fault = { service: path.service, method: path.name, error, calls: 0 };
+      const out = await run(args, caseSeed, fault);
+      if (fault.calls > 0) tally.samples += 1;
+      if (fault.calls > FAILURE_BUDGET) tally.recovered += 1;
+      if (out.kind === "defect" && out.unfinished && fault.calls > 0) {
+        tally.unfinished += 1;
+        continue;
+      }
+      const reason = brokenContract(out, spec.allowedFailures, checkResult);
+      if (reason !== undefined) {
+        return { ...failed(sampled.length, reason, caseSeed, args), failingPath: \`while \${path.method} fails \${path.error}\` };
+      }
+    }
+    failures.push(tally);
+  }
+
+  return {
+    ...passing,
+    paths: {
+      decoded: decodedInputs === undefined ? undefined : { samples: decodedInputs.length, successes },
+      failures,
+    },
   };
 }
 
@@ -1492,6 +1658,24 @@ function isAmbientRecord(
     typeof value.random === "boolean";
 }
 
+function isReplayPaths(
+  value: unknown,
+): value is NonNullable<ReplayExportResult["paths"]> {
+  return isRecord(value) &&
+    (value.decoded === undefined ||
+      (isRecord(value.decoded) && typeof value.decoded.samples === "number" &&
+        typeof value.decoded.successes === "number")) &&
+    Array.isArray(value.failures) &&
+    value.failures.every((failure: unknown) =>
+      isRecord(failure) && typeof failure.method === "string" &&
+      typeof failure.error === "string" &&
+      typeof failure.generated === "boolean" &&
+      typeof failure.samples === "number" &&
+      typeof failure.recovered === "number" &&
+      typeof failure.unfinished === "number"
+    );
+}
+
 function isReplayExportResult(value: unknown): value is ReplayExportResult {
   return isRecord(value) &&
     typeof value.module === "string" &&
@@ -1504,7 +1688,9 @@ function isReplayExportResult(value: unknown): value is ReplayExportResult {
     typeof value.expectedFailures === "number" &&
     typeof value.replayed === "boolean" &&
     typeof value.maxVirtualMs === "number" &&
-    isAmbientRecord(value.ambient);
+    isAmbientRecord(value.ambient) &&
+    (value.paths === undefined || isReplayPaths(value.paths)) &&
+    (value.failingPath === undefined || typeof value.failingPath === "string");
 }
 
 /** Parses and validates the JSON report emitted by a generated replay harness. */
@@ -1557,6 +1743,22 @@ function formatVirtualMs(ms: number): string {
   return `, virtual ${ms}ms`;
 }
 
+function formatFailurePath(
+  path: NonNullable<ReplayExportResult["paths"]>["failures"][number],
+): string {
+  const label = `${path.method} fails ${path.error}`;
+  if (!path.generated) return `${label}: not generated`;
+  if (path.samples === 0) return `${label}: did not occur`;
+  const sampleWord = path.samples === 1 ? "sample" : "samples";
+  const recovered = path.recovered > 0
+    ? `, called more than ${FAILURE_BUDGET} times`
+    : "";
+  const unfinished = path.unfinished > 0
+    ? `, ${path.unfinished} did not finish`
+    : "";
+  return `${label}: occurred in ${path.samples} ${sampleWord}${recovered}${unfinished}`;
+}
+
 /** Formats a deterministic replay test report for human-readable CLI output. */
 export function formatReplayReport(report: ReplayReport): string {
   const lines: string[] = [
@@ -1574,22 +1776,43 @@ export function formatReplayReport(report: ReplayReport): string {
       const failNote = item.expectedFailures > 0
         ? `, ${item.expectedFailures} expected ${failWord}`
         : "";
+      const noneNote =
+        item.samples > 0 && item.expectedFailures === item.samples
+          ? ", no sample succeeded"
+          : "";
       const replayNote = item.replayed ? ", replay OK" : "";
       lines[lines.length] =
-        `  ${badge}  ${label} — ${item.samples} ${sampleWord}${failNote}${replayNote}${
+        `  ${badge}  ${label} — ${item.samples} ${sampleWord}${failNote}${noneNote}${replayNote}${
           formatVirtualMs(item.maxVirtualMs)
         }`;
+      const decoded = item.paths?.decoded;
+      if (decoded !== undefined) {
+        const word = decoded.samples === 1 ? "sample" : "samples";
+        lines[lines.length] =
+          `        decoded input: ${decoded.samples} ${word}, ${decoded.successes} succeeded`;
+      }
+      for (const path of item.paths?.failures ?? []) {
+        lines[lines.length] = `        ${formatFailurePath(path)}`;
+      }
     } else if (item.status === "skip") {
       lines[lines.length] = `  ${badge}  ${label} — skipped: ${
         item.reason ?? "unsupported"
       }`;
     } else {
-      lines[lines.length] = `  ${badge}  ${label} — ${item.reason ?? "failed"}`;
+      // The added case goes on the first line, before the frames of a defect.
+      const reason = (item.reason ?? "failed").split("\n");
+      const added = item.failingPath === undefined
+        ? ""
+        : `, ${item.failingPath}`;
+      lines[lines.length] = `  ${badge}  ${label} — ${
+        [`${reason[0]}${added}`, ...reason.slice(1)].join("\n")
+      }`;
       if (item.failingSeed !== undefined) {
+        const flag = item.failingPath === undefined ? "" : "--paths ";
         lines[lines.length] =
-          `        reproduce with: --seed ${report.seed} --samples ${item.samples}  input: ${
-            JSON.stringify(item.failingInput)
-          }`;
+          `        reproduce with: ${flag}--seed ${report.seed} --samples ${
+            item.failingSeed - report.seed + 1
+          }  input: ${JSON.stringify(item.failingInput)}`;
       }
     }
   }

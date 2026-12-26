@@ -1,0 +1,15 @@
+export type Int = int
+export type Request = { n: Int }
+export error Negative = { n: Int }
+export error Down = {}
+export service Store {
+  idempotent save(n: Int): Int fails Down
+}
+
+const req: Schema<Request> = schema()
+
+export const run = (raw: unknown): Int fails Down | Negative | SchemaError with Store.save ~> {
+  const n = schemaDecode(req, raw).n
+  if (n < 0) { fail(Negative({ n: n })) }
+  Store.save(n)
+}

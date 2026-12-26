@@ -1,0 +1,5 @@
+export type Int = int
+export type Request = { n: Int }
+const req: Schema<Request> = schema()
+export const badReject = (raw: unknown): Int ~>
+  try { schemaDecode(req, raw).n } catch { SchemaError(_) => Int(9007199254740991) + 1 }
