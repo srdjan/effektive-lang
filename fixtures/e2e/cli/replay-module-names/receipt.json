@@ -1,0 +1,22 @@
+{
+  "inputs": {
+    "a-b.eff": "sha256:968883d45d3c0e3e42f0ef12ef08a749cadcfdc58cf30503571bc48ad95ec92f",
+    "a_b.eff": "sha256:968883d45d3c0e3e42f0ef12ef08a749cadcfdc58cf30503571bc48ad95ec92f",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+  },
+  "scenario": "cli/replay-module-names",
+  "steps": [
+    {
+      "argv": [
+        "test",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  a-b#size (pure) — 12 samples, replay OK\n  PASS  a_b#size (pure) — 12 samples, replay OK\n\nSummary: 2 passed, 0 failed, 0 skipped (seed 1)\n"
+    }
+  ],
+  "twins": {}
+}

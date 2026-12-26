@@ -10,6 +10,8 @@
 
 - Fixed the `reproduce with` line of `effektive test`. It now prints the `--seed` and `--samples` flags that draw the failing input again. Before, it printed the seed of one sample, and a run with that seed could pass. The JSON report is unchanged.
 
+- Fixed `effektive test` for modules whose names differ only in punctuation, such as `a-b.eff` and `a_b.eff`. Before, both got one identifier, and the command exited 3.
+
 ## 0.27.2 - 2026-12-25
 
 - Gave the payment method of the playground example `pay.eff` an order identifier. Before, no gateway could recognize a repeated `idempotent` charge.

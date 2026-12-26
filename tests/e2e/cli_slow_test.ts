@@ -2706,3 +2706,21 @@ Deno.test("cli test prints flags that reproduce the failure", async () => {
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli test runs modules whose names differ only in punctuation", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "replay-module-names" },
+    async (project) => {
+      const run = await project.cli(["test", "."]);
+      assertEquals(run.exit, 0, run.stdout + run.stderr);
+      assertEquals(
+        run.stdout,
+        "Deterministic replay (seed 1, 12 samples/export):\n" +
+          "  PASS  a-b#size (pure) — 12 samples, replay OK\n" +
+          "  PASS  a_b#size (pure) — 12 samples, replay OK\n\n" +
+          "Summary: 2 passed, 0 failed, 0 skipped (seed 1)\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

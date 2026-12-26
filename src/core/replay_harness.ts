@@ -113,10 +113,12 @@ function isIdentChar(code: number): boolean {
     code === 95;
 }
 
+/** Writes each other character as `$<hex code>$`, so that two texts never share one identifier. */
 function safeIdentifier(text: string): string {
   const out: string[] = [];
   for (const ch of text) {
-    out[out.length] = isIdentChar(ch.charCodeAt(0)) ? ch : "_";
+    const code = ch.codePointAt(0) ?? 0;
+    out[out.length] = isIdentChar(code) ? ch : `$${code.toString(16)}$`;
   }
   return out.join("");
 }

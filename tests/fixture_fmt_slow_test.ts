@@ -75,7 +75,7 @@ Deno.test("deno fmt keeps the emitted fixture modules", async () => {
       )
       .map(([path]) => path)
       .sort();
-    assertEquals(emitted.size, 123);
+    assertEquals(emitted.size, 125);
     assertEquals(changed, []);
   });
 });

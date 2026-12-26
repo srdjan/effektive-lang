@@ -1,0 +1,4 @@
+export type Int = int
+export tagged type Tree = { size: int, children: Tree[] }
+
+export const size = (tree: Tree): Int => tree.size
