@@ -6,6 +6,8 @@
 
 - Made `retry` refuse a body that can fail after an `idempotent` call succeeds (`requirement-contract/003`). The next attempt ran that call again. This change refuses source that 0.28.0 accepts. Give each call its own `retry`.
 
+- Made `retry` refuse a write to an outer `Ref` inside a `defer` branch of `all`, such as `all([defer(setRef(count, 1))])` (`requirement-contract/003`). Before, only the form without `defer` was refused. The rules for `race` and for concurrent `all` and `map` find a nested write of this form in the same way. This change refuses source that 0.28.0 accepts. Create the `Ref` inside the `retry` body, or move the write outside `retry`.
+
 ## 0.28.0 - 2026-12-26
 
 - Added the `architecture` rule `readonlyServices: true`. An exported declaration in a matching module that requires a service method without the `readonly` marker reports `requirement-contract/004`. The rule trusts the marker.

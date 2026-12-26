@@ -2701,6 +2701,8 @@ Deno.test("validator rejects a forged retry job that writes an outer Ref", () =>
     "fold([1, 2], 0, (sum, x) ~> { setRef(local, zero); sum + x })",
     "reduce1([1, 2], (sum, x) ~> { setRef(local, zero); sum + x })",
     "map([1, 2], (x) ~> map([x], (y) ~> setRef(local, zero)))",
+    "all([setRef(local, zero), 2])",
+    "all({ a: defer(setRef(local, zero)), b: 2 })",
   ];
   const setRefs = (expr: Expr): readonly Expr[] => [
     ...(expr.kind === "set-ref" ? [expr.ref] : []),

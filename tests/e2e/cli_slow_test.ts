@@ -1038,7 +1038,10 @@ Deno.test("cli check rejects outer Ref writes in retry and accepts retry-local R
         bad.stdout,
         "m.eff:4:3: error requirement-contract/003: `retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`\n" +
           "m.eff:5:5: note: writes an outer `Ref` here\n" +
-          "m.eff:6:5: note: writes an outer `Ref` here\n",
+          "m.eff:6:5: note: writes an outer `Ref` here\n" +
+          "m.eff:11:3: error requirement-contract/003: `retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`\n" +
+          "m.eff:12:16: note: writes an outer `Ref` here\n" +
+          "m.eff:12:41: note: writes an outer `Ref` here\n",
       );
       await project.edit(
         "m.eff",
@@ -1048,6 +1051,7 @@ Deno.test("cli check rejects outer Ref writes in retry and accepts retry-local R
           "    const local = makeRef(getRef(count))\n" +
           "    setRef(local, 1)\n" +
           "    updateRef(local, (n) => n + 1)\n" +
+          "    all([defer(setRef(local, 2)), defer(setRef(local, 3))])\n" +
           "    getRef(local)\n" +
           "  }, { times: 2 })\n",
       );

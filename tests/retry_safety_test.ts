@@ -378,6 +378,18 @@ export const bad = (count: Ref<Int>): Int[] fails E ~>
         "setRef(count, 9)",
       ],
     },
+    {
+      name: "deferred branches of all",
+      source: `type Int = int
+export const bad = (count: Ref<Int>): void ~>
+  retry({
+    all([defer(setRef(count, 1)), defer(2)])
+    all({ a: defer(updateRef(count, (n) => n + 1)), b: defer(2) })
+    log("done")
+  }, { times: 1 })
+`,
+      spans: ["setRef(count, 1)", "updateRef(count, (n) => n + 1)"],
+    },
   ];
   for (const item of cases) {
     const diags = singleDiagnostics(item.source);

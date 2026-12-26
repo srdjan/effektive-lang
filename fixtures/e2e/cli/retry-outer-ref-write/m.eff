@@ -6,3 +6,9 @@ export const bad = (count: Ref<Int>): Int ~>
     updateRef(count, (n) => n + 1)
     getRef(count)
   }, { times: 2 })
+
+export const deferred = (count: Ref<Int>): void ~>
+  retry({
+    all([defer(setRef(count, 1)), defer(setRef(count, 2))])
+    log("done")
+  }, { times: 2 })

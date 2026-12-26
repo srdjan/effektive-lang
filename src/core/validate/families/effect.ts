@@ -72,6 +72,18 @@ const LOOP_BUILTINS: readonly string[] = [
   "reduce1",
 ];
 
+/** The members of an inline `all` argument, which `all` runs one by one. */
+function inlineMembers(
+  container: Expr | undefined,
+): readonly Expr[] | undefined {
+  if (container?.kind === "array" || container?.kind === "tuple") {
+    return container.elements;
+  }
+  return container?.kind === "record"
+    ? container.fields.map((field) => field.value)
+    : undefined;
+}
+
 export function hasOuterRefWrite(
   expr: Expr,
   localRefs: ReadonlySet<string>,
@@ -163,6 +175,12 @@ export function hasOuterRefWrite(
   }
   if (expr.kind === "call" && expr.callee.kind === "reference") {
     const builtin = parseBuiltinId(expr.callee.target)?.name;
+    const branches = builtin === "all"
+      ? inlineMembers(expr.arguments[0])
+      : undefined;
+    if (branches !== undefined) {
+      return branches.some((branch) => checkDeferred(branch, localRefs));
+    }
     if (builtin !== undefined && LOOP_BUILTINS.includes(builtin)) {
       const callbackIndex = builtin === "fold" ? 2 : 1;
       return expr.arguments.some((arg, index) =>
@@ -275,17 +293,6 @@ function repeatedSuccess(c: ValidatorCore, body: Expr): readonly string[] {
     return unfold(c.env, expr.type).kind === "effect"
       ? step(valueEffects(expr.type), handled, after)
       : after;
-  }
-  /** The members of an inline `all` argument, which `all` runs one by one. */
-  function inlineMembers(
-    container: Expr | undefined,
-  ): readonly Expr[] | undefined {
-    if (container?.kind === "array" || container?.kind === "tuple") {
-      return container.elements;
-    }
-    return container?.kind === "record"
-      ? container.fields.map((field) => field.value)
-      : undefined;
   }
   /** The children that run when the node runs. A job runs its closure body. */
   function evaluated(expr: Expr): readonly Expr[] {

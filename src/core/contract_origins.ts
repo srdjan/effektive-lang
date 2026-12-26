@@ -291,12 +291,18 @@ function collectOuterRefNotes(
       }
       return current;
     }
-    if (fact?.kind === "race-all" && args[0] !== undefined) {
+    if (
+      args[0] !== undefined &&
+      (fact?.kind === "race-all" ||
+        (fact?.kind === "builtin" && fact.name === "all"))
+    ) {
       const inner = unparen(tree, args[0]);
-      if (kindOf(tree, inner) === SyntaxKind.ListExpr) {
+      const kind = kindOf(tree, inner);
+      if (kind === SyntaxKind.ListExpr || kind === SyntaxKind.RecordExpr) {
         let current = out;
-        for (const el of kidsOf(tree, inner)) {
-          current = visitDeferred(el, localRefs, current);
+        for (const member of kidsOf(tree, inner)) {
+          const branch = recordFieldParts(tree, member)?.value ?? member;
+          current = visitDeferred(branch, localRefs, current);
         }
         return current;
       }
