@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.27.2 - 2026-12-25
+
 - Gave the payment method of the playground example `pay.eff` an order identifier. Before, no gateway could recognize a repeated `idempotent` charge.
 
 - Restricted `race` to `readonly` service methods (`requirement-contract/003`, with independent IR validator parity). Before, a race of two `idempotent` methods passed the check, although a cancelled call and a successful call could both take effect.
