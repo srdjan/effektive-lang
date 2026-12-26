@@ -22,6 +22,8 @@ import {
   type ErrorId,
   type LocalId,
   SCOPE_CAPABILITY,
+  type ServiceDecl,
+  type ServiceId,
   type ValueId,
 } from "./ir.ts";
 import type { SolvedLookup } from "./signatures.ts";
@@ -81,6 +83,8 @@ type ArchitectureRuleInput = PolicyBaseInput & {
   readonly rules: readonly ArchitectureRuleConfig[];
   readonly solved: SolvedLookup;
   readonly ambient: ReadonlyMap<ValueId, AmbientUsage>;
+  /** Local and imported services by identity. */
+  readonly services: ReadonlyMap<ServiceId, ServiceDecl>;
 };
 
 function effectiveRequirements(
@@ -277,6 +281,30 @@ export function architectureRuleDiagnostics(
             }, which the \`architecture\` rule for \`${input.module}\` forbids`,
             nameSpan,
             requirementRelatedSpans(input.info, fn, forbidden),
+          );
+        }
+      }
+      if (rule.readonlyServices !== undefined) {
+        const unmarked = serviceCaps.filter((cap) => {
+          const svc = serviceOfCapability(cap);
+          const service = svc === undefined
+            ? undefined
+            : input.services.get(svc);
+          const method = service?.methods.find((candidate) =>
+            candidate.id === cap
+          );
+          return method?.replayability !== "readonly";
+        });
+        if (unmarked.length > 0) {
+          found[found.length] = makeDiagnosticWithRelated(
+            "requirement-contract/004",
+            `\`${name}\` requires ${
+              unmarked.map((cap) => `\`${shortName(cap)}\``).join(", ")
+            }, which ${
+              unmarked.length === 1 ? "is" : "are"
+            } not \`readonly\`; the \`architecture\` rule for \`${input.module}\` allows only \`readonly\` service methods`,
+            nameSpan,
+            requirementRelatedSpans(input.info, fn, unmarked),
           );
         }
       }

@@ -736,6 +736,7 @@ export function checkModuleStep(
       constants: bodies.constants.values(),
       solved: bodies.solved,
       ambient: ambient,
+      services: declarations.env.services,
     });
   const graph = buildTypeGraph(declarations, bodies.solved);
   const checkedDiagnostics = [

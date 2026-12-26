@@ -1,0 +1,54 @@
+{
+  "inputs": {
+    "commands/archive.eff": "sha256:ebfed43163aedafcef20c2d845aee8e7ddbef439e06705eb703ca37adb9c368a",
+    "effektive.json": "sha256:df4019b8e0d7da70ae21a7bed2678109679e0bfcd986da060352fa1c5e354c06",
+    "queries/direct.eff": "sha256:0f7f9021dd2462c5903085c12be4576dd78c12da096bd7a119b131fb2778d870",
+    "queries/helper.eff": "sha256:b6ab8a4f1b9a2d4b8409f0a82cadcc85e1f76e72c81d04ea3397e9082a036bdf",
+    "queries/imported.eff": "sha256:6e51399e77d308c337c56a8c112a819d266171982f1aef268520350a6f8b8759",
+    "queries/read.eff": "sha256:7efa03cdd7d3a09225980423101b8f817b21ca815fcf13a3ae43c0f8a9ce38d9",
+    "store.eff": "sha256:de1470744817654f6f9901d0e5860ef1578ebc9440f321320d80173af9befa7d"
+  },
+  "scenario": "cli/readonly-services",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "6 modules, 3 diagnostics\n",
+      "stdout": "queries/direct.eff:3:14: error requirement-contract/004: `query` requires `Store.save`, which is not `readonly`; the `architecture` rule for `queries/direct` allows only `readonly` service methods\nqueries/direct.eff:4:3: note: requires `Store.save` here\nqueries/helper.eff:5:14: error requirement-contract/004: `query` requires `Store.save`, which is not `readonly`; the `architecture` rule for `queries/helper` allows only `readonly` service methods\nqueries/helper.eff:6:3: note: requires `Store.save` here\nqueries/imported.eff:4:14: error requirement-contract/004: `query` requires `Store.save`, which is not `readonly`; the `architecture` rule for `queries/imported` allows only `readonly` service methods\nqueries/imported.eff:4:57: note: requires `Store.save` here\n"
+    },
+    {
+      "argv": [
+        "check",
+        ".",
+        "--fix"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "6 modules, 3 diagnostics\n",
+      "stdout": "queries/direct.eff:3:14: error requirement-contract/004: `query` requires `Store.save`, which is not `readonly`; the `architecture` rule for `queries/direct` allows only `readonly` service methods\nqueries/direct.eff:4:3: note: requires `Store.save` here\nqueries/helper.eff:5:14: error requirement-contract/004: `query` requires `Store.save`, which is not `readonly`; the `architecture` rule for `queries/helper` allows only `readonly` service methods\nqueries/helper.eff:6:3: note: requires `Store.save` here\nqueries/imported.eff:4:14: error requirement-contract/004: `query` requires `Store.save`, which is not `readonly`; the `architecture` rule for `queries/imported` allows only `readonly` service methods\nqueries/imported.eff:4:57: note: requires `Store.save` here\n"
+    },
+    {
+      "kind": "edit",
+      "path": "effektive.json",
+      "sha256": "sha256:117c2cc307f0fb0af0614d8f8403828c2a61ef1655d794bc0f668ebfd0d63aee"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: effektive.json is not a valid project file: architecture entry 1 `readonlyServices` must be boolean\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

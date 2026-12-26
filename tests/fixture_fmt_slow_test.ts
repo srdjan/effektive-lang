@@ -23,6 +23,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/written-contracts-scope",
   "e2e/cli/config-error-exit-2",
   "e2e/cli/architecture-service-pattern",
+  "e2e/cli/readonly-services",
   "e2e/cli/inferred-input-diagnostics",
   "e2e/cli/inferred-contract-selection",
   "e2e/cli/pure-callback-rejects-effect",

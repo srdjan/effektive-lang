@@ -1,0 +1,4 @@
+import { Key, Store } from "../store.eff"
+import { archive } from "../commands/archive.eff"
+
+export const query = (id: Key): void with Store.save ~> archive(id)

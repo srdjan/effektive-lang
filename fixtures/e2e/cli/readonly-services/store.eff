@@ -1,0 +1,6 @@
+export type Key = string
+
+export service Store {
+  readonly load(id: Key): Key
+  idempotent save(id: Key): void
+}

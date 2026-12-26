@@ -1,0 +1,6 @@
+import { Key, Store } from "../store.eff"
+
+export const query = (id: Key): Key with Store.load | Store.save ~> {
+  Store.save(id)
+  Store.load(id)
+}

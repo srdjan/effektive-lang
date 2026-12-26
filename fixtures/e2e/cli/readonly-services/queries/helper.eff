@@ -1,0 +1,8 @@
+import { Key, Store } from "../store.eff"
+
+const touch = (id: Key): void ~> Store.save(id)
+
+export const query = (id: Key): Key with Store.load | Store.save ~> {
+  touch(id)
+  Store.load(id)
+}
