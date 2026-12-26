@@ -1,6 +1,7 @@
 // Runtime behavior of `uninterruptible`. Each test compiles one
 // module with independent validation, type-checks the emitted TypeScript under
-// the strict target options, and runs it.
+// the strict target options, and runs it. A test clock drives the delays, so
+// machine load cannot change the order of the timers.
 
 import { assertEquals } from "@std/assert";
 import { compileAndRun } from "./target_helpers.ts";
@@ -27,15 +28,31 @@ export const raced = (): Int with Log.seen ~>
   ])
 `;
 
-const PRELUDE = `import { Effect, Layer } from "effect";
-import { Log, guarded, open, raced } from "./main.ts";
-const events: string[] = [];
-const Live = Layer.succeed(Log)({
-  seen: (name) => Effect.sync(() => { events.push(name); }),
-});
-const tag = async (e: Effect.Effect<unknown, { readonly _tag: string }, Log>) => {
-  const r = await Effect.runPromise(Effect.flip(e).pipe(Effect.provide(Live)));
-  return r._tag;
+// Runs a program for 100 virtual milliseconds. Returns the events in order: each
+// `Log.seen` call, and the result of the program or the tag of its failure.
+const PRELUDE = `import { Effect, Fiber, Layer } from "effect";
+import { TestClock } from "effect/testing";
+import { guarded, Log, open, raced } from "./main.ts";
+const run = (program: Effect.Effect<number, { readonly _tag: string }, Log>) => {
+  const events: unknown[] = [];
+  const add = (event: unknown) => { events.push(event); };
+  const Live = Layer.succeed(Log)({
+    seen: (name) => Effect.sync(() => add(name)),
+  });
+  return Effect.runPromise(Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(
+      Effect.match(program.pipe(Effect.provide(Live)), {
+        onFailure: (error) => add(error._tag),
+        onSuccess: add,
+      }),
+    );
+    for (let ms = 0; ms < 100; ms++) {
+      yield* Effect.yieldNow;
+      yield* TestClock.adjust(1);
+    }
+    yield* Fiber.join(fiber);
+    return events;
+  }).pipe(Effect.provide(TestClock.layer())));
 };
 `;
 
@@ -43,36 +60,28 @@ Deno.test("an uninterruptible job finishes before the TimeoutError surfaces", as
   const result = await compileAndRun(
     SOURCE,
     `${PRELUDE}
-const a = await tag(guarded());
-const afterGuarded = [...events];
-console.log(JSON.stringify({ a, afterGuarded }));
+console.log(JSON.stringify(await run(guarded())));
 `,
   );
-  assertEquals(result, {
-    a: "TimeoutError",
-    afterGuarded: ["done"],
-  });
+  assertEquals(result, ["done", "TimeoutError"]);
 });
 
 Deno.test("without uninterruptible the same job is cut off", async () => {
   const result = await compileAndRun(
     SOURCE,
     `${PRELUDE}
-const a = await tag(open());
-await new Promise((r) => setTimeout(r, 80));
-console.log(JSON.stringify({ a, events }));
+console.log(JSON.stringify(await run(open())));
 `,
   );
-  assertEquals(result, { a: "TimeoutError", events: [] });
+  assertEquals(result, ["TimeoutError"]);
 });
 
 Deno.test("a race loser inside uninterruptible still completes its job", async () => {
   const result = await compileAndRun(
     SOURCE,
     `${PRELUDE}
-const winner = await Effect.runPromise(raced().pipe(Effect.provide(Live)));
-console.log(JSON.stringify({ winner, events }));
+console.log(JSON.stringify(await run(raced())));
 `,
   );
-  assertEquals(result, { winner: 2, events: ["loser-done"] });
+  assertEquals(result, ["loser-done", 2]);
 });
