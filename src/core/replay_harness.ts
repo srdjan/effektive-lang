@@ -1050,7 +1050,8 @@ function emitMethodStub(
     return `${JSON.stringify(method.name)}: () => Effect.void`;
   }
   if (method.replayability === "readonly") {
-    return `${JSON.stringify(method.name)}: (...args: readonly unknown[]) => {
+    return `${JSON.stringify(method.name)}: (...input: readonly unknown[]) => {
+      const args = [${JSON.stringify(method.id)}, ...input];
       const found = memo.find((entry) => Equal.equals(entry[0], args));
       if (found !== undefined) {
         return Effect.succeed(found[1] as never);

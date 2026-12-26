@@ -83,7 +83,7 @@
       ],
       "exit": 0,
       "files": {
-        "replay_check.ts": "sha256:7e78352e4abd8cd1a1de2f72cdf1f0615b5505022e153a2c05175932884a8b31"
+        "replay_check.ts": "sha256:66507a8b3be4681a1bb1ad57e334deb4fda2e2c9dddceac13fa8d50e7734d65c"
       },
       "kind": "cli",
       "stderr": "wrote replay harness to replay_check.ts (4 runnable, 0 skipped)\n",

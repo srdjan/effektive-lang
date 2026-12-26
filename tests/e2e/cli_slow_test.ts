@@ -2665,3 +2665,20 @@ Deno.test("cli check rejects an architecture service pattern that names a method
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli test keeps the generated results of each readonly method apart", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "replay-method-cache" },
+    async (project) => {
+      const run = await project.cli(["test", "."]);
+      assertEquals(run.exit, 0, run.stdout + run.stderr);
+      assertEquals(
+        run.stdout,
+        "Deterministic replay (seed 1, 12 samples/export):\n" +
+          "  PASS  m#report (effect) — 12 samples, replay OK\n\n" +
+          "Summary: 1 passed, 0 failed, 0 skipped (seed 1)\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

@@ -6,6 +6,8 @@
 
 - Rejected a service pattern that names a method, such as `"m#Store.save"`, in `allowServices` and `forbidServices`. Before, the pattern matched no service: `forbidServices` reported nothing, and `allowServices` refused the permitted method too. The project file is now invalid, and the command exits 2.
 
+- Fixed the generated services of `effektive test`. Before, all `readonly` methods shared one result cache, so two methods with equal arguments could get the same value, and a correct export failed with a `TypeError`.
+
 ## 0.27.2 - 2026-12-25
 
 - Gave the payment method of the playground example `pay.eff` an order identifier. Before, no gateway could recognize a repeated `idempotent` charge.

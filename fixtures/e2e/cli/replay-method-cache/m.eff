@@ -1,0 +1,20 @@
+export type Int = int
+export type Text = string
+export type Report = { count: int, name: string, label: string }
+
+export service Reader {
+  readonly count(): Int
+  readonly name(): Text
+}
+
+export service Labels {
+  readonly count(): Text
+}
+
+// A second read with equal arguments must agree with the first. If it does not, the sum overflows.
+export const report = (): Report with Labels.count | Reader.count | Reader.name ~> {
+  const first = Reader.count()
+  const again = Reader.count()
+  const count = if (first === again) { first } else { Int(9007199254740991) + 1 }
+  { count: count, name: Reader.name(), label: Labels.count() }
+}
