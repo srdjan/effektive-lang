@@ -55,7 +55,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Contract diff: MINOR (0 breaking, 3 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent\n  MINOR  type NonNeg: strengthened refinement on sealed type\n  MINOR  value extra: added export\n"
+      "stdout": "Contract diff: MINOR (0 breaking, 3 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent; each host Layer must now obey the `idempotent` rule\n  MINOR  type NonNeg: strengthened refinement on sealed type\n  MINOR  value extra: added export\n"
     },
     {
       "kind": "edit",
@@ -181,7 +181,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Contract diff: MAJOR (13 breaking, 9 compatible)\n\nmodule api:\n  MAJOR  error Missing: changed error fields\n  MAJOR  error RateLimited: removed exported error\n  MAJOR  service Store: added method `ping` (breaks Layer adapters)\n  MAJOR  service Store: changed signature of method `find`\n  MAJOR  service Store: removed method `save`\n  MAJOR  type Active: changed tagged record representation\n  MAJOR  type Closed: changed base type\n  MAJOR  type NonNeg: strengthened refinement on open type\n  MAJOR  type Positive: weakened refinement predicate\n  MAJOR  type State: changed alias definition\n  MAJOR  value checkedEntry: stopped validating raw input at parameter 1\n  MAJOR  value format: changed parameter count from 1 to 2\n  MAJOR  value version: changed type incompatibly\n  MINOR  error AddedErr: added exported error\n  MINOR  service ExtraSvc: added exported service\n  MINOR  type NonNeg: unsealed previously sealed type\n  MINOR  value checkedEntry: changed from effect (`~>`) to pure (`=>`)\n  MINOR  value checkedEntry: removed failure `SchemaError`\n  MINOR  value load: changed from effect (`~>`) to pure (`=>`)\n  MINOR  value load: removed failure `Missing`\n  MINOR  value load: removed requirement `Store.find`\n\nmodule extra:\n  MINOR  added exported module\n"
+      "stdout": "Contract diff: MAJOR (13 breaking, 9 compatible)\n\nmodule api:\n  MAJOR  error Missing: changed error fields\n  MAJOR  error RateLimited: removed exported error\n  MAJOR  service Store: added method `ping` (breaks Layer adapters)\n  MAJOR  service Store: changed signature of method `find`\n  MAJOR  service Store: removed method `save`\n  MAJOR  type Active: changed tagged record representation\n  MAJOR  type Closed: changed base type\n  MAJOR  type NonNeg: strengthened refinement on open type\n  MAJOR  type Positive: weakened refinement predicate\n  MAJOR  type State: changed alias definition\n  MAJOR  value checkedEntry: stopped validating raw input at parameter 1\n  MAJOR  value format: changed parameter count from 1 to 2\n  MAJOR  value version: changed type incompatibly\n  MINOR  error AddedErr: added exported error\n  MINOR  service ExtraSvc: added exported service\n  MINOR  type NonNeg: unsealed previously sealed type\n  MINOR  value checkedEntry: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n  MINOR  value checkedEntry: removed failure `SchemaError`\n  MINOR  value load: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n  MINOR  value load: removed failure `Missing`\n  MINOR  value load: removed requirement `Store.find`\n\nmodule extra:\n  MINOR  added exported module\n"
     },
     {
       "kind": "edit",
@@ -225,7 +225,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Contract diff: MAJOR (1 breaking, 6 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `find` from non-idempotent write to readonly\n  MINOR  type Positive: unsealed previously sealed type\n  MINOR  value format: changed from effect (`~>`) to pure (`=>`)\n  MINOR  value format: removed ambient Clock dependency\n  MINOR  value load: removed failure `RateLimited`\n  MINOR  value load: removed requirement `Store.save`\n\nmodule extra:\n  MAJOR  removed exported module\n"
+      "stdout": "Contract diff: MAJOR (1 breaking, 6 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `find` from non-idempotent write to readonly; each host Layer must now obey the `readonly` rule\n  MINOR  type Positive: unsealed previously sealed type\n  MINOR  value format: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n  MINOR  value format: removed ambient Clock dependency\n  MINOR  value load: removed failure `RateLimited`\n  MINOR  value load: removed requirement `Store.save`\n\nmodule extra:\n  MAJOR  removed exported module\n"
     },
     {
       "kind": "edit",

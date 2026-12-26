@@ -18,6 +18,8 @@
 
 - Fixed the defect text of `effektive test`, which held the temporary directory. Before, two equal runs printed different text. It also no longer shows the stack frames of dependencies.
 
+- Made `diff` name the host effect of two `MINOR` changes. A change from effect to pure now says that a TypeScript caller that runs the result as an Effect stops compiling. A stronger replayability marker now says that each host Layer must obey the new rule. The level and the exit code did not change.
+
 - Fixed the file selection of `check --audit-host`. Before, a hand-written file that started with `// Generated from` escaped the audit. The audit now exempts only the complete generated header. It reads the same directories as the compiler, so it now scans `dist/` and skips each directory whose name starts with `.`.
 
 - Rejected a service pattern that names a method, such as `"m#Store.save"`, in `allowServices` and `forbidServices`. Before, the pattern matched no service: `forbidServices` reported nothing, and `allowServices` refused the permitted method too. The project file is now invalid, and the command exits 2.

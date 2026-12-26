@@ -428,7 +428,7 @@ function diffFunctionValue(
         "minor",
         "value",
         name,
-        "changed from effect (`~>`) to pure (`=>`)",
+        "changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling",
       );
   }
   const failDiff = compareEffectLists(
@@ -756,7 +756,11 @@ function diffServiceDecl(
           after.name,
           `strengthened replayability of method \`${methodName}\` from ${
             replayabilityLabel(bm.replayability)
-          } to ${replayabilityLabel(am.replayability)}`,
+          } to ${
+            replayabilityLabel(am.replayability)
+          }; each host Layer must now obey the \`${
+            replayabilityLabel(am.replayability)
+          }\` rule`,
         );
       }
     }

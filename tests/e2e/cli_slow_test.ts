@@ -1119,7 +1119,7 @@ Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract chan
       );
       assert(
         minor.stdout.includes(
-          "MINOR  service Store: strengthened replayability of method `save`",
+          "MINOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent; each host Layer must now obey the `idempotent` rule\n",
         ),
       );
       assert(
@@ -1338,7 +1338,7 @@ Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract chan
       );
       assert(
         broad.stdout.includes(
-          "MINOR  value load: changed from effect (`~>`) to pure (`=>`)",
+          "MINOR  value load: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n",
         ),
         broad.stdout,
       );
