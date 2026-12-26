@@ -696,7 +696,8 @@ Deno.test("E6: auditHostProject skips generated modules, decl files, ignored dir
     "effektive.json": "{}",
     "app.eff": "type Int = int\nexport const x = (): Int => 1\n",
     "app.ts": "export const x = () => (1 as any);\n", // paired with app.eff -> skipped
-    "stale.ts": "// Generated from old.eff\nexport const y = 1 as any;\n", // header -> skipped
+    "stale.ts":
+      "// Generated from old.eff by the Effektive compiler. Do not edit.\nexport const y = 1 as any;\n", // header -> skipped
     "types.d.ts": "export type X = any; const y = 1 as any;\n", // .d.ts -> skipped
     "types.d.mts": "const y = 1 as any;\n",
     "types.d.cts": "const y = 1 as any;\n",
@@ -723,10 +724,15 @@ Deno.test("E6: auditHostProject skips generated modules, decl files, ignored dir
   };
 
   const report = auditHostProject(wrappedIo, ROOT, new Set(["app.ts"]));
-  assertEquals(report.files, ["sub/bad.cts", "sub/clean.mts"]);
-  assertEquals(report.findings.length, 1);
-  assertEquals(report.findings[0]!.span.source, "sub/bad.cts");
-  assertEquals(report.findings[0]!.code, "host-audit/001");
+  assertEquals(report.files, [
+    "dist/bundle.ts",
+    "sub/bad.cts",
+    "sub/clean.mts",
+  ]);
+  assertEquals(
+    report.findings.map((f) => [f.span.source, f.code]),
+    [["dist/bundle.ts", "host-audit/001"], ["sub/bad.cts", "host-audit/001"]],
+  );
 });
 
 Deno.test("E6 CLI: `effektive check --audit-host` exits 0 on clean host and 1 on FFI escapes", async () => {

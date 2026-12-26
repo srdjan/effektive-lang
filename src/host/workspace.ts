@@ -15,7 +15,8 @@ import {
 import type { HostFs } from "./io.ts";
 import type { FileFailure } from "./ports.ts";
 
-function skippedDirectory(name: string): boolean {
+/** True for a directory name that no scan of the project enters. */
+export function skippedDirectory(name: string): boolean {
   return name.startsWith(".") || name === "node_modules";
 }
 

@@ -4,8 +4,15 @@
 // `.mts`/`.cts` files under the project root using a zero-dependency lexical
 // scanner so the packaged CLI bundle stays self-contained and offline-runnable.
 
-import { compareText, lineStarts, positionOf, type Span } from "../core/mod.ts";
+import {
+  compareText,
+  generatedSourceOf,
+  lineStarts,
+  positionOf,
+  type Span,
+} from "../core/mod.ts";
 import type { HostIo } from "../host/io.ts";
+import { skippedDirectory } from "../host/workspace.ts";
 
 export type HostAuditCode = "host-audit/001" | "host-audit/002";
 
@@ -22,16 +29,8 @@ export interface HostAuditReport {
   readonly texts: ReadonlyMap<string, string>;
 }
 
-const IGNORED_DIRS = new Set([
-  ".git",
-  "node_modules",
-  "dist",
-  ".effektive",
-]);
-
 const HOST_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts"] as const;
 const DECL_EXTENSIONS = [".d.ts", ".d.mts", ".d.cts"] as const;
-const GENERATED_PREFIX = "// Generated from ";
 
 function isHostTsPath(name: string): boolean {
   if (DECL_EXTENSIONS.some((ext) => name.endsWith(ext))) return false;
@@ -527,7 +526,7 @@ export function auditHostProject(
       compareText(a.name, b.name)
     );
     for (const entry of entries) {
-      if (entry.isDirectory && IGNORED_DIRS.has(entry.name)) continue;
+      if (entry.isDirectory && skippedDirectory(entry.name)) continue;
       const rel = joinRel(relDir, entry.name);
       const abs = joinFs(root, rel);
       const kind = io.fs.entryKind(abs);
@@ -540,7 +539,7 @@ export function auditHostProject(
       if (generatedTsPaths.has(rel)) continue;
       const text = io.fs.readText(abs);
       if (!text.ok) continue;
-      if (text.value.startsWith(GENERATED_PREFIX)) continue;
+      if (generatedSourceOf(text.value) !== undefined) continue;
       files.push(rel);
       texts.set(rel, text.value);
       for (const finding of auditHostSource(rel, text.value)) {

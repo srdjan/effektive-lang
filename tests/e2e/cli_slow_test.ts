@@ -2021,6 +2021,36 @@ Deno.test("cli proves total get indexing, tryInt, safe-int elision, and --audit-
       );
       await project.remove("bad_host.ts");
 
+      // Only the complete generated header exempts a file. The audit reads the
+      // same directories as the compiler: `dist/` but no dot directory.
+      const unsafe = "export const bypass = (x: unknown) => x as any;\n";
+      await project.edit(
+        "notes.ts",
+        `// Generated from my notes, edited by hand.\n${unsafe}`,
+      );
+      await project.edit(
+        "stale.ts",
+        "// Generated from old.eff by the Effektive compiler. Do not edit.\n" +
+          unsafe,
+      );
+      await project.edit("dist/host.ts", unsafe);
+      await project.edit(".cache/host.ts", unsafe);
+      const ownership = await project.cli(["check", ".", "--audit-host"]);
+      assertEquals(ownership.exit, 1, ownership.stdout + ownership.stderr);
+      assertEquals(
+        ownership.stdout.trimEnd().split("\n").map((line) =>
+          line.split(" ")[0]
+        ),
+        ["dist/host.ts:1:41:", "notes.ts:2:41:"],
+      );
+      assert(
+        ownership.stderr.includes("host audit: 3 files scanned, 2 findings"),
+        ownership.stderr,
+      );
+      for (
+        const path of ["notes.ts", "stale.ts", "dist/host.ts", ".cache/host.ts"]
+      ) await project.remove(path);
+
       // Unguarded `get` and unit-typed `tryInt` fail `check`.
       await project.edit(
         "bad.eff",

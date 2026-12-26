@@ -68,6 +68,58 @@
     },
     {
       "kind": "edit",
+      "path": "notes.ts",
+      "sha256": "sha256:25f8fbd850812959b42d45dbc49b265b8ae64bd8b7d4445b0ba8bbf1d99f3bce"
+    },
+    {
+      "kind": "edit",
+      "path": "stale.ts",
+      "sha256": "sha256:9af08a3cc01c6b8d919ea8c4a29787d5541357c3431cf8654872d1b4511c71f6"
+    },
+    {
+      "kind": "edit",
+      "path": "dist/host.ts",
+      "sha256": "sha256:aed97ca264ca2e26f9300144c72ea44c0421800209c8e223902067f9fe498624"
+    },
+    {
+      "kind": "edit",
+      "path": ".cache/host.ts",
+      "sha256": "sha256:aed97ca264ca2e26f9300144c72ea44c0421800209c8e223902067f9fe498624"
+    },
+    {
+      "argv": [
+        "check",
+        ".",
+        "--audit-host"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics\nhost audit: 3 files scanned, 2 findings\n",
+      "stdout": "dist/host.ts:1:41: error host-audit/001: unsafe `as any` assertion bypasses host-boundary type checks\nnotes.ts:2:41: error host-audit/001: unsafe `as any` assertion bypasses host-boundary type checks\n"
+    },
+    {
+      "kind": "edit",
+      "path": "notes.ts",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "stale.ts",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "dist/host.ts",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": ".cache/host.ts",
+      "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
       "path": "bad.eff",
       "sha256": "sha256:bc97feb0f39f87dd058c1c3437b97320e52e2b53cb1d8a8380eedaefde6af038"
     },
