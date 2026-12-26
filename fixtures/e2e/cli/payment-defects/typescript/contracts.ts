@@ -33,3 +33,17 @@ export class Gateway
   extends Context.Service<Gateway, PaymentGateway>()("Gateway") {}
 export class BackupGateway
   extends Context.Service<BackupGateway, PaymentGateway>()("BackupGateway") {}
+
+export class LedgerDown extends Schema.TaggedError<LedgerDown>()("LedgerDown", {
+  order: OrderId,
+}) {}
+export class MailDown extends Schema.TaggedError<MailDown>()("MailDown", {
+  order: OrderId,
+}) {}
+
+export class Ledger extends Context.Service<Ledger, {
+  readonly save: (order: Paid) => Effect.Effect<void, LedgerDown>;
+}>()("Ledger") {}
+export class Mail extends Context.Service<Mail, {
+  readonly send: (order: OrderId) => Effect.Effect<void, MailDown>;
+}>()("Mail") {}

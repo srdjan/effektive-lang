@@ -25,3 +25,14 @@ export service BackupGateway {
   readonly fee(order: OrderId): Cents fails GatewayDown
   charge(order: OrderId, cents: Cents): Paid fails GatewayDown
 }
+
+export error LedgerDown = { order: OrderId }
+export error MailDown = { order: OrderId }
+
+export service Ledger {
+  idempotent save(order: Paid): void fails LedgerDown
+}
+
+export service Mail {
+  idempotent send(order: OrderId): void fails MailDown
+}

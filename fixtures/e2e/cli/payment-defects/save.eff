@@ -1,0 +1,7 @@
+import { Ledger, Mail, Paid } from "./contracts.eff"
+
+export const record = (order: Paid): void with Ledger.save | Mail.send ~>
+  retry({
+    Ledger.save(order)
+    Mail.send(order.id)
+  }, { times: 3 })

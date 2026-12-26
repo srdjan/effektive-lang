@@ -1,4 +1,4 @@
-// Five payment defects, each written once in Effektive and once in strict
+// Six payment defects, each written once in Effektive and once in strict
 // Effect TypeScript. The test states what each side refuses, so a public
 // comparison of the two can rely on it.
 
@@ -30,7 +30,7 @@ function refusals(stdout: string): readonly string[] {
     .map((line) => line.replace(/^(\S+?):.*?: error (\S+):.*$/, "$1 $2"));
 }
 
-Deno.test("cli check refuses five payment defects, and strict Effect TypeScript refuses one of them", async () => {
+Deno.test("cli check refuses six payment defects, and strict Effect TypeScript refuses one of them", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "payment-defects" },
     async (project) => {
@@ -41,6 +41,7 @@ Deno.test("cli check refuses five payment defects, and strict Effect TypeScript 
         "hidden.eff requirement-contract/001",
         "race.eff requirement-contract/003",
         "retry.eff requirement-contract/003",
+        "save.eff requirement-contract/003",
         "ship.eff lifecycle/005",
       ]);
 
@@ -50,9 +51,10 @@ Deno.test("cli check refuses five payment defects, and strict Effect TypeScript 
           hidden: await typeCheck(project, "hidden"),
           race: await typeCheck(project, "race"),
           retry: await typeCheck(project, "retry"),
+          save: await typeCheck(project, "save"),
           ship: await typeCheck(project, "ship"),
         },
-        { audit: 0, hidden: 1, race: 0, retry: 0, ship: 0 },
+        { audit: 0, hidden: 1, race: 0, retry: 0, save: 0, ship: 0 },
       );
 
       // `idempotent` covers a repeated call on one gateway. It does not cover a
@@ -70,6 +72,7 @@ Deno.test("cli check refuses five payment defects, and strict Effect TypeScript 
         "audit.eff requirement-contract/004",
         "hidden.eff requirement-contract/001",
         "race.eff requirement-contract/003",
+        "save.eff requirement-contract/003",
         "ship.eff lifecycle/005",
       ]);
 
@@ -96,6 +99,16 @@ export const pay = (order: OrderId, cents: Cents): Paid with Gateway.charge ~>
 
 export const fastestFee = (order: OrderId): Cents with BackupGateway.fee | Gateway.fee ~>
   race([Gateway.fee(order), BackupGateway.fee(order)])
+`,
+      );
+      await project.edit(
+        "save.eff",
+        `import { Ledger, Mail, Paid } from "./contracts.eff"
+
+export const record = (order: Paid): void with Ledger.save | Mail.send ~> {
+  retry(Ledger.save(order), { times: 3 })
+  retry(Mail.send(order.id), { times: 3 })
+}
 `,
       );
       await project.edit(
