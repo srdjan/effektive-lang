@@ -276,7 +276,7 @@ export const scheduleResult = (): RetrySchedule<Boom> =>
   assert(code.includes("result has non-data type"));
 });
 
-Deno.test("generateReplayHarness skips exports using unexported or non-data services", () => {
+Deno.test("generateReplayHarness skips an export that uses a non-data service method", () => {
   const harness = compileAndGenerate({
     "m.eff": `
 export type Int = int
@@ -293,9 +293,8 @@ export const usesBadSvc = (): Int with BadSvc.make ~> {
 }
 `,
   });
-  assertEquals(harness.runnableCount, 0);
-  assertEquals(harness.skippedCount, 2);
-  assert(harness.code.includes("service `PrivateSvc` is not exported"));
+  assertEquals(harness.runnableCount, 1);
+  assertEquals(harness.skippedCount, 1);
   assert(
     harness.code.includes("service method `BadSvc.make` returns non-data type"),
   );

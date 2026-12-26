@@ -2742,3 +2742,20 @@ Deno.test("cli test skips an export only for a service method that it requires",
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli test runs an export that requires a private service", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "replay-private-service" },
+    async (project) => {
+      const run = await project.cli(["test", "."]);
+      assertEquals(run.exit, 0, run.stdout + run.stderr);
+      assertEquals(
+        run.stdout,
+        "Deterministic replay (seed 1, 12 samples/export):\n" +
+          "  PASS  m#size (effect) — 12 samples, replay OK\n\n" +
+          "Summary: 1 passed, 0 failed, 0 skipped (seed 1)\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

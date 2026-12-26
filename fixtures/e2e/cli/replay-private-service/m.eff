@@ -1,0 +1,8 @@
+export type Int = int
+export type Key = string
+
+service Store {
+  readonly count(id: Key): Int
+}
+
+export const size = (id: Key): Int with Store.count ~> Store.count(id)

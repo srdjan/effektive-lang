@@ -1,0 +1,21 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:b88cf622ef6ce65559f26c34e15cc8f39b8484e5e333848eb13996b191b5a12a"
+  },
+  "scenario": "cli/replay-private-service",
+  "steps": [
+    {
+      "argv": [
+        "test",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  PASS  m#size (effect) — 12 samples, replay OK\n\nSummary: 1 passed, 0 failed, 0 skipped (seed 1)\n"
+    }
+  ],
+  "twins": {}
+}

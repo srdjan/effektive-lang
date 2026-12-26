@@ -96,7 +96,6 @@ type WorldDecls = {
   readonly types: ReadonlyMap<string, TypeDecl>;
   readonly errors: ReadonlyMap<string, ErrorDecl>;
   readonly services: ReadonlyMap<string, ServiceDecl>;
-  readonly exportedServices: ReadonlySet<string>;
   readonly recursiveTypes: ReadonlySet<string>;
 };
 
@@ -127,23 +126,15 @@ function collectWorld(modules: ReadonlyMap<string, ModuleIR>): WorldDecls {
   let types = emptyMap<string, TypeDecl>();
   let errors = emptyMap<string, ErrorDecl>();
   let services = emptyMap<string, ServiceDecl>();
-  let exportedServices = emptySet<string>();
   for (const name of [...modules.keys()].sort(compareText)) {
     const ir = modules.get(name);
     if (ir === undefined) continue;
-    const exported = setFrom<string>(ir.exports);
     for (const d of ir.declarations) {
       if (d.kind === "type") types = types.set(d.id, d);
       else if (d.kind === "error") errors = errors.set(d.id, d);
-      else if (d.kind === "service") {
-        services = services.set(d.id, d);
-        if (exported.has(d.id)) {
-          exportedServices = exportedServices.add(d.id);
-        }
-      }
+      else if (d.kind === "service") services = services.set(d.id, d);
     }
     for (const imp of ir.imports) {
-      const impExported = setFrom<string>(imp.exports);
       for (const t of imp.types) {
         if (!types.has(t.id)) types = types.set(t.id, t);
       }
@@ -152,9 +143,6 @@ function collectWorld(modules: ReadonlyMap<string, ModuleIR>): WorldDecls {
       }
       for (const s of imp.services) {
         if (!services.has(s.id)) services = services.set(s.id, s);
-        if (impExported.has(s.id)) {
-          exportedServices = exportedServices.add(s.id);
-        }
       }
     }
   }
@@ -163,7 +151,6 @@ function collectWorld(modules: ReadonlyMap<string, ModuleIR>): WorldDecls {
     types: types,
     errors: errors,
     services: services,
-    exportedServices: exportedServices,
     recursiveTypes: recursiveTypes,
   };
 }
@@ -1000,17 +987,6 @@ function classifyExport(
         usesScope: usesScope,
         requiredServices: [],
         skipReason: `unknown service ${svcId}`,
-      };
-    }
-    if (!world.exportedServices.has(svcId)) {
-      return {
-        module: moduleName,
-        fn: fn,
-        clock: clock,
-        random: random,
-        usesScope: usesScope,
-        requiredServices: [],
-        skipReason: `service \`${svc.name}\` is not exported`,
       };
     }
     const methods = svc.methods.filter((method) =>
