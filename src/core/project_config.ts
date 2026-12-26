@@ -108,7 +108,7 @@ export function describeConfigError(error: ConfigError): Text {
   {
     const kind_1 = error.tag;
     if (kind_1 === "missing") {
-      return `${error.path} does not exist`;
+      return `${error.path} does not exist; create it with the content \`{}\``;
     } else if (kind_1 === "unreadable") {
       return `${error.path} cannot be read: ${error.message}`;
     } else if (kind_1 === "malformed-json") {

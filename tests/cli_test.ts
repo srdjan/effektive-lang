@@ -297,7 +297,7 @@ Deno.test("usage and configuration errors exit 2", async () => {
       "missing project file",
       ["check", ROOT],
       { [`${ROOT}/a.eff`]: "" },
-      "effektive: /proj/effektive.json does not exist",
+      "effektive: /proj/effektive.json does not exist; create it with the content `{}`",
     ],
     [
       "malformed project file",
@@ -329,7 +329,7 @@ Deno.test("a configuration error names the file and the reason", async () => {
   const missing = await run(["check", ROOT], { [`${ROOT}/a.eff`]: "" });
   assertEquals(
     missing.stderr,
-    "effektive: /proj/effektive.json does not exist\n",
+    "effektive: /proj/effektive.json does not exist; create it with the content `{}`\n",
   );
 });
 

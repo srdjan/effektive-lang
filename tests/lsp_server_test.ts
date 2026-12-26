@@ -970,7 +970,7 @@ Deno.test("a deleted root effektive.json keeps its open document and publishes t
   ]);
   assertEquals(
     h.published()[0].diagnostics.map((d) => d.message),
-    [`${ROOT}/effektive.json does not exist`],
+    [`${ROOT}/effektive.json does not exist; create it with the content \`{}\``],
   );
 });
 

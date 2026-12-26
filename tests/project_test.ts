@@ -57,7 +57,7 @@ Deno.test("a missing effektive.json is an error value", () => {
   assertEquals(result.error, { tag: "missing", path: "proj/effektive.json" });
   assertEquals(
     describeConfigError(result.error),
-    "proj/effektive.json does not exist",
+    "proj/effektive.json does not exist; create it with the content `{}`",
   );
 });
 

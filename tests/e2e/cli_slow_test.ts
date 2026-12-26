@@ -423,7 +423,7 @@ Deno.test("cli build --tsc writes a TypeScript file for each module of the appli
   assertReceipt(receipt);
 });
 
-Deno.test("cli check exits 2 and names an effektive.json that is not an object", async () => {
+Deno.test("cli check exits 2 and names an effektive.json that is not an object or is missing", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "config-error-exit-2" },
     async (project) => {
@@ -432,6 +432,13 @@ Deno.test("cli check exits 2 and names an effektive.json that is not an object",
       assertEquals(
         step.stderr,
         "effektive: effektive.json is not a valid project file: the top level must be an object\n",
+      );
+      await project.remove("effektive.json");
+      const missing = await project.cli(["check", "."]);
+      assertEquals(missing.exit, 2);
+      assertEquals(
+        missing.stderr,
+        "effektive: effektive.json does not exist; create it with the content `{}`\n",
       );
     },
   );
