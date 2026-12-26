@@ -12,6 +12,7 @@ import {
   TIMEOUT_ERROR_ID,
   type Type,
 } from "../../ir.ts";
+import { parseBuiltinId } from "../builtins.ts";
 import { exprChildren } from "../expr_walk.ts";
 
 const DURATION: Type = { kind: "named", id: DURATION_ID };
@@ -61,14 +62,15 @@ function isLocalRefExpr(
     isLocalRefExpr(expr.else, localRefs);
 }
 
-function builtinPrefixOf(expr: Expr): string | undefined {
-  if (expr.kind !== "reference" || !expr.target.startsWith("value:$builtin/")) {
-    return undefined;
-  }
-  const rest = expr.target.slice("value:$builtin/".length);
-  const slash = rest.indexOf("/");
-  return slash < 0 ? undefined : rest.slice(0, slash);
-}
+/** The builtins that run their callback one time for each item. */
+const LOOP_BUILTINS: readonly string[] = [
+  "map",
+  "traverse",
+  "filter",
+  "filterMap",
+  "fold",
+  "reduce1",
+];
 
 export function hasOuterRefWrite(
   expr: Expr,
@@ -159,13 +161,9 @@ export function hasOuterRefWrite(
           : hasOuterRefWrite(field.value, localRefs, setOnly)
       );
   }
-  if (expr.kind === "call") {
-    const builtin = builtinPrefixOf(expr.callee);
-    if (
-      builtin === "map" || builtin === "traverse" ||
-      builtin === "filter" || builtin === "filterMap" ||
-      builtin === "fold" || builtin === "reduce1"
-    ) {
+  if (expr.kind === "call" && expr.callee.kind === "reference") {
+    const builtin = parseBuiltinId(expr.callee.target)?.name;
+    if (builtin !== undefined && LOOP_BUILTINS.includes(builtin)) {
       const callbackIndex = builtin === "fold" ? 2 : 1;
       return expr.arguments.some((arg, index) =>
         index === callbackIndex
@@ -188,16 +186,6 @@ type Attempt = {
 };
 
 const NO_EFFECTS: Effects = { failures: [], requirements: [] };
-
-/** The builtins that run their callback one time for each item. */
-const LOOP_BUILTINS: readonly string[] = [
-  "map",
-  "traverse",
-  "filter",
-  "filterMap",
-  "fold",
-  "reduce1",
-];
 
 /**
  * The idempotent methods that can succeed in the retry body `body` before a

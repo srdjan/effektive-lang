@@ -50,7 +50,8 @@ function hasLineTerminator(text: string): boolean {
   );
 }
 
-function parseBuiltinId(id: string): ParsedBuiltinId | undefined {
+/** The module and the name of a builtin instance identity, or undefined for any other identity. */
+export function parseBuiltinId(id: string): ParsedBuiltinId | undefined {
   const marker = "#$builtin/";
   const markerAt = id.lastIndexOf(marker);
   if (!id.startsWith("value:") || markerAt <= "value:".length) return undefined;

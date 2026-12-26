@@ -14,6 +14,7 @@ import {
 import { validateProject } from "../src/core/validate_project.ts";
 import type { Execution, Expr, Field, ModuleIR, Type } from "../src/core/ir.ts";
 import { SCHEMA_ERROR_ID, SCOPE_CAPABILITY } from "../src/core/ir.ts";
+import { exprChildren } from "../src/core/validate/expr_walk.ts";
 import { validateModule } from "../src/core/validate/index.ts";
 import { isSubset, minus, sortedUnique } from "../src/core/validate/sets.ts";
 import { fits, same, show, type TypeEnv } from "../src/core/validate/typing.ts";
@@ -2692,34 +2693,41 @@ export const runSched = (): Int fails TimeoutError ~> timeout(retry({ log("x"); 
 });
 
 Deno.test("validator rejects a forged retry job that writes an outer Ref", () => {
-  const source = `type Int = int
-export const ok = (outer: Ref<Int>): void ~>
+  const rows: readonly string[] = [
+    "setRef(local, zero)",
+    "map([1, 2], (x) ~> setRef(local, zero))",
+    "filter([1, 2], (x) ~> { setRef(local, zero); true })",
+    "filterMap([1, 2], (x) ~> { setRef(local, zero); Some(x) })",
+    "fold([1, 2], 0, (sum, x) ~> { setRef(local, zero); sum + x })",
+    "reduce1([1, 2], (sum, x) ~> { setRef(local, zero); sum + x })",
+    "map([1, 2], (x) ~> map([x], (y) ~> setRef(local, zero)))",
+  ];
+  const setRefs = (expr: Expr): readonly Expr[] => [
+    ...(expr.kind === "set-ref" ? [expr.ref] : []),
+    ...exprChildren(expr).flatMap(setRefs),
+  ];
+  for (const body of rows) {
+    const source = `type Int = int
+const job = (outer: Ref<Int>, zero: Int) ~>
   retry({
-    const local = makeRef(0)
-    setRef(local, 1)
+    const local = makeRef(zero)
+    ${body}
   }, { times: 1 })
 `;
-  const ir = structuredClone(loweredModule(source));
-  const fn = ir.declarations.find((d) => d.kind === "function");
-  assert(fn !== undefined && fn.kind === "function");
-  assert(fn.body.kind === "retry");
-  assert(fn.body.job.kind === "closure");
-  assert(fn.body.job.body.kind === "block");
-  assert(fn.body.job.body.result.kind === "set-ref");
-  assert(fn.body.job.body.result.ref.kind === "reference");
-  // Retarget the set-ref from the retry-local Ref to the outer function parameter.
-  (fn.body.job.body.result.ref as { target: string }).target =
-    fn.parameters[0].id;
-  const msgs = validateModule(ir, new Map([["m.eff", source]])).map((d) =>
-    `${d.code} ${d.message}`
-  );
-  assert(
-    msgs.some((m) =>
-      m.startsWith("validation/003") &&
-      m.includes("retry cannot write an outer Ref")
-    ),
-    JSON.stringify(msgs),
-  );
+    const ir = structuredClone(loweredModule(source));
+    const fn = ir.declarations[1];
+    assert(fn.kind === "function");
+    const written = setRefs(fn.body);
+    assertEquals(written.length, 1, body);
+    // Retarget the write from the retry-local Ref to the function parameter.
+    (written[0] as { target: string }).target = fn.parameters[0].id;
+    const msgs = validateModule(ir, new Map([["m.eff", source]])).map((d) =>
+      `${d.code} ${d.message}`
+    );
+    assertEquals(msgs, [
+      "validation/003 declarations[1].body.job: retry cannot write an outer Ref",
+    ], body);
+  }
 });
 
 Deno.test("validator rejects a forged retry job that can repeat a successful write", () => {
