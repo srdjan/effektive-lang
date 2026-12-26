@@ -1,0 +1,72 @@
+{
+  "inputs": {
+    ".gitignore": "sha256:67dfbccb509c39f0add1d6102d19ceef27f6532a29452cb6ee82c812a4b73106",
+    "README.md": "sha256:83dc7f21f23e7d20c72c2ce9b01d2666603605e21726f51d520e76b604e8ef42",
+    "contracts.eff": "sha256:1070ab64f51e8d47dcc0313440f2b91fd7f6b03c6d4f8bbdfd6778d67d2dae5d",
+    "deno.json": "sha256:eae5a664a00ba13d5c5d50276980bd489aad4c7541966f4759d437e9e4b39ddf",
+    "e2e_main.ts": "sha256:79e2399accd39cbfd4fd780c8e6b4b215761f830729f3559fa8a23bbdc2affa2",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:26192dd57a627a5a728da48f7d9b12d8197853345557597390dd289adc15c085",
+    "orders.eff": "sha256:9a789d6e995bb505f9782f26cad498c504a1734260107b7253c51f5dc998021a",
+    "runtime_test.ts": "sha256:114d94563785412374be6e88fe5511cc64323c4a81255d80d42e965f824f4781"
+  },
+  "scenario": "cli/safe-int-arithmetic",
+  "steps": [
+    {
+      "kind": "edit",
+      "path": "bounded.eff",
+      "sha256": "sha256:0ad300d57c6517a5de92ab933e3c82b2f9594411b3c1a8eb89b20b3c43d28266"
+    },
+    {
+      "argv": [
+        "build",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "bounded.ts": "sha256:823f4d9759eeaa8d21a21a7436b3535bb013905647f45a52aef73dcfa74db0b5",
+        "bounded.ts.map": "sha256:343d36da6dd889cfd646094be8a1924746080056750b0bd904a8daa1cfe70178",
+        "contracts.ts": "sha256:ad2f2f8ee62b45678f6c5aa312a6be79f7cc46d228e7f168c0c5e3ffdc94db96",
+        "contracts.ts.map": "sha256:4c4908ee2c50371c8b0d86b703e1a4b0c2c43e022afdf90c1e1aba5df28c36f1",
+        "orders.ts": "sha256:7beb76484fd79f2ff3e72aa72ba6ff335558345775df6adc28f34495f5cec83b",
+        "orders.ts.map": "sha256:ebae5a124fc4747ccc09e903ad87fd67056095239727a70dfd4c39ba7f0831de"
+      },
+      "kind": "cli",
+      "stderr": "3 modules, 0 diagnostics, wrote 6 files\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "effektive.json",
+      "sha256": "sha256:16c9ef49428e336e78cea18ab5d113da0fdb044d613ae066eef32c6d6caed012"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "3 modules, 5 diagnostics\n",
+      "stdout": "bounded.eff:11:48: error refinement/002: cannot prove safe integer arithmetic for `+`; without a proof the generated code checks the result at run time\norders.eff:64:23: error refinement/002: cannot prove safe integer arithmetic for `*`; without a proof the generated code checks the result at run time\norders.eff:65:25: error refinement/002: cannot prove safe integer arithmetic for `*`; without a proof the generated code checks the result at run time\norders.eff:67:47: error refinement/002: cannot prove safe integer arithmetic for `+`; without a proof the generated code checks the result at run time\norders.eff:71:3: error refinement/002: cannot prove safe integer arithmetic for `+`; without a proof the generated code checks the result at run time\n"
+    },
+    {
+      "kind": "edit",
+      "path": "effektive.json",
+      "sha256": "sha256:3007698556c60ccaebcbdc7687a499adb0dd4c7a08aedc844ef860a5fa7f2447"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: effektive.json is not a valid project file: architecture entry 1 `requireSafeIntArithmetic` must be boolean\n",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}

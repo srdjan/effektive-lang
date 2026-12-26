@@ -4,6 +4,8 @@
 
 - Added the `architecture` rule `readonlyServices: true`. An exported declaration in a matching module that requires a service method without the `readonly` marker reports `requirement-contract/004`. The rule trusts the marker.
 
+- Added the `architecture` rule `requireSafeIntArithmetic: true` and the code `refinement/002`. An integer `+`, `-`, or `*` in a matching module is an error when the compiler cannot prove its result safe. Unary minus is outside the rule.
+
 - Fixed the file selection of `check --audit-host`. Before, a hand-written file that started with `// Generated from` escaped the audit. The audit now exempts only the complete generated header. It reads the same directories as the compiler, so it now scans `dist/` and skips each directory whose name starts with `.`.
 
 - Rejected a service pattern that names a method, such as `"m#Store.save"`, in `allowServices` and `forbidServices`. Before, the pattern matched no service: `forbidServices` reported nothing, and `allowServices` refused the permitted method too. The project file is now invalid, and the command exits 2.

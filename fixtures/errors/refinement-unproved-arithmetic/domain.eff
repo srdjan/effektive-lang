@@ -1,0 +1,5 @@
+export type Count = int
+
+export const add = (a: Count, b: Count): Count =>
+  // error: refinement/002
+  a + b

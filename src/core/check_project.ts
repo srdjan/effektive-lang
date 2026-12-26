@@ -167,6 +167,8 @@ type CheckArguments = {
   readonly interfaces: ReadonlyMap<string, ModuleInterface>;
   /** When true, reject `if` guards already guaranteed or contradicted by facts in scope. */
   readonly forbidRedundantGuards?: true;
+  /** When true, reject integer arithmetic without a safety proof. */
+  readonly requireSafeIntArithmetic?: true;
 };
 type Run = {
   readonly kind: "function";
@@ -321,9 +323,14 @@ function moduleValues(
       methodType: methodType,
       proofBudget: args.proofBudget,
     };
-    return args.forbidRedundantGuards !== undefined
-      ? { ...base, forbidRedundantGuards: true }
-      : base;
+    let benv: BodyEnv = base;
+    if (args.forbidRedundantGuards !== undefined) {
+      benv = { ...benv, forbidRedundantGuards: true };
+    }
+    if (args.requireSafeIntArithmetic !== undefined) {
+      benv = { ...benv, requireSafeIntArithmetic: true };
+    }
+    return benv;
   }
   function publish(run: Run, recursive: boolean): ModuleValues {
     if (!run.entry.broken) {
@@ -688,22 +695,22 @@ export function checkModuleStep(
   const forbidRedundantGuards = matchingRules.some((rule) =>
     rule.forbidRedundantGuards !== undefined
   );
-  const bodyArgs: CheckArguments = forbidRedundantGuards
-    ? {
-      info: info,
-      resolution: resolution,
-      declarations: declarations,
-      proofBudget: activeProofBudget,
-      interfaces: seen.interfaces,
-      forbidRedundantGuards: true,
-    }
-    : {
-      info: info,
-      resolution: resolution,
-      declarations: declarations,
-      proofBudget: activeProofBudget,
-      interfaces: seen.interfaces,
-    };
+  const requireSafeIntArithmetic = matchingRules.some((rule) =>
+    rule.requireSafeIntArithmetic !== undefined
+  );
+  let bodyArgs: CheckArguments = {
+    info: info,
+    resolution: resolution,
+    declarations: declarations,
+    proofBudget: activeProofBudget,
+    interfaces: seen.interfaces,
+  };
+  if (forbidRedundantGuards) {
+    bodyArgs = { ...bodyArgs, forbidRedundantGuards: true };
+  }
+  if (requireSafeIntArithmetic) {
+    bodyArgs = { ...bodyArgs, requireSafeIntArithmetic: true };
+  }
   const bodies = checkModuleBodies(bodyArgs, signatures);
   const ambient = analyzeModuleAmbient({
     tree: info.tree,

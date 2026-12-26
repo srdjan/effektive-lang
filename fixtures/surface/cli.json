@@ -1281,6 +1281,23 @@
       }
     ]
   },
+  "errors-refinement-unproved-arithmetic": {
+    "args": [
+      "check",
+      "/proj"
+    ],
+    "code": 1,
+    "events": [
+      {
+        "kind": "stdout",
+        "text": "domain.eff:5:3: error refinement/002: cannot prove safe integer arithmetic for `+`; without a proof the generated code checks the result at run time\n"
+      },
+      {
+        "kind": "stderr",
+        "text": "1 module, 1 diagnostic\n"
+      }
+    ]
+  },
   "errors-requirement-contract-architecture": {
     "args": [
       "check",

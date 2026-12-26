@@ -42,3 +42,55 @@ Deno.test("cli check keeps the service methods of a query module readonly", asyn
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli check requires a proof of safe integer arithmetic", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "cli",
+      name: "safe-int-arithmetic",
+      source: "applications/order-lifecycle",
+    },
+    async (project) => {
+      await project.edit(
+        "bounded.eff",
+        "export type Int = int\n" +
+          "export type Share = int where (n) => n >= 0 && n <= 100\n\n" +
+          "export const boundedSum = (a: Int, b: Int): Int =>\n" +
+          "  if (a >= 0 && a <= 100 && b >= 0 && b <= 100) { a + b } else { 0 }\n\n" +
+          "export const scaled = (a: Share, b: Share): Int => Int(a * b)\n\n" +
+          "export const negated = (a: Int): Int => -a\n\n" +
+          "export const rawSum = (a: Int, b: Int): Int => a + b\n",
+      );
+      const built = await project.cli(["build", "."]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+
+      await project.edit(
+        "effektive.json",
+        '{ "architecture": [{ "from": "*", "requireSafeIntArithmetic": true }] }\n',
+      );
+      const unproved = (at: string, operator: string): string =>
+        `${at}: error refinement/002: cannot prove safe integer arithmetic for \`${operator}\`; without a proof the generated code checks the result at run time`;
+      const check = await project.cli(["check", "."]);
+      assertEquals(check.exit, 1, check.stdout + check.stderr);
+      assertEquals(errorLines(check.stdout), [
+        unproved("bounded.eff:11:48", "+"),
+        unproved("orders.eff:64:23", "*"),
+        unproved("orders.eff:65:25", "*"),
+        unproved("orders.eff:67:47", "+"),
+        unproved("orders.eff:71:3", "+"),
+      ]);
+
+      await project.edit(
+        "effektive.json",
+        '{ "architecture": [{ "from": "*", "requireSafeIntArithmetic": 1 }] }\n',
+      );
+      const invalid = await project.cli(["check", "."]);
+      assertEquals(invalid.exit, 2, invalid.stdout + invalid.stderr);
+      assertEquals(
+        invalid.stderr,
+        "effektive: effektive.json is not a valid project file: architecture entry 1 `requireSafeIntArithmetic` must be boolean\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

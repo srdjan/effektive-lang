@@ -439,6 +439,12 @@ export const DIAGNOSTIC_CODES = {
     repair:
       "Remove the redundant or impossible `if` guard and keep only the reachable branch.",
   },
+  "refinement/002": {
+    description:
+      "The compiler cannot prove safe integer arithmetic for a `+`, `-`, or `*` under `requireSafeIntArithmetic`.",
+    repair:
+      "Where the compiler cannot prove safe arithmetic, bound the operands with a refined type or a guard.",
+  },
   "module/001": {
     description:
       "A module reference is not valid: the import specifier or a project file entry breaks the module rules, or two files share one module name.",

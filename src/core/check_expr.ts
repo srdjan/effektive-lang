@@ -3157,6 +3157,14 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
               safeProof,
             ]);
           }
+        } else if (
+          benv.requireSafeIntArithmetic !== undefined && leftNode !== "zero"
+        ) {
+          checker = report(
+            "refinement/002",
+            `cannot prove safe integer arithmetic for \`${operator}\`; without a proof the generated code checks the result at run time`,
+            node,
+          );
         }
       }
     }

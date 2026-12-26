@@ -11,6 +11,8 @@ export type BodyEnv = {
   readonly proofBudget: ProofBudget;
   /** When true, reject `if` guards already guaranteed or contradicted by facts in scope. */
   readonly forbidRedundantGuards?: true;
+  /** When true, reject integer arithmetic without a safety proof. */
+  readonly requireSafeIntArithmetic?: true;
 };
 
 export type ProofBudget = {

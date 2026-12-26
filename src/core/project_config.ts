@@ -50,6 +50,8 @@ export type ArchitectureRuleConfig = {
   readonly checkedExports?: true;
   /** Reject exported declarations in matching modules that require a service method without the `readonly` marker. */
   readonly readonlyServices?: true;
+  /** Reject integer `+`, `-`, and `*` that the compiler cannot prove safe. */
+  readonly requireSafeIntArithmetic?: true;
 };
 export type ProjectConfig = {
   /** The first matching rule controls a module. No rules leave imports unrestricted. */
@@ -81,6 +83,7 @@ export function configKey(config: ProjectConfig): ConfigKey {
       rule.forbidSchemaDecode ?? false,
       rule.checkedExports ?? false,
       rule.readonlyServices ?? false,
+      rule.requireSafeIntArithmetic ?? false,
     ]) ?? null,
     config.nominalBrands ?? false,
   ]);
@@ -146,6 +149,7 @@ const ARCHITECTURE_RULE_KEYS: readonly string[] = [
   "forbidSchemaDecode",
   "checkedExports",
   "readonlyServices",
+  "requireSafeIntArithmetic",
 ];
 const MODULE_SEGMENT_CHARACTERS =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-";
@@ -451,6 +455,17 @@ export function parseConfig(
           `architecture entry ${i + 1} \`readonlyServices\` must be boolean`,
         );
       }
+      const requireSafeIntArithmetic = entry["requireSafeIntArithmetic"];
+      if (
+        requireSafeIntArithmetic !== undefined &&
+        typeof requireSafeIntArithmetic !== "boolean"
+      ) {
+        return invalid(
+          `architecture entry ${
+            i + 1
+          } \`requireSafeIntArithmetic\` must be boolean`,
+        );
+      }
       const parseServiceList = (
         field: "allowServices" | "forbidServices",
       ): Result<readonly string[] | undefined, string> => {
@@ -521,6 +536,9 @@ export function parseConfig(
       }
       if (readonlyServices) {
         built = { ...built, readonlyServices: true };
+      }
+      if (requireSafeIntArithmetic) {
+        built = { ...built, requireSafeIntArithmetic: true };
       }
       rules[rules.length] = built;
     }
