@@ -2766,3 +2766,33 @@ Deno.test("cli test runs an export that requires a private service", async () =>
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli check tells that a `return` must be removed", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "return-hint" },
+    async (project) => {
+      const run = await project.cli(["check", ".", "--pretty"]);
+      assertEquals(run.exit, 1, run.stdout + run.stderr);
+      const hints = run.stdout.split("-- ERROR ").slice(1).map((block) => {
+        const lines = block.split("\n");
+        const header = lines[0].replace(/ -+ /, " ");
+        return `${header} ${lines.find((line) => line.startsWith("Hint: "))}`;
+      });
+      const remove =
+        "Hint: remove `return`: the last expression of a block gives its result";
+      const repair =
+        "Hint: Add the token or the construct that the message names.";
+      assertEquals(hints, [
+        `[syntax/007] m.eff:5:3 ${remove}`,
+        `[unknown-name/001] m.eff:5:3 ${remove}`,
+        `[syntax/008] m.eff:5:10 ${repair}`,
+        `[syntax/007] m.eff:10:5 ${remove}`,
+        `[unknown-name/001] m.eff:10:5 ${remove}`,
+        `[syntax/008] m.eff:10:12 ${repair}`,
+        "[syntax/007] m.eff:16:9 Hint: Rename the identifier so that it is not a reserved JavaScript word.",
+        "[unknown-name/001] m.eff:20:48 Hint: did you mean `retry`?",
+      ]);
+    },
+  );
+  assertReceipt(receipt);
+});

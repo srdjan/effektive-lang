@@ -117,6 +117,10 @@ export function closestName(
   return bestName;
 }
 
+/** The hint for the word `return` in an expression. */
+export const RETURN_HINT: Text =
+  "remove `return`: the last expression of a block gives its result";
+
 /** A "did you mean `x`?" hint when `candidates` holds a close spelling of `target`. */
 export function didYouMean(
   target: Text,

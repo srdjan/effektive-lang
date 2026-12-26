@@ -16,7 +16,7 @@ import {
   makeDiagnosticWithRelated,
   normalizeDiagnostics,
 } from "./diagnostics.ts";
-import { didYouMean } from "./util.ts";
+import { didYouMean, RETURN_HINT } from "./util.ts";
 import type { DeclEntry, MethodEntry } from "./declaration_index.ts";
 import {
   initOf,
@@ -834,7 +834,9 @@ function Resolver(info: ModuleInfo, project: Project): Resolver {
       "unknown-name/001",
       `unknown ${what} \`${name}\``,
       resolverSpan(node),
-      didYouMean(name, resolverCandidates(what)),
+      what === "name" && name === "return"
+        ? RETURN_HINT
+        : didYouMean(name, resolverCandidates(what)),
     );
     return resolverUnresolved(node, name);
   }

@@ -18,6 +18,7 @@ import {
   type Diagnostic,
   type DiagnosticCode,
   makeDiagnostic,
+  makeDiagnosticWithHint,
   normalizeDiagnostics,
 } from "./diagnostics.ts";
 import {
@@ -50,6 +51,7 @@ import {
   type TypeSlotKind,
   typeWord,
 } from "./syntax.ts";
+import { RETURN_HINT } from "./util.ts";
 
 export type ParseResult = {
   readonly tree: SyntaxTree;
@@ -67,9 +69,11 @@ export function parse(
   const lexed = lex(source, text);
   const parser = createParser(source, text, lexed);
   const tree = parser.run();
+  // The parser's list goes first: the deduplication keeps the first of two equal
+  // reports, and the parser's report of `return` has the hint.
   const diagnostics = normalizeDiagnostics([
-    ...lexed.diagnostics,
     ...parser.diagnostics(),
+    ...lexed.diagnostics,
   ]);
   return { tree: tree, diagnostics: diagnostics };
 }
@@ -1517,6 +1521,19 @@ function createParser(
         owner = parserReportAtToken(
           "syntax/007",
           `\`${word}\` is a reserved word and cannot be a name`,
+        );
+      }
+      // The lexer reports `return` too. Only here is it an expression.
+      if (isWord(parserLexed, parserPos, "return")) {
+        parserDiagnostics[parserDiagnostics.length] = makeDiagnosticWithHint(
+          "syntax/007",
+          "`return` is a reserved word and cannot be a name",
+          {
+            source: parserSource,
+            start: parserStarts[parserPos],
+            end: parserEnds[parserPos],
+          },
+          RETURN_HINT,
         );
       }
       owner = parserTok();

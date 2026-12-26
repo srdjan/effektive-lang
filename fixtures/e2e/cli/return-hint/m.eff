@@ -1,0 +1,20 @@
+export type Count = int
+
+export const last = (n: Count): Count => {
+  const doubled = n + n
+  return doubled
+}
+
+export const early = (n: Count): Count => {
+  if (n === 0) {
+    return 1
+  }
+  n
+}
+
+export const binding = (): Count => {
+  const return = 1
+  2
+}
+
+export const misspelled = (n: Count): Count => retyr(n)

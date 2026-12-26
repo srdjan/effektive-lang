@@ -8,6 +8,8 @@
 
 - Made the error for a missing `effektive.json` say how to create the file. Before, it said only that the file does not exist.
 
+- Made the hint for `return` in an expression say to remove it, because the last expression of a block gives its result. Before, the hints said to rename the identifier or suggested a similar name.
+
 - Fixed the file selection of `check --audit-host`. Before, a hand-written file that started with `// Generated from` escaped the audit. The audit now exempts only the complete generated header. It reads the same directories as the compiler, so it now scans `dist/` and skips each directory whose name starts with `.`.
 
 - Rejected a service pattern that names a method, such as `"m#Store.save"`, in `allowServices` and `forbidServices`. Before, the pattern matched no service: `forbidServices` reported nothing, and `allowServices` refused the permitted method too. The project file is now invalid, and the command exits 2.
