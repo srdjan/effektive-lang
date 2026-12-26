@@ -8,6 +8,8 @@
 
 - Fixed the generated services of `effektive test`. Before, all `readonly` methods shared one result cache, so two methods with equal arguments could get the same value, and a correct export failed with a `TypeError`.
 
+- Fixed the `reproduce with` line of `effektive test`. It now prints the `--seed` and `--samples` flags that draw the failing input again. Before, it printed the seed of one sample, and a run with that seed could pass. The JSON report is unchanged.
+
 ## 0.27.2 - 2026-12-25
 
 - Gave the payment method of the playground example `pay.eff` an order identifier. Before, no gateway could recognize a repeated `idempotent` charge.

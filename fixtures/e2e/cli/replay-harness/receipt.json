@@ -112,7 +112,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 1, 6 samples/export):\n  PASS  workflow#activateWithLookup (effect) — 6 samples, replay OK\n  FAIL  workflow#badOverflow (pure) — defect: int overflow\n        reproduce with: --seed 1  input: [-40]\n  PASS  workflow#checkSpan (effect) — 6 samples, 3 expected fails, replay OK\n  PASS  workflow#purePort (pure) — 6 samples, replay OK\n  PASS  workflow#waitDayAndRoll (effect, Clock, Random) — 6 samples, replay OK, virtual 24h 0m 0s\n\nSummary: 4 passed, 1 failed, 0 skipped (seed 1)\n"
+      "stdout": "Deterministic replay (seed 1, 6 samples/export):\n  PASS  workflow#activateWithLookup (effect) — 6 samples, replay OK\n  FAIL  workflow#badOverflow (pure) — defect: int overflow\n        reproduce with: --seed 1 --samples 1  input: [-40]\n  PASS  workflow#checkSpan (effect) — 6 samples, 3 expected fails, replay OK\n  PASS  workflow#purePort (pure) — 6 samples, replay OK\n  PASS  workflow#waitDayAndRoll (effect, Clock, Random) — 6 samples, replay OK, virtual 24h 0m 0s\n\nSummary: 4 passed, 1 failed, 0 skipped (seed 1)\n"
     },
     {
       "kind": "edit",

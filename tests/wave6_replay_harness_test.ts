@@ -383,7 +383,9 @@ Deno.test("parseReplayReport parses valid JSON with leading noise and rejects in
     ),
   );
   assert(formatted.includes("FAIL  a#h (effect, Clock) — defect: boom"));
-  assert(formatted.includes("reproduce with: --seed 6  input: [42]"));
+  assert(
+    formatted.includes("reproduce with: --seed 5 --samples 2  input: [42]"),
+  );
   assert(
     formatted.includes("SKIP  a#s (pure) — skipped: result has non-data type"),
   );

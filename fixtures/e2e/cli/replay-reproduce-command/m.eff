@@ -1,0 +1,4 @@
+export type Int = int
+
+export const bump = (n: Int): Int =>
+  if (n === 100) { Int(9007199254740991) + n } else { n }

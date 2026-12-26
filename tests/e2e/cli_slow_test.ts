@@ -2682,3 +2682,27 @@ Deno.test("cli test keeps the generated results of each readonly method apart", 
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli test prints flags that reproduce the failure", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "replay-reproduce-command" },
+    async (project) => {
+      const failure = "  FAIL  m#bump (pure) — defect: int overflow\n" +
+        "        reproduce with: --seed 1 --samples 2  input: [100]\n";
+      const first = await project.cli(["test", "."]);
+      assertEquals(first.exit, 1, first.stdout + first.stderr);
+      assert(first.stdout.includes(failure), first.stdout);
+      const again = await project.cli([
+        "test",
+        ".",
+        "--seed",
+        "1",
+        "--samples",
+        "2",
+      ]);
+      assertEquals(again.exit, 1, again.stdout + again.stderr);
+      assert(again.stdout.includes(failure), again.stdout);
+    },
+  );
+  assertReceipt(receipt);
+});

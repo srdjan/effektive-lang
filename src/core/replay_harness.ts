@@ -1606,7 +1606,7 @@ export function formatReplayReport(report: ReplayReport): string {
       lines[lines.length] = `  ${badge}  ${label} — ${item.reason ?? "failed"}`;
       if (item.failingSeed !== undefined) {
         lines[lines.length] =
-          `        reproduce with: --seed ${item.failingSeed}  input: ${
+          `        reproduce with: --seed ${report.seed} --samples ${item.samples}  input: ${
             JSON.stringify(item.failingInput)
           }`;
       }
