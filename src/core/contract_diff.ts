@@ -30,7 +30,7 @@ import { emptySet, indices, mapFrom, setFrom } from "./runtime.ts";
 import { parseJson, type Result } from "./source.ts";
 import { compareText, isRecord } from "./util.ts";
 
-export const INTERFACE_SNAPSHOT_VERSION = 1;
+const INTERFACE_SNAPSHOT_VERSION = 1;
 
 const DIFF_SOLVER_LIMITS = { maxSteps: 8192 } as const;
 

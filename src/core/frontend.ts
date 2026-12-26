@@ -43,7 +43,6 @@ export {
   buildProjectInterface,
   diffProjectInterfaces,
   formatContractDiff,
-  INTERFACE_SNAPSHOT_VERSION,
   parseProjectInterface,
   serializeProjectInterface,
 } from "./contract_diff.ts";
@@ -118,11 +117,8 @@ export {
   decodeUriComponent,
   emptyMap,
   emptySet,
-  hasProperty,
   indices,
   mapFrom,
-  reverseIndices,
-  timeValue as parseTimestamp,
 } from "./runtime.ts";
 
 // The lexer and the prelude names, for the highlighter of the playground.
@@ -141,7 +137,6 @@ export { BUILTIN_TYPE_NAMES, PRELUDE_NAMES } from "./resolve.ts";
 
 // The IR types.
 export type * from "./ir.ts";
-export { isClosedUnitId } from "./ir.ts";
 
 export { inlayHintsAt } from "./editor_hints.ts";
 export {

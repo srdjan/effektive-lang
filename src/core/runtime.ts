@@ -148,9 +148,6 @@ export function stackValues<Value>(values: Value[]): Iterable<Value> {
   };
 }
 
-/** Parse an explicit timestamp with the native date grammar. */
-export const timeValue = Date.parse;
-
 /** Test native property presence across the prototype chain. */
 export const hasProperty = Reflect.has;
 
