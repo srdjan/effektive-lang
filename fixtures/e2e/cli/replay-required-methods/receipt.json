@@ -1,0 +1,21 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "m.eff": "sha256:c0c6151aa79a3fc227724f4269e7c9441a823427875aa1490c6f33ac35527891"
+  },
+  "scenario": "cli/replay-required-methods",
+  "steps": [
+    {
+      "argv": [
+        "test",
+        "."
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  SKIP  m#opened (effect) — skipped: service method `Store.open` returns non-data type\n  PASS  m#size (effect) — 12 samples, replay OK\n\nSummary: 1 passed, 0 failed, 1 skipped (seed 1)\n"
+    }
+  ],
+  "twins": {}
+}

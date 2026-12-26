@@ -1,0 +1,13 @@
+export type Int = int
+
+export service Store {
+  readonly count(): Int
+  open(): (n: Int) => Int
+}
+
+export const size = (): Int with Store.count ~> Store.count()
+
+export const opened = (n: Int): Int with Store.open ~> {
+  const next = Store.open()
+  next(n)
+}

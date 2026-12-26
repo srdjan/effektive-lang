@@ -12,6 +12,8 @@
 
 - Fixed `effektive test` for modules whose names differ only in punctuation, such as `a-b.eff` and `a_b.eff`. Before, both got one identifier, and the command exited 3.
 
+- Made `effektive test` generate only the service methods that an export requires. Before, one method with a non-data result skipped each export of that service, also an export that did not use the method.
+
 ## 0.27.2 - 2026-12-25
 
 - Gave the payment method of the playground example `pay.eff` an order identifier. Before, no gateway could recognize a repeated `idempotent` charge.

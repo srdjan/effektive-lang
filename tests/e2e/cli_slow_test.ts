@@ -2724,3 +2724,21 @@ Deno.test("cli test runs modules whose names differ only in punctuation", async 
   );
   assertReceipt(receipt);
 });
+
+Deno.test("cli test skips an export only for a service method that it requires", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "replay-required-methods" },
+    async (project) => {
+      const run = await project.cli(["test", "."]);
+      assertEquals(run.exit, 0, run.stdout + run.stderr);
+      assertEquals(
+        run.stdout,
+        "Deterministic replay (seed 1, 12 samples/export):\n" +
+          "  SKIP  m#opened (effect) — skipped: service method `Store.open` returns non-data type\n" +
+          "  PASS  m#size (effect) — 12 samples, replay OK\n\n" +
+          "Summary: 1 passed, 0 failed, 1 skipped (seed 1)\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});

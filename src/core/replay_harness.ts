@@ -1013,7 +1013,10 @@ function classifyExport(
         skipReason: `service \`${svc.name}\` is not exported`,
       };
     }
-    for (const method of svc.methods) {
+    const methods = svc.methods.filter((method) =>
+      fn.type.effects.requirements.includes(method.id)
+    );
+    for (const method of methods) {
       if (!isSynthesizable(method.type.result, world, emptySet<string>())) {
         return {
           module: moduleName,
@@ -1027,7 +1030,7 @@ function classifyExport(
         };
       }
     }
-    requiredServices[requiredServices.length] = svc;
+    requiredServices[requiredServices.length] = { ...svc, methods: methods };
   }
 
   return {
