@@ -21,7 +21,7 @@
     "light-fp/readonly-data": 1
   },
   "src/core/contract_origins.ts": {
-    "light-fp/readonly-data": 5
+    "light-fp/readonly-data": 2
   },
   "src/core/diagnostics.ts": {
     "light-fp/no-unsafe-cast": 2,

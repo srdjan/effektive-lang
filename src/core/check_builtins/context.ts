@@ -8,6 +8,7 @@ import type { LocalId } from "../ir.ts";
 import type { Result } from "../source.ts";
 import type { Target } from "../resolve.ts";
 import type { NodeId, SyntaxTree } from "../syntax.ts";
+import { unparen } from "../syntax_queries.ts";
 import { type EffectSet, PURE_EFFECTS } from "../effect_set.ts";
 import type { NodeFact, NodeInfo } from "../tables.ts";
 import type { TypeNode, TypeRef, TypeTable } from "../types.ts";
@@ -17,6 +18,11 @@ export type Arg = {
   /** The value of a pipeline's left side, which is evaluated once before the stage. */
   readonly pre?: NodeInfo;
 };
+
+/** The argument without its parentheses. */
+export function unwrapped(c: SyntaxView, arg: Arg): Arg {
+  return arg.pre === undefined ? { node: unparen(c.tree, arg.node) } : arg;
+}
 
 /** The builtins that take a concurrency option record. */
 type ConcurrencyOperation = "map" | "filterMap" | "all";

@@ -238,7 +238,7 @@ An unresolved origin retains the requirements of the checked expression type.
 ### Replayability
 
 An optional contextual `readonly` or `idempotent` modifier on a `service` method declaration.
-Unannotated methods default to non-idempotent writes; `retry`, `race`, and replayable `layer` method implementations reject incompatible operations, `race` accepts only `readonly` methods, `retry` and `race` reject unscoped `Scope` and direct writes (`setRef` or `updateRef`) to an outer `Ref`, and concurrent `all`/`map` (`concurrency > 1` or `"unbounded"`) reject direct outer `setRef` (`requirement-contract/003`).
+Unannotated methods default to non-idempotent writes; `retry`, `race`, and replayable `layer` method implementations reject incompatible operations, `race` accepts only `readonly` methods, `retry` and `race` reject unscoped `Scope` and writes (`setRef` or `updateRef`) to an outer `Ref`, `retry` rejects a job that can fail after an `idempotent` call succeeds, and concurrent `all`/`map` (`concurrency > 1` or `"unbounded"`) reject outer `setRef` (`requirement-contract/003`). The rules follow a name to the function or the job that it holds.
 `retry` also rejects a body that can fail after an `idempotent` call succeeds, because the next attempt runs that call again.
 `readonly` promises that a call has no observable effect. `idempotent` promises law R: a failed call that `retry` repeats, followed by a successful call with equal arguments, has the effect of one successful call.
 

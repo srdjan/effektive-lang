@@ -47,14 +47,7 @@ import {
   unparen,
 } from "./syntax_queries.ts";
 import { isBoolean, operatorResult } from "./check_binary.ts";
-import {
-  type ContractEntry,
-  originNotes,
-  outerRefDeferredWriteNotes,
-  outerRefSetNotes,
-  outerRefWriteNotes,
-} from "./contract_origins.ts";
-import { type RepeatedSuccess, repeatedSuccess } from "./repeated_success.ts";
+import { type ContractEntry, originNotes } from "./contract_origins.ts";
 import {
   checkCoverage,
   createMatchState,
@@ -139,7 +132,6 @@ import {
   isErrorId,
   isReservedErrorId,
   isTypeId,
-  serviceOfCapability,
   shortName,
 } from "./ids.ts";
 import {
@@ -468,39 +460,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     entries: readonly ContractEntry[],
   ): RelatedSpan[] {
     return originNotes(tree, bodyTable, root, entries);
-  }
-
-  /** The related locations of outer `Ref` writes evaluated inside a `retry` body. */
-  function outerRefWrites(root: NodeId): RelatedSpan[] {
-    return outerRefWriteNotes(tree, bodyTable, targets, root);
-  }
-
-  /** The first call in a `retry` body that the retry can repeat after it succeeds. */
-  function repeatedWrite(root: NodeId): RepeatedSuccess | undefined {
-    return repeatedSuccess(
-      tree,
-      bodyTable,
-      table,
-      (capability) => {
-        const service = serviceOfCapability(capability);
-        return service === undefined
-          ? undefined
-          : benv.env.services.get(service)?.methods.find((method) =>
-            method.id === capability
-          );
-      },
-      root,
-    );
-  }
-
-  /** The related locations of outer `Ref` writes inside a `race` branch (unwrapping `defer`). */
-  function outerRefDeferredWrites(root: NodeId): RelatedSpan[] {
-    return outerRefDeferredWriteNotes(tree, bodyTable, targets, root);
-  }
-
-  /** The related locations of outer `setRef` calls inside a concurrent `all` or `map` branch. */
-  function outerRefSets(root: NodeId): RelatedSpan[] {
-    return outerRefSetNotes(tree, bodyTable, targets, root);
   }
 
   /** Unwraps a single `defer(...)` call so `originsOf` can locate capabilities inside it. */
@@ -4110,10 +4069,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     report: report,
     reportRelated: reportRelated,
     originsOf: originsOf,
-    outerRefWrites: outerRefWrites,
-    repeatedWrite: repeatedWrite,
-    outerRefDeferredWrites: outerRefDeferredWrites,
-    outerRefSets: outerRefSets,
     deferBodyOrSelf: deferBodyOrSelf,
     isError: isError,
     finish: finish,

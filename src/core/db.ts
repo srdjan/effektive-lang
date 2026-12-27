@@ -38,6 +38,7 @@
 // then carries the new spans.
 
 import { ambientKeyOf } from "./ambient_effects.ts";
+import { codeKeyOf } from "./code_runs.ts";
 import { buildSymbolIndex, type SymbolIndex } from "./editor_index.ts";
 import { type Analysis, analyzeProject } from "./analyze.ts";
 import type { Solved } from "./modes.ts";
@@ -189,8 +190,8 @@ type Entry = {
   readonly signature: string;
   /** What the lowering of an importer sees: the full payload hash, or the signature when there is no interface. */
   readonly payload: string;
-  /** Deterministic key for exported runtime Clock/Random usage. */
-  readonly ambientKey: string;
+  /** What an importer reads about the exported bodies, as one text. */
+  readonly bodiesKey: string;
   /** The payload hashes of the reached modules when this entry was lowered. */
   readonly lowerKey: string;
   readonly lowered: (
@@ -459,7 +460,7 @@ export function Program(root: ProgramRoot | undefined): Program {
     const config = configKey(project.config);
     let signatures = emptyMap<string, string>();
     let payloads = emptyMap<string, string>();
-    let ambientKeys = emptyMap<string, string>();
+    let bodiesKeys = emptyMap<string, string>();
     let nextEntries = emptyMap<string, Entry>();
     const rechecked: string[] = [];
     let diagnosticsBySource = emptyMap<string, Diagnostic[]>();
@@ -478,7 +479,7 @@ export function Program(root: ProgramRoot | undefined): Program {
             config,
             diagnosticsBySource.get(info.path) ?? [],
             reached.map((other) => [other, signatures.get(other) ?? null]),
-            reached.map((other) => [other, ambientKeys.get(other) ?? ""]),
+            reached.map((other) => [other, bodiesKeys.get(other) ?? ""]),
           ]),
           lowerKey: JSON.stringify([
             project.cyclic.has(name),
@@ -499,7 +500,7 @@ export function Program(root: ProgramRoot | undefined): Program {
           keys: keys,
         };
       },
-      settled: (name, step, decision, ambient) => {
+      settled: (name, step, decision, bodies) => {
         const keys = decision.keys;
         const previous = entries.get(name);
         const text = step.checked.tree.text;
@@ -513,7 +514,7 @@ export function Program(root: ProgramRoot | undefined): Program {
             step: step,
             signature: signature,
             payload: payloadOf(step, signature),
-            ambientKey: ambientKeyOf(ambient),
+            bodiesKey: ambientKeyOf(bodies.ambient) + codeKeyOf(bodies.code),
             lowerKey: keys.lowerKey,
             lowered: LoweredQuery(),
           };
@@ -527,7 +528,7 @@ export function Program(root: ProgramRoot | undefined): Program {
             step: step,
             signature: previous.signature,
             payload: payloadOf(step, previous.signature),
-            ambientKey: previous.ambientKey,
+            bodiesKey: previous.bodiesKey,
             lowerKey: keys.lowerKey,
             lowered: LoweredQuery(),
           };
@@ -537,7 +538,7 @@ export function Program(root: ProgramRoot | undefined): Program {
         nextEntries = nextEntries.set(name, entry);
         signatures = signatures.set(name, entry.signature);
         payloads = payloads.set(name, entry.payload);
-        ambientKeys = ambientKeys.set(name, entry.ambientKey);
+        bodiesKeys = bodiesKeys.set(name, entry.bodiesKey);
         return policy;
       },
     };

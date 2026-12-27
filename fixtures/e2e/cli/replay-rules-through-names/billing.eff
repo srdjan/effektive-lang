@@ -1,0 +1,23 @@
+export type Int = int
+export error AuditFailure = { attempt: Int }
+
+export service Billing {
+  idempotent charge(amount: Int): void
+  readonly settle(): Int
+  readonly audit(): Int fails AuditFailure
+}
+
+export service Meter {
+  readonly value(): Int
+}
+
+export const chargeAndAudit = (amount: Int): Int fails AuditFailure with Billing.charge | Billing.audit ~> {
+  Billing.charge(amount)
+  Billing.audit()
+}
+
+export const increment = (count: Ref<Int>): void ~> {
+  const before = getRef(count)
+  sleep(1ms)
+  setRef(count, before + 1)
+}

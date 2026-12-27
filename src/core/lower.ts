@@ -787,7 +787,10 @@ function BodyLowerer(
   ): Expr {
     const annotation = bodyLowererAnnotation(node);
     const id = bodyLowererSpecialize(fact.name, fact.ir);
-    const firstArg = bodyLowererAllContainer(argNodes[0], fact.ir);
+    const firstArg = bodyLowererAllContainer(
+      unparen(bodyLowererCtx.tree, argNodes[0]),
+      fact.ir,
+    );
     const restArgs = argNodes.slice(1).map((a) => bodyLowererExpr(a));
     return {
       ...annotation,
@@ -808,7 +811,10 @@ function BodyLowerer(
     argNodes: readonly NodeId[],
   ): Expr {
     const annotation = bodyLowererAnnotation(node);
-    const listArg = bodyLowererRequired(argNodes[0], "argument 1", node);
+    const listArg = unparen(
+      bodyLowererCtx.tree,
+      bodyLowererRequired(argNodes[0], "argument 1", node),
+    );
     const kids = bodyLowererKids(listArg);
     const isPlainList =
       kindOf(bodyLowererCtx.tree, listArg) === SyntaxKind.ListExpr &&
@@ -829,9 +835,7 @@ function BodyLowerer(
         failures: innerSet.failures,
         requirements: innerSet.requirements,
       };
-      const listProofs = bodyLowererBody.proofs.get(
-        unparen(bodyLowererCtx.tree, listArg),
-      );
+      const listProofs = bodyLowererBody.proofs.get(listArg);
       jobs = {
         ...(listProofs === undefined ? {} : { proofs: listProofs }),
         kind: "array",

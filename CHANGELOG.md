@@ -6,6 +6,16 @@
 
 - Made `diff` report a stronger replayability marker as `MAJOR`. Before, it was `MINOR`, and an unchanged source `layer` could stop compiling (`requirement-contract/003`).
 
+- Made the replay rules (`requirement-contract/003`) follow a name to the code that it holds: a function, an imported function, a stored `defer` value, or a field of a literal record. Before, `retry(charge(id, card), { times: 2 })` could charge a card three times, and `all([bump(r), bump(r)], { concurrency: 2 })` could lose a write. A job from a parameter still has only the effects of its type. This change refuses source that 0.28.1 accepts. Give each call its own `retry`, or create the `Ref` inside the job. See "Safe retries" in the language rules.
+
+- Made `retry` refuse a `timeout` that can expire after an `idempotent` call succeeds, a `finally` that makes an `idempotent` call after a failure, and a write to an outer `Ref` in a stream or sink callback. This change refuses source that 0.28.1 accepts.
+
+- Made a source `layer` refuse a `readonly` method that writes a captured `Ref`. This change refuses source that 0.28.1 accepts.
+
+- Made the `Ref` rules of `race`, `all`, and `map` find a write behind parentheses, a spread, or a block.
+
+- Made `all` and `race` accept a literal list or record in parentheses, such as `race(([a(), b()]))`.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.

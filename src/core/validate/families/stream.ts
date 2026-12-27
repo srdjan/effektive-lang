@@ -11,8 +11,6 @@ import {
   unionEffects,
 } from "../sets.ts";
 import { asFunction, fits, NEVER, unfold, UNIT, widenType } from "../typing.ts";
-import { emptySet } from "../../runtime.ts";
-import { hasOuterRefWrite } from "./effect.ts";
 import { flagCore, type ValidatorCore } from "./context.ts";
 import { type Comp, derivedResult } from "../results.ts";
 
@@ -133,8 +131,7 @@ export function mapElements(
     e.kind === "map-effect" &&
     (e.concurrency === "unbounded" ||
       (typeof e.concurrency === "number" && e.concurrency > 1)) &&
-    e.transform.kind === "closure" &&
-    hasOuterRefWrite(e.transform.body, emptySet<string>(), true)
+    c.ctx.world.replay.writesOuterRef(e.transform, true)
   ) {
     c = flagCore(
       c,

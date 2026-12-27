@@ -80,10 +80,6 @@ service Store {
   idempotent put(n: Int): void
   readonly read(): Int fails Boom
 }
-const both = (): Int ~> {
-  const saved = Store.save(1)
-  saved + Store.read()
-}
 `;
 
 function repeatedSource(body: string): string {
@@ -114,7 +110,7 @@ Deno.test("retry refuses a body that can fail after an idempotent call succeeds"
     assertEquals(
       singleDiagnostics(repeatedSource(body)).map((d) => d.message),
       [
-        `\`retry\` can repeat ${methods} after it succeeds, because a later call can fail; give each call its own \`retry\``,
+        `\`retry\` can repeat ${methods} after it succeeds, because the attempt can still fail; give each call its own \`retry\``,
       ],
       body,
     );
@@ -131,8 +127,6 @@ Deno.test("retry accepts a body in which no failure can follow an idempotent suc
     "if (flag) { Store.save(1) } else { Store.save(2) }",
     "timeout(Store.save(1), 1s)",
     'using (handle = Store.open()) {\n handle.next() + Store.read()\n } finally {\n log("released")\n }',
-    // The documented limit: the rule does not look into a called function.
-    "both()",
   ];
   for (const body of rows) {
     assertEquals(validatedDiagnostics(repeatedSource(body)), [], body);

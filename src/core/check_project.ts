@@ -30,6 +30,12 @@ import {
   type ValueSignature,
 } from "./signatures.ts";
 import { arrowDiagnostics } from "./arrow_modes.ts";
+import {
+  type CodeInput,
+  type CodeSummary,
+  summarizeCode,
+} from "./code_runs.ts";
+import { replayDiagnostics } from "./replay_rules.ts";
 import { checkModuleDeclarationsWithOptions } from "./check_declarations.ts";
 import {
   checkConstantBody,
@@ -63,7 +69,12 @@ import {
   type ModuleInterface,
   reachableModules,
 } from "./interface.ts";
-import type { CapabilityId, Type as IrType, ValueId } from "./ir.ts";
+import type {
+  CapabilityId,
+  MethodDecl,
+  Type as IrType,
+  ValueId,
+} from "./ir.ts";
 import {
   recursiveAnnotationDiagnostic,
   type Solved,
@@ -117,6 +128,8 @@ export type CheckedModule = {
   readonly solved: ReadonlyMap<ValueId, Solved>;
   /** Direct and transitive runtime `Clock` / `Random` uses in this module. */
   readonly ambient: ReadonlyMap<ValueId, AmbientUsage>;
+  /** What a run of each function or stored job in this module can do. */
+  readonly code: ReadonlyMap<ValueId, CodeSummary>;
   /** An error value only when the mode map lacks an entry, which cannot happen after body checking. */
   readonly interface: Result<ModuleInterface, InterfaceError>;
   /** The interface hash, when the interface exists. */
@@ -280,12 +293,7 @@ function moduleValues(
     }
     let ref = declarations.methodTypes.get(capability);
     if (ref === undefined) {
-      const service = serviceOfCapability(capability);
-      const method = service === undefined
-        ? undefined
-        : declarations.env.services.get(service)?.methods.find((m) =>
-          m.id === capability
-        );
+      const method = methodOf(declarations, capability);
       ref = method === undefined
         ? table.error
         : functionTypeFromIr(table, method.type);
@@ -516,6 +524,18 @@ function scheduleRuns(
   }
   return values;
 }
+function methodOf(
+  declarations: ModuleDeclarations,
+  capability: CapabilityId,
+): MethodDecl | undefined {
+  const service = serviceOfCapability(capability);
+  return service === undefined
+    ? undefined
+    : declarations.env.services.get(service)?.methods.find((method) =>
+      method.id === capability
+    );
+}
+
 function checkModuleBodies(
   args: CheckArguments,
   signatures: Map<ValueId, ValueSignature>,
@@ -575,12 +595,16 @@ function checkModuleBodies(
     diagnostics: normalizeDiagnostics(diagnostics),
   };
 }
+/** What an importer reads about the exported bodies of a module, beyond their types. */
+export type ExportedBodies = {
+  readonly ambient: ReadonlyMap<ValueId, AmbientSummary>;
+  readonly code: ReadonlyMap<ValueId, CodeSummary>;
+};
 /** What a module sees of the modules that it reaches, among those that are checked so far. */
-type ReachedModules = {
+type ReachedModules = ExportedBodies & {
   readonly reached: readonly string[];
   readonly graphs: ReadonlyMap<string, TypeGraph>;
   readonly interfaces: ReadonlyMap<string, ModuleInterface>;
-  readonly ambient: ReadonlyMap<ValueId, AmbientSummary>;
 };
 /** The reached modules of `name`, with the type graphs and the interfaces that exist for them. */
 export function reachedModules(
@@ -588,12 +612,13 @@ export function reachedModules(
   name: ModuleName,
   graphs: ReadonlyMap<string, TypeGraph>,
   interfaces: ReadonlyMap<string, ModuleInterface>,
-  ambientSummaries: ReadonlyMap<string, ReadonlyMap<ValueId, AmbientSummary>>,
+  bodies: ReadonlyMap<string, ExportedBodies>,
 ): ReachedModules {
   const reached = reachableModules(analysis, name);
   let importedGraphs = emptyMap<string, TypeGraph>();
   let visible = emptyMap<string, ModuleInterface>();
   let importedAmbient = emptyMap<ValueId, AmbientSummary>();
+  let importedCode = emptyMap<ValueId, CodeSummary>();
   for (const other of reached) {
     const graph = graphs.get(other);
     if (graph !== undefined) {
@@ -603,11 +628,12 @@ export function reachedModules(
     if (iface !== undefined) {
       visible = visible.set(other, iface);
     }
-    const summary = ambientSummaries.get(other);
-    if (summary !== undefined) {
-      for (const entry of summary) {
-        importedAmbient = importedAmbient.set(entry[0], entry[1]);
-      }
+    const summary = bodies.get(other);
+    for (const entry of summary?.ambient ?? []) {
+      importedAmbient = importedAmbient.set(entry[0], entry[1]);
+    }
+    for (const entry of summary?.code ?? []) {
+      importedCode = importedCode.set(entry[0], entry[1]);
     }
   }
   return {
@@ -615,6 +641,7 @@ export function reachedModules(
     graphs: importedGraphs,
     interfaces: visible,
     ambient: importedAmbient,
+    code: importedCode,
   };
 }
 /** The result of the check of one module: its checked form and its type graph. */
@@ -745,10 +772,40 @@ export function checkModuleStep(
       ambient: ambient,
       services: declarations.env.services,
     });
+  const codeInput: CodeInput = {
+    tree: info.tree,
+    targets: resolution.targets,
+    types: declarations.env.table,
+    methodOf: (capability) => methodOf(declarations, capability),
+    declarations: [
+      ...[...bodies.functions.values()].map((fn) => ({
+        id: fn.signature.id,
+        parameters: fn.signature.parameters.flatMap((parameter) =>
+          parameter.id === undefined ? [] : [parameter.id]
+        ),
+        root: fn.bodyNode,
+        table: fn.table,
+      })),
+      ...[...bodies.constants.values()].map((constant) => ({
+        id: constant.signature.id,
+        parameters: undefined,
+        root: constant.initNode,
+        table: constant.table,
+      })),
+    ],
+    imported: seen.code,
+  };
+  const code = summarizeCode(codeInput);
+  const replay = replayDiagnostics({
+    ...codeInput,
+    summaries: code,
+    services: declarations.env.services,
+  });
   const graph = buildTypeGraph(declarations, bodies.solved);
   const checkedDiagnostics = [
     ...declarations.diagnostics,
     ...bodies.diagnostics,
+    ...replay,
     ...archDiagnostics,
   ];
   const existing = [
@@ -779,6 +836,7 @@ export function checkModuleStep(
       constants: bodies.constants,
       solved: bodies.solved,
       ambient: ambient,
+      code: code,
       diagnostics: normalizeDiagnostics([
         ...checkedDiagnostics,
         ...arrows,
@@ -845,12 +903,12 @@ export type ModuleDecision =
 export interface ModulePolicy<D extends ModuleDecision = ModuleDecision> {
   /** Called before each module, with the modules that it reaches among those done. */
   decide(name: ModuleName, info: ModuleInfo, seen: ReachedModules): D;
-  /** Called after each module with its result, decision, and exported ambient usage. */
+  /** Called after each module with its result, decision, and exported bodies. */
   settled(
     name: ModuleName,
     step: ModuleStep,
     decision: D,
-    ambient: ReadonlyMap<ValueId, AmbientSummary>,
+    bodies: ExportedBodies,
   ): ModulePolicy<D>;
 }
 const CHECK_EVERY_MODULE: ModulePolicy = {
@@ -871,10 +929,7 @@ export function driveProject<D extends ModuleDecision>(
   let policy = initialPolicy;
   let graphs = emptyMap<string, TypeGraph>();
   let interfaces = emptyMap<string, ModuleInterface>();
-  let ambientSummaries = emptyMap<
-    string,
-    ReadonlyMap<ValueId, AmbientSummary>
-  >();
+  let bodies = emptyMap<string, ExportedBodies>();
   let modules = emptyMap<string, CheckedModule>();
   const diagnostics: Diagnostic[] = [...analysis.diagnostics];
   for (const name of analysis.project.order) {
@@ -888,7 +943,7 @@ export function driveProject<D extends ModuleDecision>(
       name,
       graphs,
       interfaces,
-      ambientSummaries,
+      bodies,
     );
     const decision = policy.decide(name, info, seen);
     let step: ModuleStep;
@@ -915,9 +970,14 @@ export function driveProject<D extends ModuleDecision>(
     for (const entry of step.checked.declarations.values.values()) {
       if (entry.exported) exportedValues = exportedValues.add(entry.id);
     }
-    const ambient = ambientSummaryOf(step.checked.ambient, exportedValues);
-    policy = policy.settled(name, step, decision, ambient);
-    ambientSummaries = ambientSummaries.set(name, ambient);
+    const exported: ExportedBodies = {
+      ambient: ambientSummaryOf(step.checked.ambient, exportedValues),
+      code: mapFrom(
+        [...step.checked.code].filter((entry) => exportedValues.has(entry[0])),
+      ),
+    };
+    policy = policy.settled(name, step, decision, exported);
+    bodies = bodies.set(name, exported);
     for (const diagnostic of step.checked.diagnostics) {
       diagnostics[diagnostics.length] = diagnostic;
     }

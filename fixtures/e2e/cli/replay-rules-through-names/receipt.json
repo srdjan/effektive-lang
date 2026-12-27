@@ -1,0 +1,55 @@
+{
+  "inputs": {
+    "app.eff": "sha256:bf0d16f9d12374a0c9625086febbfca51ac303f890424198b297d93abed65ea6",
+    "billing.eff": "sha256:57272c915615edb81884a3f0f32becacba3052326b568fb8378b37ca70456f01",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:4e4be968acd662b40b9639656062b4ed6e156935874ad0439054c603018a214a"
+  },
+  "scenario": "cli/replay-rules-through-names",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 8 diagnostics\n",
+      "stdout": "app.eff:4:3: error requirement-contract/003: `retry` can repeat Billing.charge after it succeeds, because the attempt can still fail; give each call its own `retry`\napp.eff:5:5: note: can succeed here\napp.eff:4:9: note: can end with `TimeoutError` after that here\napp.eff:10:3: error requirement-contract/003: `retry` can repeat Billing.charge after it succeeds, because the attempt can still fail; give each call its own `retry`\napp.eff:10:9: note: can succeed and then fail in this call\napp.eff:14:3: error requirement-contract/003: `retry` can repeat Billing.charge after it succeeds, because the attempt can still fail; give each call its own `retry`\napp.eff:13:21: note: can succeed and then fail in this call\napp.eff:18:3: error requirement-contract/003: `retry` can repeat Billing.charge after it succeeds, because the attempt can still fail; give each call its own `retry`\napp.eff:19:5: note: can fail here\napp.eff:21:5: note: can succeed after that here\napp.eff:26:3: error requirement-contract/003: `retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`\napp.eff:29:32: note: writes an outer `Ref` here\napp.eff:38:3: error requirement-contract/003: concurrent `all` cannot use `setRef` on an outer `Ref`; use atomic `updateRef` or create the `Ref` inside the branch\napp.eff:38:8: note: uses `setRef` on an outer `Ref` here; use atomic `updateRef` instead\napp.eff:38:26: note: uses `setRef` on an outer `Ref` here; use atomic `updateRef` instead\napp.eff:44:3: error requirement-contract/003: `race` cannot write an outer `Ref`; create the `Ref` inside the raced branch or move the write outside `race`\napp.eff:46:7: note: writes an outer `Ref` here\napp.eff:58:12: error requirement-contract/003: `layer` method Meter.value is declared `readonly` and cannot write an outer `Ref`\napp.eff:59:7: note: writes an outer `Ref` here\n"
+    },
+    {
+      "kind": "edit",
+      "path": "app.eff",
+      "sha256": "sha256:961a3a68df69844f1d8531de2df2693c4dee5e6c8988b5162efa5fbd50c87e60"
+    },
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "app.ts": "sha256:d1bd1c2dc861bc86ca6e2eaf380a53f547b05a8c7fe6122d788c0678aaeff215",
+        "app.ts.map": "sha256:05496308b7e5dafd874959d3f0c093679f6ae1add1b36e180aa2c20cfb4c1f67",
+        "billing.ts": "sha256:53594c31e4a5c020762f3c2a1cfaa22ef3ea4422c8e12b23cdef295ed85c7e00",
+        "billing.ts.map": "sha256:f5b07b8fab82cfb48b1bbe833f6732faa383f3b87b26fc0f3b83a041b81df1d5"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"limited\":{\"result\":7,\"charges\":1},\"called\":{\"result\":7,\"charges\":1},\"stored\":{\"result\":7,\"charges\":1},\"finished\":{\"result\":7,\"charges\":1},\"streamed\":{\"result\":1,\"charges\":0},\"counted\":2,\"raced\":2}\n"
+    }
+  ],
+  "twins": {}
+}

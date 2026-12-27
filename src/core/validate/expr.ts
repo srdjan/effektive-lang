@@ -121,7 +121,6 @@ import type { ValidatorCore } from "./families/context.ts";
 import { type Comp, derivedResult, fittedResult, type Out } from "./results.ts";
 import {
   defer,
-  hasOuterRefWrite,
   log,
   race,
   raceAll,
@@ -1977,8 +1976,7 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         ctx = checkConcurrencyLiteral(builtin, 2, e, path);
         if (
           isParallelConcurrencyOption(e.arguments[2]) &&
-          e.arguments[1].kind === "closure" &&
-          hasOuterRefWrite(e.arguments[1].body, emptySet<string>(), true)
+          ctx.world.replay.writesOuterRef(e.arguments[1], true)
         ) {
           ctx = flag(
             ctx,
@@ -2015,27 +2013,17 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
     }
     if (builtin === "all" && outs.length === 2) {
       ctx = checkConcurrencyLiteral(builtin, 1, e, path);
-      if (isParallelConcurrencyOption(e.arguments[1])) {
-        const container = e.arguments[0];
-        let branches: readonly Expr[] = [];
-        if (container.kind === "array" || container.kind === "tuple") {
-          branches = container.elements;
-        } else if (container.kind === "record") {
-          branches = container.fields.map((field) => field.value);
-        }
-        const hasSet = branches.some((branch) =>
-          branch.kind === "defer" && branch.job.kind === "closure" &&
-          hasOuterRefWrite(branch.job.body, emptySet<string>(), true)
+      if (
+        isParallelConcurrencyOption(e.arguments[1]) &&
+        ctx.world.replay.jobWritesOuterRef(e.arguments[0], true)
+      ) {
+        ctx = flag(
+          ctx,
+          AREA.contracts,
+          `${path}.arguments[0]`,
+          "concurrent all cannot use setRef on an outer Ref",
+          e.span,
         );
-        if (hasSet) {
-          ctx = flag(
-            ctx,
-            AREA.contracts,
-            `${path}.arguments[0]`,
-            "concurrent all cannot use setRef on an outer Ref",
-            e.span,
-          );
-        }
       }
     }
     if (

@@ -1063,6 +1063,101 @@ Deno.test("cli check rejects outer Ref writes in retry and accepts retry-local R
   assertReceipt(receipt);
 });
 
+Deno.test("cli check follows a name, a timeout, and a finalizer to a repeated or lost write, and the repaired program runs each write once", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "replay-rules-through-names" },
+    async (project) => {
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      const repeats =
+        "`retry` can repeat Billing.charge after it succeeds, because the attempt can still fail; give each call its own `retry`";
+      assertEquals(
+        bad.stdout,
+        `app.eff:4:3: error requirement-contract/003: ${repeats}\n` +
+          "app.eff:5:5: note: can succeed here\n" +
+          "app.eff:4:9: note: can end with `TimeoutError` after that here\n" +
+          `app.eff:10:3: error requirement-contract/003: ${repeats}\n` +
+          "app.eff:10:9: note: can succeed and then fail in this call\n" +
+          `app.eff:14:3: error requirement-contract/003: ${repeats}\n` +
+          "app.eff:13:21: note: can succeed and then fail in this call\n" +
+          `app.eff:18:3: error requirement-contract/003: ${repeats}\n` +
+          "app.eff:19:5: note: can fail here\n" +
+          "app.eff:21:5: note: can succeed after that here\n" +
+          "app.eff:26:3: error requirement-contract/003: `retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`\n" +
+          "app.eff:29:32: note: writes an outer `Ref` here\n" +
+          "app.eff:38:3: error requirement-contract/003: concurrent `all` cannot use `setRef` on an outer `Ref`; use atomic `updateRef` or create the `Ref` inside the branch\n" +
+          "app.eff:38:8: note: uses `setRef` on an outer `Ref` here; use atomic `updateRef` instead\n" +
+          "app.eff:38:26: note: uses `setRef` on an outer `Ref` here; use atomic `updateRef` instead\n" +
+          "app.eff:44:3: error requirement-contract/003: `race` cannot write an outer `Ref`; create the `Ref` inside the raced branch or move the write outside `race`\n" +
+          "app.eff:46:7: note: writes an outer `Ref` here\n" +
+          "app.eff:58:12: error requirement-contract/003: `layer` method Meter.value is declared `readonly` and cannot write an outer `Ref`\n" +
+          "app.eff:59:7: note: writes an outer `Ref` here\n",
+      );
+
+      const app = Deno.readTextFileSync(`${project.root}/app.eff`);
+      const repairs: readonly (readonly [string, string])[] = [
+        [
+          "  retry(timeout({\n    Billing.charge(1)\n    Billing.settle()\n  }, 20ms), { times: 2 })",
+          "{\n  retry(Billing.charge(1), { times: 2 })\n  retry(timeout(Billing.settle(), 20ms), { times: 2 })\n}",
+        ],
+        [
+          "  retry(chargeAndAudit(1), { times: 2 })\n\nexport const stored",
+          "{\n  retry(Billing.charge(1), { times: 2 })\n  retry(Billing.audit(), { times: 2 })\n}\n\nexport const stored",
+        ],
+        [
+          "  const job = defer(chargeAndAudit(1))\n  retry(run(job), { times: 2 })",
+          "  const job = defer(Billing.audit())\n  Billing.charge(1)\n  retry(run(job), { times: 2 })",
+        ],
+        [
+          "  retry(try {\n    Billing.audit()\n  } finally {\n    Billing.charge(1)\n  }, { times: 2 })",
+          '  retry(try {\n    Billing.audit()\n  } finally (outcome) {\n    if (outcome._tag === "Success") { Billing.charge(1) }\n  }, { times: 2 })',
+        ],
+        [
+          "  retry({\n    runStream(\n      unfold(",
+          "  {\n    runStream(\n      unfold(",
+        ],
+        [
+          "    Billing.audit()\n  }, { times: 2 })\n  getRef(seen)",
+          "    retry(Billing.audit(), { times: 2 })\n  }\n  getRef(seen)",
+        ],
+        [
+          "all([increment(count), increment(count)], { concurrency: 2 })",
+          "all([updateRef(count, (n) => n + 1), updateRef(count, (n) => n + 1)], { concurrency: 2 })",
+        ],
+        [
+          "  const count = makeRef(0)\n  race(([\n    defer({\n      setRef(count, 42)\n      sleep(1s)\n      1\n    }),\n    defer(2),\n  ]))\n  getRef(count)",
+          "  race(([\n    {\n      const count = makeRef(0)\n      setRef(count, 42)\n      sleep(1s)\n      getRef(count)\n    },\n    2,\n  ]))",
+        ],
+        [
+          "      updateRef(reads, (n) => n + 1)\n",
+          "",
+        ],
+      ];
+      const repaired = repairs.reduce((text, [from, to]) => {
+        assert(text.includes(from), from);
+        return text.replace(from, to);
+      }, app).replace("chargeAndAudit, increment, ", "");
+      await project.edit("app.eff", repaired);
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      // The compiler before this rule accepted the first program. It printed 2
+      // charges in each of the first four rows, and 2, 1, and 42 in the others.
+      assertEquals(run.lines, [{
+        limited: { result: 7, charges: 1 },
+        called: { result: 7, charges: 1 },
+        stored: { result: 7, charges: 1 },
+        finished: { result: 7, charges: 1 },
+        streamed: { result: 1, charges: 0 },
+        counted: 2,
+        raced: 2,
+      }]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check refuses a retry that can repeat a successful write and accepts one retry per call", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "retry-repeated-success" },
@@ -1071,7 +1166,7 @@ Deno.test("cli check refuses a retry that can repeat a successful write and acce
       assertEquals(bad.exit, 1);
       assertEquals(
         bad.stdout,
-        "m.eff:14:3: error requirement-contract/003: `retry` can repeat Store.save after it succeeds, because a later call can fail; give each call its own `retry`\n" +
+        "m.eff:14:3: error requirement-contract/003: `retry` can repeat Store.save after it succeeds, because the attempt can still fail; give each call its own `retry`\n" +
           "m.eff:15:21: note: can succeed here\n" +
           "m.eff:16:5: note: can fail after that here\n",
       );

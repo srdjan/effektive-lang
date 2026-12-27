@@ -14,7 +14,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "1 module, 1 diagnostic\n",
-      "stdout": "m.eff:14:3: error requirement-contract/003: `retry` can repeat Store.save after it succeeds, because a later call can fail; give each call its own `retry`\nm.eff:15:21: note: can succeed here\nm.eff:16:5: note: can fail after that here\n"
+      "stdout": "m.eff:14:3: error requirement-contract/003: `retry` can repeat Store.save after it succeeds, because the attempt can still fail; give each call its own `retry`\nm.eff:15:21: note: can succeed here\nm.eff:16:5: note: can fail after that here\n"
     },
     {
       "kind": "edit",

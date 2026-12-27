@@ -133,6 +133,18 @@ export function layer(
           }
         }
       }
+      if (
+        method.replayability === "readonly" &&
+        c.ctx.world.replay.methodWritesOuterRef(e.acquire, method.name)
+      ) {
+        c = flagCore(
+          c,
+          AREA.contracts,
+          `${path}.acquire.${method.name}`,
+          `layer method ${method.name} is readonly and cannot write an outer Ref`,
+          e.acquire.span,
+        );
+      }
       for (const req of fieldFn.effects.requirements) {
         if (req !== SCOPE_CAPABILITY && !provides.includes(req)) {
           methodRequirements[methodRequirements.length] = req;

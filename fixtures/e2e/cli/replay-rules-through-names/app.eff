@@ -1,0 +1,63 @@
+import { AuditFailure, Billing, chargeAndAudit, increment, Int, Meter } from "./billing.eff"
+
+export const limited = (): Int fails TimeoutError with Billing.charge | Billing.settle ~>
+  retry(timeout({
+    Billing.charge(1)
+    Billing.settle()
+  }, 20ms), { times: 2 })
+
+export const called = (): Int fails AuditFailure with Billing.charge | Billing.audit ~>
+  retry(chargeAndAudit(1), { times: 2 })
+
+export const stored = (): Int fails AuditFailure with Billing.charge | Billing.audit ~> {
+  const job = defer(chargeAndAudit(1))
+  retry(run(job), { times: 2 })
+}
+
+export const finished = (): Int fails AuditFailure with Billing.charge | Billing.audit ~>
+  retry(try {
+    Billing.audit()
+  } finally {
+    Billing.charge(1)
+  }, { times: 2 })
+
+export const streamed = (): Int fails AuditFailure with Billing.audit ~> {
+  const seen = makeRef(0)
+  retry({
+    runStream(
+      unfold(0, (n: Int): Option<[Int, Int]> => if (n < 1) { Some([n, n + 1]) } else { None }),
+      sinkForEach((_n: Int) ~> updateRef(seen, (total) => total + 1)),
+    )
+    Billing.audit()
+  }, { times: 2 })
+  getRef(seen)
+}
+
+export const counted = (): Int ~> {
+  const count = makeRef(0)
+  all([increment(count), increment(count)], { concurrency: 2 })
+  getRef(count)
+}
+
+export const raced = (): Int ~> {
+  const count = makeRef(0)
+  race(([
+    defer({
+      setRef(count, 42)
+      sleep(1s)
+      1
+    }),
+    defer(2),
+  ]))
+  getRef(count)
+}
+
+export const LiveMeter: Layer<Meter> = layer(Meter, {
+  const reads = makeRef(0)
+  {
+    value: (): Int ~> {
+      updateRef(reads, (n) => n + 1)
+      getRef(reads)
+    },
+  }
+})

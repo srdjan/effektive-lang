@@ -23,6 +23,7 @@ import type {
 } from "./report.ts";
 import type { TypeEnv } from "./typing.ts";
 import { type BuiltinInfo, builtinInfo } from "./builtins.ts";
+import { createReplay, type Replay } from "./replay.ts";
 import { preludeErrors, preludeTypes } from "./prelude.ts";
 
 export const PRELUDE_MODULE = "effektive:prelude";
@@ -42,6 +43,7 @@ export type World = {
   readonly builtins: ReadonlyMap<string, string>;
   /** Cached identity and call classifications. */
   readonly builtinInfo: ReadonlyMap<string, BuiltinInfo>;
+  readonly replay: Replay;
 };
 
 type EntryKey = string;
@@ -140,7 +142,7 @@ export function buildWorld(ir: ModuleIR): World {
   for (const e of errors.values()) {
     errorFields = errorFields.set(e.id, e.fields);
   }
-  return {
+  const world = {
     exports: setFrom(ir.exports),
     env: {
       module: ir.module,
@@ -163,6 +165,7 @@ export function buildWorld(ir: ModuleIR): World {
     builtins: builtins,
     builtinInfo: builtinMetadata,
   };
+  return { ...world, replay: createReplay(ir, world) };
 }
 
 export type Ctx = {

@@ -15,13 +15,12 @@ type Bool = boolean
 type Delay = Duration where (d) => d >= 0ms
 error E = { code: Int }
 
-const makeJob = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int, E> ~> {
+// The host counts the calls. It fails the first two and then gives the count.
+service Tries { readonly next(): Int fails E }
+
+const makeJob = (factoryRuns: Ref<Int>): Effect<Int, E, Tries.next> ~> {
   updateRef(factoryRuns, (n) => n + 1)
-  defer({
-    updateRef(jobRuns, (n) => n + 1)
-    const seen = getRef(jobRuns)
-    if (seen < 3) { fail(E({ code: seen })) } else { seen }
-  })
+  defer(Tries.next())
 }
 const makeTick = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int> ~> {
   updateRef(factoryRuns, (n) => n + 1)
@@ -29,11 +28,6 @@ const makeTick = (factoryRuns: Ref<Int>, jobRuns: Ref<Int>): Effect<Int> ~> {
     updateRef(jobRuns, (n) => n + 1)
     getRef(jobRuns)
   })
-}
-const failTwice = (jobRuns: Ref<Int>): Int fails E ~> {
-  updateRef(jobRuns, (n) => n + 1)
-  const seen = getRef(jobRuns)
-  if (seen < 3) { fail(E({ code: seen })) } else { seen }
 }
 const tickOnce = (jobRuns: Ref<Int>): Int ~> {
   updateRef(jobRuns, (n) => n + 1)
@@ -51,37 +45,30 @@ const makeStep = (stepRuns: Ref<Int>): (error: E, attempt: Int) => Option<Delay>
 const stepUpTo = (limit: Int): (error: E, attempt: Int) => Option<Delay> =>
   (error: E, attempt: Int) => if (attempt <= limit) { Some(0ms) } else { None }
 
-export const retryDirect = (): Int fails E ~> {
-  const jobRuns = makeRef(0)
-  retry(failTwice(jobRuns), { times: 2 })
-  getRef(jobRuns)
-}
-export const retryBound = (): [Int, Int] fails E ~> {
+export const retryDirect = (): Int fails E with Tries.next ~>
+  retry(Tries.next(), { times: 2 })
+export const retryBound = (): [Int, Int] fails E with Tries.next ~> {
   const factoryRuns = makeRef(0)
-  const jobRuns = makeRef(0)
-  const job = makeJob(factoryRuns, jobRuns)
-  retry(run(job), { times: 2 })
-  [getRef(factoryRuns), getRef(jobRuns)]
+  const job = makeJob(factoryRuns)
+  const jobRuns = retry(run(job), { times: 2 })
+  [getRef(factoryRuns), jobRuns]
 }
 
-export const scheduleFactory = (): [Int, Int] fails E ~> {
+export const scheduleFactory = (): [Int, Int] fails E with Tries.next ~> {
   const stepRuns = makeRef(0)
-  const jobRuns = makeRef(0)
-  retry(failTwice(jobRuns), { schedule: retrySchedule(makeStep(stepRuns)) })
-  [getRef(stepRuns), getRef(jobRuns)]
+  const jobRuns = retry(Tries.next(), {
+    schedule: retrySchedule(makeStep(stepRuns)),
+  })
+  [getRef(stepRuns), jobRuns]
 }
-export const scheduleBound = (): [Int, Int] fails E ~> {
+export const scheduleBound = (): [Int, Int] fails E with Tries.next ~> {
   const stepRuns = makeRef(0)
-  const jobRuns = makeRef(0)
   const step = makeStep(stepRuns)
-  retry(failTwice(jobRuns), { schedule: retrySchedule(step) })
-  [getRef(stepRuns), getRef(jobRuns)]
+  const jobRuns = retry(Tries.next(), { schedule: retrySchedule(step) })
+  [getRef(stepRuns), jobRuns]
 }
-export const scheduleComputed = (): Int fails E ~> {
-  const jobRuns = makeRef(0)
-  retry(failTwice(jobRuns), { schedule: retrySchedule(stepUpTo(2)) })
-  getRef(jobRuns)
-}
+export const scheduleComputed = (): Int fails E with Tries.next ~>
+  retry(Tries.next(), { schedule: retrySchedule(stepUpTo(2)) })
 export const repeatOptionOnce = (): [Int, Int] ~> {
   const optRuns = makeRef(0)
   const jobRuns = makeRef(0)
@@ -100,6 +87,7 @@ export const repeatBound = (): [Int, Int] ~> {
 const SCRIPT = `
 import { Effect } from "effect";
 import {
+  E,
   repeatBound,
   repeatOptionOnce,
   retryBound,
@@ -107,16 +95,27 @@ import {
   scheduleBound,
   scheduleComputed,
   scheduleFactory,
+  Tries,
 } from "./m.ts";
 
+function counted<A>(job: Effect.Effect<A, E, Tries>): Promise<A> {
+  let calls = 0;
+  return Effect.runPromise(Effect.provideService(job, Tries, Tries.of({
+    next: () => Effect.suspend(() => {
+      calls += 1;
+      return calls < 3 ? Effect.fail(new E({ code: calls })) : Effect.succeed(calls);
+    }),
+  })));
+}
+
 console.log(JSON.stringify({
-  retryDirect: await Effect.runPromise(retryDirect()),
-  retryBound: await Effect.runPromise(retryBound()),
+  retryDirect: await counted(retryDirect()),
+  retryBound: await counted(retryBound()),
   repeatOptionOnce: await Effect.runPromise(repeatOptionOnce()),
   repeatBound: await Effect.runPromise(repeatBound()),
-  scheduleFactory: await Effect.runPromise(scheduleFactory()),
-  scheduleBound: await Effect.runPromise(scheduleBound()),
-  scheduleComputed: await Effect.runPromise(scheduleComputed()),
+  scheduleFactory: await counted(scheduleFactory()),
+  scheduleBound: await counted(scheduleBound()),
+  scheduleComputed: await counted(scheduleComputed()),
 }));
 `;
 
