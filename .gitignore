@@ -33,6 +33,7 @@ fixtures/**/*.ts.map
 !fixtures/e2e/cli/identity-erosion-and-ambient-rules/main.ts
 !fixtures/e2e/cli/concurrency-and-refinement-proofs/main.ts
 !fixtures/e2e/cli/replay-rules-through-names/main.ts
+!fixtures/e2e/cli/idempotent-layer-method/main.ts
 !fixtures/e2e/cli/total-indexing-and-host-audit/main.ts
 !fixtures/e2e/cli/secret-non-interference/main.ts
 !fixtures/e2e/cli/lifecycle-workflow/main.ts

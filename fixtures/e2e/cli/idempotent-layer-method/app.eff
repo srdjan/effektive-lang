@@ -1,0 +1,24 @@
+export type Int = int
+export error AuditFailure = { attempt: Int }
+
+export service Store {
+  idempotent put(n: Int): Int
+}
+
+export service Audit {
+  readonly read(n: Int): Int fails AuditFailure
+}
+
+export service Repo {
+  idempotent save(n: Int): Int fails AuditFailure
+}
+
+export const liveRepo: Layer<Repo, never, Store.put | Audit.read> = layer(Repo, {
+  save: (n: Int) ~> {
+    const saved = Store.put(n)
+    Audit.read(saved)
+  },
+})
+
+export const saved = (n: Int): Int fails AuditFailure with Repo.save ~>
+  retry(Repo.save(n), { times: 2 })

@@ -1273,6 +1273,36 @@ Deno.test("cli check follows a name, a timeout, and a finalizer to a repeated or
   assertReceipt(receipt);
 });
 
+Deno.test("cli check refuses an idempotent layer method that can fail after its write, and the repaired layer writes once", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "idempotent-layer-method" },
+    async (project) => {
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assertEquals(
+        bad.stdout,
+        "app.eff:17:9: error requirement-contract/003: `layer` method Repo.save is declared `idempotent` and cannot fail after Store.put succeeds; do the work that can fail before that call, or handle its failure\n" +
+          "app.eff:18:19: note: can succeed here\n" +
+          "app.eff:19:5: note: can fail after that here\n",
+      );
+      const app = Deno.readTextFileSync(`${project.root}/app.eff`);
+      const body = "    const saved = Store.put(n)\n    Audit.read(saved)\n";
+      assert(app.includes(body));
+      await project.edit(
+        "app.eff",
+        app.replace(body, "    Audit.read(n)\n    Store.put(n)\n"),
+      );
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      // The compiler before this rule accepted the first layer, which wrote twice.
+      assertEquals(run.lines, [{ result: 7, puts: 1, audits: 2 }]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli check refuses a retry that can repeat a successful write and accepts one retry per call", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "retry-repeated-success" },

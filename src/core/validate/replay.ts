@@ -98,8 +98,8 @@ export type Replay = {
   readonly writesOuterRef: (code: Expr, setOnly: boolean) => boolean;
   /** The same for one job of a list or a record of Effect values. */
   readonly jobWritesOuterRef: (jobs: Expr, setOnly: boolean) => boolean;
-  /** The same for the method `name` of a `layer` acquisition closure. */
-  readonly methodWritesOuterRef: (acquire: Expr, name: string) => boolean;
+  /** The code of the method `name` of a `layer` acquisition closure. */
+  readonly methodOf: (acquire: Expr, name: string) => Expr | undefined;
 };
 
 export function createReplay(
@@ -561,12 +561,9 @@ export function createReplay(
       query(() => writes([held(code)], setOnly)),
     jobWritesOuterRef: (container, setOnly) =>
       query(() => writes(jobs(container), setOnly)),
-    methodWritesOuterRef: (acquire, name) =>
-      query(() => {
-        const method = acquire.kind === "closure"
-          ? fieldOf(resolve(acquire.body), name)
-          : undefined;
-        return method !== undefined && writes([held(method)], false);
-      }),
+    methodOf: (acquire, name) =>
+      acquire.kind === "closure"
+        ? fieldOf(resolve(acquire.body), name)
+        : undefined,
   };
 }

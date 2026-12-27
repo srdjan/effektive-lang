@@ -289,7 +289,7 @@ Every matching rule applies. A rule checks the exported declarations in the matc
 
 Service patterns use `"*"` or `"<module-glob>#<service-or-*>"`. A pattern that names a method, such as `"m#Store.save"`, is a configuration error.
 
-The `readonlyServices` rule ignores `Scope`. It trusts the `readonly` marker: the compiler does not verify that an implementation only reads.
+The `readonlyServices` rule ignores `Scope`. It trusts the `readonly` marker: the compiler does not verify that a host adapter only reads.
 
 For `requireSafeIntArithmetic`, unary minus is outside the rule. The proof needs bounds on the operands, so `n + 0` and `n * 1` also need bounds.
 
@@ -301,7 +301,7 @@ The reports of `pure`, `allowServices`, `forbidServices`, `forbidScope`, and `re
 
 ### Safe retries
 
-The markers of a `service` method are promises of its host adapter. The checker does not verify them. `readonly` promises that a call has no observable effect. `idempotent` promises law R: a call that fails with an error that `retry` repeats, followed by a successful call with equal arguments, has the effect of one successful call. It does not promise that two successful calls have the effect of one call. A method without a marker is not safe to repeat.
+The markers of a `service` method are promises of its implementation. The checker does not verify a host adapter. For a source `layer`, it verifies the rules in "Marked methods of a source layer". `readonly` promises that a call has no observable effect. `idempotent` promises law R: a call that fails with an error that `retry` repeats, followed by a successful call with equal arguments, has the effect of one successful call. It does not promise that two successful calls have the effect of one call. A method without a marker is not safe to repeat.
 
 `retry` refuses three kinds of job with `requirement-contract/003`. The report shows the related source locations.
 
@@ -327,7 +327,13 @@ The third rule does not read the `while` callback of the same `retry`. Law R nee
 
 `all`, `map`, and `filterMap` with a `concurrency` other than `1` refuse `setRef` on an outer `Ref` (`requirement-contract/003`). Two jobs can read the same old value, and then one write is lost. Use `updateRef`, which is atomic, or create the `Ref` inside the job. `map` has this rule for arrays and for a `Stream`.
 
-A method that a source `layer` marks `readonly` cannot write a captured `Ref` (`requirement-contract/003`), because `retry` and `race` trust the marker.
+### Marked methods of a source layer
+
+`retry` and `race` trust the marker of a method. So the checker verifies the marked methods of a source `layer` and reports `requirement-contract/003`.
+
+A `readonly` method can call only `readonly` methods and cannot write a captured `Ref`. An `idempotent` method can call only `readonly` and `idempotent` methods. It cannot fail after an `idempotent` call succeeds, because a `retry` of the method then runs that call again. The table in "Safe retries" applies to its body. The repair is to do the work that can fail first, or to handle the failure.
+
+These rules do not read a `timeout` around a call of the method. The limit can pass after a write in the method succeeds, and then a `retry` around the `timeout` repeats that write.
 
 ### How the checker finds a write
 

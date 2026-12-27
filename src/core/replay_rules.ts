@@ -1,6 +1,6 @@
 // The rules for code that `retry` repeats, that `race` cancels, that `all` and
-// `map` run at one time, and that a `readonly` method of a `layer` runs. Each
-// rule reads the run of that code from `code_runs.ts`.
+// `map` run at one time, and that a marked method of a `layer` runs. Each rule
+// reads the run of that code from `code_runs.ts`.
 
 import {
   type BodyRuns,
@@ -54,6 +54,20 @@ function sets(refs: readonly RefWrite[]): readonly RefWrite[] {
   return refs.filter((ref) => ref.op === "set");
 }
 
+/** The first failure that can follow a successful write, and the written methods. */
+function lateFailure(
+  run: ReturnType<BodyRuns["held"]>,
+):
+  | { readonly methods: string; readonly notes: readonly RelatedSpan[] }
+  | undefined {
+  return [...run.stops].flatMap(([stop, place]) =>
+    stop === CANCEL || place.write === undefined ? [] : [{
+      methods: place.write.methods.map(shortName).join(", "),
+      notes: place.notes,
+    }]
+  )[0];
+}
+
 /** The source name of a call that runs one callback for each item, if it can run them at one time. */
 function mapName(fact: NodeFact): "map" | "filterMap" | undefined {
   if (fact.kind === "map-effect") return "map";
@@ -97,20 +111,16 @@ export function replayDiagnostics(input: ReplayInput): readonly Diagnostic[] {
     ];
     const repeated = requiresUnmarked(table, args[0])
       ? undefined
-      : [...run.stops].flatMap(([stop, place]) =>
-        stop === CANCEL || place.write === undefined ? [] : [place]
-      )[0];
+      : lateFailure(run);
     return [
       ...report(
         node,
         "`retry` cannot write an outer `Ref`; create the `Ref` inside `retry` or move the write outside `retry`",
         refNotes(refs, WRITES_OUTER_REF),
       ),
-      ...(repeated?.write === undefined ? [] : report(
+      ...(repeated === undefined ? [] : report(
         node,
-        `\`retry\` can repeat ${
-          repeated.write.methods.map(shortName).join(", ")
-        } after it succeeds, because the attempt can still fail; give each call its own \`retry\``,
+        `\`retry\` can repeat ${repeated.methods} after it succeeds, because the attempt can still fail; give each call its own \`retry\``,
         repeated.notes,
       )),
     ];
@@ -120,7 +130,7 @@ export function replayDiagnostics(input: ReplayInput): readonly Diagnostic[] {
       outerRefs(tree, job.root, job.run.refs)
     );
   }
-  function readonlyMethods(
+  function markedMethods(
     runs: BodyRuns,
     service: ServiceId | undefined,
     acquire: NodeId,
@@ -138,12 +148,23 @@ export function replayDiagnostics(input: ReplayInput): readonly Diagnostic[] {
       const method = declaration.methods.find((item) =>
         item.name === parts?.label
       );
-      if (method?.replayability !== "readonly") return [];
+      if (method?.replayability === undefined) return [];
       const value = parts?.value ?? field;
-      return report(
+      const run = runs.held(value);
+      const declared =
+        `\`layer\` method ${declaration.name}.${method.name} is declared \`${method.replayability}\``;
+      if (method.replayability === "readonly") {
+        return report(
+          value,
+          `${declared} and cannot write an outer \`Ref\``,
+          refNotes(run.refs, WRITES_OUTER_REF),
+        );
+      }
+      const late = lateFailure(run);
+      return late === undefined ? [] : report(
         value,
-        `\`layer\` method ${declaration.name}.${method.name} is declared \`readonly\` and cannot write an outer \`Ref\``,
-        refNotes(runs.held(value).refs, WRITES_OUTER_REF),
+        `${declared} and cannot fail after ${late.methods} succeeds; do the work that can fail before that call, or handle its failure`,
+        late.notes,
       );
     });
   }
@@ -168,7 +189,7 @@ export function replayDiagnostics(input: ReplayInput): readonly Diagnostic[] {
     if (fact.kind === "layer") {
       return args[1] === undefined
         ? []
-        : readonlyMethods(runs(), fact.service, args[1]);
+        : markedMethods(runs(), fact.service, args[1]);
     }
     if (fact.kind === "builtin" && fact.name === "all") {
       return !runsTogether(tree, args[1]) ? [] : report(

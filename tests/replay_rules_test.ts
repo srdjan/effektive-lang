@@ -57,6 +57,12 @@ function meter(value: string): string {
 `;
 }
 
+function vault(keep: string): string {
+  return `${PRELUDE}service Vault { idempotent keep(n: Int): Int fails Boom }
+const live = layer(Vault, { keep: ${keep} })
+`;
+}
+
 function checked(source: string): CheckedProject {
   const project = checkProject(
     memoryHost({ "effektive.json": "{}", "m.eff": source }),
@@ -304,6 +310,40 @@ Deno.test("a readonly method of a source layer cannot write a captured Ref", () 
   assertAnswers({
     "its own Ref": meter(
       "(): Int ~> { const own = makeRef(1); setRef(own, 2); getRef(cell) }",
+    ),
+  }, false);
+});
+
+Deno.test("an idempotent method of a source layer cannot fail after an idempotent success", () => {
+  assertAnswers({
+    "a later call that can fail": vault(
+      "(n: Int) ~> { const saved = S.save(n); saved + S.read() }",
+    ),
+    "a later failure of the method": vault(
+      '(n: Int) ~> { const saved = S.save(n); if (saved > 1) { fail(Boom({ message: "x" })) } else { saved } }',
+    ),
+    "a named method": vault("saveThenRead"),
+    "a method that wraps a function": vault("(n: Int) ~> saveThenRead(n)"),
+    "a write in a loop": vault(
+      "(n: Int) ~> { map([n, 2], (x) ~> S.save(x)); n }",
+    ),
+    "a finalizer after a failure": vault(
+      "(_n: Int) ~> try { S.read() } finally { S.put(1) }",
+    ),
+  }, true);
+  assertAnswers({
+    "one call": vault("(n: Int) ~> S.save(n)"),
+    "a retry of one call": vault(
+      "(n: Int) ~> retry(S.save(n), { times: 1 })",
+    ),
+    "the work that can fail before the call": vault(
+      "(n: Int) ~> { const seen = S.read(); S.put(n); seen }",
+    ),
+    "a handled failure": vault(
+      "(n: Int) ~> { const saved = S.save(n); try { saved + S.read() } catch { Boom(_e) => saved } }",
+    ),
+    "a readonly call before a failure": vault(
+      "(_n: Int) ~> { S.read(); S.read() }",
     ),
   }, false);
 });

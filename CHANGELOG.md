@@ -12,6 +12,8 @@
 
 - Made a source `layer` refuse a `readonly` method that writes a captured `Ref`. This change refuses source that 0.28.1 accepts.
 
+- Made a source `layer` refuse an `idempotent` method that can fail after an `idempotent` call succeeds (`requirement-contract/003`). Before, `retry(Repo.save(n), { times: 2 })` could repeat a write of the method. This change refuses source that 0.28.1 accepts. Do the work that can fail before that call, or handle its failure.
+
 - Made the `Ref` rules of `race`, `all`, and `map` find a write behind parentheses, a spread, or a block.
 
 - Made `all` and `race` accept a literal list or record in parentheses, such as `race(([a(), b()]))`.

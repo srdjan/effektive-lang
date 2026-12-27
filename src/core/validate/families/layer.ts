@@ -133,15 +133,29 @@ export function layer(
           }
         }
       }
+      const replay = c.ctx.world.replay;
+      const code = replay.methodOf(e.acquire, method.name);
       if (
-        method.replayability === "readonly" &&
-        c.ctx.world.replay.methodWritesOuterRef(e.acquire, method.name)
+        method.replayability === "readonly" && code !== undefined &&
+        replay.writesOuterRef(code, false)
       ) {
         c = flagCore(
           c,
           AREA.contracts,
           `${path}.acquire.${method.name}`,
           `layer method ${method.name} is readonly and cannot write an outer Ref`,
+          e.acquire.span,
+        );
+      }
+      if (
+        method.replayability === "idempotent" && code !== undefined &&
+        replay.repeated(code).length > 0
+      ) {
+        c = flagCore(
+          c,
+          AREA.contracts,
+          `${path}.acquire.${method.name}`,
+          `layer method ${method.name} is idempotent and cannot fail after an idempotent call succeeds`,
           e.acquire.span,
         );
       }
