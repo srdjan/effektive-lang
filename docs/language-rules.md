@@ -985,7 +985,7 @@ Each call that declares source-defined `fails` errors checks the failure channel
 
 The emitter maps the call through one check constant for each method, such as `Effect.map(Rows.use(($s) => $s.get(key, 1)), Rows$get)`. A result `Stream` of checkable data maps each element through the check. The check constants come after the type declarations and before the functions, so a schema exists when its constant runs.
 
-The check uses `Schema.is` of the type. For object and container results, it decodes via `Schema.toType`, which ignores undeclared accessors and strips excess properties. It also deep-clones and freezes mutable JS containers via `$freeze`, so retained host aliases cannot mutate validated values. Checked entries also pass decoded arguments through `$freeze`.
+The check decodes the value one time via `Schema.toType`, which ignores undeclared accessors and strips excess properties. The program gets only the decoded value, so a second read of a host getter cannot change it. The check also deep-clones and freezes mutable JS containers via `$freeze`, so retained host aliases cannot mutate validated values. Checked entries also pass decoded arguments through `$freeze`.
 
 A failure throws `TypeError: host value of S.m does not match its type: <issue>`, which is a defect. For a typed failure, the message names `S.m error`. An `Option` result must be a real `Option` value. An optional field that is present with the value `undefined` fails.
 

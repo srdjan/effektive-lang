@@ -52,17 +52,11 @@ const $hostCheck = <T>(
   label: string,
   adapt: (value: unknown) => unknown = (value) => value,
 ) => {
-  const is = Schema.is(schema);
   const decode = Schema.decodeUnknownExit(Schema.toType(schema));
   return (value: T): T => {
-    const fields = adapt(value);
-    if (is(fields)) {
-      if (fields === null || typeof fields !== "object") return fields as T;
-      const decoded = decode(fields);
-      return $freeze(Exit.isSuccess(decoded) ? decoded.value : fields) as T;
-    }
-    const exit = decode(fields);
-    const failure = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined;
+    const exit = decode(adapt(value));
+    if (Exit.isSuccess(exit)) return $freeze(exit.value) as T;
+    const failure = Cause.squash(exit.cause);
     const issue = failure instanceof Error
       ? failure.message.replace(/\s*\n\s*/g, " ")
       : "unknown issue";

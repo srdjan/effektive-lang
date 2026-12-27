@@ -459,22 +459,13 @@ export function hostCheckDeclaration(scope: ModuleState): Doc {
     hard,
     ") => ",
     braces([
-      `const is = ${schema}.is(schema);`,
       `const decode = ${schema}.decodeUnknownExit(${schema}.toType(schema));`,
       [
         "return (value: T): T => ",
         braces([
-          "const fields = adapt(value);",
-          [
-            "if (is(fields)) ",
-            braces([
-              'if (fields === null || typeof fields !== "object") return fields as T;',
-              "const decoded = decode(fields);",
-              `return ${freeze}(${exit}.isSuccess(decoded) ? decoded.value : fields) as T;`,
-            ]),
-          ],
-          "const exit = decode(fields);",
-          `const failure = ${exit}.isFailure(exit) ? ${cause}.squash(exit.cause) : undefined;`,
+          "const exit = decode(adapt(value));",
+          `if (${exit}.isSuccess(exit)) return ${freeze}(exit.value) as T;`,
+          `const failure = ${cause}.squash(exit.cause);`,
           [
             "const issue = failure instanceof Error",
             indent([

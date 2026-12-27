@@ -40,8 +40,8 @@
       ],
       "exit": 0,
       "files": {
-        "canonical/main.ts": "sha256:63ae6ad67bff7cf891d8b8a61c405ce9042e50b9d5839e3f225294e200b6b3eb",
-        "canonical/main.ts.map": "sha256:61607b7c6e8c966b04f0e51690fe200ab4a41f789eb1fd75b34cff327ee5b040"
+        "canonical/main.ts": "sha256:081d1d78fb622289a7b34c755cd70d39c334b6579d3031a0f3098be4785c2d3a",
+        "canonical/main.ts.map": "sha256:670e69324afa682c9c5f101bcbb7286f319d37d2a62dcd0e568c295687fdf762"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",

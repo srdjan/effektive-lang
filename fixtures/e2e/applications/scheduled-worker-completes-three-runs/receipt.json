@@ -25,8 +25,8 @@
       "files": {
         "contracts.ts": "sha256:5c1ff27d16688db198dbdf8d4b4a4b338df71fe1c052be2c3bceaca8ad2d48f1",
         "contracts.ts.map": "sha256:7beeb3ae57a4485a954e881410b8cc48689d3339e57a799d97feb62dc5ab66d7",
-        "worker.ts": "sha256:153d0512e44e1d37d4e639f631efbd6ede2bb19cc1a32bc2878512eb4438b129",
-        "worker.ts.map": "sha256:d4717a8fefac96c39c029198b268382d327abb4ecc7e8e97246d5c825ccbabcc"
+        "worker.ts": "sha256:2b1b7ff7b8e3e98b3fb7d01349d83e2aeaa6367d4edb590bb7d6a681f006c59a",
+        "worker.ts.map": "sha256:13db1901a95bd8d1d4f71a6f90581dd6c84393118e376e7dd1b6c65ae5ab50fb"
       },
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",

@@ -60,7 +60,31 @@ const entryIsolated = await Effect.runPromise(
   A.inspectEntry(entryInput).pipe(Effect.provide(mutatingEntryLayer)),
 );
 
+// A getter of the host gives a different value at its second read.
+const changingLoad = async (reads: ReadonlyArray<number>) => {
+  let next = 0;
+  const box = {
+    get items() {
+      return [reads[next++] ?? 1.5];
+    },
+    note: Option.none(),
+  };
+  const exit = await Effect.runPromiseExit(
+    A.loadIsolated().pipe(Effect.provide(
+      Layer.succeed(C.Vault)({
+        load: () => Effect.succeed(box),
+        count: () => Effect.succeed(1),
+      }),
+    )),
+  );
+  return Exit.isSuccess(exit) ? exit.value.first : defectOf(exit);
+};
+const validThenInvalid = await changingLoad([10]);
+const invalidThenValid = await changingLoad([1.5, 10]);
+
 console.log(JSON.stringify({
+  validThenInvalid,
+  invalidThenValid,
   sealed: {
     token: C.readToken(tok),
     receipt: C.readReceipt(rec),

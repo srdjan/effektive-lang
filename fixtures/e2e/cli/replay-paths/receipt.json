@@ -38,7 +38,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow, while Store.save fails Down\n    at $int (m.ts:12:43)\n    at Object.m#Down (m.ts:113:29)\n        reproduce with: --paths --seed 1 --samples 1  input: [-40]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow, while Store.save fails Down\n    at $int (m.ts:12:43)\n    at Object.m#Down (m.ts:107:29)\n        reproduce with: --paths --seed 1 --samples 1  input: [-40]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
     },
     {
       "argv": [
@@ -54,7 +54,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 1, 1 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow, while Store.save fails Down\n    at $int (m.ts:12:43)\n    at Object.m#Down (m.ts:113:29)\n        reproduce with: --paths --seed 1 --samples 1  input: [-40]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+      "stdout": "Deterministic replay (seed 1, 1 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow, while Store.save fails Down\n    at $int (m.ts:12:43)\n    at Object.m#Down (m.ts:107:29)\n        reproduce with: --paths --seed 1 --samples 1  input: [-40]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
     },
     {
       "argv": [
@@ -66,7 +66,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow\n    at $int (m.ts:12:43)\n    at m.ts:94:24\n        reproduce with: --seed 1 --samples 2  input: [100]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+      "stdout": "Deterministic replay (seed 1, 12 samples/export):\n  FAIL  m#run (effect) — defect: RangeError: int overflow\n    at $int (m.ts:12:43)\n    at m.ts:88:24\n        reproduce with: --seed 1 --samples 2  input: [100]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
     },
     {
       "argv": [

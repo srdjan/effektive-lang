@@ -4,7 +4,7 @@
     "contracts.eff": "sha256:6869ae0deef2c27ed63f96dacbb9675fd04ca4590964787d4ef00f8d3cf7e174",
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "main.ts": "sha256:77daa8571c338513bc1f1762db79818b97de1349b407d0ab02b542b4c0dcbae3"
+    "main.ts": "sha256:de23b2b5a88a360cf0097473c1042a69ef918e306ce6b023b196f3a8db1721be"
   },
   "scenario": "cli/host-boundary-soundness",
   "steps": [
@@ -16,8 +16,8 @@
       ],
       "exit": 0,
       "files": {
-        "app.ts": "sha256:0bc022460f1ce3dff00036aa1dc2c887782c99a5ad42cdf445a301e5d7810f83",
-        "app.ts.map": "sha256:db1a50452cceb69599f6e1cb069ffc72eda97a66de7631dbdbd29cef911138f7",
+        "app.ts": "sha256:068dd843fba73b6c0fc37f4c67a8a33460e1a44a76bd2fe7052b28f37afe6ea8",
+        "app.ts.map": "sha256:9b59159b86274ed2b964f4762fbc6404e7ee3cac82847a24071a8e2ddd3bff5e",
         "contracts.ts": "sha256:d185c9f6cfcf3be9720fd3d7b15899c0cb5ce42e70de315cce443f02b03dcd9e",
         "contracts.ts.map": "sha256:0233e86f5c3ac211b8a0ea77c689827d5cd8e9a808de54454d4d20f7e9896a24"
       },
@@ -32,7 +32,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"sealed\":{\"token\":5,\"receipt\":\"paid\",\"treeSize\":1},\"badCountDefect\":\"host value of Vault.count does not match its type: expected a safe integer\",\"badErrorDefect\":\"host value of Vault.load error does not match its type: Expected contracts#Denied\",\"loadIsolated\":{\"first\":10,\"tag\":\"orig\"},\"entryIsolated\":{\"total\":2,\"first\":7}}\n"
+      "stdout": "{\"validThenInvalid\":10,\"invalidThenValid\":\"host value of Vault.load does not match its type: expected a safe integer at [\\\"items\\\"][0]\",\"sealed\":{\"token\":5,\"receipt\":\"paid\",\"treeSize\":1},\"badCountDefect\":\"host value of Vault.count does not match its type: expected a safe integer\",\"badErrorDefect\":\"host value of Vault.load error does not match its type: Expected contracts#Denied\",\"loadIsolated\":{\"first\":10,\"tag\":\"orig\"},\"entryIsolated\":{\"total\":2,\"first\":7}}\n"
     },
     {
       "kind": "edit",

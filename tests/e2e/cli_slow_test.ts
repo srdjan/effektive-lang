@@ -2131,6 +2131,14 @@ Deno.test("cli enforces sealed TS brands, checked service results and errors, an
       );
       assertEquals(output.loadIsolated, { first: 10, tag: "orig" });
       assertEquals(output.entryIsolated, { total: 2, first: 7 });
+      // A host value that changes gives a checked snapshot or the defect.
+      assertEquals(output.validThenInvalid, 10);
+      assert(
+        String(output.invalidThenValid).startsWith(
+          "host value of Vault.load does not match its type: ",
+        ),
+        String(output.invalidThenValid),
+      );
 
       const checkForgery = async (
         file: string,

@@ -34,6 +34,8 @@
 
 - Made the compiler bound an integer `a % b` and `div(a, b)` when the divisor has a range on one side of zero. `p % 10` and `div(p, 2)` now prove a range such as `0 <= n <= 100`.
 
+- Made the check of a host value return only the decoded value. Before, a host object whose getter gave a second value could pass the check and then give an unchecked value to proved code.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.
