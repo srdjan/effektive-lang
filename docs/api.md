@@ -143,14 +143,15 @@ module, a diagnostic, a missing imported interface, and an internal fault.
 `lowerProject(checked)` does this for every `.eff` module. Pass the result to
 `emitProject` to get each generated module.
 
-The IR has the `version` 13. A type declaration has the definition kind `alias`
-or `nominal`. A `nominal` definition has a `base` type. The flag `tagged` marks
+The IR has a `version`. The type `ModuleIR` in `src/core/ir.ts` holds the
+present number. A type declaration has the definition kind `alias` or `nominal`. A `nominal` definition has a `base` type. The flag `tagged` marks
 a tagged record, and its base is a record. An expression has the node
 `nominal` for a construction of a type with identity, and a match arm has the
 pattern kind `nominal`. The IR has no `unbrand` node, because a value of a type
 with identity fits its body. The emitter prints a `TaggedStruct` for a tagged
-definition. It prints any other type with identity as an alias of its body, with
-no brand.
+definition. It prints any other type with identity as an alias of its body. The
+alias has a brand only when the type is `sealed` or when `nominalBrands` is on. A
+`secret` type gives a `Redacted` value.
 
 The IR holds the declarations in source order, the sorted export identities, and
 one `Import` for each import declaration. The `module` of an `Import` is the
@@ -165,7 +166,7 @@ the SHA-256 of the canonical JSON of the closed function type.
 
 The parser recognizes retired pipelines for migration diagnostics. A module
 with pipeline diagnostics gets the `diagnostics` lowering error. The validator
-accepts the `generated: true` marker on bindings in version 14 IR.
+accepts the `generated: true` marker on bindings.
 
 `serializeModule(ir)` returns the canonical JSON text: sorted object keys,
 two-space indentation, and a trailing newline. It returns an error value when an
