@@ -887,3 +887,124 @@ export type Live = Layer<Store>
   );
   assertReceipt(receipt);
 });
+
+Deno.test("the editor rejects stale nested-project edits and versions fresh renames", async () => {
+  const receipt = await runScenario(
+    {
+      surface: "lsp",
+      name: "nested-project-rename",
+      source: "e2e/cli/watch-nested-project",
+    },
+    (project) =>
+      withEditor(project, async (editor) => {
+        const child = "inner/m.eff";
+        const childText = await Deno.readTextFile(`${project.root}/${child}`);
+        const mainText = `import { two } from "./inner/m.eff"
+const one = () => two()
+
+service Audit { done(): void }
+const save = () => Audit.done()
+`;
+        const position = { line: 1, character: 18 };
+        const callerRange = {
+          start: position,
+          end: { line: 1, character: 21 },
+        };
+        const declarationRange = {
+          start: { line: 1, character: 13 },
+          end: { line: 1, character: 16 },
+        };
+        const arrowRange = {
+          start: { line: 4, character: 16 },
+          end: { line: 4, character: 18 },
+        };
+
+        await editor.initialize();
+        await editor.open("main.eff", mainText, 7);
+        const closed = await editor.rename("main.eff", position, "renamed");
+        await editor.open(
+          child,
+          childText.replace("export const", "/* Shift */ export const"),
+          9,
+        );
+        const stalePreparation = await editor.prepareRename(
+          "main.eff",
+          position,
+        );
+        const staleRename = await editor.rename(
+          "main.eff",
+          position,
+          "renamed",
+        );
+        const staleActions = await editor.codeActions("main.eff", arrowRange);
+
+        await editor.change(child, childText, 10);
+        const prepared = await editor.prepareRename("main.eff", position);
+        const fresh = await editor.rename("main.eff", position, "renamed");
+        const freshActions = await editor.codeActions("main.eff", arrowRange);
+
+        const outer = { uri: "file://<root>/main.eff", version: 7 };
+        const callerChange = {
+          textDocument: outer,
+          edits: [
+            {
+              range: {
+                start: { line: 0, character: 9 },
+                end: { line: 0, character: 12 },
+              },
+              newText: "renamed",
+            },
+            { range: callerRange, newText: "renamed" },
+          ],
+        };
+        const declarationEdits = [{
+          range: declarationRange,
+          newText: "renamed",
+        }];
+        assertEquals(closed, {
+          documentChanges: [{
+            textDocument: { uri: "file://<root>/inner/m.eff", version: null },
+            edits: declarationEdits,
+          }, callerChange],
+        });
+        const stale = {
+          error: {
+            code: -32801,
+            message:
+              "The document changed; request this edit again using the current text.",
+          },
+        };
+        assertEquals(stalePreparation, stale);
+        assertEquals(staleRename, stale);
+        assertEquals(staleActions, []);
+        assertEquals(prepared, { range: callerRange, placeholder: "two" });
+        assertEquals(fresh, {
+          documentChanges: [{
+            textDocument: { uri: "file://<root>/inner/%6D.eff", version: 10 },
+            edits: declarationEdits,
+          }, callerChange],
+        });
+        assertEquals(freshActions, [{
+          title: "Write `~>`",
+          kind: "quickfix",
+          diagnostics: [{
+            range: arrowRange,
+            severity: 1,
+            code: "execution-mode/006",
+            source: "effektive",
+            message: "the function runs effects, so its arrow must be `~>`",
+          }],
+          edit: {
+            documentChanges: [{
+              textDocument: outer,
+              edits: [{ range: arrowRange, newText: "~>" }],
+            }],
+          },
+        }]);
+      }, {
+        documentUri: (path, uri) =>
+          path === "inner/m.eff" ? uri.replace("/m.eff", "/%6D.eff") : uri,
+      }),
+  );
+  assertReceipt(receipt);
+});

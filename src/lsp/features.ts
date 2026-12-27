@@ -63,7 +63,7 @@ import type {
   TextDocumentParams,
 } from "./protocol.ts";
 import { SymbolKind } from "./protocol.ts";
-import type { ProjectState } from "./projects.ts";
+import type { ProjectSet, ProjectState } from "./projects.ts";
 import type { RequestFailure, ServerContext } from "./handler.ts";
 
 type Answer = Result<unknown, RequestFailure>;
@@ -311,7 +311,7 @@ function freshProject(cursor: Cursor, ctx: ServerContext): boolean {
     currentConfig !== project.current.get(CONFIG_FILE)
   ) return false;
   for (const [path, text] of revision.sourceTexts()) {
-    const open = project.open.get(path);
+    const open = ctx.projects.openDocumentAt(project, path);
     if (open !== undefined) { if (open.text !== text) return false; }
     else {
       const disk = ctx.fs.readText(joinPath(project.root, path));
@@ -324,6 +324,7 @@ function freshProject(cursor: Cursor, ctx: ServerContext): boolean {
 function workspaceEdit(
   cursor: Cursor,
   edits: readonly SourceEdit[],
+  projects: ProjectSet,
 ): unknown {
   const grouped = new Map<string, SourceEdit[]>();
   for (const edit of edits) {
@@ -335,10 +336,11 @@ function workspaceEdit(
     documentChanges: [...grouped].map(([path, changes]) => {
       const text = cursor.revision.sourceTexts().get(path) ?? "";
       const starts = path === cursor.path ? cursor.starts : lineStarts(text);
+      const open = projects.openDocumentAt(cursor.project, path);
       return {
         textDocument: {
-          uri: cursor.project.uriFor(path),
-          version: cursor.project.open.get(path)?.version ?? null,
+          uri: open?.uri ?? cursor.project.uriFor(path),
+          version: open?.version ?? null,
         },
         edits: changes.map((change) => ({
           range: spanToRange(text, starts, change.span),
@@ -403,10 +405,12 @@ export function renameRequest(
     cursor.offset,
     params.newName,
   );
-  return result.ok ? answer(workspaceEdit(cursor, result.value)) : {
-    ok: false,
-    error: { code: ErrorCodes.invalidParams, message: result.error },
-  };
+  return result.ok
+    ? answer(workspaceEdit(cursor, result.value, ctx.projects))
+    : {
+      ok: false,
+      error: { code: ErrorCodes.invalidParams, message: result.error },
+    };
 }
 
 const completionKinds = {
@@ -568,7 +572,7 @@ export function codeActionRequest(
     actions.map((action) => ({
       title: action.title,
       kind,
-      edit: workspaceEdit(cursor, action.edits),
+      edit: workspaceEdit(cursor, action.edits, ctx.projects),
     }));
   return answer([
     ...asActions(fixes, "quickfix"),
@@ -582,7 +586,7 @@ export function codeActionRequest(
         source: "effektive",
         message: action.diagnostic.message,
       }],
-      edit: workspaceEdit(cursor, action.edits),
+      edit: workspaceEdit(cursor, action.edits, ctx.projects),
     })),
     ...asActions(rewrites, "refactor.rewrite"),
   ]);

@@ -1,0 +1,612 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "inner/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "inner/m.eff": "sha256:aaf83230d69ef5b3d80c37dd96dc8bf7de7401edae8bf2b8fce0035aab992270",
+    "main.eff": "sha256:2ec9305468e4a6475a6b2fc93cf8757a9d3dcd963b56bc3f6ce20064ff6f6927"
+  },
+  "scenario": "lsp/nested-project-rename",
+  "steps": [
+    {
+      "direction": "send",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialize",
+      "params": {
+        "capabilities": {},
+        "processId": null,
+        "rootUri": "file://<root>"
+      }
+    },
+    {
+      "answers": "initialize",
+      "direction": "receive",
+      "id": 1,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "capabilities": {
+          "codeActionProvider": {
+            "codeActionKinds": [
+              "quickfix",
+              "refactor.rewrite"
+            ]
+          },
+          "completionProvider": {
+            "triggerCharacters": [
+              "."
+            ]
+          },
+          "definitionProvider": true,
+          "documentSymbolProvider": true,
+          "hoverProvider": true,
+          "inlayHintProvider": true,
+          "positionEncoding": "utf-16",
+          "referencesProvider": true,
+          "renameProvider": {
+            "prepareProvider": true
+          },
+          "semanticTokensProvider": {
+            "full": true,
+            "legend": {
+              "tokenModifiers": [
+                "declaration",
+                "readonly",
+                "effect"
+              ],
+              "tokenTypes": [
+                "type",
+                "class",
+                "interface",
+                "parameter",
+                "variable",
+                "property",
+                "function",
+                "method",
+                "keyword",
+                "string",
+                "number",
+                "comment",
+                "operator"
+              ]
+            }
+          },
+          "signatureHelpProvider": {
+            "triggerCharacters": [
+              "(",
+              ","
+            ]
+          },
+          "textDocumentSync": {
+            "change": 2,
+            "openClose": true,
+            "save": {
+              "includeText": false
+            }
+          }
+        },
+        "serverInfo": {
+          "name": "effektive"
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "initialized",
+      "params": {}
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "languageId": "effektive",
+          "text": "import { two } from \"./inner/m.eff\"\nconst one = () => two()\n\nservice Audit { done(): void }\nconst save = () => Audit.done()\n",
+          "uri": "file://<root>/main.eff",
+          "version": 7
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [
+          {
+            "code": "execution-mode/006",
+            "message": "the function runs effects, so its arrow must be `~>`",
+            "range": {
+              "end": {
+                "character": 18,
+                "line": 4
+              },
+              "start": {
+                "character": 16,
+                "line": 4
+              }
+            },
+            "relatedInformation": [
+              {
+                "location": {
+                  "range": {
+                    "end": {
+                      "character": 31,
+                      "line": 4
+                    },
+                    "start": {
+                      "character": 19,
+                      "line": 4
+                    }
+                  },
+                  "uri": "file://<root>/main.eff"
+                },
+                "message": "requires `Audit.done` here"
+              }
+            ],
+            "severity": 1,
+            "source": "effektive"
+          }
+        ],
+        "uri": "file://<root>/main.eff",
+        "version": 7
+      }
+    },
+    {
+      "direction": "send",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/rename",
+      "params": {
+        "newName": "renamed",
+        "position": {
+          "character": 18,
+          "line": 1
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/rename",
+      "direction": "receive",
+      "id": 2,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "documentChanges": [
+          {
+            "edits": [
+              {
+                "newText": "renamed",
+                "range": {
+                  "end": {
+                    "character": 16,
+                    "line": 1
+                  },
+                  "start": {
+                    "character": 13,
+                    "line": 1
+                  }
+                }
+              }
+            ],
+            "textDocument": {
+              "uri": "file://<root>/inner/m.eff",
+              "version": null
+            }
+          },
+          {
+            "edits": [
+              {
+                "newText": "renamed",
+                "range": {
+                  "end": {
+                    "character": 12,
+                    "line": 0
+                  },
+                  "start": {
+                    "character": 9,
+                    "line": 0
+                  }
+                }
+              },
+              {
+                "newText": "renamed",
+                "range": {
+                  "end": {
+                    "character": 21,
+                    "line": 1
+                  },
+                  "start": {
+                    "character": 18,
+                    "line": 1
+                  }
+                }
+              }
+            ],
+            "textDocument": {
+              "uri": "file://<root>/main.eff",
+              "version": 7
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didOpen",
+      "params": {
+        "textDocument": {
+          "languageId": "effektive",
+          "text": "type Count = int\n/* Shift */ export const two = (): Count => 2\n",
+          "uri": "file://<root>/inner/%6D.eff",
+          "version": 9
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [],
+        "uri": "file://<root>/inner/%6D.eff",
+        "version": 9
+      }
+    },
+    {
+      "direction": "send",
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/prepareRename",
+      "params": {
+        "position": {
+          "character": 18,
+          "line": 1
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/prepareRename",
+      "direction": "receive",
+      "error": {
+        "code": -32801,
+        "message": "The document changed; request this edit again using the current text."
+      },
+      "id": 3,
+      "jsonrpc": "2.0",
+      "kind": "lsp"
+    },
+    {
+      "direction": "send",
+      "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/rename",
+      "params": {
+        "newName": "renamed",
+        "position": {
+          "character": 18,
+          "line": 1
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/rename",
+      "direction": "receive",
+      "error": {
+        "code": -32801,
+        "message": "The document changed; request this edit again using the current text."
+      },
+      "id": 4,
+      "jsonrpc": "2.0",
+      "kind": "lsp"
+    },
+    {
+      "direction": "send",
+      "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/codeAction",
+      "params": {
+        "context": {
+          "diagnostics": []
+        },
+        "range": {
+          "end": {
+            "character": 18,
+            "line": 4
+          },
+          "start": {
+            "character": 16,
+            "line": 4
+          }
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/codeAction",
+      "direction": "receive",
+      "id": 5,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": []
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/didChange",
+      "params": {
+        "contentChanges": [
+          {
+            "text": "type Count = int\nexport const two = (): Count => 2\n"
+          }
+        ],
+        "textDocument": {
+          "uri": "file://<root>/inner/%6D.eff",
+          "version": 10
+        }
+      }
+    },
+    {
+      "direction": "receive",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/publishDiagnostics",
+      "params": {
+        "diagnostics": [],
+        "uri": "file://<root>/inner/%6D.eff",
+        "version": 10
+      }
+    },
+    {
+      "direction": "send",
+      "id": 6,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/prepareRename",
+      "params": {
+        "position": {
+          "character": 18,
+          "line": 1
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/prepareRename",
+      "direction": "receive",
+      "id": 6,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "placeholder": "two",
+        "range": {
+          "end": {
+            "character": 21,
+            "line": 1
+          },
+          "start": {
+            "character": 18,
+            "line": 1
+          }
+        }
+      }
+    },
+    {
+      "direction": "send",
+      "id": 7,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/rename",
+      "params": {
+        "newName": "renamed",
+        "position": {
+          "character": 18,
+          "line": 1
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/rename",
+      "direction": "receive",
+      "id": 7,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": {
+        "documentChanges": [
+          {
+            "edits": [
+              {
+                "newText": "renamed",
+                "range": {
+                  "end": {
+                    "character": 16,
+                    "line": 1
+                  },
+                  "start": {
+                    "character": 13,
+                    "line": 1
+                  }
+                }
+              }
+            ],
+            "textDocument": {
+              "uri": "file://<root>/inner/%6D.eff",
+              "version": 10
+            }
+          },
+          {
+            "edits": [
+              {
+                "newText": "renamed",
+                "range": {
+                  "end": {
+                    "character": 12,
+                    "line": 0
+                  },
+                  "start": {
+                    "character": 9,
+                    "line": 0
+                  }
+                }
+              },
+              {
+                "newText": "renamed",
+                "range": {
+                  "end": {
+                    "character": 21,
+                    "line": 1
+                  },
+                  "start": {
+                    "character": 18,
+                    "line": 1
+                  }
+                }
+              }
+            ],
+            "textDocument": {
+              "uri": "file://<root>/main.eff",
+              "version": 7
+            }
+          }
+        ]
+      }
+    },
+    {
+      "direction": "send",
+      "id": 8,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "textDocument/codeAction",
+      "params": {
+        "context": {
+          "diagnostics": []
+        },
+        "range": {
+          "end": {
+            "character": 18,
+            "line": 4
+          },
+          "start": {
+            "character": 16,
+            "line": 4
+          }
+        },
+        "textDocument": {
+          "uri": "file://<root>/main.eff"
+        }
+      }
+    },
+    {
+      "answers": "textDocument/codeAction",
+      "direction": "receive",
+      "id": 8,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": [
+        {
+          "diagnostics": [
+            {
+              "code": "execution-mode/006",
+              "message": "the function runs effects, so its arrow must be `~>`",
+              "range": {
+                "end": {
+                  "character": 18,
+                  "line": 4
+                },
+                "start": {
+                  "character": 16,
+                  "line": 4
+                }
+              },
+              "severity": 1,
+              "source": "effektive"
+            }
+          ],
+          "edit": {
+            "documentChanges": [
+              {
+                "edits": [
+                  {
+                    "newText": "~>",
+                    "range": {
+                      "end": {
+                        "character": 18,
+                        "line": 4
+                      },
+                      "start": {
+                        "character": 16,
+                        "line": 4
+                      }
+                    }
+                  }
+                ],
+                "textDocument": {
+                  "uri": "file://<root>/main.eff",
+                  "version": 7
+                }
+              }
+            ]
+          },
+          "kind": "quickfix",
+          "title": "Write `~>`"
+        }
+      ]
+    },
+    {
+      "direction": "send",
+      "id": 9,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "shutdown"
+    },
+    {
+      "answers": "shutdown",
+      "direction": "receive",
+      "id": 9,
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "result": null
+    },
+    {
+      "direction": "send",
+      "jsonrpc": "2.0",
+      "kind": "lsp",
+      "method": "exit"
+    },
+    {
+      "kind": "lsp-stderr",
+      "text": ""
+    }
+  ],
+  "twins": {}
+}

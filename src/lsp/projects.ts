@@ -275,8 +275,9 @@ export class ProjectSet {
   readonly #path: PathOps;
 
   constructor(private readonly ports: ProjectSetPorts) {
-    this.#platform = ports.platform ?? DEFAULT_PATH_PLATFORM;
-    this.#path = pathOpsFor(this.#platform);
+    const platform = ports.platform ?? DEFAULT_PATH_PLATFORM;
+    this.#platform = platform;
+    this.#path = pathOpsFor(platform);
   }
 
   /** The projects in the order they opened. */
@@ -287,6 +288,19 @@ export class ProjectSet {
   /** The projects that wait for a flush. */
   dirtyProjects(): readonly ProjectState[] {
     return this.projects().filter((p) => p.dirty);
+  }
+
+  /** The open overlay for a project-relative path, even under a nested root. */
+  openDocumentAt(
+    project: ProjectState,
+    path: string,
+  ): Readonly<OpenDocument> | undefined {
+    const local = project.open.get(path);
+    if (local !== undefined) return local;
+    const uri = pathToUri(joinPath(project.root, path), project.platform);
+    if (uri === undefined) return undefined;
+    const found = this.#documents.get(uri);
+    return found?.project.open.get(found.path);
   }
 
   /**

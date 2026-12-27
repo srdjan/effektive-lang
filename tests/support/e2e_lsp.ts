@@ -15,7 +15,7 @@ import { join } from "@std/path";
 import { isRecord } from "../../src/core/mod.ts";
 import { pathToUri } from "../../src/lsp/positions.ts";
 import { type Project, subprocessEnvironment } from "./e2e.ts";
-import { LspClient } from "./lsp_client.ts";
+import { LspClient, LspClientError } from "./lsp_client.ts";
 
 // A hang guard, not a performance claim: no healthy wait takes this long.
 const DEFAULT_DEADLINE_MS = 60_000;
@@ -35,6 +35,8 @@ export interface Editor {
   hover(path: string, position: Position): Promise<unknown>;
   definition(path: string, position: Position): Promise<unknown>;
   completion(path: string, position: Position): Promise<unknown>;
+  prepareRename(path: string, position: Position): Promise<unknown>;
+  rename(path: string, position: Position, newName: string): Promise<unknown>;
   /** The code actions for a range of an open document. */
   codeActions(
     path: string,
@@ -92,6 +94,8 @@ function decodeNameTokens(
 export interface EditorOptions {
   /** The limit of each wait in milliseconds. */
   readonly deadlineMs?: number;
+  /** Allows the editor to send its own URI spelling for a project path. */
+  readonly documentUri?: (path: string, canonical: string) => string;
 }
 
 const isId = (value: unknown): boolean =>
@@ -210,8 +214,30 @@ export async function withEditor(
   const uri = (path: string): string => {
     const found = pathToUri(join(project.root, path));
     if (found === undefined) throw new Error(`no URI for ${path}`);
-    return found;
+    return options.documentUri?.(path, found) ?? found;
   };
+
+  async function editRequest(
+    method: "textDocument/prepareRename" | "textDocument/rename",
+    path: string,
+    position: Position,
+    newName?: string,
+  ): Promise<unknown> {
+    try {
+      return normalize(
+        await client.request(method, {
+          textDocument: { uri: uri(path) },
+          position,
+          ...(newName === undefined ? {} : { newName }),
+        }),
+      );
+    } catch (error) {
+      if (error instanceof LspClientError && error.rpcError !== undefined) {
+        return normalize({ error: error.rpcError });
+      }
+      throw error;
+    }
+  }
 
   let legend: {
     readonly types: readonly string[];
@@ -276,6 +302,10 @@ export async function withEditor(
           position,
         }),
       ),
+    prepareRename: (path, position) =>
+      editRequest("textDocument/prepareRename", path, position),
+    rename: (path, position, newName) =>
+      editRequest("textDocument/rename", path, position, newName),
     codeActions: async (path, range) =>
       normalize(
         await client.request("textDocument/codeAction", {

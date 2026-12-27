@@ -33,6 +33,7 @@ export class LspClientError extends Error {
   constructor(
     readonly tag: LspClientErrorTag,
     message: string,
+    readonly rpcError?: Readonly<Record<string, unknown>>,
   ) {
     super(message);
     this.name = "LspClientError";
@@ -231,6 +232,7 @@ export class LspClient {
         new LspClientError(
           "server-error",
           `${pending.method} failed: ${JSON.stringify(message.error)}`,
+          message.error,
         ),
       );
     } else {
