@@ -758,29 +758,18 @@ function diffServiceDecl(
       }
       const br = replayabilityRank(bm.replayability);
       const ar = replayabilityRank(am.replayability);
-      if (ar < br) {
+      if (ar !== br) {
+        const from = replayabilityLabel(bm.replayability);
+        const to = replayabilityLabel(am.replayability);
+        // A weaker marker breaks a caller. A stronger one breaks a source `layer`.
         changes[changes.length] = makeChange(
           module,
           "major",
           "service",
           after.name,
-          `weakened replayability of method \`${methodName}\` from ${
-            replayabilityLabel(bm.replayability)
-          } to ${replayabilityLabel(am.replayability)}`,
-        );
-      } else if (ar > br) {
-        changes[changes.length] = makeChange(
-          module,
-          "minor",
-          "service",
-          after.name,
-          `strengthened replayability of method \`${methodName}\` from ${
-            replayabilityLabel(bm.replayability)
-          } to ${
-            replayabilityLabel(am.replayability)
-          }; each host Layer must now obey the \`${
-            replayabilityLabel(am.replayability)
-          }\` rule`,
+          ar < br
+            ? `weakened replayability of method \`${methodName}\` from ${from} to ${to}`
+            : `strengthened replayability of method \`${methodName}\` from ${from} to ${to}; each host Layer must now obey the \`${to}\` rule, and a source \`layer\` can stop compiling`,
         );
       }
     }

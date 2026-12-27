@@ -1138,10 +1138,6 @@ Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract chan
             "export sealed type NonNeg = int where (n) => n > 0",
           )
           .replace(
-            "  save(id: Text): void",
-            "  idempotent save(id: Text): void",
-          )
-          .replace(
             "export const format = (n: Int): Text => text(n)",
             "export const format = (n: Int): Text => text(n)\nexport const extra = (): Int => 2",
           ),
@@ -1155,12 +1151,7 @@ Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract chan
       assertEquals(minor.exit, 0, minor.stdout + minor.stderr);
       assert(
         minor.stdout.startsWith(
-          "Contract diff: MINOR (0 breaking, 3 compatible)\n",
-        ),
-      );
-      assert(
-        minor.stdout.includes(
-          "MINOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent; each host Layer must now obey the `idempotent` rule\n",
+          "Contract diff: MINOR (0 breaking, 2 compatible)\n",
         ),
       );
       assert(
@@ -1169,6 +1160,28 @@ Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract chan
         ),
       );
       assert(minor.stdout.includes("MINOR  value extra: added export"));
+
+      // A stronger marker binds each implementation of the method, so it breaks.
+      await project.edit(
+        "api.eff",
+        initial.replace(
+          "  save(id: Text): void",
+          "  idempotent save(id: Text): void",
+        ),
+      );
+      const stronger = await project.cli([
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(stronger.exit, 1, stronger.stdout + stronger.stderr);
+      assertEquals(
+        stronger.stdout,
+        "Contract diff: MAJOR (1 breaking, 0 compatible)\n\n" +
+          "module api:\n" +
+          "  MAJOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent; each host Layer must now obey the `idempotent` rule, and a source `layer` can stop compiling\n",
+      );
 
       // 3. Breaking changes (inferred failure growth, pure->effect, weakened replayability, sealed open type) -> MAJOR
       await project.edit(
@@ -1662,6 +1675,47 @@ Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract chan
       assertEquals(
         unreached.stdout,
         "Contract diff: PATCH (no public contract changes)\n",
+      );
+
+      // 11. An unchanged source `layer` stops compiling under the new marker.
+      const port = (marker: string) =>
+        `export service Read { ${marker} get(): void }\n`;
+      await project.edit("ro/effektive.json", "{}\n");
+      await project.edit("ro/m.eff", port("idempotent"));
+      const oldPort = await project.cli(["interface", "ro"]);
+      assertEquals(oldPort.exit, 0, oldPort.stdout + oldPort.stderr);
+      await project.edit("ro.json", oldPort.stdout);
+      await project.edit(
+        "ro/c.eff",
+        'import { Read } from "./m.eff"\n' +
+          "export service Back { idempotent get(): void }\n" +
+          "export const live: Layer<Read, never, Back.get> =\n" +
+          "  layer(Read, { get: () ~> Back.get() })\n",
+      );
+      const compiles = await project.cli(["check", "ro"]);
+      assertEquals(compiles.exit, 0, compiles.stdout + compiles.stderr);
+      await project.edit("ro/m.eff", port("readonly"));
+      const refused = await project.cli(["check", "ro"]);
+      assertEquals(refused.exit, 1, refused.stdout + refused.stderr);
+      assert(
+        refused.stdout.includes(
+          "requirement-contract/003: `layer` method Read.get is declared `readonly` and cannot call Back.get, which is not declared `readonly`",
+        ),
+        refused.stdout,
+      );
+      await project.remove("ro/c.eff");
+      const marked = await project.cli([
+        "diff",
+        "ro.json",
+        "ro",
+        "--fail-on-major",
+      ]);
+      assertEquals(marked.exit, 1, marked.stdout + marked.stderr);
+      assertEquals(
+        marked.stdout,
+        "Contract diff: MAJOR (1 breaking, 0 compatible)\n\n" +
+          "module m:\n" +
+          "  MAJOR  service Read: strengthened replayability of method `get` from idempotent to readonly; each host Layer must now obey the `readonly` rule, and a source `layer` can stop compiling\n",
       );
     },
   );

@@ -422,9 +422,12 @@ cannot use is a usage error.
 it. Such a change has the level of the same change on an exported declaration, and a declaration that only one side reaches
 is not an addition or a removal. A lifecycle that starts to govern a state that existed before is `MAJOR`.
 
-Two `MINOR` changes of `diff` also affect the host. For a change from effect (`~>`) to pure (`=>`), the summary says that a
-TypeScript caller that runs the result as an Effect stops compiling. For a stronger replayability marker, the summary says
-that each host Layer must now obey the rule of the new marker.
+A change of the replayability marker of a service method is `MAJOR` in both directions. A weaker marker breaks a caller
+that retries or races the method. After a stronger marker, a source `layer` can stop compiling, and each host Layer must
+obey the rule of the new marker.
+
+A change from effect (`~>`) to pure (`=>`) is `MINOR` without `--host`. Its summary says that a TypeScript caller that
+runs the result as an Effect stops compiling.
 
 The root is the project directory with `effektive.json`. The modules are the
 `.eff` files under the root, found by a recursive walk. The walk skips

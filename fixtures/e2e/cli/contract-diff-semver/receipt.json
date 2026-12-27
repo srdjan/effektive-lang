@@ -42,7 +42,7 @@
     {
       "kind": "edit",
       "path": "api.eff",
-      "sha256": "sha256:e3b299341bb68d442d2b604eb932c11b7bd02eac856089799468fa67a9b19064"
+      "sha256": "sha256:6b93ed098279d2887b2d0e8ad84a1510d5b7ee792e80b9a43453beb8e634fab4"
     },
     {
       "argv": [
@@ -55,7 +55,25 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Contract diff: MINOR (0 breaking, 3 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent; each host Layer must now obey the `idempotent` rule\n  MINOR  type NonNeg: strengthened refinement on sealed type\n  MINOR  value extra: added export\n"
+      "stdout": "Contract diff: MINOR (0 breaking, 2 compatible)\n\nmodule api:\n  MINOR  type NonNeg: strengthened refinement on sealed type\n  MINOR  value extra: added export\n"
+    },
+    {
+      "kind": "edit",
+      "path": "api.eff",
+      "sha256": "sha256:b24b6368ce4705b2efd32bb948f9576e97cb8f9e936d775c46e2775d801dc22e"
+    },
+    {
+      "argv": [
+        "diff",
+        "baseline.json",
+        ".",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 0 compatible)\n\nmodule api:\n  MAJOR  service Store: strengthened replayability of method `save` from non-idempotent write to idempotent; each host Layer must now obey the `idempotent` rule, and a source `layer` can stop compiling\n"
     },
     {
       "kind": "edit",
@@ -225,7 +243,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Contract diff: MAJOR (1 breaking, 6 compatible)\n\nmodule api:\n  MINOR  service Store: strengthened replayability of method `find` from non-idempotent write to readonly; each host Layer must now obey the `readonly` rule\n  MINOR  type Positive: unsealed previously sealed type\n  MINOR  value format: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n  MINOR  value format: removed ambient Clock dependency\n  MINOR  value load: removed failure `RateLimited`\n  MINOR  value load: removed requirement `Store.save`\n\nmodule extra:\n  MAJOR  removed exported module\n"
+      "stdout": "Contract diff: MAJOR (2 breaking, 5 compatible)\n\nmodule api:\n  MAJOR  service Store: strengthened replayability of method `find` from non-idempotent write to readonly; each host Layer must now obey the `readonly` rule, and a source `layer` can stop compiling\n  MINOR  type Positive: unsealed previously sealed type\n  MINOR  value format: changed from effect (`~>`) to pure (`=>`); a TypeScript caller that runs the result as an Effect stops compiling\n  MINOR  value format: removed ambient Clock dependency\n  MINOR  value load: removed failure `RateLimited`\n  MINOR  value load: removed requirement `Store.save`\n\nmodule extra:\n  MAJOR  removed exported module\n"
     },
     {
       "kind": "edit",
@@ -397,6 +415,82 @@
       "kind": "cli",
       "stderr": "",
       "stdout": "Contract diff: PATCH (no public contract changes)\n"
+    },
+    {
+      "kind": "edit",
+      "path": "ro/effektive.json",
+      "sha256": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "kind": "edit",
+      "path": "ro/m.eff",
+      "sha256": "sha256:056b483b0e0a35367c29d492fdd86a5ca3c02e22b87f3cf80a3de4f5192305d4"
+    },
+    {
+      "argv": [
+        "interface",
+        "ro"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "{\n  \"modules\": {\n    \"m\": {\n      \"hash\": \"3294f4a552075c68\",\n      \"payload\": {\n        \"errors\": [],\n        \"exports\": [\n          \"service:m#Read\"\n        ],\n        \"services\": [\n          {\n            \"id\": \"service:m#Read\",\n            \"kind\": \"service\",\n            \"methods\": [\n              {\n                \"id\": \"cap:m#Read.get\",\n                \"name\": \"get\",\n                \"replayability\": \"idempotent\",\n                \"type\": {\n                  \"effects\": {\n                    \"failures\": [],\n                    \"requirements\": []\n                  },\n                  \"execution\": \"effect\",\n                  \"kind\": \"function\",\n                  \"parameters\": [],\n                  \"result\": {\n                    \"kind\": \"primitive\",\n                    \"name\": \"unit\"\n                  }\n                }\n              }\n            ],\n            \"name\": \"Read\"\n          }\n        ],\n        \"types\": [],\n        \"values\": []\n      }\n    }\n  },\n  \"version\": 1\n}\n"
+    },
+    {
+      "kind": "edit",
+      "path": "ro.json",
+      "sha256": "sha256:f56ff2e00d94dc4f3acdc95601948823573ae0b9b9ab47932777350205b5222a"
+    },
+    {
+      "kind": "edit",
+      "path": "ro/c.eff",
+      "sha256": "sha256:dbd50359f1e1d4a2ef03fe41107c6fc0c61acef46fa4266173b676f69e40811c"
+    },
+    {
+      "argv": [
+        "check",
+        "ro"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 0 diagnostics\n",
+      "stdout": ""
+    },
+    {
+      "kind": "edit",
+      "path": "ro/m.eff",
+      "sha256": "sha256:dd25a5c5e753626b7c528c11dec51af2967fac4e03d017941ed3c955a3f47bad"
+    },
+    {
+      "argv": [
+        "check",
+        "ro"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "2 modules, 1 diagnostic\n",
+      "stdout": "c.eff:4:22: error requirement-contract/003: `layer` method Read.get is declared `readonly` and cannot call Back.get, which is not declared `readonly`\nc.eff:4:28: note: requires `Back.get` here\n"
+    },
+    {
+      "kind": "edit",
+      "path": "ro/c.eff",
+      "sha256": "deleted"
+    },
+    {
+      "argv": [
+        "diff",
+        "ro.json",
+        "ro",
+        "--fail-on-major"
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "",
+      "stdout": "Contract diff: MAJOR (1 breaking, 0 compatible)\n\nmodule m:\n  MAJOR  service Read: strengthened replayability of method `get` from idempotent to readonly; each host Layer must now obey the `readonly` rule, and a source `layer` can stop compiling\n"
     }
   ],
   "twins": {}
