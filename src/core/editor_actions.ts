@@ -25,6 +25,7 @@ import {
   RELIABLE_CODES,
   resultEndOf,
 } from "./editor_hints.ts";
+import { CONTRACT_CODES } from "./arrow_modes.ts";
 import { functionParts, kidsOfKind } from "./syntax_queries.ts";
 type CallerGapsAllowed = boolean;
 type ContractAction = {
@@ -53,10 +54,6 @@ function missingEntries(
       : [],
   };
 }
-const CONTRACT_CODES: readonly string[] = [
-  "failure-contract/001",
-  "requirement-contract/001",
-];
 /** The arrow that repairs a diagnostic, or undefined when the code is not an arrow code. */
 function arrowFixFor(code: string): "~>" | "=>" | undefined {
   if (code === "execution-mode/006") return "~>";
@@ -191,9 +188,7 @@ function areSafeEdits(
     edits,
   );
   // A contract error hides spelling checks. Their own actions repair those findings.
-  const added = delta.added.filter((d) =>
-    arrowFixFor(d.code) === undefined && d.code !== "type-mismatch/016"
-  );
+  const added = delta.added.filter((d) => d.code !== "type-mismatch/016");
   const harmful = allowCallerGaps
     ? added.some((d) => !CONTRACT_CODES.includes(d.code))
     : added.length > 0;

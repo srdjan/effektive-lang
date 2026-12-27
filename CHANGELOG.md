@@ -30,6 +30,8 @@
 
 - Made a refinement of a lifecycle state keep the transition rule of the state. An in-place update, and a record literal at such a type, report `lifecycle/005` as the state does. This change refuses source that 0.28.1 accepts.
 
+- Made `check` report a wrong arrow together with a missing `fails` or `with` entry. Before, the arrow appeared only after the entry was added.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.

@@ -52,9 +52,8 @@ written `with` clause (or inserts a `with` clause on an export whose omitted
 set is closed). It preserves existing entries and resolves effect identities
 through visible names. Each action checks the edited
 project before it is returned. An action must remove at least one diagnostic and must
-add none, by the same comparison. One exception: a contract error hides the arrow
-diagnostic of its function, so an action may reveal `execution-mode/006` or
-`execution-mode/007`. The arrow action repairs it. Diagnostic messages are not parsed to generate
+add none, by the same comparison. A contract error does not hide the arrow
+diagnostic of its function, and the arrow action repairs that one. Diagnostic messages are not parsed to generate
 edits.
 When a written clause holds only `never`, as in `fails never`, the action
 replaces `never` with the missing entries.

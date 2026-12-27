@@ -393,6 +393,23 @@ Deno.test("cli check --fix writes the missing contract and a second check accept
   const receipt = await runScenario(
     { surface: "cli", name: "check-fix-writes-contracts" },
     async (project) => {
+      // One check reports a missing contract entry and the wrong arrow.
+      const found = await project.cli(["check", "."]);
+      assertEquals(found.exit, 1);
+      assertEquals(
+        found.stdout.split("\n").flatMap((line) => {
+          const hit = line.match(/^b\.eff:(\d+):\d+: error ([^:]+):/);
+          return hit === null ? [] : [`${hit[1]} ${hit[2]}`];
+        }),
+        [
+          "8 execution-mode/006",
+          "8 requirement-contract/001",
+          "12 execution-mode/006",
+          "12 failure-contract/001",
+        ],
+        found.stdout,
+      );
+
       const fix = await project.cli(["check", "--fix", "."]);
       assertEquals(fix.exit, 0);
       assert(

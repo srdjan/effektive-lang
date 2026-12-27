@@ -803,7 +803,7 @@ function contractFunction(
   const body = `{\n  ${statements.join("\n  ")}\n  0\n}`;
   return {
     source:
-      `const ${head.name} = (n: Int, xs: Int[], s: Stream<Int>): Int ${head.text} => ${body}\n`,
+      `const ${head.name} = (n: Int, xs: Int[], s: Stream<Int>): Int ${head.text} ~> ${body}\n`,
     code: head.code,
     body,
     expected,

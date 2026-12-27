@@ -1,7 +1,8 @@
 // The arrow check. The checker infers the execution mode of every arrow
 // expression. This pass compares the written arrow with that mode after the
 // modes of the module settle: `=>` marks a pure function and `~>` an effect
-// function. An arrow with another diagnostic inside gets no arrow diagnostic.
+// function. An arrow with another diagnostic inside gets no arrow diagnostic,
+// except a missing contract entry, which leaves the inferred mode correct.
 
 import type { ConstantBody, FunctionBody } from "./check_project.ts";
 import { type ContractEntry, originNotes } from "./contract_origins.ts";
@@ -23,6 +24,12 @@ import {
 import { arrowBody, arrowTokenOf, initOf, kidsOf } from "./syntax_queries.ts";
 import type { BodyTable } from "./tables.ts";
 import type { TypeTable } from "./types.ts";
+
+/** The codes of a written `fails` or `with` clause that lacks an entry. */
+export const CONTRACT_CODES: readonly string[] = [
+  "failure-contract/001",
+  "requirement-contract/001",
+];
 
 /** One arrow expression with the mode that the checker inferred for it. */
 type Arrow = {
@@ -141,6 +148,7 @@ export function arrowDiagnostics(check: ArrowCheck): Diagnostic[] {
     if ((nodeText(tree, token) === "~>") === effect) return [];
     const span = nodeSpan(tree, arrow.node);
     const disturbed = check.existing.some((diagnostic) =>
+      !CONTRACT_CODES.includes(diagnostic.code) &&
       diagnostic.span.source === span.source &&
       diagnostic.span.start >= span.start && diagnostic.span.end <= span.end
     );

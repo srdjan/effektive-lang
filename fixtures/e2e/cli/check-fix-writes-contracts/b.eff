@@ -1,0 +1,12 @@
+export type Text = string
+export error Busy = { id: Text }
+export error Gone = { id: Text }
+export service Cache {
+  get(key: Text): Text
+  put(key: Text): void
+}
+export const touch = (key: Text): Text with Cache.get => {
+  Cache.put(key)
+  Cache.get(key)
+}
+export const reject = (key: Text): Text fails Busy => fail(Gone({ id: key }))

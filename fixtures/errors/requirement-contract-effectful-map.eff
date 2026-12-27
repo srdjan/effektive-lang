@@ -2,7 +2,7 @@ service Counter {
   next(): Int
 }
 
-export const bad = (xs: Int[]): Int[] =>
+export const bad = (xs: Int[]): Int[] ~>
   // error: requirement-contract/001
   map(xs, (x) ~> Counter.next())
 

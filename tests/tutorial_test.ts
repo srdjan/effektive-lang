@@ -51,7 +51,7 @@ Deno.test("Step 7 shows the diagnostic before the second module exists", async (
   assertEquals(library, FILES["library.eff"]);
   const broken = library.replace(
     "with Shelf.find | Shelf.save ~> {",
-    "with Shelf.find => {",
+    "with Shelf.find ~> {",
   );
   assert(broken !== library);
   const io = memoryIo(under("/tutorial", {
