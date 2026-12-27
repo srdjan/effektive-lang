@@ -48,6 +48,7 @@ import type {
   ModuleIR,
   Parameter,
   Pattern,
+  RefinementProof,
   Span,
   Step,
   Type,
@@ -395,15 +396,16 @@ function BodyLowerer(
   }
   function bodyLowererAnnotation(node: NodeId): Annotation {
     const info = bodyLowererInfo(node);
-    const proofs = bodyLowererBody.proofs.get(node);
-    const annotation = bodyLowererAnnotationWith(
-      info.type,
-      info,
-      bodyLowererSpan(node),
+    return bodyLowererProved(
+      bodyLowererAnnotationWith(info.type, info, bodyLowererSpan(node)),
+      bodyLowererBody.proofs.get(node) ?? [],
     );
-    return proofs === undefined
-      ? annotation
-      : { ...annotation, proofs: proofs };
+  }
+  function bodyLowererProved(
+    annotation: Annotation,
+    proofs: readonly RefinementProof[],
+  ): Annotation {
+    return proofs.length === 0 ? annotation : { ...annotation, proofs: proofs };
   }
   function bodyLowererNameText(nameNode: NodeId | undefined): string {
     const text = nameNode === undefined
@@ -1430,7 +1432,7 @@ function BodyLowerer(
         fields: bodyLowererRecordFields(fields.slice(1)),
       };
     }
-    const record: Expr = {
+    const record: Extract<Expr, { kind: "record" }> = {
       ...bodyLowererAnnotation(node),
       kind: "record",
       fields: bodyLowererRecordFields(fields),
@@ -1440,19 +1442,26 @@ function BodyLowerer(
       return record;
     }
     // A record literal at a tagged record is an implicit `Name({ ... })`: the
-    // literal itself has the unnamed record type.
+    // literal itself has the unnamed record type. A proof of the predicate of
+    // the record is about the literal. A proof of a refinement is about the
+    // constructed value.
     const body = bodyLowererCtx.types.taggedRecordOf(fact.identity);
+    const info = bodyLowererInfo(node);
+    const span = bodyLowererSpan(node);
+    const proofs = bodyLowererBody.proofs.get(node) ?? [];
+    const literal = bodyLowererProved(
+      bodyLowererAnnotationWith(body ?? info.type, info, span),
+      proofs.filter((proof) => proof.target === fact.identity),
+    );
+    const made = bodyLowererProved(
+      bodyLowererAnnotationWith(info.type, info, span),
+      proofs.filter((proof) => proof.target !== fact.identity),
+    );
     return {
-      ...bodyLowererAnnotationWith(
-        bodyLowererInfo(node).type,
-        bodyLowererInfo(node),
-        bodyLowererSpan(node),
-      ),
+      ...made,
       kind: "nominal",
       nominal: fact.identity,
-      value: body === undefined
-        ? record
-        : { ...record, type: bodyLowererIr(body) },
+      value: { ...literal, kind: "record", fields: record.fields },
     };
   }
   function bodyLowererBlock(node: NodeId): Expr {

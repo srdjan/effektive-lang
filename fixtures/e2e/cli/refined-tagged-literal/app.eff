@@ -1,0 +1,15 @@
+export type Id = string
+export tagged type Order = { id: Id }
+export tagged type Refund = { id: Id, reason: Id }
+export type Verified = Order where (order) => len(order.id) > 0
+export type Event = Verified | Refund
+
+const describe = (order: Verified): Id => order.id
+
+export const make = (): Verified => ({ id: "a" })
+export const constant: Verified = { id: "b" }
+export const inField = (): { order: Verified } => ({ order: { id: "c" } })
+export const inList = (): Verified[] => [{ id: "d" }]
+export const inSome = (): Option<Verified> => Some({ id: "e" })
+export const inCall = (): Id => describe({ id: "f" })
+export const inUnion = (): Event => Verified({ id: "g" })

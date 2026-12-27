@@ -2089,6 +2089,42 @@ Deno.test("cli proves builtin refinement preconditions at compile time and emits
   assertReceipt(receipt);
 });
 
+Deno.test("cli gives a record literal at a refined tagged type its tag", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "refined-tagged-literal" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      const order = (id: string) => ({ _tag: "app#Order", id: id });
+      assertEquals(run.lines, [{
+        make: order("a"),
+        constant: order("b"),
+        inField: order("c"),
+        inList: [order("d")],
+        inSome: order("e"),
+        inCall: "f",
+        inUnion: order("g"),
+      }]);
+
+      // A literal at a union names its variant, also when the variant is refined.
+      const app = Deno.readTextFileSync(`${project.root}/app.eff`);
+      await project.edit(
+        "app.eff",
+        app.replace('=> Verified({ id: "g" })', '=> ({ id: "g" })'),
+      );
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assertEquals(
+        bad.stdout,
+        "app.eff:15:38: error type-mismatch/003: a record literal does not pick a variant; write `Refund({ ... })` or `Verified({ ... })`\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli builds TypeScript that compiles and runs with nominalBrands", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "nominal-brands-compile" },

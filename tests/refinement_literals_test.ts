@@ -29,3 +29,23 @@ const badTuple: Empty = [1]
     "type-mismatch/013",
   ]);
 });
+
+Deno.test("a record literal constructs a tagged record and proves each predicate", () => {
+  const types = `
+type Id = string
+tagged type Range = { lo: Id, hi: Id } where (r) => len(r.lo) > 0
+type Wide = Range where (r) => len(r.hi) > 1
+`;
+  assertValidProject(check(`${types}
+const wide = (): Wide => ({ lo: "1", hi: "22" })
+`));
+  const bad = check(`${types}
+const noLow = (): Wide => ({ lo: "", hi: "22" })
+const noHigh = (): Wide => ({ lo: "1", hi: "2" })
+`);
+  assertEquals(bad.diagnostics.map((diagnostic) => diagnostic.message), [
+    "the function body does not satisfy the required refinement Wide",
+    "the record does not satisfy the required refinement Range",
+    "the function body does not satisfy the required refinement Wide",
+  ]);
+});

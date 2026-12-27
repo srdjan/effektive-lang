@@ -730,6 +730,16 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     return base === undefined ? undefined : { id: id, base: base };
   }
 
+  /** The tagged record that a type is, or that it refines. */
+  function taggedBase(
+    ref: TypeRef,
+  ): { readonly id: TypeId; readonly ref: TypeRef } | undefined {
+    const id = table.taggedIdOf(table.unfoldTransparent(ref));
+    if (id !== undefined) return { id: id, ref: ref };
+    const base = refinementBase(ref)?.base;
+    return base === undefined ? undefined : taggedBase(base);
+  }
+
   /** The lifecycle state that a type is, or that it refines. Fields do not count. */
   function governingLifecycle(
     ref: TypeRef,
@@ -2621,9 +2631,10 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
 
   /**
    * Picks the record type that a construction targets. `construct` means the
-   * expected type is exactly a tagged record, so the literal is an implicit
-   * construction. `variants` means a record literal at a union picks a tagged
-   * record: the author must write the constructor, and the result has no record.
+   * expected type is a tagged record or a refinement of one, so the literal is
+   * an implicit construction of that record. `variants` means a record literal
+   * at a union picks a tagged record: the author must write the constructor,
+   * and the result has no record.
    */
   function recordTarget(
     expected: TypeRef | undefined,
@@ -2636,15 +2647,16 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     const unfolded = table.unfold(expected);
     const node = table.node(unfolded);
     if (node.kind === "record") {
-      const tagged = table.taggedIdOf(table.unfoldTransparent(expected));
+      const tagged = taggedBase(expected);
       return tagged === undefined
         ? { kind: "record", ref: expected, fields: node.fields }
-        : { kind: "construct", ref: expected, fields: node.fields, id: tagged };
+        : { ...tagged, kind: "construct", fields: node.fields };
     }
     if (node.kind !== "union") return undefined;
     const members = flattenIdentityMembers(table, expected);
     const candidates = members.flatMap((m) => {
-      const id = table.taggedIdOf(m);
+      const id = table.taggedIdOf(m) ??
+        (taggedBase(m) === undefined ? undefined : refinementBase(m)?.id);
       const body = table.node(table.unfold(m));
       return body.kind === "record"
         ? [{ ref: m, fields: body.fields, tagged: id }]
@@ -2921,20 +2933,6 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       adopted !== undefined && refinementBase(adopted) !== undefined &&
       target?.kind !== "construct"
     ) {
-      // A literal of a refined state also constructs the state.
-      const governed = governingLifecycle(adopted);
-      if (governed !== undefined) {
-        const violation = transitionViolationMessage(
-          table,
-          module,
-          governed.lifecycle,
-          governed.state,
-          refinements.snapshot().locals.values(),
-        );
-        if (violation !== undefined) {
-          checker = report("lifecycle/005", violation, node);
-        }
-      }
       const decision = refinements.prove(node, adopted);
       if (
         !raw || decision.status === "failed" && decision.reason === "disproved"

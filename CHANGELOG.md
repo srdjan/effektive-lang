@@ -40,6 +40,8 @@
 
 - Fixed `nominalBrands: true`, which could emit TypeScript that does not compile. A cast was missing for a value in a branch, a block, a callback, a list, a `Ref`, or a `Schema`.
 
+- Made a record literal at a refined tagged type, such as `type Verified = Order where ...`, construct the tagged record. Before, `check` accepted the literal, but the emitted value had no `_tag` and `build --tsc` failed. A literal at a union with such a type, or at a refinement of such a type, now needs the constructor.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.
