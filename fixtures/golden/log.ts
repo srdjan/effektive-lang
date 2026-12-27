@@ -55,6 +55,39 @@ const $hostCheck = <T>(
   };
 };
 
+const $checkedError = <
+  S extends Schema.Top & {
+    readonly Type: object;
+    readonly identifier: string;
+    readonly fields: Schema.Struct.Fields;
+  },
+>(error: S) => {
+  const decode = Schema.decodeUnknownExit(
+    Schema.toType(Schema.Struct(error.fields)),
+  );
+  return error.check(Schema.makeFilter((value: S["Type"]) => {
+    const supplied: unknown = globalThis.Reflect.get(value, $suppliedFields);
+    const names = globalThis.Object.keys(error.fields).filter((key) =>
+      globalThis.Object.hasOwn(value, key) &&
+      (key === "_tag" || !(supplied instanceof globalThis.Set) ||
+        supplied.has(key))
+    );
+    // The copy has no prototype: an absent field is not read from `Error`.
+    const own: object = globalThis.Object.assign(
+      globalThis.Object.create(null),
+      globalThis.Object.fromEntries(
+        names.map((key) => [key, globalThis.Reflect.get(value, key)]),
+      ),
+    );
+    const exit = decode(own);
+    if (Exit.isSuccess(exit)) return true;
+    const failure = Cause.squash(exit.cause);
+    return Schema.isSchemaError(failure) ? failure.issue : false;
+  }, { identifier: error.identifier }));
+};
+
+const $suppliedFields = globalThis.Symbol.for("effektive/source-fields");
+
 export const Message = Schema.String;
 export type Message = typeof Message.Type;
 
@@ -69,7 +102,7 @@ export class Console extends Context.Service<Console, {
 }>()("log#Console") {}
 
 const Console$print$error = $hostCheck(
-  ConsoleUnavailable,
+  $checkedError(ConsoleUnavailable),
   "Console.print error",
 );
 

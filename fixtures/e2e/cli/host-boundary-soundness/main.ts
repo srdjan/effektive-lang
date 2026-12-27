@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Layer, Option } from "effect";
+import { Cause, Effect, Exit, Layer, Option, Stream } from "effect";
 import * as C from "./contracts.ts";
 import * as A from "./app.ts";
 
@@ -82,7 +82,45 @@ const changingLoad = async (reads: ReadonlyArray<number>) => {
 const validThenInvalid = await changingLoad([10]);
 const invalidThenValid = await changingLoad([1.5, 10]);
 
+// The host changes a field of a valid error after its construction.
+const changed = (): C.Short =>
+  Object.assign(new C.Short({ remaining: 5 }), { remaining: -1 });
+const valid = new C.Short({ remaining: 5 });
+const ledger = (failure: C.Short) =>
+  Layer.succeed(C.Ledger)({
+    balance: () => Effect.fail(failure),
+    history: () => Effect.succeed(Stream.fail(failure)),
+  });
+const runLedger = async <A>(
+  effect: Effect.Effect<A, unknown, C.Ledger>,
+  failure: C.Short,
+) => {
+  const exit = await Effect.runPromiseExit(
+    effect.pipe(Effect.provide(ledger(failure))),
+  );
+  if (Exit.isSuccess(exit)) return exit.value;
+  if (Cause.hasDies(exit.cause)) return defectOf(exit);
+  const error = Cause.squash(exit.cause);
+  return {
+    same: error === failure,
+    instance: error instanceof C.Short,
+    tag: failure._tag,
+  };
+};
+const changedError = {
+  direct: await runLedger(A.remaining(), changed()),
+  streamed: await runLedger(A.streamedRemaining(), changed()),
+};
+const validError = {
+  direct: await runLedger(A.remaining(), valid),
+  streamed: await runLedger(A.streamedRemaining(), valid),
+  passed: await runLedger(A.balance(), valid),
+  passedStream: await runLedger(A.history(), valid),
+};
+
 console.log(JSON.stringify({
+  changedError,
+  validError,
   validThenInvalid,
   invalidThenValid,
   sealed: {

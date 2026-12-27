@@ -3196,7 +3196,17 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           exprEmitterScope,
           declared.type.effects.failures,
         );
-      if (checked === undefined && errorChecked === undefined) {
+      const result = declared === undefined
+        ? undefined
+        : exprEmitterScope.resolve(declared.type.result);
+      // A result stream has its own failure channel.
+      const streamErrorChecked = result?.kind === "stream"
+        ? serviceErrorCheck(exprEmitterScope, result.effects.failures)
+        : undefined;
+      if (
+        checked === undefined && errorChecked === undefined &&
+        streamErrorChecked === undefined
+      ) {
         return use;
       }
       const effect = exprEmitterScope.effect("Effect");
@@ -3225,10 +3235,28 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           );
         }
       }
+      if (streamErrorChecked !== undefined) {
+        const streamErrorCheck = exprEmitterScope.serviceErrorCheck(
+          e.capability,
+          streamErrorChecked,
+          "stream-error",
+        );
+        const mapper = plainEmitted(
+          member(
+            exprEmitterScope.effect("Stream"),
+            "mapError",
+            callArguments([plainEmitted(streamErrorCheck)]),
+          ),
+        );
+        wrapped = plainEmitted(
+          member(effect, "map", callArguments([wrapped, mapper])),
+        );
+      }
       if (errorChecked !== undefined) {
         const errorCheck = exprEmitterScope.serviceErrorCheck(
           e.capability,
           errorChecked,
+          "error",
         );
         wrapped = plainEmitted(
           member(

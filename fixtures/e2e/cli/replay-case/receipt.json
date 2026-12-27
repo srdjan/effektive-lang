@@ -48,7 +48,7 @@
       "files": {},
       "kind": "cli",
       "stderr": "",
-      "stdout": "Deterministic replay (seed 1, one case):\n  FAIL  m#run (effect) — defect: RangeError: int overflow\n    at $int (m.ts:12:43)\n    at m.ts:98:44\n        input: [{\"n\":9007199254740991}]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
+      "stdout": "Deterministic replay (seed 1, one case):\n  FAIL  m#run (effect) — defect: RangeError: int overflow\n    at $int (m.ts:12:43)\n    at m.ts:131:44\n        input: [{\"n\":9007199254740991}]\n\nSummary: 0 passed, 1 failed, 0 skipped (seed 1)\n"
     },
     {
       "argv": [

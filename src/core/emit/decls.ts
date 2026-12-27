@@ -29,6 +29,7 @@ import {
   type GroupId,
   hard,
   hasHardLine,
+  hugCall,
   ifBreak,
   ifBroke,
   ifFits,
@@ -961,6 +962,25 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       value,
     );
   }
+  /** The schema of one error class, or of a union of error classes, with a check of the fields. */
+  function declarationEmitterErrorCheckSchema(type: Type): Doc {
+    const members = type.kind === "union" ? type.members : [type];
+    const checked = members.map((member) =>
+      callWith(
+        declarationEmitterScope.checkedError(),
+        schemaDoc(declarationEmitterScope, member, undefined),
+      )
+    );
+    return checked.length === 1 ? checked[0] : hugCall(
+      declarationEmitterScope.effect("Schema"),
+      "Union",
+      "[",
+      "]",
+      checked,
+      false,
+      undefined,
+    );
+  }
   /** One check constant for each service method result or error that a call of this module checks. */
   function declarationEmitterServiceChecks(): Doc[] {
     const result: Doc[] = [];
@@ -968,12 +988,14 @@ export function DeclarationEmitter(scope: ModuleState): DeclarationEmitter {
       const baseLabel = `${nameOfId(serviceOfCapability(check.capability))}.${
         methodOfCapability(check.capability)
       }`;
-      const label = check.kind === "error" ? `${baseLabel} error` : baseLabel;
+      const label = check.kind === "result" ? baseLabel : `${baseLabel} error`;
       result[result.length] = [
         assignment(`const ${check.name}`, [
           declarationEmitterScope.hostCheck(),
           bracketed("(", ")", [
-            schemaDoc(declarationEmitterScope, check.type, undefined),
+            check.kind === "result"
+              ? schemaDoc(declarationEmitterScope, check.type, undefined)
+              : declarationEmitterErrorCheckSchema(check.type),
             JSON.stringify(label),
             // A missing optional field named as on `Object.prototype` needs a copy without a prototype.
             ...(needsFieldAdapter(declarationEmitterScope, check.type)

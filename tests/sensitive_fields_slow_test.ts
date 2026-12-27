@@ -201,6 +201,40 @@ console.log(JSON.stringify({missing: read(missing).map(Option.getOrNull), presen
   });
 });
 
+Deno.test("a service check accepts a typed error with absent sensitive fields", async () => {
+  const output = await compileStrictTarget(
+    {
+      "m.eff": `
+type Stock = int where (n) => n >= 0
+export error Stop = { message?: Stock, name?: Stock, stack?: Stock }
+export service Store { read(): Stock fails Stop }
+export const read = (): Stock with Store.read ~>
+  try { Store.read() } catch { Stop(e) => match e.stack { Some(n) => n, None => 0 } }
+`,
+    },
+    ["m.eff"],
+    `
+import { Cause, Effect, Exit } from "effect";
+import { Stop, Store, read } from "./m.ts";
+const run = async (failure: Stop) => {
+  const exit = await Effect.runPromiseExit(Effect.provideService(read(), Store, { read: () => Effect.fail(failure) }));
+  return Exit.isSuccess(exit) ? exit.value : (Cause.squash(exit.cause) as Error).message;
+};
+console.log(JSON.stringify([
+  await run(new Stop({})),
+  await run(new Stop({ stack: 3 })),
+  await run(Object.assign(new Stop({ stack: 3 }), { stack: -1 })),
+]));
+`,
+    "effektive-sensitive-checked-error-",
+  );
+  assertEquals(JSON.parse(output), [
+    0,
+    3,
+    'host value of Store.read error does not match its type: expected Stock at ["stack"]',
+  ]);
+});
+
 Deno.test("present optional sensitive unknown fields retain undefined", async () => {
   const result = await compileStrictTarget(
     {

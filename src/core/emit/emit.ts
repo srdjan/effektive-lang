@@ -25,6 +25,7 @@ import {
 import {
   atDeclaration,
   booleanConditionDeclaration,
+  checkedErrorDeclaration,
   divideDeclaration,
   filterMapDeclaration,
   filterMapEffectDeclaration,
@@ -200,6 +201,7 @@ function build(source: ModuleIR, options: EmitOptions): EmittedModule {
     ["nominal", () => nominalDeclaration(scope)],
     ["freeze", () => freezeDeclaration(scope)],
     ["hostCheck", () => hostCheckDeclaration(scope)],
+    ["checkedError", () => checkedErrorDeclaration(scope)],
     ["outcome", () => outcomeDeclaration(scope)],
   ];
   const helpers: Doc[][] = [];

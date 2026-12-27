@@ -1,10 +1,10 @@
 {
   "inputs": {
-    "app.eff": "sha256:308732257b3e419677f5e4622b24f175c4b91c240b8e74dc78e3fe3b50079029",
-    "contracts.eff": "sha256:6869ae0deef2c27ed63f96dacbb9675fd04ca4590964787d4ef00f8d3cf7e174",
+    "app.eff": "sha256:470c157d93beb95faa924d7ed92da9903c85ead895d5ab9002cea7c4b889200a",
+    "contracts.eff": "sha256:8a1273f8790e4b0167587b7f0870d4d08f349110c9a2ae1ddab6724780ec3536",
     "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
     "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-    "main.ts": "sha256:de23b2b5a88a360cf0097473c1042a69ef918e306ce6b023b196f3a8db1721be"
+    "main.ts": "sha256:8ca027bc0dce838c6655bfbd929f4e2bef35056e74e921977e4f2b568394e536"
   },
   "scenario": "cli/host-boundary-soundness",
   "steps": [
@@ -16,10 +16,10 @@
       ],
       "exit": 0,
       "files": {
-        "app.ts": "sha256:068dd843fba73b6c0fc37f4c67a8a33460e1a44a76bd2fe7052b28f37afe6ea8",
-        "app.ts.map": "sha256:9b59159b86274ed2b964f4762fbc6404e7ee3cac82847a24071a8e2ddd3bff5e",
-        "contracts.ts": "sha256:d185c9f6cfcf3be9720fd3d7b15899c0cb5ce42e70de315cce443f02b03dcd9e",
-        "contracts.ts.map": "sha256:0233e86f5c3ac211b8a0ea77c689827d5cd8e9a808de54454d4d20f7e9896a24"
+        "app.ts": "sha256:18efda6b4ee3b1488c058c719ecb5680122d86aff40f84a654046fe285b518de",
+        "app.ts.map": "sha256:9d64ce0a0670249fe902d2681d680730ad6df66f26333abb18c0b83586f53884",
+        "contracts.ts": "sha256:fcf1376f4c841742190ea9283dee1e45df6e647ec161e9966eaeefd9e7009b1d",
+        "contracts.ts.map": "sha256:120e5aad7bf22278bd5ca9e92411f4e403c2304c7c635f911f7d76808f0aac0f"
       },
       "kind": "cli",
       "stderr": "2 modules, 0 diagnostics, wrote 4 files\n",
@@ -32,7 +32,7 @@
       "exit": 0,
       "files": {},
       "kind": "app",
-      "stdout": "{\"validThenInvalid\":10,\"invalidThenValid\":\"host value of Vault.load does not match its type: expected a safe integer at [\\\"items\\\"][0]\",\"sealed\":{\"token\":5,\"receipt\":\"paid\",\"treeSize\":1},\"badCountDefect\":\"host value of Vault.count does not match its type: expected a safe integer\",\"badErrorDefect\":\"host value of Vault.load error does not match its type: Expected contracts#Denied\",\"loadIsolated\":{\"first\":10,\"tag\":\"orig\"},\"entryIsolated\":{\"total\":2,\"first\":7}}\n"
+      "stdout": "{\"changedError\":{\"direct\":\"host value of Ledger.balance error does not match its type: expected Stock at [\\\"remaining\\\"]\",\"streamed\":\"host value of Ledger.history error does not match its type: expected Stock at [\\\"remaining\\\"]\"},\"validError\":{\"direct\":5,\"streamed\":5,\"passed\":{\"same\":true,\"instance\":true,\"tag\":\"contracts#Short\"},\"passedStream\":{\"same\":true,\"instance\":true,\"tag\":\"contracts#Short\"}},\"validThenInvalid\":10,\"invalidThenValid\":\"host value of Vault.load does not match its type: expected a safe integer at [\\\"items\\\"][0]\",\"sealed\":{\"token\":5,\"receipt\":\"paid\",\"treeSize\":1},\"badCountDefect\":\"host value of Vault.count does not match its type: expected a safe integer\",\"badErrorDefect\":\"host value of Vault.load error does not match its type: Expected contracts#Denied\",\"loadIsolated\":{\"first\":10,\"tag\":\"orig\"},\"entryIsolated\":{\"total\":2,\"first\":7}}\n"
     },
     {
       "kind": "edit",

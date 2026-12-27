@@ -766,7 +766,10 @@ Deno.test("every const in a body carries a type annotation", () => {
   for (const text of sources) {
     let inHelper = false;
     for (const line of text.split("\n")) {
-      if (/^const \$(?:freeze|hostCheck|schedule|sort|outcome)\b/.test(line)) {
+      if (
+        /^const \$(?:freeze|hostCheck|checkedError|schedule|sort|outcome)\b/
+          .test(line)
+      ) {
         inHelper = true;
         continue;
       }
@@ -815,17 +818,18 @@ Deno.test("a service call with a data result checks it, with one check constant 
   for (
     const line of [
       'const Rows$get = $hostCheck(Entry, "Rows.get");',
-      'const Rows$get$error = $hostCheck(Boom, "Rows.get error");',
+      'const Rows$get$error = $hostCheck($checkedError(Boom), "Rows.get error");',
       'const Rows$find = $hostCheck(Schema.Option(Row), "Rows.find");',
       'const Rows$list = $hostCheck(Schema.Array(Entry), "Rows.list");',
       'const Rows$watch = $hostCheck(Entry, "Rows.watch");',
+      'const Rows$watch$error = $hostCheck($checkedError(Boom), "Rows.watch error");',
       "Schema.Struct({ count: Count, first: Row }),",
       'const Rows$total = $hostCheck(Count, "Rows.total");',
       'const Pings$ping = $hostCheck(Text, "Pings.ping");',
       'const Auth$token = $hostCheck(Token, "Auth.token");',
     ]
   ) assertStringIncludes(text, line);
-  assertEquals(text.split("= $hostCheck(").length - 1, 9);
+  assertEquals(text.split("= $hostCheck(").length - 1, 10);
   assert(
     indexOfOrFail(text, "const $hostCheck = ") <
       indexOfOrFail(text, "const Rows$get = "),
@@ -847,6 +851,8 @@ Deno.test("a service call with a data result checks it, with one check constant 
     text,
     "Effect.map(Rows.use(($s) => $s.watch()), Stream.map(Rows$watch))",
   );
+  // A result stream checks its failure channel too.
+  assertStringIncludes(text, "Stream.mapError(Rows$watch$error)");
   // Primitive data results are checked too.
   assertStringIncludes(
     text,

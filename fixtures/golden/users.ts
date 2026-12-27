@@ -63,15 +63,57 @@ const $hostCheck = <T>(
   };
 };
 
+const $checkedError = <
+  S extends Schema.Top & {
+    readonly Type: object;
+    readonly identifier: string;
+    readonly fields: Schema.Struct.Fields;
+  },
+>(error: S) => {
+  const decode = Schema.decodeUnknownExit(
+    Schema.toType(Schema.Struct(error.fields)),
+  );
+  return error.check(Schema.makeFilter((value: S["Type"]) => {
+    const supplied: unknown = globalThis.Reflect.get(value, $suppliedFields);
+    const names = globalThis.Object.keys(error.fields).filter((key) =>
+      globalThis.Object.hasOwn(value, key) &&
+      (key === "_tag" || !(supplied instanceof globalThis.Set) ||
+        supplied.has(key))
+    );
+    // The copy has no prototype: an absent field is not read from `Error`.
+    const own: object = globalThis.Object.assign(
+      globalThis.Object.create(null),
+      globalThis.Object.fromEntries(
+        names.map((key) => [key, globalThis.Reflect.get(value, key)]),
+      ),
+    );
+    const exit = decode(own);
+    if (Exit.isSuccess(exit)) return true;
+    const failure = Cause.squash(exit.cause);
+    return Schema.isSchemaError(failure) ? failure.issue : false;
+  }, { identifier: error.identifier }));
+};
+
+const $suppliedFields = globalThis.Symbol.for("effektive/source-fields");
+
 const Users$find = $hostCheck(Schema.Option(User), "Users.find");
 
-const Users$find$error = $hostCheck(StoreUnavailable, "Users.find error");
+const Users$find$error = $hostCheck(
+  $checkedError(StoreUnavailable),
+  "Users.find error",
+);
 
-const Users$save$error = $hostCheck(StoreUnavailable, "Users.save error");
+const Users$save$error = $hostCheck(
+  $checkedError(StoreUnavailable),
+  "Users.save error",
+);
 
 const Users$all = $hostCheck(Schema.Array(User), "Users.all");
 
-const Users$all$error = $hostCheck(StoreUnavailable, "Users.all error");
+const Users$all$error = $hostCheck(
+  $checkedError(StoreUnavailable),
+  "Users.all error",
+);
 
 export const getUser = (id: UserId): Effect.Effect<
   User,

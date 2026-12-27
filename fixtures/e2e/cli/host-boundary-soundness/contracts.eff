@@ -18,3 +18,10 @@ export const makeReceipt = (id: TokenId, label: Text): Receipt =>
 export const readReceipt = (r: Receipt): Text => r.label
 export const makeTree = (kids: Tree[]): Tree => Tree({ kids: kids })
 export const treeSize = (t: Tree): Count => Count(len(t.kids))
+export type Stock = int where (n) => n >= 0
+export error Short = { remaining: Stock }
+export error Closed = { reason: Text }
+export service Ledger {
+  balance(): Stock fails Short | Closed
+  history(): Stream<Stock, Short>
+}

@@ -79,6 +79,7 @@ export type HelperKey =
   | "nominal"
   | "freeze"
   | "hostCheck"
+  | "checkedError"
   | "outcome";
 type NamedHelperKey = Exclude<HelperKey, "outcome">;
 const HELPER_NAMES: Readonly<Record<NamedHelperKey, string>> = {
@@ -102,6 +103,7 @@ const HELPER_NAMES: Readonly<Record<NamedHelperKey, string>> = {
   nominal: "$nominal",
   freeze: "$freeze",
   hostCheck: "$hostCheck",
+  checkedError: "$checkedError",
 };
 /** The key of a module-level field helper. The key names the helper in the emitted text. */
 export type FieldHelperKey =
@@ -113,10 +115,12 @@ type FieldAdapter = {
   readonly name: string;
   readonly type: Type;
 };
+/** The failure channel of a check: the effect of the call, or its result stream. */
+export type ErrorCheckKind = "error" | "stream-error";
 /** A service method whose result or error each call checks against the declared type. */
 export type ServiceCheck = {
   readonly capability: CapabilityId;
-  readonly kind: "result" | "error";
+  readonly kind: "result" | ErrorCheckKind;
   readonly name: string;
   readonly type: Type;
 };
@@ -146,6 +150,7 @@ export interface EmitNames {
   freeze(): string;
   outcome(): OutcomeNames;
   hostCheck(): string;
+  checkedError(): string;
   serviceParameter(): string;
   fieldHelper(key: FieldHelperKey): string;
   fieldAdapter(type: Type): string;
@@ -161,10 +166,11 @@ export interface EmitNames {
     capability: CapabilityId,
     type: Type,
   ): string;
-  /** The constant that checks the declared error of one service method. */
+  /** The constant that checks the declared errors of one failure channel of one service method. */
   serviceErrorCheck(
     capability: CapabilityId,
     type: Type,
+    kind: ErrorCheckKind,
   ): string;
 }
 interface Temporaries {
@@ -349,8 +355,9 @@ export function ModuleStateWithBrands(
   function moduleStateServiceErrorCheck(
     capability: CapabilityId,
     type: Type,
+    kind: ErrorCheckKind,
   ): string {
-    const key = `${capability}:error`;
+    const key = `${capability}:${kind}`;
     const existing = moduleStateServiceChecks.get(key);
     if (existing !== undefined) {
       return existing.name;
@@ -361,7 +368,7 @@ export function ModuleStateWithBrands(
     );
     moduleStateServiceChecks = moduleStateServiceChecks.set(key, {
       capability: capability,
-      kind: "error",
+      kind: kind,
       name: name,
       type: type,
     });
@@ -713,6 +720,7 @@ export function ModuleStateWithBrands(
       const _freeze = moduleStateHelper("freeze");
       return moduleStateHelper("hostCheck");
     },
+    checkedError: () => moduleStateHelper("checkedError"),
     intSchemaName: () => moduleStateHelper("intSchema"),
     serviceParameter: moduleStateServiceParameter,
     typeLevelDeclaration: moduleStateTypeLevelDeclaration,

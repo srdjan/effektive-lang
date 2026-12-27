@@ -29,8 +29,8 @@
       ],
       "exit": 0,
       "files": {
-        "m.ts": "sha256:43134bfc924f3d2a8968fdc1f1af710268305f41dfe59f32314c305f40453bdb",
-        "m.ts.map": "sha256:d1e997f73f9a333ecc8767b3a98ea87c2f2b03a67ecf7989b7c603e27ce2d2c1"
+        "m.ts": "sha256:f8b194f2b74f0feeb9d440455f58b3dc527da6e198e18a7eb9b9c93baaf6f121",
+        "m.ts.map": "sha256:ad17a9a3328ba77ffa708aa7a1a0b68e42f28af97de8e5b5f7791cf2b140b913"
       },
       "kind": "cli",
       "stderr": "1 module, 0 diagnostics, wrote 2 files\n",

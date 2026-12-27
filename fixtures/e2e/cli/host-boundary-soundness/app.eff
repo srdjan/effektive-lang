@@ -1,4 +1,4 @@
-import { Count, Text, Denied, Vault } from "./contracts.eff"
+import { Count, Text, Denied, Vault, Stock, Short, Closed, Ledger } from "./contracts.eff"
 
 const readItems = (items: Count[]): { total: Count, first: Count } => {
   const total = len(items)
@@ -28,3 +28,18 @@ export const inspectEntry = (items): { total: Count, first: Count } fails Schema
   const _n = Vault.count()
   readItems(items)
 }
+
+export const remaining = (): Stock fails Closed with Ledger.balance ~>
+  try { Ledger.balance() } catch { Short(err) => err.remaining }
+
+export const balance = (): Stock fails Short | Closed with Ledger.balance ~>
+  Ledger.balance()
+
+export const streamedRemaining = (): Stock with Ledger.history ~>
+  try {
+    const result = runStream(Ledger.history(), takeSink(1))
+    match at(result, 0) { Some(r) => r, None => 0 }
+  } catch { Short(err) => err.remaining }
+
+export const history = (): Stock[] fails Short with Ledger.history ~>
+  runStream(Ledger.history(), takeSink(1))

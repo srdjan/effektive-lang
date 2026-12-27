@@ -491,6 +491,87 @@ export function hostCheckDeclaration(scope: ModuleState): Doc {
     ";",
   ];
 }
+/**
+ * `const $checkedError = ...`: an error class whose check also decodes the
+ * fields of the instance. The class check alone accepts a changed instance.
+ */
+export function checkedErrorDeclaration(scope: ModuleState): Doc {
+  const name = scope.checkedError();
+  const supplied = scope.fieldHelper("suppliedFields");
+  const schema = scope.effect("Schema");
+  const exit = scope.effect("Exit");
+  const cause = scope.effect("Cause");
+  return [
+    `const ${name} = <`,
+    indent([
+      hard,
+      `S extends ${schema}.Top & {`,
+      indent([
+        hard,
+        "readonly Type: object;",
+        hard,
+        "readonly identifier: string;",
+        hard,
+        `readonly fields: ${schema}.Struct.Fields;`,
+      ]),
+      hard,
+      "},",
+    ]),
+    hard,
+    ">(error: S) => ",
+    braces([
+      [
+        `const decode = ${schema}.decodeUnknownExit(`,
+        indent([hard, `${schema}.toType(${schema}.Struct(error.fields)),`]),
+        hard,
+        ");",
+      ],
+      [
+        `return error.check(${schema}.makeFilter((value: S["Type"]) => `,
+        braces([
+          `const supplied: unknown = globalThis.Reflect.get(value, ${supplied});`,
+          [
+            "const names = globalThis.Object.keys(error.fields).filter((key) =>",
+            indent([
+              hard,
+              "globalThis.Object.hasOwn(value, key) &&",
+              hard,
+              '(key === "_tag" || !(supplied instanceof globalThis.Set) ||',
+              indent([hard, "supplied.has(key))"]),
+            ]),
+            hard,
+            ");",
+          ],
+          "// The copy has no prototype: an absent field is not read from `Error`.",
+          [
+            "const own: object = globalThis.Object.assign(",
+            indent([
+              hard,
+              "globalThis.Object.create(null),",
+              hard,
+              "globalThis.Object.fromEntries(",
+              indent([
+                hard,
+                "names.map((key) => [key, globalThis.Reflect.get(value, key)]),",
+              ]),
+              hard,
+              "),",
+            ]),
+            hard,
+            ");",
+          ],
+          "const exit = decode(own);",
+          `if (${exit}.isSuccess(exit)) return true;`,
+          `const failure = ${cause}.squash(exit.cause);`,
+          `return ${schema}.isSchemaError(failure) ? failure.issue : false;`,
+        ]),
+        // The identifier keeps the class name in the message of a wrong class.
+        ", { identifier: error.identifier }));",
+      ],
+    ]),
+    ";",
+  ];
+}
 export type EmittedText = string;
 /** The message of a defect value. The Defect arm of `catch` uses the same rule. */
 export function defectMessage(value: EmittedText): EmittedText {

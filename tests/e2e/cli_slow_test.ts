@@ -2140,6 +2140,30 @@ Deno.test("cli enforces sealed TS brands, checked service results and errors, an
         String(output.invalidThenValid),
       );
 
+      // A changed field of a typed error is a defect, on both failure paths.
+      const changedError = output.changedError as Record<string, unknown>;
+      for (
+        const [path, label] of [
+          ["direct", "Ledger.balance error"],
+          ["streamed", "Ledger.history error"],
+        ]
+      ) {
+        assert(
+          String(changedError[path]).startsWith(
+            `host value of ${label} does not match its type: `,
+          ),
+          `${path}: ${changedError[path]}`,
+        );
+      }
+      // A valid typed error keeps its instance, class, and tag.
+      const kept = { same: true, instance: true, tag: "contracts#Short" };
+      assertEquals(output.validError, {
+        direct: 5,
+        streamed: 5,
+        passed: kept,
+        passedStream: kept,
+      });
+
       const checkForgery = async (
         file: string,
         source: string,

@@ -401,7 +401,7 @@ Deno.test("a checked service call passes correct values, keeps stream chunks, an
     );
     assert(
       main.includes(
-        'const Rows$get$error = $hostCheck(Boom, "Rows.get error");',
+        'const Rows$get$error = $hostCheck($checkedError(Boom), "Rows.get error");',
       ),
       main,
     );
