@@ -407,6 +407,33 @@ Deno.test("cli check --fix writes the missing contract and a second check accept
   assertReceipt(receipt);
 });
 
+Deno.test("cli check --fix repairs the safe functions and keeps a function whose repair is harmful", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "check-fix-keeps-harmful-repair" },
+    async (project) => {
+      const fix = await project.cli(["check", "--fix", "."]);
+      assertEquals(fix.exit, 1);
+      // `held` is passed where a pure parameter is expected, so its repair breaks the caller.
+      assertEquals(
+        fix.stderr,
+        "2 modules, 1 diagnostic, fixed 3 functions in 2 files\n",
+      );
+      assert(
+        Deno.readTextFileSync(`${project.root}/a.eff`).includes(
+          "export const held = (): Int ~> DB.read()\n",
+        ),
+      );
+      assertEquals(
+        Deno.readTextFileSync(`${project.root}/b.eff`),
+        'import { DB, Int, one } from "./a.eff"\n' +
+          "export const two = (): Int with DB.read ~> one()\n" +
+          "export const three = (): Int with DB.read ~> DB.read()\n",
+      );
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli build --tsc writes a TypeScript file for each module of the application", async () => {
   const receipt = await runScenario(
     {

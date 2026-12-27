@@ -1,0 +1,26 @@
+{
+  "inputs": {
+    "a.eff": "sha256:5da2ad8dcf3b9f3df69938e34c789cb59188b169b159b9e1b8ebb864b23f0148",
+    "b.eff": "sha256:1d261cf2a1a6549d14049b54417cb569a1c1655d81c597a2b5817ac94995acb0",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+  },
+  "scenario": "cli/check-fix-keeps-harmful-repair",
+  "steps": [
+    {
+      "argv": [
+        "check",
+        "--fix",
+        "."
+      ],
+      "exit": 1,
+      "files": {
+        "a.eff": "sha256:babb61ef3125b546a8943733f1d72dc91498347c0adfc29b815de374056c5779",
+        "b.eff": "sha256:74dd3f47430470db5839cab269160fb3274ce9ec74b1579790e11d8cee8b2f90"
+      },
+      "kind": "cli",
+      "stderr": "2 modules, 1 diagnostic, fixed 3 functions in 2 files\n",
+      "stdout": "a.eff:4:32: error requirement-contract/001: the body requires DB.read, which the `with` clause does not list\na.eff:4:32: note: requires `DB.read` here\n"
+    }
+  ],
+  "twins": {}
+}

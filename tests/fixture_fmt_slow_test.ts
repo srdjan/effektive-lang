@@ -15,6 +15,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/arrow-mode-diagnostics",
   "e2e/cli/duplicate-field-record",
   "e2e/cli/check-sorted-diagnostics",
+  "e2e/cli/check-fix-keeps-harmful-repair",
   "e2e/cli/check-fix-writes-arrows",
   "e2e/cli/check-fix-writes-contracts",
   "e2e/cli/check-fix-with-architecture-rule",

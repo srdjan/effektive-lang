@@ -145,5 +145,6 @@ export {
   arrowActionsAt,
   clauseActionsAt,
   contractActionsAt,
+  projectContractActions,
   repairActionsAt,
 } from "./editor_actions.ts";

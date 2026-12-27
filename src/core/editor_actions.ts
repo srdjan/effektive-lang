@@ -67,16 +67,14 @@ const IGNORED_BODY_CODES: readonly string[] = [
   ...RELIABLE_CODES,
 ];
 /**
- * Missing fails/with only, for written clauses of inline contracts with reliable bodies.
- * An action can uncover an independent spelling diagnostic. With `allowCallerGaps`,
- * it may expose a missing entry in a closed caller's contract.
+ * The unchecked actions of the functions that touch the range. Missing
+ * fails/with only, for written clauses of inline contracts with reliable bodies.
  */
-export function contractActionsAt(
+function contractCandidates(
   revision: Revision,
   path: EditorPath,
   start: EditorOffset,
   endInput: EditorOffset | undefined,
-  allowCallerGaps: CallerGapsAllowed | undefined,
 ): readonly ContractAction[] {
   const end = endInput === undefined ? start : endInput;
   const module = revision.checkedModuleAt(path);
@@ -163,25 +161,6 @@ export function contractActionsAt(
       edits.length === 2 && edits[0].span.start === edits[1].span.start
         ? [{ span: edits[0].span, text: edits[0].text + edits[1].text }]
         : edits;
-    const checked = reviseWithEdits(revision, merged);
-    if (!checked.ok) {
-      continue;
-    }
-    const delta = diagnosticDelta(
-      revision.diagnostics,
-      checked.value.diagnostics,
-      merged,
-    );
-    // A contract error hides spelling checks. Their own actions repair those findings.
-    const added = delta.added.filter((d) =>
-      arrowFixFor(d.code) === undefined && d.code !== "type-mismatch/016"
-    );
-    const harmful = allowCallerGaps
-      ? added.some((d) => !CONTRACT_CODES.includes(d.code))
-      : added.length > 0;
-    if (harmful || delta.removed.length === 0) {
-      continue;
-    }
     output[output.length] = {
       title: `Add missing ${
         missingClauseName(missingFailures, missingUses)
@@ -191,6 +170,64 @@ export function contractActionsAt(
     };
   }
   return output;
+}
+/**
+ * True when `edits` remove a diagnostic and add no harmful one. An edit can
+ * uncover an independent spelling diagnostic. With `allowCallerGaps`, it may
+ * expose a missing entry in a closed caller's contract.
+ */
+function areSafeEdits(
+  revision: Revision,
+  edits: readonly SourceEdit[],
+  allowCallerGaps: CallerGapsAllowed | undefined,
+): boolean {
+  const checked = reviseWithEdits(revision, edits);
+  if (!checked.ok) {
+    return false;
+  }
+  const delta = diagnosticDelta(
+    revision.diagnostics,
+    checked.value.diagnostics,
+    edits,
+  );
+  // A contract error hides spelling checks. Their own actions repair those findings.
+  const added = delta.added.filter((d) =>
+    arrowFixFor(d.code) === undefined && d.code !== "type-mismatch/016"
+  );
+  const harmful = allowCallerGaps
+    ? added.some((d) => !CONTRACT_CODES.includes(d.code))
+    : added.length > 0;
+  return !harmful && delta.removed.length > 0;
+}
+/** The safe actions that add missing contract entries in the range. */
+export function contractActionsAt(
+  revision: Revision,
+  path: EditorPath,
+  start: EditorOffset,
+  endInput: EditorOffset | undefined,
+  allowCallerGaps: CallerGapsAllowed | undefined,
+): readonly ContractAction[] {
+  return contractCandidates(revision, path, start, endInput).filter((action) =>
+    areSafeEdits(revision, action.edits, allowCallerGaps)
+  );
+}
+/**
+ * The safe contract actions of all source files for `check --fix`, with caller
+ * gaps allowed. One check covers all actions when their edits are safe
+ * together. Else each action is checked alone, at one check for each action.
+ */
+export function projectContractActions(
+  revision: Revision,
+): readonly ContractAction[] {
+  const actions = [...revision.inputs()].flatMap(([path, text]) =>
+    contractCandidates(revision, path, 0, text.length)
+  );
+  // No action needs no check: a clean project stays at one check.
+  if (actions.length === 0) return actions;
+  if (areSafeEdits(revision, actions.flatMap((a) => a.edits), true)) {
+    return actions;
+  }
+  return actions.filter((action) => areSafeEdits(revision, action.edits, true));
 }
 type DiagnosticAction = ContractAction & { readonly diagnostic: Diagnostic };
 /**

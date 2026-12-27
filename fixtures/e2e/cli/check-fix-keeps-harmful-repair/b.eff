@@ -1,0 +1,3 @@
+import { DB, Int, one } from "./a.eff"
+export const two = (): Int ~> one()
+export const three = (): Int ~> DB.read()

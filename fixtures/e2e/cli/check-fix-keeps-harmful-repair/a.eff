@@ -1,0 +1,6 @@
+export type Int = int
+export service DB { read(): Int }
+export const one = (): Int ~> DB.read()
+export const held = (): Int ~> DB.read()
+const run = (job: () ~> Int): Int ~> job()
+export const use = (): Int ~> run(held)

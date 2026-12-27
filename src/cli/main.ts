@@ -14,13 +14,13 @@ import denoJson from "../../deno.json" with { type: "json" };
 import {
   applySourceEdits,
   compareText,
-  contractActionsAt,
   diffHostInterfaces,
   diffProjectInterfaces,
   errorMessage,
   formatArchitectureMatrix,
   formatContractDiff,
   parseProjectInterface,
+  projectContractActions,
   type ProjectInterface,
   repairActionsAt,
   reviseWithEdits,
@@ -409,13 +409,14 @@ function fixContracts(first: Revision): FixOutcome {
     const edits: SourceEdit[] = [];
     const touched: string[] = [];
     let repairsLocations = false;
+    const contracts = projectContractActions(revision);
     const sorted = [...inputs].sort(([a], [b]) => compareText(a, b));
     for (const [path, text] of sorted) {
       // An arrow edit comes first: an insertion at the arrow start must land before the new arrow.
       const repairs = repairActionsAt(revision, path, 0, text.length);
       const actions = [
         ...repairs,
-        ...contractActionsAt(revision, path, 0, text.length, true),
+        ...contracts.filter((a) => a.edits[0].span.source === path),
       ];
       const own = actions.flatMap((a) => a.edits);
       if (applySourceEdits(text, own) === text) continue;

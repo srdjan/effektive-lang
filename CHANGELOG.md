@@ -26,6 +26,8 @@
 
 - Made `watch` write the outputs of a directory when its nested `effektive.json` disappears. Before, only `build` wrote them.
 
+- Made `check --fix` check all contract repairs of a round together. In a test with 400 repairs in one module, the time fell from 15.5 s to 0.5 s. When the repairs are not safe together, it checks each one alone, as before. The new API function `projectContractActions` returns these repairs.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.

@@ -14,6 +14,7 @@ describes the definition and document symbol features.
 | `completionsAt(revision, path, offset)` | Visible names, prefix replacement spans, record fields and service methods. No automatic imports. |
 | `semanticClassifications(revision, path, text)` | Classified source spans with declaration, readonly and effect modifiers. Stale or broken regions use lexical information. |
 | `contractActionsAt(revision, path, start, end)` | Validated missing entries for a written `fails` clause and for a `with` clause, from checked body effects. |
+| `projectContractActions(revision)` | The same entries for all files, with caller gaps allowed, for `check --fix`. It checks all edits as one batch, and checks each edit alone only when the batch is not safe. |
 | `arrowActionsAt(revision, path, start, end)` | An action for each arrow diagnostic in the range. The edit adds parameter parentheses for `syntax/017` or replaces the arrow for `execution-mode/006` and `execution-mode/007`. |
 | `repairActionsAt(revision, path, start, end)` | The arrow edits, the shorthand field edit for `syntax/018`, the import edit for `syntax/021` that writes `import { S }` for a retired `imports S` header, the method list for a bare service (`requirement-contract/005`), and the removal of an `unknown` annotation without comments (`type-mismatch/016`). |
 | `clauseActionsAt(revision, path, start)` | The action that writes the omitted `fails` clause of the function whose header holds `start`. |
