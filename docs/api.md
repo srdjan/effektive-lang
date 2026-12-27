@@ -503,8 +503,9 @@ error. It is 3 for an internal error, which is an unexpected throw. The tool
 prints one `effektive: internal error: <message>` line to stderr for it. A
 failed build step is a failed write, or a `deno check` that cannot run or that
 fails with no diagnostic. A usage error is a missing or unknown command, an
-unknown flag, an extra argument, or a missing root directory. A configuration
-error is a missing or invalid `effektive.json`, or a read error in the root.
+unknown flag, an extra argument, a missing root directory, or a root that is a
+file. A configuration error is a missing or invalid `effektive.json`, or a read
+error in the root.
 
 `build` writes a module only when it has no error. A module with an error keeps
 its last good `.ts` and `.ts.map` files. The tool writes a file only when its

@@ -196,9 +196,14 @@ async function execute(
     return await runDiff(io, command);
   }
   const root = command.root;
-  if (io.fs.kind(root) !== "directory") {
-    io.stderr(`effektive: the root directory ${root} does not exist\n`);
-    return EXIT_USAGE;
+  const rootKind = io.fs.kind(root);
+  if (rootKind !== "directory") {
+    return usageFailure(
+      io,
+      rootKind === "file"
+        ? `the root ${root} is a file; pass the project directory that holds effektive.json`
+        : `the root directory ${root} does not exist`,
+    );
   }
   return await runProject(io, command);
 }

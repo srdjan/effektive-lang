@@ -433,6 +433,12 @@ Deno.test("cli check exits 2 and names an effektive.json that is not an object o
         step.stderr,
         "effektive: effektive.json is not a valid project file: the top level must be an object\n",
       );
+      const file = await project.cli(["check", "effektive.json"]);
+      assertEquals(file.exit, 2);
+      assertEquals(
+        file.stderr,
+        "effektive: the root effektive.json is a file; pass the project directory that holds effektive.json\n",
+      );
       await project.remove("effektive.json");
       const missing = await project.cli(["check", "."]);
       assertEquals(missing.exit, 2);

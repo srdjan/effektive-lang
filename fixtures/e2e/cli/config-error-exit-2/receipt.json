@@ -16,6 +16,17 @@
       "stdout": ""
     },
     {
+      "argv": [
+        "check",
+        "effektive.json"
+      ],
+      "exit": 2,
+      "files": {},
+      "kind": "cli",
+      "stderr": "effektive: the root effektive.json is a file; pass the project directory that holds effektive.json\n",
+      "stdout": ""
+    },
+    {
       "kind": "edit",
       "path": "effektive.json",
       "sha256": "deleted"

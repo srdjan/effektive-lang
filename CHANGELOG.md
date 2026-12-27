@@ -20,6 +20,8 @@
 
 - Made the error for an operation call inside `retry`, `timeout`, `all`, a function, or a nested `using` name the cause: the call must be directly in the block. Before, the message asked for a direct receiver, which the call already had.
 
+- Made the error for a root that is a file say so and ask for the project directory. Before, `check <file>` said that the directory does not exist.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.
