@@ -1,0 +1,36 @@
+{
+  "inputs": {
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "main.ts": "sha256:9544f27d9b14a425bdec97728a08bb32c518a25e4dcfa7c69518acfb40f1920d",
+    "math.eff": "sha256:70b66f287e97fb864fa947353322b2f02c4f81725c98eb254c44b642fbe31224"
+  },
+  "scenario": "cli/rounding-overflow",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        "--tsc",
+        "."
+      ],
+      "exit": 0,
+      "files": {
+        "math.ts": "sha256:1b4c3b7dfa0b2b3d0b7313f446e303ba0ee29565495b9a8e54b4d4f43fbaeee5",
+        "math.ts.map": "sha256:c4a184bead44765f1c7135cf717a47befcd98942ed96a3e28c2be8fa89a03593"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"rounding\":[[\"RangeError: int overflow\",\"RangeError: int overflow\",9007199254740990,-9007199254740990],[\"RangeError: int overflow\",\"RangeError: int overflow\",9007199254740990,-9007199254740990],[\"RangeError: int overflow\",\"RangeError: int overflow\",9007199254740990,-9007199254740990],[\"RangeError: int overflow\",\"RangeError: int overflow\",9007199254740990,-9007199254740990]],\"product\":\"RangeError: int overflow\",\"quotient\":\"RangeError: int overflow\",\"pair\":\"RangeError: int overflow\"}\n"
+    }
+  ],
+  "twins": {}
+}

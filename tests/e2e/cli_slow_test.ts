@@ -3202,6 +3202,31 @@ Deno.test("cli verifies Wave B parse, filterMap, first/last/reduce1, multi-error
   assertReceipt(receipt);
 });
 
+Deno.test("cli compiled rounding detects overflow at floating-point bounds", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "rounding-overflow" },
+    async (project) => {
+      const built = await project.cli(["build", "--tsc", "."]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      const limits = [
+        "RangeError: int overflow",
+        "RangeError: int overflow",
+        9007199254740990,
+        -9007199254740990,
+      ];
+      assertEquals(run.lines, [{
+        rounding: [limits, limits, limits, limits],
+        product: "RangeError: int overflow",
+        quotient: "RangeError: int overflow",
+        pair: "RangeError: int overflow",
+      }]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli verifies Wave C finite floats, non-zero division, bounded rounding, and tag/boolean where predicates end to end", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "wave7c-floats-tags" },

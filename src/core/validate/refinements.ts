@@ -1860,9 +1860,12 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
           return safeRoundGoal(other, bound, depth + 1);
         }
         const nextBound = factor <= 1 ? bound : Math.floor(bound / factor);
+        // Reversing a floating-point operation can round the bound up.
+        if (nextBound * factor > bound) return undefined;
         return safeRoundGoal(other, nextBound, depth + 1);
       }
       const sq = Math.floor(Math.sqrt(bound));
+      if (sq * sq > bound) return undefined;
       const l = safeRoundGoal(expression.left, sq, depth + 1);
       const r = safeRoundGoal(expression.right, sq, depth + 1);
       return l === undefined || r === undefined
@@ -1878,13 +1881,14 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
           if (
             integerType(ctx, expression.left.type) &&
             !isClosedUnitType(ctx, expression.left.type) &&
-            Math.floor(Number(MAX_SAFE_INT) / divisor) <= bound
+            Number(MAX_SAFE_INT) / divisor <= bound
           ) {
             return { kind: "constant", value: true };
           }
           return safeRoundGoal(expression.left, bound, depth + 1);
         }
         const shrunk = Math.floor(bound * divisor);
+        if (shrunk / divisor > bound) return undefined;
         return safeRoundGoal(expression.left, shrunk, depth + 1);
       }
       const l = safeRoundGoal(expression.left, bound, depth + 1);

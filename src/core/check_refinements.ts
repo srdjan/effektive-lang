@@ -1788,9 +1788,12 @@ export function RefinementChecker(
           return safeRoundGoal(other, bound, depth + 1, typeOfNode);
         }
         const nextBound = factor <= 1 ? bound : Math.floor(bound / factor);
+        // Reversing a floating-point operation can round the bound up.
+        if (nextBound * factor > bound) return undefined;
         return safeRoundGoal(other, nextBound, depth + 1, typeOfNode);
       }
       const sq = Math.floor(Math.sqrt(bound));
+      if (sq * sq > bound) return undefined;
       const l = safeRoundGoal(leftNode, sq, depth + 1, typeOfNode);
       const r = safeRoundGoal(rightNode, sq, depth + 1, typeOfNode);
       return l === undefined || r === undefined
@@ -1807,13 +1810,14 @@ export function RefinementChecker(
           if (
             leftType !== undefined && isIntegerType(table, leftType) &&
             !isClosedUnitRef(table, leftType) &&
-            Math.floor(Number(MAX_SAFE_INT) / divisor) <= bound
+            Number(MAX_SAFE_INT) / divisor <= bound
           ) {
             return { kind: "constant", value: true };
           }
           return safeRoundGoal(leftNode, bound, depth + 1, typeOfNode);
         }
         const shrunk = Math.floor(bound * divisor);
+        if (shrunk / divisor > bound) return undefined;
         return safeRoundGoal(leftNode, shrunk, depth + 1, typeOfNode);
       }
       const l = safeRoundGoal(leftNode, bound, depth + 1, typeOfNode);

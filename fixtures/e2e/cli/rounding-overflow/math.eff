@@ -1,0 +1,13 @@
+export type Int = int
+export type Rate = number
+export type ProductInput = number where (n) => n >= 0 && n <= 729327874877813
+export type QuotientInput = number where (n) => n >= 0 && n <= 1188734128843697
+export type PairInput = number where (n) => n >= 0 && n <= 94898366
+
+export const rounded = (n: Int): Int => round(n / 3 * 3)
+export const floored = (n: Int): Int => floor(n / 3 * 3)
+export const ceiled = (n: Int): Int => ceil(n / 3 * 3)
+export const truncated = (n: Int): Int => trunc(n / 3 * 3)
+export const roundedProduct = (n: ProductInput): Int => round(Rate(n) * 9.5 * 1.3)
+export const roundedQuotient = (n: QuotientInput): Int => round(Rate(n) / 0.468 / 0.282)
+export const roundedPair = (a: PairInput, b: PairInput): Int => round((Rate(a) * Rate(b)) * 1.0001664929203469)

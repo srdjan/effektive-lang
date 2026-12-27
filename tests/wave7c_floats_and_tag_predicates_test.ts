@@ -522,6 +522,51 @@ Deno.test("P4/P8 solver primitives: normalizeFiniteNumber, negateFiniteNumber, f
 
 // ------------------------------------------------------------------ Independent validator forged-IR rejections
 
+Deno.test("P4d validator rejects old rounding certificates at floating-point bounds", () => {
+  const source = Deno.readTextFileSync(
+    new URL("../fixtures/e2e/cli/rounding-overflow/math.eff", import.meta.url),
+  );
+  const { ir, sources } = lowerAndEmit({ "math.eff": source }, "math");
+  const forged: ModuleIR = {
+    ...ir,
+    declarations: ir.declarations.map((declaration) => {
+      if (declaration.kind !== "function") return declaration;
+      const constraints = declaration.name === "roundedPair"
+        ? [[0, 1], [0, 2], [0, 3], [0, 4]]
+        : declaration.name === "roundedProduct" ||
+            declaration.name === "roundedQuotient"
+        ? [[1, 0], [2, 0]]
+        : [];
+      return {
+        ...declaration,
+        body: {
+          ...declaration.body,
+          proofs: [{
+            target: "type:effect/SafeInt",
+            certificate: {
+              claim: "proved",
+              proof: constraints.length > 0
+                ? {
+                  kind: "split",
+                  cases: constraints.map((cycle) => ({
+                    kind: "real-negative-cycle",
+                    constraints: cycle,
+                  })),
+                }
+                : { kind: "false" },
+            },
+          }],
+        },
+      };
+    }),
+  };
+  const errors = validateModule(forged, sources);
+  assertEquals(errors.length, 7);
+  for (const error of errors) {
+    assertStringIncludes(error.message, ".body.proofs: the proof");
+  }
+});
+
 Deno.test("P4/P8 validator rejects forged IR for float /, round SAFE_INT, real-difference, equals-literal, and certificates", () => {
   // 1. Forged missing NON_ZERO_NUMBER_ID proof on float `/` and `Duration / Duration`.
   {
