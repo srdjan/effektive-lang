@@ -16,6 +16,10 @@
 
 - Made `all` and `race` accept a literal list or record in parentheses, such as `race(([a(), b()]))`.
 
+- Made `using` refuse an operation that requires `Scope` (`type-mismatch/010`). Such an operation starts a child with `forkScoped`, and the child could use the resource after its release. This change refuses source that 0.28.1 accepts. Do the work in the operation, or start the child in the use block without the handle.
+
+- Made the error for an operation call inside `retry`, `timeout`, `all`, a function, or a nested `using` name the cause: the call must be directly in the block. Before, the message asked for a direct receiver, which the call already had.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.

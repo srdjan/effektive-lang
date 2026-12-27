@@ -38,6 +38,7 @@ const INVALID_SCENARIOS = new Set([
   "e2e/cli/check-json/broken",
   "e2e/cli/check-json/fixable",
   "e2e/cli/pretty-diagnostics-and-hints",
+  "e2e/cli/using-refuses-forked-child",
   "e2e/lsp/arrow-quick-fix",
 ]);
 

@@ -445,6 +445,40 @@ Deno.test("cli check exits 2 and names an effektive.json that is not an object o
   assertReceipt(receipt);
 });
 
+Deno.test("cli check refuses a resource operation that starts a child, and the repaired program works before the release", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "using-refuses-forked-child" },
+    async (project) => {
+      const bad = await project.cli(["check", "."]);
+      assertEquals(bad.exit, 1);
+      assertEquals(
+        bad.stdout,
+        "app.eff:9:17: error type-mismatch/010: operation write cannot require `Scope`, because a child that it starts can use the resource after the release\n" +
+          "app.eff:29:13: error type-mismatch/010: a scoped operation cannot be called inside a function, a nested `using`, or a suspended job such as `retry`, `timeout`, or `all`; call it directly in this block\n",
+      );
+
+      const app = Deno.readTextFileSync(`${project.root}/app.eff`);
+      await project.edit(
+        "app.eff",
+        app.replace(
+          "forkScoped({ sleep(1ms); Lines.write(id) })",
+          "{ sleep(1ms); Lines.write(id) }",
+        ).replace("timeout(line.write(), 1s)", "line.write()"),
+      );
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      // The compiler before this rule accepted `save` and ran open, close, write.
+      assertEquals(run.lines, [{
+        save: ["open", "write", "close"],
+        saveWithHeartbeat: ["open", "write", "close"],
+      }]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli watch rebuilds the application after a source edit and ends on SIGTERM", async () => {
   const receipt = await runScenario(
     {

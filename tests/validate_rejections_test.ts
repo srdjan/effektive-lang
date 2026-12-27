@@ -420,6 +420,24 @@ const ROWS: readonly Row[] = [
     ],
   },
   {
+    name: "an operation that can start a child",
+    program: "core",
+    change: (ir) => {
+      const acquire = find(fn(ir, "useRecord").body, "with-resource").acquire;
+      assert(acquire.type.kind === "function");
+      assert(acquire.type.result.kind === "record");
+      const field = acquire.type.result.fields[0];
+      assert(field.type.kind === "function");
+      field.type.execution = "effect";
+      field.type.effects.requirements = ["cap:effect/Scope"];
+    },
+    expected: [
+      "validation/002 declarations[13].body: use and release must accept the acquired operation record",
+      "validation/006 declarations[13].body.acquire.type.result.get: an operation cannot require Scope",
+      "validation/002 declarations[13].body.acquire.body: the body type { get: () => int [pure] } does not fit the closure result { get: () => int with cap:effect/Scope [effect] }",
+    ],
+  },
+  {
     name: "an outcome binding over a result that is not data",
     program: "core",
     change: (ir) => {

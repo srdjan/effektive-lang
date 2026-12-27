@@ -1,0 +1,33 @@
+export type Id = int
+export service Lines {
+  open(): Id
+  write(id: Id): void
+  close(id: Id): void
+}
+
+export const save = (): void with Lines.open | Lines.write | Lines.close ~> scoped({
+  using (line = {
+    const id = Lines.open()
+    ({
+      write: () ~> forkScoped({ sleep(1ms); Lines.write(id) }),
+      close: () ~> Lines.close(id),
+    })
+  }) {
+    line.write()
+  } finally {
+    line.close()
+  }
+  sleep(20ms)
+})
+
+export const saveWithHeartbeat = (): void with Lines.open | Lines.write | Lines.close ~> scoped(
+  using (line = {
+    const id = Lines.open()
+    ({ write: () ~> Lines.write(id), close: () ~> Lines.close(id) })
+  }) {
+    forkScoped(log("saving"))
+    timeout(line.write(), 1s)
+  } finally {
+    line.close()
+  }
+)

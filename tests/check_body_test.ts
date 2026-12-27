@@ -520,9 +520,7 @@ Deno.test("using rejects escaped operation records and fields", () => {
       `${prefix}const bad = () ~> using (file = Files.open()) { ${use} } finally { file.close() }\ntype Text = string`,
     );
     assert(
-      messages(project).some((m) =>
-        m.includes("a scoped operation record may only")
-      ),
+      messages(project).some((m) => m.includes("a scoped operation ")),
       `${use}: ${messages(project)}`,
     );
   }

@@ -8,10 +8,14 @@ import { checkProject, memoryHost } from "../src/core/frontend.ts";
 
 const RECORD =
   "a scoped operation record may only be used as the direct receiver of an operation call";
+const NESTED =
+  "a scoped operation cannot be called inside a function, a nested `using`, or a suspended job such as `retry`, `timeout`, or `all`; call it directly in this block";
 
 interface Row {
   readonly name: string;
   readonly body: string;
+  /** The reports of the record used as a value, or of a nested call. */
+  readonly message?: string;
   readonly reports: number;
 }
 
@@ -48,7 +52,15 @@ const RECORD_ROWS: readonly Row[] = [
   {
     name: "call inside an arrow",
     body: "const later = () ~> file.read(); later()",
+    message: NESTED,
     reports: 1,
+  },
+  {
+    name: "call inside each suspended job",
+    body:
+      "retry(file.read(), { times: 1 }); timeout(file.read(), 1s); all([file.read(), file.read()]); file.read()",
+    message: NESTED,
+    reports: 4,
   },
   {
     name: "field of a field",
@@ -74,6 +86,9 @@ type Text = string
 service Files { open(): { read: () ~> Text, close: () ~> void } }
 const probe = () ~> using (file = Files.open()) { ${row.body} } finally { file.close() }
 `;
-    assertEquals(reportsOf(single(text), "m.eff", RECORD), row.reports);
+    assertEquals(
+      reportsOf(single(text), "m.eff", row.message ?? RECORD),
+      row.reports,
+    );
   });
 }

@@ -123,6 +123,14 @@ function checkOperationRecord(
         "an operation must take and return data-only values",
         span,
       );
+    } else if (fn.effects.requirements.includes(SCOPE_CAPABILITY)) {
+      c = flagCore(
+        c,
+        AREA.control,
+        `${path}.${field.name}`,
+        "an operation cannot require Scope",
+        span,
+      );
     }
   }
   return c;

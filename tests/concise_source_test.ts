@@ -255,6 +255,8 @@ Deno.test("resource expressions retain scopes, data-only results, finalizer cont
     "type Int = int\nservice Jobs { open(): { read: () ~> Int, close: () ~> void } }\n";
   const NOT_DIRECT =
     "a scoped operation record may only be used as the direct receiver of an operation call";
+  const NESTED =
+    "a scoped operation cannot be called inside a function, a nested `using`, or a suspended job such as `retry`, `timeout`, or `all`; call it directly in this block";
   const NOT_RECORD =
     "acquisition must return a nonempty record of required operations";
   const cases: [string, string[][]][] = [
@@ -282,15 +284,15 @@ Deno.test("resource expressions retain scopes, data-only results, finalizer cont
     ],
     [
       "using (job = Jobs.open()) { const captured = () ~> job.read(); captured() } finally { job.close() }",
-      [["type-mismatch/010", NOT_DIRECT]],
+      [["type-mismatch/010", NESTED]],
     ],
     [
       "using (outer = Jobs.open()) { using (inner = Jobs.open()) { outer.read() } finally { inner.close() } } finally { outer.close() }",
-      [["type-mismatch/010", NOT_DIRECT]],
+      [["type-mismatch/010", NESTED]],
     ],
     [
       "using (outer = Jobs.open()) { using (inner = outer.read()) { 1 } finally {} } finally { outer.close() }",
-      [["type-mismatch/010", NOT_DIRECT], ["type-mismatch/010", NOT_RECORD]],
+      [["type-mismatch/010", NESTED], ["type-mismatch/010", NOT_RECORD]],
     ],
     [
       "using (job = Jobs.open()) { const read = job.read; read() } finally { job.close() }",

@@ -273,10 +273,16 @@ function scopedUses(
     const directCall = grandparent !== undefined &&
       kindOf(c.tree, grandparent) === SyntaxKind.CallExpr &&
       c.kids(grandparent)[0] === parent;
-    if (nested || !directField || !directCall) {
+    if (!directField || !directCall) {
       c = c.report(
         "type-mismatch/010",
         "a scoped operation record may only be used as the direct receiver of an operation call",
+        node,
+      );
+    } else if (nested) {
+      c = c.report(
+        "type-mismatch/010",
+        "a scoped operation cannot be called inside a function, a nested `using`, or a suspended job such as `retry`, `timeout`, or `all`; call it directly in this block",
         node,
       );
     }
@@ -313,6 +319,12 @@ function operationRecord(
       c = c.report(
         "type-mismatch/010",
         `operation ${field.name} must take and return data-only values`,
+        node,
+      );
+    } else if (fn.requirements.includes(SCOPE_CAPABILITY)) {
+      c = c.report(
+        "type-mismatch/010",
+        `operation ${field.name} cannot require \`Scope\`, because a child that it starts can use the resource after the release`,
         node,
       );
     }

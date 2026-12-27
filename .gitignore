@@ -35,6 +35,7 @@ fixtures/**/*.ts.map
 !fixtures/e2e/cli/secret-non-interference/main.ts
 !fixtures/e2e/cli/lifecycle-workflow/main.ts
 !fixtures/e2e/cli/payment-defects/typescript/*.ts
+!fixtures/e2e/cli/using-refuses-forked-child/main.ts
 !fixtures/e2e/cli/wave7a-soundness/main.ts
 !fixtures/e2e/cli/wave7b-boundary/main.ts
 !fixtures/e2e/cli/wave7c-floats-tags/main.ts

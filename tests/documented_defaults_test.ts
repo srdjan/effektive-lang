@@ -393,10 +393,10 @@ const badUsingRace = () ~> using (h = Files.open()) { scoped(forkScoped(race([h.
     escapeDiags.diagnostics.map((d) => `${d.code} ${d.message}`),
     [
       "type-mismatch/010 the use result must be data only",
-      "type-mismatch/010 a scoped operation record may only be used as the direct receiver of an operation call",
+      "type-mismatch/010 a scoped operation cannot be called inside a function, a nested `using`, or a suspended job such as `retry`, `timeout`, or `all`; call it directly in this block",
       "type-mismatch/010 the use result must be data only",
       "type-mismatch/010 a scoped operation record may only be used as the direct receiver of an operation call",
-      "type-mismatch/010 a scoped operation record may only be used as the direct receiver of an operation call",
+      "type-mismatch/010 a scoped operation cannot be called inside a function, a nested `using`, or a suspended job such as `retry`, `timeout`, or `all`; call it directly in this block",
     ],
   );
 
