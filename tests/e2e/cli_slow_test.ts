@@ -525,6 +525,36 @@ Deno.test("cli watch rebuilds the application after a source edit and ends on SI
   assertReceipt(receipt);
 });
 
+Deno.test("cli watch writes the outputs of a directory when its nested effektive.json disappears", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "watch-nested-project" },
+    async (project) => {
+      const exit = await withWatch(project, ["watch", "."], async (watch) => {
+        const first = await watch.build(/^\d+ modules?, /);
+        assertEquals(first.written, ["main.ts", "main.ts.map"]);
+        await watch.waitFor(/^watching /);
+
+        // No source changes: only the owner of `inner/` changes.
+        await project.remove("inner/effektive.json");
+        const released = await watch.build(/^\d+ modules?, /);
+        assertEquals(released.written, ["inner/m.ts", "inner/m.ts.map"]);
+
+        await project.edit("inner/effektive.json", "{}\n");
+        const taken = await watch.build(/^\d+ modules?, /);
+        assertEquals(taken.written, []);
+        await project.edit(
+          "inner/m.eff",
+          "type Count = int\nexport const two = (): Count => 3\n",
+        );
+        const edited = await watch.build(/^\d+ modules?, /);
+        assertEquals(edited.written, []);
+      });
+      assertEquals(exit, { code: 143, signal: "SIGTERM" });
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli watch reports and clears a forbidden clock use through an intermediate module", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "watch-transitive-clock" },

@@ -1,0 +1,2 @@
+type Count = int
+export const one = (): Count => 1

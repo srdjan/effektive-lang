@@ -404,7 +404,7 @@ task runs in the repository directory, so pass an explicit root, for example
 | `deno task effektive check [root] --audit-host` | Audits hand-written host TypeScript files in the project for FFI type escapes (`as any`, `as never`, `as unknown as`, `@ts-ignore`/`@ts-expect-error`/`@ts-nocheck`). |
 | `deno task effektive build [root] [--pretty]`  | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks. |
 | `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files, and maps each error to the source.    |
-| `deno task effektive watch [root] [--tsc] [--pretty]` | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
+| `deno task effektive watch [root] [--tsc] [--pretty]` | Builds once, then builds again after each change of a source file, and after a change of the files that a nested project owns. It prints the modules that it checked. |
 | `deno task effektive --version` or `-V`       | Prints `effektive <version>`, the version of `deno.json`, and exits 0.                                    |
 | `deno task effektive interface [root]`        | Checks the project and prints its canonical span-free JSON contract interface snapshot to stdout.         |
 | `deno task effektive diff <before> [after] [--fail-on-major] [--host]` | Compares two project directories or JSON interface snapshots and classifies every exported contract change as `PATCH`, `MINOR`, or `MAJOR`. With `--fail-on-major`, exits 1 on any `MAJOR` breaking change. `--host` also reports as `MAJOR` the [TypeScript caller changes](#typescript-caller-changes). |
@@ -477,7 +477,8 @@ A directory under the root that holds its own `effektive.json` is a nested
 project. The walk still reads its `.eff` files, so the outer project checks them
 and prints their diagnostics. But `build` and `watch` of the outer project do
 not write or remove the outputs of those modules, as the language server does.
-Build the nested project from its own root.
+Build the nested project from its own root. When a nested `effektive.json`
+disappears, `watch` builds again and writes those outputs.
 
 A diagnostic prints as `path:line:column: error code: message`. The path is
 relative to the root. The line and the column are one-based, and the column

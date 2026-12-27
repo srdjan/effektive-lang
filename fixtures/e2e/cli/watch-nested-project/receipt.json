@@ -1,0 +1,76 @@
+{
+  "inputs": {
+    "effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "inner/effektive.json": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "inner/m.eff": "sha256:aaf83230d69ef5b3d80c37dd96dc8bf7de7401edae8bf2b8fce0035aab992270",
+    "main.eff": "sha256:2ec9305468e4a6475a6b2fc93cf8757a9d3dcd963b56bc3f6ce20064ff6f6927"
+  },
+  "scenario": "cli/watch-nested-project",
+  "steps": [
+    {
+      "files": {
+        "main.ts": "sha256:68545300c271f1109262c004be4ae36b5346c84176079d0ac5de40112234d425",
+        "main.ts.map": "sha256:50b28b3321b649676ac8e83fb23ef94d45e310a67430d24602ce3ff0248a1a76"
+      },
+      "kind": "watch-build",
+      "line": "2 modules, 0 diagnostics, wrote 2 files"
+    },
+    {
+      "kind": "edit",
+      "path": "inner/effektive.json",
+      "sha256": "deleted"
+    },
+    {
+      "files": {
+        "inner/m.ts": "sha256:530213f1e3e0cf2f2990cf38f0028d4169d28b619788663a831974747187c5d9",
+        "inner/m.ts.map": "sha256:1cf8b5053e0f44101c0003fc1b369a994818483ca3144470825c8da1005fd90d"
+      },
+      "kind": "watch-build",
+      "line": "2 modules, 0 diagnostics, wrote 2 files"
+    },
+    {
+      "kind": "edit",
+      "path": "inner/effektive.json",
+      "sha256": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356"
+    },
+    {
+      "files": {},
+      "kind": "watch-build",
+      "line": "2 modules, 0 diagnostics"
+    },
+    {
+      "kind": "edit",
+      "path": "inner/m.eff",
+      "sha256": "sha256:1211d0f1af3911a583910ce1d223452b303c917ab8615ced4f2866a28d484e6a"
+    },
+    {
+      "files": {},
+      "kind": "watch-build",
+      "line": "2 modules, 0 diagnostics"
+    },
+    {
+      "argv": [
+        "watch",
+        "."
+      ],
+      "events": [
+        "rechecked: inner/m, main",
+        "2 modules, 0 diagnostics, wrote 2 files",
+        "watching .",
+        "rechecked: none",
+        "2 modules, 0 diagnostics, wrote 2 files",
+        "rechecked: none",
+        "2 modules, 0 diagnostics",
+        "rechecked: inner/m",
+        "2 modules, 0 diagnostics"
+      ],
+      "exit": {
+        "code": 143,
+        "signal": "SIGTERM"
+      },
+      "kind": "watch",
+      "stdout": ""
+    }
+  ],
+  "twins": {}
+}
