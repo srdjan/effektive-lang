@@ -188,6 +188,27 @@
       "kind": "edit",
       "path": "bad.eff",
       "sha256": "deleted"
+    },
+    {
+      "kind": "edit",
+      "path": "refined.eff",
+      "sha256": "sha256:cfa007c53c2cc33a3a38f382533442f32c2842ebc2a129efb7f3cd377881e869"
+    },
+    {
+      "argv": [
+        "check",
+        "."
+      ],
+      "exit": 1,
+      "files": {},
+      "kind": "cli",
+      "stderr": "3 modules, 4 diagnostics\n",
+      "stdout": "refined.eff:5:40: error lifecycle/005: cannot update lifecycle state `Shipped` of `OrderFlow` in place without a `Shipped -> Shipped` transition\nrefined.eff:6:37: error lifecycle/005: cannot update lifecycle state `Shipped` of `OrderFlow` in place without a `Shipped -> Shipped` transition\nrefined.eff:7:51: error lifecycle/005: cannot construct lifecycle state `Shipped` of `OrderFlow` directly; it is not an initial state and requires a predecessor state (`Paid`) in scope\nrefined.eff:9:38: error type-mismatch/013: the record update does not satisfy the required refinement Large\n"
+    },
+    {
+      "kind": "edit",
+      "path": "refined.eff",
+      "sha256": "deleted"
     }
   ],
   "twins": {}

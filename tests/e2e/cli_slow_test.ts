@@ -2736,6 +2736,39 @@ Deno.test("cli enforces verified lifecycle state machines end to end", async () 
         badCheck.stdout,
       );
       await project.remove("bad.eff");
+
+      // A refinement of a state keeps the transition rule of the state. A record
+      // that only contains a state, and a declared self-transition, stay legal.
+      await project.edit(
+        "refined.eff",
+        'import { OrderId, Paid, Shipped, Text } from "./contracts.eff"\n' +
+          "type Tracked = Shipped where (s) => len(s.tracking) > 0\n" +
+          "type Short = Tracked where (s) => len(s.tracking) < 8\n" +
+          "type Large = Paid where (p) => p.total > 100\n" +
+          'const once = (s: Tracked): Tracked => ({ ...s, tracking: "x" })\n' +
+          'const twice = (s: Short): Short => ({ ...s, tracking: "x" })\n' +
+          'const forge = (id: OrderId, r: Text): Tracked => ({ id: id, receipt: r, tracking: "t" })\n' +
+          "const grow = (p: Large): Large => ({ ...p, total: 200 })\n" +
+          "const shrink = (p: Large): Large => ({ ...p, total: 1 })\n" +
+          "const relabel = (w: { order: Shipped, note: Text }): { order: Shipped, note: Text } =>\n" +
+          '  ({ ...w, note: "seen" })\n',
+      );
+      const refined = await project.cli(["check", "."]);
+      assertEquals(refined.exit, 1, refined.stdout + refined.stderr);
+      assertEquals(
+        refined.stdout.split("\n").flatMap((line) => {
+          const found = line.match(/^refined\.eff:(\d+):\d+: error ([^:]+):/);
+          return found === null ? [] : [`${found[1]} ${found[2]}`];
+        }),
+        [
+          "5 lifecycle/005",
+          "6 lifecycle/005",
+          "7 lifecycle/005",
+          "9 type-mismatch/013",
+        ],
+        refined.stdout,
+      );
+      await project.remove("refined.eff");
     },
   );
   assertReceipt(receipt);

@@ -65,6 +65,7 @@ import type {
   CapabilityId,
   ErrorId,
   Execution,
+  LifecycleDecl,
   LocalId,
   TypeId,
   ValueId,
@@ -726,6 +727,22 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     if (table.predicateOf(id) === undefined) return undefined;
     const base = table.identityBaseOf(id);
     return base === undefined ? undefined : { id: id, base: base };
+  }
+
+  /** The lifecycle state that a type is, or that it refines. Fields do not count. */
+  function governingLifecycle(
+    ref: TypeRef,
+  ):
+    | { readonly state: TypeId; readonly lifecycle: LifecycleDecl }
+    | undefined {
+    const node = table.node(table.unfoldTransparent(ref));
+    if (node.kind !== "named" || !isTypeId(node.id)) return undefined;
+    const lifecycle = benv.env.lifecycles.get(node.id);
+    if (lifecycle !== undefined) {
+      return { state: node.id, lifecycle: lifecycle };
+    }
+    const base = table.identityBaseOf(node.id);
+    return base === undefined ? undefined : governingLifecycle(base);
   }
 
   function recordRefinement(
@@ -2903,6 +2920,20 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       adopted !== undefined && refinementBase(adopted) !== undefined &&
       target?.kind !== "construct"
     ) {
+      // A literal of a refined state also constructs the state.
+      const governed = governingLifecycle(adopted);
+      if (governed !== undefined) {
+        const violation = transitionViolationMessage(
+          table,
+          module,
+          governed.lifecycle,
+          governed.state,
+          refinements.snapshot().locals.values(),
+        );
+        if (violation !== undefined) {
+          checker = report("lifecycle/005", violation, node);
+        }
+      }
       const decision = refinements.prove(node, adopted);
       if (
         !raw || decision.status === "failed" && decision.reason === "disproved"
@@ -2985,15 +3016,18 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
       }
     }
     const result = finish(node, base.type, combine(infos));
+    const governed = governingLifecycle(base.type);
+    if (governed !== undefined) {
+      const violation = updateViolationMessage(
+        governed.lifecycle,
+        governed.state,
+      );
+      if (violation !== undefined) {
+        checker = report("lifecycle/005", violation, node);
+      }
+    }
     const identity = table.node(table.unfoldTransparent(base.type));
     if (identity.kind === "named" && isTypeId(identity.id)) {
-      const lifecycle = benv.env.lifecycles.get(identity.id);
-      if (lifecycle !== undefined) {
-        const violation = updateViolationMessage(lifecycle, identity.id);
-        if (violation !== undefined) {
-          checker = report("lifecycle/005", violation, node);
-        }
-      }
       if (table.predicateOf(identity.id) !== undefined) {
         checker = preserveRefinementState(
           node,

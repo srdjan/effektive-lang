@@ -992,3 +992,37 @@ export const mkPaid = (p: Pending): Paid ~> schemaMake(paidSchema, Paid({ id: p.
     (projResults.get("main") ?? []).some((d) => d.code === "validation/009"),
   );
 });
+
+Deno.test("independent IR validator rejects an in-place update of a refined lifecycle state", () => {
+  const { ir, sources } = lowerValid({
+    "main.eff": `${PRELUDE}export tagged type Shut = { id: Text }
+export tagged type Open = { id: Text }
+export tagged type Gone = { id: Text }
+export type Named = Open where (o) => len(o.id) > 0
+export type Short = Named where (o) => len(o.id) < 8
+export lifecycle Door {
+  initial Shut
+  Shut -> Open
+  Open -> Open | Gone
+  terminal Gone
+}
+export const rename = (o: Short): Short => ({ ...o, id: "a" })
+`,
+  });
+  const forged = cloneIr(ir);
+  const door = forged.declarations.find((d): d is LifecycleDecl =>
+    d.kind === "lifecycle"
+  );
+  assert(door !== undefined);
+  mut(door).transitions = door.transitions.map((edge) =>
+    edge.from === "type:main#Open"
+      ? { from: edge.from, to: ["type:main#Gone"] }
+      : edge
+  );
+  assertEquals(
+    validateModule(forged, sources).map((d) => d.message),
+    [
+      "declarations[9].body: updating lifecycle state type:main#Open in place requires a self-transition",
+    ],
+  );
+});

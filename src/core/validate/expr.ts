@@ -1455,7 +1455,8 @@ export function createBodyValidator(ctx: Ctx): BodyValidator {
         e.span,
       );
     }
-    const baseIdentity = unfoldTransparent(env, base.type);
+    // A state is a tagged record, so the unfold of a refinement stops at the state.
+    const baseIdentity = unfold(env, base.type);
     if (baseIdentity.kind === "named") {
       const lc = ctx.world.lifecyclesByState.get(baseIdentity.id);
       if (
