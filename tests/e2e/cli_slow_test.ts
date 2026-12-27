@@ -683,6 +683,34 @@ Deno.test("cli check handles at provenance, branching layers, and deep tagged re
   assertReceipt(receipt);
 });
 
+Deno.test("cli compiled try defers protected evaluation and finally runs after the body", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "protected-evaluation" },
+    async (project) => {
+      const build = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(build.exit, 0, build.stdout + build.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.result, {
+        standalone: { first: 0, second: 0 },
+        withCleanup: { first: 0, second: 0 },
+        bodyDefect: { first: "int overflow", second: "int overflow" },
+        finalizerDefect: { first: "int overflow", second: "int overflow" },
+      });
+      assertEquals(run.twins, {
+        standalone: [[], [], []],
+        withCleanup: [[], ["done"], ["done"]],
+        bodyDefect: [[], ["done"], ["done"]],
+        finalizerDefect: [[], ["started", "finalizer"], [
+          "started",
+          "finalizer",
+        ]],
+      });
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli checks retired builtin and service stages and preserves evaluation order", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "emit-eval-order" },

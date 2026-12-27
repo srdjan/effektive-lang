@@ -1246,6 +1246,21 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
   function exprEmitterAsEffect(e: Expr, expected: Type | undefined): Emitted {
     return exprEmitterTag(e, exprEmitterEffectNode(e, expected));
   }
+  function exprEmitterProtectedEffect(
+    e: Expr,
+    expected: Type | undefined,
+  ): Emitted {
+    if (e.execution !== "pure") return exprEmitterAsEffect(e, expected);
+    const effect = exprEmitterScope.effect("Effect");
+    const thunk = exprEmitterArrowOf([], {
+      kind: "expr",
+      body: exprEmitterFit(e, expected, "pure"),
+    });
+    return exprEmitterTag(
+      e,
+      plainEmitted([`${effect}.sync`, callArguments([thunk])]),
+    );
+  }
   function exprEmitterBlockStatements(
     block: Extract<Expr, {
       kind: "block";
@@ -3500,13 +3515,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     expected: Type | undefined,
   ): Emitted {
     const effect = exprEmitterScope.effect("Effect");
-    const body = exprEmitterAsEffect(e.body, expected ?? e.type);
+    const body = exprEmitterProtectedEffect(e.body, expected ?? e.type);
     if (e.finalizer.parameters.length === 0) {
       return plainEmitted([
         `${effect}.ensuring`,
         callArguments([
           body,
-          exprEmitterAsEffect(e.finalizer.body, undefined),
+          exprEmitterProtectedEffect(e.finalizer.body, undefined),
         ]),
       ]);
     }
@@ -3541,7 +3556,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       : [exprEmitterDefectRecovery(e.defect, slot)];
     if (e.handlers.length === 0 && e.defect !== undefined) {
       return plainEmitted([
-        at(exprEmitterAsEffect(e.body, slot), PREC.member),
+        at(exprEmitterProtectedEffect(e.body, slot), PREC.member),
         ".pipe",
         callArguments(defect),
       ]);
@@ -3592,7 +3607,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ]),
     ]);
     return plainEmitted([
-      at(exprEmitterAsEffect(e.body, slot), PREC.member),
+      at(exprEmitterProtectedEffect(e.body, slot), PREC.member),
       ".pipe",
       callArguments([recovery, ...defect]),
     ]);

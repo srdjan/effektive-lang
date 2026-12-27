@@ -1,0 +1,19 @@
+export type Int = int
+type ReadInt = () => Int
+
+export service Audit {
+  started(): Int
+  done(): void
+}
+
+export const recover = (n: Int): Int ~>
+  try { n + 1 } catch { Defect(d) => 0 }
+
+export const recoverAndClean = (n: Int): Int with Audit.done ~>
+  try { n + 1 } catch { Defect(d) => 0 } finally { Audit.done() }
+
+export const cleanOnDefect = (n: Int): Int with Audit.done ~>
+  try { n + 1 } finally { Audit.done() }
+
+export const cleanAfterBody = (read: ReadInt): Int with Audit.started ~>
+  try { Audit.started() } finally { const _ = read() + 1 }
