@@ -98,6 +98,7 @@ Deno.test("a constant fact stays after a scope that holds no local", () => {
     "m",
     new Map(),
     newProofBudget(),
+    () => undefined,
   );
   const scope = checker.snapshot();
   checker.addBranch(FALSE_PREDICATE);
@@ -127,6 +128,7 @@ Deno.test("a not predicate of a refinement substitutes its operand", () => {
     "m",
     new Map(),
     newProofBudget(),
+    () => undefined,
   );
   assertEquals(checker.proveIdentity(node, id).status, "proved");
 });

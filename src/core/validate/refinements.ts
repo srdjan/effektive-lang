@@ -1065,6 +1065,92 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
       : { call: call, args: expression.arguments };
   }
 
+  /** The least and the greatest value of an integer operand under the facts. */
+  function rangeOf(expression: Expr): IntRange {
+    const value = linear(expression);
+    if (value === undefined) return {};
+    const used = [...value.terms].filter((entry) =>
+      entry[1].coefficient !== 0n
+    );
+    const first = used[0];
+    if (first === undefined) return { low: value.offset, high: value.offset };
+    if (used.length > 1 || first[1].coefficient !== 1n) return {};
+    const facts = canonicalAnd([
+      ...[...locals].flatMap((entry) =>
+        typeAssumptionsAt(ctx, entry[1], [entry[0]], emptySet<Type>())
+      ),
+      ...aliases,
+      ...branches,
+    ]);
+    // Each fact reads `left - right <= maximum`.
+    const bounds = (facts.kind === "and" ? facts.operands : [facts]).flatMap(
+      (fact) => {
+        if (fact.kind === "difference") {
+          return [{
+            left: fact.left,
+            right: fact.right,
+            maximum: bigInteger(fact.maximum),
+          }];
+        }
+        if (fact.kind !== "not" || fact.operand.kind !== "difference") {
+          return [];
+        }
+        return [{
+          left: fact.operand.right,
+          right: fact.operand.left,
+          maximum: -bigInteger(fact.operand.maximum) - 1n,
+        }];
+      },
+    );
+    const own = (term: Term) => JSON.stringify(term) === first[0];
+    const highs = bounds.filter((b) => b.right.kind === "zero" && own(b.left))
+      .map((b) => b.maximum);
+    const lows = bounds.filter((b) => b.left.kind === "zero" && own(b.right))
+      .map((b) => -b.maximum);
+    // A length is never negative.
+    const low = tightest(
+      first[1].term.kind === "length" ? [0n, ...lows] : lows,
+      (a, b) => a > b,
+    );
+    const high = tightest(highs, (a, b) => a < b);
+    return intRange(
+      low === undefined ? undefined : low + value.offset,
+      high === undefined ? undefined : high + value.offset,
+    );
+  }
+
+  /** The facts that bound an integer `a % b` or `div(a, b)`. */
+  function divisionFacts(expression: Expr, target: Linear): Predicate[] {
+    const call = builtinCallOf(expression);
+    const remainder = expression.kind === "binary" &&
+      expression.operator === "%" && integerType(ctx, expression.type);
+    const quotient = call?.call === "div" ? call.args : [];
+    const [left, right] = expression.kind === "binary" && remainder
+      ? [expression.left, expression.right]
+      : quotient;
+    if (left === undefined || right === undefined) return [];
+    const divisor = rangeOf(right);
+    const above = divisor.low !== undefined && divisor.low > 0n;
+    const below = divisor.high !== undefined && divisor.high < 0n;
+    if (!above && !below) return [];
+    const dividend = rangeOf(left);
+    const range = remainder
+      ? remainderRange(dividend, divisor)
+      : quotientRange(dividend, divisor);
+    const out: (Predicate | undefined)[] = [];
+    if (range.low !== undefined) {
+      out[out.length] = compare(constantLinear(range.low), "<=", target);
+    }
+    if (range.high !== undefined) {
+      out[out.length] = compare(target, "<=", constantLinear(range.high));
+    }
+    const value = linear(left);
+    if (
+      value !== undefined && dividend.low !== undefined && dividend.low >= 0n
+    ) out[out.length] = compare(target, "<=", value);
+    return out.flatMap((fact) => fact === undefined ? [] : [fact]);
+  }
+
   function exprBounds(
     expression: Expr,
     target: Linear,
@@ -1121,7 +1207,7 @@ export function createRefinementValidator(ctx: Ctx): RefinementValidator {
           return out;
         }
       }
-      return [];
+      return divisionFacts(expression, target);
     }
     if (
       (call?.call === "map" || call?.call === "traverse" ||
@@ -2408,6 +2494,69 @@ function proofPathsAt(
 
 function termPath(term: Term): readonly string[] {
   return term.kind === "field" || term.kind === "length" ? term.path : [];
+}
+
+/** An integer range. An absent end has no known limit. */
+type IntRange = { readonly low?: bigint; readonly high?: bigint };
+
+function intRange(
+  low: bigint | undefined,
+  high: bigint | undefined,
+): IntRange {
+  return {
+    ...(low === undefined ? {} : { low: low }),
+    ...(high === undefined ? {} : { high: high }),
+  };
+}
+
+function negated(value: bigint | undefined): bigint | undefined {
+  return value === undefined ? undefined : -value;
+}
+
+function tightest(
+  values: readonly bigint[],
+  wins: (a: bigint, b: bigint) => boolean,
+): bigint | undefined {
+  return values.reduce<bigint | undefined>(
+    (best, value) => best === undefined || wins(value, best) ? value : best,
+    undefined,
+  );
+}
+
+/**
+ * `a % b` with `b` not zero. It has the sign of `a`, its magnitude is at most
+ * that of `a`, and it is below the magnitude of `b`.
+ */
+function remainderRange(a: IntRange, b: IntRange): IntRange {
+  const lows: bigint[] = [];
+  const highs: bigint[] = [];
+  if (b.low !== undefined && b.high !== undefined) {
+    const limit = (-b.low > b.high ? -b.low : b.high) - 1n;
+    lows[lows.length] = -limit;
+    highs[highs.length] = limit;
+  }
+  if (a.low !== undefined) lows[lows.length] = a.low < 0n ? a.low : 0n;
+  if (a.high !== undefined) highs[highs.length] = a.high > 0n ? a.high : 0n;
+  return intRange(
+    tightest(lows, (x, y) => x > y),
+    tightest(highs, (x, y) => x < y),
+  );
+}
+
+/** `div(a, b)`, truncated toward zero, with `b` on one side of zero. */
+function quotientRange(a: IntRange, b: IntRange): IntRange {
+  // A negative divisor gives the negated quotients of the positive one.
+  const flip = b.low === undefined || b.low <= 0n;
+  const near = flip ? negated(b.high) : b.low;
+  const far = flip ? negated(b.low) : b.high;
+  if (near === undefined) return {};
+  const end = (n: bigint, byNear: boolean): bigint => {
+    if (byNear) return n / near;
+    return far === undefined ? 0n : n / far;
+  };
+  const low = a.low === undefined ? undefined : end(a.low, a.low <= 0n);
+  const high = a.high === undefined ? undefined : end(a.high, a.high >= 0n);
+  return flip ? intRange(negated(high), negated(low)) : intRange(low, high);
 }
 
 function linearForInput(length: boolean): Linear {

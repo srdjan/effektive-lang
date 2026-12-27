@@ -2037,6 +2037,7 @@ Deno.test("cli proves builtin refinement preconditions at compile time and emits
         pairVal: 1,
         manyEmpty: 0,
         manyOne: 9,
+        bounded: [50, 0, 9, 0, 6],
       }]);
 
       await project.edit(
@@ -2051,6 +2052,8 @@ Deno.test("cli proves builtin refinement preconditions at compile time and emits
           "export const equalRange = (): Int ~> randomInt(5, 5)",
           "export const emptyRace = (): Int ~> race([])",
           "export const unguardedRace = (jobs: Effect<Int, never, never>[]): Int ~> race(jobs)",
+          "type Pct = int where (n) => n >= 0 && n <= 100",
+          "export const signedRem = (n: Int): Pct => Pct(n % 7)",
           "",
         ].join("\n"),
       );
@@ -2073,6 +2076,14 @@ Deno.test("cli proves builtin refinement preconditions at compile time and emits
           `${expected}\n${invalid.stdout}`,
         );
       }
+      // `n % 7` of a plain `int` can be negative, so it stays refused.
+      const refused = await project.cli(["check", "."]);
+      assert(
+        refused.stdout.split("\n").some((line) =>
+          /^invalid\.eff:11:\d+: error type-mismatch\/013:/.test(line)
+        ),
+        refused.stdout,
+      );
     },
   );
   assertReceipt(receipt);

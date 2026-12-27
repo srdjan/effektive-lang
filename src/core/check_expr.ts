@@ -381,6 +381,7 @@ function createBodyChecker(benv: BodyEnv, declaration: ValueId): BodyChecker {
     module,
     targets,
     benv.proofBudget,
+    (node) => bodyTable.info.get(node)?.type,
   );
   /** Block-local functions whose bodies are being checked. */
   let pendingLocals = emptySet<LocalId>();

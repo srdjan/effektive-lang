@@ -199,13 +199,24 @@ const bump = (p: Positive): Positive => p + 1
   const unsupported = structuredClone(arithmetic.ir);
   const unsupportedExpression = proofExpression(unsupported);
   assert(unsupportedExpression.kind === "binary");
+  // `p % (p - p)` has a divisor of 0, so it has no bounds.
+  const operand = structuredClone(unsupportedExpression.left);
+  const { proofs: _proofs, ...zero } = structuredClone(unsupportedExpression);
   Object.assign(unsupportedExpression, {
     operator: "%",
-    right: structuredClone(unsupportedExpression.left),
+    right: { ...zero, operator: "-", right: structuredClone(operand) },
   });
   assert(
     messages(unsupported, arithmetic.sources).some((message) =>
       message.includes("unsupported expression")
+    ),
+    JSON.stringify(messages(unsupported, arithmetic.sources)),
+  );
+  // `p % p` is 0, so its bounds do not carry the proof of `p + 1`.
+  Object.assign(unsupportedExpression, { right: structuredClone(operand) });
+  assert(
+    messages(unsupported, arithmetic.sources).some((message) =>
+      message.includes("certificate is invalid")
     ),
     JSON.stringify(messages(unsupported, arithmetic.sources)),
   );

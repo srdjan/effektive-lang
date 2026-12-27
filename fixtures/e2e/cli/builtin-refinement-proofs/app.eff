@@ -30,3 +30,11 @@ export const roll = (lo: Int, hi: Int): Int ~>
 export const racePair = (): Int ~> race([1, 2])
 export const raceMany = (jobs: Effect<Int, never, never>[]): Int ~>
   if (len(jobs) > 0) { race(jobs) } else { 0 }
+
+export type Pct = int where (n) => n >= 0 && n <= 100
+export const half = (p: Pct): Pct => div(p, 2)
+export const digit = (p: Pct): Pct => p % 10
+export const md = (n: Int): Pct => {
+  const m = n % 7
+  if (m >= 0) { Pct(m) } else { 0 }
+}

@@ -215,6 +215,7 @@ export function RefinementChecker(
   module: ModuleName,
   targets: ReadonlyMap<NodeId, Target>,
   budget: ProofBudget,
+  typeOf: (node: NodeId) => TypeRef | undefined,
 ): RefinementChecker {
   let locals = emptyMap<LocalId, TypeRef>();
   let aliases: Predicate[] = [];
@@ -917,6 +918,77 @@ export function RefinementChecker(
       args: argList === undefined ? [] : kidsOf(tree, argList),
     };
   }
+  /** The bounds that the facts in scope give for an integer operand. */
+  function operandBounds(node: NodeId): Bounds {
+    const value = linear(node);
+    if (value === undefined) return UNBOUNDED;
+    const terms = [...value.terms].filter((entry) =>
+      entry[1].coefficient !== 0n
+    );
+    if (terms.length === 0) return { lo: value.offset, hi: value.offset };
+    if (terms.length > 1 || terms[0][1].coefficient !== 1n) return UNBOUNDED;
+    const key = terms[0][0];
+    const known = canonicalAnd([
+      ...[...locals].flatMap((entry) =>
+        typeAssumptionsAt(table, entry[1], [entry[0]], undefined)
+      ),
+      ...aliases,
+      ...branches,
+    ]);
+    let lo = terms[0][1].term.kind === "length" ? 0n : undefined;
+    let hi: bigint | undefined;
+    for (const fact of known.kind === "and" ? known.operands : [known]) {
+      // For integers, `!(l - r <= m)` is `r - l <= -m - 1`.
+      const negated = fact.kind === "not";
+      const bound = fact.kind === "not" ? fact.operand : fact;
+      if (bound.kind !== "difference") continue;
+      const left = negated ? bound.right : bound.left;
+      const right = negated ? bound.left : bound.right;
+      const maximum = bigInteger(bound.maximum);
+      const max = negated ? -maximum - 1n : maximum;
+      if (right.kind === "zero" && termKey(left) === key) hi = least(hi, max);
+      if (left.kind === "zero" && termKey(right) === key) {
+        lo = greatest(lo, -max);
+      }
+    }
+    return {
+      lo: lo === undefined ? undefined : lo + value.offset,
+      hi: hi === undefined ? undefined : hi + value.offset,
+    };
+  }
+  /** The facts about the value of `a % b` and `div(a, b)` on integers. */
+  function divisionFacts(node: NodeId, target: Linear): Predicate[] {
+    const call = builtinCallParts(node);
+    const type = typeOf(node);
+    const remainder = kindOf(tree, node) === SyntaxKind.BinaryExpr &&
+      operatorOf(tree, node) === "%" && type !== undefined &&
+      isIntegerType(table, type);
+    if (!remainder && call?.name !== "div") return [];
+    const operands = call === undefined ? kidsOf(tree, node) : call.args;
+    if (operands.length !== 2) return [];
+    const divisor = operandBounds(operands[1]);
+    const positive = divisor.lo !== undefined && divisor.lo > 0n;
+    const negative = divisor.hi !== undefined && divisor.hi < 0n;
+    if (!positive && !negative) return [];
+    const dividend = operandBounds(operands[0]);
+    const range = remainder
+      ? remainderBounds(dividend, divisor)
+      : quotientBounds(dividend, divisor);
+    const value = linear(operands[0]);
+    const facts = [
+      range.lo === undefined
+        ? undefined
+        : compare({ terms: emptyMap(), offset: range.lo }, "<=", target),
+      range.hi === undefined
+        ? undefined
+        : compare(target, "<=", { terms: emptyMap(), offset: range.hi }),
+      // Neither result is larger than a dividend that is not negative.
+      value === undefined || dividend.lo === undefined || dividend.lo < 0n
+        ? undefined
+        : compare(target, "<=", value),
+    ];
+    return facts.flatMap((fact) => fact === undefined ? [] : [fact]);
+  }
   function exprBounds(
     node: NodeId,
     target: Linear,
@@ -979,7 +1051,7 @@ export function RefinementChecker(
           }
         }
       }
-      return [];
+      return divisionFacts(inner, target);
     }
     if (
       (call?.name === "map" || call?.name === "sort") &&
@@ -2146,6 +2218,70 @@ function proofPaths(
       ? []
       : proofPaths(table, field.type, [...path, field.name], nextSeen)
   );
+}
+/** The known limits of an integer value. A missing limit is unknown. */
+type Bounds = {
+  readonly lo: bigint | undefined;
+  readonly hi: bigint | undefined;
+};
+const UNBOUNDED: Bounds = { lo: undefined, hi: undefined };
+function least(
+  left: bigint | undefined,
+  right: bigint | undefined,
+): bigint | undefined {
+  if (left === undefined) return right;
+  return right === undefined || left < right ? left : right;
+}
+function greatest(
+  left: bigint | undefined,
+  right: bigint | undefined,
+): bigint | undefined {
+  if (left === undefined) return right;
+  return right === undefined || left > right ? left : right;
+}
+/**
+ * The bounds of `a % b` for a divisor that is not zero. The result has the sign
+ * of `a`, is not farther from zero than `a`, and is closer to zero than `b`.
+ */
+function remainderBounds(a: Bounds, b: Bounds): Bounds {
+  const limit = b.lo === undefined || b.hi === undefined
+    ? undefined
+    : (b.hi > -b.lo ? b.hi : -b.lo) - 1n;
+  return {
+    lo: greatest(
+      limit === undefined ? undefined : -limit,
+      a.lo === undefined || a.lo < 0n ? a.lo : 0n,
+    ),
+    hi: least(limit, a.hi === undefined || a.hi > 0n ? a.hi : 0n),
+  };
+}
+/**
+ * The bounds of `div(a, b)`, which truncates toward zero as BigInt division
+ * does, for a divisor on one side of zero.
+ */
+function quotientBounds(a: Bounds, b: Bounds): Bounds {
+  if (b.lo === undefined || b.lo <= 0n) {
+    // `div(a, b)` is `-div(a, -b)`.
+    const flipped = quotientBounds(a, {
+      lo: b.hi === undefined ? undefined : -b.hi,
+      hi: b.lo === undefined ? undefined : -b.lo,
+    });
+    return {
+      lo: flipped.hi === undefined ? undefined : -flipped.hi,
+      hi: flipped.lo === undefined ? undefined : -flipped.lo,
+    };
+  }
+  const near = b.lo;
+  // An end of `a` on the far side of zero divides by the end of `b` that is
+  // farthest from zero. Without that end, the quotient reaches 0.
+  const end = (n: bigint, byNear: boolean): bigint => {
+    if (byNear) return n / near;
+    return b.hi === undefined ? 0n : n / b.hi;
+  };
+  return {
+    lo: a.lo === undefined ? undefined : end(a.lo, a.lo <= 0n),
+    hi: a.hi === undefined ? undefined : end(a.hi, a.hi >= 0n),
+  };
 }
 function termPath(term: Term): readonly string[] {
   return term.kind === "field" || term.kind === "length" ? term.path : [];

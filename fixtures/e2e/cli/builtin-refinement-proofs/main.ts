@@ -24,4 +24,5 @@ console.log(JSON.stringify({
   pairVal,
   manyEmpty,
   manyOne,
+  bounded: [A.half(100), A.half(1), A.digit(99), A.md(-8), A.md(13)],
 }));
