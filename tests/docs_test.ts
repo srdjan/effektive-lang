@@ -1,4 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert } from "@std/assert";
+import { rises } from "../scripts/release.ts";
 
 const ROOT = new URL("../", import.meta.url);
 // Ignored at any depth (`.git`, `node_modules` including
@@ -66,7 +67,7 @@ Deno.test("every relative link in a live Markdown file resolves", async () => {
   assert(broken.length === 0, `Broken links:\n${broken.join("\n")}`);
 });
 
-Deno.test("the newest versioned heading of CHANGELOG.md equals the version in deno.json", async () => {
+Deno.test("CHANGELOG.md covers the version in deno.json", async () => {
   const changelog = await Deno.readTextFile(new URL("CHANGELOG.md", ROOT));
   const config: unknown = JSON.parse(
     await Deno.readTextFile(new URL("deno.json", ROOT)),
@@ -76,7 +77,16 @@ Deno.test("the newest versioned heading of CHANGELOG.md equals the version in de
     ? config.version
     : undefined;
   assert(version !== undefined, "deno.json has no string version");
-  const heading = /^## (\d+\.\d+\.\d+) - /m.exec(changelog);
-  assert(heading !== null, "CHANGELOG.md has no versioned heading");
-  assertEquals(heading[1], version);
+  const [, first, second] = changelog.split(/^## /m);
+  const entries = /^Unreleased\n([^]*)$/.exec(first ?? "")?.[1]?.trim();
+  assert(entries !== undefined, "CHANGELOG.md does not start with Unreleased");
+  const newest = /^(\d+\.\d+\.\d+) - /.exec(second ?? "")?.[1];
+  assert(newest !== undefined, "CHANGELOG.md has no versioned heading");
+  // A version commit made by hand can leave its entries under "Unreleased".
+  assert(
+    version === newest || (rises(version, newest) && entries !== ""),
+    `deno.json has ${version}, but CHANGELOG.md has ${newest} and ${
+      entries === "" ? "no" : "some"
+    } entries under Unreleased`,
+  );
 });

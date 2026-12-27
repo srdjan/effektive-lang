@@ -132,16 +132,18 @@ The history shows this path for each version. It has no release tag.
 3. Run `deno task release X.Y.Z`. The version must rise above `version` in
    `deno.json`, and "Unreleased" must have entries. The task moves the entries
    under the heading `## X.Y.Z - YYYY-MM-DD` with the UTC date of today. It sets
-   `version` in `deno.json` and `src/host/version.ts`. It runs
+   `version` in `deno.json`. It runs
    `deno task check:static`, then `deno task coverage`, then
    `deno task test:browser`. Each task must exit 0.
    The coverage task runs the fast and slow suites once with coverage enabled.
-   When one of these tasks fails, the release task restores `CHANGELOG.md`,
-   `deno.json`, and `src/host/version.ts`. It exits 1.
-   `tests/docs_test.ts` fails when the newest versioned heading of
-   `CHANGELOG.md` differs from `version`.
+   When one of these tasks fails, the release task restores `CHANGELOG.md`
+   and `deno.json`. It exits 1.
 4. Commit with the subject `vX.Y.Z`. The task never commits. Never push: the
    maintainer pushes.
+
+A maintainer can also raise `version` in `deno.json` by hand. `tests/docs_test.ts`
+accepts a version above the newest heading of `CHANGELOG.md` only when
+"Unreleased" has entries. Then move the entries under a heading for that version.
 
 `deno task check:static` runs the agent rules, format, lint, and type checks.
 `deno task check` runs these checks before it runs the fast and slow suites.

@@ -6,7 +6,6 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
 import { MINIMUM_DENO_VERSION, SUPPORTED_DENO } from "../scripts/package.ts";
 import { EFFECT_VERSION } from "../src/cli/tsc.ts";
-import { VERSION } from "../src/host/version.ts";
 
 const TYPESCRIPT_VERSION = "5.9.3";
 
@@ -74,15 +73,4 @@ for (const [version, file, text] of PINS) {
 
 Deno.test("the project supports the running Deno version", () => {
   assertEquals(SUPPORTED_DENO.test(Deno.version.deno), true);
-});
-
-Deno.test("src/host/version.ts matches the version in deno.json", () => {
-  const config: unknown = JSON.parse(
-    Deno.readTextFileSync(new URL("deno.json", ROOT)),
-  );
-  const version = typeof config === "object" && config !== null &&
-      "version" in config && typeof config.version === "string"
-    ? config.version
-    : undefined;
-  assertEquals(VERSION, version);
 });

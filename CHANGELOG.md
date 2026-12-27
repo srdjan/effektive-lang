@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.28.1 - 2026-12-27
+
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.
 
 - Made `retry` refuse a body that can fail after an `idempotent` call succeeds (`requirement-contract/003`). The next attempt ran that call again. This change refuses source that 0.28.0 accepts. Give each call its own `retry`.

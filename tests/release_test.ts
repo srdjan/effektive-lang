@@ -89,8 +89,6 @@ const CASES: readonly Case[] = [
   "license": "MIT"
 }
 `,
-        versionModule:
-          '// The release version, kept in sync with `deno.json` by `scripts/release.ts`.\nexport const VERSION = "0.10.0";\n',
       },
     },
   },
@@ -116,8 +114,6 @@ const CASES: readonly Case[] = [
   "license": "MIT"
 }
 `,
-        versionModule:
-          '// The release version, kept in sync with `deno.json` by `scripts/release.ts`.\nexport const VERSION = "1.0.0";\n',
       },
     },
   },

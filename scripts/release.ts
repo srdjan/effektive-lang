@@ -1,7 +1,7 @@
 // Prepares a release in one step. Run `deno task release <version>`, where
 // <version> is `X.Y.Z`. The task moves the entries of "Unreleased" in
 // CHANGELOG.md under a new heading `## <version> - <date>`, with today's UTC
-// date. It sets `version` in deno.json and src/host/version.ts to <version>.
+// date. It sets `version` in deno.json to <version>.
 // Then it runs `deno task check:static`, `deno task coverage`, and
 // `deno task test:browser` in order. When one of these tasks fails, the script writes
 // the original texts back and exits 1. The script refuses to run on a dirty working tree.
@@ -15,12 +15,6 @@ import { ROOT, runProcess } from "./lib.ts";
 const VERSION_TEXT = /^\d+\.\d+\.\d+$/;
 const CONFIG_VERSION = /^( {2}"version": ")(\d+\.\d+\.\d+)(")/m;
 const UNRELEASED = "## Unreleased\n";
-const VERSION_MODULE_PATH = "src/host/version.ts";
-
-/** Formats the pure version module kept in sync with `deno.json`. */
-export function versionModuleText(version: string): string {
-  return `// The release version, kept in sync with \`deno.json\` by \`scripts/release.ts\`.\nexport const VERSION = "${version}";\n`;
-}
 
 /** The reasons that `releaseTexts` refuses a release. */
 export type ReleaseError =
@@ -34,18 +28,18 @@ export type ReleaseError =
     readonly current: string;
   };
 
-/** The new texts of CHANGELOG.md, deno.json, and src/host/version.ts. */
+/** The new texts of CHANGELOG.md and deno.json. */
 export type ReleaseTexts = {
   readonly changelog: string;
   readonly config: string;
-  readonly versionModule: string;
 };
 
 function parts(version: string): number[] {
   return version.split(".").map(Number);
 }
 
-function rises(version: string, current: string): boolean {
+/** True when `version` is higher than `current`. Both have the form X.Y.Z. */
+export function rises(version: string, current: string): boolean {
   const next = parts(version);
   const old = parts(current);
   for (let i = 0; i < 3; i++) {
@@ -99,7 +93,6 @@ export function releaseTexts(
         rest === "" ? "" : `\n${rest}`
       }`,
       config: config.replace(CONFIG_VERSION, `$1${version}$3`),
-      versionModule: versionModuleText(version),
     },
   };
 }
@@ -154,7 +147,7 @@ const DEFAULT_INTERRUPT_PORTS: InterruptPorts = {
   removeSignal: (listener) => Deno.removeSignalListener("SIGINT", listener),
   onInterrupt: () => {
     console.error(
-      "release: interrupted. CHANGELOG.md, deno.json, and src/host/version.ts are restored.",
+      "release: interrupted. CHANGELOG.md and deno.json are restored.",
     );
     Deno.exit(130);
   },
@@ -204,10 +197,8 @@ async function main(): Promise<number> {
   }
   const changelogPath = join(ROOT, "CHANGELOG.md");
   const configPath = join(ROOT, "deno.json");
-  const versionPath = join(ROOT, VERSION_MODULE_PATH);
   const changelog = await Deno.readTextFile(changelogPath);
   const config = await Deno.readTextFile(configPath);
-  const versionModule = await Deno.readTextFile(versionPath);
   const date = new Date().toISOString().slice(0, 10);
   const texts = releaseTexts(changelog, config, version, date);
   if (!texts.ok) {
@@ -220,18 +211,16 @@ async function main(): Promise<number> {
     restored = true;
     Deno.writeTextFileSync(changelogPath, changelog);
     Deno.writeTextFileSync(configPath, config);
-    Deno.writeTextFileSync(versionPath, versionModule);
   };
   const failed = await withInterruptRestore(restore, async () => {
     await Deno.writeTextFile(changelogPath, texts.value.changelog);
     await Deno.writeTextFile(configPath, texts.value.config);
-    await Deno.writeTextFile(versionPath, texts.value.versionModule);
     return await failedTask();
   });
   if (failed !== undefined) {
     restore();
     console.error(
-      `release: deno task ${failed} failed. CHANGELOG.md, deno.json, and src/host/version.ts are restored.`,
+      `release: deno task ${failed} failed. CHANGELOG.md and deno.json are restored.`,
     );
     return 1;
   }
