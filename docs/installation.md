@@ -81,6 +81,27 @@ npx tsc
 node out/main.js
 ```
 
+## Pass values from TypeScript
+
+The Effektive checker does not read your TypeScript. The generated files check some values from the host and trust others. The examples use this module, `rates.eff`:
+
+```text
+export type Percent = int where (p) => p >= 0 && p <= 100
+export service Rates { readonly read(): Percent }
+export const same = (p: Percent): Percent => p
+export const current = (): Percent with Rates.read ~> Rates.read()
+```
+
+| Value from TypeScript | Check |
+| --- | --- |
+| Argument of an exported function, as in `same(500)` | None. The call compiles and returns `500`, because `Percent` is `number` in TypeScript. |
+| Value from the constructor, as in `Percent.make(500)` | The call throws an `Error`. |
+| Result or failure of a service method, as in `Rates.read` | The Effect dies with a `TypeError`. |
+| Argument of an exported `~>` function that has a checked entry | The Effect fails with `SchemaError`. A function has a checked entry when the compiler infers its input contract, or when the rule `checkedExports: true` matches its module. |
+| Value of a `sealed` type | TypeScript refuses a raw value. An object spread of a sealed record compiles, and nothing checks its fields. |
+
+So make each refined argument with its constructor, as in `same(Percent.make(50))`. To let TypeScript refuse a raw value, set `nominalBrands: true` in `effektive.json`. Then `same(500)` does not compile, and each host value needs a constructor.
+
 ## Verification
 
 ```sh

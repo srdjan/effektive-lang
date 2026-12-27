@@ -291,7 +291,7 @@ const ShelfInMemory = Layer.succeed(Shelf)({
 });
 ```
 
-`BookId.make` makes a `BookId` from a `string`. The generated TypeScript gives a type with identity no brand, so TypeScript also accepts a plain `string` there. Only the Effektive checker keeps `BookId` apart from other strings.
+`BookId.make` makes a `BookId` from a `string`. The generated TypeScript gives a type with identity no brand, so TypeScript also accepts a plain `string` there. Only the Effektive checker keeps `BookId` apart from other strings. [Pass values from TypeScript](installation.md#pass-values-from-typescript) tells which values the generated files check.
 
 Next, add a ledger that keeps its lines in an array:
 
