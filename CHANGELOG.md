@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Made `diff` report as `MAJOR` a change of a type, an error, or a service that an export reaches but does not export, and a lifecycle that starts to govern a state that existed before. Before, `diff` said `PATCH` or `MINOR`, and an unchanged caller stopped compiling.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.

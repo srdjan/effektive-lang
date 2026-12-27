@@ -1543,6 +1543,126 @@ Deno.test("cli interface and diff classify PATCH, MINOR, and MAJOR contract chan
       assertEquals(brokenIface.exit, 1);
       const brokenDiff = await project.cli(["diff", "v1", "v2"]);
       assertEquals(brokenDiff.exit, 1);
+
+      // 10. A change of a declaration that an export reaches but does not export
+      for (const root of ["r1", "r2", "q1", "q2"]) {
+        await project.edit(`${root}/effektive.json`, "{}\n");
+      }
+      const reached = (dep: string, m: string) => [
+        `export type Int = int\n` +
+        `type Part = { ${dep}: Int }\n` +
+        `export type Shared = { part: Part }\n` +
+        `export const one = (): Shared => { part: { ${dep}: 1 } }\n`,
+        'import { one, Shared } from "./dep.eff"\n' +
+        "export type Int = int\n" +
+        "export const two = (): Shared => one()\n" +
+        m,
+      ];
+      const [depBefore, mBefore] = reached(
+        "count",
+        "type Detail = { count: Int }\n" +
+          "export const report = (): Detail => { count: 1 }\n" +
+          "type Inner = { count: Int }\n" +
+          "type Outer = { inner: Inner }\n" +
+          "export const nested = (): Outer => { inner: { count: 1 } }\n" +
+          "type Grown = { count: Int }\n" +
+          "export const grown = (): Grown => { count: 1 }\n" +
+          "type Pct = int where (p) => p >= 0 && p <= 100\n" +
+          "export const half = (p: Pct): Int => 1\n" +
+          "error Down = { code: Int }\n" +
+          "export const down = (): Int fails Down ~> fail(Down({ code: 1 }))\n" +
+          "service Port { readonly read(): Int }\n" +
+          "export const ask = (): Int with Port.read ~> Port.read()\n" +
+          "export type Shown = { count: Int }\n" +
+          "export const shown = (): Shown => { count: 1 }\n" +
+          "type Alias = Int\n" +
+          "export const size = (): Alias => 1\n" +
+          "type Old = { id: Int }\n" +
+          "export const swap = (): Old => { id: 1 }\n",
+      );
+      const [depAfter, mAfter] = reached(
+        "amount",
+        "type Detail = { amount: Int }\n" +
+          "export const report = (): Detail => { amount: 1 }\n" +
+          "type Inner = { amount: Int }\n" +
+          "type Outer = { inner: Inner }\n" +
+          "export const nested = (): Outer => { inner: { amount: 1 } }\n" +
+          "type Grown = { count: Int, note: Int }\n" +
+          "export const grown = (): Grown => { count: 1, note: 2 }\n" +
+          "type Pct = int where (p) => p >= 0 && p <= 10\n" +
+          "export const half = (p: Pct): Int => 1\n" +
+          "error Down = { reason: Int }\n" +
+          "export const down = (): Int fails Down ~> fail(Down({ reason: 1 }))\n" +
+          "service Port { readonly read(): Option<Int> }\n" +
+          "export const ask = (): Int with Port.read ~> match (Port.read()) { Some(v) => v, None => 0 }\n" +
+          "type Shown = { count: Int }\n" +
+          "export const shown = (): Shown => { count: 1 }\n" +
+          "type Alias = Int\n" +
+          "export const size = (): Int => 1\n" +
+          "type New = { id: Int }\n" +
+          "export const swap = (): New => { id: 1 }\n",
+      );
+      await project.edit("r1/dep.eff", depBefore);
+      await project.edit("r1/m.eff", mBefore);
+      await project.edit("r2/dep.eff", depAfter);
+      await project.edit("r2/m.eff", mAfter);
+      const reachedReport =
+        "Contract diff: MAJOR (9 breaking, 1 compatible)\n\n" +
+        "module dep:\n" +
+        "  MAJOR  type Part: changed base type\n\n" +
+        "module m:\n" +
+        "  MAJOR  error Down: changed error fields\n" +
+        "  MAJOR  service Port: changed signature of method `read`\n" +
+        "  MAJOR  type Detail: changed base type\n" +
+        "  MAJOR  type Grown: changed base type\n" +
+        "  MAJOR  type Inner: changed base type\n" +
+        "  MAJOR  type Pct: strengthened refinement on open type\n" +
+        "  MAJOR  type Shown: removed exported type\n" +
+        "  MAJOR  value swap: changed result type incompatibly\n" +
+        "  MINOR  value size: narrowed result type\n";
+      const fromDirs = await project.cli([
+        "diff",
+        "r1",
+        "r2",
+        "--fail-on-major",
+      ]);
+      assertEquals(fromDirs.exit, 1, fromDirs.stdout + fromDirs.stderr);
+      assertEquals(fromDirs.stdout, reachedReport);
+      for (const root of ["r1", "r2"]) {
+        const saved = await project.cli(["interface", root]);
+        assertEquals(saved.exit, 0, saved.stdout + saved.stderr);
+        await project.edit(`${root}.json`, saved.stdout);
+      }
+      const fromSnapshots = await project.cli([
+        "diff",
+        "r1.json",
+        "r2.json",
+        "--fail-on-major",
+      ]);
+      assertEquals(fromSnapshots.exit, 1);
+      assertEquals(fromSnapshots.stdout, reachedReport);
+
+      // A private type that no export reaches is not part of the contract.
+      for (const [root, field] of [["q1", "count"], ["q2", "amount"]]) {
+        await project.edit(
+          `${root}/m.eff`,
+          "export type Int = int\n" +
+            `type Hidden = { ${field}: Int }\n` +
+            `const h = (): Hidden => { ${field}: 1 }\n` +
+            `export const report = (): Int => h().${field}\n`,
+        );
+      }
+      const unreached = await project.cli([
+        "diff",
+        "q1",
+        "q2",
+        "--fail-on-major",
+      ]);
+      assertEquals(unreached.exit, 0, unreached.stdout + unreached.stderr);
+      assertEquals(
+        unreached.stdout,
+        "Contract diff: PATCH (no public contract changes)\n",
+      );
     },
   );
   assertReceipt(receipt);
@@ -2302,6 +2422,48 @@ Deno.test("cli enforces verified lifecycle state machines end to end", async () 
       );
       await project.edit("contracts.eff", origContracts);
       await project.edit("orders.eff", origOrders);
+
+      // A state that the lifecycle newly governs is MINOR when the type is new,
+      // and MAJOR when a caller could already construct it.
+      const refunded = "export tagged type Refunded = { id: OrderId }\n";
+      await project.edit("contracts.eff", origContracts + refunded);
+      const ungoverned = await project.cli(["interface", "."]);
+      assertEquals(ungoverned.exit, 0, ungoverned.stdout + ungoverned.stderr);
+      await project.edit("ungoverned.json", ungoverned.stdout);
+      await project.edit(
+        "contracts.eff",
+        origContracts.replace(
+          "Paid -> Paid | Shipped | Cancelled",
+          "Paid -> Paid | Shipped | Cancelled | Refunded\n  Refunded -> Cancelled",
+        ) + refunded,
+      );
+      const newState = await project.cli([
+        "diff",
+        "base.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(newState.exit, 0, newState.stdout + newState.stderr);
+      assert(
+        newState.stdout.startsWith("Contract diff: MINOR ") &&
+          newState.stdout.includes("added transition `Paid -> Refunded`"),
+        newState.stdout,
+      );
+      const governed = await project.cli([
+        "diff",
+        "ungoverned.json",
+        ".",
+        "--fail-on-major",
+      ]);
+      assertEquals(governed.exit, 1, governed.stdout + governed.stderr);
+      assert(
+        governed.stdout.split("\n").includes(
+          "  MAJOR  lifecycle OrderFlow: added existing state(s) to lifecycle",
+        ),
+        governed.stdout,
+      );
+      await project.remove("ungoverned.json");
+      await project.edit("contracts.eff", origContracts);
       await project.remove("base.json");
 
       // Illegal transitions, in-place terminal update, and schemaMake forge fail check.

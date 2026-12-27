@@ -418,6 +418,10 @@ secret value never matches. `--case` works with `--json`, but not with `--paths`
 `--samples`, or `--emit`. A file, export, or argument count that the command
 cannot use is a usage error.
 
+`diff` also compares each type, error, and service that an export reaches but does not export, in the module that declares
+it. Such a change has the level of the same change on an exported declaration, and a declaration that only one side reaches
+is not an addition or a removal. A lifecycle that starts to govern a state that existed before is `MAJOR`.
+
 Two `MINOR` changes of `diff` also affect the host. For a change from effect (`~>`) to pure (`=>`), the summary says that a
 TypeScript caller that runs the result as an Effect stops compiling. For a stronger replayability marker, the summary says
 that each host Layer must now obey the rule of the new marker.

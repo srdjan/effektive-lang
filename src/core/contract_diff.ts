@@ -788,10 +788,44 @@ function diffServiceDecl(
   return changes;
 }
 
+function diffErrorDecl(
+  module: string,
+  before: ContractErrorDecl,
+  after: ContractErrorDecl,
+): ContractChange[] {
+  return sameFields(before.fields, after.fields) ? [] : [
+    makeChange(module, "major", "error", after.name, "changed error fields"),
+  ];
+}
+
+/** The changes of the declarations that `compares` selects and that both sides hold. */
+function diffReached<Decl extends { readonly id: DeclarationId }>(
+  before: readonly Decl[],
+  after: readonly Decl[],
+  compares: (id: DeclarationId) => boolean,
+  diff: (before: Decl, after: Decl) => readonly ContractChange[],
+): readonly ContractChange[] {
+  const old = mapFrom(before.map((d): readonly [string, Decl] => [d.id, d]));
+  return after.flatMap((d) => {
+    const previous = old.get(d.id);
+    return previous === undefined || !compares(d.id) ? [] : diff(previous, d);
+  });
+}
+
+function lifecycleStates(lifecycle: ContractLifecycleDecl): readonly TypeId[] {
+  return [
+    ...lifecycle.initial,
+    ...lifecycle.terminal,
+    ...lifecycle.transitions.flatMap((e) => [e.from, ...e.to]),
+  ];
+}
+
+/** `shared` holds the names of the modules that both snapshots have. */
 function diffModule(
   module: string,
   before: ModuleContract,
   after: ModuleContract,
+  shared: ReadonlySet<string>,
   host: boolean,
 ): ContractChange[] {
   if (before.hash === after.hash) return [];
@@ -1002,14 +1036,8 @@ function diffModule(
         summary: "added exported error",
       };
     } else if (be !== undefined && ae !== undefined) {
-      if (!sameFields(be.fields, ae.fields)) {
-        changes[changes.length] = {
-          module: module,
-          level: "major",
-          kind: "error",
-          name: name,
-          summary: "changed error fields",
-        };
+      for (const item of diffErrorDecl(module, be, ae)) {
+        changes[changes.length] = item;
       }
     }
   }
@@ -1054,6 +1082,39 @@ function diffModule(
     }
   }
 
+  // A caller also depends on a declaration that an export reaches. The loops
+  // above compare the ones that both sides export. This compares the others, in
+  // the module that declares them, or here when a snapshot lacks that module.
+  const unlisted = (id: DeclarationId): boolean => {
+    const owner = moduleOfId(id) ?? module;
+    return !(beforeExportSet.has(id) && afterExportSet.has(id)) &&
+      (owner === module || !shared.has(owner));
+  };
+  for (
+    const item of [
+      ...diffReached(
+        before.payload.types,
+        after.payload.types,
+        unlisted,
+        (b, a) => diffTypeDecl(module, b, a),
+      ),
+      ...diffReached(
+        before.payload.errors,
+        after.payload.errors,
+        unlisted,
+        (b, a) => diffErrorDecl(module, b, a),
+      ),
+      ...diffReached(
+        before.payload.services,
+        after.payload.services,
+        unlisted,
+        (b, a) => diffServiceDecl(module, b, a),
+      ),
+    ]
+  ) {
+    changes[changes.length] = item;
+  }
+
   // Lifecycles (exported or governing exported states)
   const beforeLifecycles = mapFrom(
     (before.payload.lifecycles ?? []).map((
@@ -1066,6 +1127,7 @@ function diffModule(
     ): readonly [string, ContractLifecycleDecl] => [lc.name, lc]),
   );
   const beforeTypeIds = setFrom<string>(before.payload.types.map((t) => t.id));
+  const existed = (state: TypeId): boolean => beforeTypeIds.has(state);
   const lifecycleNames = [
     ...setFrom([...beforeLifecycles.keys(), ...afterLifecycles.keys()]),
   ].sort(compareText);
@@ -1081,12 +1143,7 @@ function diffModule(
         summary: "removed lifecycle",
       };
     } else if (bl === undefined && al !== undefined) {
-      const states: TypeId[] = [
-        ...al.initial,
-        ...al.terminal,
-        ...al.transitions.flatMap((e) => [e.from, ...e.to]),
-      ];
-      const constrainsExisting = states.some((s) => beforeTypeIds.has(s));
+      const constrainsExisting = lifecycleStates(al).some(existed);
       changes[changes.length] = {
         module: module,
         level: constrainsExisting ? "major" : "minor",
@@ -1097,6 +1154,16 @@ function diffModule(
           : "added lifecycle",
       };
     } else if (bl !== undefined && al !== undefined) {
+      const governed = setFrom<string>(lifecycleStates(bl));
+      if (lifecycleStates(al).some((s) => !governed.has(s) && existed(s))) {
+        changes[changes.length] = {
+          module: module,
+          level: "major",
+          kind: "lifecycle",
+          name: name,
+          summary: "added existing state(s) to lifecycle",
+        };
+      }
       if (canonicalJson(bl.initial) !== canonicalJson(al.initial)) {
         changes[changes.length] = {
           module: module,
@@ -1245,6 +1312,11 @@ function diffInterfaces(
       ...Object.keys(after.modules),
     ]),
   ].sort(compareText);
+  const shared = setFrom(
+    moduleNames.filter((mod) =>
+      before.modules[mod] !== undefined && after.modules[mod] !== undefined
+    ),
+  );
   const changes: ContractChange[] = [];
   for (const mod of moduleNames) {
     const bm = before.modules[mod];
@@ -1270,7 +1342,7 @@ function diffInterfaces(
         };
       }
     } else if (bm !== undefined && am !== undefined) {
-      for (const item of diffModule(mod, bm, am, host)) {
+      for (const item of diffModule(mod, bm, am, shared, host)) {
         changes[changes.length] = item;
       }
       if (brandsTurnedOn) {
