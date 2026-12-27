@@ -71,7 +71,7 @@
     ]
   },
   "lint": {
-    "plugins": ["../light-fp-lint/src/mod.ts"],
+    "plugins": ["jsr:@srdjan/light-fp-lint@0.15.0"],
     "exclude": [
       "docs/",
       "fixtures/golden/",
