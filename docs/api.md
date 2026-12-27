@@ -405,6 +405,7 @@ task runs in the repository directory, so pass an explicit root, for example
 | `deno task effektive build [root] [--pretty]`  | Also writes `<module>.ts` and `<module>.ts.map` next to each source for each module that no error blocks. |
 | `deno task effektive build [root] --tsc`      | Also runs `deno check` over the written files, and maps each error to the source.    |
 | `deno task effektive watch [root] [--tsc] [--pretty]` | Builds once, then builds again after each change of a source file. It prints the modules that it checked. |
+| `deno task effektive --version` or `-V`       | Prints `effektive <version>`, the version of `deno.json`, and exits 0.                                    |
 | `deno task effektive interface [root]`        | Checks the project and prints its canonical span-free JSON contract interface snapshot to stdout.         |
 | `deno task effektive diff <before> [after] [--fail-on-major] [--host]` | Compares two project directories or JSON interface snapshots and classifies every exported contract change as `PATCH`, `MINOR`, or `MAJOR`. With `--fail-on-major`, exits 1 on any `MAJOR` breaking change. `--host` also reports as `MAJOR` the [TypeScript caller changes](#typescript-caller-changes). |
 | `deno task effektive test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--case <file>] [--json]` | Generates and runs an isolated, offline Effect 4.1.2 deterministic replay harness over all exported functions using virtual `TestClock`, seeded `Random.withSeed`, `Arbitrary.schema` (with tight interval/length bounds from IR `where` predicates), and deterministic `readonly`-memoized service stubs. Verifies zero defects, closed declared `fails` tags, `Schema.is` conformance, and bit-for-bit replay determinism (`Equal.equals` + identical virtual elapsed milliseconds). `--emit <path>` (or `-` for stdout) writes the standalone TypeScript harness without executing it; `--json` outputs the machine-readable report. Exits `1` if any export fails, printing the `--seed` and `--samples` flags that reproduce the failure and the failing input. A passing export whose samples all gave a declared failure prints `no sample succeeded`. `--paths` adds cases after the samples. Each required service method fails with each error in its `fails` clause. After 1000 failures in one run, the service recovers. A failure case that reaches the clock limit is a note, not a failed export. `--paths` reports `not generated` for an error without a project declaration or with a non-data field. If the body decodes an `unknown` parameter with one schema type, `--paths` also draws inputs from the encoded type. The printed flags of an added case include `--paths`. |
@@ -490,9 +491,9 @@ note lines keep the order of the related locations. They do not join the sort.
 The summary counts diagnostics, not note lines.
 
 The message is one line. Stdout holds only diagnostics and their note lines,
-except for `--help` (usage), `check --matrix` (the design matrix when no
-diagnostic is reported), `interface` (canonical JSON contract snapshot), and
-`diff` (SemVer contract diff report). With `--pretty`, diagnostics render across
+except for `--help` (usage), `--version`, `check --matrix` (the design matrix
+when no diagnostic is reported), `interface` (canonical JSON contract snapshot),
+and `diff` (SemVer contract diff report). With `--pretty`, diagnostics render across
 multiple lines with source excerpts, span carets, inline related notes, and
 specific `Hint:` lines (or code-level repairs from `repairCode`). A summary line
 and all other messages go to stderr.

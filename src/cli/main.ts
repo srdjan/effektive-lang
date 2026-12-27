@@ -10,6 +10,7 @@
 // error is an unexpected throw. It gets its own code so that it never reads as
 // a diagnostic.
 
+import denoJson from "../../deno.json" with { type: "json" };
 import {
   applySourceEdits,
   compareText,
@@ -190,6 +191,10 @@ async function execute(
   const command = parsed.value;
   if (command.kind === "help") {
     io.stdout(USAGE);
+    return EXIT_OK;
+  }
+  if (command.kind === "version") {
+    io.stdout(`effektive ${denoJson.version}\n`);
     return EXIT_OK;
   }
   if (command.kind === "diff") {

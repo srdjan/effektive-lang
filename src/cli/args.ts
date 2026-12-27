@@ -1,5 +1,6 @@
 // @light-fp adapter
-// The command line: `effektive check|build|watch|interface|diff|test [root] [flags]`.
+// The command line: `effektive check|build|watch|interface|diff|test [root] [flags]`,
+// `effektive --help`, and `effektive --version`.
 
 import type { Result } from "../core/mod.ts";
 
@@ -48,7 +49,11 @@ export type DiffCommand = {
   readonly host: boolean;
 };
 
-export type Command = { readonly kind: "help" } | ProjectCommand | DiffCommand;
+export type Command =
+  | { readonly kind: "help" }
+  | { readonly kind: "version" }
+  | ProjectCommand
+  | DiffCommand;
 
 export const USAGE = [
   "usage: effektive <command> [root] [flags]",
@@ -63,6 +68,7 @@ export const USAGE = [
   "                                        compare two projects or interface snapshots and classify SemVer changes; --host also reports as MAJOR a change that stops a TypeScript caller of the generated files",
   "  test [root] [--seed <N>] [--samples <N>] [--paths] [--emit <path>] [--case <file>] [--json]",
   "                                        run deterministic TestClock/Random/Arbitrary replay tests for exported functions; --paths also runs each service failure and decoded inputs; --case runs one export with the JSON arguments of a file",
+  "  --version, -V                         print the version",
   "",
   "root is the project directory with effektive.json. The default is the current directory.",
   "exit codes: 0 no diagnostics, 1 at least one diagnostic, failing test, or breaking diff, 2 usage or configuration error, 3 internal error",
@@ -108,6 +114,9 @@ export function parseArgs(args: readonly string[]): Result<Command, string> {
   const [name, ...rest] = args;
   if (name === "--help" || name === "-h" || name === "help") {
     return { ok: true, value: { kind: "help" } };
+  }
+  if (name === "--version" || name === "-V") {
+    return { ok: true, value: { kind: "version" } };
   }
   if (
     name !== "check" && name !== "build" && name !== "watch" &&

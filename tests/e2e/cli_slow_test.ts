@@ -3,6 +3,7 @@
 // in fixtures/e2e/cli/<name>/. `deno task e2e:update` rewrites the receipts.
 
 import { assert, assertEquals } from "@std/assert";
+import { fromFileUrl } from "@std/path";
 import { denoIo } from "../../src/host/deno_io.ts";
 import { tscConfig, tscLock } from "../../src/cli/tsc.ts";
 import { assertReceipt, runScenario } from "../support/e2e.ts";
@@ -3184,6 +3185,39 @@ Deno.test("cli check tells that a `return` must be removed", async () => {
         "[syntax/007] m.eff:16:9 Hint: Rename the identifier so that it is not a reserved JavaScript word.",
         "[unknown-name/001] m.eff:20:48 Hint: did you mean `retry`?",
       ]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
+Deno.test("cli --version and -V print the version of deno.json", async () => {
+  const repository = new URL("../../", import.meta.url);
+  const { version } = JSON.parse(
+    Deno.readTextFileSync(new URL("deno.json", repository)),
+  );
+  const receipt = await runScenario(
+    { surface: "cli", name: "version-flag" },
+    async (project) => {
+      for (const flag of ["--version", "-V"]) {
+        // Not `project.cli`: a receipt that holds the number breaks at each release.
+        const run = await deno(project.root, [
+          "run",
+          "--quiet",
+          "--config",
+          fromFileUrl(new URL("deno.json", repository)),
+          fromFileUrl(new URL("src/cli/main.ts", repository)),
+          flag,
+        ]);
+        assertEquals(run.code, 0, run.stderr);
+        assertEquals(run.stdout, `effektive ${version}\n`);
+        project.record({
+          kind: "cli-version",
+          argv: [flag],
+          exit: run.code,
+          stdout: run.stdout.replace(version, "<version>"),
+          stderr: run.stderr,
+        });
+      }
     },
   );
   assertReceipt(receipt);

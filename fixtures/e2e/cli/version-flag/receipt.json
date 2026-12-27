@@ -1,0 +1,25 @@
+{
+  "inputs": {},
+  "scenario": "cli/version-flag",
+  "steps": [
+    {
+      "argv": [
+        "--version"
+      ],
+      "exit": 0,
+      "kind": "cli-version",
+      "stderr": "",
+      "stdout": "effektive <version>\n"
+    },
+    {
+      "argv": [
+        "-V"
+      ],
+      "exit": 0,
+      "kind": "cli-version",
+      "stderr": "",
+      "stdout": "effektive <version>\n"
+    }
+  ],
+  "twins": {}
+}

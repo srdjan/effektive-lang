@@ -22,6 +22,8 @@
 
 - Made the error for a root that is a file say so and ask for the project directory. Before, `check <file>` said that the directory does not exist.
 
+- Added `effektive --version` and `-V`, which print the version of the tool.
+
 ## 0.28.1 - 2026-12-27
 
 - Stopped counting a `retry` without a `schedule` as a use of the runtime `Clock`. Such a `retry` never waits. Before, `forbidClock` refused `retry(job, { times: 3, while: keep })`, so a clock-free module could not choose which failure to retry. The `Clock` column of `check --matrix` and the label of `effektive test` change in the same way.

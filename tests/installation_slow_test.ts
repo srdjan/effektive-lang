@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { join, toFileUrl } from "@std/path";
-import { packageRelease } from "../scripts/package.ts";
+import { packageRelease, releaseVersion } from "../scripts/package.ts";
 import { FrameDecoder } from "../src/lsp/jsonrpc.ts";
 import { frameOf } from "./lsp_helpers.ts";
 import { withTempDir } from "../scripts/lib.ts";
@@ -168,6 +168,13 @@ Deno.test("local artifacts install and run offline outside the checkout with an 
     assertStringIncludes(
       await command(installed, ["--help"], project, env),
       "usage: effektive",
+    );
+    const version = releaseVersion(
+      Deno.readTextFileSync(new URL("../deno.json", import.meta.url)),
+    );
+    assertEquals(
+      await command(installed, ["--version"], project, env),
+      `effektive ${version}\n`,
     );
     await command(installed, ["check"], project, env);
     await command(installed, ["build"], project, env);
