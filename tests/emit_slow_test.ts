@@ -5,7 +5,7 @@
 
 import { assert, assertEquals } from "@std/assert";
 import { fromFileUrl } from "@std/path";
-import { FIXTURES, listFixtures } from "./helpers.ts";
+import { copyDirectory, FIXTURES, listFixtures } from "./helpers.ts";
 import { deno, runScript } from "./process_helpers.ts";
 import {
   build,
@@ -39,6 +39,22 @@ Deno.test("the emitted examples and users-live.ts pass deno check under strict s
 Deno.test("the emitted forms and name-collision modules pass deno check", async () => {
   await withTemporary(async (dir) => {
     await check(dir, buildForms(dir));
+  });
+});
+
+Deno.test("the emitted fixtures pass deno check with nominalBrands", async () => {
+  await withTemporary(async (dir) => {
+    for (const source of ["emit", "examples"]) {
+      const root = `${dir}/${source}`;
+      copyDirectory(new URL(`${source}/`, FIXTURES), root);
+      Deno.writeTextFileSync(
+        `${root}/effektive.json`,
+        JSON.stringify({ nominalBrands: true }),
+      );
+      const entries = listFixtures(source, /\.eff$/)
+        .map((file) => file.path.slice(source.length + 1));
+      await check(root, build(root, entries));
+    }
   });
 });
 

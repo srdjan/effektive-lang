@@ -14,6 +14,7 @@ import {
   type LeafOf,
   repeatOperands,
 } from "../shape.ts";
+import type { Expr, Type } from "../../ir.ts";
 import type { ExprCore } from "./context.ts";
 type EffectStructuralKind = "defer" | "retry-schedule" | "race-all";
 type EffectLeafKind = LeafOf<
@@ -44,9 +45,14 @@ export function effectStructural(
   }
   if (e.kind === "retry-schedule") {
     // The step expression runs once, at the call. The schedule applies its value on each attempt.
+    const step = c.functionTypeOf(e.step.type);
+    const attempt: Type = { kind: "primitive", name: "int" };
+    const expected: Type | undefined = step === undefined
+      ? undefined
+      : { ...step, parameters: [step.parameters[0], attempt] };
     return plainEmitted([
       c.scope.schedule(),
-      callArguments([kid(e.step, undefined)]),
+      callArguments([kid(e.step, expected)]),
     ]);
   }
   if (e.kind === "race-all") {
@@ -58,6 +64,18 @@ export function effectStructural(
   }
   const unreachable: never = e;
   return unreachable;
+}
+/** The type of the options of a repeat, whose `while` reads the result of the job. */
+function repeatOptionsType(c: ExprCore, options: Expr, result: Type): Type {
+  const type = c.scope.resolve(options.type);
+  if (type.kind !== "record") return type;
+  const fields = type.fields.map((field) => {
+    const condition = c.functionTypeOf(field.type);
+    return condition === undefined
+      ? field
+      : { ...field, type: { ...condition, parameters: [result] } };
+  });
+  return { ...type, fields: fields };
 }
 export function effectLeaf(
   c: ExprCore,
@@ -128,7 +146,10 @@ export function effectLeaf(
       ? plainEmitted([`${effect}.forever`, callArguments([job])])
       : plainEmitted([
         `${effect}.repeat`,
-        callArguments([job, options ?? c.pure(e.options, undefined)]),
+        callArguments([
+          job,
+          options ?? c.pure(e.options, repeatOptionsType(c, e.options, e.type)),
+        ]),
       ]);
   }
   if (e.kind === "timeout") {

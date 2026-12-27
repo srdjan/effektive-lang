@@ -48,6 +48,7 @@ import {
   ifBreak,
   ifBroke,
   ifFits,
+  ifFitsFlat,
   ifFitsPastBodies,
   indent,
   join,
@@ -833,6 +834,16 @@ export type ExprEmitter = {
   readonly effectCallback: (arg: Expr) => Emitted;
   readonly suspended: (job: Expr, hoisted: Emitted | undefined) => Emitted;
 };
+/** True for an expression whose emitted value has no brand of its own. */
+function isLiteralForm(e: Expr): boolean {
+  return e.kind === "literal" || e.kind === "record" || e.kind === "array" ||
+    e.kind === "tuple" || e.kind === "some" || e.kind === "none" ||
+    e.kind === "closure" || e.kind === "update" || e.kind === "binary";
+}
+/** The value types of a Schema type, in one order. */
+function schemaParts(type: Extract<Type, { readonly kind: "schema" }>): Type[] {
+  return [type.decoded, type.encoded, type.makeInput ?? type.decoded];
+}
 export function ExprEmitter(scope: ExprScope): ExprEmitter {
   const exprEmitterScope = scope;
   function exprEmitterIsEffectfulFunction(type: Type): boolean {
@@ -913,8 +924,24 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       }
       return false;
     }
-    if (type.kind === "array" || type.kind === "option") {
+    if (
+      type.kind === "array" || type.kind === "option" ||
+      type.kind === "ref" || type.kind === "stream"
+    ) {
       return exprEmitterContainsBranded(type.element, seen, depth + 1);
+    }
+    if (type.kind === "effect") {
+      return exprEmitterContainsBranded(type.result, seen, depth + 1);
+    }
+    if (type.kind === "function") {
+      return [...type.parameters, type.result].some((part) =>
+        exprEmitterContainsBranded(part, seen, depth + 1)
+      );
+    }
+    if (type.kind === "schema") {
+      return schemaParts(type).some((part) =>
+        exprEmitterContainsBranded(part, seen, depth + 1)
+      );
     }
     if (type.kind === "tuple") {
       return type.elements.some((el) =>
@@ -933,41 +960,71 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return false;
   }
-  function exprEmitterSameBranded(a: Type, b: Type, depth: number): boolean {
+  /** True when TypeScript accepts a `source` at a `target` without a cast for a brand. */
+  function exprEmitterBrandsFit(
+    source: Type,
+    target: Type,
+    depth: number,
+  ): boolean {
     if (depth > 32) return true;
-    const ua = exprEmitterUnfoldNonSealed(a);
-    const ub = exprEmitterUnfoldNonSealed(b);
-    if (ua.kind === "named" && ub.kind === "named") {
-      return ua.id === ub.id;
+    // The two uses of a recursive type have one name, so the walk ends here.
+    if (
+      source.kind === "named" && target.kind === "named" &&
+      source.id === target.id
+    ) {
+      return true;
     }
-    if (ua.kind !== ub.kind) return false;
-    if (ua.kind === "array" && ub.kind === "array") {
-      return exprEmitterSameBranded(ua.element, ub.element, depth + 1);
+    const fit = (from: Type, to: Type): boolean =>
+      exprEmitterBrandsFit(from, to, depth + 1);
+    const own = exprEmitterUnfoldNonSealed(source);
+    const to = exprEmitterUnfoldNonSealed(target);
+    if (to.kind === "named") {
+      return own.kind === "named" && exprEmitterIsBrandedSubtype(own.id, to.id);
     }
-    if (ua.kind === "option" && ub.kind === "option") {
-      return exprEmitterSameBranded(ua.element, ub.element, depth + 1);
+    const from = own.kind === "named" ? exprEmitterScope.resolve(own) : own;
+    if (from.kind === "union") {
+      return from.members.every((member) => fit(member, to));
     }
-    if (ua.kind === "tuple" && ub.kind === "tuple") {
-      return ua.elements.length === ub.elements.length &&
-        ua.elements.every((el, i) =>
-          exprEmitterSameBranded(el, ub.elements[i], depth + 1)
-        );
+    if (to.kind === "union") {
+      const tag = exprEmitterRuntimeTagOf(from);
+      return to.members.some((member) =>
+        exprEmitterRuntimeTagOf(member) === tag && fit(from, member)
+      );
     }
-    if (ua.kind === "record" && ub.kind === "record") {
-      return ua.fields.length === ub.fields.length &&
-        ua.fields.every((f, i) =>
-          f.name === ub.fields[i].name &&
-          f.optional === ub.fields[i].optional &&
-          exprEmitterSameBranded(f.type, ub.fields[i].type, depth + 1)
-        );
+    if (from.kind === "tuple" && to.kind === "tuple") {
+      return from.elements.every((element, i) => fit(element, to.elements[i]));
     }
-    if (ua.kind === "union" && ub.kind === "union") {
-      return ua.members.length === ub.members.length &&
-        ua.members.every((m, i) =>
-          exprEmitterSameBranded(m, ub.members[i], depth + 1)
-        );
+    if (from.kind === "record" && to.kind === "record") {
+      return from.fields.every((field) => {
+        const wanted = to.fields.find((f) => f.name === field.name);
+        return wanted === undefined || fit(field.type, wanted.type);
+      });
     }
-    return true;
+    if (from.kind === "function" && to.kind === "function") {
+      return exprEmitterParametersFit(from, to, depth + 1) &&
+        fit(from.result, to.result);
+    }
+    if (from.kind === "schema" && to.kind === "schema") {
+      const wanted = schemaParts(to);
+      return schemaParts(from).every((part, i) =>
+        fit(part, wanted[i]) && fit(wanted[i], part)
+      );
+    }
+    if (from.kind === "effect" && to.kind === "effect") {
+      return fit(from.result, to.result);
+    }
+    return !("element" in from) || !("element" in to) ||
+      fit(from.element, to.element);
+  }
+  function exprEmitterParametersFit(
+    source: FunctionType,
+    target: FunctionType,
+    depth: number,
+  ): boolean {
+    return source.parameters.every((parameter, i) =>
+      i >= target.parameters.length ||
+      exprEmitterBrandsFit(target.parameters[i], parameter, depth)
+    );
   }
   function exprEmitterRuntimeTagOf(type: Type): string | undefined {
     const resolved = exprEmitterScope.resolve(type);
@@ -1004,24 +1061,62 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     }
     return false;
   }
+  function exprEmitterHoldsBranded(type: Type): boolean {
+    return exprEmitterContainsBranded(type, emptySet<DeclarationId>(), 0);
+  }
+  /**
+   * True when the emitted value of `e` needs a cast for a brand of `expected`.
+   * A literal passes `expected` to its parts, so the parts get the casts, but
+   * the parameters of a closure keep their own types.
+   */
+  function exprEmitterBrandsDiffer(e: Expr, expected: Type): boolean {
+    if (
+      !exprEmitterHoldsBranded(expected) && !exprEmitterHoldsBranded(e.type)
+    ) {
+      return false;
+    }
+    if (!isLiteralForm(e)) return !exprEmitterBrandsFit(e.type, expected, 0);
+    const own = exprEmitterFunctionTypeOf(e.type);
+    const wanted = exprEmitterFunctionTypeOf(expected);
+    return own !== undefined && wanted !== undefined &&
+      !exprEmitterParametersFit(own, wanted, 0);
+  }
+  /**
+   * True when TypeScript refuses `value as Target` for a value without a brand:
+   * a part has a more specific brand than the target gives it, or the value is
+   * a new list, which has a mutable type.
+   */
+  function exprEmitterPartsNeedUnknown(e: Expr, target: Type): boolean {
+    if (e.kind === "record" || e.kind === "update") {
+      return e.fields.some((field) => {
+        const wanted = exprEmitterFieldType(target, field.name);
+        return wanted !== undefined &&
+          exprEmitterHoldsBranded(field.value.type) &&
+          !exprEmitterBrandsFit(wanted, field.value.type, 0);
+      });
+    }
+    if (e.kind === "some" || e.kind === "closure") return true;
+    const { kind } = exprEmitterScope.resolve(e.type);
+    return (kind === "array" || kind === "tuple") &&
+      e.kind !== "reference" && e.kind !== "get";
+  }
   function exprEmitterSealedCastDoc(
     e: Expr,
     expected: Type | undefined,
-  ): { readonly doc: Doc; readonly viaUnknown: boolean } | undefined {
+  ):
+    | { readonly doc: Doc; readonly viaUnknown: boolean }
+    | { readonly type: Type }
+    | undefined {
     if (
       e.kind === "block" || e.kind === "if" || e.kind === "match" ||
-      e.kind === "nominal" || e.kind === "declassify" || e.kind === "parse" ||
-      e.kind === "fail"
+      e.kind === "declassify" || e.kind === "parse" || e.kind === "fail"
     ) {
       return undefined;
     }
-    const constructsUnbranded = e.kind === "literal" ||
-      e.kind === "record" || e.kind === "array" || e.kind === "tuple" ||
-      e.kind === "some" || e.kind === "none" || e.kind === "closure" ||
-      e.kind === "update" || e.kind === "binary";
+    const constructsUnbranded = isLiteralForm(e);
     const expectedSealed = exprEmitterLocalSealedId(expected);
     const selfSealed = exprEmitterLocalSealedId(e.type);
-    if (expectedSealed !== undefined) {
+    if (expected !== undefined && expectedSealed !== undefined) {
       if (
         !constructsUnbranded && selfSealed !== undefined &&
         exprEmitterIsBrandedSubtype(selfSealed, expectedSealed)
@@ -1031,14 +1126,18 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       if (constructsUnbranded || selfSealed !== expectedSealed) {
         return {
           doc: exprEmitterScope.nameOf(expectedSealed),
-          viaUnknown: !constructsUnbranded && selfSealed !== undefined &&
-            !exprEmitterIsBrandedSubtype(expectedSealed, selfSealed),
+          viaUnknown: constructsUnbranded || selfSealed === undefined
+            ? exprEmitterPartsNeedUnknown(e, expected)
+            : !exprEmitterIsBrandedSubtype(expectedSealed, selfSealed),
         };
       }
       return undefined;
     }
     if (selfSealed !== undefined && constructsUnbranded) {
-      return { doc: exprEmitterScope.nameOf(selfSealed), viaUnknown: false };
+      return {
+        doc: exprEmitterScope.nameOf(selfSealed),
+        viaUnknown: exprEmitterPartsNeedUnknown(e, e.type),
+      };
     }
     if (expected !== undefined && selfSealed === undefined) {
       const target = exprEmitterUnfoldNonSealed(expected);
@@ -1054,26 +1153,17 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             exprEmitterRuntimeTagOf(m) === sourceTag
           );
           const matchedId = exprEmitterLocalSealedId(sealedMatch);
-          if (matchedId !== undefined) {
+          if (sealedMatch !== undefined && matchedId !== undefined) {
             return {
               doc: exprEmitterScope.nameOf(matchedId),
-              viaUnknown: false,
+              viaUnknown: exprEmitterPartsNeedUnknown(e, sealedMatch),
             };
           }
         }
       } else if (
-        !constructsUnbranded &&
-        exprEmitterContainsBranded(expected, emptySet<DeclarationId>(), 0) &&
-        !exprEmitterSameBranded(e.type, expected, 0)
+        exprEmitterIsExact(expected) && exprEmitterBrandsDiffer(e, expected)
       ) {
-        return {
-          doc: typeDoc(exprEmitterScope, expected, undefined),
-          viaUnknown: exprEmitterContainsBranded(
-            e.type,
-            emptySet<DeclarationId>(),
-            0,
-          ),
-        };
+        return { type: expected };
       }
     }
     return undefined;
@@ -1097,9 +1187,33 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     value: Emitted,
   ): Emitted {
     const cast = exprEmitterSealedCastDoc(e, expected);
-    return cast === undefined
-      ? value
+    if (cast === undefined) return value;
+    return "type" in cast
+      ? exprEmitterAsType(value, cast.type)
       : exprEmitterAsSealed(value, cast.doc, cast.viaUnknown);
+  }
+  /**
+   * `value as unknown as Type`. `deno fmt` breaks the type before the value
+   * when the line is too wide.
+   */
+  function exprEmitterAsType(value: Emitted, type: Type): Emitted {
+    const doc = at(value, PREC.relational);
+    if (type.kind === "schema" && hasSchemaMetadata(type)) {
+      const cast = schemaLabelDoc(
+        exprEmitterScope,
+        " as unknown as",
+        type,
+        (prefix) => prefix,
+      );
+      return emitted([doc, cast], PREC.relational, { brace: value.brace });
+    }
+    const target = typeDoc(exprEmitterScope, type, ";");
+    const kept = type.kind === "array"
+      ? ifFitsFlat([doc, " as unknown as ReadonlyArray<"], doc, doc)
+      : doc;
+    return emitted([kept, " as unknown as ", target], PREC.relational, {
+      brace: value.brace,
+    });
   }
   function exprEmitterPure(e: Expr, expected: Type | undefined): Emitted {
     if (e.execution !== "pure") {
@@ -1313,9 +1427,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const resolved = exprEmitterScope.resolve(type);
     return resolved.kind === "function" ? resolved : undefined;
   }
+  /** True when a value must meet the exact TypeScript type: a function or a branded type. */
+  function exprEmitterIsExact(type: Type): boolean {
+    return exprEmitterFunctionTypeOf(type) !== undefined ||
+      exprEmitterHoldsBranded(type);
+  }
   function exprEmitterSlotOf(expected: Type | undefined, own: Type): Type {
-    return expected !== undefined &&
-        exprEmitterFunctionTypeOf(expected) !== undefined
+    return expected !== undefined && exprEmitterIsExact(expected)
       ? expected
       : own;
   }
@@ -1349,21 +1467,31 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     mode: Mode,
   ): Emitted {
     const plan = exprEmitterLiftPlan(e, expected);
-    if (plan === undefined) {
+    if (plan === undefined || expected === undefined) {
       return mode === "gen"
         ? exprEmitterInGen(e, expected)
         : exprEmitterPure(e, expected);
     }
-    if (e.execution !== "pure") {
-      const plain = mode === "gen"
+    if (
+      e.execution !== "pure" &&
+      (e.kind === "block" || e.kind === "if" || e.kind === "match")
+    ) {
+      return mode === "gen"
         ? exprEmitterInGen(e, expected)
         : exprEmitterPure(e, undefined);
-      if (e.kind === "block" || e.kind === "if" || e.kind === "match") {
-        return plain;
-      }
-      return exprEmitterBindLifted(plan, plain);
     }
-    if (e.kind === "closure") {
+    const lifted = exprEmitterLifted(e, plan, expected, mode);
+    return exprEmitterBrandsDiffer(e, expected)
+      ? exprEmitterAsType(lifted, expected)
+      : lifted;
+  }
+  function exprEmitterLifted(
+    e: Expr,
+    plan: LiftPlan,
+    expected: Type,
+    mode: Mode,
+  ): Emitted {
+    if (e.kind === "closure" && e.execution === "pure") {
       return exprEmitterTag(
         e,
         exprEmitterClosure(e, true, plan.liftOuter, expected),
@@ -1372,10 +1500,9 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     const plain = mode === "gen"
       ? exprEmitterInGen(e, undefined)
       : exprEmitterPure(e, undefined);
-    if (isStableValue(e)) {
-      return exprEmitterLiftPlanCall(plan, plain);
-    }
-    return exprEmitterBindLifted(plan, plain);
+    return e.execution === "pure" && isStableValue(e)
+      ? exprEmitterLiftPlanCall(plan, plain)
+      : exprEmitterBindLifted(plan, plain);
   }
   function exprEmitterBindLifted(plan: LiftPlan, plain: Emitted): Emitted {
     const bound = exprEmitterScope.temp();
@@ -1561,19 +1688,17 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
             : made;
         }
         const inner = kid(e.value, undefined);
-        const sealedTarget = exprEmitterLocalSealedId({
-          kind: "named",
-          id: e.nominal,
-        });
+        const target: Type = { kind: "named", id: e.nominal };
+        const sealedTarget = exprEmitterLocalSealedId(target);
         if (sealedTarget !== undefined) {
           const sourceSealed = exprEmitterLocalSealedId(e.value.type);
-          const viaUnknown = sourceSealed !== undefined &&
-            !exprEmitterIsBrandedSubtype(sourceSealed, sealedTarget) &&
-            !exprEmitterIsBrandedSubtype(sealedTarget, sourceSealed);
           return exprEmitterAsSealed(
             inner,
             exprEmitterScope.nameOf(sealedTarget),
-            viaUnknown,
+            sourceSealed === undefined
+              ? exprEmitterPartsNeedUnknown(e.value, target)
+              : !exprEmitterIsBrandedSubtype(sourceSealed, sealedTarget) &&
+                !exprEmitterIsBrandedSubtype(sealedTarget, sourceSealed),
           );
         }
         return inner;
@@ -2080,7 +2205,11 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         firstNested: left.run.firstNested,
       }
       : {
-        operands: [at(left, prec), right],
+        // After `x as T`, TypeScript reads `<` as the start of type arguments.
+        operands: [
+          at(left, prec === PREC.relational ? prec + 1 : prec),
+          right,
+        ],
         operators: [e.operator],
         inner: [],
         top: undefined,
@@ -2349,6 +2478,22 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         [prefix(typed), " =", indent([hard, doc])],
       ));
   }
+  /**
+   * The list type that the callback of a builtin reads, when it has a brand.
+   * `map([1], f)` needs `[1 as Cents]` when `f` takes a `Cents`.
+   */
+  function exprEmitterItemsType(e: ExprOf<"call">): Type | undefined {
+    const isStep = (type: FunctionType | undefined): type is FunctionType =>
+      type !== undefined && type.parameters.length > 0;
+    const callback = e.arguments
+      .slice(1)
+      .map((argument) => exprEmitterFunctionTypeOf(argument.type))
+      .find(isStep);
+    const item = callback?.parameters[callback.parameters.length - 1];
+    return item !== undefined && exprEmitterHoldsBranded(item)
+      ? { kind: "array", element: item }
+      : undefined;
+  }
   function exprEmitterBuiltinCall(
     e: Extract<Expr, {
       kind: "call";
@@ -2362,12 +2507,13 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
     if (name === undefined) {
       return internal(`the builtin ${builtinName} has no emission form`);
     }
+    const items = exprEmitterItemsType(e);
     if (name === "map" || name === "filter") {
       if (args.length !== 2) {
         return internal(`${name} needs two arguments`);
       }
       return plainEmitted([
-        at(kid(args[0], undefined), PREC.member),
+        at(kid(args[0], items), PREC.member),
         `.${name}`,
         callArguments([exprEmitterCallback(args[1], kid, undefined)]),
       ]);
@@ -2379,7 +2525,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return plainEmitted([
         exprEmitterScope.filterMap(),
         callArguments([
-          kid(args[0], undefined),
+          kid(args[0], items),
           exprEmitterCallback(args[1], kid, undefined),
         ]),
       ]);
@@ -2391,7 +2537,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       const parameters = exprEmitterFunctionTypeOf(e.callee.type)?.parameters;
       const stepType = parameters === undefined ? undefined : parameters[1];
       return plainEmitted([
-        at(kid(args[0], undefined), PREC.member),
+        at(kid(args[0], items), PREC.member),
         ".reduce",
         callArguments([exprEmitterCallback(args[1], kid, stepType)]),
       ]);
@@ -2403,9 +2549,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       const parameters = exprEmitterFunctionTypeOf(e.callee.type)?.parameters;
       const initType = parameters === undefined ? e.type : parameters[1];
       const stepType = parameters === undefined ? undefined : parameters[2];
-      const initExpected = exprEmitterFunctionTypeOf(initType) === undefined
-        ? undefined
-        : initType;
+      const initExpected = exprEmitterIsExact(initType) ? initType : undefined;
       const generic = e.type.kind === "primitive"
         ? ""
         : typeArguments([typeDoc(exprEmitterScope, e.type, undefined)]);
@@ -2414,7 +2558,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         let list: Emitted;
         if (args[0].execution === "effect" || !exprEmitterIsTrivial(args[0])) {
           const listName = exprEmitterScope.temp();
-          const listValue = kid(args[0], undefined);
+          const listValue = kid(args[0], items);
           statements[statements.length] = exprEmitterTempBind(
             listName,
             args[0].type,
@@ -2422,7 +2566,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
           );
           list = plainEmitted(listName);
         } else {
-          list = kid(args[0], undefined);
+          list = kid(args[0], items);
         }
         const initName = exprEmitterScope.temp();
         const initValue = kid(args[1], initExpected);
@@ -2452,7 +2596,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         return plainEmitted(calledBlock(statements));
       }
       return plainEmitted([
-        at(kid(args[0], undefined), PREC.member),
+        at(kid(args[0], items), PREC.member),
         ".reduce",
         generic,
         callArguments([
@@ -2591,7 +2735,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       return plainEmitted([
         exprEmitterScope.sort(),
         callArguments([
-          kid(args[0], undefined),
+          kid(args[0], items),
           ...(args.length === 2
             ? [exprEmitterCallback(args[1], kid, undefined)]
             : []),
@@ -2897,11 +3041,15 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       ? [...e.arguments]
       : evaluatedChildren(e);
   }
-  function exprEmitterExpectedChildren(e: Expr): (Type | undefined)[] {
+  function exprEmitterExpectedChildren(
+    e: Expr,
+    outerExpected: Type | undefined,
+  ): (Type | undefined)[] {
     if (e.kind === "call") {
       return e.callee.kind === "reference" &&
           knownBuiltinInstanceName(e.callee.target) !== undefined
-        ? [...(exprEmitterFunctionTypeOf(e.callee.type)?.parameters ?? [])]
+        ? (exprEmitterFunctionTypeOf(e.callee.type)?.parameters ?? [])
+          .map((type, i) => i === 0 ? exprEmitterItemsType(e) ?? type : type)
         : [
           undefined,
           ...exprEmitterCallParameterTypes(e.callee.type),
@@ -2916,6 +3064,10 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
       }
       const method = service.methods.find((m) => m.id === e.capability);
       return method === undefined ? [] : [...method.type.parameters];
+    }
+    if (e.kind === "make-ref") {
+      const ref = exprEmitterScope.resolve(outerExpected ?? e.type);
+      return ref.kind === "ref" ? [ref.element] : [];
     }
     if (e.kind === "set-ref") {
       const ref = exprEmitterScope.resolve(e.ref.type);
@@ -3001,7 +3153,7 @@ export function ExprEmitter(scope: ExprScope): ExprEmitter {
         last = Math.max(last, 1);
       }
     }
-    const expected = exprEmitterExpectedChildren(e);
+    const expected = exprEmitterExpectedChildren(e, outerExpected);
     if (last < 0) {
       const leaf = exprEmitterLeaf(
         e,

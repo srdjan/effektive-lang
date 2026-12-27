@@ -2089,6 +2089,37 @@ Deno.test("cli proves builtin refinement preconditions at compile time and emits
   assertReceipt(receipt);
 });
 
+Deno.test("cli builds TypeScript that compiles and runs with nominalBrands", async () => {
+  const receipt = await runScenario(
+    { surface: "cli", name: "nominal-brands-compile" },
+    async (project) => {
+      const built = await project.cli(["build", ".", "--tsc"]);
+      assertEquals(built.exit, 0, built.stdout + built.stderr);
+      const run = await runApplication(project, "main.ts");
+      assertEquals(run.exit, 0, run.stderr);
+      assertEquals(run.lines, [{
+        parsed: {
+          _id: "Option",
+          _tag: "Some",
+          value: { price: 4, name: "tea" },
+        },
+        total: 7,
+        choose: [1, 2],
+        adder: 6,
+        sorted: [1, 2, 3],
+        large: [5],
+        lengths: [6],
+        isSmall: true,
+        prices: [1, 2],
+        withTax: { price: 1, tax: 2 },
+        counted: 1,
+        patient: 3,
+      }]);
+    },
+  );
+  assertReceipt(receipt);
+});
+
 Deno.test("cli enforces sealed TS brands, checked service results and errors, and host anti-aliasing", async () => {
   const receipt = await runScenario(
     { surface: "cli", name: "host-boundary-soundness" },

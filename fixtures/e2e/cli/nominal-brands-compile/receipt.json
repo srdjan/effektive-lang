@@ -1,0 +1,36 @@
+{
+  "inputs": {
+    "app.eff": "sha256:aef31ead0a303940591f42fc217783e41aed494e4843fbc610b0981f3a55bf6c",
+    "deno.json": "sha256:12bfe618a5ea1c7eebfa07ef0e9c405d186b974f162d73273fe364319ab0ad13",
+    "effektive.json": "sha256:7e5060f87a1578c9e0d2c32da47d8f3c2df6269f1d30a44d6e25372b7ab1d468",
+    "main.ts": "sha256:33032dcb5b7fcabbc0345a929658569810406111bc11b5983a85c0fccd263b9e"
+  },
+  "scenario": "cli/nominal-brands-compile",
+  "steps": [
+    {
+      "argv": [
+        "build",
+        ".",
+        "--tsc"
+      ],
+      "exit": 0,
+      "files": {
+        "app.ts": "sha256:a1e0f443010dde48b1f5571a03a183536621f1b0cc89b382dbbf49e9fa8eaa4c",
+        "app.ts.map": "sha256:90c039b699b62e38fed29dcd7bc224a83b4beb419bc8dceb38d4d34e21761c54"
+      },
+      "kind": "cli",
+      "stderr": "1 module, 0 diagnostics, wrote 2 files\n",
+      "stdout": ""
+    },
+    {
+      "argv": [
+        "main.ts"
+      ],
+      "exit": 0,
+      "files": {},
+      "kind": "app",
+      "stdout": "{\"parsed\":{\"_id\":\"Option\",\"_tag\":\"Some\",\"value\":{\"price\":4,\"name\":\"tea\"}},\"total\":7,\"choose\":[1,2],\"adder\":6,\"sorted\":[1,2,3],\"large\":[5],\"lengths\":[6],\"isSmall\":true,\"prices\":[1,2],\"withTax\":{\"price\":1,\"tax\":2},\"counted\":1,\"patient\":3}\n"
+    }
+  ],
+  "twins": {}
+}

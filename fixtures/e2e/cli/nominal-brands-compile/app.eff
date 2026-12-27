@@ -1,0 +1,58 @@
+export type Cents = int
+export type Name = string
+export type Tax = Cents
+export type Prices = Cents[]
+export type Line = { price: Cents, name: Name }
+export type Taxed = { price: Cents, tax: Cents }
+export type Delay = Duration where (d) => d >= 0ms
+export type Flag = boolean
+export type LineWire = { price: Cents, name: Name }
+export error Busy = {}
+
+export service Till {
+  readonly read(name: Name): Cents fails Busy
+}
+
+const priceSchema: Schema<Cents> = schema()
+const nameSchema: Schema<Name> = schema()
+export const lineSchema: Schema<Line, LineWire> =
+  schemaStruct({ price: priceSchema, name: nameSchema })
+
+export const total = (lines: Line[]): Cents =>
+  fold(lines, 0, (sum, line) => sum + line.price)
+
+export const choose = (flag: Flag): Cents => if (flag) { 1 } else { 2 }
+
+export const nested = (flag: Flag): Line => ({
+  price: if (flag) { 1 } else { const base = 2; base + 1 },
+  name: "nested"
+})
+
+export const adder = (): (n: Cents) => Cents => (n: Cents) => n + 1
+
+export const sorted = (): Cents[] => sort([3, 1, 2])
+
+export const lengths = (names: Name[]): Cents[] => map(names, (name) => len(name))
+
+export const large = (): Cents[] => filter([1, 5], (n: Cents) => n > 2)
+
+export const isSmall = (n: Cents): Flag => Cents(3) < n
+
+export const prices = (): Prices => Prices([1, 2])
+
+export const withTax = (tax: Tax): Taxed => Taxed({ price: 1, tax: tax })
+
+export const counted = (): Cents ~> {
+  const cell: Ref<Cents> = makeRef(0)
+  updateRef(cell, (n) => n + 1)
+  getRef(cell)
+}
+
+const wait = (_error: Busy, attempt: Cents): Option<Delay> =>
+  if (attempt <= 2) { Some(1ms) } else { None }
+
+export const patient = (name: Name): Cents fails Busy with Till.read ~>
+  retry(Till.read(name), { schedule: retrySchedule(wait) })
+
+export const parsed = (input: unknown): Option<Line> ~>
+  try { Some(schemaDecode(lineSchema, input)) } catch { SchemaError(_error) => None }
