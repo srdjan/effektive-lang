@@ -48,34 +48,37 @@ export type CollectionContext =
   & Pick<SyntaxView, "tree" | "kids">
   & LiteralRecordView
   & {
-    checkFit(
+    readonly checkFit: (
       node: NodeId,
       found: TypeRef,
       expected: TypeRef | undefined,
       what: string,
-    ): CollectionContext;
-    report(
+    ) => CollectionContext;
+    readonly report: (
       code: DiagnosticCode,
       message: string,
       node: NodeId,
-    ): CollectionContext;
-    reportRelated(
+    ) => CollectionContext;
+    readonly reportRelated: (
       code: DiagnosticCode,
       message: string,
       node: NodeId,
       related: readonly RelatedSpan[],
-    ): CollectionContext;
-    requireNonEmptyArray(
+    ) => CollectionContext;
+    readonly requireNonEmptyArray: (
       node: NodeId,
       exprType: TypeRef,
       what: string,
-    ): CollectionContext;
-    fact(node: NodeId, fact: NodeFact): CollectionContext;
-    inlineStreamCallback(name: string, arg: Arg): CollectionContext;
-    suspendNonEffect(
+    ) => CollectionContext;
+    readonly fact: (node: NodeId, fact: NodeFact) => CollectionContext;
+    readonly inlineStreamCallback: (
+      name: string,
+      arg: Arg,
+    ) => CollectionContext;
+    readonly suspendNonEffect: (
       node: NodeId,
       expected: TypeRef | undefined,
-    ): NodeInfo;
+    ) => NodeInfo;
   };
 
 /** The collection builtins that take an array first. */

@@ -20,45 +20,55 @@ import type { Ctx } from "../world_table.ts";
 export type ValidatorCore = {
   readonly env: TypeEnv;
   readonly ctx: Ctx;
-  activeLocals(): Iterable<Type>;
-  add(area: AreaCode, path: string, what: string, span: Span): Report;
-  accepts(expression: Expr, source: Type, target: Type, path: string): boolean;
-  proveBuiltinPredicate(
+  readonly activeLocals: () => Iterable<Type>;
+  readonly add: (
+    area: AreaCode,
+    path: string,
+    what: string,
+    span: Span,
+  ) => Report;
+  readonly accepts: (
+    expression: Expr,
+    source: Type,
+    target: Type,
+    path: string,
+  ) => boolean;
+  readonly proveBuiltinPredicate: (
     expression: Expr,
     target: TypeId,
     predicate: Predicate,
     path: string,
-  ): Report;
-  proveBuiltinComparison(
+  ) => Report;
+  readonly proveBuiltinComparison: (
     expression: Expr,
     left: Expr,
     operator: "<" | "<=" | "===" | "!==" | ">=" | ">",
     right: Expr,
     target: TypeId,
     path: string,
-  ): Report;
-  proveRetryScheduleDelay(
+  ) => Report;
+  readonly proveRetryScheduleDelay: (
     step: Expr,
     fnResult: Type,
     path: string,
-  ): Report;
-  check(e: Expr, path: string): Out;
-  isolateRefinements<T>(run: () => T): T;
-  poison(): Comp;
-  checkConcurrency(
+  ) => Report;
+  readonly check: (e: Expr, path: string) => Out;
+  readonly isolateRefinements: <T>(run: () => T) => T;
+  readonly poison: () => Comp;
+  readonly checkConcurrency: (
     e: {
       readonly concurrency: number | "unbounded" | undefined;
       readonly span: Span;
     },
     path: string,
     name: string,
-  ): Report;
-  jobFunction(
+  ) => Report;
+  readonly jobFunction: (
     job: Out,
     path: string,
     span: Span,
     what: string,
-  ): ReturnType<typeof asFunction>;
+  ) => ReturnType<typeof asFunction>;
 };
 
 /** `c` with one more finding in its report. */

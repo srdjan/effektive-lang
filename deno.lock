@@ -1,7 +1,7 @@
 {
   "version": "5",
   "specifiers": {
-    "jsr:@srdjan/light-fp-lint@0.15.0": "0.15.0",
+    "jsr:@srdjan/light-fp-lint@0.16.0": "0.16.0",
     "jsr:@std/assert@1": "1.0.19",
     "jsr:@std/cli@^1.0.32": "1.0.32",
     "jsr:@std/encoding@^1.0.11": "1.0.11",
@@ -27,8 +27,8 @@
     "npm:typescript@5.9.3": "5.9.3"
   },
   "jsr": {
-    "@srdjan/light-fp-lint@0.15.0": {
-      "integrity": "87565065a67be2fc34fd2729824c70a7a8de298a7f3e4ecfd561de80c0bb43d6"
+    "@srdjan/light-fp-lint@0.16.0": {
+      "integrity": "a6b10db18360bc139b2388c3cc574f5844a600a6c825e7a3b188dc5c7bb39696"
     },
     "@std/assert@1.0.19": {
       "integrity": "eaada96ee120cb980bc47e040f82814d786fe8162ecc53c91d8df60b8755991e",

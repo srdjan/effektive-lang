@@ -250,15 +250,15 @@ function collectEntries(args: CheckArguments): Entry[] {
  */
 interface ModuleValues {
   /** The environment of a body check, with `view` as the state of other functions. */
-  environment(view: SolvedLookup): BodyEnv;
+  readonly environment: (view: SolvedLookup) => BodyEnv;
   /** Records the final run of a declaration and publishes its diagnostics. */
-  publish(run: Run, recursive: boolean): ModuleValues;
+  readonly publish: (run: Run, recursive: boolean) => ModuleValues;
   /** Records the state that a recursive group settled on. */
-  settle(solved: ReadonlyMap<ValueId, Solved>): ModuleValues;
+  readonly settle: (solved: ReadonlyMap<ValueId, Solved>) => ModuleValues;
   /** The state published so far. The map is live, so later writes show in it. */
-  settled(): SolvedLookup;
+  readonly settled: () => SolvedLookup;
   /** The published bodies, in the order of publication. */
-  bodies(): {
+  readonly bodies: () => {
     readonly functions: ReadonlyMap<ValueId, FunctionBody>;
     readonly constants: ReadonlyMap<ValueId, ConstantBody>;
   };
@@ -902,14 +902,18 @@ export type ModuleDecision =
  */
 export interface ModulePolicy<D extends ModuleDecision = ModuleDecision> {
   /** Called before each module, with the modules that it reaches among those done. */
-  decide(name: ModuleName, info: ModuleInfo, seen: ReachedModules): D;
+  readonly decide: (
+    name: ModuleName,
+    info: ModuleInfo,
+    seen: ReachedModules,
+  ) => D;
   /** Called after each module with its result, decision, and exported bodies. */
-  settled(
+  readonly settled: (
     name: ModuleName,
     step: ModuleStep,
     decision: D,
     bodies: ExportedBodies,
-  ): ModulePolicy<D>;
+  ) => ModulePolicy<D>;
 }
 const CHECK_EVERY_MODULE: ModulePolicy = {
   decide: () => ({ kind: "check" }),

@@ -92,16 +92,16 @@ export type PlaygroundHover = {
 
 export interface Playground {
   /** Sends every file and returns the first result. Later calls send every file again. */
-  start(): Result<PlaygroundResult, PlaygroundError>;
+  readonly start: () => Result<PlaygroundResult, PlaygroundError>;
   /** Changes one file and compiles. */
-  update(
+  readonly update: (
     path: string,
     text: string,
-  ): Result<PlaygroundResult, PlaygroundError>;
+  ) => Result<PlaygroundResult, PlaygroundError>;
   /** The source text that the compiler receives for this path. */
-  textOf(path: string): string | undefined;
+  readonly textOf: (path: string) => string | undefined;
   /** Hover on the last good revision. Undefined after an error result. */
-  hover(path: string, offset: number): PlaygroundHover | undefined;
+  readonly hover: (path: string, offset: number) => PlaygroundHover | undefined;
 }
 
 function diagnosticsOf(

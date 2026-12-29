@@ -37,19 +37,23 @@ export type ScopeContext =
   & FactView
   & LocalUseView
   & {
-    checkFit(
+    readonly checkFit: (
       node: NodeId,
       found: TypeRef,
       expected: TypeRef | undefined,
       what: string,
-    ): ScopeContext;
-    report(code: DiagnosticCode, message: string, node: NodeId): ScopeContext;
+    ) => ScopeContext;
+    readonly report: (
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+    ) => ScopeContext;
     readonly services: Pick<TypeEnv["services"], "get">;
-    valueType(id: ValueId): TypeRef;
-    suspendNonEffect(
+    readonly valueType: (id: ValueId) => TypeRef;
+    readonly suspendNonEffect: (
       node: NodeId,
       expected: TypeRef | undefined,
-    ): NodeInfo;
+    ) => NodeInfo;
   };
 
 function scopedCall(

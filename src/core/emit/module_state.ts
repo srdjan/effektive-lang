@@ -126,63 +126,63 @@ export type ServiceCheck = {
 };
 /** Names for the emitted module. Each member records the name on first use. */
 export interface EmitNames {
-  effect(module: EffectModule): string;
-  nameOf(id: DeclarationId): string;
-  encodedMirrorName(id: DeclarationId): string;
-  intSchemaName(): string;
-  intFunction(): string;
-  remainder(): string;
-  divide(): string;
-  round(): string;
-  tryInt(): string;
-  parse(): string;
-  at(): string;
-  last(): string;
-  filterMap(): string;
-  filterMapEffect(): string;
-  reduce1Effect(): string;
-  sort(): string;
-  schedule(): string;
-  unmatched(): string;
-  booleanCondition(): string;
-  sealed(): string;
-  nominal(): string;
-  freeze(): string;
-  outcome(): OutcomeNames;
-  hostCheck(): string;
-  checkedError(): string;
-  serviceParameter(): string;
-  fieldHelper(key: FieldHelperKey): string;
-  fieldAdapter(type: Type): string;
-  isLocalSealed(id: DeclarationId): boolean;
-  isLocalNominalBranded(id: DeclarationId): boolean;
-  isBrandedNominal(id: DeclarationId): boolean;
-  isSecret(id: DeclarationId): boolean;
-  containsSecret(type: Type): boolean;
-  sealedBrand(id: DeclarationId): string;
-  sealedSchema(id: DeclarationId): string;
+  readonly effect: (module: EffectModule) => string;
+  readonly nameOf: (id: DeclarationId) => string;
+  readonly encodedMirrorName: (id: DeclarationId) => string;
+  readonly intSchemaName: () => string;
+  readonly intFunction: () => string;
+  readonly remainder: () => string;
+  readonly divide: () => string;
+  readonly round: () => string;
+  readonly tryInt: () => string;
+  readonly parse: () => string;
+  readonly at: () => string;
+  readonly last: () => string;
+  readonly filterMap: () => string;
+  readonly filterMapEffect: () => string;
+  readonly reduce1Effect: () => string;
+  readonly sort: () => string;
+  readonly schedule: () => string;
+  readonly unmatched: () => string;
+  readonly booleanCondition: () => string;
+  readonly sealed: () => string;
+  readonly nominal: () => string;
+  readonly freeze: () => string;
+  readonly outcome: () => OutcomeNames;
+  readonly hostCheck: () => string;
+  readonly checkedError: () => string;
+  readonly serviceParameter: () => string;
+  readonly fieldHelper: (key: FieldHelperKey) => string;
+  readonly fieldAdapter: (type: Type) => string;
+  readonly isLocalSealed: (id: DeclarationId) => boolean;
+  readonly isLocalNominalBranded: (id: DeclarationId) => boolean;
+  readonly isBrandedNominal: (id: DeclarationId) => boolean;
+  readonly isSecret: (id: DeclarationId) => boolean;
+  readonly containsSecret: (type: Type) => boolean;
+  readonly sealedBrand: (id: DeclarationId) => string;
+  readonly sealedSchema: (id: DeclarationId) => string;
   /** The constant that checks the result of one service method: `type` is the result, or the element of a result stream. */
-  serviceCheck(
+  readonly serviceCheck: (
     capability: CapabilityId,
     type: Type,
-  ): string;
+  ) => string;
   /** The constant that checks the declared errors of one failure channel of one service method. */
-  serviceErrorCheck(
+  readonly serviceErrorCheck: (
     capability: CapabilityId,
     type: Type,
     kind: ErrorCheckKind,
-  ): string;
+  ) => string;
 }
 interface Temporaries {
-  fresh(base: string): string;
-  temp(): string;
+  readonly fresh: (base: string) => string;
+  readonly temp: () => string;
 }
 /** Reads of the module IR and the config. No member records anything. */
 export interface TypeLookup {
-  resolve(type: Type): Type;
-  typeLevelDeclaration(
+  readonly resolve: (type: Type) => Type;
+  readonly typeLevelDeclaration: (
     id: DeclarationId,
-  ): TypeDecl | ErrorDecl | ServiceDecl | undefined;
+  ) => TypeDecl | ErrorDecl | ServiceDecl | undefined;
 }
 /**
  * What the expression emitter, the type printers, and the field adapters read.

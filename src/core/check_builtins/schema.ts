@@ -50,19 +50,23 @@ export type SchemaContext =
   & ResolveView
   & FactView
   & {
-    checkFit(
+    readonly checkFit: (
       node: NodeId,
       found: TypeRef,
       expected: TypeRef | undefined,
       what: string,
-    ): SchemaContext;
-    report(code: DiagnosticCode, message: string, node: NodeId): SchemaContext;
-    fact(node: NodeId, fact: NodeFact): SchemaContext;
+    ) => SchemaContext;
+    readonly report: (
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+    ) => SchemaContext;
+    readonly fact: (node: NodeId, fact: NodeFact) => SchemaContext;
     readonly infos: ReadonlyMap<NodeId, NodeInfo>;
     readonly lifecycles: ReadonlyMap<TypeId, LifecycleDecl>;
-    activeLocals(): Iterable<TypeRef>;
-    kidsOfKind(node: NodeId, kind: SyntaxKind): NodeId[];
-    expr(node: NodeId, expected: TypeRef | undefined): NodeInfo;
+    readonly activeLocals: () => Iterable<TypeRef>;
+    readonly kidsOfKind: (node: NodeId, kind: SyntaxKind) => NodeId[];
+    readonly expr: (node: NodeId, expected: TypeRef | undefined) => NodeInfo;
   };
 
 type SchemaNode = Extract<TypeNode, { readonly kind: "schema" }>;

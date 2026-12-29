@@ -17,14 +17,16 @@ import { type Comp, derivedResult } from "../results.ts";
 /** The Stream operators that map the elements, with the callback rule and the message. */
 type StreamMap = Extract<Expr, { readonly kind: "map-effect" | "map-stream" }>;
 
-const STREAM_MAPS: Record<
-  StreamMap["kind"],
-  {
-    readonly name: string;
-    /** The callback must be pure. Its effects then stay out of the result. */
-    readonly pure: boolean;
-    readonly needs: string;
-  }
+const STREAM_MAPS: Readonly<
+  Record<
+    StreamMap["kind"],
+    {
+      readonly name: string;
+      /** The callback must be pure. Its effects then stay out of the result. */
+      readonly pure: boolean;
+      readonly needs: string;
+    }
+  >
 > = {
   "map-effect": {
     name: "mapEffect",

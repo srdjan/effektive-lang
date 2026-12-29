@@ -20,16 +20,20 @@ export type StreamContext =
   & ResolveView
   & LiteralRecordView
   & {
-    checkFit(
+    readonly checkFit: (
       node: NodeId,
       found: TypeRef,
       expected: TypeRef | undefined,
       what: string,
-    ): StreamContext;
-    report(code: DiagnosticCode, message: string, node: NodeId): StreamContext;
-    fact(node: NodeId, fact: NodeFact): StreamContext;
-    inlineStreamCallback(name: string, arg: Arg): StreamContext;
-    noPipeline(name: string, args: readonly Arg[]): StreamContext;
+    ) => StreamContext;
+    readonly report: (
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+    ) => StreamContext;
+    readonly fact: (node: NodeId, fact: NodeFact) => StreamContext;
+    readonly inlineStreamCallback: (name: string, arg: Arg) => StreamContext;
+    readonly noPipeline: (name: string, args: readonly Arg[]) => StreamContext;
   };
 
 function unfoldCall(

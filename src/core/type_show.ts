@@ -66,7 +66,7 @@ function idText(names: Names, id: string): string {
     : shortName(shown);
 }
 
-const SCHEMA_NAMES: Record<SchemaPresence, string> = {
+const SCHEMA_NAMES: Readonly<Record<SchemaPresence, string>> = {
   "required": "Schema",
   "optional": "SchemaOptional",
   "encoded-optional": "SchemaEncodedOptional",

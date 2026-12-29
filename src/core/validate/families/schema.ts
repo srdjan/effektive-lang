@@ -47,7 +47,7 @@ type DefaultKeyOp = Extract<
   "default-key" | "default-null-key" | "default-encoded-key"
 >;
 
-const DEFAULT_KEY_NAMES: Record<DefaultKeyOp, string> = {
+const DEFAULT_KEY_NAMES: Readonly<Record<DefaultKeyOp, string>> = {
   "default-key": "schemaDefaultKey",
   "default-null-key": "schemaDefaultNullKey",
   "default-encoded-key": "schemaDefaultEncodedKey",
@@ -178,7 +178,7 @@ function checkCallbackInputAuthority(
  * accepts an input with a constructor default, and the role of the
  * operation in a recursive Schema body.
  */
-const schemaRows: Record<SchemaOp, SchemaRow> = {
+const schemaRows: Readonly<Record<SchemaOp, SchemaRow>> = {
   "identity": {
     run: (c, call) => schemaIdentity(c, call),
     acceptsDefault: false,

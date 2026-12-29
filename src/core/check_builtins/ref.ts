@@ -11,13 +11,17 @@ import { direct, type PreludeCallName, type Rows } from "./rows.ts";
 
 type RefName = "getRef" | "setRef" | "updateRef";
 type RefContext = BuiltinContext & {
-  checkFit(
+  readonly checkFit: (
     node: NodeId,
     found: TypeRef,
     expected: TypeRef | undefined,
     what: string,
-  ): RefContext;
-  report(code: DiagnosticCode, message: string, node: NodeId): RefContext;
+  ) => RefContext;
+  readonly report: (
+    code: DiagnosticCode,
+    message: string,
+    node: NodeId,
+  ) => RefContext;
 };
 
 /** The first argument of a Ref operation, and the element type of the Ref that it must be. */

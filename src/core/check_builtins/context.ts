@@ -30,19 +30,19 @@ type ConcurrencyOperation = "map" | "filterMap" | "all";
 export type BuiltinContext = {
   readonly table: TypeTable;
   readonly module: string;
-  assignable(found: TypeRef, expected: TypeRef): boolean;
-  argInfo(arg: Arg, expected: TypeRef | undefined): NodeInfo;
-  callback(
+  readonly assignable: (found: TypeRef, expected: TypeRef) => boolean;
+  readonly argInfo: (arg: Arg, expected: TypeRef | undefined) => NodeInfo;
+  readonly callback: (
     name: string,
     arg: Arg,
     parameters: readonly TypeRef[],
     resultHint: TypeRef | undefined,
     allowEffects: boolean,
-  ): { readonly info: NodeInfo; readonly result: TypeRef };
-  finish(node: NodeId, type: TypeRef, eff: EffectSet): NodeInfo;
-  functionOf(ref: TypeRef): FunctionNode | undefined;
-  isError(ref: TypeRef): boolean;
-  widen(ref: TypeRef): TypeRef;
+  ) => { readonly info: NodeInfo; readonly result: TypeRef };
+  readonly finish: (node: NodeId, type: TypeRef, eff: EffectSet) => NodeInfo;
+  readonly functionOf: (ref: TypeRef) => FunctionNode | undefined;
+  readonly isError: (ref: TypeRef) => boolean;
+  readonly widen: (ref: TypeRef) => TypeRef;
 };
 
 export type FunctionNode = Extract<TypeNode, { readonly kind: "function" }>;
@@ -59,9 +59,9 @@ export type LiteralRecordView = {
    * is not a record, another field count, a field of another form, or a
    * repeated name. It reports nothing and records nothing.
    */
-  literalRecord(
+  readonly literalRecord: (
     arg: Arg,
-  ): Result<ReadonlyMap<string, LiteralField>, "shape">;
+  ) => Result<ReadonlyMap<string, LiteralField>, "shape">;
 };
 
 export type ConcurrencyLimit = number | "unbounded" | undefined;
@@ -79,7 +79,11 @@ export type ConcurrencyBound<State> = {
 
 export function concurrencyBound<
   State extends LiteralRecordView & {
-    report(code: DiagnosticCode, message: string, node: NodeId): State;
+    readonly report: (
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+    ) => State;
   },
 >(
   c: State,
@@ -126,7 +130,13 @@ export function literalIntegerOption<
   State extends
     & LiteralRecordView
     & Pick<BuiltinContext, "table" | "argInfo" | "finish">
-    & { report(code: DiagnosticCode, message: string, node: NodeId): State },
+    & {
+      readonly report: (
+        code: DiagnosticCode,
+        message: string,
+        node: NodeId,
+      ) => State;
+    },
 >(
   c: State,
   arg: Arg,
@@ -196,7 +206,7 @@ export type LocalUse = {
 /** The syntax tree and its child lists. */
 export type SyntaxView = {
   readonly tree: SyntaxTree;
-  kids(node: NodeId): NodeId[];
+  readonly kids: (node: NodeId) => NodeId[];
 };
 
 /** What name resolution decided for each node. */
@@ -210,5 +220,5 @@ export type FactView = {
 };
 
 export type LocalUseView = {
-  localUses(body: NodeId, id: LocalId): readonly LocalUse[];
+  readonly localUses: (body: NodeId, id: LocalId) => readonly LocalUse[];
 };

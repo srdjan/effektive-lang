@@ -14,17 +14,22 @@ export type DirectoryEntry = {
 export type EntryKind = "symlink" | "other" | "missing";
 
 export interface HostFs {
-  readText(path: string): Result<string, ReadError>;
+  readonly readText: (path: string) => Result<string, ReadError>;
   /** Writes the file and creates its directories. */
-  writeText(path: string, text: string): Result<undefined, FileFailure>;
+  readonly writeText: (
+    path: string,
+    text: string,
+  ) => Result<undefined, FileFailure>;
   /** Removes a file. A file that is already missing counts as removed. */
-  remove(path: string): Result<undefined, FileFailure>;
+  readonly remove: (path: string) => Result<undefined, FileFailure>;
   /** Inspects one directory entry without following a symbolic link. */
-  entryKind(path: string): Result<EntryKind, FileFailure>;
-  kind(path: string): "file" | "directory" | "missing";
-  list(path: string): Result<readonly DirectoryEntry[], FileFailure>;
+  readonly entryKind: (path: string) => Result<EntryKind, FileFailure>;
+  readonly kind: (path: string) => "file" | "directory" | "missing";
+  readonly list: (
+    path: string,
+  ) => Result<readonly DirectoryEntry[], FileFailure>;
   /** The absolute form of an existing path, with links resolved, as `deno check` prints it. */
-  absolute(path: string): string;
+  readonly absolute: (path: string) => string;
 }
 
 /** One run of `deno check`. */
@@ -67,18 +72,18 @@ export type DenoRunResult = {
 
 export type HostIo = {
   /** Writes text as given. The caller adds the line ends. */
-  stdout(text: string): undefined;
-  stderr(text: string): undefined;
+  readonly stdout: (text: string) => undefined;
+  readonly stderr: (text: string) => undefined;
   readonly fs: HostFs;
-  denoCheck(
+  readonly denoCheck: (
     request: DenoCheckRequest,
-  ): Promise<Result<DenoCheckRun, FileFailure>>;
-  denoRun?(
+  ) => Promise<Result<DenoCheckRun, FileFailure>>;
+  readonly denoRun?: (
     request: DenoRunRequest,
-  ): Promise<Result<DenoRunResult, FileFailure>>;
+  ) => Promise<Result<DenoRunResult, FileFailure>>;
   /**
    * Batches of root-relative paths that changed, already debounced. The
    * sequence ends when the watcher stops.
    */
-  watch(root: string): AsyncIterable<readonly string[]>;
+  readonly watch: (root: string) => AsyncIterable<readonly string[]>;
 };

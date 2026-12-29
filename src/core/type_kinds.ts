@@ -15,7 +15,7 @@ export type DeferredKind =
   | "ref"
   | "retry-schedule"
   | "schema";
-const DEFERRED_KINDS: Record<DeferredKind, true> = {
+const DEFERRED_KINDS: Readonly<Record<DeferredKind, true>> = {
   "function": true,
   "effect": true,
   "stream": true,
@@ -48,7 +48,7 @@ export type ContainerNode<C> =
   | { readonly kind: "option"; readonly element: C }
   | { readonly kind: "tuple"; readonly elements: readonly C[] }
   | { readonly kind: "union"; readonly members: readonly C[] };
-const CONTAINER_KINDS: Record<ContainerKind, true> = {
+const CONTAINER_KINDS: Readonly<Record<ContainerKind, true>> = {
   "record": true,
   "array": true,
   "option": true,

@@ -37,38 +37,42 @@ export type DataContext =
   >
   & {
     readonly lifecycles: ReadonlyMap<TypeId, LifecycleDecl>;
-    activeLocals(): Iterable<TypeRef>;
-    kids(node: NodeId): NodeId[];
-    kidsOfKind(node: NodeId, kind: SyntaxKind): NodeId[];
-    lowerType(node: NodeId): TypeRef;
-    checkFit(
+    readonly activeLocals: () => Iterable<TypeRef>;
+    readonly kids: (node: NodeId) => NodeId[];
+    readonly kidsOfKind: (node: NodeId, kind: SyntaxKind) => NodeId[];
+    readonly lowerType: (node: NodeId) => TypeRef;
+    readonly checkFit: (
       node: NodeId,
       found: TypeRef,
       expected: TypeRef | undefined,
       what: string,
-    ): DataContext;
-    requireNonZero(
+    ) => DataContext;
+    readonly requireNonZero: (
       node: NodeId,
       exprType: TypeRef,
       what: string,
-    ): DataContext;
-    tryProveSafeRound(
+    ) => DataContext;
+    readonly tryProveSafeRound: (
       callNode: NodeId,
       argNode: NodeId,
-    ): DataContext;
-    requireInBoundsIndex(
+    ) => DataContext;
+    readonly requireInBoundsIndex: (
       node: NodeId,
       array: NodeId,
       arrayType: TypeRef,
       index: NodeId,
-    ): DataContext;
-    requireNonEmptyArray(
+    ) => DataContext;
+    readonly requireNonEmptyArray: (
       node: NodeId,
       exprType: TypeRef,
       what: string,
-    ): DataContext;
-    report(code: DiagnosticCode, message: string, node: NodeId): DataContext;
-    fact(node: NodeId, fact: NodeFact): DataContext;
+    ) => DataContext;
+    readonly report: (
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+    ) => DataContext;
+    readonly fact: (node: NodeId, fact: NodeFact) => DataContext;
   };
 
 /** The builtins that take plain numbers and give an `int`. */

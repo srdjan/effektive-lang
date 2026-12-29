@@ -35,7 +35,7 @@ function hasKind<K extends Type["kind"]>(
 /** `type` after `resolve`, when it has `kind`. Else an internal failure with `message`. */
 export function resolvedAs<K extends Type["kind"]>(
   scope: {
-    resolve(type: Type): Type;
+    readonly resolve: (type: Type) => Type;
   },
   type: Type,
   kind: K,

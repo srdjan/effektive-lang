@@ -56,7 +56,7 @@
   {
     "file": "src/core/check_builtins/context.ts",
     "declaration": "literalIntegerOption",
-    "offset": 451,
+    "offset": 508,
     "text": "field === undefined || typeof value !== \"number\"",
     "operator": "logical",
     "class": "equivalent",

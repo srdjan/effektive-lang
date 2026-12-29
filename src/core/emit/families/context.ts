@@ -10,25 +10,36 @@ import type { ExprScope } from "../module_state.ts";
  */
 export type ExprCore = {
   readonly scope: ExprScope;
-  pure(e: Expr, expected: Type | undefined): Emitted;
-  effectCallback(arg: Expr): Emitted;
-  arrow(parameters: Doc, body: Emitted, bodyGroup: GroupId | undefined): Doc;
-  arrowOf(items: readonly Doc[], tail: ChainTail): Emitted;
-  conditional(test: Emitted, consequent: Emitted, alternate: Emitted): Emitted;
-  called(callee: Emitted, args: Doc): Doc;
-  adaptedInput(
+  readonly pure: (e: Expr, expected: Type | undefined) => Emitted;
+  readonly effectCallback: (arg: Expr) => Emitted;
+  readonly arrow: (
+    parameters: Doc,
+    body: Emitted,
+    bodyGroup: GroupId | undefined,
+  ) => Doc;
+  readonly arrowOf: (items: readonly Doc[], tail: ChainTail) => Emitted;
+  readonly conditional: (
+    test: Emitted,
+    consequent: Emitted,
+    alternate: Emitted,
+  ) => Emitted;
+  readonly called: (callee: Emitted, args: Doc) => Doc;
+  readonly adaptedInput: (
     input: Emitted,
     type: Type,
     direction: "decoded" | "encoded" | "make",
-  ): Emitted;
-  suspended(job: Expr, hoisted: Emitted | undefined): Emitted;
-  closure(
+  ) => Emitted;
+  readonly suspended: (job: Expr, hoisted: Emitted | undefined) => Emitted;
+  readonly closure: (
     e: Extract<Expr, {
       kind: "closure";
     }>,
     annotate: boolean,
     forceEffect: boolean,
-  ): Emitted;
-  objectLiteral(fields: readonly Doc[], spreads: readonly Doc[]): Emitted;
-  functionTypeOf(type: Type): FunctionType | undefined;
+  ) => Emitted;
+  readonly objectLiteral: (
+    fields: readonly Doc[],
+    spreads: readonly Doc[],
+  ) => Emitted;
+  readonly functionTypeOf: (type: Type) => FunctionType | undefined;
 };

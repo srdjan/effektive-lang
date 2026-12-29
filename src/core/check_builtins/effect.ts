@@ -57,50 +57,63 @@ export type EffectContext =
   & SyntaxView
   & LiteralRecordView
   & {
-    checkFit(
+    readonly checkFit: (
       node: NodeId,
       found: TypeRef,
       expected: TypeRef | undefined,
       what: string,
-    ): EffectContext;
-    requireNonNegDuration(
+    ) => EffectContext;
+    readonly requireNonNegDuration: (
       node: NodeId,
       exprType: TypeRef,
       what: string,
-    ): EffectContext;
-    requireRetryScheduleDelay(
+    ) => EffectContext;
+    readonly requireRetryScheduleDelay: (
       stepNode: NodeId,
       fnResult: TypeRef,
-    ): EffectContext;
-    requireOrderedBounds(
+    ) => EffectContext;
+    readonly requireOrderedBounds: (
       node: NodeId,
       min: NodeId,
       max: NodeId,
-    ): EffectContext;
-    requireNonEmptyJobs(node: NodeId, exprType: TypeRef): EffectContext;
-    report(code: DiagnosticCode, message: string, node: NodeId): EffectContext;
-    reportRelated(
+    ) => EffectContext;
+    readonly requireNonEmptyJobs: (
+      node: NodeId,
+      exprType: TypeRef,
+    ) => EffectContext;
+    readonly report: (
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+    ) => EffectContext;
+    readonly reportRelated: (
       code: DiagnosticCode,
       message: string,
       node: NodeId,
       related: readonly RelatedSpan[],
-    ): EffectContext;
-    originsOf(
+    ) => EffectContext;
+    readonly originsOf: (
       root: NodeId,
       entries: readonly ContractEntry[],
-    ): readonly RelatedSpan[];
-    deferBodyOrSelf(root: NodeId): NodeId;
+    ) => readonly RelatedSpan[];
+    readonly deferBodyOrSelf: (root: NodeId) => NodeId;
     readonly services: Pick<ReadonlyMap<ServiceId, ServiceDecl>, "get">;
-    fact(node: NodeId, fact: NodeFact): EffectContext;
-    arity(
+    readonly fact: (node: NodeId, fact: NodeFact) => EffectContext;
+    readonly arity: (
       node: NodeId,
       name: string,
       expectedCount: number,
       args: readonly Arg[],
       usage: string | undefined,
-    ): boolean;
-    suspendExpr(node: NodeId, expected: TypeRef | undefined): NodeInfo;
-    suspendNonEffect(node: NodeId, expected: TypeRef | undefined): NodeInfo;
+    ) => boolean;
+    readonly suspendExpr: (
+      node: NodeId,
+      expected: TypeRef | undefined,
+    ) => NodeInfo;
+    readonly suspendNonEffect: (
+      node: NodeId,
+      expected: TypeRef | undefined,
+    ) => NodeInfo;
   };
 
 /**

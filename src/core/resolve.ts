@@ -417,7 +417,7 @@ type Found = {
   readonly name: PreludeName;
 };
 type Position = "value" | "callee";
-const KIND_DESCRIPTIONS: Record<Target["kind"], string> = {
+const KIND_DESCRIPTIONS: Readonly<Record<Target["kind"], string>> = {
   type: "a type",
   error: "an error",
   service: "a service",

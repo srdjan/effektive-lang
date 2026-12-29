@@ -32,23 +32,27 @@ export type LayerContext =
   & Pick<SyntaxView, "tree" | "kids">
   & ResolveView
   & {
-    fact(node: NodeId, fact: NodeFact): LayerContext;
-    report(code: DiagnosticCode, message: string, node: NodeId): LayerContext;
-    reportRelated(
+    readonly fact: (node: NodeId, fact: NodeFact) => LayerContext;
+    readonly report: (
+      code: DiagnosticCode,
+      message: string,
+      node: NodeId,
+    ) => LayerContext;
+    readonly reportRelated: (
       code: DiagnosticCode,
       message: string,
       node: NodeId,
       related: readonly RelatedSpan[],
-    ): LayerContext;
-    originsOf(
+    ) => LayerContext;
+    readonly originsOf: (
       root: NodeId,
       entries: readonly ContractEntry[],
-    ): readonly RelatedSpan[];
-    layerAcquireInfo(
+    ) => readonly RelatedSpan[];
+    readonly layerAcquireInfo: (
       arg: Arg,
       expected: TypeRef | undefined,
       recordType: TypeRef,
-    ): NodeInfo;
+    ) => NodeInfo;
     readonly services: Pick<TypeEnv["services"], "get">;
   };
 

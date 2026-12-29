@@ -26,11 +26,15 @@ export type PatternContext = {
   readonly tree: SyntaxTree;
   readonly table: TypeTable;
   readonly targets: ReadonlyMap<NodeId, Target>;
-  recordLocal(local: LocalId, type: TypeRef): PatternContext;
-  kids(node: NodeId): NodeId[];
-  kidsOfKind(node: NodeId, kind: SyntaxKind): NodeId[];
-  report(code: DiagnosticCode, message: string, node: NodeId): PatternContext;
-  fact(node: NodeId, fact: NodeFact): PatternContext;
+  readonly recordLocal: (local: LocalId, type: TypeRef) => PatternContext;
+  readonly kids: (node: NodeId) => NodeId[];
+  readonly kidsOfKind: (node: NodeId, kind: SyntaxKind) => NodeId[];
+  readonly report: (
+    code: DiagnosticCode,
+    message: string,
+    node: NodeId,
+  ) => PatternContext;
+  readonly fact: (node: NodeId, fact: NodeFact) => PatternContext;
 };
 
 export type MatchState = {
