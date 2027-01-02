@@ -45,6 +45,7 @@
     "strict": true,
     "exactOptionalPropertyTypes": true
   },
+  "minimumDependencyAge": { "exclude": ["jsr:@srdjan/*"] },
   "imports": {
     "@codemirror/commands": "npm:@codemirror/commands@6.11.1",
     "@codemirror/lang-javascript": "npm:@codemirror/lang-javascript@6.2.5",
